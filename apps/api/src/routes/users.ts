@@ -64,6 +64,7 @@ import { defineRoute, type RouteEnvironment } from '../http/route.js';
 import { auditOrigin } from '../services/audit.js';
 import { deleteAvatar, readAvatarUrl, readAvatarUrls, writeAvatar } from '../services/avatars.js';
 import { createPersonalCalendar, removePersonalCalendar } from '../services/calendar-store.js';
+import { lockOwners, refuseOwnerLoss } from '../services/owners.js';
 import { refuseEscalation } from '../services/roles.js';
 
 import { settleCalendarWrite } from './calendars.js';
@@ -396,7 +397,8 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
      *
      * A person may edit their own profile without `user:manage`, but not their own role or
      * whether they are active - those are the two fields that would let anyone promote
-     * themselves.
+     * themselves. Taking the owner role from someone, by another role or by deactivation, also
+     * needs an owner and another active owner left ({@link refuseOwnerLoss}).
      *
      * @param route - The path parameters, the body and who is asking.
      * @returns The updated account.
@@ -404,6 +406,9 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<UserView> => {
       const isSelf = route.params.userId === route.identity.userId;
       const changesPrivilege = route.body.role !== undefined || route.body.isActive !== undefined;
+      const mayLoseOwner =
+        (route.body.role !== undefined && route.body.role !== 'owner') ||
+        route.body.isActive === false;
 
       if (!isSelf || changesPrivilege) {
         requirePermission(route.identity, 'user:manage');
@@ -435,13 +440,19 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
         values['roleId'] = await requireAssignableRoleId(context, route.identity, route.body.role);
       }
 
-      const updated = await context.db
-        .update(schema.auth.users)
-        .set(values)
-        .where(
-          and(eq(schema.auth.users.id, route.params.userId), isNull(schema.auth.users.deletedAt)),
-        )
-        .returning({ id: schema.auth.users.id });
+      const updated = await context.db.transaction(async (tx) => {
+        if (mayLoseOwner) {
+          refuseOwnerLoss(await lockOwners(tx), route.identity.userId, route.params.userId);
+        }
+
+        return tx
+          .update(schema.auth.users)
+          .set(values)
+          .where(
+            and(eq(schema.auth.users.id, route.params.userId), isNull(schema.auth.users.deletedAt)),
+          )
+          .returning({ id: schema.auth.users.id });
+      });
 
       if (updated.length === 0) {
         throw new NotFoundError('No such user', { details: { userId: route.params.userId } });
@@ -485,7 +496,9 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
      *
      * @param route - The path parameters and who is asking.
      * @throws {ValidationError} When a caller tries to delete their own account. Someone else has
-     * to do it, which is what stops the last owner deleting themselves out of the system.
+     * to do it.
+     * @throws {PermissionError} When the account is an owner's and the caller is not an owner.
+     * @throws {ConflictError} When the account is the last active owner's.
      */
     async (route): Promise<void> => {
       requirePermission(route.identity, 'user:manage');
@@ -495,21 +508,25 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       }
 
       const now = context.now();
-      const deleted = await context.db
-        .update(schema.auth.users)
-        .set({
-          deletedAt: now,
-          isActive: false,
+      const deleted = await context.db.transaction(async (tx) => {
+        refuseOwnerLoss(await lockOwners(tx), route.identity.userId, route.params.userId);
 
-          // Cleared rather than kept: a soft-deleted row that still holds a verifiable hash is
-          // a dormant account waiting for the deletion to be undone by a bug.
-          passwordHash: '',
-          updatedAt: now,
-        })
-        .where(
-          and(eq(schema.auth.users.id, route.params.userId), isNull(schema.auth.users.deletedAt)),
-        )
-        .returning({ id: schema.auth.users.id, username: schema.auth.users.username });
+        return tx
+          .update(schema.auth.users)
+          .set({
+            deletedAt: now,
+            isActive: false,
+
+            // Cleared rather than kept: a soft-deleted row that still holds a verifiable hash is
+            // a dormant account waiting for the deletion to be undone by a bug.
+            passwordHash: '',
+            updatedAt: now,
+          })
+          .where(
+            and(eq(schema.auth.users.id, route.params.userId), isNull(schema.auth.users.deletedAt)),
+          )
+          .returning({ id: schema.auth.users.id, username: schema.auth.users.username });
+      });
 
       const row = deleted[0];
 
