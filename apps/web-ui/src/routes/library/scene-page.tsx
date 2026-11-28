@@ -73,7 +73,7 @@ export function ScenePage() {
 
   if (!isNew && scene === undefined) {
     return (
-      <div className="min-h-0 grow page-scroll pt-6 pb-10">
+      <div className="page-scroll min-h-0 grow pt-6 pb-10">
         <DetailPlaceholder isProblem={!scenes.isPending}>
           {scenes.isPending
             ? t('library.scene.reading', 'Reading…')

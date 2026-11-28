@@ -180,7 +180,7 @@ export function DetailFrame(props: DetailFrameProps) {
   return (
     <div
       className={cn(
-        'min-h-0 min-w-0 grow page-scroll pt-6',
+        'page-scroll min-h-0 min-w-0 grow pt-6',
         isFilled ? 'flex flex-col pb-7' : 'pb-10',
       )}
     >

@@ -739,6 +739,31 @@
   margin-left: calc(-1 * var(--rail-inset, 0px));
   padding-left: calc(var(--rail-inset, 0px) + var(--page-gutter));
   padding-right: calc(var(--page-gutter) - var(--scrollbar-size));
+
+  /*
+   * A page that fills the room under its header (a package's `usePageLayout('fill')`): a column
+   * whose parts share the height, and no scrollbar's room kept - it scrolls only on a window too
+   * short for it, and its parts scroll on their own (`page-scroll-part`).
+   */
+  &[data-page-layout='fill'] {
+    display: flex;
+    flex-direction: column;
+    scrollbar-gutter: auto;
+    padding-right: var(--page-gutter);
+  }
+}
+
+/*
+ * The part of a `fill` page that scrolls on its own (a package's `PageScroll`): its box reaches the
+ * page's gutters, the scrollbar's room inside the right one, so what it holds stands where the
+ * page's content does and the bar runs along the window's edge as the page's own would.
+ */
+@utility page-scroll-part {
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  margin-inline: calc(-1 * var(--page-gutter));
+  padding-left: var(--page-gutter);
+  padding-right: calc(var(--page-gutter) - var(--scrollbar-size));
 }
 
 /* The catalogue's grid: as many 220px tiles as fit, sharing what is left over. */

@@ -700,7 +700,7 @@ export function SceneDialog(props: SceneDialogProps) {
 
   if (presentation === 'page') {
     return (
-      <div className="min-h-0 grow page-scroll pt-6 pb-10">
+      <div className="page-scroll min-h-0 grow pt-6 pb-10">
         <div className="flex flex-col gap-5">
           <DetailHero
             back={<BackLink to="/scenes">{t('library.sceneDialog.scenes', 'Scenes')}</BackLink>}

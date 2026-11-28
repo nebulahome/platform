@@ -280,6 +280,92 @@
   }
 
   /*
+   * The dark theme on part of a page: a package's page that is dark whatever the person's theme
+   * (`usePageScheme('dark')`). On the root the dark values are `@theme`'s own; inside a light
+   * page they have to be set again, the same tokens the light theme changes, with `@theme`'s
+   * values. `theme-scopes.test.ts` fails when one of the three changes without this block.
+   */
+  [data-theme='dark'] {
+    --color-canvas: #05060c;
+    --color-rail: #07080f;
+    --color-surface: #0c0e19;
+    --color-surface-raised: #141729;
+    --color-surface-high: #1b1f35;
+    --color-control: #23273d;
+    --color-well: #0a0c16;
+    --color-sheet: #10121f;
+    --color-border: #1c2036;
+    --color-border-strong: #262b45;
+    --color-foreground: #eceefb;
+    --color-foreground-muted: #a4a8c6;
+    --color-foreground-subtle: #8084a6;
+    --color-foreground-disabled: #4b5072;
+    --color-primary: #7c86ff;
+    --color-primary-hover: #9aa3ff;
+    --color-primary-foreground: #05060c;
+    --color-primary-soft: rgb(124 134 255 / 0.1);
+    --color-primary-ring: rgb(124 134 255 / 0.25);
+    --color-knob: #ffffff;
+    --color-lamp: #ffc247;
+    --color-lamp-soft: rgb(255 194 71 / 0.1);
+    --color-heat: #ff8a4c;
+    --color-violet: #a78bfa;
+    --color-cyan: #4fd0ee;
+    --color-media: #ff5c9d;
+    --color-thread: #e879f9;
+    --color-success: #52cd86;
+    --color-warning: #edb345;
+    --color-danger: #f75d59;
+    --color-success-soft: rgb(82 205 134 / 0.12);
+    --color-warning-soft: rgb(237 179 69 / 0.12);
+    --color-danger-soft: rgb(247 93 89 / 0.1);
+    --color-danger-line: rgb(247 93 89 / 0.45);
+    --color-warning-line: rgb(237 179 69 / 0.4);
+    --color-glass: rgb(12 14 25 / 0.78);
+    --color-veil: rgb(5 6 12 / 0.55);
+    --color-scrim: rgb(5 6 12 / 0.72);
+    --color-tag-red: #ff7a70;
+    --color-tag-orange: #ffa057;
+    --color-tag-amber: #ffc247;
+    --color-tag-yellow: #f2d94b;
+    --color-tag-lime: #b8e04a;
+    --color-tag-green: #52cd86;
+    --color-tag-teal: #43d6b8;
+    --color-tag-cyan: #4fd0ee;
+    --color-tag-blue: #62a9ff;
+    --color-tag-indigo: #8b96ff;
+    --color-tag-violet: #b48cff;
+    --color-tag-pink: #ff7ac8;
+    --color-energy-solar: #52cd86;
+    --color-energy-battery: #62a9ff;
+    --color-energy-grid: #f2d94b;
+    --color-house-wall: #161a2c;
+    --color-house-wall-shade: #111423;
+    --color-house-roof: #1b1f35;
+    --color-house-roof-edge: #262b45;
+    --color-house-panel: #1a2244;
+    --color-house-panel-line: #34406e;
+    --color-house-window: #f1e2bf;
+    --color-house-window-frame: #383e5c;
+    --color-house-wire: #2a2f4a;
+    --color-house-ground: #0a0c17;
+    --color-house-device: #c9cde2;
+    --color-house-trim: #2f3553;
+    --color-house-plinth: #10132a;
+    --color-house-interior: #05060c;
+    --color-house-panel-frame: #565e82;
+    --color-house-panel-cell: #090c1c;
+    --color-house-panel-glare: #8fa3dc;
+    --shadow-edge: inset 0 1px 0 rgb(255 255 255 / 0.04);
+    --shadow-focus: 0 0 0 3px rgb(124 134 255 / 0.25);
+    --shadow-float: 0 24px 48px -12px rgb(0 0 0 / 0.7);
+    --shadow-dialog: 0 30px 80px -20px rgb(0 0 0 / 0.9);
+    --shadow-palette: 0 30px 80px -24px rgb(0 0 0 / 0.85);
+    --shadow-popover: 0 28px 60px -20px rgb(0 0 0 / 0.95);
+    --shadow-rail: 0 24px 64px rgb(0 0 0 / 0.6), 0 2px 8px rgb(0 0 0 / 0.4);
+  }
+
+  /*
    * The one global rule.
    *
    * `color-scheme` is what makes the browser's own furniture - scrollbars, form controls before
@@ -292,6 +378,10 @@
 
   [data-theme='light'] {
     color-scheme: light;
+  }
+
+  [data-theme='dark'] {
+    color-scheme: dark;
   }
 
   @media (prefers-color-scheme: light) {
