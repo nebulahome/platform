@@ -3,6 +3,24 @@
 The SDK's version is the version of the package API the platform implements: a minor version adds
 to it, a major one breaks it, and a patch leaves it as it is.
 
+## 1.17.0
+
+- **The page contract:** what a package's page needs from the page it is drawn in, said rather
+  than measured. A package never reads or styles the interface's elements; these do it for it.
+  - `PageBackdrop`: drawn behind the page across its whole width - under the rail, behind the
+    header - scrolling with it or `fixed`, its foot fading into the page's ground (`height`,
+    `attach`, `fade`).
+  - `usePageLayout('fill')`: the page exactly as tall as the room under the header (at least
+    320 px), and `PageScroll` for the part of it that scrolls, to the page's edges.
+  - `usePageScroller()`: what scrolls the page where the caller is, to scroll to the top or along
+    a drag.
+  - `PageBar`: the package's buttons kept in view at the foot of the page.
+  - `usePageScheme('dark' | 'light' | 'auto')`: the page held in one theme, its header, backdrop,
+    bar and dialogs included.
+  - `useThemeColors()`: every `--color-*` token resolved to a colour, for a canvas or WebGL.
+  - `useUnsavedGuard(isDirty)`: closing or reloading the tab asks first while something is unsaved.
+  - `useReducedMotion()`: whether the viewer asked for less motion.
+
 ## 1.16.0
 
 - **A text the house may write:** `sensor_text` takes `set_value` (`{ value }`, up to 512

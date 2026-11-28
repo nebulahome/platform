@@ -55,6 +55,8 @@ import type {
   PackageSend,
   PageActionsProps,
   PackageSettings,
+  PageBackdropProps,
+  PageBarProps,
   PictureOptions,
   PlatformLinkProps,
   PlatformNavigate,
@@ -63,6 +65,7 @@ import type {
   RpcState,
   SendCommand,
   Theme,
+  ThemeColors,
   Toasts,
   Translation,
   TranslationValues,
@@ -74,6 +77,7 @@ import { toast, useClickOutside, useEscape, useNow } from '@nebulahome/ui';
 import { useSession } from '@/auth/session-store';
 import { signalled } from '@/lib/signalled';
 import { useMediaQuery } from '@/lib/use-media-query';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { commandEntity, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { useLive, type LiveReading } from '@/live/live-store';
 import { packageLive } from '@/live/package-live';
@@ -82,6 +86,16 @@ import { FloatingWindow } from '@/packages/floating/floating-window';
 import { packageNamespace } from '@/packages/loader';
 import { packageAppPath, packagePathOf, platformPath } from '@/packages/package-paths';
 import { PackagePageActions } from '@/packages/page-actions';
+import {
+  FramePageBackdrop,
+  FramePageBar,
+  FramePageScroll,
+  useFrameUnsavedGuard,
+  useFramePageLayout,
+  useFramePageScheme,
+  useFramePageScroller,
+  useThemeColorsAt,
+} from '@/packages/page-frame';
 import { useAreaActions, useAreas } from '@/packages/sdk-areas';
 import { useStateHistory, useTelemetry } from '@/packages/sdk-history';
 import { usePictureOf } from '@/packages/sdk-pictures';
@@ -837,6 +851,40 @@ function usePackageSend(): PackageSend {
   );
 }
 
+/**
+ * The drawn package's backdrop, behind its page.
+ *
+ * @param props - How tall it is, whether it scrolls, whether it fades, and what it holds.
+ * @returns The portal, or nothing off the page.
+ */
+function PageBackdrop(props: PageBackdropProps) {
+  const scope = usePackage();
+
+  return <FramePageBackdrop packageId={scope.id} {...props} />;
+}
+
+/**
+ * The drawn package's bar, at the foot of its page.
+ *
+ * @param props - What the bar holds.
+ * @returns The portal, or nothing off the page.
+ */
+function PageBar(props: PageBarProps) {
+  const scope = usePackage();
+
+  return <FramePageBar packageId={scope.id} {...props} />;
+}
+
+/**
+ * The interface's colours as drawn where the package is: read inside its scope, so its page's
+ * scheme counts, and again when the viewer's theme changes.
+ *
+ * @returns Token to colour.
+ */
+function useThemeColors(): ThemeColors {
+  return useThemeColorsAt(usePortalContainer(), useTheme().scheme);
+}
+
 /** The interface's `@nebulahome/package-sdk/ui`, as a package's build reads it. */
 export const UI_HOST = {
   usePackage,
@@ -872,4 +920,13 @@ export const UI_HOST = {
   useClickOutside,
   useEscape,
   useNow,
+  PageBackdrop,
+  PageScroll: FramePageScroll,
+  PageBar,
+  usePageLayout: useFramePageLayout,
+  usePageScheme: useFramePageScheme,
+  usePageScroller: useFramePageScroller,
+  useThemeColors,
+  useUnsavedGuard: useFrameUnsavedGuard,
+  useReducedMotion,
 } satisfies UiHost;

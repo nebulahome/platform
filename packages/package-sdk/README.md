@@ -217,18 +217,76 @@ kept across reloads. It is hidden on the package's own page and on a phone. `onC
 close button. Its frame is glass with a border and no padding, at most 400 px wide: the content
 pads itself and leaves room for the close button in the top-right corner.
 
+## The page
+
+A package's page is drawn under the platform's header (`Packages / Music`, the page's actions),
+in a column the platform scrolls, with gutters of its own; the rail floats over its left edge.
+How that frame is built is the platform's business and changes between releases, so a page keeps
+to three rules:
+
+1. **Stay inside your root.** Never walk up from your element (`parentElement`, `closest`) into
+   the platform's, never read its styles (`getComputedStyle` on an element that is not yours),
+   never query the document for what is not yours.
+2. **Never style the platform's elements.**
+3. **Assume none of its measures:** not the gutters, not the header's height, not its
+   breakpoints. Fit your own width with container queries.
+
+What a page used to measure for, it says instead (since 1.17), and the platform does it:
+
+```tsx
+import {
+  PageBackdrop,
+  PageBar,
+  PageScroll,
+  usePageLayout,
+  usePageScheme,
+  usePageScroller,
+  useReducedMotion,
+  useThemeColors,
+  useUnsavedGuard,
+} from '@nebulahome/package-sdk/ui';
+```
+
+- **`<PageBackdrop height={760}>`**: what the page draws behind itself - a glow, a picture. The
+  platform lays it across the whole page, under the rail and behind the header, scrolling with the
+  page (`attach="fixed"` keeps it put), its foot fading into the page's ground (`fade={false}` not).
+  Never taller than the page shows. One at a time: the last one drawn is shown.
+- **`usePageLayout('fill')`**: the page exactly as tall as the room under the header, at least
+  320 px (on a shorter window the page scrolls). Whatever your page draws at its root stretches to
+  that height. Said per screen: a screen that fills says so, and the page is `flow` - growing with
+  what it holds - again when it is left.
+- **`<PageScroll>`**: the part of a `fill` page that scrolls on its own - a list under tabs that
+  stay put. Put it in a flex column; it takes the rest of the height, and its scrolling reaches
+  the page's edges with the platform's scrollbar. `className` is yours: a mask to fade its top
+  edge, a gap.
+- **`usePageScroller()`**: `{ element, scrollTo }`, what scrolls the page where you are - the
+  `PageScroll` around you, or else the page. To scroll to the top on arrival, or along a drag.
+- **`<PageBar>`**: your buttons kept in view at the foot of the page, in the platform's bar - Save
+  and Cancel, a count of changes. One at a time.
+- **`usePageScheme('dark')`**: the page held in one theme whatever the viewer's - its header,
+  backdrop, bar and your dialogs included; the rail stays in theirs. `light` the other way, `auto`
+  (how a page starts) theirs.
+- **`useThemeColors()`**: every `--color-*` token resolved to a colour, as drawn where you are, for
+  a canvas or WebGL; read again when the theme changes. CSS uses the tokens themselves.
+- **`useUnsavedGuard(isDirty)`**: closing or reloading the tab asks first while something is
+  unsaved. Moving to another page does not ask, as in the platform's own editors: keep the draft.
+- **`useReducedMotion()`**: whether the viewer asked for less motion, for an animation written in
+  script.
+
+On a card, an entity view or a background none of these draws or changes anything.
+
 ## Entry points
 
-| Import                    | What                                                                                                                                                                                                                                                                                      |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@nebulahome/package-sdk` | `definePackage`, `defineSettings`, `defineCard`, `defineEntityType`, `definePage`, `defineBackground`, `defineContainer`, `defineCompose`, `field`, entity id helpers, `SDK_VERSION`, the value types.                                                                                    |
-| `/server`                 | `defineServer`, and the context `start` is given: settings (live or restart), devices and entities, typed custom entities, the rest of the house and its past, methods and the live channel for the interface, services between packages.                                                 |
-| `/ui`                     | The props of a page, a background, a card and an entity view; `Floating`; hooks for the package, its methods and live topics, its settings, the house, its areas, its past and its pictures, the viewer, the theme, its strings; navigation inside the package's page and the platform's. |
-| `/sun`                    | Where the sun is at any moment, by the platform's own formulas.                                                                                                                                                                                                                           |
-| `/components`             | The part of the interface's design system a package may draw with.                                                                                                                                                                                                                        |
-| `/vite`                   | `nebula()`, the Vite plugin that builds both halves: the interface in chunks with its CSS scoped to the package, the server bundled whole.                                                                                                                                                |
-| `/testing`                | `createTestContext()`: run `start` in a unit test, every effect recorded.                                                                                                                                                                                                                 |
-| `/styles.css`             | The interface's Tailwind tokens, to `@reference`.                                                                                                                                                                                                                                         |
+| Import                    | What                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@nebulahome/package-sdk` | `definePackage`, `defineSettings`, `defineCard`, `defineEntityType`, `definePage`, `defineBackground`, `defineContainer`, `defineCompose`, `field`, entity id helpers, `SDK_VERSION`, the value types.                                                                                                                                                                                                      |
+| `/server`                 | `defineServer`, and the context `start` is given: settings (live or restart), devices and entities, typed custom entities, the rest of the house and its past, methods and the live channel for the interface, services between packages.                                                                                                                                                                   |
+| `/ui`                     | The props of a page, a background, a card and an entity view; `Floating`; the page contract (`PageBackdrop`, `PageScroll`, `PageBar`, `usePageLayout`, `usePageScheme`, `usePageScroller`); hooks for the package, its methods and live topics, its settings, the house, its areas, its past and its pictures, the viewer, the theme, its strings; navigation inside the package's page and the platform's. |
+| `/sun`                    | Where the sun is at any moment, by the platform's own formulas.                                                                                                                                                                                                                                                                                                                                             |
+| `/components`             | The part of the interface's design system a package may draw with.                                                                                                                                                                                                                                                                                                                                          |
+| `/vite`                   | `nebula()`, the Vite plugin that builds both halves: the interface in chunks with its CSS scoped to the package, the server bundled whole.                                                                                                                                                                                                                                                                  |
+| `/testing`                | `createTestContext()`: run `start` in a unit test, every effect recorded.                                                                                                                                                                                                                                                                                                                                   |
+| `/styles.css`             | The interface's Tailwind tokens, to `@reference`.                                                                                                                                                                                                                                                                                                                                                           |
 
 The `nebulahome-package` command checks, builds and packs a package:
 

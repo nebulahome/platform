@@ -453,6 +453,73 @@ export type FloatingProps = {
   readonly children?: ReactNode;
 };
 
+/**
+ * What a page draws behind itself: the interface lays it across the whole page - under the rail,
+ * behind the header - and the package says only what it looks like. Since 1.17.
+ */
+export type PageBackdropProps = {
+  /**
+   * How tall it is from the page's top, in pixels: 640 when not said. Never more than the page
+   * shows, so a backdrop never makes a page scroll.
+   */
+  readonly height?: number;
+
+  /** Whether it scrolls with the page (`scroll`, when not said) or stays where it is (`fixed`). */
+  readonly attach?: 'scroll' | 'fixed';
+
+  /** Whether its foot fades into the page's ground: true when not said. */
+  readonly fade?: boolean;
+
+  readonly children?: ReactNode;
+};
+
+/**
+ * How a page takes its room: `flow` grows with what it holds and the interface scrolls it; `fill`
+ * is exactly as tall as the room under the header, and scrolls only where it says so
+ * (`PageScroll`). Since 1.17.
+ */
+export type PageLayout = 'flow' | 'fill';
+
+/**
+ * The theme a page is drawn in: `auto` is the viewer's, `dark` and `light` hold whatever theirs
+ * is. Since 1.17.
+ */
+export type PageScheme = 'auto' | 'dark' | 'light';
+
+/**
+ * A part of a `fill` page that scrolls on its own, to the page's edges, with the interface's
+ * scrollbar. Since 1.17.
+ */
+export type PageScrollProps = {
+  /** The package's own classes for it - a mask that fades its top edge, a gap. */
+  readonly className?: string;
+
+  readonly children?: ReactNode;
+};
+
+/** What the foot of the page holds: the package's buttons, kept in view. Since 1.17. */
+export type PageBarProps = {
+  readonly children?: ReactNode;
+};
+
+/**
+ * What scrolls the page: the `PageScroll` around the caller, or else the page itself. Since 1.17.
+ */
+export type PageScroller = {
+  /** The element; null outside a page. */
+  readonly element: HTMLElement | null;
+
+  /** Scrolls it, as `Element.scrollTo` does; nothing outside a page. */
+  readonly scrollTo: (options: ScrollToOptions) => void;
+};
+
+/**
+ * The interface's colours, as drawn where the package is - its page's scheme included - each one
+ * an `rgb()` or `color()` a canvas takes: `{ '--color-primary': 'rgb(124, 134, 255)' }`. Since
+ * 1.17.
+ */
+export type ThemeColors = Readonly<Record<`--color-${string}`, string>>;
+
 /** What a toast says. Since 1.4. */
 export type ToastMessage = {
   /** A few words, no full stop. */
@@ -568,6 +635,33 @@ export type UiHost = {
 
   /** Since 1.10. */
   readonly useNow: (everyMs?: number) => number;
+
+  /** Since 1.17. */
+  readonly PageBackdrop: ComponentType<PageBackdropProps>;
+
+  /** Since 1.17. */
+  readonly PageScroll: ComponentType<PageScrollProps>;
+
+  /** Since 1.17. */
+  readonly PageBar: ComponentType<PageBarProps>;
+
+  /** Since 1.17. */
+  readonly usePageLayout: (layout: PageLayout) => void;
+
+  /** Since 1.17. */
+  readonly usePageScheme: (scheme: PageScheme) => void;
+
+  /** Since 1.17. */
+  readonly usePageScroller: () => PageScroller;
+
+  /** Since 1.17. */
+  readonly useThemeColors: () => ThemeColors;
+
+  /** Since 1.17. */
+  readonly useUnsavedGuard: (isDirty: boolean) => void;
+
+  /** Since 1.17. */
+  readonly useReducedMotion: () => boolean;
 };
 
 /**

@@ -41,6 +41,12 @@ import type {
   PackageSend,
   PageActionsProps,
   PackageSettings,
+  PageBackdropProps,
+  PageBarProps,
+  PageLayout,
+  PageScheme,
+  PageScroller,
+  PageScrollProps,
   PictureOptions,
   PlatformLinkProps,
   PlatformNavigate,
@@ -50,6 +56,7 @@ import type {
   Telemetry,
   TelemetryQuery,
   Theme,
+  ThemeColors,
   Toasts,
   Translation,
   UiHost,
@@ -85,6 +92,12 @@ export type {
   PackageSend,
   PackageSettings,
   PageActionsProps,
+  PageBackdropProps,
+  PageBarProps,
+  PageLayout,
+  PageScheme,
+  PageScroller,
+  PageScrollProps,
   PictureOptions,
   PlatformLinkProps,
   PlatformNavigate,
@@ -97,6 +110,7 @@ export type {
   Telemetry,
   TelemetryQuery,
   Theme,
+  ThemeColors,
   ToastMessage,
   Toasts,
   Translate,
@@ -490,4 +504,107 @@ export function useEscape(onEscape: () => void, isEnabled?: boolean): void {
  */
 export function useNow(everyMs?: number): number {
   return ui('useNow', '1.10')(everyMs);
+}
+
+/**
+ * Draws behind the package's page: the interface lays it across the whole page - under the rail,
+ * behind the header - scrolling with it or staying put, its foot fading into the page's ground.
+ * The package says only what it looks like; one at a time, the last one drawn shown. On a card
+ * or a view it draws nothing. Since 1.17.
+ *
+ * @param props - How tall it is, whether it scrolls, whether it fades, and what it holds.
+ * @returns The backdrop.
+ */
+export function PageBackdrop(props: PageBackdropProps): ReactElement {
+  return createElement(ui('PageBackdrop', '1.17'), props);
+}
+
+/**
+ * A part of a `fill` page that scrolls on its own: the rest of its parent's height, its scrolling
+ * reaching the page's edges with the interface's scrollbar. In a `flow` page it is a plain box.
+ * Since 1.17.
+ *
+ * @param props - The package's classes for it, and what it holds.
+ * @returns The box.
+ */
+export function PageScroll(props: PageScrollProps): ReactElement {
+  return createElement(ui('PageScroll', '1.17'), props);
+}
+
+/**
+ * Keeps the package's buttons in view at the foot of its page - Cancel and Save, say - in the
+ * interface's bar. One at a time, the last one drawn shown; on a card or a view it draws nothing.
+ * Since 1.17.
+ *
+ * @param props - What the bar holds.
+ * @returns The bar.
+ */
+export function PageBar(props: PageBarProps): ReactElement {
+  return createElement(ui('PageBar', '1.17'), props);
+}
+
+/**
+ * Says how the package's page takes its room, while the caller is drawn: `fill` makes it exactly
+ * as tall as the room under the header (at least 320 px; on a shorter window the page scrolls),
+ * `flow` - how a page starts - lets it grow. The last caller drawn wins; a card or a view is not
+ * changed. Since 1.17.
+ *
+ * @param layout - `flow` or `fill`.
+ */
+export function usePageLayout(layout: PageLayout): void {
+  ui('usePageLayout', '1.17')(layout);
+}
+
+/**
+ * Holds the package's page in one theme, while the caller is drawn: `dark` or `light` whatever the
+ * viewer's, `auto` theirs. The header, the backdrop, the bar and the package's dialogs follow; the
+ * rail and the interface's own dialogs stay in the viewer's. Since 1.17.
+ *
+ * @param scheme - `auto`, `dark` or `light`.
+ */
+export function usePageScheme(scheme: PageScheme): void {
+  ui('usePageScheme', '1.17')(scheme);
+}
+
+/**
+ * What scrolls the page where the caller is - the `PageScroll` around it, or else the page: to
+ * scroll to the top on arrival, or along while something is dragged. Never look for it among the
+ * interface's elements. Since 1.17.
+ *
+ * @returns The element, null outside a page, and a `scrollTo`.
+ */
+export function usePageScroller(): PageScroller {
+  return ui('usePageScroller', '1.17')();
+}
+
+/**
+ * The interface's colours as drawn where the package is, for a canvas or WebGL: every `--color-*`
+ * token, resolved to a colour, read again when the theme changes. CSS uses the tokens themselves.
+ * Since 1.17.
+ *
+ * @returns Token to colour.
+ */
+export function useThemeColors(): ThemeColors {
+  return ui('useThemeColors', '1.17')();
+}
+
+/**
+ * Says the package holds changes not saved yet, while `isDirty` is true: closing or reloading the
+ * tab then asks first, as the interface's own editors do. Moving to another page does not ask -
+ * keep the draft, as they do. Since 1.17.
+ *
+ * @param isDirty - Whether there is something unsaved.
+ */
+export function useUnsavedGuard(isDirty: boolean): void {
+  ui('useUnsavedGuard', '1.17')(isDirty);
+}
+
+/**
+ * Whether the viewer asked for less motion: what an animation written in script checks first (CSS
+ * has `prefers-reduced-motion`). Since 1.17.
+ *
+ * @returns True when motion should be kept to a minimum.
+ */
+export function useReducedMotion(): boolean {
+  return ui('useReducedMotion', '1.17')();
 }

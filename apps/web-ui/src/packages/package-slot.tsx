@@ -58,7 +58,7 @@ export type PackageSlotProps = {
   readonly renderProblem: (message: string) => ReactNode;
 
   /** Classes for the package's element: `h-full` in a card. */
-  readonly className?: string;
+  readonly className?: string | undefined;
 };
 
 /**

@@ -6863,9 +6863,6 @@
       "selected_many": "{{count}} selezionati",
       "selected_other": "{{count}} selezionati"
     },
-    "pageCount_many": "{{count}} pagine",
-    "pageCount_one": "{{count}} pagina",
-    "pageCount_other": "{{count}} pagine",
     "sdkUi": {
       "packageHookWasCalled": "Un hook di un pacchetto è stato chiamato fuori da un componente del pacchetto"
     }

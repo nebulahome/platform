@@ -14,11 +14,10 @@ import { useNavigate, useParams } from 'react-router';
 
 import { Button, Panel, PanelNote } from '@nebulahome/ui';
 
-import { translate } from '@/i18n/messages';
 import { PackageSlot } from '@/packages/package-slot';
 import { PageActionsProvider } from '@/packages/page-actions';
 import { useInstalledPackages } from '@/packages/use-packages';
-import { LibraryPage } from '@/routes/library/library-page';
+import { PackagePageFrame } from '@/routes/packages/package-page-frame';
 
 /**
  * Renders a package's own page.
@@ -44,7 +43,7 @@ export function PackageAppPage() {
     [actionsNode, onActionsChange],
   );
 
-  let body: ReactNode;
+  let body: ReactNode | ((bodyClassName: string | undefined) => ReactNode);
 
   if (found === undefined) {
     body = (
@@ -69,10 +68,17 @@ export function PackageAppPage() {
       </Panel>
     );
   } else if (found.state === 'running') {
-    body = (
+    /**
+     * The package's page, in its place in the frame's layout.
+     *
+     * @param bodyClassName - The classes the layout gives the place.
+     * @returns The page.
+     */
+    body = (bodyClassName: string | undefined) => (
       <PageActionsProvider value={actionsPlace}>
         <PackageSlot
           found={found}
+          className={bodyClassName}
           target={{ kind: 'page', props: { packageId: found.id } }}
           loading={
             <p role="status" className="text-ui text-foreground-subtle">
@@ -104,16 +110,9 @@ export function PackageAppPage() {
   }
 
   return (
-    <LibraryPage
+    <PackagePageFrame
       title={title}
       parent={{ to: '/packages', label: t('packages.packageApp.packages', 'Packages') }}
-      counted={(count) =>
-        translate('packages.pageCount', {
-          count,
-          defaultValue_one: '{{count}} page',
-          defaultValue_other: '{{count}} pages',
-        })
-      }
       action={
         <>
           <div ref={setActionsNode} className="contents" />
@@ -131,9 +130,8 @@ export function PackageAppPage() {
       }
       isPending={isPending}
       error={error}
-      isEmpty={false}
     >
       {body}
-    </LibraryPage>
+    </PackagePageFrame>
   );
 }

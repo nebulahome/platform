@@ -1,6 +1,6 @@
 import { d as EntityTypeDefinition, ht as EntityId, i as SettingsDefinition, r as JsonValue } from "./chunks/json.js";
 import { a as TelemetryResolution, i as TelemetryPoint, n as HistorySeries, r as StateHistoryPoint, t as ChangeCause } from "./chunks/history.js";
-import { A as PlatformLinkProps, B as Theme, C as PackageLinkProps, D as PackageSettings, E as PackageSend, F as RpcState, G as TranslationValues, H as Toasts, I as SendCommand, J as VisibleSettings, K as UiHost, L as SettingsPatch, M as PlatformTarget, N as PluralEnglish, O as PageActionsProps, P as RpcOptions, R as Telemetry, S as PackageInfo, T as PackageRoute, U as Translate, V as ToastMessage, W as Translation, _ as Mutation, a as CustomEntityState, b as OutsideTarget, c as EntityPicture, d as History, f as HistoryQuery, g as Locale, h as LiveState, i as AreaView, j as PlatformNavigate, k as PictureOptions, l as EntityView, m as LiveOptions, n as AreaDraft, o as EntitiesFilter, p as HistoryWindow, q as Viewer, r as AreaKind, s as EntityCardView, t as AreaActions, u as FloatingProps, v as MutationOptions, w as PackageNavigate, x as PackageCall, y as OpenEntityCard, z as TelemetryQuery } from "./chunks/types.js";
+import { $ as UiHost, A as PageBarProps, B as RpcOptions, C as PackageLinkProps, D as PackageSettings, E as PackageSend, F as PictureOptions, G as TelemetryQuery, H as SendCommand, I as PlatformLinkProps, J as ToastMessage, K as Theme, L as PlatformNavigate, M as PageScheme, N as PageScrollProps, O as PageActionsProps, P as PageScroller, Q as TranslationValues, R as PlatformTarget, S as PackageInfo, T as PackageRoute, U as SettingsPatch, V as RpcState, W as Telemetry, X as Translate, Y as Toasts, Z as Translation, _ as Mutation, a as CustomEntityState, b as OutsideTarget, c as EntityPicture, d as History, et as Viewer, f as HistoryQuery, g as Locale, h as LiveState, i as AreaView, j as PageLayout, k as PageBackdropProps, l as EntityView, m as LiveOptions, n as AreaDraft, o as EntitiesFilter, p as HistoryWindow, q as ThemeColors, r as AreaKind, s as EntityCardView, t as AreaActions, tt as VisibleSettings, u as FloatingProps, v as MutationOptions, w as PackageNavigate, x as PackageCall, y as OpenEntityCard, z as PluralEnglish } from "./chunks/types.js";
 import { n as CardProps, o as PageProps, r as EntityViewProps, t as BackgroundProps } from "./chunks/props.js";
 import { ReactElement } from "react";
 //#region src/ui/index.d.ts
@@ -250,5 +250,81 @@ export declare function useEscape(onEscape: () => void, isEnabled?: boolean): vo
  * @returns The time of the last reading, in milliseconds since the epoch.
  */
 export declare function useNow(everyMs?: number): number;
+/**
+ * Draws behind the package's page: the interface lays it across the whole page - under the rail,
+ * behind the header - scrolling with it or staying put, its foot fading into the page's ground.
+ * The package says only what it looks like; one at a time, the last one drawn shown. On a card
+ * or a view it draws nothing. Since 1.17.
+ *
+ * @param props - How tall it is, whether it scrolls, whether it fades, and what it holds.
+ * @returns The backdrop.
+ */
+export declare function PageBackdrop(props: PageBackdropProps): ReactElement;
+/**
+ * A part of a `fill` page that scrolls on its own: the rest of its parent's height, its scrolling
+ * reaching the page's edges with the interface's scrollbar. In a `flow` page it is a plain box.
+ * Since 1.17.
+ *
+ * @param props - The package's classes for it, and what it holds.
+ * @returns The box.
+ */
+export declare function PageScroll(props: PageScrollProps): ReactElement;
+/**
+ * Keeps the package's buttons in view at the foot of its page - Cancel and Save, say - in the
+ * interface's bar. One at a time, the last one drawn shown; on a card or a view it draws nothing.
+ * Since 1.17.
+ *
+ * @param props - What the bar holds.
+ * @returns The bar.
+ */
+export declare function PageBar(props: PageBarProps): ReactElement;
+/**
+ * Says how the package's page takes its room, while the caller is drawn: `fill` makes it exactly
+ * as tall as the room under the header (at least 320 px; on a shorter window the page scrolls),
+ * `flow` - how a page starts - lets it grow. The last caller drawn wins; a card or a view is not
+ * changed. Since 1.17.
+ *
+ * @param layout - `flow` or `fill`.
+ */
+export declare function usePageLayout(layout: PageLayout): void;
+/**
+ * Holds the package's page in one theme, while the caller is drawn: `dark` or `light` whatever the
+ * viewer's, `auto` theirs. The header, the backdrop, the bar and the package's dialogs follow; the
+ * rail and the interface's own dialogs stay in the viewer's. Since 1.17.
+ *
+ * @param scheme - `auto`, `dark` or `light`.
+ */
+export declare function usePageScheme(scheme: PageScheme): void;
+/**
+ * What scrolls the page where the caller is - the `PageScroll` around it, or else the page: to
+ * scroll to the top on arrival, or along while something is dragged. Never look for it among the
+ * interface's elements. Since 1.17.
+ *
+ * @returns The element, null outside a page, and a `scrollTo`.
+ */
+export declare function usePageScroller(): PageScroller;
+/**
+ * The interface's colours as drawn where the package is, for a canvas or WebGL: every `--color-*`
+ * token, resolved to a colour, read again when the theme changes. CSS uses the tokens themselves.
+ * Since 1.17.
+ *
+ * @returns Token to colour.
+ */
+export declare function useThemeColors(): ThemeColors;
+/**
+ * Says the package holds changes not saved yet, while `isDirty` is true: closing or reloading the
+ * tab then asks first, as the interface's own editors do. Moving to another page does not ask -
+ * keep the draft, as they do. Since 1.17.
+ *
+ * @param isDirty - Whether there is something unsaved.
+ */
+export declare function useUnsavedGuard(isDirty: boolean): void;
+/**
+ * Whether the viewer asked for less motion: what an animation written in script checks first (CSS
+ * has `prefers-reduced-motion`). Since 1.17.
+ *
+ * @returns True when motion should be kept to a minimum.
+ */
+export declare function useReducedMotion(): boolean;
 //#endregion
-export type { AreaActions, AreaDraft, AreaKind, AreaView, BackgroundProps, CardProps, ChangeCause, CustomEntityState, EntitiesFilter, EntityCardView, EntityPicture, EntityView, EntityViewProps, FloatingProps, History, HistoryQuery, HistorySeries, HistoryWindow, LiveOptions, LiveState, Locale, Mutation, MutationOptions, OpenEntityCard, OutsideTarget, PackageCall, PackageInfo, PackageLinkProps, PackageNavigate, PackageRoute, PackageSend, PackageSettings, PageActionsProps, PageProps, PictureOptions, PlatformLinkProps, PlatformNavigate, PlatformTarget, PluralEnglish, RpcOptions, RpcState, SendCommand, SettingsPatch, StateHistoryPoint, Telemetry, TelemetryPoint, TelemetryQuery, TelemetryResolution, Theme, ToastMessage, Toasts, Translate, Translation, TranslationValues, UiHost, Viewer, VisibleSettings };
+export type { AreaActions, AreaDraft, AreaKind, AreaView, BackgroundProps, CardProps, ChangeCause, CustomEntityState, EntitiesFilter, EntityCardView, EntityPicture, EntityView, EntityViewProps, FloatingProps, History, HistoryQuery, HistorySeries, HistoryWindow, LiveOptions, LiveState, Locale, Mutation, MutationOptions, OpenEntityCard, OutsideTarget, PackageCall, PackageInfo, PackageLinkProps, PackageNavigate, PackageRoute, PackageSend, PackageSettings, PageActionsProps, PageBackdropProps, PageBarProps, PageLayout, PageProps, PageScheme, PageScrollProps, PageScroller, PictureOptions, PlatformLinkProps, PlatformNavigate, PlatformTarget, PluralEnglish, RpcOptions, RpcState, SendCommand, SettingsPatch, StateHistoryPoint, Telemetry, TelemetryPoint, TelemetryQuery, TelemetryResolution, Theme, ThemeColors, ToastMessage, Toasts, Translate, Translation, TranslationValues, UiHost, Viewer, VisibleSettings };
