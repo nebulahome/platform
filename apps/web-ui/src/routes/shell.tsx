@@ -60,7 +60,9 @@ export function PagePlaceholder() {
  * The page sits in a box of its own beside the rail, and the packages' floating windows in a layer
  * over that box: a window is held to the page and never covers the rail, however wide the rail is
  * or is becoming. The integrations' app windows - a container's own page - are in a layer of their
- * own between the two.
+ * own between the two. The page's scrolling column reaches back under the rail all the same
+ * (`page-scroll`, by the `--rail-inset` the sidebar sets here), so what a page paints behind itself
+ * runs on behind the card instead of stopping at its edge.
  *
  * An entity opens in a dialog over any page, named in the address (`?entity=`): its host is here,
  * so every page, card and package opens it the same way. So is the command palette's, which Ctrl+K

@@ -39,6 +39,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -1130,6 +1131,47 @@ export function Sidebar() {
 
     return (): void => {
       observer.disconnect();
+    };
+  }, []);
+
+  // Every page's column scrolls on under the rail (`page-scroll`), so a page's ground - a
+  // package's backdrop - has no edge beside the card. How far back it reaches is the frame's width,
+  // set as `--rail-inset` on the box the rail and the page share. Measured every frame of the
+  // card's opening and shutting, before paint, so the edge never shows mid-way either.
+  useLayoutEffect(() => {
+    const box = frame.current;
+    const host = box?.parentElement;
+
+    if (box === null || host === null || host === undefined) {
+      return undefined;
+    }
+
+    /**
+     * Sets the inset.
+     *
+     * @param width - The frame's width, fractions kept: rounded, a hairline of the page showed.
+     */
+    const set = (width: number): void => {
+      host.style.setProperty('--rail-inset', `${String(width)}px`);
+    };
+
+    set(box.getBoundingClientRect().width);
+
+    if (typeof ResizeObserver === 'undefined') {
+      return (): void => {
+        host.style.removeProperty('--rail-inset');
+      };
+    }
+
+    const observer = new ResizeObserver(([entry]) => {
+      set(entry?.borderBoxSize[0]?.inlineSize ?? box.getBoundingClientRect().width);
+    });
+
+    observer.observe(box);
+
+    return (): void => {
+      observer.disconnect();
+      host.style.removeProperty('--rail-inset');
     };
   }, []);
 

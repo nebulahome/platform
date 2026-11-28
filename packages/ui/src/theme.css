@@ -726,11 +726,18 @@
  * never shifts - and puts that room inside its right gutter, so what it holds stands 32 px from
  * both sides with a bar and without one. Every page that scrolls by itself uses it rather than
  * `overflow-y-auto px-8`; its top and bottom padding are the page's own.
+ *
+ * The box reaches back under the floating rail by `--rail-inset` (the rail's frame, set by the
+ * sidebar on the shell) and pads its content forward by as much: what it holds stands where it
+ * did, and what it paints - a package's backdrop measured from this box - runs on behind the
+ * card to the window's edge, not cut beside it. Outside the shell (a dialog in a portal) the
+ * inset is 0.
  */
 @utility page-scroll {
   overflow-y: auto;
   scrollbar-gutter: stable;
-  padding-left: var(--page-gutter);
+  margin-left: calc(-1 * var(--rail-inset, 0px));
+  padding-left: calc(var(--rail-inset, 0px) + var(--page-gutter));
   padding-right: calc(var(--page-gutter) - var(--scrollbar-size));
 }
 
