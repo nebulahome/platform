@@ -21,11 +21,14 @@ import {
   WS_CLOSE_UNAUTHENTICATED,
   WS_HEARTBEAT_INTERVAL_MS,
   WS_MAX_CLIENT_MESSAGE_BYTES,
+  WS_MAX_PACKAGE_PAGES,
   WS_MAX_PACKAGE_TOPICS,
   wsClientMessageSchema,
   type GrantedPermission,
   type Identity,
   type PackageLiveInbox,
+  type PackagePresence,
+  type PackageRpcCaller,
   type WsClientMessage,
   type WsServerMessage,
   type WsTopic,
@@ -35,7 +38,7 @@ import { isPermitted } from '../auth/permissions.js';
 import { verifyAccessToken } from '../auth/tokens.js';
 import type { ApiContext } from '../context.js';
 import { readableEntityIds } from '../services/entities.js';
-import { liveKey } from '../services/events.js';
+import { liveKey, type OpenPage } from '../services/events.js';
 
 /** What one open socket is doing. */
 type SocketState = {
@@ -57,6 +60,9 @@ type SocketState = {
   /** Which packages' live topics it follows. */
   readonly packageTopics: Set<string>;
 
+  /** The package pages it holds open, said `closed` when it closes. */
+  readonly packagePages: Map<string, OpenPage>;
+
   /** How many messages it may still send now, and when that was last worked out. */
   readonly budget: { tokens: number; at: number };
 
@@ -67,7 +73,7 @@ type SocketState = {
 /** A message about a package's live channel. */
 export type PackageLiveRequest = Extract<
   WsClientMessage,
-  { type: 'package_subscribe' | 'package_unsubscribe' | 'package_send' }
+  { type: 'package_subscribe' | 'package_unsubscribe' | 'package_send' | 'package_page' }
 >;
 
 /** The socket a package live request came on, as {@link handlePackageLive} needs it. */
@@ -78,6 +84,9 @@ export type PackageLiveSocket = {
   /** Which packages' live topics it follows, changed in place. */
   readonly packageTopics: Set<string>;
 
+  /** The package pages it holds open, changed in place. */
+  readonly packagePages: Map<string, OpenPage>;
+
   /** Sends it one message. */
   readonly send: (message: WsServerMessage) => void;
 
@@ -86,8 +95,27 @@ export type PackageLiveSocket = {
 };
 
 /**
- * Follows, leaves or sends to one of a package's live topics, for whoever may read packages: the
- * same permission its methods' reads take.
+ * Tells a package one of its pages opened or closed.
+ *
+ * @param bus - The bus, when connected: a page said while it is not is learnt at the next sync.
+ * @param page - The page.
+ * @param state - Open or closed.
+ * @param traceId - The trace id of the socket's upgrade.
+ */
+export function publishPresence(
+  bus: ApiContext['bus'],
+  page: OpenPage,
+  state: PackagePresence['state'],
+  traceId: string,
+): void {
+  const presence: PackagePresence = { pageId: page.pageId, state, caller: page.caller };
+
+  bus?.publish(busSubjects.packagePresence(page.packageId), presence, { traceId });
+}
+
+/**
+ * Follows, leaves or sends to one of a package's live topics, or opens or closes one of its
+ * pages, for whoever may read packages: the same permission its methods' reads take.
  *
  * @param context - The bus to send on, and the fan-out that keeps retained messages.
  * @param socket - The socket that asked.
@@ -98,7 +126,14 @@ export function handlePackageLive(
   socket: PackageLiveSocket,
   message: PackageLiveRequest,
 ): void {
-  const { identity, packageTopics, send } = socket;
+  const { identity, packageTopics, packagePages, send } = socket;
+
+  if (message.type === 'package_page') {
+    handlePackagePage(context, socket, message);
+
+    return;
+  }
+
   const key = liveKey(message.packageId, message.topic);
 
   if (message.type === 'package_unsubscribe') {
@@ -120,11 +155,16 @@ export function handlePackageLive(
       return;
     }
 
-    // Who sent it is the socket's identity, never what the message says.
+    // Who sent it is the socket's identity, never what the message says; and its page only one
+    // this socket holds open, so a tab cannot speak for another's.
     const inbox: PackageLiveInbox = {
       topic: message.topic,
       data: message.data,
-      caller: { userId: identity.userId, username: identity.username, role: identity.role },
+      caller: callerOf(identity),
+      ...(message.pageId !== undefined &&
+      packagePages.has(liveKey(message.packageId, message.pageId))
+        ? { pageId: message.pageId }
+        : {}),
     };
 
     context.bus.publish(busSubjects.packageLiveInbox(message.packageId), inbox, {
@@ -156,6 +196,72 @@ export function handlePackageLive(
       data: retained,
     });
   }
+}
+
+/**
+ * Who a socket's messages come from, as a package hears it.
+ *
+ * @param identity - The socket's identity.
+ * @returns The caller.
+ */
+function callerOf(identity: Identity): PackageRpcCaller {
+  return { userId: identity.userId, username: identity.username, role: identity.role };
+}
+
+/**
+ * Opens or closes one of a package's pages on a socket, and tells the package when that changed
+ * anything.
+ *
+ * @param context - The bus to tell the package on.
+ * @param socket - The socket that asked.
+ * @param message - The page, and whether it opened or closed.
+ */
+function handlePackagePage(
+  context: Pick<ApiContext, 'bus'>,
+  socket: PackageLiveSocket,
+  message: Extract<PackageLiveRequest, { type: 'package_page' }>,
+): void {
+  const { identity, packagePages, send, traceId } = socket;
+  const key = liveKey(message.packageId, message.pageId);
+  const open = packagePages.get(key);
+
+  if (message.state === 'closed') {
+    if (open !== undefined) {
+      packagePages.delete(key);
+      publishPresence(context.bus, open, 'closed', traceId);
+    }
+
+    return;
+  }
+
+  if (!isPermitted(identity.permissions, 'package:read')) {
+    send({ type: 'error', code: 'PERMISSION', message: 'Reading packages is not permitted' });
+
+    return;
+  }
+
+  if (open !== undefined) {
+    return;
+  }
+
+  if (packagePages.size >= WS_MAX_PACKAGE_PAGES) {
+    send({
+      type: 'error',
+      code: 'VALIDATION',
+      message: `A socket holds at most ${String(WS_MAX_PACKAGE_PAGES)} package pages open`,
+    });
+
+    return;
+  }
+
+  const page: OpenPage = {
+    packageId: message.packageId,
+    pageId: message.pageId,
+    caller: callerOf(identity),
+  };
+
+  packagePages.set(key, page);
+  publishPresence(context.bus, page, 'open', traceId);
 }
 
 /**
@@ -391,6 +497,7 @@ export function registerWebSocket(
         requested: undefined,
         topics: new Set<WsTopic>(),
         packageTopics: new Set<string>(),
+        packagePages: new Map<string, OpenPage>(),
         budget: { tokens: WS_CLIENT_MESSAGES_PER_SECOND, at: context.now().getTime() },
         detach: undefined,
       };
@@ -470,6 +577,13 @@ export function registerWebSocket(
         }
 
         state.detach?.();
+
+        // A tab closed, reloaded or lost its network: its pages are gone with its socket.
+        for (const page of state.packagePages.values()) {
+          publishPresence(context.bus, page, 'closed', request.traceId);
+        }
+
+        state.packagePages.clear();
       });
 
       socket.on('error', (error: unknown) => {
@@ -560,6 +674,7 @@ export function registerWebSocket(
                 canRead: (entityId: string): boolean => state.readable.has(entityId),
                 topics: state.topics,
                 packageTopics: state.packageTopics,
+                packagePages: state.packagePages,
 
                 /**
                  * Sends one message, and takes a device event as the cue to look at the
@@ -612,13 +727,15 @@ export function registerWebSocket(
           if (
             message.data.type === 'package_subscribe' ||
             message.data.type === 'package_unsubscribe' ||
-            message.data.type === 'package_send'
+            message.data.type === 'package_send' ||
+            message.data.type === 'package_page'
           ) {
             handlePackageLive(
               context,
               {
                 identity: state.identity,
                 packageTopics: state.packageTopics,
+                packagePages: state.packagePages,
                 send,
                 traceId: request.traceId,
               },

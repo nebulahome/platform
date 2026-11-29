@@ -662,6 +662,9 @@ export type UiHost = {
 
   /** Since 1.17. */
   readonly useReducedMotion: () => boolean;
+
+  /** Since 1.18. */
+  readonly usePageId: () => string;
 };
 
 /**

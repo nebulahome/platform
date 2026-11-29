@@ -35,7 +35,19 @@ function partsOf(key: string): { readonly packageId: string; readonly topic: str
   return { packageId: key.slice(0, space), topic: key.slice(space + 1) };
 }
 
-/** The packages' live topics of one tab. */
+/**
+ * A new id for one of a package's interfaces: from `getRandomValues`, which, unlike
+ * `randomUUID`, an interface served over plain HTTP has too.
+ *
+ * @returns 24 hex digits.
+ */
+export function newPageId(): string {
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) =>
+    byte.toString(16).padStart(2, '0'),
+  ).join('');
+}
+
+/** The packages' live topics and open interfaces of one tab. */
 export class PackageLive {
   /** Who listens to each followed topic. */
   readonly #listeners = new Map<string, Set<() => void>>();
@@ -43,17 +55,24 @@ export class PackageLive {
   /** The last message heard on each followed topic. */
   readonly #data = new Map<string, JsonValue>();
 
+  /** The packages' interfaces open in this tab: page id to package. */
+  readonly #pages = new Map<string, string>();
+
   /** The socket, while it is authenticated. */
   #send: LiveSender | undefined;
 
   /**
-   * Starts sending on an authenticated socket, and follows every topic followed again: a new
-   * socket follows nothing.
+   * Starts sending on an authenticated socket, and opens every page and follows every topic
+   * again: a new socket holds nothing, and the server said `closed` for the old one's pages.
    *
    * @param send - Sends on it.
    */
   public attach(send: LiveSender): void {
     this.#send = send;
+
+    for (const [pageId, packageId] of this.#pages) {
+      send({ type: 'package_page', packageId, pageId, state: 'open' });
+    }
 
     for (const key of this.#listeners.keys()) {
       send({ type: 'package_subscribe', ...partsOf(key) });
@@ -107,15 +126,40 @@ export class PackageLive {
   }
 
   /**
+   * Holds one of a package's interfaces open, telling its server, on this socket and every one
+   * after it.
+   *
+   * @param packageId - The package.
+   * @param pageId - The interface, as {@link newPageId} named it.
+   * @returns What closes it.
+   */
+  public open(packageId: string, pageId: string): () => void {
+    this.#pages.set(pageId, packageId);
+    this.#send?.({ type: 'package_page', packageId, pageId, state: 'open' });
+
+    return (): void => {
+      this.#pages.delete(pageId);
+      this.#send?.({ type: 'package_page', packageId, pageId, state: 'closed' });
+    };
+  }
+
+  /**
    * Sends a package's server a message; one sent while the socket is down is lost, as the SDK
    * says.
    *
    * @param packageId - The package.
    * @param topic - The topic.
    * @param data - The message.
+   * @param pageId - The interface it comes from.
    */
-  public send(packageId: string, topic: string, data: JsonValue): void {
-    this.#send?.({ type: 'package_send', packageId, topic, data });
+  public send(packageId: string, topic: string, data: JsonValue, pageId?: string): void {
+    this.#send?.({
+      type: 'package_send',
+      packageId,
+      topic,
+      data,
+      ...(pageId === undefined ? {} : { pageId }),
+    });
   }
 
   /**

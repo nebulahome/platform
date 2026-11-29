@@ -23,11 +23,14 @@ import {
   jsonObjectSchema,
   libraryEventSchema,
   packageLiveMessageSchema,
+  packagePresenceSyncSchema,
   platformEventSchema,
   stateChangedEventSchema,
   type JsonObject,
   type JsonValue,
   type LibraryKind,
+  type PackagePresence,
+  type PackageRpcCaller,
   type WsServerMessage,
   integrationEventSchema,
 } from '@nebulahome/contracts';
@@ -56,6 +59,9 @@ export type Subscriber = {
   /** Which packages' live topics it follows, each as {@link liveKey} writes it. */
   readonly packageTopics: Set<string>;
 
+  /** The package pages it holds open, by {@link liveKey} of the package and the page. */
+  readonly packagePages?: ReadonlyMap<string, OpenPage>;
+
   /** Sends one message. */
   readonly send: (message: WsServerMessage) => void;
 
@@ -64,6 +70,13 @@ export type Subscriber = {
    * tag, without a device event.
    */
   readonly registryChanged?: () => void;
+};
+
+/** One package page open on a socket, and whose tab it is in. */
+export type OpenPage = {
+  readonly packageId: string;
+  readonly pageId: string;
+  readonly caller: PackageRpcCaller;
 };
 
 /**
@@ -401,6 +414,40 @@ export class EventFanout {
           for (const subscriber of this.#subscribers) {
             if (subscriber.packageTopics.has(key)) {
               this.#deliver(subscriber, forward);
+            }
+          }
+        },
+      ),
+    );
+
+    this.#subscriptions.push(
+      client.subscribe(
+        BUS_PATTERNS.allPackagePresenceSync,
+        packagePresenceSyncSchema,
+
+        /**
+         * Says `open` again for every page of the package open now: a process that just started
+         * heard none of them open.
+         *
+         * @param request - Nothing.
+         * @param context - The subject, whose fourth token names the package.
+         */
+        (request, context): void => {
+          const packageId = context.subject.split('.')[3] ?? '';
+
+          for (const subscriber of this.#subscribers) {
+            for (const page of subscriber.packagePages?.values() ?? []) {
+              if (page.packageId === packageId) {
+                const presence: PackagePresence = {
+                  pageId: page.pageId,
+                  state: 'open',
+                  caller: page.caller,
+                };
+
+                client.publish(busSubjects.packagePresence(packageId), presence, {
+                  traceId: context.header.traceId,
+                });
+              }
             }
           }
         },

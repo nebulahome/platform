@@ -332,6 +332,28 @@ type LivePublishOptions = {
 /** What a live message's handler is told besides the message: who sent it. Since 1.5. */
 type LiveCall = {
   readonly caller: RpcCaller;
+  /**
+   * The page it came from, as `usePageId` and `ctx.live.onPresence` name it. Absent on a platform
+   * before 1.18, and from a client that is not a page. Since 1.18.
+   */
+  readonly pageId?: string;
+};
+/**
+ * One open interface of the package - its page, a card, its background, a floating window, each
+ * in one tab - opened or closed. Since 1.18.
+ */
+type PagePresence = {
+  /** The page, as its interface reads it with `usePageId`; new each time it mounts. */
+  readonly pageId: string;
+  /**
+   * `open` when it mounts; `closed` as soon as it unmounts or its socket closes - the tab closed,
+   * reloaded or lost its network. Its socket is also replaced every few minutes, when its access
+   * token is refreshed: `closed` then `open` again for the same `pageId` within a moment, so wait
+   * a little before acting on a `closed` that is costly to undo.
+   */
+  readonly state: 'open' | 'closed';
+  /** Whose tab it is in. */
+  readonly caller: RpcCaller;
 };
 /** Hearing one topic of the package's interfaces' live messages. Since 1.5. */
 type LiveOnMessage = {
@@ -539,6 +561,15 @@ type ServerContext<TSettings = undefined> = {
      * A message its schema refuses is logged and dropped: nobody waits for an answer.
      */
     readonly onMessage: LiveOnMessage;
+    /**
+     * Hears its pages open and close (see {@link PagePresence}). The pages open when it is called
+     * are told at once, as `open`, and so are those already open when the package (re)starts:
+     * the platform says them again to a process that starts.
+     *
+     * Absent on a platform before 1.18: check `typeof ctx.live.onPresence === 'function'`, so the
+     * package still runs there. Since 1.18.
+     */
+    readonly onPresence?: (handler: (presence: PagePresence) => Awaitable<void>) => Unsubscribe;
   };
   readonly services: {
     /** Answers a service other packages call; a name provided twice, or reserved, throws. */
@@ -548,4 +579,4 @@ type ServerContext<TSettings = undefined> = {
   };
 };
 //#endregion
-export { ServiceCallFunction as A, StandardResult as B, RpcAccess as C, ServerContext as D, RpcMethod as E, TelemetryRead as F, Unsubscribe as I, SafeParser as L, SettingsChange as M, StateChange as N, ServerSettings as O, SyncResult as P, Schema as R, ReportOptions as S, RpcCaller as T, StandardSchemaV1 as V, LiveCall as _, CustomEntities as a, LogMethod as b, EntityFilter as c, HistoryAnswer as d, HistoryRead as f, HouseEntity as g, HouseDevice as h, CustomCommand as i, ServiceProvide as j, ServiceCall as k, EntityInput as l, HouseArea as m, CapabilityEntityInput as n, CustomEntityInput as o, House as p, ContainerStatus as r, DeviceInput as s, Awaitable as t, EntitySnapshot as u, LiveOnMessage as v, RpcCall as w, Logger as x, LivePublishOptions as y, SchemaIssue as z };
+export { ServiceCall as A, SchemaIssue as B, ReportOptions as C, RpcMethod as D, RpcCaller as E, SyncResult as F, StandardSchemaV1 as H, TelemetryRead as I, Unsubscribe as L, ServiceProvide as M, SettingsChange as N, ServerContext as O, StateChange as P, SafeParser as R, PagePresence as S, RpcCall as T, StandardResult as V, LiveCall as _, CustomEntities as a, LogMethod as b, EntityFilter as c, HistoryAnswer as d, HistoryRead as f, HouseEntity as g, HouseDevice as h, CustomCommand as i, ServiceCallFunction as j, ServerSettings as k, EntityInput as l, HouseArea as m, CapabilityEntityInput as n, CustomEntityInput as o, House as p, ContainerStatus as r, DeviceInput as s, Awaitable as t, EntitySnapshot as u, LiveOnMessage as v, RpcAccess as w, Logger as x, LivePublishOptions as y, Schema as z };

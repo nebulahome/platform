@@ -22,6 +22,7 @@ import {
   PACKAGE_RPC_METHOD,
   PACKAGE_SETTINGS_METHOD,
   packageLiveMessageSchema,
+  packagePresenceSyncSchema,
   packageRpcReplySchema,
   parseEntityId,
   stateReportSchema,
@@ -137,6 +138,77 @@ describe("a package's context", () => {
     expect(() => made.context.live.onMessage('clip.watch', () => undefined)).toThrow(
       /heard already/u,
     );
+  });
+
+  it('asks for its open pages as it starts, keeps them, and tells a later listener at once', async () => {
+    const transport = new FakeTransport();
+    const platform = new BusClient({ transport, source: 'api', logger });
+    const caller = { userId: 'u-1', username: 'ada', role: 'owner' };
+    let asked = 0;
+
+    platform.subscribe(busSubjects.packagePresenceSync('nvr'), packagePresenceSyncSchema, () => {
+      asked += 1;
+    });
+
+    const made = createPackageContext({
+      client: new BusClient({ transport, source: 'nvr', logger }),
+      id: 'nvr',
+      version: '1.4.0',
+      platformVersion: '1.2.0',
+      settings: {},
+      dataDir: '/data/packages/nvr/data',
+      cacheDir: '/data/cache/packages/nvr',
+      logger,
+      signal: new AbortController().signal,
+    });
+    const early: string[] = [];
+    const late: string[] = [];
+    const heard: (string | undefined)[] = [];
+    const onPresence = made.context.live.onPresence;
+
+    handle = made;
+
+    if (onPresence === undefined) {
+      throw new Error('The platform hears presence');
+    }
+
+    onPresence(({ pageId, state }) => {
+      early.push(`${pageId} ${state}`);
+    });
+    made.context.live.onMessage('clip.watch', (data, call) => {
+      heard.push(call.pageId);
+    });
+
+    for (const [pageId, state] of [
+      ['p1', 'open'],
+      ['p1', 'open'],
+      ['p2', 'open'],
+      ['p2', 'closed'],
+      ['p3', 'closed'],
+    ] as const) {
+      platform.publish(busSubjects.packagePresence('nvr'), { pageId, state, caller });
+    }
+
+    platform.publish(busSubjects.packageLiveInbox('nvr'), {
+      topic: 'clip.watch',
+      data: null,
+      caller,
+      pageId: 'p1',
+    });
+
+    await vi.waitFor(() => {
+      expect(early).toEqual(['p1 open', 'p2 open', 'p2 closed']);
+      expect(heard).toEqual(['p1']);
+    });
+
+    onPresence(({ pageId, state, caller: who }) => {
+      late.push(`${pageId} ${state} ${who.username}`);
+    });
+
+    await vi.waitFor(() => {
+      expect(late).toEqual(['p1 open ada']);
+    });
+    expect(asked).toBe(1);
   });
 
   it('hands core the devices with their entities named after the package', async () => {

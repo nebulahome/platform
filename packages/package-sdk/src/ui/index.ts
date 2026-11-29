@@ -358,6 +358,21 @@ export function usePackageSend(): PackageSend {
 }
 
 /**
+ * The id of this open interface - its page, a card, its background, a floating window, in this
+ * tab - as the package's server hears it in `ctx.live.onPresence` and in a live message's
+ * `pageId`: what ties a message to the page that sent it, and a page's going to its `closed`.
+ * New each time the interface mounts, and the same across its socket's reconnections. Empty on an
+ * interface before 1.18, which tells the server of no pages. Since 1.18.
+ *
+ * @returns The id.
+ */
+export function usePageId(): string {
+  const lent = lentMember(UI_MODULE, 'usePageId');
+
+  return lent === undefined ? '' : lent();
+}
+
+/**
  * A camera's latest still, fetched again every so often, or an image entity's picture, fetched
  * again when it changes: an address an `<img>` shows, let go of when a newer one replaces it.
  *

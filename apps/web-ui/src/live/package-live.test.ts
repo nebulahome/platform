@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { WsClientMessage } from '@nebulahome/contracts';
 
-import { PackageLive } from './package-live';
+import { newPageId, PackageLive } from './package-live';
 
 describe('PackageLive', () => {
   it('follows a topic once however many listen, and leaves it with the last', () => {
@@ -61,5 +61,35 @@ describe('PackageLive', () => {
       { type: 'package_send', packageId: 'music', topic: 'browser', data: { playback: 'paused' } },
     ]);
     expect(live.read('music', 'browser.ab12')).toBe(1);
+  });
+
+  it('opens its pages again on every new socket, and closes one when it unmounts', () => {
+    const live = new PackageLive();
+    const sent: WsClientMessage[] = [];
+    const pageId = newPageId();
+
+    const close = live.open('music', pageId);
+
+    live.attach((message) => {
+      sent.push(message);
+    });
+    live.send('music', 'browser', null, pageId);
+    live.detach();
+    live.attach((message) => {
+      sent.push(message);
+    });
+    close();
+    live.detach();
+    live.attach((message) => {
+      sent.push(message);
+    });
+
+    expect(pageId).toMatch(/^[0-9a-f]{24}$/);
+    expect(sent).toEqual([
+      { type: 'package_page', packageId: 'music', pageId, state: 'open' },
+      { type: 'package_send', packageId: 'music', topic: 'browser', data: null, pageId },
+      { type: 'package_page', packageId: 'music', pageId, state: 'open' },
+      { type: 'package_page', packageId: 'music', pageId, state: 'closed' },
+    ]);
   });
 });

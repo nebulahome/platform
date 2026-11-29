@@ -44,6 +44,7 @@ import {
   PACKAGE_SETTINGS_METHOD,
   packageLiveInboxSchema,
   packageObjectPrefix,
+  packagePresenceSchema,
   packageRpcRequestSchema,
   packageSettingsChangeSchema,
   parseEntityId,
@@ -83,6 +84,7 @@ import type {
   HistoryRead,
   LiveCall,
   LivePublishOptions,
+  PagePresence,
   RpcAccess,
   RpcCall,
   Schema,
@@ -139,6 +141,9 @@ type LiveTopic = {
   readonly input: Schema<unknown> | undefined;
   readonly handler: (data: unknown, call: LiveCall) => Awaitable<void>;
 };
+
+/** What hears the package's pages open and close. */
+type PresenceHandler = (presence: PagePresence) => Awaitable<void>;
 
 /** One service, as the context keeps it. */
 type Service = {
@@ -362,6 +367,10 @@ export function createPackageContext(options: PackageContextOptions): PackageCon
     (command: CustomCommand<Readonly<Record<string, CustomValue>>>) => Awaitable<void>
   >();
   const settingsHandlers = new Set<(change: SettingsChange<JsonObject>) => Awaitable<void>>();
+  const presenceHandlers = new Set<PresenceHandler>();
+
+  // The package's pages open now, and whose tab each is in.
+  const openPages = new Map<string, PackageRpcCaller>();
   let settings: JsonObject = options.settings;
   let onCommand: ((command: CapabilityCommand) => Awaitable<void>) | undefined;
 
@@ -512,7 +521,10 @@ export function createPackageContext(options: PackageContextOptions): PackageCon
         }
 
         try {
-          await topic.handler(data, { caller: message.caller });
+          await topic.handler(data, {
+            caller: message.caller,
+            ...(message.pageId === undefined ? {} : { pageId: message.pageId }),
+          });
         } catch (error: unknown) {
           logger.error({ err: error, topic: message.topic }, 'A live message failed');
         }
@@ -544,7 +556,74 @@ export function createPackageContext(options: PackageContextOptions): PackageCon
         return {};
       },
     ),
+    client.subscribe(
+      busSubjects.packagePresence(id),
+      packagePresenceSchema,
+
+      /**
+       * Keeps which pages are open, and tells whoever listens of a change: an `open` said again
+       * for a page known open (the sync below) changes nothing. One at a time, so a page's
+       * `closed` never overtakes its `open`.
+       *
+       * @param presence - The page, open or closed, and whose tab it is in.
+       */
+      (presence): void => {
+        const isOpen = openPages.has(presence.pageId);
+
+        if (presence.state === 'open' ? isOpen : !isOpen) {
+          return;
+        }
+
+        if (presence.state === 'open') {
+          openPages.set(presence.pageId, presence.caller);
+        } else {
+          openPages.delete(presence.pageId);
+        }
+
+        for (const handler of presenceHandlers) {
+          tellPresence(handler, presence);
+        }
+      },
+    ),
   );
+
+  // Asked after the subscription above, so no answer is missed: `api` says `open` again for every
+  // page open now, which this process, just started, has not heard.
+  client.publish(busSubjects.packagePresenceSync(id), {});
+
+  /**
+   * Tells one listener of presence, logging what it throws.
+   *
+   * @param handler - The listener.
+   * @param presence - What changed.
+   */
+  function tellPresence(handler: PresenceHandler, presence: PagePresence): void {
+    void (async (): Promise<void> => {
+      try {
+        await handler(presence);
+      } catch (error: unknown) {
+        logger.error({ err: error, pageId: presence.pageId }, 'A listener of presence failed');
+      }
+    })();
+  }
+
+  /**
+   * Hears the package's pages open and close; the pages open now are told at once as `open`.
+   *
+   * @param handler - What hears them.
+   * @returns What stops it hearing.
+   */
+  function onPresence(handler: PresenceHandler): Unsubscribe {
+    presenceHandlers.add(handler);
+
+    for (const [pageId, caller] of openPages) {
+      tellPresence(handler, { pageId, state: 'open', caller });
+    }
+
+    return (): void => {
+      presenceHandlers.delete(handler);
+    };
+  }
 
   /**
    * Registers a method of the package's interface.
@@ -1280,7 +1359,7 @@ export function createPackageContext(options: PackageContextOptions): PackageCon
     },
 
     rpc: { method: rpcMethod },
-    live: { publish: publishLive, onMessage: onLiveMessage },
+    live: { publish: publishLive, onMessage: onLiveMessage, onPresence },
     services: { provide, call: callService },
   };
 

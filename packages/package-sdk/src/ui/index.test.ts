@@ -18,6 +18,7 @@ import {
   usePackageLive,
   usePackageRpc,
   usePackageSend,
+  usePageId,
   useStateHistory,
   useTelemetry,
   useToast,
@@ -130,6 +131,18 @@ describe('the forwarders', () => {
     expect(() => usePackage()).toThrow(
       'usePackage is lent by the NebulaHome interface, and there is none here',
     );
+  });
+});
+
+describe('usePageId', () => {
+  it('is the page the interface names, and empty where it names none', () => {
+    lend('1.17.0', { [UI_MODULE]: {} });
+
+    expect(usePageId()).toBe('');
+
+    lend('1.18.0', { [UI_MODULE]: { usePageId: () => 'ab12' } });
+
+    expect(usePageId()).toBe('ab12');
   });
 });
 

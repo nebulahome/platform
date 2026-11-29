@@ -19,7 +19,7 @@ import { changeContextSchema } from './entity-state.js';
 import { jsonObjectSchema, jsonValueSchema } from './json.js';
 import { LIBRARY_KINDS } from './library-events.js';
 import { packageIdSchema } from './package-id.js';
-import { packageLiveTopicSchema } from './packet-manager.js';
+import { packageLiveTopicSchema, packagePageIdSchema } from './packet-manager.js';
 import { DEVICE_EVENTS, deviceEventSchema } from './registration.js';
 import { containerEventSchema } from './supervisor.js';
 import { timestampSchema } from './timestamp.js';
@@ -49,6 +49,9 @@ export const WS_CLIENT_MESSAGES_PER_SECOND = 50;
 
 /** How many package topics one socket may follow at once. */
 export const WS_MAX_PACKAGE_TOPICS = 64;
+
+/** How many package pages one socket may hold open at once. */
+export const WS_MAX_PACKAGE_PAGES = 64;
 
 /** What a client may subscribe to. */
 export const WS_TOPICS = [
@@ -116,6 +119,20 @@ export const wsClientMessageSchema = z.discriminatedUnion('type', [
     packageId: packageIdSchema,
     topic: packageLiveTopicSchema,
     data: jsonValueSchema,
+
+    /** The page it comes from, which the package hears with it. */
+    pageId: packagePageIdSchema.optional(),
+  }),
+
+  /**
+   * One of a package's interfaces mounted or unmounted in this tab: the package hears it, and
+   * `closed` for every page still open when the socket closes.
+   */
+  z.object({
+    type: z.literal('package_page'),
+    packageId: packageIdSchema,
+    pageId: packagePageIdSchema,
+    state: z.enum(['open', 'closed']),
   }),
   z.object({ type: z.literal('ping') }),
 ]);

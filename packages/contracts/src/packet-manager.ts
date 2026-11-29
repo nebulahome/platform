@@ -569,6 +569,12 @@ export const packageLiveMessageSchema = z.strictObject({
 /** A package's live message to its interfaces. */
 export type PackageLiveMessage = z.output<typeof packageLiveMessageSchema>;
 
+/**
+ * One open interface of a package in one tab - its page, a card, its background, a floating
+ * window - as the interface names it when it mounts it.
+ */
+export const packagePageIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/, 'Must be a page id');
+
 /** What an interface sent a package on the live channel: `pkg.<id>.live_in`. */
 export const packageLiveInboxSchema = z.strictObject({
   topic: packageLiveTopicSchema,
@@ -576,10 +582,28 @@ export const packageLiveInboxSchema = z.strictObject({
 
   /** Who sent it, as `api` authenticated them: never what the interface says. */
   caller: packageRpcCallerSchema,
+
+  /** The page it came from; absent from a client that names none. */
+  pageId: packagePageIdSchema.optional(),
 });
 
 /** What an interface sent a package on the live channel. */
 export type PackageLiveInbox = z.output<typeof packageLiveInboxSchema>;
+
+/** A package's page opened or closed in a tab: `pkg.<id>.presence`. */
+export const packagePresenceSchema = z.strictObject({
+  pageId: packagePageIdSchema,
+  state: z.enum(['open', 'closed']),
+
+  /** Whose tab, as `api` authenticated them. */
+  caller: packageRpcCallerSchema,
+});
+
+/** A package's page opened or closed in a tab. */
+export type PackagePresence = z.output<typeof packagePresenceSchema>;
+
+/** A package's process asking to hear its open pages again: `pkg.<id>.presence_sync`. */
+export const packagePresenceSyncSchema = z.strictObject({});
 
 // --- what `api` answers the interface --------------------------------------------------------
 

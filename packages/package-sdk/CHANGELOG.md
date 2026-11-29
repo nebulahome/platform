@@ -3,6 +3,19 @@
 The SDK's version is the version of the package API the platform implements: a minor version adds
 to it, a major one breaks it, and a patch leaves it as it is.
 
+## 1.18.0
+
+- **Page presence:** the server hears which of its interfaces are open. A page is one open
+  interface in one tab - its page, a card, its background, a floating window.
+  - `ctx.live.onPresence(handler)` → `Unsubscribe`: the handler hears `PagePresence`
+    (`{ pageId, state, caller }`, `state` being `open` or `closed`), `closed` as soon as the page
+    unmounts or its socket closes. The pages open when it subscribes are told at once as `open`,
+    and the platform says them again to a process that (re)starts. Optional in `ServerContext['live']`: absent on an older platform, so a package
+    checks `typeof ctx.live.onPresence === 'function'`.
+  - `LiveCall.pageId`: the page a live message came from.
+  - `usePageId()` in `/ui`: the id the server sees for this interface; `''` on an older interface.
+  - `/testing`: `setPresence(pageId, state, caller?)`, and `sendLive` takes a `pageId`.
+
 ## 1.17.0
 
 - **The page contract:** what a package's page needs from the page it is drawn in, said rather

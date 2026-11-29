@@ -215,6 +215,23 @@ export const busSubjects = {
   packageLiveInbox: (packageId: string): string => `${BUS_SUBJECT_PREFIX}.pkg.${packageId}.live_in`,
 
   /**
+   * A package's interface opened or closed in a tab (`ctx.live.onPresence`), said by `api`.
+   *
+   * @param packageId - The package whose interface it is.
+   * @returns The subject the package listens on.
+   */
+  packagePresence: (packageId: string): string => `${BUS_SUBJECT_PREFIX}.pkg.${packageId}.presence`,
+
+  /**
+   * A package's process asking, as it starts, to hear `open` again for every page open now.
+   *
+   * @param packageId - The package asking.
+   * @returns The subject `api` answers on, with presence messages.
+   */
+  packagePresenceSync: (packageId: string): string =>
+    `${BUS_SUBJECT_PREFIX}.pkg.${packageId}.presence_sync`,
+
+  /**
    * A camera's frames, as bytes: the one subject that carries no envelope (camera.ts).
    *
    * @param entityId - The camera.
@@ -264,6 +281,9 @@ export const BUS_PATTERNS = {
 
   /** Every package's live messages to its interfaces. A package id is one token. */
   allPackageLive: `${BUS_SUBJECT_PREFIX}.pkg.*.live`,
+
+  /** Every package's ask to hear its open pages again. */
+  allPackagePresenceSync: `${BUS_SUBJECT_PREFIX}.pkg.*.presence_sync`,
 
   /** Every telemetry reading. The JetStream stream is configured on this pattern. */
   allTelemetry: `${BUS_SUBJECT_PREFIX}.telemetry.>`,

@@ -7,7 +7,7 @@ import { z } from 'zod';
 
 import { defineEntityType, defineSettings, field, SDK_VERSION } from '../index.js';
 
-import { defineServer, type ServerContext } from './index.js';
+import { defineServer, type PagePresence, type RpcCaller, type ServerContext } from './index.js';
 
 const settings = defineSettings({
   city: field.text({ label: 'City', isRequired: true }),
@@ -82,6 +82,31 @@ describe('a server', () => {
         const answer = ctx.services.call('nvr', 'count', {}, { output: z.number() });
 
         expectTypeOf(answer).toEqualTypeOf<Promise<number>>();
+
+        return undefined;
+      },
+    });
+  });
+
+  it('types page presence as something an older platform may lack, and a message’s page', () => {
+    defineServer({
+      start(ctx) {
+        // @ts-expect-error - absent on a platform before 1.18, so it is checked before it is called
+        ctx.live.onPresence(() => undefined);
+
+        if (typeof ctx.live.onPresence === 'function') {
+          const stop = ctx.live.onPresence((presence) => {
+            expectTypeOf(presence).toEqualTypeOf<PagePresence>();
+            expectTypeOf(presence.state).toEqualTypeOf<'open' | 'closed'>();
+            expectTypeOf(presence.caller).toEqualTypeOf<RpcCaller>();
+          });
+
+          expectTypeOf(stop).toEqualTypeOf<() => void>();
+        }
+
+        ctx.live.onMessage('browser', (data, call) => {
+          expectTypeOf(call.pageId).toEqualTypeOf<string | undefined>();
+        });
 
         return undefined;
       },

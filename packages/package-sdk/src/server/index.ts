@@ -32,6 +32,7 @@ export type {
   LivePublishOptions,
   LogMethod,
   Logger,
+  PagePresence,
   ReportOptions,
   RpcAccess,
   RpcCall,

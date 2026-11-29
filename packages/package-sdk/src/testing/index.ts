@@ -37,6 +37,7 @@ import type {
   LiveCall,
   LivePublishOptions,
   Logger,
+  PagePresence,
   ReportOptions,
   RpcAccess,
   RpcCall,
@@ -161,9 +162,31 @@ export type TestContext<TSettings extends SettingsDefinition | undefined> = {
    * @param topic - The topic.
    * @param data - The message.
    * @param caller - Who sends; a test user when not said.
+   * @param pageId - The page it comes from (since 1.18); none when not said.
    * @returns Once handled; rejects when nothing hears the topic or its schema refuses it.
    */
-  readonly sendLive: (topic: string, data: JsonValue, caller?: RpcCaller) => Promise<void>;
+  readonly sendLive: (
+    topic: string,
+    data: JsonValue,
+    caller?: RpcCaller,
+    pageId?: string,
+  ) => Promise<void>;
+
+  /**
+   * Opens or closes one of the package's pages as a tab would, for `ctx.live.onPresence`: an
+   * `open` for a page open already, or a `closed` for one that is not, changes nothing, and a
+   * listener that comes later hears the pages open then. Since 1.18.
+   *
+   * @param pageId - The page.
+   * @param state - Open or closed.
+   * @param caller - Whose tab; a test user when not said.
+   * @returns Once every listener heard it.
+   */
+  readonly setPresence: (
+    pageId: string,
+    state: PagePresence['state'],
+    caller?: RpcCaller,
+  ) => Promise<void>;
 
   /**
    * Routes a command as the platform would: to the entity type's handler for a custom one, to
@@ -438,6 +461,8 @@ export function createTestContext<TSettings extends SettingsDefinition | undefin
       readonly handler: (data: unknown, call: LiveCall) => Awaitable<void>;
     }
   >();
+  const presenceHandlers = new Set<(presence: PagePresence) => Awaitable<void>>();
+  const openPages = new Map<string, RpcCaller>();
   const customHandlers = new Map<
     string,
     (command: CustomCommand<Readonly<Record<string, CustomValue>>>) => Awaitable<void>
@@ -1062,7 +1087,28 @@ export function createTestContext<TSettings extends SettingsDefinition | undefin
       },
     },
     rpc: { method: rpcMethod },
-    live: { publish: publishLive, onMessage: onLiveMessage },
+    live: {
+      publish: publishLive,
+      onMessage: onLiveMessage,
+
+      /**
+       * Hears the package's pages open and close; those open now are told at once.
+       *
+       * @param handler - What hears them.
+       * @returns What stops it hearing.
+       */
+      onPresence: (handler) => {
+        presenceHandlers.add(handler);
+
+        for (const [pageId, caller] of openPages) {
+          void handler({ pageId, state: 'open', caller });
+        }
+
+        return (): void => {
+          presenceHandlers.delete(handler);
+        };
+      },
+    },
     services: { provide, call: callService },
   };
 
@@ -1093,17 +1139,19 @@ export function createTestContext<TSettings extends SettingsDefinition | undefin
      * @param topic - The topic.
      * @param data - The message.
      * @param caller - Who sends.
+     * @param pageId - The page it comes from.
      * @throws {Error} When nothing hears the topic, or its schema refuses the message.
      */
-    sendLive: async (topic, data, caller = TEST_CALLER) => {
+    sendLive: async (topic, data, caller = TEST_CALLER, pageId) => {
       const heard = liveHandlers.get(topic);
+      const call: LiveCall = pageId === undefined ? { caller } : { caller, pageId };
 
       if (heard === undefined) {
         throw new Error(`Nothing hears the live topic ${topic}`);
       }
 
       if (heard.input === undefined) {
-        await heard.handler(data, { caller });
+        await heard.handler(data, call);
 
         return;
       }
@@ -1114,7 +1162,29 @@ export function createTestContext<TSettings extends SettingsDefinition | undefin
         throw new Error(`${topic} refused its message: ${checked.message}`);
       }
 
-      await heard.handler(checked.value, { caller });
+      await heard.handler(checked.value, call);
+    },
+    /**
+     * Opens or closes a page.
+     *
+     * @param pageId - The page.
+     * @param state - Open or closed.
+     * @param caller - Whose tab.
+     */
+    setPresence: async (pageId, state, caller = TEST_CALLER) => {
+      if (openPages.has(pageId) === (state === 'open')) {
+        return;
+      }
+
+      if (state === 'open') {
+        openPages.set(pageId, caller);
+      } else {
+        openPages.delete(pageId);
+      }
+
+      await Promise.all(
+        [...presenceHandlers].map(async (handler) => handler({ pageId, state, caller })),
+      );
     },
     /**
      * Routes a command.

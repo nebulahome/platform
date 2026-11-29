@@ -9,10 +9,13 @@ import { FakeTransport } from '@nebulahome/bus/testing';
 import {
   busSubjects,
   packageLiveInboxSchema,
+  packagePresenceSchema,
   WS_CLIENT_MESSAGES_PER_SECOND,
+  WS_MAX_PACKAGE_PAGES,
   WS_MAX_PACKAGE_TOPICS,
   type Identity,
   type PackageLiveInbox,
+  type PackagePresence,
   type WsServerMessage,
 } from '@nebulahome/contracts';
 import { createLogger } from '@nebulahome/logging';
@@ -62,6 +65,7 @@ function socketOf(identity: Identity): { socket: PackageLiveSocket; told: WsServ
     socket: {
       identity,
       packageTopics: new Set(),
+      packagePages: new Map(),
       send: (message) => {
         told.push(message);
       },
@@ -183,6 +187,127 @@ describe('a package’s live channel on the socket', () => {
     ]);
     expect(stranger.socket.packageTopics.size).toBe(0);
     expect(reader.told).toEqual([]);
+  });
+
+  it('tells the package a page opened and closed, once each, for whoever may read packages', async () => {
+    const transport = new FakeTransport();
+    const bus = new BusClient({ transport, source: 'api', logger });
+    const events = new EventFanout(logger);
+    const heard: PackagePresence[] = [];
+    const reader = socketOf(identityWith('package:read'));
+    const stranger = socketOf(identityWith('entity:read'));
+
+    new BusClient({ transport, source: 'music', logger }).subscribe(
+      busSubjects.packagePresence('music'),
+      packagePresenceSchema,
+      (message) => {
+        heard.push(message);
+      },
+    );
+
+    const page = { type: 'package_page', packageId: 'music', pageId: 'tab1-card' } as const;
+
+    handlePackageLive({ bus, events }, stranger.socket, { ...page, state: 'open' });
+    handlePackageLive({ bus, events }, reader.socket, { ...page, state: 'open' });
+    handlePackageLive({ bus, events }, reader.socket, { ...page, state: 'open' });
+    handlePackageLive({ bus, events }, reader.socket, { ...page, state: 'closed' });
+    handlePackageLive({ bus, events }, reader.socket, { ...page, state: 'closed' });
+    await until(() => heard.length >= 2);
+
+    const caller = {
+      userId: '00000000-0000-4000-8000-000000000001',
+      username: 'ada',
+      role: 'member',
+    };
+
+    expect(heard).toEqual([
+      { pageId: 'tab1-card', state: 'open', caller },
+      { pageId: 'tab1-card', state: 'closed', caller },
+    ]);
+    expect(stranger.told).toMatchObject([{ type: 'error', code: 'PERMISSION' }]);
+    expect(stranger.socket.packagePages.size).toBe(0);
+  });
+
+  it('caps the pages a socket holds open', () => {
+    const events = new EventFanout(logger);
+    const { socket, told } = socketOf(identityWith('package:read'));
+
+    for (let index = 0; index <= WS_MAX_PACKAGE_PAGES; index += 1) {
+      handlePackageLive({ bus: undefined, events }, socket, {
+        type: 'package_page',
+        packageId: 'music',
+        pageId: `page${String(index)}`,
+        state: 'open',
+      });
+    }
+
+    expect(socket.packagePages.size).toBe(WS_MAX_PACKAGE_PAGES);
+    expect(told).toMatchObject([{ type: 'error', code: 'VALIDATION' }]);
+  });
+
+  it('passes on a message’s page only when the socket holds it open', async () => {
+    const transport = new FakeTransport();
+    const bus = new BusClient({ transport, source: 'api', logger });
+    const events = new EventFanout(logger);
+    const received: PackageLiveInbox[] = [];
+    const { socket } = socketOf(identityWith('package:read'));
+
+    new BusClient({ transport, source: 'music', logger }).subscribe(
+      busSubjects.packageLiveInbox('music'),
+      packageLiveInboxSchema,
+      (message) => {
+        received.push(message);
+      },
+    );
+
+    handlePackageLive({ bus, events }, socket, {
+      type: 'package_page',
+      packageId: 'music',
+      pageId: 'mine',
+      state: 'open',
+    });
+
+    for (const pageId of ['mine', 'another-tabs']) {
+      handlePackageLive({ bus, events }, socket, {
+        type: 'package_send',
+        packageId: 'music',
+        topic: 'browser',
+        data: null,
+        pageId,
+      });
+    }
+
+    await until(() => received.length >= 2);
+
+    expect(received.map((message) => message.pageId)).toEqual(['mine', undefined]);
+  });
+
+  it('says open again for every page of a package that asks, as it starts', async () => {
+    const transport = new FakeTransport();
+    const music = new BusClient({ transport, source: 'music', logger });
+    const events = new EventFanout(logger);
+    const heard: PackagePresence[] = [];
+    const caller = { userId: 'u1', username: 'ada', role: 'member' };
+
+    events.start(new BusClient({ transport, source: 'api', logger }));
+    events.add({
+      canRead: () => true,
+      topics: new Set(),
+      packageTopics: new Set(),
+      packagePages: new Map([
+        [liveKey('music', 'p1'), { packageId: 'music', pageId: 'p1', caller }],
+        [liveKey('weather', 'p2'), { packageId: 'weather', pageId: 'p2', caller }],
+      ]),
+      send: () => undefined,
+    });
+    music.subscribe(busSubjects.packagePresence('music'), packagePresenceSchema, (message) => {
+      heard.push(message);
+    });
+    music.publish(busSubjects.packagePresenceSync('music'), {});
+    await until(() => heard.length > 0);
+    events.stop();
+
+    expect(heard).toEqual([{ pageId: 'p1', state: 'open', caller }]);
   });
 });
 

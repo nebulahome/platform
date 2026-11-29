@@ -16,7 +16,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
@@ -80,7 +82,7 @@ import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { commandEntity, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { useLive, type LiveReading } from '@/live/live-store';
-import { packageLive } from '@/live/package-live';
+import { newPageId, packageLive } from '@/live/package-live';
 import { callPackage, configurePackage, fetchPackage, PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { FloatingWindow } from '@/packages/floating/floating-window';
 import { packageNamespace } from '@/packages/loader';
@@ -110,8 +112,12 @@ const PackageScopeContext = createContext<PackageScopeValue | null>(null);
 /** The node inside the package's scope its portals go to; null before it is there. */
 const PortalContext = createContext<HTMLElement | null>(null);
 
+/** The open interface being drawn, as the package's server hears it; empty outside one. */
+const PageIdContext = createContext('');
+
 /**
- * Says whose component the children are, and where their portals go.
+ * Says whose component the children are, and where their portals go; and, while it is drawn,
+ * holds it open as one page of the package (`ctx.live.onPresence`), named anew each mount.
  *
  * @param props - The package, the portal node, and the component.
  * @param props.value - The package.
@@ -124,9 +130,16 @@ export function PackageScope(props: {
   readonly portal: HTMLElement | null;
   readonly children: ReactNode;
 }) {
+  const [pageId] = useState(newPageId);
+  const packageId = props.value.id;
+
+  useEffect(() => packageLive.open(packageId, pageId), [packageId, pageId]);
+
   return (
     <PackageScopeContext value={props.value}>
-      <PortalContext value={props.portal}>{props.children}</PortalContext>
+      <PageIdContext value={pageId}>
+        <PortalContext value={props.portal}>{props.children}</PortalContext>
+      </PageIdContext>
     </PackageScopeContext>
   );
 }
@@ -842,13 +855,25 @@ function usePackageLive<TData = SdkJsonValue>(
  */
 function usePackageSend(): PackageSend {
   const scope = usePackage();
+  const pageId = useContext(PageIdContext);
 
   return useCallback(
     (topic: string, data: SdkJsonValue): void => {
-      packageLive.send(scope.id, topic, data as JsonValue);
+      packageLive.send(scope.id, topic, data as JsonValue, pageId);
     },
-    [scope.id],
+    [scope.id, pageId],
   );
+}
+
+/**
+ * The open interface being drawn, as the package's server hears it.
+ *
+ * @returns Its id.
+ */
+function usePageId(): string {
+  usePackage();
+
+  return useContext(PageIdContext);
 }
 
 /**
@@ -929,4 +954,5 @@ export const UI_HOST = {
   useThemeColors,
   useUnsavedGuard: useFrameUnsavedGuard,
   useReducedMotion,
+  usePageId,
 } satisfies UiHost;

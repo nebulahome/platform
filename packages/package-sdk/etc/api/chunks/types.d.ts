@@ -493,6 +493,8 @@ type UiHost = {
   readonly useUnsavedGuard: (isDirty: boolean) => void;
   /** Since 1.17. */
   readonly useReducedMotion: () => boolean;
+  /** Since 1.18. */
+  readonly usePageId: () => string;
 };
 /**
  * What a press may land in without being one outside: one element, or several that count as

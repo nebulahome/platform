@@ -1,6 +1,6 @@
 import { Y as CapabilityName, ht as EntityId, i as SettingsDefinition, ot as ReportedCapabilityState, q as CapabilityCommand, r as JsonValue, t as JsonObject } from "./chunks/json.js";
 import { i as TelemetryPoint, r as StateHistoryPoint } from "./chunks/history.js";
-import { D as ServerContext, N as StateChange, S as ReportOptions, T as RpcCaller, p as House, r as ContainerStatus, s as DeviceInput, t as Awaitable, u as EntitySnapshot } from "./chunks/context.js";
+import { C as ReportOptions, E as RpcCaller, O as ServerContext, P as StateChange, S as PagePresence, p as House, r as ContainerStatus, s as DeviceInput, t as Awaitable, u as EntitySnapshot } from "./chunks/context.js";
 //#region src/testing/index.d.ts
 /** What a test context starts with. */
 export type TestContextOptions<TSettings extends SettingsDefinition | undefined> = {
@@ -88,9 +88,21 @@ export type TestContext<TSettings extends SettingsDefinition | undefined> = {
    * @param topic - The topic.
    * @param data - The message.
    * @param caller - Who sends; a test user when not said.
+   * @param pageId - The page it comes from (since 1.18); none when not said.
    * @returns Once handled; rejects when nothing hears the topic or its schema refuses it.
    */
-  readonly sendLive: (topic: string, data: JsonValue, caller?: RpcCaller) => Promise<void>;
+  readonly sendLive: (topic: string, data: JsonValue, caller?: RpcCaller, pageId?: string) => Promise<void>;
+  /**
+   * Opens or closes one of the package's pages as a tab would, for `ctx.live.onPresence`: an
+   * `open` for a page open already, or a `closed` for one that is not, changes nothing, and a
+   * listener that comes later hears the pages open then. Since 1.18.
+   *
+   * @param pageId - The page.
+   * @param state - Open or closed.
+   * @param caller - Whose tab; a test user when not said.
+   * @returns Once every listener heard it.
+   */
+  readonly setPresence: (pageId: string, state: PagePresence['state'], caller?: RpcCaller) => Promise<void>;
   /**
    * Routes a command as the platform would: to the entity type's handler for a custom one, to
    * `devices.onCommand` otherwise.

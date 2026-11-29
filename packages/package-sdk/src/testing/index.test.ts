@@ -95,6 +95,40 @@ describe('the live channel of a test context', () => {
     await expect(test.sendLive('queue', {})).rejects.toThrow(/Nothing hears/);
     expect(() => test.ctx.live.onMessage('browser', () => undefined)).toThrow(/heard already/);
   });
+
+  it('opens and closes pages, tells a later listener those open, and ties a message to its page', async () => {
+    const test = createTestContext({ id: 'music' });
+    const early: string[] = [];
+    const late: string[] = [];
+    const onPresence = test.ctx.live.onPresence;
+
+    if (onPresence === undefined) {
+      throw new Error('A test context hears presence');
+    }
+
+    onPresence(({ pageId, state }) => {
+      early.push(`${pageId} ${state}`);
+    });
+    await test.setPresence('p1', 'open');
+    await test.setPresence('p1', 'open');
+    await test.setPresence('p2', 'open');
+    await test.setPresence('p2', 'closed');
+    await test.setPresence('p3', 'closed');
+    onPresence(({ pageId, state, caller }) => {
+      late.push(`${pageId} ${state} ${caller.username}`);
+    });
+
+    let from: string | undefined;
+
+    test.ctx.live.onMessage('browser', (data, call) => {
+      from = call.pageId;
+    });
+    await test.sendLive('browser', null, undefined, 'p1');
+
+    expect(early).toEqual(['p1 open', 'p2 open', 'p2 closed']);
+    expect(late).toEqual(['p1 open test']);
+    expect(from).toBe('p1');
+  });
 });
 
 describe('a test context', () => {

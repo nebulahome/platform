@@ -182,6 +182,37 @@ A topic is a letter, then letters, digits and `.`, `_`, `:`, `-`; a message from
 most 1 MB as JSON, one from the interface 64 KB, and an interface sends at most 50 a second.
 Nothing answers a message: a call that wants an answer or an error stays `usePackageCall`.
 
+### Page presence
+
+Since 1.18 the server also hears which of its interfaces are open. A page is one open interface in
+one tab: the package's page, one card, its background, a floating window. It is `open` when it
+mounts, and `closed` as soon as it unmounts or its socket closes (the tab closed, reloaded or lost
+its network). The pages open when a handler subscribes are told to it at once as `open`, and the
+platform says them again to a process that (re)starts, so a server learns them without asking.
+
+```ts
+// on the server: absent on a platform before 1.18, so check for it
+if (typeof ctx.live.onPresence === 'function') {
+  ctx.live.onPresence(({ pageId, state, caller }) => {
+    if (state === 'closed') pauseWhatPlaysIn(pageId);
+  });
+}
+
+// a live message says which page sent it
+ctx.live.onMessage('player.report', (report, { pageId }) => {
+  /* pageId: string | undefined */
+});
+```
+
+```tsx
+const pageId = usePageId(); // the id the server sees for this interface; '' before 1.18
+```
+
+A page's socket is replaced every few minutes, when its access token is refreshed: the server
+then hears `closed` and `open` again for the same `pageId` within a moment, so wait a little
+before acting on a `closed` that is costly to undo. In a test, `setPresence(pageId, state)` opens
+and closes pages and `sendLive(topic, data, caller, pageId)` sends from one.
+
 ## The background and floating windows
 
 A component drawn on every page for as long as somebody is signed in and the package runs, for

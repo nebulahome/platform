@@ -16,10 +16,15 @@ import { Socket } from 'node:net';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { BusClient } from '@nebulahome/bus';
+import { FakeTransport } from '@nebulahome/bus/testing';
 import {
+  busSubjects,
   CURRENT_API_VERSION,
+  packagePresenceSchema,
   TRACE_ID_HEADER,
   WS_CLOSE_UNAUTHENTICATED,
+  type PackagePresence,
   type WsServerMessage,
 } from '@nebulahome/contracts';
 import { secretsKeyFrom } from '@nebulahome/db';
@@ -508,6 +513,67 @@ describe('the live socket', () => {
       await closeSocket(server, socket);
 
       expect(context.events.size).toBe(0);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('closes every page it held open when it drops', async () => {
+    const transport = new FakeTransport();
+    const database = gatedDatabase();
+    const base = await testContext(database.db);
+    const context: ApiContext = {
+      ...base,
+      bus: new BusClient({ transport, source: 'api', logger: base.logger }),
+    };
+    const server = await buildServer(context);
+    const heard: PackagePresence[] = [];
+
+    new BusClient({ transport, source: 'music', logger: context.logger }).subscribe(
+      busSubjects.packagePresence('music'),
+      packagePresenceSchema,
+      (message) => {
+        heard.push(message);
+      },
+    );
+
+    try {
+      await server.ready();
+
+      const socket = await server.injectWS('/api/v1/ws', { socket: new Socket() });
+      const told: WsServerMessage[] = [];
+
+      socket.on('message', (raw: unknown) => {
+        told.push(JSON.parse(String(raw)) as WsServerMessage);
+      });
+      database.release();
+      socket.send(
+        JSON.stringify({ type: 'authenticate', accessToken: await validToken('package:read') }),
+      );
+      await vi.waitFor(() => {
+        expect(told).toContainEqual(expect.objectContaining({ type: 'welcome' }));
+      });
+
+      for (const pageId of ['page-a', 'card-b']) {
+        socket.send(
+          JSON.stringify({ type: 'package_page', packageId: 'music', pageId, state: 'open' }),
+        );
+      }
+
+      await vi.waitFor(() => {
+        expect(heard).toHaveLength(2);
+      });
+      await closeSocket(server, socket);
+      await vi.waitFor(() => {
+        expect(heard).toHaveLength(4);
+      });
+
+      expect(heard.map(({ pageId, state }) => `${pageId} ${state}`)).toEqual([
+        'page-a open',
+        'card-b open',
+        'page-a closed',
+        'card-b closed',
+      ]);
     } finally {
       await server.close();
     }
