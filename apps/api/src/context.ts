@@ -16,6 +16,7 @@ import type { ApiConfig } from './config.js';
 import type { IdempotencyStore } from './http/idempotency.js';
 import type { AuditLog } from './services/audit.js';
 import type { EventFanout } from './services/events.js';
+import type { FirewallLiveCache } from './services/firewall-live.js';
 import type { GeoipUpdater } from './services/geoip-updater.js';
 import type { IconService } from './services/icons.js';
 import type { MaintenanceMonitor } from './services/maintenance.js';
@@ -67,6 +68,9 @@ export type ApiContext = {
 
   /** Downloads that location data on its schedule and when asked. */
   readonly geoip: GeoipUpdater;
+
+  /** The firewall's last five minutes and the last word from `netwatch`. */
+  readonly firewall: FirewallLiveCache;
 
   /** The signing key for access tokens. */
   readonly jwtSecret: Uint8Array;

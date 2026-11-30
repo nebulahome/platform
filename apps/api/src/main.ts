@@ -37,6 +37,7 @@ import { AutoAdoption } from './services/auto-adoption.js';
 import { stopCoreRetries } from './services/core-retry.js';
 import { followDescribedDevices } from './services/described-devices.js';
 import { EventFanout } from './services/events.js';
+import { FirewallLiveCache } from './services/firewall-live.js';
 import { GeoipUpdater } from './services/geoip-updater.js';
 import { createIconStore, IconService } from './services/icons.js';
 import { libraryKindOf } from './services/library-events.js';
@@ -159,6 +160,9 @@ async function start(): Promise<void> {
     events.start(client);
   }
 
+  const firewall = new FirewallLiveCache({ db: database.db, events, logger });
+  const firewallSubscriptions = client === undefined ? [] : firewall.start(client);
+
   const idempotency = new IdempotencyStore();
 
   idempotency.start();
@@ -225,6 +229,7 @@ async function start(): Promise<void> {
     }),
     geo,
     geoip,
+    firewall,
     jwtSecret: new TextEncoder().encode(config.API_JWT_SECRET),
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
     secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),
@@ -304,6 +309,8 @@ async function start(): Promise<void> {
         events.stop();
         autoAdoption.stop();
         geoip.stop();
+        firewall.stop();
+        for (const subscription of firewallSubscriptions) subscription.unsubscribe();
         described?.unsubscribe();
         maintenance.stop();
         await connection?.close();

@@ -276,6 +276,7 @@ const TOPIC_PERMISSIONS: Partial<Record<WsTopic, string>> = {
   discovery: 'device:read',
   containers: 'container:read',
   backups: 'settings:read',
+  firewall: 'firewall:read',
   packages: 'package:read',
 };
 
@@ -773,6 +774,11 @@ export function registerWebSocket(
 
             state.topics.add(message.data.topic);
             send({ type: 'subscribed', topic: message.data.topic });
+
+            // The firewall's page gets the last five minutes at once, then the changes.
+            if (message.data.topic === 'firewall') {
+              send({ type: 'firewall_live', live: context.firewall.snapshot() });
+            }
 
             return;
           }

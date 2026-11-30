@@ -467,6 +467,17 @@ export class EventFanout {
   }
 
   /**
+   * Sends one message to every socket following a topic, for a topic fed from somewhere other than a bus event
+   * of its own (the firewall's live list, gathered and paced by its cache).
+   *
+   * @param topic - The topic.
+   * @param message - What to send.
+   */
+  public broadcast(topic: string, message: WsServerMessage): void {
+    this.#dispatch(topic, null, message);
+  }
+
+  /**
    * Registers an open socket.
    *
    * @param subscriber - The socket.

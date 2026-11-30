@@ -86,3 +86,40 @@ describe('the settings', () => {
     expect(response.statusCode).toBe(400);
   });
 });
+
+describe('the page', () => {
+  it('reads its state and its summary with firewall:read', async () => {
+    const status = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/status',
+      headers: { authorization: await bearer('firewall:read') },
+    });
+    expect(status.statusCode).toBe(200);
+    expect(status.json()).toMatchObject({
+      netwatch: null,
+      isStale: false,
+      enabled: true,
+      internet: 'everyone',
+      geoip: 'never',
+    });
+
+    const summary = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/summary?period=1h',
+      headers: { authorization: await bearer('firewall:read') },
+    });
+    expect(summary.statusCode).toBe(200);
+    const body = summary.json<{ series: unknown[]; bucketSeconds: number }>();
+    expect(body.bucketSeconds).toBe(120);
+    expect(body.series).toHaveLength(30);
+  });
+
+  it('is not shown without firewall:read', async () => {
+    const response = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/summary',
+      headers: { authorization: await bearer('settings:read') },
+    });
+    expect(response.statusCode).toBe(403);
+  });
+});

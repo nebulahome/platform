@@ -328,6 +328,9 @@ describe('the topics a socket may follow', () => {
 
     expect(missingTopicPermission(admin, 'containers')).toBeUndefined();
     expect(missingTopicPermission(admin, 'automations')).toBe('automation:read');
+    // The firewall shows where the people of the house connect from: owners and admins only.
+    expect(missingTopicPermission(admin, 'firewall')).toBe('firewall:read');
+    expect(missingTopicPermission(identityWith('firewall:read'), 'firewall')).toBeUndefined();
     // What the broker pages are told travels on discovery: their reads take device:read too.
     expect(missingTopicPermission(identityWith('device:read'), 'discovery')).toBeUndefined();
 

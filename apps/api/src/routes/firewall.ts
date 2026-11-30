@@ -2,20 +2,30 @@
  * The firewall's routes (HANDOFF_FIREWALL.md §9.2): its settings, kept apart from the generic ones so that
  * `settings:write` alone cannot open or close the house to the internet, and its location data.
  */
+import { and, asc, eq, isNotNull } from 'drizzle-orm';
+
 import {
   FIREWALL_SETTING_PREFIX,
   busSubjects,
+  firewallOverviewSchema,
+  firewallSummaryQuerySchema,
+  firewallSummarySchema,
   geoipStatusSchema,
   settingsResponseSchema,
   updateSettingsRequestSchema,
+  type FirewallOverview,
+  type FirewallSummary,
   type GeoipStatus,
   type SettingView,
 } from '@nebulahome/contracts';
+import { schema } from '@nebulahome/db';
 
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
 import { auditOrigin } from '../services/audit.js';
+import { readFirewallSettings } from '../services/firewall-settings.js';
+import { readFirewallSummary } from '../services/firewall-summary.js';
 import {
   auditableChanges,
   readSettingValues,
@@ -42,6 +52,87 @@ async function firewallSettings(context: ApiContext): Promise<{ items: SettingVi
  * @param context - The service context.
  */
 export function registerFirewallRoutes(environment: RouteEnvironment, context: ApiContext): void {
+  defineRoute(
+    environment,
+    {
+      method: 'GET',
+      url: '/firewall/status',
+      summary: "Read the firewall's state",
+      tag: 'Firewall',
+      permission: 'firewall:read',
+      response: firewallOverviewSchema,
+    },
+
+    /**
+     * Reads what the page says under its title: whether the firewall is on and for whom, what `netwatch` can do
+     * here, whether the location data is there, and where the house is on the map.
+     *
+     * @param route - Who is asking.
+     * @returns The state.
+     */
+    async (route): Promise<FirewallOverview> => {
+      requirePermission(route.identity, 'firewall:read');
+
+      const { areas } = schema.registry;
+      const [settings, geoip, houses] = await Promise.all([
+        readFirewallSettings(context.db),
+        context.geoip.status(),
+        context.db
+          .select({ name: areas.name, latitude: areas.latitude, longitude: areas.longitude })
+          .from(areas)
+          .where(
+            and(eq(areas.kind, 'house'), isNotNull(areas.latitude), isNotNull(areas.longitude)),
+          )
+          .orderBy(asc(areas.sortOrder))
+          .limit(1),
+      ]);
+      const netwatch = context.firewall.status();
+      const house = houses[0];
+
+      return {
+        netwatch: netwatch?.status ?? null,
+        isStale: netwatch?.isStale ?? false,
+        enabled: settings.enabled,
+        offUntil: settings.offUntil === null ? null : new Date(settings.offUntil),
+        internet: settings.internet,
+        countries: [...settings.countries],
+        geoip: geoip.state,
+        home:
+          house?.latitude == null || house.longitude == null
+            ? null
+            : {
+                latitude: house.latitude,
+                longitude: house.longitude,
+                label: house.name.slice(0, 120),
+              },
+      };
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'GET',
+      url: '/firewall/summary',
+      summary: 'Read what the firewall saw in a period',
+      tag: 'Firewall',
+      permission: 'firewall:read',
+      query: firewallSummaryQuerySchema,
+      response: firewallSummarySchema,
+    },
+
+    /**
+     * Reads the tiles, the Traffic bars, the countries and the parts of Nebula for a period.
+     *
+     * @param route - The period and who is asking.
+     * @returns The summary.
+     */
+    async (route): Promise<FirewallSummary> => {
+      requirePermission(route.identity, 'firewall:read');
+      return readFirewallSummary(context.db, route.query.period, context.now());
+    },
+  );
+
   defineRoute(
     environment,
     {
