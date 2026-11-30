@@ -34,6 +34,16 @@ done
 mkdir -p "$data/cache/maps"
 chown -R nebula-api:nebula-api "$data/cache/maps"
 
+# The firewall's (HANDOFF_FIREWALL.md §7): root holds `firewall/`, so nobody else can rename what is
+# in it; the location data in it is the api's to write and everybody's to read, since `netwatch`
+# turns it into the kernel's rules. `netwatch/` keeps the rules last applied, root's alone.
+mkdir -p "$data/firewall/geoip" "$data/netwatch"
+chown root:root "$data/firewall" "$data/netwatch"
+chmod 0755 "$data/firewall"
+chmod 0700 "$data/netwatch"
+chown -R nebula-api:nebula-api "$data/firewall/geoip"
+chmod 0755 "$data/firewall/geoip"
+
 # Node's compile cache (nebula-env): in the container, not the data directory, so a new image
 # starts with an empty one; a folder for root, one for `nebula` and one for `nebula-api`, as none
 # can write into what another made.

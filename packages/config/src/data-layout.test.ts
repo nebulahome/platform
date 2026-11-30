@@ -30,6 +30,8 @@ describe('resolveDataLayout', () => {
       cache: path.join(root, 'cache'),
       mapTiles: path.join(root, 'cache', 'maps'),
       backups: path.join(root, 'backups'),
+      geoip: path.join(root, 'firewall', 'geoip'),
+      netwatch: path.join(root, 'netwatch'),
     });
   });
 

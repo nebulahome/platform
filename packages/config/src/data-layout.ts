@@ -17,6 +17,8 @@
  * │   ├── installed/<name>/<folder>/ the folders of the containers the owner installed
  * │   └── compose/<project>/       the compose projects the owner wrote, and their folders
  * ├── secrets/                     the instance keys, when not in the environment
+ * ├── firewall/geoip/              the location data, which `api` downloads and `netwatch` reads
+ * ├── netwatch/                    the firewall's last rules that worked, `netwatch`'s alone
  * ├── cache/                       anything that can be fetched or computed again
  * │   ├── maps/                    map tiles
  * │   └── containers/<id>/<volume>/ the volumes of those containers that can be made again
@@ -102,6 +104,18 @@ export const MAPS_DIRECTORY = 'maps';
 export const BACKUPS_DIRECTORY = 'backups';
 
 /**
+ * The firewall's files, root's own. Under it the location data, which `api` downloads and every service may read:
+ * not under the cache, which `nebula` can write, since `netwatch` turns those files into the kernel's rules.
+ */
+export const FIREWALL_DIRECTORY = 'firewall';
+
+/** The location data, under the firewall's folder. */
+export const GEOIP_DIRECTORY = 'geoip';
+
+/** The last rules `netwatch` applied that worked, put back first when it starts: root's alone. */
+export const NETWATCH_DIRECTORY = 'netwatch';
+
+/**
  * What a backup of the data directory leaves out: its own output, which would otherwise contain
  * every earlier backup; the cache, which is fetched again; and the keys, which belong in a backup
  * only when it is encrypted, since next to a database dump they open everything sealed in it.
@@ -164,6 +178,12 @@ export type DataLayout = {
 
   /** What the backups write. */
   readonly backups: string;
+
+  /** The location data: one folder per copy and a `CURRENT` file naming the one in use. */
+  readonly geoip: string;
+
+  /** The rules `netwatch` last applied. */
+  readonly netwatch: string;
 };
 
 /**
@@ -193,5 +213,7 @@ export function resolveDataLayout(config: {
     cache,
     mapTiles: path.join(cache, MAPS_DIRECTORY),
     backups: path.join(root, BACKUPS_DIRECTORY),
+    geoip: path.join(root, FIREWALL_DIRECTORY, GEOIP_DIRECTORY),
+    netwatch: path.join(root, NETWATCH_DIRECTORY),
   };
 }
