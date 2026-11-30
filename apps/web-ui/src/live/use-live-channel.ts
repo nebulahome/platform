@@ -53,6 +53,7 @@ import { THREAD_QUERY_KEYS } from '@/library/thread-api';
 import { LiveClient, type LiveStatus } from '@/live/live-client';
 import { useLive } from '@/live/live-store';
 import { packageLive } from '@/live/package-live';
+import { pageTopics } from '@/live/page-topics';
 import { PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
 import { devicePath } from '@/routes/library/device/device-path';
@@ -501,6 +502,7 @@ export function useLiveChannel(): void {
       onMessage: (message): void => {
         useLive.getState().apply(message);
         packageLive.apply(message);
+        pageTopics.apply(message);
         refresh(staleAfter(message));
 
         if (message.type === 'device_event' && changesEntities(message)) {
@@ -568,6 +570,10 @@ export function useLiveChannel(): void {
           packageLive.attach((message) => {
             client.send(message);
           });
+          // And the topics the pages open follow, such as the firewall's live traffic.
+          pageTopics.attach((message) => {
+            client.send(message);
+          });
 
           // A restart or an update under way since before this page opened, or since the channel
           // dropped, is read once: its events are only told as they happen.
@@ -582,6 +588,7 @@ export function useLiveChannel(): void {
             .catch(() => undefined);
         } else {
           packageLive.detach();
+          pageTopics.detach();
         }
 
         useLive.getState().setStatus(next);
@@ -603,6 +610,7 @@ export function useLiveChannel(): void {
       client.stop();
       useLive.getState().reset();
       packageLive.reset();
+      pageTopics.reset();
     };
   }, [status, queryClient]);
 }

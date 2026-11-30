@@ -1,0 +1,916 @@
+/**
+ * "Where connections come from" (boards FW-Page, FW-Country, FW-Local): the world in Equal Earth, each country
+ * tinted by what came from it, arcs towards the house - let in, stopped short of its halo, going out - and the
+ * house itself. Over it, the countries in a glass panel, the country under the pointer, and the zoom.
+ *
+ * The countries come from the location data on the server: nothing is looked up outside.
+ */
+import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+
+import type { FirewallOverview, FirewallSummary } from '@nebulahome/contracts';
+import { AppIcon, cn } from '@nebulahome/ui';
+
+import {
+  arcBetween,
+  centreOf,
+  graticulePath,
+  MAP_COUNTRIES,
+  MAP_VIEWS,
+  MAP_WIDTH,
+  project,
+  spherePath,
+} from '@/firewall/world-map';
+import { shortCount } from '@/lib/format-count';
+import { regionName } from '@/lib/region-names';
+
+import {
+  CountryCode,
+  FirewallCard,
+  LegendChip,
+  TONE_CLASS,
+  ToneDot,
+  TRAFFIC_TONE,
+  type TrafficTone,
+} from './firewall-ui';
+
+/** One country as the map draws it. */
+type CountryTraffic = FirewallSummary['countries'][number];
+
+/** Which kinds of traffic are drawn. */
+export type MapShow = { readonly in: boolean; readonly stop: boolean; readonly out: boolean };
+
+/** The halo around the house, where stopped arcs end, in the map's units. */
+const HALO = 15;
+
+const SPHERE = spherePath();
+const GRATICULE = graticulePath();
+
+/**
+ * A country's fill: the countries admitted strong, the others by what they sent.
+ *
+ * @param country - Its traffic, if any.
+ * @param isAdmitted - Whether the country rule admits it.
+ * @param maxStopped - The most any country had stopped, to scale the orange.
+ * @returns A CSS colour.
+ */
+function fillOf(
+  country: CountryTraffic | undefined,
+  isAdmitted: boolean,
+  maxStopped: number,
+): string {
+  const land = 'var(--fw-land)';
+  if (isAdmitted) return `color-mix(in srgb, ${TRAFFIC_TONE.in} 40%, ${land})`;
+  if (!country) return land;
+  if (country.letIn > 0) return `color-mix(in srgb, ${TRAFFIC_TONE.in} 26%, ${land})`;
+  if (country.stopped > 0) {
+    const share = 7 + 20 * Math.sqrt(country.stopped / Math.max(1, maxStopped));
+    return `color-mix(in srgb, ${TRAFFIC_TONE.stop} ${share.toFixed(0)}%, ${land})`;
+  }
+  if (country.out > 0) return `color-mix(in srgb, ${TRAFFIC_TONE.out} 16%, ${land})`;
+  return land;
+}
+
+/** A route on the map. */
+type Route = {
+  readonly key: string;
+  readonly kind: TrafficTone;
+  readonly code: string;
+  readonly d: string;
+  readonly from: readonly [number, number];
+  readonly to: readonly [number, number];
+  readonly width: number;
+};
+
+/**
+ * Renders the map card.
+ *
+ * @param props - What to draw.
+ * @param props.summary - The period's countries and totals.
+ * @param props.overview - Where the house is and who may connect.
+ * @param props.periodText - The period, written, for the card's line.
+ * @param props.onAllCountries - Opens the list of every country.
+ * @param props.selected - The country picked, whose routes alone are drawn.
+ * @param props.onSelect - Picks a country, or none.
+ * @returns The card.
+ */
+export function FirewallMap(props: {
+  readonly summary: FirewallSummary;
+  readonly overview: FirewallOverview;
+  readonly periodText: string;
+  readonly onAllCountries: () => void;
+  readonly selected: string | null;
+  readonly onSelect: (code: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const { summary, overview } = props;
+  const [show, setShow] = useState<MapShow>({ in: true, stop: true, out: true });
+  const [view, setView] = useState<'world' | 'europe'>('world');
+  const [hovered, setHovered] = useState<string | null>(null);
+  const { selected, onSelect: setSelected } = props;
+  const [isPanelOpen, setPanelOpen] = useState(true);
+
+  const fromInternet = summary.totals.letIn + summary.totals.stopped;
+  const isQuiet = fromInternet === 0;
+  const effectiveShow: MapShow = isQuiet ? { in: false, stop: false, out: show.out } : show;
+  const byCode = useMemo(
+    () => new Map(summary.countries.map((each) => [each.country, each])),
+    [summary.countries],
+  );
+  const admitted = new Set(overview.internet === 'countries' ? overview.countries : []);
+  const maxStopped = Math.max(1, ...summary.countries.map((each) => each.stopped));
+  const home =
+    overview.home === null ? null : project(overview.home.longitude, overview.home.latitude);
+  // A country picked in Europe brings Europe close, as the house most likely is there too.
+  const picked = selected === null ? null : centreOf(selected);
+  const europe = MAP_VIEWS.europe;
+  const isPickedInEurope =
+    picked !== null &&
+    picked[0] >= europe[0] &&
+    picked[0] <= europe[0] + europe[2] &&
+    picked[1] >= europe[1] &&
+    picked[1] <= europe[1] + europe[3];
+  const shown = isPickedInEurope ? 'europe' : view;
+  const box = MAP_VIEWS[shown];
+  const scale = box[2] / MAP_WIDTH;
+
+  const routes = useMemo<Route[]>(() => {
+    if (home === null) return [];
+    const max = Math.max(
+      1,
+      ...summary.countries.map((each) => Math.max(each.letIn, each.stopped, each.out)),
+    );
+    /**
+     * An arc's width, from its count.
+     *
+     * @param n - The count.
+     * @returns The width, in the map's units.
+     */
+    const width = (n: number): number => 0.7 + 1.5 * Math.sqrt(n / max);
+    const list: Route[] = [];
+    for (const each of summary.countries) {
+      const centre = centreOf(each.country);
+      // Too close to draw an arc: the house glows instead.
+      if (centre === null || Math.hypot(centre[0] - home[0], centre[1] - home[1]) < HALO * 1.6)
+        continue;
+      if (each.stopped > 0) {
+        const arc = arcBetween(centre, home, { stopAt: HALO });
+        list.push({
+          key: `${each.country}-stop`,
+          kind: 'stop',
+          code: each.country,
+          d: arc.d,
+          from: centre,
+          to: arc.end,
+          width: width(each.stopped),
+        });
+      }
+      if (each.letIn > 0) {
+        const arc = arcBetween(centre, home, { bow: 0.34 });
+        list.push({
+          key: `${each.country}-in`,
+          kind: 'in',
+          code: each.country,
+          d: arc.d,
+          from: centre,
+          to: arc.end,
+          width: width(each.letIn),
+        });
+      }
+      if (each.out > 0) {
+        const arc = arcBetween(home, centre, { bow: 0.2 });
+        list.push({
+          key: `${each.country}-out`,
+          kind: 'out',
+          code: each.country,
+          d: arc.d,
+          from: home,
+          to: arc.end,
+          width: width(each.out),
+        });
+      }
+    }
+    return list;
+  }, [home, summary.countries]);
+
+  const visible = routes.filter(
+    (route) =>
+      (route.kind === 'in'
+        ? effectiveShow.in
+        : route.kind === 'stop'
+          ? effectiveShow.stop
+          : effectiveShow.out) &&
+      (selected === null || route.code === selected),
+  );
+  const ordered = [...summary.countries].sort(
+    (a, b) => b.letIn + b.stopped + b.out - (a.letIn + a.stopped + a.out),
+  );
+  const panelList = isQuiet ? ordered.filter((each) => each.out > 0) : ordered;
+  const hoveredTraffic = hovered === null ? undefined : byCode.get(hovered);
+  const selectedTraffic = selected === null ? undefined : byCode.get(selected);
+
+  /**
+   * Where a point of the map lands in its box, as CSS percentages.
+   *
+   * @param point - The point.
+   * @returns The left and top.
+   */
+  const place = (point: readonly [number, number]): { left: string; top: string } => ({
+    left: `${(((point[0] - box[0]) / box[2]) * 100).toFixed(2)}%`,
+    top: `${(((point[1] - box[1]) / box[3]) * 100).toFixed(2)}%`,
+  });
+
+  return (
+    <FirewallCard
+      title={t('firewall.map.title', 'Where connections come from')}
+      sub={
+        isQuiet
+          ? t('firewall.map.quietSub', '{{period}} · only the connections this server opened', {
+              period: props.periodText,
+            })
+          : t(
+              'firewall.map.sub',
+              '{{period}} · countries come from the location data on this server, nothing is looked up outside',
+              {
+                period: props.periodText,
+              },
+            )
+      }
+      right={
+        <>
+          <LegendChip
+            label={t('firewall.legend.letIn', 'Let in')}
+            count={summary.totals.letIn.toLocaleString()}
+            tone="in"
+            isOn={effectiveShow.in}
+            onToggle={
+              isQuiet
+                ? undefined
+                : () => {
+                    setShow({ ...show, in: !show.in });
+                  }
+            }
+          />
+          <LegendChip
+            label={t('firewall.legend.stopped', 'Stopped')}
+            count={summary.totals.stopped.toLocaleString()}
+            tone="stop"
+            isOn={effectiveShow.stop}
+            onToggle={
+              isQuiet
+                ? undefined
+                : () => {
+                    setShow({ ...show, stop: !show.stop });
+                  }
+            }
+          />
+          <LegendChip
+            label={t('firewall.legend.out', 'Going out')}
+            count={summary.totals.out.toLocaleString()}
+            tone="out"
+            isOn={effectiveShow.out}
+            onToggle={() => {
+              setShow({ ...show, out: !show.out });
+            }}
+          />
+        </>
+      }
+    >
+      <div
+        className={cn(
+          'relative mx-3.5 mt-3.5 mb-3.5 overflow-hidden rounded-tile bg-(--fw-sea) [--fw-land:color-mix(in_srgb,var(--color-foreground)_9%,var(--color-well))] [--fw-sea:var(--color-well)]',
+          shown === 'world' ? 'aspect-[1000/434.8]' : 'aspect-[300/130]',
+        )}
+        onMouseLeave={() => {
+          setHovered(null);
+        }}
+      >
+        <svg
+          viewBox={box.join(' ')}
+          className="absolute inset-0 block size-full overflow-visible"
+          preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label={t('firewall.map.label', 'World map of the connections')}
+        >
+          <path
+            d={SPHERE}
+            fill="var(--fw-sea)"
+            stroke="var(--color-border)"
+            strokeWidth={0.8 * scale}
+          />
+          <path
+            d={GRATICULE}
+            fill="none"
+            stroke="var(--color-border)"
+            strokeOpacity={0.5}
+            strokeWidth={0.5 * scale}
+          />
+          <g>
+            {MAP_COUNTRIES.map((country, index) => {
+              const traffic = byCode.get(country.code);
+              const isOn =
+                country.code !== '' && (country.code === hovered || country.code === selected);
+              const isDimmed = selected !== null && country.code !== selected;
+              return (
+                <path
+                  key={`${country.code}-${String(index)}`}
+                  d={country.d}
+                  fill={fillOf(
+                    isQuiet && traffic ? { ...traffic, letIn: 0, stopped: 0 } : traffic,
+                    admitted.has(country.code),
+                    maxStopped,
+                  )}
+                  stroke={isOn ? 'var(--color-foreground)' : 'var(--fw-sea)'}
+                  strokeWidth={(isOn ? 1.1 : 0.6) * Math.max(scale, 0.4)}
+                  strokeLinejoin="round"
+                  opacity={isDimmed ? 0.45 : 1}
+                  className={cn(traffic && 'cursor-pointer')}
+                  onMouseEnter={() => {
+                    setHovered(traffic ? country.code : null);
+                  }}
+                  onClick={() => {
+                    if (traffic) setSelected(selected === country.code ? null : country.code);
+                  }}
+                />
+              );
+            })}
+          </g>
+          <defs>
+            {visible.map((route) => (
+              <linearGradient
+                key={route.key}
+                id={`fw-arc-${route.key}`}
+                gradientUnits="userSpaceOnUse"
+                x1={route.from[0]}
+                y1={route.from[1]}
+                x2={route.to[0]}
+                y2={route.to[1]}
+              >
+                <stop
+                  offset="0"
+                  stopColor={TRAFFIC_TONE[route.kind]}
+                  stopOpacity={route.kind === 'out' ? 0.85 : 0}
+                />
+                <stop
+                  offset="1"
+                  stopColor={TRAFFIC_TONE[route.kind]}
+                  stopOpacity={route.kind === 'out' ? 0.1 : 0.9}
+                />
+              </linearGradient>
+            ))}
+            <radialGradient id="fw-home-glow">
+              <stop offset="0" stopColor="var(--color-primary)" stopOpacity={0.55} />
+              <stop offset="0.45" stopColor="var(--color-primary)" stopOpacity={0.14} />
+              <stop offset="1" stopColor="var(--color-primary)" stopOpacity={0} />
+            </radialGradient>
+          </defs>
+          <g className="pointer-events-none">
+            {visible.map((route) => (
+              <path
+                key={route.key}
+                d={route.d}
+                fill="none"
+                stroke={`url(#fw-arc-${route.key})`}
+                strokeWidth={route.width * Math.max(scale, 0.45)}
+                strokeLinecap="round"
+                strokeDasharray={
+                  route.kind === 'stop' ? `${String(2 * scale)} ${String(2.5 * scale)}` : undefined
+                }
+              />
+            ))}
+            {summary.countries.map((each) => {
+              const centre = centreOf(each.country);
+              if (centre === null || (selected !== null && selected !== each.country)) return null;
+              const tone: TrafficTone | null =
+                effectiveShow.stop && each.stopped > 0
+                  ? 'stop'
+                  : effectiveShow.in && each.letIn > 0
+                    ? 'in'
+                    : effectiveShow.out && each.out > 0
+                      ? 'out'
+                      : null;
+              if (tone === null) return null;
+              const value = tone === 'stop' ? each.stopped : tone === 'in' ? each.letIn : each.out;
+              const radius =
+                (1.4 +
+                  2.6 *
+                    Math.sqrt(
+                      value /
+                        Math.max(
+                          1,
+                          summary.totals.letIn + summary.totals.stopped + summary.totals.out,
+                        ),
+                    )) *
+                Math.max(scale, 0.45);
+              return (
+                <g key={each.country}>
+                  <circle
+                    cx={centre[0]}
+                    cy={centre[1]}
+                    r={radius + 3 * scale}
+                    fill="none"
+                    stroke={TRAFFIC_TONE[tone]}
+                    strokeOpacity={0.35}
+                    strokeWidth={0.6 * scale}
+                  />
+                  <circle cx={centre[0]} cy={centre[1]} r={radius} fill={TRAFFIC_TONE[tone]} />
+                </g>
+              );
+            })}
+            {home === null ? null : (
+              <g>
+                <circle
+                  cx={home[0]}
+                  cy={home[1]}
+                  r={34 * Math.max(scale, 0.35)}
+                  fill="url(#fw-home-glow)"
+                />
+                <circle
+                  cx={home[0]}
+                  cy={home[1]}
+                  r={HALO * Math.max(scale, 0.35)}
+                  fill="none"
+                  stroke="var(--color-primary)"
+                  strokeOpacity={0.55}
+                  strokeWidth={0.8 * Math.max(scale, 0.35)}
+                  strokeDasharray={`${String(1.2 * Math.max(scale, 0.35))} ${String(1.6 * Math.max(scale, 0.35))}`}
+                />
+                <circle
+                  cx={home[0]}
+                  cy={home[1]}
+                  r={5.2 * Math.max(scale, 0.35)}
+                  fill="var(--fw-sea)"
+                  stroke="var(--color-primary)"
+                  strokeWidth={1.2 * Math.max(scale, 0.35)}
+                />
+                <circle
+                  cx={home[0]}
+                  cy={home[1]}
+                  r={2.4 * Math.max(scale, 0.35)}
+                  fill="var(--color-foreground)"
+                />
+              </g>
+            )}
+          </g>
+        </svg>
+
+        {home === null || overview.home === null ? null : (
+          <span
+            className="pointer-events-none absolute z-2 flex -translate-x-3 translate-y-4 flex-col gap-px rounded-field border border-border-strong bg-surface/90 px-2.5 py-1.5 whitespace-nowrap shadow-lg"
+            /* eslint-disable-next-line react/forbid-dom-props -- the label sits under the house on the map. */
+            style={place(home)}
+          >
+            <span className="text-caption font-medium text-foreground">{overview.home.label}</span>
+            <span className={cn('font-mono text-[11px]', TONE_CLASS.lan.text)}>
+              {t('firewall.map.inside', '{{n}} inside your network', {
+                n: shortCount(summary.totals.lan),
+              })}
+            </span>
+          </span>
+        )}
+
+        {hoveredTraffic === undefined || hovered === null || centreOf(hovered) === null ? null : (
+          <CountryTip
+            country={hoveredTraffic}
+            style={place(centreOf(hovered) ?? [0, 0])}
+            isBelow={((centreOf(hovered)?.[1] ?? 0) - box[1]) / box[3] < 0.45}
+            isAdmitted={admitted.has(hovered)}
+          />
+        )}
+
+        <div className="absolute top-3.5 right-3.5 z-4 flex w-74 max-w-[calc(100%-28px)] flex-col overflow-hidden rounded-card border border-border-strong bg-surface/85 shadow-xl backdrop-blur-md">
+          {selectedTraffic !== undefined && selected !== null ? (
+            <CountryPanel
+              country={selectedTraffic}
+              isAdmitted={admitted.has(selected)}
+              onBack={() => {
+                setSelected(null);
+              }}
+            />
+          ) : (
+            <>
+              <div className="flex items-center gap-2 py-2.5 pr-2 pl-4">
+                <span className="flex grow items-baseline gap-2">
+                  <span className="text-ui-sm font-medium text-foreground">
+                    {isQuiet
+                      ? t('firewall.map.reached', 'Reached by the server')
+                      : t('firewall.map.countries', 'Countries')}
+                  </span>
+                  <span className="font-mono text-caption text-foreground-subtle">
+                    {panelList.length}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  aria-expanded={isPanelOpen}
+                  aria-label={
+                    isPanelOpen
+                      ? t('firewall.map.fold', 'Fold the list')
+                      : t('firewall.map.unfold', 'Show the list')
+                  }
+                  className="inline-flex size-7 items-center justify-center rounded-chip text-foreground-subtle hover:text-foreground"
+                  onClick={() => {
+                    setPanelOpen(!isPanelOpen);
+                  }}
+                >
+                  <AppIcon
+                    id="chevron-up"
+                    className={cn('size-3.75 transition-transform', !isPanelOpen && 'rotate-180')}
+                  />
+                </button>
+              </div>
+              {isPanelOpen ? (
+                <>
+                  <div className="flex flex-col gap-px px-1.5 pb-1">
+                    {panelList.length === 0 ? (
+                      <span className="px-2.5 py-2 text-caption text-foreground-subtle">
+                        {t('firewall.map.noCountries', 'No country yet in this period.')}
+                      </span>
+                    ) : (
+                      panelList.slice(0, 6).map((each) => (
+                        <CountryLine
+                          key={each.country}
+                          country={each}
+                          isQuiet={isQuiet}
+                          isOn={each.country === hovered}
+                          max={Math.max(
+                            1,
+                            ...panelList.map((c) =>
+                              isQuiet ? c.out : c.letIn + c.stopped + c.out,
+                            ),
+                          )}
+                          onPick={() => {
+                            setSelected(each.country);
+                          }}
+                        />
+                      ))
+                    )}
+                  </div>
+                  {panelList.length === 0 ? null : (
+                    <button
+                      type="button"
+                      onClick={props.onAllCountries}
+                      className="mx-1.5 mt-0.5 mb-1.5 flex items-center gap-2 rounded-field bg-foreground/4 px-2.5 py-2 text-left text-caption text-foreground-muted hover:text-foreground"
+                    >
+                      <span className="grow">
+                        {t('firewall.map.allCountries', 'All {{n}} countries', {
+                          n: panelList.length,
+                        })}
+                      </span>
+                      <AppIcon id="chevron-right" className="size-3.5 text-foreground-subtle" />
+                    </button>
+                  )}
+                </>
+              ) : null}
+            </>
+          )}
+        </div>
+
+        <div className="absolute right-3.5 bottom-3.5 z-2 flex flex-col overflow-hidden rounded-tile border border-border-strong bg-surface/90">
+          <MapButton
+            icon="plus"
+            label={t('firewall.map.zoomIn', 'Europe')}
+            isOn={shown === 'europe'}
+            onClick={() => {
+              setView('europe');
+            }}
+          />
+          <span className="h-px bg-border" />
+          <MapButton
+            icon="minus"
+            label={t('firewall.map.zoomOut', 'Whole world')}
+            isOn={shown === 'world'}
+            onClick={() => {
+              setView('world');
+            }}
+          />
+          <span className="h-px bg-border" />
+          <MapButton
+            icon="maximize-2"
+            label={t('firewall.map.reset', 'Whole world, nothing picked')}
+            isOn={false}
+            onClick={() => {
+              setView('world');
+              setSelected(null);
+            }}
+          />
+        </div>
+
+        {isQuiet ? (
+          <div className="absolute bottom-7 left-1/2 z-3 flex w-[min(560px,calc(100%-40px))] -translate-x-1/2 items-start gap-3.5 rounded-card border border-border-strong bg-surface/92 px-4.5 py-4 shadow-xl">
+            <span
+              className={cn(
+                'inline-flex size-9 shrink-0 items-center justify-center rounded-field',
+                TONE_CLASS.lan.soft,
+                TONE_CLASS.lan.text,
+              )}
+            >
+              <AppIcon id="house" className="size-4.5" />
+            </span>
+            <span className="flex flex-col gap-1">
+              <span className="text-ui font-medium text-foreground">
+                {t('firewall.map.nothingTitle', 'Nothing reaches this server from the internet')}
+              </span>
+              <span className="text-ui-sm text-foreground-muted">
+                {t(
+                  'firewall.map.nothingText',
+                  'Every connection in this period came from your network or was opened by the server. The map fills in once the server can be reached from outside, through remote access or a port on your router.',
+                )}
+              </span>
+            </span>
+          </div>
+        ) : null}
+      </div>
+    </FirewallCard>
+  );
+}
+
+/**
+ * A round button of the map's zoom.
+ *
+ * @param props - The button.
+ * @param props.icon - Its icon.
+ * @param props.label - What it does.
+ * @param props.isOn - Whether its view is the one shown.
+ * @param props.onClick - Does it.
+ * @returns The button.
+ */
+function MapButton(props: {
+  readonly icon: 'plus' | 'minus' | 'maximize-2';
+  readonly label: string;
+  readonly isOn: boolean;
+  readonly onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={props.label}
+      title={props.label}
+      aria-pressed={props.isOn}
+      onClick={props.onClick}
+      className={cn(
+        'inline-flex size-8.5 items-center justify-center text-foreground-muted hover:text-foreground',
+        props.isOn && 'text-foreground',
+      )}
+    >
+      <AppIcon id={props.icon} className="size-4" />
+    </button>
+  );
+}
+
+/**
+ * The tooltip of a country under the pointer.
+ *
+ * @param props - The country.
+ * @param props.country - Its traffic.
+ * @param props.style - Where it goes.
+ * @param props.style.left - Its left, as a percentage.
+ * @param props.style.top - Its top, as a percentage.
+ * @param props.isAdmitted - Whether the country rule admits it.
+ * @param props.isBelow - Under its country rather than over it, for a country near the top of the map.
+ * @returns The tooltip.
+ */
+function CountryTip(props: {
+  readonly country: CountryTraffic;
+  readonly style: { left: string; top: string };
+  readonly isAdmitted: boolean;
+  readonly isBelow: boolean;
+}) {
+  const { t } = useTranslation();
+  const { country } = props;
+  return (
+    <div
+      role="tooltip"
+      className={cn(
+        'pointer-events-none absolute z-5 flex w-61 -translate-x-1/2 flex-col gap-2.5 rounded-inner border border-border-strong bg-surface-raised px-4 py-3.5 shadow-xl',
+        props.isBelow ? 'translate-y-3.5' : '-translate-y-[calc(100%+14px)]',
+      )}
+      /* eslint-disable-next-line react/forbid-dom-props -- the tooltip sits over its country. */
+      style={props.style}
+    >
+      <span className="flex items-center gap-2">
+        <CountryCode code={country.country} />
+        <span className="text-ui font-medium text-foreground">{regionName(country.country)}</span>
+      </span>
+      <span className="grid grid-cols-[7px_minmax(0,1fr)_auto] items-center gap-x-2.25 gap-y-1.75">
+        {country.letIn > 0 ? (
+          <TipRow tone="in" label={t('firewall.legend.letIn', 'Let in')} value={country.letIn} />
+        ) : null}
+        {country.stopped > 0 ? (
+          <TipRow
+            tone="stop"
+            label={t('firewall.legend.stopped', 'Stopped')}
+            value={country.stopped}
+          />
+        ) : null}
+        {country.out > 0 ? (
+          <TipRow tone="out" label={t('firewall.legend.out', 'Going out')} value={country.out} />
+        ) : null}
+      </span>
+      <span className="flex flex-col gap-1 border-t border-border pt-2.5 text-caption text-foreground-subtle">
+        {country.addresses > 0 ? (
+          <span>
+            {country.letIn === 0 && country.stopped > 0
+              ? t('firewall.map.triedAddresses', '{{n}} addresses tried', { n: country.addresses })
+              : t('firewall.map.addresses', '{{n}} addresses', { n: country.addresses })}
+          </span>
+        ) : null}
+        {props.isAdmitted ? (
+          <span>{t('firewall.map.admitted', 'Allowed by your country rule')}</span>
+        ) : null}
+      </span>
+      <span className="text-caption text-primary">
+        {t('firewall.map.clickFor', 'Click to keep only its routes')}
+      </span>
+    </div>
+  );
+}
+
+/**
+ * One line of the tooltip.
+ *
+ * @param props - The line.
+ * @param props.tone - Its colour.
+ * @param props.label - What it counts.
+ * @param props.value - The count.
+ * @returns The line, as three cells of the grid.
+ */
+function TipRow(props: {
+  readonly tone: TrafficTone;
+  readonly label: string;
+  readonly value: number;
+}) {
+  return (
+    <>
+      <ToneDot tone={props.tone} />
+      <span className="text-caption text-foreground-muted">{props.label}</span>
+      <span className="text-right font-mono text-ui-sm text-foreground">
+        {props.value.toLocaleString()}
+      </span>
+    </>
+  );
+}
+
+/**
+ * One country in the panel: its code, its name over a thin bar, its main number.
+ *
+ * @param props - The line.
+ * @param props.country - Its traffic.
+ * @param props.isQuiet - Whether only what goes out is shown.
+ * @param props.isOn - Whether the pointer is on it on the map.
+ * @param props.max - The biggest country, to scale the bar.
+ * @param props.onPick - Picks it.
+ * @returns The line.
+ */
+function CountryLine(props: {
+  readonly country: CountryTraffic;
+  readonly isQuiet: boolean;
+  readonly isOn: boolean;
+  readonly max: number;
+  readonly onPick: () => void;
+}) {
+  const { t } = useTranslation();
+  const { country, isQuiet, max } = props;
+  const main: [number, TrafficTone, string] = isQuiet
+    ? [country.out, 'out', t('firewall.map.out', 'out')]
+    : country.letIn >= country.stopped && country.letIn > 0
+      ? [country.letIn, 'in', t('firewall.map.letIn', 'let in')]
+      : country.stopped > 0
+        ? [country.stopped, 'stop', t('firewall.map.stopped', 'stopped')]
+        : [country.out, 'out', t('firewall.map.out', 'out')];
+  /**
+   * One stretch of the bar.
+   *
+   * @param value - Its count.
+   * @param tone - Its colour.
+   * @returns The stretch, or nothing for none.
+   */
+  const segment = (value: number, tone: TrafficTone) =>
+    value > 0 ? (
+      <span
+        className={cn('min-w-0.5', TONE_CLASS[tone].bg)}
+        /* eslint-disable-next-line react/forbid-dom-props -- a stretch's length is its count. */
+        style={{ width: `${((value / max) * 100).toFixed(1)}%` }}
+      />
+    ) : null;
+  return (
+    <button
+      type="button"
+      onClick={props.onPick}
+      className={cn(
+        'grid grid-cols-[26px_minmax(0,1fr)_62px] items-center gap-2.5 rounded-field px-2.5 py-2 text-left hover:bg-foreground/4',
+        props.isOn && 'bg-primary/12',
+      )}
+    >
+      <CountryCode code={country.country} isSmall />
+      <span className="flex min-w-0 flex-col gap-1.5">
+        <span className="truncate text-ui-sm text-foreground">{regionName(country.country)}</span>
+        <span className="flex h-0.75 gap-px overflow-hidden rounded-xs bg-foreground/5">
+          {isQuiet ? (
+            segment(country.out, 'out')
+          ) : (
+            <>
+              {segment(country.letIn, 'in')}
+              {segment(country.stopped, 'stop')}
+              {segment(country.out, 'out')}
+            </>
+          )}
+        </span>
+      </span>
+      <span className="flex flex-col items-end gap-0.5">
+        <span className={cn('font-mono text-ui-sm', TONE_CLASS[main[1]].text)}>
+          {main[0].toLocaleString()}
+        </span>
+        <span className="text-[10.5px] text-foreground-subtle">{main[2]}</span>
+      </span>
+    </button>
+  );
+}
+
+/**
+ * A picked country in the panel: back to the list, and its numbers. Its addresses come with the address pages
+ * (PLAN_FIREWALL.md F4).
+ *
+ * @param props - The country.
+ * @param props.country - Its traffic.
+ * @param props.isAdmitted - Whether the country rule admits it.
+ * @param props.onBack - Back to the list.
+ * @returns The panel.
+ */
+function CountryPanel(props: {
+  readonly country: CountryTraffic;
+  readonly isAdmitted: boolean;
+  readonly onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  const { country } = props;
+  const stats: [string, number, TrafficTone | null][] = [
+    ...(country.letIn > 0
+      ? [
+          [t('firewall.legend.letIn', 'Let in'), country.letIn, 'in'] as [
+            string,
+            number,
+            TrafficTone,
+          ],
+        ]
+      : []),
+    ...(country.stopped > 0
+      ? [
+          [t('firewall.legend.stopped', 'Stopped'), country.stopped, 'stop'] as [
+            string,
+            number,
+            TrafficTone,
+          ],
+        ]
+      : []),
+    ...(country.out > 0
+      ? [
+          [t('firewall.legend.out', 'Going out'), country.out, 'out'] as [
+            string,
+            number,
+            TrafficTone,
+          ],
+        ]
+      : []),
+    [t('firewall.map.addressesStat', 'Addresses'), country.addresses, null],
+  ];
+  return (
+    <div role="region" aria-label={regionName(country.country)} className="flex flex-col pb-3">
+      <div className="flex items-center gap-1.5 pt-2.5 pr-2.5 pb-0.5 pl-2">
+        <button
+          type="button"
+          aria-label={t('firewall.map.back', 'Back to the countries')}
+          onClick={props.onBack}
+          className="inline-flex size-7 items-center justify-center rounded-chip text-foreground-subtle hover:text-foreground"
+        >
+          <AppIcon id="chevron-left" className="size-3.75" />
+        </button>
+        <CountryCode code={country.country} />
+        <span className="grow text-title font-medium text-foreground">
+          {regionName(country.country)}
+        </span>
+      </div>
+      <span className="px-4 text-caption text-foreground-subtle">
+        {props.isAdmitted
+          ? t('firewall.map.admitted', 'Allowed by your country rule')
+          : t('firewall.map.periodOnly', 'In the period on the right of the title')}
+      </span>
+      <div
+        className={cn(
+          'mx-3 mt-3 grid gap-2.5 rounded-tile bg-foreground/3 px-3 py-2.5',
+          stats.length === 2 ? 'grid-cols-2' : stats.length === 3 ? 'grid-cols-3' : 'grid-cols-4',
+        )}
+      >
+        {stats.map(([label, value, tone]) => (
+          <span key={label} className="flex min-w-0 flex-col gap-1">
+            <span className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+              {tone === null ? null : <ToneDot tone={tone} size={6} />}
+              {label}
+            </span>
+            <span className="font-mono text-title text-foreground">{value.toLocaleString()}</span>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}
