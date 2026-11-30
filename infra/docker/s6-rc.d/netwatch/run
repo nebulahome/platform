@@ -1,0 +1,9 @@
+#!/command/with-contenv sh
+# The firewall's eyes (HANDOFF_FIREWALL.md §6.3): as root, the one service that reads the kernel's
+# connections and changes its firewall. It needs NET_ADMIN; without it, it says so and the firewall
+# page shows how to add it. It is left out of the health check: when it stops, Nebula works on.
+# No secret of the others: the bus only. Its database role comes with the rules (PLAN_FIREWALL.md F5).
+. /etc/s6-overlay/scripts/nebula-env
+
+cd /app/apps/netwatch
+exec node dist/main.js

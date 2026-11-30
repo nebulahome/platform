@@ -139,9 +139,10 @@ COPY --from=otbr /out/usr/local/sbin/otbr-agent /out/usr/local/sbin/ot-ctl /usr/
 # libstdc++ for Node; cifs-utils and nfs-utils for the backup's network locations; openssl for
 # the generated keys and certificate; tzdata so a TZ is honoured; the Docker command line and its
 # compose plugin, which the supervisor runs the owner's compose projects with. The house's MQTT
-# broker is not here: it is a package, `mqtt`, which packet-manager installs and runs.
+# broker is not here: it is a package, `mqtt`, which packet-manager installs and runs. nftables and
+# conntrack-tools are netwatch's: the firewall reads connections and sets its rules with them.
 RUN apk add --no-cache libstdc++ libgcc cifs-utils nfs-utils openssl tzdata xz \
-    docker-cli docker-cli-compose
+    docker-cli docker-cli-compose nftables conntrack-tools
 
 RUN set -eux; \
     case "${TARGETARCH:-amd64}" in \
