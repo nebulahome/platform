@@ -74,6 +74,12 @@ describe('validateSettingChanges', () => {
     ).toEqual(['units.pressure']);
   });
 
+  it('leaves the firewall settings to the firewall routes', () => {
+    expect(
+      rejectedKeys(() => validateSettingChanges(DEFAULTS, { 'firewall.internet': 'nobody' })),
+    ).toEqual(['firewall.internet']);
+  });
+
   it('refuses a value of the wrong shape', () => {
     expect(
       rejectedKeys(() => validateSettingChanges(DEFAULTS, { 'units.temperature': 'kelvin' })),

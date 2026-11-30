@@ -21,6 +21,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
 
 import {
+  FIREWALL_SETTING_PREFIX,
   InternalError,
   RETENTION_LADDER_FIELDS,
   SETTINGS,
@@ -173,6 +174,13 @@ export function validateSettingChanges(
 
     if (definition === undefined) {
       issues.push({ key, message: 'No such setting' });
+      continue;
+    }
+
+    // The firewall's are changed only through its own routes, with firewall:write: settings:write
+    // alone must not open or close the house to the internet.
+    if (key.startsWith(FIREWALL_SETTING_PREFIX)) {
+      issues.push({ key, message: 'Changed in the firewall settings' });
       continue;
     }
 

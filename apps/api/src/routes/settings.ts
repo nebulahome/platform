@@ -12,6 +12,7 @@
  */
 import {
   BACKUP_METHODS,
+  FIREWALL_SETTING_PREFIX,
   settingsResponseSchema,
   updateSettingsRequestSchema,
   type SettingView,
@@ -63,7 +64,10 @@ export function registerSettingsRoutes(environment: RouteEnvironment, context: A
     async (route): Promise<{ items: SettingView[] }> => {
       requirePermission(route.identity, 'settings:read');
 
-      return { items: await readSettings(context.db) };
+      // The firewall's are read and changed through its own routes, with firewall:read and :write.
+      const items = await readSettings(context.db);
+
+      return { items: items.filter((item) => !item.key.startsWith(FIREWALL_SETTING_PREFIX)) };
     },
   );
 
