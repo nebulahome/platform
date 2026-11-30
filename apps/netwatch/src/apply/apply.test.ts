@@ -322,3 +322,18 @@ describe('the stopped sets', () => {
     expect(counter.take(parseStoppedSet(listing(1)))[0]?.packets).toBe(1);
   });
 });
+
+describe('withoutNested at scale', () => {
+  it('keeps thousands of /64 blocks of one /48 quickly', () => {
+    const elements = Array.from({ length: 5000 }, (empty, index) => ({
+      cidr: `2001:db8:1:${index.toString(16)}::/64`,
+      timeoutSeconds: 900,
+    }));
+    const started = performance.now();
+    expect(withoutNested(elements)).toHaveLength(5000);
+    expect(
+      withoutNested([{ cidr: '2001:db8:1::/48', timeoutSeconds: null }, ...elements]),
+    ).toHaveLength(1);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+});

@@ -10,7 +10,7 @@
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { gt, isNull, or, sql } from 'drizzle-orm';
+import { desc, gt, isNull, or, sql } from 'drizzle-orm';
 
 import { COUNTRY_CODES } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
@@ -91,6 +91,11 @@ export async function readStored(db: Database, now: Date): Promise<Stored> {
       })
       .from(table)
       .where(or(isNull(table.until), gt(table.until, now)))
+      // Past the limit the automatic blocks go first: allows and blocks by hand are kept, newest first.
+      .orderBy(
+        sql`CASE ${table.kind} WHEN 'allow' THEN 0 WHEN 'block' THEN 1 ELSE 2 END`,
+        desc(table.createdAt),
+      )
       .limit(MAX_RULES + 1),
     db.execute<{ key: string; value: unknown }>(
       sql`SELECT key, value FROM system.firewall_settings`,

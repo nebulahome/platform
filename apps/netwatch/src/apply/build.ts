@@ -108,22 +108,6 @@ function bitsOf(cidr: string): { value: bigint; width: number; prefix: number } 
 }
 
 /**
- * Whether one range holds another.
- *
- * @param outer - The larger range.
- * @param inner - The smaller one.
- * @returns True when every address of `inner` is in `outer`.
- */
-function holds(outer: string, inner: string): boolean {
-  if (isV6(outer) !== isV6(inner)) return false;
-  const a = bitsOf(outer);
-  const b = bitsOf(inner);
-  if (a.prefix > b.prefix) return false;
-  const shift = BigInt(a.width - a.prefix);
-  return a.value >> shift === b.value >> shift;
-}
-
-/**
  * The elements of a set with timeouts, without one inside another: such a set cannot merge them, and the kernel
  * refuses overlapping intervals. The larger range is kept; a smaller one that outlives it comes back when the
  * rules are applied again at the larger one's end.
@@ -132,14 +116,34 @@ function holds(outer: string, inner: string): boolean {
  * @returns The elements, none inside another, largest ranges first.
  */
 export function withoutNested(elements: readonly SetElement[]): SetElement[] {
-  const sorted = [...elements].sort(
-    (a, b) =>
-      bitsOf(a.cidr).prefix - bitsOf(b.cidr).prefix ||
-      (b.timeoutSeconds ?? Infinity) - (a.timeoutSeconds ?? Infinity),
-  );
+  // Each range parsed once; then one look per prefix length already kept, not one per range kept: thousands of
+  // /64s of an attacker's /48 are many, but their prefix lengths are few.
+  const parsed = elements
+    .map((element) => ({ element, ...bitsOf(element.cidr) }))
+    .sort(
+      (a, b) =>
+        a.prefix - b.prefix ||
+        (b.element.timeoutSeconds ?? Infinity) - (a.element.timeoutSeconds ?? Infinity),
+    );
+  const keptKeys = new Set<string>();
+  const keptPrefixes = new Map<number, Set<number>>();
   const kept: SetElement[] = [];
-  for (const element of sorted) {
-    if (!kept.some((outer) => holds(outer.cidr, element.cidr))) kept.push(element);
+  for (const each of parsed) {
+    const prefixes = keptPrefixes.get(each.width) ?? new Set<number>();
+    const isNested = [...prefixes].some(
+      (prefix) =>
+        prefix <= each.prefix &&
+        keptKeys.has(
+          `${String(each.width)}|${String(prefix)}|${String(each.value >> BigInt(each.width - prefix))}`,
+        ),
+    );
+    if (isNested) continue;
+    kept.push(each.element);
+    keptKeys.add(
+      `${String(each.width)}|${String(each.prefix)}|${String(each.value >> BigInt(each.width - each.prefix))}`,
+    );
+    prefixes.add(each.prefix);
+    keptPrefixes.set(each.width, prefixes);
   }
   return kept;
 }
