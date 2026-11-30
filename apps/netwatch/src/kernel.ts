@@ -1,37 +1,11 @@
 /**
- * What `netwatch` asks of the kernel's firewall today: whether it may (NET_ADMIN), whether the computer measures
- * each connection's bytes, and the observation chain that keeps conntrack tracking (HANDOFF_FIREWALL.md §6.3.3,
- * §6.3.7). Conntrack tracks nothing in a network namespace until a rule uses it (F0), so the chain is always
- * there, firewall on or off: one `ct state new` counter that lets everything through.
- *
- * The rules themselves come with PLAN_FIREWALL.md F5; the chain will then live in the same table.
+ * What the kernel lets `netwatch` do here (HANDOFF_FIREWALL.md §6.3.7): change its firewall (NET_ADMIN), read its
+ * connections, and measure each connection's bytes. The rules themselves are built in `apply/`.
  */
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { runCommand } from './conntrack/runner.js';
-
-/** The firewall's table in the kernel. */
-export const TABLE = 'inet nebulahome';
-
-/**
- * The script that puts the table in place in one transaction: made if missing, emptied, defined again.
- *
- * @returns The script for `nft -f -`.
- */
-export function watchScript(): string {
-  return [
-    `table ${TABLE}`,
-    `delete table ${TABLE}`,
-    `table ${TABLE} {`,
-    '  chain watch {',
-    '    type filter hook prerouting priority -150; policy accept;',
-    '    ct state new counter',
-    '  }',
-    '}',
-    '',
-  ].join('\n');
-}
 
 /** What the kernel lets `netwatch` do here. */
 export type KernelAbilities = {
@@ -69,19 +43,4 @@ export async function probeKernel(tools: {
   else if (!canWatch)
     reason = `conntrack: ${(conntrack.stderr.trim() || 'not available').slice(0, 200)}`;
   return { canAdmin, canWatch, hasBytes: acct.trim() === '1', reason };
-}
-
-/**
- * Puts the observation chain in place, unless it is there already.
- *
- * @param nft - The `nft` command.
- * @returns True when the table is there now.
- */
-export async function ensureWatchChain(nft: string): Promise<boolean> {
-  const present = await runCommand(nft, ['list', 'table', 'inet', 'nebulahome'], {
-    timeoutMs: 10_000,
-  });
-  if (present.code === 0 && present.stdout.includes('ct state new counter')) return true;
-  const applied = await runCommand(nft, ['-f', '-'], { input: watchScript(), timeoutMs: 10_000 });
-  return applied.code === 0;
 }

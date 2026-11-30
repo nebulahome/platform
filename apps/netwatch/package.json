@@ -15,8 +15,10 @@
     "@nebulahome/bus": "workspace:*",
     "@nebulahome/config": "workspace:*",
     "@nebulahome/contracts": "workspace:*",
+    "@nebulahome/db": "workspace:*",
     "@nebulahome/geoip": "workspace:*",
     "@nebulahome/logging": "workspace:*",
+    "drizzle-orm": "^0.45.2",
     "zod": "^4.5.4"
   },
   "devDependencies": {

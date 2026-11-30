@@ -3,12 +3,13 @@
  *
  * It runs as root, the one process of the platform that touches the kernel's firewall (HANDOFF_FIREWALL.md §6.3).
  * It decides nothing: it counts the connections `conntrack` reports, tells them apart from the computer's other
- * programs, and later applies the rules the api wrote. No database yet; the rules come with PLAN_FIREWALL.md F5.
+ * programs, and applies the rules the api wrote, read with a role that can only read them.
  */
 import { z } from 'zod';
 
 import {
   busEnvSchema,
+  databaseEnvSchema,
   dataEnvSchema,
   requireDataDirInProduction,
   runtimeEnvSchema,
@@ -21,6 +22,12 @@ export const SERVICE_NAME = 'netwatch';
 export const netwatchEnvSchema = runtimeEnvSchema
   .extend(busEnvSchema.shape)
   .extend({
+    /**
+     * The database, as the read-only role `nebula_netwatch`: the rules and the firewall's settings. Without it
+     * (working on the page with the fake source) no rule is applied, only the observation chain.
+     */
+    DATABASE_URL: databaseEnvSchema.shape.DATABASE_URL.optional(),
+
     /**
      * Where the connections come from: `kernel`, the computer's `conntrack`; or `fake:<file>`, a recorded list of
      * conntrack lines replayed in a loop, for working on the page where there is no Linux kernel to read.

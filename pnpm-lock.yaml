@@ -352,12 +352,18 @@ importers:
       '@nebulahome/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
+      '@nebulahome/db':
+        specifier: workspace:*
+        version: link:../../packages/db
       '@nebulahome/geoip':
         specifier: workspace:*
         version: link:../../packages/geoip
       '@nebulahome/logging':
         specifier: workspace:*
         version: link:../../packages/logging
+      drizzle-orm:
+        specifier: ^0.45.2
+        version: 0.45.2(postgres@3.4.9)
       zod:
         specifier: ^4.5.4
         version: 4.5.4

@@ -6,8 +6,9 @@
  * when it stops, Nebula works on and the firewall page says so (HANDOFF_FIREWALL.md §6.3.2).
  */
 import { BusClient, connectBus } from '@nebulahome/bus';
-import { loadConfigOrExit } from '@nebulahome/config';
+import { loadConfigOrExit, resolveDataLayout } from '@nebulahome/config';
 import { EXIT_CODES } from '@nebulahome/contracts';
+import { createDatabase } from '@nebulahome/db';
 import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logging';
 
 import { SERVICE_NAME, netwatchEnvSchema } from './config.js';
@@ -50,7 +51,24 @@ async function start(): Promise<void> {
     signal: startupAbort.signal,
   });
   const client = new BusClient({ transport: bus.transport, source: SERVICE_NAME, logger });
-  const service = new NetwatchService({ config, client, logger });
+  // The rules, read with a role that can only read them; no pool to speak of: a reading now and then.
+  const database =
+    config.DATABASE_URL === undefined
+      ? undefined
+      : createDatabase({
+          connectionString: config.DATABASE_URL,
+          applicationName: SERVICE_NAME,
+          maxConnections: 2,
+        });
+  const layout = resolveDataLayout(config);
+  const service = new NetwatchService({
+    config,
+    client,
+    logger,
+    db: database?.db,
+    geoipDir: layout.geoip,
+    stateDir: layout.netwatch,
+  });
 
   await service.start();
 
@@ -75,6 +93,7 @@ async function start(): Promise<void> {
       try {
         service.stop();
         await client.drain();
+        await database?.close();
       } catch (error: unknown) {
         logger.error({ err: error }, 'Shutdown did not complete cleanly');
       } finally {

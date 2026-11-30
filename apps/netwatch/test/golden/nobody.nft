@@ -1,0 +1,55 @@
+table inet nebulahome
+delete table inet nebulahome
+table inet nebulahome {
+  set home4 { type ipv4_addr; flags interval; auto-merge; elements = { 192.168.1.0/24 }; }
+  set home6 { type ipv6_addr; flags interval; auto-merge; elements = { fe80::/10 }; }
+  set allow4 { type ipv4_addr; flags interval; auto-merge; elements = { 81.2.69.160/32 }; }
+  set allow6 { type ipv6_addr; flags interval; auto-merge; }
+  set block4 { type ipv4_addr; flags interval, timeout; elements = { 2.228.10.0/24, 46.37.14.9/32 timeout 900s }; }
+  set block6 { type ipv6_addr; flags interval, timeout; elements = { 2001:db8:1:2::/64 timeout 900s }; }
+  set webblock4 { type ipv4_addr; flags interval, timeout; elements = { 79.0.0.0/8 }; }
+  set webblock6 { type ipv6_addr; flags interval, timeout; }
+  set ports_tcp { type inet_service; elements = { 80, 443, 1883, 8080 }; }
+  set ports_udp { type inet_service; elements = { 5683 }; }
+  set webports { type inet_service; elements = { 80, 443 }; }
+  set nebnets4 { type ipv4_addr; flags interval; auto-merge; elements = { 172.30.0.2/32 }; }
+  set nebnets6 { type ipv6_addr; flags interval; auto-merge; }
+  set stopped4 { type ipv4_addr . inet_proto . inet_service; flags dynamic, timeout; timeout 60s; size 65536; }
+  set stopped6 { type ipv6_addr . inet_proto . inet_service; flags dynamic, timeout; timeout 60s; size 65536; }
+
+  chain watch {
+    type filter hook prerouting priority -150; policy accept;
+    ct state new counter
+  }
+
+  chain filter {
+    type filter hook prerouting priority -149; policy accept;
+    iif lo accept
+    ct direction reply accept
+    ct state related accept
+    icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-solicit, nd-router-advert, nd-redirect, packet-too-big } accept
+    tcp dport @ports_tcp jump nebula
+    udp dport @ports_udp jump nebula
+    ip daddr @nebnets4 jump nebula
+    ip6 daddr @nebnets6 jump nebula
+  }
+
+  chain nebula {
+    ip saddr @home4 accept
+    ip6 saddr @home6 accept
+    ip saddr @allow4 accept
+    ip6 saddr @allow6 accept
+    ip saddr @block4 meta l4proto { tcp, udp } update @stopped4 { ip saddr . meta l4proto . th dport counter }
+    ip saddr @block4 drop
+    ip6 saddr @block6 meta l4proto { tcp, udp } update @stopped6 { ip6 saddr . meta l4proto . th dport counter }
+    ip6 saddr @block6 drop
+    tcp dport @webports ip saddr @webblock4 meta l4proto { tcp, udp } update @stopped4 { ip saddr . meta l4proto . th dport counter }
+    tcp dport @webports ip saddr @webblock4 drop
+    tcp dport @webports ip6 saddr @webblock6 meta l4proto { tcp, udp } update @stopped6 { ip6 saddr . meta l4proto . th dport counter }
+    tcp dport @webports ip6 saddr @webblock6 drop
+    tcp dport @webports accept
+    meta nfproto ipv4 meta l4proto { tcp, udp } update @stopped4 { ip saddr . meta l4proto . th dport counter }
+    meta nfproto ipv6 meta l4proto { tcp, udp } update @stopped6 { ip6 saddr . meta l4proto . th dport counter }
+    drop
+  }
+}

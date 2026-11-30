@@ -220,6 +220,26 @@ export class TrafficAggregator {
   }
 
   /**
+   * Counts attempts the firewall dropped: they never become connections, so conntrack never sees them (F0).
+   *
+   * @param remote - Who tried.
+   * @param protocol - TCP or UDP.
+   * @param port - The port of the server tried.
+   * @param count - How many packets were dropped.
+   * @param owner - The part of Nebula that port is, or null.
+   */
+  stop(
+    remote: string,
+    protocol: TrafficProtocol,
+    port: number,
+    count: number,
+    owner: string | null,
+  ): void {
+    this.#row({ remote, direction: 'in', outcome: 'stopped', protocol, port, owner }).connections +=
+      count;
+  }
+
+  /**
    * Adds the bytes a flow moved since it was last seen.
    *
    * @param flow - A flow of a listing, or a DESTROY with its last figures.

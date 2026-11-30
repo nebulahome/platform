@@ -32,18 +32,17 @@ node --input-type=module - "$WORK" <<'JS'
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildScript, watchScript } from './dist/apply/build.js';
-import { FIXED_HOME } from '@nebulahome/geoip';
 
 const out = process.argv[2];
 const base = {
-  home: [...FIXED_HOME, '192.168.50.0/24', '2001:db8:50::/64'],
+  home: ['127.0.0.0/8', '::1/128', 'fe80::/10', '192.168.50.0/24', '2001:db8:50::/64'],
   ports: { tcp: [8443, 1883], udp: [] },
   webPorts: [8443],
   nebulaAddresses: [],
   allow: ['203.0.113.13/32'],
   block: [
     { cidr: '203.0.113.8/32', timeoutSeconds: null },
-    { cidr: '203.0.113.12/32', timeoutSeconds: 3 },
+    { cidr: '203.0.113.12/32', timeoutSeconds: 5 },
   ],
   webBlock: [],
   policy: 'everyone',
@@ -83,6 +82,7 @@ sleep 3 # IPv6 duplicate address detection on the internet side, and the servers
 
 # ---- everyone, with blocks ---------------------------------------------------------------------------------
 apply everyone
+expect "a block with an end holds before it" "$(from http://203.0.113.1:8443/ 12)" 000
 expect "your network gets in" "$(code nwt-lan http://192.168.50.1:1883/)" 200
 expect "an address of the internet gets in" "$(from http://203.0.113.1:8443/ 7)" 200
 expect "a blocked address is dropped" "$(from http://203.0.113.1:8443/ 8)" 000
@@ -91,7 +91,6 @@ expect "another program's port is not touched" "$(from http://203.0.113.1:2222/ 
 expect "an answer to what the server opened gets in" "$(code nwt-srv http://203.0.113.8/)" 200
 stopped="$(x nwt-srv nft -j list set inet nebulahome stopped4)"
 case "$stopped" in *203.0.113.8*) expect "the dropped address is counted" yes yes ;; *) expect "the dropped address is counted" no yes ;; esac
-expect "a block with an end holds before it" "$(from http://203.0.113.1:8443/ 12)" 000
 sleep 4
 expect "a block with an end ends in the kernel" "$(from http://203.0.113.1:8443/ 12)" 200
 
