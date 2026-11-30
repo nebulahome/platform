@@ -877,7 +877,7 @@ export function FirewallProxies() {
    * @param address - The address to start from.
    */
   const add = (address = ''): void => {
-    setDraft({ address, header: hint?.header ?? 'x-forwarded-for', name: '' });
+    setDraft({ address, header: 'x-forwarded-for', name: '' });
   };
 
   /**
