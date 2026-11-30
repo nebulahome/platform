@@ -56,6 +56,7 @@ export * from './entity-state-token.js';
 export * from './history-reads.js';
 export * from './house-read.js';
 export * from './errors.js';
+export * from './firewall.js';
 export * from './exit-codes.js';
 export * from './icons.js';
 export * from './images.js';

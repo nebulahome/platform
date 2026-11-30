@@ -379,6 +379,22 @@ export const PERMISSIONS = [
     isScopable: false,
     description: 'Restore the installation from a backup and download the backup key',
   },
+  {
+    key: 'firewall:read',
+    resource: 'firewall',
+    action: 'read',
+    isScopable: false,
+    description:
+      'See every connection to and from the server: addresses, countries, requests and sign-ins that failed',
+  },
+  {
+    key: 'firewall:write',
+    resource: 'firewall',
+    action: 'write',
+    isScopable: false,
+    description:
+      'Block and allow addresses, choose who may connect from the internet, change firewall settings',
+  },
 ] as const satisfies readonly PermissionDefinition[];
 
 /** Every permission key the platform checks. */

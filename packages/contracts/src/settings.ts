@@ -17,6 +17,14 @@ import {
   timeZoneSchema,
 } from './backup.js';
 import { calendarPatronSchema, calendarPlaceSchema } from './calendar/calendar-schemas.js';
+import {
+  countryCodeSchema,
+  FIREWALL_INTERNET_POLICIES,
+  firewallAutoPasswordsSchema,
+  firewallAutoSwitchSchema,
+  firewallOffUntilSchema,
+  trustedProxySchema,
+} from './firewall.js';
 import { DEFAULT_LOCALE, supportedLocaleSchema } from './locale.js';
 import type { LOG_LEVELS } from './log-level.js';
 import { updateChannelSchema, updateWindowSchema } from './updates.js';
@@ -129,6 +137,8 @@ const DEFAULT_WEEKEND_DAYS: number[] = [5, 6];
 
 /** No holiday hidden. */
 const NO_HIDDEN_HOLIDAYS: string[] = [];
+const NO_COUNTRIES: string[] = [];
+const NO_PROXIES: { address: string; header: string; name: string }[] = [];
 
 /**
  * Every setting the initial migration seeds, with its schema and default.
@@ -366,6 +376,72 @@ export const SETTINGS = [
     schema: z.array(z.string().min(1).max(120)).max(500),
     defaultValue: NO_HIDDEN_HOLIDAYS,
     description: 'The holidays the owner hid, by key: working days after all',
+  },
+  // The firewall's keys are changed through its own routes, with firewall:write (firewall.ts).
+  {
+    key: 'firewall.enabled',
+    schema: z.boolean(),
+    defaultValue: true,
+    description: 'Whether the firewall applies its rules; when off it still counts connections',
+  },
+  {
+    key: 'firewall.off_until',
+    schema: firewallOffUntilSchema,
+    defaultValue: null,
+    description: 'When a firewall turned off for a while turns back on by itself, or nothing',
+  },
+  {
+    key: 'firewall.internet',
+    schema: z.enum(FIREWALL_INTERNET_POLICIES),
+    defaultValue: 'everyone',
+    description: 'Who may connect from the internet: everyone, some countries, or nobody',
+  },
+  {
+    key: 'firewall.countries',
+    schema: z
+      .array(countryCodeSchema)
+      .max(250)
+      .refine((codes) => new Set(codes).size === codes.length, 'Each country once'),
+    defaultValue: NO_COUNTRIES,
+    description: 'The countries that may connect when only some countries may',
+  },
+  {
+    key: 'firewall.auto.passwords',
+    schema: firewallAutoPasswordsSchema,
+    defaultValue: { enabled: true, threshold: 10 },
+    description: 'Blocking an address after this many wrong passwords in 10 minutes',
+  },
+  {
+    key: 'firewall.auto.requests',
+    schema: firewallAutoSwitchSchema,
+    defaultValue: { enabled: true },
+    description: 'Blocking an address that keeps sending after being slowed down for 5 minutes',
+  },
+  {
+    key: 'firewall.auto.mqtt',
+    schema: firewallAutoSwitchSchema,
+    defaultValue: { enabled: true },
+    description: 'Blocking an address after 20 failed sign-ins to the MQTT broker in 10 minutes',
+  },
+  {
+    key: 'firewall.proxies',
+    schema: z.array(trustedProxySchema).max(20),
+    defaultValue: NO_PROXIES,
+    description:
+      'Proxies and tunnels in front of the server, trusted to say who is really connecting',
+  },
+  {
+    key: 'firewall.geoip.auto',
+    schema: z.boolean(),
+    defaultValue: true,
+    description: 'Whether the location data updates by itself once a day',
+  },
+  {
+    key: 'firewall.geoip.schedule',
+    schema: backupScheduleSchema,
+    defaultValue: { mode: 'quietest', time: '04:00', timezone: 'UTC' },
+    description:
+      'The time of day the location data updates at: a fixed one, or the quietest learned',
   },
 ] as const satisfies readonly SettingDefinition[];
 
