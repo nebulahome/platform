@@ -229,6 +229,9 @@ export const sessionViewSchema = z.object({
 
   /** Whether this is the session making the request. */
   isCurrent: z.boolean(),
+
+  /** Whether it passes the firewall's country rule (HANDOFF_FIREWALL.md §6.8). */
+  trusted: z.boolean().default(false),
 });
 
 /** One signed-in browser or app. */
@@ -254,6 +257,9 @@ export const accessTokenViewSchema = z.object({
   expiresAt: timestampSchema.nullable(),
 
   createdAt: timestampSchema,
+
+  /** Whether it passes the firewall's country rule (HANDOFF_FIREWALL.md §6.8). */
+  trusted: z.boolean().default(false),
 });
 
 /** One personal access token, as listed. */

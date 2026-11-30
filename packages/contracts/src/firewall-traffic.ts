@@ -143,6 +143,18 @@ export const firewallStatusSchema = z.object({
 
   /** Why it can't watch, in English; null when it can. */
   reason: z.string().max(300).nullable(),
+
+  /** Whether the rules are in the kernel now: false when the firewall is off or paused, or the last apply failed. */
+  isApplied: z.boolean().default(false),
+
+  /** Why the rules could not be applied, in English; null when they were (or there was nothing to apply). */
+  applyError: z.string().max(300).nullable().default(null),
+
+  /** Connections each blocking rule stopped since the last status. */
+  hits: z
+    .array(z.object({ id: z.uuid(), count: z.int().min(1) }))
+    .max(10_000)
+    .default([]),
 });
 
 /** What `netwatch` can do here. */

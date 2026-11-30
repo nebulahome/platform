@@ -11,6 +11,7 @@ import {
   AuthenticationError,
   ConfigurationError,
   ConflictError,
+  FirewallError,
   DeviceUnavailableError,
   InternalError,
   ERROR_CODES,
@@ -54,6 +55,7 @@ const ERROR_CONSTRUCTORS = {
   [ERROR_CODES.CONFIGURATION]: ConfigurationError,
   [ERROR_CODES.SCHEMA_VERSION_MISMATCH]: SchemaVersionMismatchError,
   [ERROR_CODES.MAINTENANCE]: MaintenanceError,
+  [ERROR_CODES.FIREWALL]: FirewallError,
   [ERROR_CODES.INTERNAL]: InternalError,
 } as const satisfies Record<ErrorCode, NebulaErrorConstructor>;
 

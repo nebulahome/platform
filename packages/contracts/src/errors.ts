@@ -40,6 +40,8 @@ export const ERROR_CODES = {
   SCHEMA_VERSION_MISMATCH: 'SCHEMA_VERSION_MISMATCH',
   /** The installation is being restored from a backup and answers nothing else meanwhile. */
   MAINTENANCE: 'MAINTENANCE',
+  /** The firewall does not let this address in: a block, or the country rule (HANDOFF_FIREWALL.md §6.4). */
+  FIREWALL: 'FIREWALL',
   /** Something the platform did not anticipate. The last resort, never a routine outcome. */
   INTERNAL: 'INTERNAL',
 } as const;
@@ -159,6 +161,15 @@ export class AuthenticationError extends NebulaError {
 export class PermissionError extends NebulaError {
   /** @inheritDoc */
   public readonly code = ERROR_CODES.PERMISSION;
+
+  /** @inheritDoc */
+  public readonly httpStatus = 403;
+}
+
+/** The firewall does not let the caller's address in: it is blocked, or its country is not admitted. */
+export class FirewallError extends NebulaError {
+  /** @inheritDoc */
+  public readonly code = ERROR_CODES.FIREWALL;
 
   /** @inheritDoc */
   public readonly httpStatus = 403;

@@ -50,6 +50,11 @@ export const firewallAddressStatusSchema = z.object({
   name: z.string().max(200).nullable(),
   /** Failed sign-ins from it in the last 10 minutes. */
   failedSignIns: z.int().min(0),
+  /** For `trusted`: the session or token, to stop trusting it. */
+  trusted: z
+    .object({ kind: z.enum(['session', 'token']), id: z.uuid() })
+    .nullable()
+    .default(null),
 });
 
 /** What the firewall does with an address. */
@@ -239,6 +244,8 @@ export const firewallRuleCreateSchema = z.strictObject({
   scope: z.enum(FIREWALL_RULE_SCOPES).default('nebula'),
   duration: z.enum(FIREWALL_RULE_DURATIONS).default('always'),
   note: z.string().trim().max(200).default(''),
+  /** An end that wins over `duration`: putting back a rule just deleted (Undo). */
+  until: z.iso.datetime({ offset: true }).nullable().optional(),
 });
 
 /** The body of `POST /api/v1/firewall/rules`. */
@@ -309,6 +316,9 @@ export const firewallTrustedSchema = z.object({
   /** Whether it is the session of the asking page. */
   isThis: z.boolean(),
 });
+
+/** A session or token that may be trusted. */
+export type FirewallTrusted = z.output<typeof firewallTrustedSchema>;
 
 /** What `GET /api/v1/firewall/trusted` answers. */
 export const firewallTrustedListSchema = z.object({ items: z.array(firewallTrustedSchema) });
