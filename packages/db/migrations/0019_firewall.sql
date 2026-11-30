@@ -161,7 +161,7 @@ CREATE TABLE history.firewall_events (
   details jsonb       NOT NULL DEFAULT '{}'::jsonb,
 
   CONSTRAINT firewall_events_kind CHECK (kind IN (
-    'slowed_down', 'blocked_auto', 'blocked', 'unblocked', 'allowed', 'rule_changed',
+    'slowed_down', 'stopped', 'blocked_auto', 'blocked', 'unblocked', 'allowed', 'rule_changed',
     'off', 'on', 'paused', 'geoip_updated', 'geoip_failed', 'sign_in_failed', 'mqtt_sign_in_failed'
   ))
 );
