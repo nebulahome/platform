@@ -6,7 +6,7 @@
  * The people come from the sessions: the address a session was last seen from (or signed in from) names whoever
  * holds it. Only `api` reads the sessions; `core` never sees them.
  */
-import { and, desc, eq, gt, isNull } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import {
@@ -84,11 +84,33 @@ export class FirewallLiveCache {
         this.take(live);
         return Promise.resolve();
       }),
-      client.subscribe(busSubjects.firewallStatus(), firewallStatusSchema, (status) => {
+      client.subscribe(busSubjects.firewallStatus(), firewallStatusSchema, async (status) => {
         this.#status = { status, receivedAt: this.#now() };
-        return Promise.resolve();
+        await this.#addHits(status.hits);
       }),
     ];
+  }
+
+  /**
+   * Adds what each rule stopped to its count.
+   *
+   * @param hits - The connections each rule stopped since the last status.
+   * @returns Once written; a failure is logged.
+   */
+  async #addHits(hits: readonly { readonly id: string; readonly count: number }[]): Promise<void> {
+    const rules = schema.system.firewallRules;
+    try {
+      // shortcut: one update per rule, at most 500 a status; a single statement if thousands of rules hit at once.
+      for (const hit of hits.slice(0, 500)) {
+        // eslint-disable-next-line no-await-in-loop -- a few at a time; one connection is enough
+        await this.#options.db
+          .update(rules)
+          .set({ hits: sql`${rules.hits} + ${hit.count}` })
+          .where(eq(rules.id, hit.id));
+      }
+    } catch (error) {
+      this.#options.logger.warn({ err: error }, "Could not count the rules' hits");
+    }
   }
 
   /** Stops forwarding. */

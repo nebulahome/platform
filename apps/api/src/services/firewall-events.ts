@@ -14,6 +14,7 @@ export type FirewallEventKind =
   | 'sign_in_failed'
   | 'mqtt_sign_in_failed'
   | 'slowed_down'
+  | 'stopped'
   | 'blocked'
   | 'unblocked'
   | 'allowed'

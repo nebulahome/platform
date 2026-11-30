@@ -39,5 +39,14 @@ declare module 'fastify' {
 
     /** The username tried at a sign-in, for the firewall's record of the calls; never a password. */
     firewallUsername?: string;
+
+    /**
+     * Set when the firewall's country rule stopped the caller at the door of a path that learns who is calling
+     * later - a refresh, a socket, a container's page - which then lets a trusted session through.
+     */
+    firewallCountry?: boolean;
+
+    /** Why the firewall refused the call, for its events. */
+    firewallStopped?: 'rule' | 'country';
   }
 }

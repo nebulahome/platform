@@ -15,6 +15,7 @@ import type { WebSocket } from 'ws';
 
 import {
   busSubjects,
+  FirewallError,
   WS_AUTH_TIMEOUT_MS,
   WS_CLIENT_MESSAGES_PER_SECOND,
   WS_CLOSE_TOKEN_EXPIRED,
@@ -648,6 +649,8 @@ export function registerWebSocket(
                 return;
               }
 
+              // A country the house does not admit is let in by a trusted session only (F5.4).
+              context.firewallGate.admit(request, identity);
               state.identity = identity;
 
               // The address a session was last seen at names its person on the firewall page (F4.4).
@@ -714,11 +717,20 @@ export function registerWebSocket(
                 traceId: request.traceId,
                 expiresAt,
               });
-            } catch {
+            } catch (error: unknown) {
               const remote = normalizeIp(request.ip);
-              if (remote !== null)
-                context.firewallEvents.record('sign_in_failed', remote, { via: 'websocket' });
-              socket.close(WS_CLOSE_UNAUTHENTICATED, 'Those credentials are not valid');
+              const isFirewall = error instanceof FirewallError;
+              if (remote !== null) {
+                context.firewallEvents.record(
+                  isFirewall ? 'stopped' : 'sign_in_failed',
+                  remote,
+                  isFirewall ? { reason: 'country', via: 'websocket' } : { via: 'websocket' },
+                );
+              }
+              socket.close(
+                WS_CLOSE_UNAUTHENTICATED,
+                isFirewall ? error.message : 'Those credentials are not valid',
+              );
             }
 
             return;

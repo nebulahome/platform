@@ -229,6 +229,7 @@ export function registerCameraRoutes(
           try {
             const claims = await verifyAccessToken(auth.data.token, context.jwtSecret);
             const identity = await context.authenticator.authenticate(auth.data.token);
+            context.firewallGate.admit(request, identity);
             const mayRead = await mayReadCamera(context, identity, entityId);
 
             if (hasClosed()) {

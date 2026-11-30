@@ -118,6 +118,12 @@ export const apiEnvSchema = runtimeEnvSchema
      * address ever leaves the server. A mirror with the same layout works too.
      */
     API_GEOIP_URL: z.url().default('https://github.com/sapics/ip-location-db/releases/download'),
+
+    /** `1` pauses every firewall rule, here as in `netwatch`: the way back in for somebody locked out. */
+    FIREWALL_OFF: z
+      .enum(['0', '1', ''])
+      .default('')
+      .transform((value) => value === '1'),
   })
   // The data directory, whose `cache/maps` keeps the map around the house for when the internet
   // is away.

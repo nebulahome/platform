@@ -135,7 +135,14 @@ describe('AddressJudge', () => {
       rule({ id: '00000000-0000-4000-8000-000000000005', target: '79.0.0.0/8', scope: 'web' }),
     ],
     settings,
-    trusted: [{ ip: '93.41.200.18', name: 'Solar forecast script' }],
+    trusted: [
+      {
+        kind: 'token',
+        id: '00000000-0000-4000-8000-0000000000aa',
+        ip: '93.41.200.18',
+        name: 'Solar forecast script',
+      },
+    ],
     home: ['192.168.1.0/24'],
     hasGeoip: true,
     geo,

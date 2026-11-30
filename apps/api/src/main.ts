@@ -31,6 +31,7 @@ import { apiEnvSchema, SERVICE_NAME } from './config.js';
 import type { ApiContext } from './context.js';
 import { IdempotencyStore } from './http/idempotency.js';
 import { forRequest } from './routes/devices.js';
+import { switchFirewall } from './routes/firewall-rules.js';
 import { buildServer } from './server.js';
 import { AuditLog } from './services/audit.js';
 import { AutoAdoption } from './services/auto-adoption.js';
@@ -38,8 +39,11 @@ import { stopCoreRetries } from './services/core-retry.js';
 import { followDescribedDevices } from './services/described-devices.js';
 import { EventFanout } from './services/events.js';
 import { FirewallEvents } from './services/firewall-events.js';
+import { FirewallGate } from './services/firewall-gate.js';
+import { AddressJudge } from './services/firewall-judge.js';
 import { FirewallLiveCache } from './services/firewall-live.js';
 import { FirewallRequestLog } from './services/firewall-requests.js';
+import { AsnIndex } from './services/firewall-rules.js';
 import { GeoipUpdater } from './services/geoip-updater.js';
 import { createIconStore, IconService } from './services/icons.js';
 import { libraryKindOf } from './services/library-events.js';
@@ -200,6 +204,38 @@ async function start(): Promise<void> {
     },
   });
 
+  const firewallGate = new FirewallGate({
+    /**
+     * Reads the rules, settings and trusted sessions, with your network as `netwatch` last said it.
+     *
+     * @returns The reading.
+     */
+    read: async () =>
+      AddressJudge.read({
+        db: database.db,
+        geo,
+        home: firewall.status()?.status.home ?? [],
+        hasGeoip: geo.version !== null,
+        now: new Date(),
+      }),
+    geo,
+
+    /**
+     * Whether `FIREWALL_OFF` pauses every rule, here or in `netwatch`.
+     *
+     * @returns True when it does.
+     */
+    isPaused: () => config.FIREWALL_OFF || firewall.status()?.status.isPaused === true,
+
+    /**
+     * Turns the firewall back on once its while off has passed.
+     *
+     * @returns Once done.
+     */
+    onOffEnded: async () => switchFirewall(context, null, null),
+    logger,
+  });
+
   const authenticator = new Authenticator({
     db: database.db,
     secret: new TextEncoder().encode(config.API_JWT_SECRET),
@@ -241,6 +277,8 @@ async function start(): Promise<void> {
     firewall,
     firewallLog,
     firewallEvents,
+    firewallGate,
+    asns: new AsnIndex(layout.geoip, geo),
     jwtSecret: new TextEncoder().encode(config.API_JWT_SECRET),
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
     secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),
@@ -270,6 +308,7 @@ async function start(): Promise<void> {
   }
 
   geoip.start();
+  firewallGate.start();
 
   const described =
     client === undefined
@@ -320,6 +359,7 @@ async function start(): Promise<void> {
         events.stop();
         autoAdoption.stop();
         geoip.stop();
+        firewallGate.stop();
         firewall.stop();
         await firewallLog.stop();
         await firewallEvents.stop();

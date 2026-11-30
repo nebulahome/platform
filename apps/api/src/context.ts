@@ -17,8 +17,10 @@ import type { IdempotencyStore } from './http/idempotency.js';
 import type { AuditLog } from './services/audit.js';
 import type { EventFanout } from './services/events.js';
 import type { FirewallEvents } from './services/firewall-events.js';
+import type { FirewallGate } from './services/firewall-gate.js';
 import type { FirewallLiveCache } from './services/firewall-live.js';
 import type { FirewallRequestLog } from './services/firewall-requests.js';
+import type { AsnIndex } from './services/firewall-rules.js';
 import type { GeoipUpdater } from './services/geoip-updater.js';
 import type { IconService } from './services/icons.js';
 import type { MaintenanceMonitor } from './services/maintenance.js';
@@ -79,6 +81,12 @@ export type ApiContext = {
 
   /** What the firewall did or noticed: failed sign-ins, addresses slowed down, rules changed. */
   readonly firewallEvents: FirewallEvents;
+
+  /** The firewall at the API's door: blocks and the country rule, decided for every call. */
+  readonly firewallGate: FirewallGate;
+
+  /** The networks of the location data, by AS number, for the rules naming one. */
+  readonly asns: AsnIndex;
 
   /** The signing key for access tokens. */
   readonly jwtSecret: Uint8Array;

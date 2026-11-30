@@ -11,8 +11,11 @@ import type { PlatformLogger } from '@nebulahome/logging';
 import type { ApiContext } from '../context.js';
 import { EventFanout } from '../services/events.js';
 import { FirewallEvents } from '../services/firewall-events.js';
+import { FirewallGate } from '../services/firewall-gate.js';
+import { AddressJudge } from '../services/firewall-judge.js';
 import { FirewallLiveCache } from '../services/firewall-live.js';
 import { FirewallRequestLog } from '../services/firewall-requests.js';
+import { AsnIndex } from '../services/firewall-rules.js';
 import { GeoipUpdater } from '../services/geoip-updater.js';
 
 /** A folder with no location data in it. */
@@ -30,10 +33,34 @@ export function testGeoip(
   db: ApiContext['db'],
   logger: PlatformLogger,
   events: EventFanout = new EventFanout(logger),
-): Pick<ApiContext, 'geo' | 'geoip' | 'firewall' | 'firewallLog' | 'firewallEvents'> {
+): Pick<
+  ApiContext,
+  'geo' | 'geoip' | 'firewall' | 'firewallLog' | 'firewallEvents' | 'firewallGate' | 'asns'
+> {
   const geo = new Geo(DIRECTORY);
   return {
     geo,
+    asns: new AsnIndex(DIRECTORY, geo),
+
+    // Never started, so it lets every call through until a test hands it a reading.
+    firewallGate: new FirewallGate({
+      /**
+       * Reads the rules from the test database.
+       *
+       * @returns The reading.
+       */
+      read: async () =>
+        AddressJudge.read({ db, geo, home: [], hasGeoip: geo.version !== null, now: new Date() }),
+      geo,
+
+      /**
+       * Never paused.
+       *
+       * @returns False.
+       */
+      isPaused: () => false,
+      logger,
+    }),
     firewall: new FirewallLiveCache({ db, events, logger }),
     firewallLog: new FirewallRequestLog({ db, logger }),
     firewallEvents: new FirewallEvents({ db, logger }),

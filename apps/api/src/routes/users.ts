@@ -654,6 +654,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
           createdAt: schema.auth.sessions.createdAt,
           lastSeenAt: schema.auth.sessions.lastSeenAt,
           expiresAt: schema.auth.sessions.expiresAt,
+          trusted: schema.auth.sessions.trusted,
         })
         .from(schema.auth.sessions)
         .where(
@@ -738,6 +739,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
           lastUsedAt: schema.auth.accessTokens.lastUsedAt,
           expiresAt: schema.auth.accessTokens.expiresAt,
           createdAt: schema.auth.accessTokens.createdAt,
+          trusted: schema.auth.accessTokens.trusted,
         })
         .from(schema.auth.accessTokens)
         .where(

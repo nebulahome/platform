@@ -43,6 +43,7 @@ import { registerDeviceRoutes } from './routes/devices.js';
 import { registerDiscoveryRoutes } from './routes/discovery.js';
 import { registerEntityRoutes } from './routes/entities.js';
 import { registerFirewallAddressRoutes } from './routes/firewall-addresses.js';
+import { registerFirewallRuleRoutes } from './routes/firewall-rules.js';
 import { registerFirewallRoutes } from './routes/firewall.js';
 import { registerHistoryRoutes } from './routes/history.js';
 import { registerIconRoutes } from './routes/icons.js';
@@ -67,11 +68,12 @@ import { registerThreadRoutes } from './routes/thread.js';
 import { registerUserRoutes } from './routes/users.js';
 import { HOOK_PATH_PREFIX, registerHookRoute, registerWebhookRoutes } from './routes/webhooks.js';
 import { registerWebSocket } from './routes/ws.js';
+import { refuse } from './services/firewall-gate.js';
 
-/** Paths that are reachable without a credential. */
 /** The sign-ins whose refusal the firewall counts against an address (PLAN_FIREWALL.md F4.2). */
 const SIGN_IN_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/two-factor']);
 
+/** Paths that are reachable without a credential. */
 const PUBLIC_PATHS = new Set([
   '/healthz',
   '/readyz',
@@ -124,6 +126,17 @@ const HOOK_PATH = new RegExp(`^${HOOK_PATH_PREFIX}[^/]+$`, 'u');
 
 /** A calendar share link: its token is its credential, which the route checks. */
 const CALENDAR_FEED_PATH = new RegExp(`^${CALENDAR_FEED_PATH_PREFIX}[^/]+$`, 'u');
+
+/**
+ * The public paths that learn who is calling after the door: a refresh by its token, a socket by its first
+ * message, a container's page by its cookie. The firewall's country rule is checked there, once the session is
+ * known to be trusted or not.
+ */
+const LATE_IDENTITY_PATHS = [
+  new RegExp(`^/api/${CURRENT_API_VERSION}/auth/refresh$`, 'u'),
+  ...SOCKET_PATHS,
+  new RegExp(`^${INGRESS_PREFIX}`, 'u'),
+];
 
 /**
  * Says whether a path may be reached without a credential.
@@ -242,7 +255,17 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
      * @param request - The request being handled.
      */
     async (request: FastifyRequest): Promise<void> => {
+      // The firewall first (HANDOFF_FIREWALL.md §6.4): a blocked address, or a sign-in from a country the house
+      // does not admit, is refused before any password or token is looked at.
+      const verdict = context.firewallGate.screen(request.ip);
+      if (verdict === 'blocked') refuse(request, 'rule');
+
       if (isPublicPath(request.url)) {
+        if (verdict === 'country') {
+          const path = request.url.split('?')[0] ?? '';
+          if (!LATE_IDENTITY_PATHS.some((late) => late.test(path))) refuse(request, 'country');
+          request.firewallCountry = true;
+        }
         return;
       }
 
@@ -250,6 +273,10 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
         readBearer(request.headers.authorization),
         request.ip,
       );
+
+      if (verdict === 'country' && !context.firewallGate.isTrusted(request.identity)) {
+        refuse(request, 'country');
+      }
     },
   );
 
@@ -297,7 +324,9 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
           username: request.firewallUsername ?? null,
         });
 
-        if (reply.statusCode === 429) {
+        if (request.firewallStopped !== undefined) {
+          context.firewallEvents.record('stopped', remote, { reason: request.firewallStopped });
+        } else if (reply.statusCode === 429) {
           context.firewallEvents.record('slowed_down', remote);
         } else if (reply.statusCode === 401 && SIGN_IN_PATHS.has(path)) {
           context.firewallEvents.record('sign_in_failed', remote, {
@@ -344,6 +373,7 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
   registerSettingsRoutes(environment, context);
   registerFirewallRoutes(environment, context);
   registerFirewallAddressRoutes(environment, context);
+  registerFirewallRuleRoutes(environment, context);
   registerSystemRoutes(environment, context);
   registerBackupRoutes(environment, context);
   registerContainerRoutes(environment, context);

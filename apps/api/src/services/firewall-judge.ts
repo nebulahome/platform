@@ -6,7 +6,7 @@
  * The order is the kernel's (§6.3.4): your network always gets in; an address always allowed gets in; a blocked one
  * does not; then the country rule, which a trusted session or token passes.
  */
-import { and, eq, gt, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, eq, gt, isNull, or } from 'drizzle-orm';
 
 import type { AddressState, FirewallAddressStatus } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
@@ -19,7 +19,8 @@ import {
   type GeoLookup,
 } from '@nebulahome/geoip';
 
-import { readFirewallSettings, type FirewallSettings } from './firewall-settings.js';
+import { displayTarget } from './firewall-rules.js';
+import { isFirewallOn, readFirewallSettings, type FirewallSettings } from './firewall-settings.js';
 
 /** A rule in force. */
 export type ActiveRule = {
@@ -33,7 +34,12 @@ export type ActiveRule = {
 };
 
 /** A trusted session or token, and where it was last seen. */
-type Trusted = { readonly ip: string; readonly name: string };
+export type Trusted = {
+  readonly kind: 'session' | 'token';
+  readonly id: string;
+  readonly ip: string | null;
+  readonly name: string;
+};
 
 /** What the judge knows about an address beyond its rules. */
 export type AddressFacts = {
@@ -94,6 +100,7 @@ export class AddressJudge {
   readonly #home: ReturnType<typeof rangeSet>;
   readonly #hasGeoip: boolean;
   readonly #geo: GeoLookup;
+  readonly #isOn: boolean;
 
   /**
    * Holds what was read.
@@ -105,6 +112,7 @@ export class AddressJudge {
    * @param parts.home - Your network.
    * @param parts.hasGeoip - Whether the location data is there.
    * @param parts.geo - The lookups, for the networks of rules naming one.
+   * @param parts.now - The moment, for a firewall turned off for a while; now when left out.
    */
   constructor(parts: {
     rules: readonly ActiveRule[];
@@ -113,6 +121,7 @@ export class AddressJudge {
     home: readonly string[];
     hasGeoip: boolean;
     geo: GeoLookup;
+    now?: Date;
   }) {
     this.#rules = parts.rules;
     this.#settings = parts.settings;
@@ -120,6 +129,7 @@ export class AddressJudge {
     this.#home = rangeSet([...FIXED_HOME, ...parts.home]);
     this.#hasGeoip = parts.hasGeoip;
     this.#geo = parts.geo;
+    this.#isOn = isFirewallOn(parts.settings, parts.now ?? new Date());
   }
 
   /**
@@ -134,7 +144,12 @@ export class AddressJudge {
       readActiveRules(sources.db, sources.now),
       readFirewallSettings(sources.db),
       sources.db
-        .select({ ip: sessions.lastIp, name: users.displayName, username: users.username })
+        .select({
+          id: sessions.id,
+          ip: sessions.lastIp,
+          name: users.displayName,
+          username: users.username,
+        })
         .from(sessions)
         .innerJoin(users, eq(users.id, sessions.userId))
         .where(
@@ -142,27 +157,33 @@ export class AddressJudge {
             eq(sessions.trusted, true),
             isNull(sessions.revokedAt),
             gt(sessions.expiresAt, sources.now),
-            isNotNull(sessions.lastIp),
           ),
         ),
       sources.db
-        .select({ ip: accessTokens.lastIp, name: accessTokens.name })
+        .select({ id: accessTokens.id, ip: accessTokens.lastIp, name: accessTokens.name })
         .from(accessTokens)
         .where(
           and(
             eq(accessTokens.trusted, true),
             isNull(accessTokens.revokedAt),
-            isNotNull(accessTokens.lastIp),
+            or(isNull(accessTokens.expiresAt), gt(accessTokens.expiresAt, sources.now)),
           ),
         ),
     ]);
-    const trusted: Trusted[] = [];
-    for (const row of [...trustedSessions, ...trustedTokens]) {
-      const ip = normalizeIp(row.ip ?? '');
-      if (ip === null) continue;
-      const name = 'username' in row && row.name === '' ? row.username : row.name;
-      trusted.push({ ip, name: String(name) });
-    }
+    const trusted: Trusted[] = [
+      ...trustedSessions.map((row) => ({
+        kind: 'session' as const,
+        id: row.id,
+        ip: normalizeIp(row.ip ?? ''),
+        name: row.name === '' ? row.username : row.name,
+      })),
+      ...trustedTokens.map((row) => ({
+        kind: 'token' as const,
+        id: row.id,
+        ip: normalizeIp(row.ip ?? ''),
+        name: row.name,
+      })),
+    ];
     return new AddressJudge({
       rules,
       settings,
@@ -170,6 +191,7 @@ export class AddressJudge {
       home: sources.home,
       hasGeoip: sources.hasGeoip,
       geo: sources.geo,
+      now: sources.now,
     });
   }
 
@@ -180,6 +202,26 @@ export class AddressJudge {
    */
   get settings(): FirewallSettings {
     return this.#settings;
+  }
+
+  /**
+   * Whether the firewall applies its rules: on, or off for a while that has passed.
+   *
+   * @returns True when it does.
+   */
+  get isOn(): boolean {
+    return this.#isOn;
+  }
+
+  /**
+   * Whether a session or a token is trusted: it passes the country rule.
+   *
+   * @param kind - A session or a personal access token.
+   * @param id - Its id.
+   * @returns True when it is.
+   */
+  isTrusted(kind: 'session' | 'token', id: string | undefined): boolean {
+    return id !== undefined && this.#trusted.some((each) => each.kind === kind && each.id === id);
   }
 
   /**
@@ -220,7 +262,17 @@ export class AddressJudge {
    * @returns Its name, or null.
    */
   trustedAt(remote: string): string | null {
-    return this.#trusted.find((each) => each.ip === remote)?.name ?? null;
+    return this.trustedEntryAt(remote)?.name ?? null;
+  }
+
+  /**
+   * The trusted session or token last seen at an address.
+   *
+   * @param remote - The address, canonical.
+   * @returns It, or undefined.
+   */
+  trustedEntryAt(remote: string): Trusted | undefined {
+    return this.#trusted.find((each) => each.ip !== null && each.ip === remote);
   }
 
   /**
@@ -231,7 +283,7 @@ export class AddressJudge {
    * @returns True when it is stopped.
    */
   isCountryStopped(country: string | null): boolean {
-    if (this.#settings.internet === 'everyone' || !this.#settings.enabled) return false;
+    if (this.#settings.internet === 'everyone' || !this.#isOn) return false;
     if (this.#settings.internet === 'nobody') return true;
     if (!this.#hasGeoip) return false;
     return country === null || !this.#settings.countries.includes(country);
@@ -250,6 +302,7 @@ export class AddressJudge {
       until: null,
       note: null,
       name: null,
+      trusted: null,
     };
     const failedSignIns = facts.failedSignIns ?? 0;
     /**
@@ -271,13 +324,20 @@ export class AddressJudge {
     if (rule !== undefined) {
       return of(rule.kind === 'allow' ? 'allowed' : rule.kind === 'auto' ? 'auto' : 'rule', {
         ruleId: rule.id,
-        ruleTarget: rule.target ?? (rule.asn === null ? null : `AS${String(rule.asn)}`),
+        ruleTarget:
+          rule.target === null
+            ? rule.asn === null
+              ? null
+              : `AS${String(rule.asn)}`
+            : displayTarget(rule.target),
         until: rule.until,
         note: rule.note === '' ? null : rule.note,
       });
     }
-    const trusted = this.trustedAt(facts.remote);
-    if (trusted !== null) return of('trusted', { name: trusted });
+    const trusted = this.trustedEntryAt(facts.remote);
+    if (trusted !== undefined) {
+      return of('trusted', { name: trusted.name, trusted: { kind: trusted.kind, id: trusted.id } });
+    }
     if (facts.person) return of('person', { name: facts.person });
     if (facts.isOnlyOut === true) return of('opened');
     if (this.isCountryStopped(facts.country)) return of('country');

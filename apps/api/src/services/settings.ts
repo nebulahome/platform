@@ -238,14 +238,14 @@ export async function readSettingValues(db: Database): Promise<Map<string, unkno
  *
  * @param db - The database.
  * @param values - What to write, by key.
- * @param userId - Who is writing.
+ * @param userId - Who is writing; null for the platform itself (a firewall turning back on by itself).
  * @throws {InternalError} When a key matched no row, which cannot happen after validation unless
  * the row was deleted between the two.
  */
 export async function writeSettings(
   db: Database,
   values: ReadonlyMap<string, JsonValue>,
-  userId: string,
+  userId: string | null,
 ): Promise<void> {
   await db.transaction(async (tx) => {
     for (const [key, value] of values) {

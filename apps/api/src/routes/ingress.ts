@@ -239,6 +239,7 @@ export async function registerIngressRoutes(
       readCookie(request.headers.cookie, INGRESS_COOKIE),
     );
 
+    context.firewallGate.admit(request, identity);
     request.identity = identity;
 
     const name = containerNameSchema.safeParse((request.params as { name?: unknown }).name);

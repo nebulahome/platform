@@ -191,6 +191,7 @@ import { IdempotencyStore } from '../http/idempotency.js';
 import { buildServer } from '../server.js';
 import { AuditLog } from '../services/audit.js';
 import { EventFanout } from '../services/events.js';
+import type { FirewallGate } from '../services/firewall-gate.js';
 import { MaintenanceMonitor } from '../services/maintenance.js';
 
 import { serveBrokersFake } from './brokers-fake.js';
@@ -668,6 +669,9 @@ export const backupRequests: { method: string; payload: unknown }[] = [];
 
 /** The maintenance state of the last server built, to put it into a restore. */
 export let lastMaintenance: MaintenanceMonitor | null = null;
+
+/** The firewall door of the last server built, to hand it a reading of rules. */
+export let lastFirewallGate: FirewallGate | null = null;
 
 /** What the fake backup service answers for its state. */
 export const BACKUP_STATUS: BackupStatus = {
@@ -1630,6 +1634,8 @@ export async function buildTestServer(
      */
     now: (): Date => new Date(),
   };
+
+  lastFirewallGate = context.firewallGate;
 
   return buildServer(context);
 }

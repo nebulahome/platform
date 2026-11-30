@@ -496,6 +496,9 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
         throw new AuthenticationError('That refresh token is not valid');
       }
 
+      // A country the house does not admit is let in by a trusted session only (F5.4).
+      context.firewallGate.admit(route.request, { sessionId: record.sessionId });
+
       const user = await findUserById(context.db, record.userId);
 
       if (!user?.isActive) {

@@ -66,3 +66,21 @@ export async function readFirewallSettings(db: Database): Promise<FirewallSettin
     geoipSchedule: valueOf(values, 'firewall.geoip.schedule') as BackupSchedule,
   };
 }
+
+/**
+ * Whether the firewall applies its rules: switched on, or switched off for a while that has passed (the api turns
+ * it back on within a minute, and `netwatch` does not wait for it).
+ *
+ * @param settings - The firewall's settings.
+ * @param now - The moment.
+ * @returns True when it does.
+ */
+export function isFirewallOn(
+  settings: Pick<FirewallSettings, 'enabled' | 'offUntil'>,
+  now: Date,
+): boolean {
+  return (
+    settings.enabled ||
+    (settings.offUntil !== null && Date.parse(settings.offUntil) <= now.getTime())
+  );
+}

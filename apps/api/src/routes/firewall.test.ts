@@ -5,7 +5,15 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { bearer, buildTestServer, emptyDatabase, stopHub } from '../testing/hub-harness.js';
+import { AddressJudge } from '../services/firewall-judge.js';
+import type { FirewallSettings } from '../services/firewall-settings.js';
+import {
+  bearer,
+  buildTestServer,
+  emptyDatabase,
+  lastFirewallGate,
+  stopHub,
+} from '../testing/hub-harness.js';
 
 let server: FastifyInstance;
 
@@ -179,3 +187,149 @@ describe('the addresses', () => {
     expect(csv.statusCode).toBe(403);
   });
 });
+
+describe('the rules', () => {
+  it('are listed with firewall:read and changed only with firewall:write', async () => {
+    const list = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/rules',
+      headers: { authorization: await bearer('firewall:read') },
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toEqual({ items: [] });
+
+    const refused = await server.inject({
+      method: 'POST',
+      url: '/api/v1/firewall/rules',
+      headers: { authorization: await bearer('firewall:read') },
+      payload: { kind: 'block', target: '46.37.14.9' },
+    });
+    expect(refused.statusCode).toBe(403);
+  });
+
+  it('refuses a target that is none, and your own network', async () => {
+    const authorization = await bearer('firewall:write');
+    for (const target of ['1.2.3.4; flush ruleset', '192.168.1.0/24', '0.0.0.0/0']) {
+      const response = await server.inject({
+        method: 'POST',
+        url: '/api/v1/firewall/rules',
+        headers: { authorization },
+        payload: { kind: 'block', target },
+      });
+      expect(response.statusCode, target).toBe(400);
+    }
+  });
+
+  it('checks a target while it is typed', async () => {
+    const authorization = await bearer('firewall:write');
+    const home = await server.inject({
+      method: 'POST',
+      url: '/api/v1/firewall/rules/check',
+      headers: { authorization },
+      payload: { kind: 'block', target: '192.168.1.4' },
+    });
+    expect(home.json()).toMatchObject({ canonical: '192.168.1.4', problem: 'home', size: 1 });
+
+    const network = await server.inject({
+      method: 'POST',
+      url: '/api/v1/firewall/rules/check',
+      headers: { authorization },
+      payload: { kind: 'block', target: 'as13335' },
+    });
+    expect(network.json()).toMatchObject({ canonical: 'AS13335', problem: null, isNetwork: true });
+
+    const range = await server.inject({
+      method: 'POST',
+      url: '/api/v1/firewall/rules/check',
+      headers: { authorization },
+      payload: { kind: 'block', target: '203.0.113.9/24' },
+    });
+    expect(range.json()).toMatchObject({ canonical: '203.0.113.0/24', size: 256 });
+  });
+
+  it('turns the firewall off only with firewall:write', async () => {
+    const refused = await server.inject({
+      method: 'POST',
+      url: '/api/v1/firewall/off',
+      headers: { authorization: await bearer('firewall:read') },
+      payload: { for: '1h' },
+    });
+    expect(refused.statusCode).toBe(403);
+  });
+});
+
+describe('the door', () => {
+  afterAll(() => {
+    lastFirewallGate?.use(judgeWith({ internet: 'everyone' }));
+  });
+
+  it('refuses a blocked address and a country not admitted before any credential', async () => {
+    lastFirewallGate?.use(judgeWith({ internet: 'countries' }));
+
+    const blocked = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/status',
+      headers: { authorization: await bearer('firewall:read'), 'x-forwarded-for': '46.37.14.9' },
+    });
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json()).toMatchObject({ error: { code: 'FIREWALL' } });
+
+    const login = await server.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      headers: { 'x-forwarded-for': '61.177.172.13' },
+      payload: { username: 'admin', password: 'not checked' },
+    });
+    expect(login.statusCode).toBe(403);
+    expect(login.json()).toMatchObject({ error: { code: 'FIREWALL' } });
+
+    const call = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/status',
+      headers: { authorization: await bearer('firewall:read'), 'x-forwarded-for': '61.177.172.13' },
+    });
+    expect(call.statusCode).toBe(403);
+
+    const home = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/status',
+      headers: { authorization: await bearer('firewall:read') },
+    });
+    expect(home.statusCode).toBe(200);
+  });
+});
+
+/**
+ * A reading of rules for the door: one block, and a policy.
+ *
+ * @param settings - What differs from the defaults.
+ * @returns The reading.
+ */
+function judgeWith(settings: Partial<FirewallSettings>): AddressJudge {
+  return new AddressJudge({
+    rules: [
+      {
+        id: '00000000-0000-4000-8000-000000000001',
+        kind: 'block',
+        target: '46.37.14.9/32',
+        asn: null,
+        scope: 'nebula',
+        until: null,
+        note: '',
+      },
+    ],
+    settings: {
+      enabled: true,
+      offUntil: null,
+      internet: 'everyone',
+      countries: ['IT'],
+      geoipAuto: true,
+      geoipSchedule: { mode: 'quietest', time: '04:00', timezone: 'UTC' },
+      ...settings,
+    },
+    trusted: [],
+    home: [],
+    hasGeoip: true,
+    geo: { country: () => null, network: () => null },
+  });
+}

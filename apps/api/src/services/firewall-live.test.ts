@@ -134,6 +134,9 @@ describe('FirewallLiveCache', () => {
       isPaused: false,
       home: [],
       reason: null,
+      isApplied: true,
+      applyError: null,
+      hits: [],
     });
     expect(cache.status()).toMatchObject({ isStale: false, status: { hasBytes: false } });
     advance(NETWATCH_STALE_MS + 1);
