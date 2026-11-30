@@ -158,6 +158,7 @@ function ladderIssues(
  *
  * @param current - Every setting as it is now, by key.
  * @param changes - What the caller asked to change, straight from the body.
+ * @param scope - Which keys may change: the general ones, or only the firewall's (its own routes).
  * @returns The validated values, by key.
  * @throws {ValidationError} When a key is unknown, a value does not satisfy its schema, or the
  * resulting retention ladder would leave a tier with nothing to roll up from.
@@ -165,6 +166,7 @@ function ladderIssues(
 export function validateSettingChanges(
   current: ReadonlyMap<string, unknown>,
   changes: Readonly<Record<string, JsonValue>>,
+  scope: 'general' | 'firewall' = 'general',
 ): Map<string, JsonValue> {
   const issues: SettingIssue[] = [];
   const accepted = new Map<string, JsonValue>();
@@ -179,8 +181,12 @@ export function validateSettingChanges(
 
     // The firewall's are changed only through its own routes, with firewall:write: settings:write
     // alone must not open or close the house to the internet.
-    if (key.startsWith(FIREWALL_SETTING_PREFIX)) {
-      issues.push({ key, message: 'Changed in the firewall settings' });
+    if (key.startsWith(FIREWALL_SETTING_PREFIX) !== (scope === 'firewall')) {
+      issues.push({
+        key,
+        message:
+          scope === 'firewall' ? 'Not a firewall setting' : 'Changed in the firewall settings',
+      });
       continue;
     }
 

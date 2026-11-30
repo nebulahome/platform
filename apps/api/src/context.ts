@@ -7,6 +7,7 @@
  */
 import type { BusClient } from '@nebulahome/bus';
 import type { Database } from '@nebulahome/db';
+import type { Geo } from '@nebulahome/geoip';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { Authenticator } from './auth/authenticator.js';
@@ -15,6 +16,7 @@ import type { ApiConfig } from './config.js';
 import type { IdempotencyStore } from './http/idempotency.js';
 import type { AuditLog } from './services/audit.js';
 import type { EventFanout } from './services/events.js';
+import type { GeoipUpdater } from './services/geoip-updater.js';
 import type { IconService } from './services/icons.js';
 import type { MaintenanceMonitor } from './services/maintenance.js';
 import type { MapTileService } from './services/map-tiles.js';
@@ -59,6 +61,12 @@ export type ApiContext = {
 
   /** The map around the house, on disk, and the tile server behind it. */
   readonly mapTiles: MapTileService;
+
+  /** Countries and networks of addresses, from the location data on disk (HANDOFF_FIREWALL.md §7). */
+  readonly geo: Geo;
+
+  /** Downloads that location data on its schedule and when asked. */
+  readonly geoip: GeoipUpdater;
 
   /** The signing key for access tokens. */
   readonly jwtSecret: Uint8Array;

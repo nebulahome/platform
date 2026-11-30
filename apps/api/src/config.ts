@@ -111,6 +111,13 @@ export const apiEnvSchema = runtimeEnvSchema
         message: 'Must contain {z}, {x} and {y}',
       })
       .default('https://tile.openstreetmap.org/{z}/{x}/{y}.png'),
+
+    /**
+     * Where the firewall's location data is downloaded from (HANDOFF_FIREWALL.md §7): ip-location-db's GitHub
+     * releases, `<base>/latest/<file>` and `<base>/checksum/<file>.sha256`. Only the files are fetched; no
+     * address ever leaves the server. A mirror with the same layout works too.
+     */
+    API_GEOIP_URL: z.url().default('https://github.com/sapics/ip-location-db/releases/download'),
   })
   // The data directory, whose `cache/maps` keeps the map around the house for when the internet
   // is away.

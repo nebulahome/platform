@@ -41,6 +41,7 @@ import { registerDashboardRoutes } from './routes/dashboards.js';
 import { registerDeviceRoutes } from './routes/devices.js';
 import { registerDiscoveryRoutes } from './routes/discovery.js';
 import { registerEntityRoutes } from './routes/entities.js';
+import { registerFirewallRoutes } from './routes/firewall.js';
 import { registerHistoryRoutes } from './routes/history.js';
 import { registerIconRoutes } from './routes/icons.js';
 import { registerImageRoutes } from './routes/images.js';
@@ -305,6 +306,7 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
   registerUserRoutes(environment, context);
   registerRoleRoutes(environment, context);
   registerSettingsRoutes(environment, context);
+  registerFirewallRoutes(environment, context);
   registerSystemRoutes(environment, context);
   registerBackupRoutes(environment, context);
   registerContainerRoutes(environment, context);

@@ -40,6 +40,7 @@ import { buildServer } from './server.js';
 import { AuditLog } from './services/audit.js';
 import { EventFanout } from './services/events.js';
 import { MaintenanceMonitor } from './services/maintenance.js';
+import { testGeoip } from './testing/geoip.js';
 import { testIcons } from './testing/icons.js';
 import { testMapTiles } from './testing/map-tiles.js';
 
@@ -99,6 +100,7 @@ async function testContext(db: ApiContext['db']): Promise<ApiContext> {
     events: new EventFanout(logger),
     icons: await testIcons(),
     mapTiles: testMapTiles(),
+    ...testGeoip(db, logger),
     jwtSecret: secret,
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
     secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),

@@ -21,6 +21,7 @@ import {
   type LibraryEvent,
 } from '@nebulahome/contracts';
 import { assertSchemaVersion, createDatabase, secretsKeyFrom } from '@nebulahome/db';
+import { openGeo } from '@nebulahome/geoip';
 import { loadBuiltinIcons } from '@nebulahome/icons';
 import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logging';
 
@@ -36,6 +37,7 @@ import { AutoAdoption } from './services/auto-adoption.js';
 import { stopCoreRetries } from './services/core-retry.js';
 import { followDescribedDevices } from './services/described-devices.js';
 import { EventFanout } from './services/events.js';
+import { GeoipUpdater } from './services/geoip-updater.js';
 import { createIconStore, IconService } from './services/icons.js';
 import { libraryKindOf } from './services/library-events.js';
 import { MaintenanceMonitor } from './services/maintenance.js';
@@ -167,6 +169,24 @@ async function start(): Promise<void> {
     logger,
   });
 
+  const layout = resolveDataLayout(config);
+  const userAgent = `NebulaHome/${config.NEBULA_VERSION} (+https://github.com/nebulahome/platform)`;
+  const geo = await openGeo(layout.geoip);
+  const geoip = new GeoipUpdater({
+    directory: layout.geoip,
+    baseUrl: config.API_GEOIP_URL,
+    userAgent,
+    fetch: globalThis.fetch,
+    db: database.db,
+    geo,
+    logger,
+
+    /** Tells `netwatch` the country ranges changed. */
+    onUpdated: (): void => {
+      client?.publish(busSubjects.firewallChanged(), {});
+    },
+  });
+
   const authenticator = new Authenticator({
     db: database.db,
     secret: new TextEncoder().encode(config.API_JWT_SECRET),
@@ -197,12 +217,14 @@ async function start(): Promise<void> {
     events,
     icons,
     mapTiles: createMapTileService({
-      directory: resolveDataLayout(config).mapTiles,
+      directory: layout.mapTiles,
       template: config.API_MAP_TILE_URL,
-      userAgent: `NebulaHome/${config.NEBULA_VERSION} (+https://github.com/nebulahome/platform)`,
+      userAgent,
       fetch: globalThis.fetch,
       logger,
     }),
+    geo,
+    geoip,
     jwtSecret: new TextEncoder().encode(config.API_JWT_SECRET),
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
     secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),
@@ -230,6 +252,8 @@ async function start(): Promise<void> {
   if (client !== undefined) {
     autoAdoption.start(client);
   }
+
+  geoip.start();
 
   const described =
     client === undefined
@@ -279,6 +303,7 @@ async function start(): Promise<void> {
         idempotency.stop();
         events.stop();
         autoAdoption.stop();
+        geoip.stop();
         described?.unsubscribe();
         maintenance.stop();
         await connection?.close();

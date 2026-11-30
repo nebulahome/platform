@@ -194,6 +194,7 @@ import { EventFanout } from '../services/events.js';
 import { MaintenanceMonitor } from '../services/maintenance.js';
 
 import { serveBrokersFake } from './brokers-fake.js';
+import { testGeoip } from './geoip.js';
 import { testIcons } from './icons.js';
 import { testMapTiles } from './map-tiles.js';
 import { servePacketManagerFake } from './packet-manager-fake.js';
@@ -1617,6 +1618,7 @@ export async function buildTestServer(
     events: new EventFanout(logger),
     icons: await testIcons(),
     mapTiles: testMapTiles(),
+    ...testGeoip(db, logger),
     jwtSecret: secret,
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
     secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),
