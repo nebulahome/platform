@@ -38,6 +38,7 @@ import { AutoAdoption } from './services/auto-adoption.js';
 import { stopCoreRetries } from './services/core-retry.js';
 import { followDescribedDevices } from './services/described-devices.js';
 import { EventFanout } from './services/events.js';
+import { databaseAutoStore, FirewallAuto } from './services/firewall-auto.js';
 import { FirewallEvents } from './services/firewall-events.js';
 import { FirewallGate } from './services/firewall-gate.js';
 import { AddressJudge } from './services/firewall-judge.js';
@@ -49,6 +50,7 @@ import { createIconStore, IconService } from './services/icons.js';
 import { libraryKindOf } from './services/library-events.js';
 import { MaintenanceMonitor } from './services/maintenance.js';
 import { createMapTileService } from './services/map-tiles.js';
+import { TrustedProxies } from './services/trusted-proxies.js';
 
 /** How long a graceful shutdown is given before the process ends regardless. */
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -202,8 +204,21 @@ async function start(): Promise<void> {
     onUpdated: (): void => {
       client?.publish(busSubjects.firewallChanged(), {});
     },
+
+    /**
+     * Says on every page that the location data did not update.
+     *
+     * @param error - Why.
+     */
+    onFailed: (error): void => {
+      events.broadcast('firewall-events', {
+        type: 'firewall_event',
+        event: { kind: 'geoip_failed', error: error.slice(0, 300) },
+      });
+    },
   });
 
+  const proxies = new TrustedProxies();
   const firewallGate = new FirewallGate({
     /**
      * Reads the rules, settings and trusted sessions, with your network as `netwatch` last said it.
@@ -233,7 +248,67 @@ async function start(): Promise<void> {
      * @returns Once done.
      */
     onOffEnded: async () => switchFirewall(context, null, null),
+
+    /**
+     * Takes the trusted proxies of the new reading.
+     *
+     * @param judge - The reading.
+     */
+    onRead: (judge) => {
+      proxies.set(judge.settings.proxies);
+    },
     logger,
+  });
+
+  const firewallAuto = new FirewallAuto({
+    store: databaseAutoStore(database.db),
+
+    /**
+     * The gate's reading of the rules.
+     *
+     * @returns The reading, or null before the first.
+     */
+    judge: () => firewallGate.judge,
+
+    /**
+     * Whether `FIREWALL_OFF` pauses every rule.
+     *
+     * @returns True when it does.
+     */
+    isPaused: () => config.FIREWALL_OFF || firewall.status()?.status.isPaused === true,
+
+    /**
+     * Records the block, tells `netwatch` and the door, and says it on every page.
+     *
+     * @param block - The block made.
+     * @returns Once told.
+     */
+    onBlocked: async (block) => {
+      firewallEvents.record('blocked_auto', block.remote, {
+        note: block.reason,
+        level: block.level,
+        until: block.until.toISOString(),
+      });
+      client?.publish(busSubjects.firewallChanged(), {});
+      await firewallGate.reload();
+      events.broadcast('firewall-events', {
+        type: 'firewall_event',
+        event: {
+          kind: 'blocked_auto',
+          remote: block.remote,
+          target: block.target,
+          ruleId: block.ruleId,
+          until: block.until,
+          reason: block.reason,
+          cause: block.cause,
+          count: block.count,
+        },
+      });
+    },
+    logger,
+  });
+  firewallEvents.listen((kind, remote) => {
+    void firewallAuto.note(kind, remote);
   });
 
   const authenticator = new Authenticator({
@@ -279,6 +354,7 @@ async function start(): Promise<void> {
     firewallEvents,
     firewallGate,
     asns: new AsnIndex(layout.geoip, geo),
+    proxies,
     jwtSecret: new TextEncoder().encode(config.API_JWT_SECRET),
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
     secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),

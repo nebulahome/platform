@@ -280,6 +280,7 @@ const TOPIC_PERMISSIONS: Partial<Record<WsTopic, string>> = {
   containers: 'container:read',
   backups: 'settings:read',
   firewall: 'firewall:read',
+  'firewall-events': 'firewall:read',
   packages: 'package:read',
 };
 

@@ -17,6 +17,7 @@ import { FirewallLiveCache } from '../services/firewall-live.js';
 import { FirewallRequestLog } from '../services/firewall-requests.js';
 import { AsnIndex } from '../services/firewall-rules.js';
 import { GeoipUpdater } from '../services/geoip-updater.js';
+import { TrustedProxies } from '../services/trusted-proxies.js';
 
 /** A folder with no location data in it. */
 const DIRECTORY = join(tmpdir(), 'nebula-api-test-geoip');
@@ -35,12 +36,20 @@ export function testGeoip(
   events: EventFanout = new EventFanout(logger),
 ): Pick<
   ApiContext,
-  'geo' | 'geoip' | 'firewall' | 'firewallLog' | 'firewallEvents' | 'firewallGate' | 'asns'
+  | 'geo'
+  | 'geoip'
+  | 'firewall'
+  | 'firewallLog'
+  | 'firewallEvents'
+  | 'firewallGate'
+  | 'asns'
+  | 'proxies'
 > {
   const geo = new Geo(DIRECTORY);
   return {
     geo,
     asns: new AsnIndex(DIRECTORY, geo),
+    proxies: new TrustedProxies(),
 
     // Never started, so it lets every call through until a test hands it a reading.
     firewallGate: new FirewallGate({

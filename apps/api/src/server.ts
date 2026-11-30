@@ -173,13 +173,39 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
     logger: false,
     bodyLimit: context.config.API_BODY_LIMIT_BYTES,
 
-    // `proxy` terminates TLS and forwards, so the address a rate limit and an audit entry should
-    // record is the one in `X-Forwarded-For`, not the proxy's own.
-    trustProxy: true,
+    // `proxy` terminates TLS and appends the caller's address to `X-Forwarded-For`; that list is read from the end
+    // while each hop is trusted - `proxy` on loopback, and the proxies and tunnels the owner added - so the
+    // address a rate limit, an audit entry and the firewall see is the caller's, and nobody can write their own.
+    /**
+     * Whether a hop is believed about who is behind it.
+     *
+     * @param address - The hop's address.
+     * @param hop - How far from the socket.
+     * @returns True to read the next address of the list.
+     */
+    trustProxy: (address: string, hop: number): boolean => context.proxies.trusts(address, hop),
   });
 
   const startedAt = context.now();
   const registry = new RouteRegistry();
+
+  // First of all, before the rate limit reads the address: a trusted tunnel that names the caller in `Forwarded`
+  // or `CF-Connecting-IP` has that address put where `request.ip` reads it.
+  server.addHook(
+    'onRequest',
+
+    /**
+     * Reads a trusted tunnel's word about who is calling.
+     *
+     * @param request - The call.
+     * @param reply - Unused.
+     * @param done - Lets the call go on.
+     */
+    (request: FastifyRequest, reply: FastifyReply, done: () => void): void => {
+      context.proxies.prepare(request.raw);
+      done();
+    },
+  );
 
   registerTracing(server);
   server.setErrorHandler(createErrorHandler(context.logger));

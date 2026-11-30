@@ -11,6 +11,7 @@ import {
   firewallSummaryQuerySchema,
   firewallSummarySchema,
   geoipStatusSchema,
+  proxySuggestionSchema,
   settingsResponseSchema,
   updateSettingsRequestSchema,
   type FirewallOverview,
@@ -19,6 +20,7 @@ import {
   type SettingView,
 } from '@nebulahome/contracts';
 import { schema } from '@nebulahome/db';
+import { normalizeIp } from '@nebulahome/geoip';
 
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
@@ -97,6 +99,7 @@ export function registerFirewallRoutes(environment: RouteEnvironment, context: A
         internet: settings.internet,
         countries: [...settings.countries],
         geoip: geoip.state,
+        callerCountry: context.geo.country(normalizeIp(route.request.ip) ?? ''),
         home:
           house?.latitude == null || house.longitude == null
             ? null
@@ -190,6 +193,7 @@ export function registerFirewallRoutes(environment: RouteEnvironment, context: A
       });
 
       context.bus?.publish(busSubjects.firewallChanged(), {});
+      await context.firewallGate.reload();
 
       if ([...accepted.keys()].some((key) => key.startsWith('firewall.geoip.'))) {
         await context.geoip.reload().catch((error: unknown) => {
@@ -254,6 +258,29 @@ export function registerFirewallRoutes(environment: RouteEnvironment, context: A
       });
 
       return context.geoip.status();
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'GET',
+      url: '/firewall/proxies/suggestion',
+      summary: 'Name a machine of your network that looks like a proxy or tunnel nobody added',
+      tag: 'Firewall',
+      permission: 'firewall:read',
+      response: proxySuggestionSchema,
+    },
+
+    /**
+     * Names the machine whose calls nearly all say who is behind it.
+     *
+     * @param route - Who is asking.
+     * @returns The machine, or null.
+     */
+    (route): Promise<{ suggestion: ReturnType<ApiContext['proxies']['suggestion']> }> => {
+      requirePermission(route.identity, 'firewall:read');
+      return Promise.resolve({ suggestion: context.proxies.suggestion() });
     },
   );
 }

@@ -25,6 +25,7 @@ import type { GeoipUpdater } from './services/geoip-updater.js';
 import type { IconService } from './services/icons.js';
 import type { MaintenanceMonitor } from './services/maintenance.js';
 import type { MapTileService } from './services/map-tiles.js';
+import type { TrustedProxies } from './services/trusted-proxies.js';
 
 /** Everything a route can reach. */
 export type ApiContext = {
@@ -87,6 +88,9 @@ export type ApiContext = {
 
   /** The networks of the location data, by AS number, for the rules naming one. */
   readonly asns: AsnIndex;
+
+  /** The proxies and tunnels trusted to say who is really connecting. */
+  readonly proxies: TrustedProxies;
 
   /** The signing key for access tokens. */
   readonly jwtSecret: Uint8Array;

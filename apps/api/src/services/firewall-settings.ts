@@ -9,6 +9,7 @@ import {
   SETTINGS,
   type BackupSchedule,
   type FirewallInternetPolicy,
+  type TrustedProxy,
 } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
 
@@ -20,6 +21,14 @@ export type FirewallSettings = {
   readonly countries: readonly string[];
   readonly geoipAuto: boolean;
   readonly geoipSchedule: BackupSchedule;
+  /** Blocking an address after this many wrong passwords in 10 minutes. */
+  readonly autoPasswords: { readonly enabled: boolean; readonly threshold: number };
+  /** Blocking an address still sending after being slowed down for 5 minutes. */
+  readonly autoRequests: { readonly enabled: boolean };
+  /** Blocking an address after 20 failed MQTT sign-ins in 10 minutes. */
+  readonly autoMqtt: { readonly enabled: boolean };
+  /** The proxies and tunnels trusted to say who is really connecting. */
+  readonly proxies: readonly TrustedProxy[];
 };
 
 /** The definitions of the firewall's keys. */
@@ -64,6 +73,10 @@ export async function readFirewallSettings(db: Database): Promise<FirewallSettin
     countries: valueOf(values, 'firewall.countries') as readonly string[],
     geoipAuto: valueOf(values, 'firewall.geoip.auto') as boolean,
     geoipSchedule: valueOf(values, 'firewall.geoip.schedule') as BackupSchedule,
+    autoPasswords: valueOf(values, 'firewall.auto.passwords') as FirewallSettings['autoPasswords'],
+    autoRequests: valueOf(values, 'firewall.auto.requests') as FirewallSettings['autoRequests'],
+    autoMqtt: valueOf(values, 'firewall.auto.mqtt') as FirewallSettings['autoMqtt'],
+    proxies: valueOf(values, 'firewall.proxies') as readonly TrustedProxy[],
   };
 }
 

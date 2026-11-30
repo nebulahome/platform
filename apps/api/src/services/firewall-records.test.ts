@@ -106,6 +106,10 @@ describe('AddressJudge', () => {
     countries: ['IT'],
     geoipAuto: true,
     geoipSchedule: { mode: 'quietest', time: '04:00', timezone: 'UTC' },
+    autoPasswords: { enabled: true, threshold: 10 },
+    autoRequests: { enabled: true },
+    autoMqtt: { enabled: true },
+    proxies: [],
   };
   const rule = (extra: Partial<ActiveRule>): ActiveRule => ({
     id: '00000000-0000-4000-8000-000000000001',

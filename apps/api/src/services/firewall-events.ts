@@ -14,6 +14,7 @@ export type FirewallEventKind =
   | 'sign_in_failed'
   | 'mqtt_sign_in_failed'
   | 'slowed_down'
+  | 'blocked_auto'
   | 'stopped'
   | 'blocked'
   | 'unblocked'
@@ -48,6 +49,7 @@ export class FirewallEvents {
   readonly #now: () => number;
   readonly #pending = new Map<string, Pending>();
   #timer: NodeJS.Timeout | undefined;
+  #listener: ((kind: FirewallEventKind, remote: string | null) => void) | undefined;
 
   /**
    * Prepares the writer.
@@ -82,6 +84,15 @@ export class FirewallEvents {
     );
   }
 
+  /**
+   * Tells one listener of every event as it is noted, before any folding: the automatic blocks count them.
+   *
+   * @param listener - Told the kind and the address.
+   */
+  listen(listener: (kind: FirewallEventKind, remote: string | null) => void): void {
+    this.#listener = listener;
+  }
+
   /** Starts writing. */
   start(): void {
     this.#timer = setInterval(() => {
@@ -112,6 +123,7 @@ export class FirewallEvents {
     remote: string | null,
     details: Record<string, unknown> = {},
   ): void {
+    this.#listener?.(kind, remote);
     const now = this.#now();
     const key = `${kind}|${remote ?? ''}|${JSON.stringify(details)}`;
     const same = this.#pending.get(key);

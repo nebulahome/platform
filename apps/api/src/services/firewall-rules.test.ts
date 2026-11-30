@@ -133,6 +133,10 @@ describe('FirewallGate', () => {
     countries: ['IT'],
     geoipAuto: true,
     geoipSchedule: { mode: 'quietest', time: '04:00', timezone: 'UTC' },
+    autoPasswords: { enabled: true, threshold: 10 },
+    autoRequests: { enabled: true },
+    autoMqtt: { enabled: true },
+    proxies: [],
   };
   const geo = {
     country: (ip: string): string | null => (ip.startsWith('61.') ? 'CN' : 'IT'),

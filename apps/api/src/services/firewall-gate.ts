@@ -31,6 +31,8 @@ export type FirewallGateOptions = {
   readonly isPaused: () => boolean;
   /** Turns the firewall back on once a while off has passed. */
   readonly onOffEnded?: () => Promise<void>;
+  /** Told of every new reading: the trusted proxies come with the settings. */
+  readonly onRead?: (judge: AddressJudge) => void;
   readonly logger: PlatformLogger;
 };
 
@@ -57,9 +59,19 @@ export class FirewallGate {
   async reload(): Promise<void> {
     try {
       this.#judge = await this.#options.read();
+      this.#options.onRead?.(this.#judge);
     } catch (error) {
       this.#options.logger.warn({ err: error }, 'Could not read the firewall rules');
     }
+  }
+
+  /**
+   * The last reading of the rules, or null before the first.
+   *
+   * @returns The reading.
+   */
+  get judge(): AddressJudge | null {
+    return this.#judge;
   }
 
   /**

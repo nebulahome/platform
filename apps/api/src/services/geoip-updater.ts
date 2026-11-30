@@ -96,6 +96,8 @@ export type GeoipUpdaterOptions = {
   readonly logger: PlatformLogger;
   /** Called after a new copy is in use, to tell `netwatch` and `core`. */
   readonly onUpdated?: () => void;
+  /** Called after a download failed, with why: every page says it in a toast. */
+  readonly onFailed?: (error: string) => void;
   /** How a database file is opened for the checks (tests pass a fake). */
   readonly openDb?: OpenDb;
   readonly now?: () => Date;
@@ -343,6 +345,7 @@ export class GeoipUpdater {
         () => undefined,
       );
       await this.#event('geoip_failed', { error: reason });
+      this.#options.onFailed?.(reason);
     }
   }
 

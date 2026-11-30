@@ -325,6 +325,10 @@ function judgeWith(settings: Partial<FirewallSettings>): AddressJudge {
       countries: ['IT'],
       geoipAuto: true,
       geoipSchedule: { mode: 'quietest', time: '04:00', timezone: 'UTC' },
+      autoPasswords: { enabled: true, threshold: 10 },
+      autoRequests: { enabled: true },
+      autoMqtt: { enabled: true },
+      proxies: [],
       ...settings,
     },
     trusted: [],
@@ -333,3 +337,20 @@ function judgeWith(settings: Partial<FirewallSettings>): AddressJudge {
     geo: { country: () => null, network: () => null },
   });
 }
+
+describe('the caller’s address', () => {
+  it('is the one the proxy saw, whatever a caller writes before it', async () => {
+    lastFirewallGate?.use(judgeWith({ internet: 'everyone' }));
+    const response = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/status',
+      headers: {
+        authorization: await bearer('firewall:read'),
+        // A caller from the internet claiming to be at home; Nebula's proxy appended where it really is.
+        'x-forwarded-for': '192.168.1.10, 46.37.14.9',
+      },
+    });
+    expect(response.statusCode).toBe(403);
+    expect(response.json()).toMatchObject({ error: { code: 'FIREWALL' } });
+  });
+});
