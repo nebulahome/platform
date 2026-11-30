@@ -44,8 +44,14 @@ export type ToastMessage = {
   readonly message?: string;
 
   /** The one thing to do about it; doing it closes the toast. */
-  readonly action?: { readonly label: string; readonly onSelect: () => void };
+  readonly action?: ToastAction;
+
+  /** A second, lesser thing to do beside it, such as Open after Undo; doing it closes the toast. */
+  readonly secondaryAction?: ToastAction;
 };
+
+/** Something to do about a toast, from inside it. */
+export type ToastAction = { readonly label: string; readonly onSelect: () => void };
 
 /** A toast in the stack or waiting for its turn. */
 export type ToastEntry = ToastMessage & {
@@ -152,7 +158,9 @@ function push(kind: ToastKind, message: ToastMessage): number {
     ...message,
     id: nextId++,
     kind,
-    duration: TOAST_DURATIONS[kind] + (message.action === undefined ? 0 : ACTION_EXTRA_MS),
+    duration:
+      TOAST_DURATIONS[kind] +
+      (message.action === undefined && message.secondaryAction === undefined ? 0 : ACTION_EXTRA_MS),
     isOpen: true,
   };
   setState(
@@ -425,17 +433,30 @@ function ToastItem(props: { readonly entry: ToastEntry }) {
                 {entry.message}
               </Toast.Description>
             )}
-            {entry.action === undefined ? null : (
-              <Toast.Action
-                altText={entry.action.label}
-                className={cn(
-                  'mt-1 self-start text-ui-sm font-medium text-foreground underline underline-offset-3',
-                  look.underline,
+            {entry.action === undefined && entry.secondaryAction === undefined ? null : (
+              <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+                {entry.action === undefined ? null : (
+                  <Toast.Action
+                    altText={entry.action.label}
+                    className={cn(
+                      'text-ui-sm font-medium text-foreground underline underline-offset-3',
+                      look.underline,
+                    )}
+                    onClick={entry.action.onSelect}
+                  >
+                    {entry.action.label}
+                  </Toast.Action>
                 )}
-                onClick={entry.action.onSelect}
-              >
-                {entry.action.label}
-              </Toast.Action>
+                {entry.secondaryAction === undefined ? null : (
+                  <Toast.Action
+                    altText={entry.secondaryAction.label}
+                    className="text-ui-sm text-foreground-muted underline decoration-foreground-subtle underline-offset-3 hover:text-foreground"
+                    onClick={entry.secondaryAction.onSelect}
+                  >
+                    {entry.secondaryAction.label}
+                  </Toast.Action>
+                )}
+              </div>
             )}
           </div>
           <Toast.Close

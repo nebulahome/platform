@@ -35,6 +35,26 @@ describe('toast', () => {
     expect(readToasts().waiting.map((entry) => entry.title)).toEqual(['e']);
   });
 
+  it('draws two actions side by side, each closing the toast it is in', () => {
+    const undo = vi.fn();
+    const open = vi.fn();
+    render(<Toaster />);
+    act(() => {
+      toast.success({
+        title: '79.33.4.150 blocked',
+        action: { label: 'Undo', onSelect: undo },
+        secondaryAction: { label: 'Open the rule', onSelect: open },
+      });
+    });
+
+    expect(readToasts().shown[0]?.duration).toBe(8000);
+    act(() => {
+      screen.getAllByText('Open the rule')[0]?.click();
+    });
+    expect(open).toHaveBeenCalledOnce();
+    expect(undo).not.toHaveBeenCalled();
+  });
+
   it('does not add the same toast twice', () => {
     const first = toast.error({ title: 'Failed', message: 'Timeout' });
     const second = toast.error({ title: 'Failed', message: 'Timeout' });

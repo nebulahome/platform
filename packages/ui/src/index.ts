@@ -183,6 +183,7 @@ export {
   TOAST_DURATIONS,
   useToastsShown,
   useToastsTop,
+  type ToastAction,
   type ToastKind,
   type ToastMessage,
 } from './components/toast.js';

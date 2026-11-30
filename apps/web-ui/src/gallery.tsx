@@ -958,6 +958,20 @@ function Gallery() {
               variant="ghost"
               onClick={() => {
                 toast.warning({
+                  title: 'Blocked automatically',
+                  message:
+                    '45.95.169.12 kept sending after being slowed down. Blocked for 15 minutes.',
+                  action: { label: 'Open', onSelect: doNothing },
+                  secondaryAction: { label: 'Unblock', onSelect: doNothing },
+                });
+              }}
+            >
+              Two actions
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                toast.warning({
                   title: 'Hallway plug is silent',
                   message: 'It has not answered for 3 minutes. Its readings are paused.',
                   action: { label: 'Open the device', onSelect: doNothing },
