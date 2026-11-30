@@ -107,21 +107,31 @@ export function readRanges<T>(
   return { rows, rejected };
 }
 
+/** Per country, its IPv4 addresses and IPv6 /64 networks. */
+export type SpaceTally = Record<string, { v4: number; v6: number }>;
+
 /**
- * How much address space each country has: IPv4 addresses and IPv6 /64 networks, as plain numbers (a float is
- * exact enough to compare two versions of the data).
+ * Adds a range to its country's space: IPv4 addresses and IPv6 /64 networks, as plain numbers (a float is exact
+ * enough to compare two versions of the data). One range at a time, so a file of half a million lines is
+ * tallied without keeping them.
+ *
+ * @param tally - The space so far, changed in place.
+ * @param range - The range.
+ */
+export function addSpace(tally: SpaceTally, range: CountryRange): void {
+  const entry = (tally[range.country] ??= { v4: 0, v6: 0 });
+  if (range.family === 4) entry.v4 += 2 ** (32 - range.prefix);
+  else entry.v6 += 2 ** Math.max(0, 64 - range.prefix);
+}
+
+/**
+ * How much address space each country has.
  *
  * @param ranges - The ranges of both families.
  * @returns Per country, its space.
  */
-export function countrySpace(
-  ranges: readonly CountryRange[],
-): Record<string, { v4: number; v6: number }> {
-  const out: Record<string, { v4: number; v6: number }> = {};
-  for (const r of ranges) {
-    const entry = (out[r.country] ??= { v4: 0, v6: 0 });
-    if (r.family === 4) entry.v4 += 2 ** (32 - r.prefix);
-    else entry.v6 += 2 ** Math.max(0, 64 - r.prefix);
-  }
-  return out;
+export function countrySpace(ranges: readonly CountryRange[]): SpaceTally {
+  const tally: SpaceTally = {};
+  for (const range of ranges) addSpace(tally, range);
+  return tally;
 }

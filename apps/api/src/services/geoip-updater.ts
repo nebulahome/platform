@@ -27,7 +27,7 @@ import {
   CURRENT_FILE,
   GEO_FILES,
   META_FILE,
-  countrySpace,
+  addSpace,
   implausibility,
   isVersionName,
   openGeoDb,
@@ -38,6 +38,7 @@ import {
   versionName,
   type CountryRange,
   type CountrySpace,
+  type SpaceTally,
   type Geo,
   type NetworkRange,
   type OpenDb,
@@ -435,21 +436,28 @@ export class GeoipUpdater {
     const countryDb = open(countryFile);
     const networkDb = open(networkFile);
 
+    // Every line is parsed and counted; only every 997th is kept, as a sample spread over the file.
+    const space: SpaceTally = {};
     const countryRows: CountryRange[] = [];
     const networkSample: NetworkRange[] = [];
     let lines = 0;
     let rejected = 0;
     for (const file of rangeFiles.slice(0, 2)) {
-      const result = readRanges(file.toString('utf8'), parseCountryLine);
+      let seen = 0;
+      const result = readRanges(file.toString('utf8'), parseCountryLine, (row) => {
+        addSpace(space, row);
+        seen += 1;
+        return seen % 997 === 1;
+      });
       countryRows.push(...result.rows);
-      lines += result.rows.length + result.rejected;
+      lines += seen + result.rejected;
       rejected += result.rejected;
     }
     for (const file of rangeFiles.slice(2)) {
       let seen = 0;
       const result = readRanges(file.toString('utf8'), parseNetworkLine, () => {
         seen += 1;
-        return seen % 997 === 0;
+        return seen % 997 === 1;
       });
       networkSample.push(...result.rows);
       lines += seen + result.rejected;
@@ -482,7 +490,6 @@ export class GeoipUpdater {
       throw new Error('The databases and the range files disagree');
     }
 
-    const space = countrySpace(countryRows);
     const previous = await readCurrentVersion(this.#options.directory);
     const previousMeta = previous === null ? null : await this.#readMeta(previous);
     const watched = settings.internet === 'countries' ? settings.countries : [];

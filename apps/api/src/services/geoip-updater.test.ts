@@ -42,7 +42,8 @@ function release(itBlocks: number): Record<string, string> {
     v4.push(`${cidr},IT`);
     countries[cidr.split('/')[0] ?? ''] = { country: { iso_code: 'IT' } };
   }
-  const networks: Record<string, unknown> = {};
+  countries['2001:db8::'] = { country: { iso_code: 'IT' } };
+  const networks: Record<string, unknown> = { '2001:db8::': { autonomous_system_number: 64_496 } };
   const asnLines: string[] = [];
   for (let i = 0; i < 3000; i += 1) {
     const cidr = `20.${String(Math.floor(i / 250))}.${String(i % 250)}.0/24`;
