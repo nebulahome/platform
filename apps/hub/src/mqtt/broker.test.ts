@@ -151,6 +151,24 @@ describe('the house’s MQTT broker', () => {
     expect(broker.hubConnection()?.url).toBe(`mqtt://127.0.0.1:${String(port)}`);
   });
 
+  it('tells the firewall about a refused sign-in, with its address and username', async () => {
+    const failures: unknown[] = [];
+    const broker = new MqttBroker({
+      storageDir,
+      port: 0,
+      logger,
+      onSignInFailed: (failure) => failures.push(failure),
+    });
+
+    brokers.push(broker);
+    await broker.start();
+    await expect(connect(portOf(broker), 'admin', 'guess')).rejects.toThrow();
+    await expect(connectAsHub(broker)).resolves.toBeDefined();
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatchObject({ username: 'admin' });
+    expect(String((failures[0] as { address: unknown }).address)).toContain('127.0.0.1');
+  });
+
   it('listens again once restarted', async () => {
     const broker = await started();
 

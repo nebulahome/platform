@@ -51,6 +51,17 @@ export type MqttServerOptions = {
 
   /** Hears a client come or go. */
   readonly onSessionsChanged?: () => void;
+
+  /** Hears a sign-in refused, for the firewall: who, from where, as whom. */
+  readonly onSignInFailed?: (failure: MqttSignInFailure) => void;
+};
+
+/** A sign-in the broker refused. */
+export type MqttSignInFailure = {
+  readonly clientId: string;
+  readonly username: string | null;
+  /** The address it came from, as the socket says it. */
+  readonly address: string | null;
 };
 
 /** An authentication refusal, as aedes takes one. */
@@ -122,11 +133,21 @@ export class MqttServer {
        * @param done - Called with the verdict.
        */
       authenticate: (client, username, password, done): void => {
+        /** Tells the firewall a sign-in was refused. */
+        const failed = (): void => {
+          this.#options.onSignInFailed?.({
+            clientId: client.id.slice(0, 256),
+            username: username === undefined || username === '' ? null : username.slice(0, 120),
+            address: (client.conn as net.Socket | undefined)?.remoteAddress ?? null,
+          });
+        };
+
         if (username === undefined || username === '') {
           if (allowAnonymous()) {
             this.#access.set(client, FULL_ACCESS);
             done(null, true);
           } else {
+            failed();
             done(refusal('A username and password are needed', NOT_AUTHORIZED), false);
           }
 
@@ -137,6 +158,7 @@ export class MqttServer {
           .verify(username, password?.toString('utf8') ?? '')
           .then((principal) => {
             if (principal === null) {
+              failed();
               done(refusal('Bad username or password', BAD_USERNAME_OR_PASSWORD), false);
 
               return;

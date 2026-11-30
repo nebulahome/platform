@@ -44,7 +44,7 @@ import {
 import { clientAccess, FULL_ACCESS } from './acl.js';
 import { MqttHouse } from './house.js';
 import { PrincipalStore, type Principal } from './principals.js';
-import { MqttServer, type Session } from './server.js';
+import { MqttServer, type MqttSignInFailure, type Session } from './server.js';
 import { MqttStore } from './store.js';
 import { textOfPayload, TopicLog, type TopicEntry } from './topics.js';
 
@@ -125,6 +125,9 @@ export type MqttBrokerOptions = {
 
   /** How often it tries again when it cannot listen; ten seconds when not said. */
   readonly retryMs?: number;
+
+  /** Hears a sign-in refused, for the firewall. */
+  readonly onSignInFailed?: (failure: MqttSignInFailure) => void;
 };
 
 /**
@@ -658,6 +661,15 @@ export class MqttBroker {
        */
       onMessage: (topic, payload, isRetained): void => {
         this.#hear(topic, payload, isRetained);
+      },
+
+      /**
+       * Passes a refused sign-in on to the firewall.
+       *
+       * @param failure - Who, from where.
+       */
+      onSignInFailed: (failure): void => {
+        this.#options.onSignInFailed?.(failure);
       },
 
       /** Reports the clients online again: one came or went. */

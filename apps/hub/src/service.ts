@@ -75,6 +75,7 @@ import {
   type BundleFailureView,
   type VendorLoadReply,
   type VendorLoadRequest,
+  type FirewallAuthFailed,
 } from '@nebulahome/contracts';
 import { secretsKeyFrom, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
@@ -328,6 +329,21 @@ export class HubService {
       storageDir: resolveDataLayout(options.config).mqtt,
       port: options.config.HUB_MQTT_PORT,
       logger: options.logger,
+
+      /**
+       * Tells the firewall about a refused sign-in: `api` counts them per address (PLAN_FIREWALL.md F4.3).
+       *
+       * @param failure - Who, from where.
+       */
+      onSignInFailed: (failure): void => {
+        if (failure.address === null) return;
+        const event: FirewallAuthFailed = {
+          remote: failure.address,
+          clientId: failure.clientId,
+          username: failure.username,
+        };
+        this.#client.publish(busSubjects.firewallAuthFailed(), event);
+      },
     });
     this.#transports.register(createMqttHouseTransport(this.#mqtt));
 
