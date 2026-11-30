@@ -10,7 +10,7 @@
 import { readFile, readdir, readlink } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { formatIp } from '@nebulahome/geoip';
+import { procAddress } from '@nebulahome/geoip';
 
 import { runCommand } from '../conntrack/runner.js';
 
@@ -30,23 +30,6 @@ export type ProcSocket = {
 export const TCP_LISTEN = '0A';
 /** The state of a UDP socket bound and not connected. */
 export const UDP_UNCONNECTED = '07';
-
-/**
- * Reads an address as `/proc/net` writes it: 8 hex digits for IPv4, 32 for IPv6, each 32-bit word in the
- * machine's own byte order (little-endian on every computer Nebula runs on).
- *
- * @param hex - The digits.
- * @returns The address, canonical; null when the digits are not one.
- */
-export function procAddress(hex: string): string | null {
-  if (!/^(?:[0-9A-Fa-f]{8}|[0-9A-Fa-f]{32})$/.test(hex)) return null;
-  const bytes: number[] = [];
-  for (let word = 0; word < hex.length; word += 8) {
-    for (let i = 6; i >= 0; i -= 2)
-      bytes.push(Number.parseInt(hex.slice(word + i, word + i + 2), 16));
-  }
-  return formatIp({ family: hex.length === 8 ? 4 : 6, bytes: Uint8Array.from(bytes) });
-}
 
 /**
  * Reads one of `/proc/net/{tcp,tcp6,udp,udp6}`.
@@ -220,3 +203,5 @@ export async function ownerOf(procDir: string, pid: number): Promise<string | nu
   }
   return null;
 }
+
+export { procAddress } from '@nebulahome/geoip';

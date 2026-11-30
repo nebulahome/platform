@@ -53,7 +53,9 @@ describe('/proc/net', () => {
       parseRoutes(
         'Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT\n' +
           'eth0\t00000000\t0101A8C0\t0003\t0\t0\t0\t00000000\t0\t0\t0\n' +
-          'eth0\t0001A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n',
+          'eth0\t0001A8C0\t00000000\t0001\t0\t0\t0\t00FFFFFF\t0\t0\t0\n' +
+          // A VPN that splits the default route in halves: not the house.
+          'tun0\t00000080\t00000000\t0001\t0\t0\t0\t00000080\t0\t0\t0\n',
       ),
     ).toEqual(['192.168.1.0/24']);
     expect(parseInet6('2a0e0001000200030000000000000010 02 40 00 80 eth0\n')).toEqual({
