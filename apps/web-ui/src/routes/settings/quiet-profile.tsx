@@ -1,18 +1,21 @@
 /**
  * A day of the house's activity, as the quietest time was learned from it: the smoothed profile from
- * midnight to midnight, and a mark where backups start.
+ * midnight to midnight, and a mark where something starts - the backups, the location data's download.
  */
 import { useTranslation } from 'react-i18next';
 
-import { slotOfTime } from '@/routes/settings/backup-text';
+import { slotOfTime } from '@/lib/quiet-time';
 
 /** What the chart needs. */
 export type QuietProfileProps = {
   /** The activity, 96 quarter hours from midnight; null where unknown. */
   readonly profile: readonly (number | null)[];
 
-  /** The time backups start, `HH:MM`. */
+  /** The time it starts, `HH:MM`. */
   readonly time: string;
+
+  /** What the chart says to a screen reader; the backups' wording when left out. */
+  readonly label?: string;
 };
 
 /** The chart's size, in its own units. */
@@ -51,11 +54,14 @@ export function QuietProfile(props: QuietProfileProps) {
         viewBox={`0 0 ${String(WIDTH)} ${String(HEIGHT)}`}
         className="h-10 w-full"
         role="img"
-        aria-label={t(
-          'settings.backup.quietProfile',
-          "The house's activity over a typical day; backups start at {{time}}",
-          { time },
-        )}
+        aria-label={
+          props.label ??
+          t(
+            'settings.backup.quietProfile',
+            "The house's activity over a typical day; backups start at {{time}}",
+            { time },
+          )
+        }
         preserveAspectRatio="none"
       >
         <path

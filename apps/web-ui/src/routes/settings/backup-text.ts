@@ -164,18 +164,6 @@ export function triggerName(trigger: BackupRunView['trigger']): string {
 }
 
 /**
- * The quarter hour a time starts.
- *
- * @param time - `HH:MM`.
- * @returns The quarter hour from midnight, 0 to 95.
- */
-export function slotOfTime(time: string): number {
-  const [hours = 0, minutes = 0] = time.split(':').map(Number);
-
-  return Math.min(95, Math.floor((hours * 60 + minutes) / 15));
-}
-
-/**
  * The browser's own time zone: what a time typed on this page means.
  *
  * @returns An IANA zone, such as `Europe/Rome`.

@@ -7460,7 +7460,34 @@
     "breadcrumb": "Percorso",
     "firewall": {
       "line": "Chi può raggiungere questo server, e chi no. Quello che succede si vede in Sistema › Firewall.",
-      "open": "Apri Firewall"
+      "open": "Apri Firewall",
+      "geoip": {
+        "next": " · prossimo {{when}}",
+        "downloading": "Scarico la copia più recente…",
+        "neverLine": "Mai scaricati · la regola dei paesi è sospesa finché non ci sono",
+        "noCopy": "nessuna copia ancora",
+        "usingCopy": "uso la copia di {{when}}",
+        "failed": "Il download non è riuscito",
+        "updated": "Aggiornati {{when}}",
+        "upToDate": "Aggiornati",
+        "updating": "In aggiornamento",
+        "updateFailed": "Aggiornamento non riuscito",
+        "notYet": "Non ancora qui",
+        "downloadNow": "Scarica ora",
+        "tryAgain": "Riprova",
+        "updateNow": "Aggiorna ora",
+        "label": "Dati di posizione",
+        "title": "Paesi e reti",
+        "auto": "Aggiorna da solo",
+        "autoNote": "Una volta al giorno. Se un download non riesce, resta l’ultima copia buona.",
+        "when": "Quando",
+        "learning": "L’orario più tranquillo si sta ancora imparando: alle {{time}}, ora di {{zone}}, fino ad allora.",
+        "profile": "L’attività della casa in una giornata tipo; i dati di posizione si aggiornano alle {{time}}",
+        "source": "Da ip-location-db, pubblico dominio (PDDL). La ricerca avviene su questo server: nessun indirizzo viene mandato fuori."
+      },
+      "history": "Storico",
+      "kept": "Le richieste restano 7 giorni, le connessioni 30, i totali 1 anno",
+      "keptNote": "Poi si cancellano da sole."
     }
   },
   "shell": {
