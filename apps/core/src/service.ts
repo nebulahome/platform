@@ -61,6 +61,7 @@ import { createCommandDispatcher } from './services/command-dispatch.js';
 import { startCommandRouter } from './services/command-router.js';
 import { startContainersService } from './services/containers.js';
 import { startEntityService } from './services/entity-service.js';
+import { FirewallTrafficService } from './services/firewall-traffic.js';
 import { startHistoryImportService } from './services/history-import.js';
 import { startHistoryService } from './services/history-service.js';
 import { startHouseService } from './services/house-service.js';
@@ -146,6 +147,7 @@ export class CoreService {
   #calendarMonitor: CalendarMonitor | undefined;
   #icsFetcher: IcsFetcher | undefined;
   #geoRefresh: NodeJS.Timeout | undefined;
+  #firewallTraffic: FirewallTrafficService | undefined;
   #updating: UpdatingSources | undefined;
   #client: BusClient | undefined;
   #subscriptions: BusSubscription[] = [];
@@ -470,6 +472,7 @@ export class CoreService {
       });
     }, GEO_REFRESH_MS);
     this.#geoRefresh.unref();
+    this.#firewallTraffic = new FirewallTrafficService({ client, db, geo, logger });
 
     const automationEngine = new AutomationEngine({
       db,
@@ -506,6 +509,7 @@ export class CoreService {
     icsFetcher.start(house.timeZone);
 
     this.#subscriptions = [
+      this.#firewallTraffic.start(),
       client.subscribe(busSubjects.updateEvent(), updateEventSchema, (event) => {
         for (const source of event.sources) {
           if (event.phase === 'start') {
@@ -657,6 +661,7 @@ export class CoreService {
       this.#stateCache?.stop() ?? Promise.resolve(),
       this.#telemetry ?? Promise.resolve(),
       this.#aliasCode?.flush() ?? Promise.resolve(),
+      this.#firewallTraffic?.stop() ?? Promise.resolve(),
     ]);
 
     await this.#client?.drain();
