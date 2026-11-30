@@ -164,7 +164,7 @@ describe('buildProxyServer', () => {
     expect(response.json<{ path: string }>().path).toBe('/api/v1/meta?x=1');
   });
 
-  it('tells api the address on the socket, never the one a caller wrote', async () => {
+  it('tells api the address on the socket after the ones a caller wrote', async () => {
     const response = await proxy.inject({
       method: 'GET',
       url: '/api/v1/meta',
@@ -172,7 +172,9 @@ describe('buildProxyServer', () => {
       remoteAddress: '203.0.113.7',
     });
 
-    expect(response.json<{ forwardedFor: string }>().forwardedFor).toBe('203.0.113.7');
+    expect(response.json<{ forwardedFor: string }>().forwardedFor).toBe(
+      '192.168.1.10, 203.0.113.7',
+    );
   });
 
   it("keeps a container page's own policy in place of the page's, so the page may frame it", async () => {
@@ -251,7 +253,7 @@ describe('buildProxyServer with a WebSocket upgrade', () => {
     rmSync(webRoot, { recursive: true, force: true });
   });
 
-  it('tells api the address on the socket, never the one a caller wrote', async () => {
+  it('tells api the address on the socket after the ones a caller wrote', async () => {
     const request = http.request({
       host: '127.0.0.1',
       port,
@@ -279,7 +281,7 @@ describe('buildProxyServer with a WebSocket upgrade', () => {
 
     request.destroy();
 
-    expect(forwardedFor).toEqual(['127.0.0.1']);
+    expect(forwardedFor).toEqual(['192.168.1.10, 127.0.0.1']);
   });
 });
 
@@ -405,7 +407,7 @@ describe('buildProxyServer over TLS', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(forwardedFor).toEqual(['127.0.0.1']);
+    expect(forwardedFor).toEqual(['192.168.1.10, 127.0.0.1']);
   });
 
   it('passes a WebSocket upgrade on to api over TLS', async () => {
