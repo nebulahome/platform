@@ -13,7 +13,7 @@ import { Reader } from 'maxmind';
 
 import { COUNTRY_CODES } from '@nebulahome/contracts';
 
-import { normalizeIp } from './ip.js';
+import { normalizeIp, parseCidr } from './ip.js';
 
 /** The files of one copy. */
 export const GEO_FILES = {
@@ -87,6 +87,16 @@ export type GeoLookup = {
 export type GeoDb = {
   /** The record for an address, or null. */
   get(ip: string): unknown;
+  /** The record and the prefix length of the range it holds the address in. */
+  getWithPrefixLength?(ip: string): [unknown, number];
+};
+
+/** A range the location data holds an address in. */
+export type GeoRange = {
+  /** The range written canonically. */
+  readonly cidr: string;
+  /** How many addresses it covers (IPv6: /64 networks). */
+  readonly size: number;
 };
 
 /** Reads a database file; replaceable in tests. */
@@ -156,6 +166,31 @@ export class DbLookup implements GeoLookup {
     const org = field(record, 'autonomous_system_organization');
     return { asn, org: typeof org === 'string' ? org.slice(0, 120) : '' };
   }
+
+  /**
+   * The range the network announces an address in: what "its whole range" blocks.
+   *
+   * @param ip - The address.
+   * @returns The range, or null when unknown.
+   */
+  range(ip: string): GeoRange | null {
+    const canonical = normalizeIp(ip);
+    const db = this.#networks;
+    if (canonical === null || db?.getWithPrefixLength === undefined) return null;
+    try {
+      const [record, length] = db.getWithPrefixLength(canonical);
+      if (record === null || record === undefined) return null;
+      const family = canonical.includes(':') ? 6 : 4;
+      const parsed = parseCidr(`${canonical}/${String(length)}`);
+      if (parsed === null) return null;
+      return {
+        cidr: parsed.text,
+        size: 2 ** Math.max(0, (family === 4 ? 32 : 64) - parsed.prefix),
+      };
+    } catch {
+      return null;
+    }
+  }
 }
 
 /**
@@ -220,6 +255,16 @@ export class Geo implements GeoLookup {
    */
   network(ip: string): GeoNetwork | null {
     return this.#lookup.network(ip);
+  }
+
+  /**
+   * The range the network announces an address in.
+   *
+   * @param ip - The address.
+   * @returns The range, or null when unknown.
+   */
+  range(ip: string): GeoRange | null {
+    return this.#lookup.range(ip);
   }
 
   /**

@@ -6,25 +6,11 @@
  * may change at any time and are read again every minute.
  */
 import { readFile } from 'node:fs/promises';
-import { BlockList } from 'node:net';
 import { join } from 'node:path';
 
-import { formatIp, maskBytes, parseCidr } from '@nebulahome/geoip';
+import { FIXED_HOME, formatIp, maskBytes, parseCidr } from '@nebulahome/geoip';
 
 import { procAddress } from './sockets.js';
-
-/** The ranges that are your network wherever the server is. */
-export const FIXED_HOME = [
-  '127.0.0.0/8',
-  '10.0.0.0/8',
-  '172.16.0.0/12',
-  '192.168.0.0/16',
-  '169.254.0.0/16',
-  '100.64.0.0/10',
-  '::1/128',
-  'fc00::/7',
-  'fe80::/10',
-];
 
 /** What `/proc/net` says about the server's own network. */
 export type HomeNetwork = {
@@ -125,31 +111,4 @@ export async function readHome(procDir: string): Promise<HomeNetwork> {
   };
 }
 
-/**
- * A set of ranges to test addresses against.
- *
- * @param ranges - The ranges, `address/prefix`.
- * @returns The set; a range that isn't one is left out.
- */
-export function rangeSet(ranges: readonly string[]): BlockList {
-  const list = new BlockList();
-  for (const text of ranges) {
-    const range = parseCidr(text);
-    if (range) {
-      const [network = ''] = range.text.split('/');
-      list.addSubnet(network, range.prefix, range.family === 4 ? 'ipv4' : 'ipv6');
-    }
-  }
-  return list;
-}
-
-/**
- * Whether an address is in a set of ranges.
- *
- * @param list - The set.
- * @param address - The address, canonical.
- * @returns True when it is.
- */
-export function inRanges(list: BlockList, address: string): boolean {
-  return list.check(address, address.includes(':') ? 'ipv6' : 'ipv4');
-}
+export { FIXED_HOME, inRanges, rangeSet } from '@nebulahome/geoip';

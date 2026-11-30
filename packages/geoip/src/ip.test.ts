@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { addressKey, normalizeIp, parseCidr, parseIp } from './ip.js';
+import { cidrContains } from './ranges.js';
 
 describe('normalizeIp', () => {
   it.each([
@@ -59,5 +60,16 @@ describe('parseIp', () => {
   it('reads both families', () => {
     expect(parseIp('1.2.3.4')?.family).toBe(4);
     expect(Array.from(parseIp('::ffff:1.2.3.4')!.bytes.slice(10))).toEqual([255, 255, 1, 2, 3, 4]);
+  });
+});
+
+describe('cidrContains', () => {
+  it('holds the addresses of the range and no others', () => {
+    expect(cidrContains('203.0.113.0/24', '203.0.113.200')).toBe(true);
+    expect(cidrContains('203.0.113.0/24', '203.0.114.1')).toBe(false);
+    expect(cidrContains('2001:db8:1:2::/64', '2001:db8:1:2:abcd::1')).toBe(true);
+    expect(cidrContains('2001:db8:1:2::/64', '203.0.113.1')).toBe(false);
+    expect(cidrContains('203.0.113.7/32', '::ffff:203.0.113.7')).toBe(true);
+    expect(cidrContains('nope', '203.0.113.7')).toBe(false);
   });
 });

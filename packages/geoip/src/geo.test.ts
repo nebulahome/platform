@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   CURRENT_FILE,
+  DbLookup,
   GEO_FILES,
   isVersionName,
   openGeo,
@@ -99,5 +100,16 @@ describe('version names', () => {
     expect(name).toBe('v-20261130T040000Z');
     expect(isVersionName(name)).toBe(true);
     expect(isVersionName('v-2026')).toBe(false);
+  });
+});
+
+describe('the range of an address', () => {
+  it('comes from the network database with its prefix length', () => {
+    const lookup = new DbLookup(null, {
+      get: () => ({ autonomous_system_number: 3269 }),
+      getWithPrefixLength: () => [{ autonomous_system_number: 3269 }, 16],
+    });
+    expect(lookup.range('79.33.4.150')).toEqual({ cidr: '79.33.0.0/16', size: 65_536 });
+    expect(new DbLookup(null, { get: () => null }).range('79.33.4.150')).toBeNull();
   });
 });
