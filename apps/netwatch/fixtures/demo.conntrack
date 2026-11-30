@@ -1,0 +1,153 @@
+# A replay for NETWATCH_SOURCE=fake:fixtures/demo.conntrack: a home server at 192.168.1.10, its web
+# interface and MQTT broker, a Zigbee2MQTT container, and the connections Nebula opens. Written by
+# hand from the shapes recorded in the F0 spike; the addresses from the internet are public services.
+# local 192.168.1.10
+# home 192.168.1.0/24
+# listen tcp 8443 proxy
+# listen tcp 8080 proxy
+# listen tcp 1883 hub
+# publish tcp 8099 zigbee2mqtt
+# opener 51000 packet-manager
+# opener 51001 package:music
+# opener 51002 api
+# opener 51003 hub
+# opener 51004 hub
+# opener 51005 core
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=151.38.112.7 dst=192.168.1.10 sport=40000 dport=8443 [UNREPLIED] src=192.168.1.10 dst=151.38.112.7 sport=8443 dport=40000 id=1
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=93.41.200.18 dst=192.168.1.10 sport=40001 dport=8443 [UNREPLIED] src=192.168.1.10 dst=93.41.200.18 sport=8443 dport=40001 id=2
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=46.37.14.9 dst=192.168.1.10 sport=40003 dport=8443 [UNREPLIED] src=192.168.1.10 dst=46.37.14.9 sport=8443 dport=40003 id=3
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=5.75.140.22 dst=192.168.1.10 sport=40004 dport=8443 [UNREPLIED] src=192.168.1.10 dst=5.75.140.22 sport=8443 dport=40004 id=4
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=61.177.172.13 dst=192.168.1.10 sport=40006 dport=8443 [UNREPLIED] src=192.168.1.10 dst=61.177.172.13 sport=8443 dport=40006 id=5
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=185.220.101.4 dst=192.168.1.10 sport=40007 dport=8443 [UNREPLIED] src=192.168.1.10 dst=185.220.101.4 sport=8443 dport=40007 id=6
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=2.228.10.44 dst=192.168.1.10 sport=40009 dport=8443 [UNREPLIED] src=192.168.1.10 dst=2.228.10.44 sport=8443 dport=40009 id=7
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.30 dst=192.168.1.10 sport=41000 dport=1883 [UNREPLIED] src=192.168.1.10 dst=192.168.1.30 sport=1883 dport=41000 id=8
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.12 dst=192.168.1.10 sport=42000 dport=8080 [UNREPLIED] src=192.168.1.10 dst=192.168.1.12 sport=8080 dport=42000 id=9
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.12 dst=192.168.1.10 sport=42100 dport=8099 [UNREPLIED] src=192.168.1.10 dst=192.168.1.12 sport=8099 dport=42100 id=10
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=140.82.121.6 sport=51000 dport=443 [UNREPLIED] src=140.82.121.6 dst=192.168.1.10 sport=443 dport=51000 id=11
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=35.186.224.25 sport=51001 dport=443 [UNREPLIED] src=35.186.224.25 dst=192.168.1.10 sport=443 dport=51001 id=12
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=151.101.2.217 sport=51002 dport=443 [UNREPLIED] src=151.101.2.217 dst=192.168.1.10 sport=443 dport=51002 id=13
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=192.168.1.41 sport=51003 dport=80 [UNREPLIED] src=192.168.1.41 dst=192.168.1.10 sport=80 dport=51003 id=14
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=192.168.1.57 sport=51004 dport=6638 [UNREPLIED] src=192.168.1.57 dst=192.168.1.10 sport=6638 dport=51004 id=15
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=1.1.1.1 sport=51005 dport=443 [UNREPLIED] src=1.1.1.1 dst=192.168.1.10 sport=443 dport=51005 id=16
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=203.0.113.9 dst=192.168.1.10 sport=43000 dport=22 [UNREPLIED] src=192.168.1.10 dst=203.0.113.9 sport=22 dport=43000 id=17
+[NEW] ipv4 2 udp 17 30 src=192.168.1.10 dst=8.8.8.8 sport=52000 dport=53 [UNREPLIED] src=8.8.8.8 dst=192.168.1.10 sport=53 dport=52000 id=18
+[DESTROY] ipv4 2 tcp 6 src=151.38.112.7 dst=192.168.1.10 sport=40000 dport=8443 packets=4 bytes=8119 src=192.168.1.10 dst=151.38.112.7 sport=8443 dport=40000 packets=5 bytes=105229 [ASSURED] id=1
+[DESTROY] ipv4 2 tcp 6 src=93.41.200.18 dst=192.168.1.10 sport=40001 dport=8443 packets=5 bytes=16038 src=192.168.1.10 dst=93.41.200.18 sport=8443 dport=40001 packets=6 bytes=209958 [ASSURED] id=2
+[DESTROY] ipv4 2 tcp 6 src=46.37.14.9 dst=192.168.1.10 sport=40003 dport=8443 packets=6 bytes=23957 src=192.168.1.10 dst=46.37.14.9 sport=8443 dport=40003 packets=7 bytes=314687 [ASSURED] id=3
+[DESTROY] ipv4 2 tcp 6 src=5.75.140.22 dst=192.168.1.10 sport=40004 dport=8443 packets=7 bytes=31876 src=192.168.1.10 dst=5.75.140.22 sport=8443 dport=40004 packets=8 bytes=419416 [ASSURED] id=4
+[DESTROY] ipv4 2 tcp 6 src=61.177.172.13 dst=192.168.1.10 sport=40006 dport=8443 packets=8 bytes=39795 src=192.168.1.10 dst=61.177.172.13 sport=8443 dport=40006 packets=9 bytes=524145 [ASSURED] id=5
+[DESTROY] ipv4 2 tcp 6 src=185.220.101.4 dst=192.168.1.10 sport=40007 dport=8443 packets=9 bytes=47714 src=192.168.1.10 dst=185.220.101.4 sport=8443 dport=40007 packets=10 bytes=628874 [ASSURED] id=6
+[DESTROY] ipv4 2 tcp 6 src=2.228.10.44 dst=192.168.1.10 sport=40009 dport=8443 packets=10 bytes=55633 src=192.168.1.10 dst=2.228.10.44 sport=8443 dport=40009 packets=11 bytes=733603 [ASSURED] id=7
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.30 dst=192.168.1.10 sport=41000 dport=1883 packets=11 bytes=63552 src=192.168.1.10 dst=192.168.1.30 sport=1883 dport=41000 packets=12 bytes=838332 [ASSURED] id=8
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.12 dst=192.168.1.10 sport=42000 dport=8080 packets=12 bytes=71471 src=192.168.1.10 dst=192.168.1.12 sport=8080 dport=42000 packets=13 bytes=43061 [ASSURED] id=9
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=151.38.112.7 dst=192.168.1.10 sport=40100 dport=8443 [UNREPLIED] src=192.168.1.10 dst=151.38.112.7 sport=8443 dport=40100 id=19
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=79.33.4.150 dst=192.168.1.10 sport=40102 dport=8443 [UNREPLIED] src=192.168.1.10 dst=79.33.4.150 sport=8443 dport=40102 id=20
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=46.37.14.9 dst=192.168.1.10 sport=40103 dport=8443 [UNREPLIED] src=192.168.1.10 dst=46.37.14.9 sport=8443 dport=40103 id=21
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=81.2.69.160 dst=192.168.1.10 sport=40105 dport=8443 [UNREPLIED] src=192.168.1.10 dst=81.2.69.160 sport=8443 dport=40105 id=22
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=61.177.172.13 dst=192.168.1.10 sport=40106 dport=8443 [UNREPLIED] src=192.168.1.10 dst=61.177.172.13 sport=8443 dport=40106 id=23
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=104.28.211.5 dst=192.168.1.10 sport=40108 dport=8443 [UNREPLIED] src=192.168.1.10 dst=104.28.211.5 sport=8443 dport=40108 id=24
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=2.228.10.44 dst=192.168.1.10 sport=40109 dport=8443 [UNREPLIED] src=192.168.1.10 dst=2.228.10.44 sport=8443 dport=40109 id=25
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.30 dst=192.168.1.10 sport=41001 dport=1883 [UNREPLIED] src=192.168.1.10 dst=192.168.1.30 sport=1883 dport=41001 id=26
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.12 dst=192.168.1.10 sport=42001 dport=8080 [UNREPLIED] src=192.168.1.10 dst=192.168.1.12 sport=8080 dport=42001 id=27
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.12 dst=192.168.1.10 sport=42101 dport=8099 [UNREPLIED] src=192.168.1.10 dst=192.168.1.12 sport=8099 dport=42101 id=28
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=140.82.121.6 sport=51000 dport=443 [UNREPLIED] src=140.82.121.6 dst=192.168.1.10 sport=443 dport=51000 id=29
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=35.186.224.25 sport=51001 dport=443 [UNREPLIED] src=35.186.224.25 dst=192.168.1.10 sport=443 dport=51001 id=30
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=151.101.2.217 sport=51002 dport=443 [UNREPLIED] src=151.101.2.217 dst=192.168.1.10 sport=443 dport=51002 id=31
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=192.168.1.41 sport=51003 dport=80 [UNREPLIED] src=192.168.1.41 dst=192.168.1.10 sport=80 dport=51003 id=32
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=192.168.1.57 sport=51004 dport=6638 [UNREPLIED] src=192.168.1.57 dst=192.168.1.10 sport=6638 dport=51004 id=33
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=1.1.1.1 sport=51005 dport=443 [UNREPLIED] src=1.1.1.1 dst=192.168.1.10 sport=443 dport=51005 id=34
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=203.0.113.9 dst=192.168.1.10 sport=43001 dport=22 [UNREPLIED] src=192.168.1.10 dst=203.0.113.9 sport=22 dport=43001 id=35
+[NEW] ipv4 2 udp 17 30 src=192.168.1.10 dst=8.8.8.8 sport=52001 dport=53 [UNREPLIED] src=8.8.8.8 dst=192.168.1.10 sport=53 dport=52001 id=36
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.12 dst=192.168.1.10 sport=42100 dport=8099 packets=13 bytes=79390 src=192.168.1.10 dst=192.168.1.12 sport=8099 dport=42100 packets=14 bytes=147790 [ASSURED] id=10
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=140.82.121.6 sport=51000 dport=443 packets=14 bytes=87309 src=140.82.121.6 dst=192.168.1.10 sport=443 dport=51000 packets=15 bytes=252519 [ASSURED] id=11
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=35.186.224.25 sport=51001 dport=443 packets=15 bytes=5228 src=35.186.224.25 dst=192.168.1.10 sport=443 dport=51001 packets=16 bytes=357248 [ASSURED] id=12
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=151.101.2.217 sport=51002 dport=443 packets=16 bytes=13147 src=151.101.2.217 dst=192.168.1.10 sport=443 dport=51002 packets=17 bytes=461977 [ASSURED] id=13
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=192.168.1.41 sport=51003 dport=80 packets=17 bytes=21066 src=192.168.1.41 dst=192.168.1.10 sport=80 dport=51003 packets=18 bytes=566706 [ASSURED] id=14
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=192.168.1.57 sport=51004 dport=6638 packets=18 bytes=28985 src=192.168.1.57 dst=192.168.1.10 sport=6638 dport=51004 packets=19 bytes=671435 [ASSURED] id=15
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=1.1.1.1 sport=51005 dport=443 packets=19 bytes=36904 src=1.1.1.1 dst=192.168.1.10 sport=443 dport=51005 packets=20 bytes=776164 [ASSURED] id=16
+[DESTROY] ipv4 2 tcp 6 src=203.0.113.9 dst=192.168.1.10 sport=43000 dport=22 packets=20 bytes=44823 src=192.168.1.10 dst=203.0.113.9 sport=22 dport=43000 packets=21 bytes=880893 [ASSURED] id=17
+[DESTROY] ipv4 2 tcp 6 src=151.38.112.7 dst=192.168.1.10 sport=40100 dport=8443 packets=22 bytes=60661 src=192.168.1.10 dst=151.38.112.7 sport=8443 dport=40100 packets=23 bytes=190351 [ASSURED] id=19
+[DESTROY] ipv4 2 tcp 6 src=79.33.4.150 dst=192.168.1.10 sport=40102 dport=8443 packets=3 bytes=68580 src=192.168.1.10 dst=79.33.4.150 sport=8443 dport=40102 packets=24 bytes=295080 [ASSURED] id=20
+[DESTROY] ipv4 2 tcp 6 src=46.37.14.9 dst=192.168.1.10 sport=40103 dport=8443 packets=4 bytes=76499 src=192.168.1.10 dst=46.37.14.9 sport=8443 dport=40103 packets=25 bytes=399809 [ASSURED] id=21
+[DESTROY] ipv4 2 tcp 6 src=81.2.69.160 dst=192.168.1.10 sport=40105 dport=8443 packets=5 bytes=84418 src=192.168.1.10 dst=81.2.69.160 sport=8443 dport=40105 packets=26 bytes=504538 [ASSURED] id=22
+[DESTROY] ipv4 2 tcp 6 src=61.177.172.13 dst=192.168.1.10 sport=40106 dport=8443 packets=6 bytes=2337 src=192.168.1.10 dst=61.177.172.13 sport=8443 dport=40106 packets=27 bytes=609267 [ASSURED] id=23
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=93.41.200.18 dst=192.168.1.10 sport=40201 dport=8443 [UNREPLIED] src=192.168.1.10 dst=93.41.200.18 sport=8443 dport=40201 id=37
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=79.33.4.150 dst=192.168.1.10 sport=40202 dport=8443 [UNREPLIED] src=192.168.1.10 dst=79.33.4.150 sport=8443 dport=40202 id=38
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=5.75.140.22 dst=192.168.1.10 sport=40204 dport=8443 [UNREPLIED] src=192.168.1.10 dst=5.75.140.22 sport=8443 dport=40204 id=39
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=81.2.69.160 dst=192.168.1.10 sport=40205 dport=8443 [UNREPLIED] src=192.168.1.10 dst=81.2.69.160 sport=8443 dport=40205 id=40
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=185.220.101.4 dst=192.168.1.10 sport=40207 dport=8443 [UNREPLIED] src=192.168.1.10 dst=185.220.101.4 sport=8443 dport=40207 id=41
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=104.28.211.5 dst=192.168.1.10 sport=40208 dport=8443 [UNREPLIED] src=192.168.1.10 dst=104.28.211.5 sport=8443 dport=40208 id=42
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.30 dst=192.168.1.10 sport=41002 dport=1883 [UNREPLIED] src=192.168.1.10 dst=192.168.1.30 sport=1883 dport=41002 id=43
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.12 dst=192.168.1.10 sport=42002 dport=8080 [UNREPLIED] src=192.168.1.10 dst=192.168.1.12 sport=8080 dport=42002 id=44
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.12 dst=192.168.1.10 sport=42102 dport=8099 [UNREPLIED] src=192.168.1.10 dst=192.168.1.12 sport=8099 dport=42102 id=45
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=140.82.121.6 sport=51000 dport=443 [UNREPLIED] src=140.82.121.6 dst=192.168.1.10 sport=443 dport=51000 id=46
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=35.186.224.25 sport=51001 dport=443 [UNREPLIED] src=35.186.224.25 dst=192.168.1.10 sport=443 dport=51001 id=47
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=151.101.2.217 sport=51002 dport=443 [UNREPLIED] src=151.101.2.217 dst=192.168.1.10 sport=443 dport=51002 id=48
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=192.168.1.41 sport=51003 dport=80 [UNREPLIED] src=192.168.1.41 dst=192.168.1.10 sport=80 dport=51003 id=49
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=192.168.1.57 sport=51004 dport=6638 [UNREPLIED] src=192.168.1.57 dst=192.168.1.10 sport=6638 dport=51004 id=50
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=1.1.1.1 sport=51005 dport=443 [UNREPLIED] src=1.1.1.1 dst=192.168.1.10 sport=443 dport=51005 id=51
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=203.0.113.9 dst=192.168.1.10 sport=43002 dport=22 [UNREPLIED] src=192.168.1.10 dst=203.0.113.9 sport=22 dport=43002 id=52
+[NEW] ipv4 2 udp 17 30 src=192.168.1.10 dst=8.8.8.8 sport=52002 dport=53 [UNREPLIED] src=8.8.8.8 dst=192.168.1.10 sport=53 dport=52002 id=53
+[DESTROY] ipv4 2 tcp 6 src=104.28.211.5 dst=192.168.1.10 sport=40108 dport=8443 packets=7 bytes=10256 src=192.168.1.10 dst=104.28.211.5 sport=8443 dport=40108 packets=28 bytes=713996 [ASSURED] id=24
+[DESTROY] ipv4 2 tcp 6 src=2.228.10.44 dst=192.168.1.10 sport=40109 dport=8443 packets=8 bytes=18175 src=192.168.1.10 dst=2.228.10.44 sport=8443 dport=40109 packets=29 bytes=818725 [ASSURED] id=25
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.30 dst=192.168.1.10 sport=41001 dport=1883 packets=9 bytes=26094 src=192.168.1.10 dst=192.168.1.30 sport=1883 dport=41001 packets=30 bytes=23454 [ASSURED] id=26
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.12 dst=192.168.1.10 sport=42001 dport=8080 packets=10 bytes=34013 src=192.168.1.10 dst=192.168.1.12 sport=8080 dport=42001 packets=31 bytes=128183 [ASSURED] id=27
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.12 dst=192.168.1.10 sport=42101 dport=8099 packets=11 bytes=41932 src=192.168.1.10 dst=192.168.1.12 sport=8099 dport=42101 packets=32 bytes=232912 [ASSURED] id=28
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=140.82.121.6 sport=51000 dport=443 packets=12 bytes=49851 src=140.82.121.6 dst=192.168.1.10 sport=443 dport=51000 packets=33 bytes=337641 [ASSURED] id=29
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=35.186.224.25 sport=51001 dport=443 packets=13 bytes=57770 src=35.186.224.25 dst=192.168.1.10 sport=443 dport=51001 packets=4 bytes=442370 [ASSURED] id=30
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=151.101.2.217 sport=51002 dport=443 packets=14 bytes=65689 src=151.101.2.217 dst=192.168.1.10 sport=443 dport=51002 packets=5 bytes=547099 [ASSURED] id=31
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=192.168.1.41 sport=51003 dport=80 packets=15 bytes=73608 src=192.168.1.41 dst=192.168.1.10 sport=80 dport=51003 packets=6 bytes=651828 [ASSURED] id=32
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=192.168.1.57 sport=51004 dport=6638 packets=16 bytes=81527 src=192.168.1.57 dst=192.168.1.10 sport=6638 dport=51004 packets=7 bytes=756557 [ASSURED] id=33
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=1.1.1.1 sport=51005 dport=443 packets=17 bytes=89446 src=1.1.1.1 dst=192.168.1.10 sport=443 dport=51005 packets=8 bytes=861286 [ASSURED] id=34
+[DESTROY] ipv4 2 tcp 6 src=203.0.113.9 dst=192.168.1.10 sport=43001 dport=22 packets=18 bytes=7365 src=192.168.1.10 dst=203.0.113.9 sport=22 dport=43001 packets=9 bytes=66015 [ASSURED] id=35
+[DESTROY] ipv4 2 tcp 6 src=93.41.200.18 dst=192.168.1.10 sport=40201 dport=8443 packets=20 bytes=23203 src=192.168.1.10 dst=93.41.200.18 sport=8443 dport=40201 packets=11 bytes=275473 [ASSURED] id=37
+[DESTROY] ipv4 2 tcp 6 src=79.33.4.150 dst=192.168.1.10 sport=40202 dport=8443 packets=21 bytes=31122 src=192.168.1.10 dst=79.33.4.150 sport=8443 dport=40202 packets=12 bytes=380202 [ASSURED] id=38
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=151.38.112.7 dst=192.168.1.10 sport=40300 dport=8443 [UNREPLIED] src=192.168.1.10 dst=151.38.112.7 sport=8443 dport=40300 id=54
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=93.41.200.18 dst=192.168.1.10 sport=40301 dport=8443 [UNREPLIED] src=192.168.1.10 dst=93.41.200.18 sport=8443 dport=40301 id=55
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=46.37.14.9 dst=192.168.1.10 sport=40303 dport=8443 [UNREPLIED] src=192.168.1.10 dst=46.37.14.9 sport=8443 dport=40303 id=56
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=5.75.140.22 dst=192.168.1.10 sport=40304 dport=8443 [UNREPLIED] src=192.168.1.10 dst=5.75.140.22 sport=8443 dport=40304 id=57
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=61.177.172.13 dst=192.168.1.10 sport=40306 dport=8443 [UNREPLIED] src=192.168.1.10 dst=61.177.172.13 sport=8443 dport=40306 id=58
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=185.220.101.4 dst=192.168.1.10 sport=40307 dport=8443 [UNREPLIED] src=192.168.1.10 dst=185.220.101.4 sport=8443 dport=40307 id=59
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=2.228.10.44 dst=192.168.1.10 sport=40309 dport=8443 [UNREPLIED] src=192.168.1.10 dst=2.228.10.44 sport=8443 dport=40309 id=60
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.30 dst=192.168.1.10 sport=41003 dport=1883 [UNREPLIED] src=192.168.1.10 dst=192.168.1.30 sport=1883 dport=41003 id=61
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.12 dst=192.168.1.10 sport=42003 dport=8080 [UNREPLIED] src=192.168.1.10 dst=192.168.1.12 sport=8080 dport=42003 id=62
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.12 dst=192.168.1.10 sport=42103 dport=8099 [UNREPLIED] src=192.168.1.10 dst=192.168.1.12 sport=8099 dport=42103 id=63
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=140.82.121.6 sport=51000 dport=443 [UNREPLIED] src=140.82.121.6 dst=192.168.1.10 sport=443 dport=51000 id=64
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=35.186.224.25 sport=51001 dport=443 [UNREPLIED] src=35.186.224.25 dst=192.168.1.10 sport=443 dport=51001 id=65
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=151.101.2.217 sport=51002 dport=443 [UNREPLIED] src=151.101.2.217 dst=192.168.1.10 sport=443 dport=51002 id=66
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=192.168.1.41 sport=51003 dport=80 [UNREPLIED] src=192.168.1.41 dst=192.168.1.10 sport=80 dport=51003 id=67
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=192.168.1.57 sport=51004 dport=6638 [UNREPLIED] src=192.168.1.57 dst=192.168.1.10 sport=6638 dport=51004 id=68
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=192.168.1.10 dst=1.1.1.1 sport=51005 dport=443 [UNREPLIED] src=1.1.1.1 dst=192.168.1.10 sport=443 dport=51005 id=69
+[NEW] ipv4 2 tcp 6 120 SYN_SENT src=203.0.113.9 dst=192.168.1.10 sport=43003 dport=22 [UNREPLIED] src=192.168.1.10 dst=203.0.113.9 sport=22 dport=43003 id=70
+[NEW] ipv4 2 udp 17 30 src=192.168.1.10 dst=8.8.8.8 sport=52003 dport=53 [UNREPLIED] src=8.8.8.8 dst=192.168.1.10 sport=53 dport=52003 id=71
+[DESTROY] ipv4 2 tcp 6 src=5.75.140.22 dst=192.168.1.10 sport=40204 dport=8443 packets=22 bytes=39041 src=192.168.1.10 dst=5.75.140.22 sport=8443 dport=40204 packets=13 bytes=484931 [ASSURED] id=39
+[DESTROY] ipv4 2 tcp 6 src=81.2.69.160 dst=192.168.1.10 sport=40205 dport=8443 packets=3 bytes=46960 src=192.168.1.10 dst=81.2.69.160 sport=8443 dport=40205 packets=14 bytes=589660 [ASSURED] id=40
+[DESTROY] ipv4 2 tcp 6 src=185.220.101.4 dst=192.168.1.10 sport=40207 dport=8443 packets=4 bytes=54879 src=192.168.1.10 dst=185.220.101.4 sport=8443 dport=40207 packets=15 bytes=694389 [ASSURED] id=41
+[DESTROY] ipv4 2 tcp 6 src=104.28.211.5 dst=192.168.1.10 sport=40208 dport=8443 packets=5 bytes=62798 src=192.168.1.10 dst=104.28.211.5 sport=8443 dport=40208 packets=16 bytes=799118 [ASSURED] id=42
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.30 dst=192.168.1.10 sport=41002 dport=1883 packets=6 bytes=70717 src=192.168.1.10 dst=192.168.1.30 sport=1883 dport=41002 packets=17 bytes=3847 [ASSURED] id=43
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.12 dst=192.168.1.10 sport=42002 dport=8080 packets=7 bytes=78636 src=192.168.1.10 dst=192.168.1.12 sport=8080 dport=42002 packets=18 bytes=108576 [ASSURED] id=44
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.12 dst=192.168.1.10 sport=42102 dport=8099 packets=8 bytes=86555 src=192.168.1.10 dst=192.168.1.12 sport=8099 dport=42102 packets=19 bytes=213305 [ASSURED] id=45
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=140.82.121.6 sport=51000 dport=443 packets=9 bytes=4474 src=140.82.121.6 dst=192.168.1.10 sport=443 dport=51000 packets=20 bytes=318034 [ASSURED] id=46
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=35.186.224.25 sport=51001 dport=443 packets=10 bytes=12393 src=35.186.224.25 dst=192.168.1.10 sport=443 dport=51001 packets=21 bytes=422763 [ASSURED] id=47
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=151.101.2.217 sport=51002 dport=443 packets=11 bytes=20312 src=151.101.2.217 dst=192.168.1.10 sport=443 dport=51002 packets=22 bytes=527492 [ASSURED] id=48
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=192.168.1.41 sport=51003 dport=80 packets=12 bytes=28231 src=192.168.1.41 dst=192.168.1.10 sport=80 dport=51003 packets=23 bytes=632221 [ASSURED] id=49
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=192.168.1.57 sport=51004 dport=6638 packets=13 bytes=36150 src=192.168.1.57 dst=192.168.1.10 sport=6638 dport=51004 packets=24 bytes=736950 [ASSURED] id=50
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=1.1.1.1 sport=51005 dport=443 packets=14 bytes=44069 src=1.1.1.1 dst=192.168.1.10 sport=443 dport=51005 packets=25 bytes=841679 [ASSURED] id=51
+[DESTROY] ipv4 2 tcp 6 src=203.0.113.9 dst=192.168.1.10 sport=43002 dport=22 packets=15 bytes=51988 src=192.168.1.10 dst=203.0.113.9 sport=22 dport=43002 packets=26 bytes=46408 [ASSURED] id=52
+[DESTROY] ipv4 2 tcp 6 src=151.38.112.7 dst=192.168.1.10 sport=40300 dport=8443 packets=17 bytes=67826 src=192.168.1.10 dst=151.38.112.7 sport=8443 dport=40300 packets=28 bytes=255866 [ASSURED] id=54
+[DESTROY] ipv4 2 tcp 6 src=93.41.200.18 dst=192.168.1.10 sport=40301 dport=8443 packets=18 bytes=75745 src=192.168.1.10 dst=93.41.200.18 sport=8443 dport=40301 packets=29 bytes=360595 [ASSURED] id=55
+[DESTROY] ipv4 2 tcp 6 src=46.37.14.9 dst=192.168.1.10 sport=40303 dport=8443 packets=19 bytes=83664 src=192.168.1.10 dst=46.37.14.9 sport=8443 dport=40303 packets=30 bytes=465324 [ASSURED] id=56
+[DESTROY] ipv4 2 tcp 6 src=5.75.140.22 dst=192.168.1.10 sport=40304 dport=8443 packets=20 bytes=1583 src=192.168.1.10 dst=5.75.140.22 sport=8443 dport=40304 packets=31 bytes=570053 [ASSURED] id=57
+[DESTROY] ipv4 2 tcp 6 src=61.177.172.13 dst=192.168.1.10 sport=40306 dport=8443 packets=21 bytes=9502 src=192.168.1.10 dst=61.177.172.13 sport=8443 dport=40306 packets=32 bytes=674782 [ASSURED] id=58
+[DESTROY] ipv4 2 tcp 6 src=185.220.101.4 dst=192.168.1.10 sport=40307 dport=8443 packets=22 bytes=17421 src=192.168.1.10 dst=185.220.101.4 sport=8443 dport=40307 packets=33 bytes=779511 [ASSURED] id=59
+[DESTROY] ipv4 2 tcp 6 src=2.228.10.44 dst=192.168.1.10 sport=40309 dport=8443 packets=3 bytes=25340 src=192.168.1.10 dst=2.228.10.44 sport=8443 dport=40309 packets=4 bytes=884240 [ASSURED] id=60
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.30 dst=192.168.1.10 sport=41003 dport=1883 packets=4 bytes=33259 src=192.168.1.10 dst=192.168.1.30 sport=1883 dport=41003 packets=5 bytes=88969 [ASSURED] id=61
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.12 dst=192.168.1.10 sport=42003 dport=8080 packets=5 bytes=41178 src=192.168.1.10 dst=192.168.1.12 sport=8080 dport=42003 packets=6 bytes=193698 [ASSURED] id=62
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.12 dst=192.168.1.10 sport=42103 dport=8099 packets=6 bytes=49097 src=192.168.1.10 dst=192.168.1.12 sport=8099 dport=42103 packets=7 bytes=298427 [ASSURED] id=63
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=140.82.121.6 sport=51000 dport=443 packets=7 bytes=57016 src=140.82.121.6 dst=192.168.1.10 sport=443 dport=51000 packets=8 bytes=403156 [ASSURED] id=64
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=35.186.224.25 sport=51001 dport=443 packets=8 bytes=64935 src=35.186.224.25 dst=192.168.1.10 sport=443 dport=51001 packets=9 bytes=507885 [ASSURED] id=65
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=151.101.2.217 sport=51002 dport=443 packets=9 bytes=72854 src=151.101.2.217 dst=192.168.1.10 sport=443 dport=51002 packets=10 bytes=612614 [ASSURED] id=66
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=192.168.1.41 sport=51003 dport=80 packets=10 bytes=80773 src=192.168.1.41 dst=192.168.1.10 sport=80 dport=51003 packets=11 bytes=717343 [ASSURED] id=67
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=192.168.1.57 sport=51004 dport=6638 packets=11 bytes=88692 src=192.168.1.57 dst=192.168.1.10 sport=6638 dport=51004 packets=12 bytes=822072 [ASSURED] id=68
+[DESTROY] ipv4 2 tcp 6 src=192.168.1.10 dst=1.1.1.1 sport=51005 dport=443 packets=12 bytes=6611 src=1.1.1.1 dst=192.168.1.10 sport=443 dport=51005 packets=13 bytes=26801 [ASSURED] id=69
+[DESTROY] ipv4 2 tcp 6 src=203.0.113.9 dst=192.168.1.10 sport=43003 dport=22 packets=13 bytes=14530 src=192.168.1.10 dst=203.0.113.9 sport=22 dport=43003 packets=14 bytes=131530 [ASSURED] id=70
