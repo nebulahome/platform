@@ -140,6 +140,26 @@ export class FirewallLiveCache {
   }
 
   /**
+   * Who of the house was last seen at an address.
+   *
+   * @param remote - The address, canonical.
+   * @returns Their name, or null.
+   */
+  personAt(remote: string): string | null {
+    return this.#people.get(remote) ?? null;
+  }
+
+  /**
+   * The device of your network at an address, as `core` named it in the last five minutes.
+   *
+   * @param remote - The address, canonical.
+   * @returns Its name, or null.
+   */
+  deviceAt(remote: string): string | null {
+    return this.#rows.get(remote)?.device ?? null;
+  }
+
+  /**
    * The whole list, for a page that just opened.
    *
    * @returns The last five minutes.

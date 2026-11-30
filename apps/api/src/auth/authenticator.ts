@@ -109,16 +109,17 @@ export class Authenticator {
    *
    * @param credential - The bearer value.
    * @returns Who the request is from.
+   * @param ip - Where the request came from: an access token keeps it as its last address.
    * @throws {AuthenticationError} When the credential is absent, unreadable, expired, revoked, or
    * belongs to a user who no longer exists or has been deactivated.
    */
-  public async authenticate(credential: string | undefined): Promise<Identity> {
+  public async authenticate(credential: string | undefined, ip?: string): Promise<Identity> {
     if (credential === undefined || credential === '') {
       throw new AuthenticationError('No credentials were presented');
     }
 
     return credential.startsWith(PERSONAL_ACCESS_TOKEN_PREFIX)
-      ? this.#fromAccessToken(credential)
+      ? this.#fromAccessToken(credential, ip)
       : this.#fromSessionToken(credential);
   }
 
@@ -167,12 +168,13 @@ export class Authenticator {
    * Verifies a personal access token.
    *
    * @param secret - The token as presented, prefix included.
+   * @param ip - Where it was presented from, kept as its last address.
    * @returns Who the request is from, with permissions narrowed to the intersection of the
    * token's declared set and its owner's current one.
    * @throws {AuthenticationError} When the token is unknown, revoked, expired, or its owner is
    * gone or deactivated. One message for all of them, so a caller cannot probe which.
    */
-  async #fromAccessToken(secret: string): Promise<Identity> {
+  async #fromAccessToken(secret: string, ip?: string): Promise<Identity> {
     const record = await findAccessToken(this.#db, hashOpaqueToken(secret));
     const now = this.#now();
 
@@ -200,7 +202,7 @@ export class Authenticator {
     if (now.getTime() - (this.#touchedAt.get(record.id) ?? 0) >= TOUCH_EVERY_MS) {
       this.#touchedAt.set(record.id, now.getTime());
       // Not awaited, and a failed write only leaves the time older than it is.
-      touchAccessToken(this.#db, record.id, now).catch(() => undefined);
+      touchAccessToken(this.#db, record.id, now, ip).catch(() => undefined);
     }
 
     return {

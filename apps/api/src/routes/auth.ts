@@ -261,6 +261,8 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<LoginResponse> => {
       const now = context.now();
       const ipAddress = route.request.ip;
+      // The username tried is kept with the call, for the firewall (U32); the password never.
+      route.request.firewallUsername = route.body.username.slice(0, 120);
       const userAgent = route.request.headers['user-agent'] ?? null;
       const user = await findUserByUsername(context.db, route.body.username);
 
@@ -510,6 +512,7 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
           sessionId: record.sessionId,
           digest: next.digest,
           now,
+          ip: route.request.ip,
         })) !== undefined;
 
       // Spent a moment ago - by another tab, or by a request racing this one: a pair of its own
@@ -519,6 +522,7 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
           sessionId: record.sessionId,
           digest: next.digest,
           now,
+          ip: route.request.ip,
         });
       }
 

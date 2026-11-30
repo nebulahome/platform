@@ -293,6 +293,8 @@ export async function openSession(
         userAgent: input.userAgent,
         createdAt: input.now,
         lastSeenAt: input.now,
+        lastIp: input.ipAddress,
+        lastIpAt: input.ipAddress === null ? null : input.now,
         expiresAt: new Date(input.now.getTime() + SESSION_TTL_SECONDS * 1000),
       })
       .returning({ id: schema.auth.sessions.id });
@@ -374,11 +376,12 @@ export async function findRefreshToken(
  * @param input.sessionId - The family the token belongs to.
  * @param input.digest - The digest of the token.
  * @param input.now - The moment it is issued.
+ * @param input.ip - The address the refresh came from: the session's last address, for the firewall.
  * @returns The new token's id.
  */
 export async function issueRefreshToken(
   tx: Pick<Database, 'insert' | 'update'>,
-  input: { sessionId: string; digest: Buffer; now: Date },
+  input: { sessionId: string; digest: Buffer; now: Date; ip?: string | null },
 ): Promise<string> {
   const [next] = await tx
     .insert(schema.auth.refreshTokens)
@@ -396,7 +399,11 @@ export async function issueRefreshToken(
 
   await tx
     .update(schema.auth.sessions)
-    .set({ lastSeenAt: input.now })
+    .set(
+      input.ip === undefined || input.ip === null
+        ? { lastSeenAt: input.now }
+        : { lastSeenAt: input.now, lastIp: input.ip, lastIpAt: input.now },
+    )
     .where(eq(schema.auth.sessions.id, input.sessionId));
 
   return next.id;
@@ -415,11 +422,12 @@ export async function issueRefreshToken(
  * @param input.sessionId - The family both tokens belong to.
  * @param input.digest - The digest of the replacement.
  * @param input.now - The moment of the rotation.
+ * @param input.ip - The address the refresh came from.
  * @returns The new token's id, or undefined when another caller spent the old one first.
  */
 export async function rotateRefreshToken(
   db: Database,
-  input: { previousId: string; sessionId: string; digest: Buffer; now: Date },
+  input: { previousId: string; sessionId: string; digest: Buffer; now: Date; ip?: string | null },
 ): Promise<string | undefined> {
   return db.transaction(async (tx) => {
     const spent = await tx
@@ -662,14 +670,37 @@ export async function readAccessTokenGrants(
  * @param db - The database.
  * @param accessTokenId - Which token.
  * @param now - When.
+ * @param ip - Where it was used from: its last address, for the firewall.
  */
 export async function touchAccessToken(
   db: Database,
   accessTokenId: string,
   now: Date,
+  ip?: string,
 ): Promise<void> {
   await db
     .update(schema.auth.accessTokens)
-    .set({ lastUsedAt: now })
+    .set(ip === undefined ? { lastUsedAt: now } : { lastUsedAt: now, lastIp: ip })
     .where(eq(schema.auth.accessTokens.id, accessTokenId));
+}
+
+/**
+ * Notes the address a session was last seen at, when its socket signs in: the firewall names the person at that
+ * address (HANDOFF_FIREWALL.md §6.4).
+ *
+ * @param db - The database.
+ * @param sessionId - The session.
+ * @param ip - The address.
+ * @param now - When.
+ */
+export async function touchSessionAddress(
+  db: Database,
+  sessionId: string,
+  ip: string,
+  now: Date,
+): Promise<void> {
+  await db
+    .update(schema.auth.sessions)
+    .set({ lastIp: ip, lastIpAt: now })
+    .where(eq(schema.auth.sessions.id, sessionId));
 }

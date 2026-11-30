@@ -37,7 +37,9 @@ import { AutoAdoption } from './services/auto-adoption.js';
 import { stopCoreRetries } from './services/core-retry.js';
 import { followDescribedDevices } from './services/described-devices.js';
 import { EventFanout } from './services/events.js';
+import { FirewallEvents } from './services/firewall-events.js';
 import { FirewallLiveCache } from './services/firewall-live.js';
+import { FirewallRequestLog } from './services/firewall-requests.js';
 import { GeoipUpdater } from './services/geoip-updater.js';
 import { createIconStore, IconService } from './services/icons.js';
 import { libraryKindOf } from './services/library-events.js';
@@ -161,7 +163,14 @@ async function start(): Promise<void> {
   }
 
   const firewall = new FirewallLiveCache({ db: database.db, events, logger });
-  const firewallSubscriptions = client === undefined ? [] : firewall.start(client);
+  const firewallLog = new FirewallRequestLog({ db: database.db, logger });
+  const firewallEvents = new FirewallEvents({ db: database.db, logger });
+
+  firewallLog.start();
+  firewallEvents.start();
+
+  const firewallSubscriptions =
+    client === undefined ? [] : [...firewall.start(client), firewallEvents.follow(client)];
 
   const idempotency = new IdempotencyStore();
 
@@ -230,6 +239,8 @@ async function start(): Promise<void> {
     geo,
     geoip,
     firewall,
+    firewallLog,
+    firewallEvents,
     jwtSecret: new TextEncoder().encode(config.API_JWT_SECRET),
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
     secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),
@@ -310,6 +321,8 @@ async function start(): Promise<void> {
         autoAdoption.stop();
         geoip.stop();
         firewall.stop();
+        await firewallLog.stop();
+        await firewallEvents.stop();
         for (const subscription of firewallSubscriptions) subscription.unsubscribe();
         described?.unsubscribe();
         maintenance.stop();

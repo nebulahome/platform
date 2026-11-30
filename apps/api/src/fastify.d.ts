@@ -36,5 +36,8 @@ declare module 'fastify' {
      * goes through `requireIdentity` instead of reading it directly.
      */
     identity?: Identity;
+
+    /** The username tried at a sign-in, for the firewall's record of the calls; never a password. */
+    firewallUsername?: string;
   }
 }

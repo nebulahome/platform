@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { ERROR_CODES, isNebulaError, type ApiError, type ErrorCode } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
 
+import { CALENDAR_FEED_PATH_PREFIX } from '../routes/calendar-feeds.js';
 import { HOOK_PATH_PREFIX } from '../routes/webhooks.js';
 
 /** The status returned when nothing more specific applies. */
@@ -31,15 +32,23 @@ const INTERNAL_MESSAGE = 'The request could not be completed';
 /** A webhook's address, whose last segment is its credential. */
 const HOOK_ID = new RegExp(`^(${HOOK_PATH_PREFIX})[^/?]+`, 'u');
 
+/** A calendar feed's address, whose file name is its credential. */
+const FEED_TOKEN = new RegExp(`^(${CALENDAR_FEED_PATH_PREFIX})[^/?]+?(\\.ics)?$`, 'u');
+
 /**
- * A request's path as it may be written to a log: without the query, which may carry a token,
- * and with a webhook's id hidden, since knowing it is all calling the hook takes.
+ * A request's path as it may be written to a log - and to the firewall's record of the calls
+ * (HANDOFF_FIREWALL.md §6.4) - without the query, which may carry a token, and with the
+ * credentials paths carry hidden: a webhook's id and a calendar feed's token, since knowing either
+ * is all using it takes.
  *
  * @param url - The request URL.
- * @returns The path.
+ * @returns The path, at most 300 characters.
  */
 export function loggedPath(url: string): string {
-  return (url.split('?')[0] ?? '').replace(HOOK_ID, '$1***');
+  return (url.split('?')[0] ?? '')
+    .replace(HOOK_ID, '$1***')
+    .replace(FEED_TOKEN, '$1***$2')
+    .slice(0, 300);
 }
 
 /** One field that failed validation. */

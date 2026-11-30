@@ -33,8 +33,10 @@ import {
   type WsServerMessage,
   type WsTopic,
 } from '@nebulahome/contracts';
+import { normalizeIp } from '@nebulahome/geoip';
 
 import { isPermitted } from '../auth/permissions.js';
+import { touchSessionAddress } from '../auth/repository.js';
 import { verifyAccessToken } from '../auth/tokens.js';
 import type { ApiContext } from '../context.js';
 import { readableEntityIds } from '../services/entities.js';
@@ -647,6 +649,14 @@ export function registerWebSocket(
               }
 
               state.identity = identity;
+
+              // The address a session was last seen at names its person on the firewall page (F4.4).
+              if (identity.sessionId !== undefined) {
+                touchSessionAddress(context.db, identity.sessionId, request.ip, new Date()).catch(
+                  () => undefined,
+                );
+              }
+
               state.permitted = await readReadable(identity);
 
               if (hasClosed()) {
@@ -705,6 +715,9 @@ export function registerWebSocket(
                 expiresAt,
               });
             } catch {
+              const remote = normalizeIp(request.ip);
+              if (remote !== null)
+                context.firewallEvents.record('sign_in_failed', remote, { via: 'websocket' });
               socket.close(WS_CLOSE_UNAUTHENTICATED, 'Those credentials are not valid');
             }
 

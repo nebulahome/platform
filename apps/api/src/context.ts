@@ -16,7 +16,9 @@ import type { ApiConfig } from './config.js';
 import type { IdempotencyStore } from './http/idempotency.js';
 import type { AuditLog } from './services/audit.js';
 import type { EventFanout } from './services/events.js';
+import type { FirewallEvents } from './services/firewall-events.js';
 import type { FirewallLiveCache } from './services/firewall-live.js';
+import type { FirewallRequestLog } from './services/firewall-requests.js';
 import type { GeoipUpdater } from './services/geoip-updater.js';
 import type { IconService } from './services/icons.js';
 import type { MaintenanceMonitor } from './services/maintenance.js';
@@ -71,6 +73,12 @@ export type ApiContext = {
 
   /** The firewall's last five minutes and the last word from `netwatch`. */
   readonly firewall: FirewallLiveCache;
+
+  /** The firewall's record of the calls to the API. */
+  readonly firewallLog: FirewallRequestLog;
+
+  /** What the firewall did or noticed: failed sign-ins, addresses slowed down, rules changed. */
+  readonly firewallEvents: FirewallEvents;
 
   /** The signing key for access tokens. */
   readonly jwtSecret: Uint8Array;

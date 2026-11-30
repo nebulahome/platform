@@ -24,6 +24,11 @@ describe('loggedPath', () => {
   it('leaves out the query, and hides the id that is a webhook’s credential', () => {
     expect(loggedPath('/api/v1/entities?cursor=abc&token=x')).toBe('/api/v1/entities');
     expect(loggedPath('/api/hooks/0123456789abcdef0123456789abcdef?key=1')).toBe('/api/hooks/***');
+    expect(loggedPath('/api/calendar/9f8e7d6c5b4a39281706f5e4d3c2b1a0.ics')).toBe(
+      '/api/calendar/***.ics',
+    );
+    expect(loggedPath('/api/calendar/9f8e7d6c5b4a')).toBe('/api/calendar/***');
+    expect(loggedPath(`/api/v1/${'a'.repeat(400)}`)).toHaveLength(300);
   });
 });
 

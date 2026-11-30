@@ -123,3 +123,59 @@ describe('the page', () => {
     expect(response.statusCode).toBe(403);
   });
 });
+
+describe('the addresses', () => {
+  it('are listed, opened and exported with firewall:read', async () => {
+    const authorization = await bearer('firewall:read');
+    const list = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/addresses?period=24h',
+      headers: { authorization },
+    });
+    expect(list.statusCode).toBe(200);
+    expect(list.json()).toMatchObject({ items: [], total: 0, nextCursor: null });
+
+    const one = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/addresses/151.38.112.7',
+      headers: { authorization },
+    });
+    expect(one.statusCode).toBe(200);
+    expect(one.json()).toMatchObject({
+      remote: '151.38.112.7',
+      status: { state: 'let_in' },
+    });
+    expect(one.json<{ bars: unknown[] }>().bars).toHaveLength(24);
+
+    const requests = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/addresses/151.38.112.7/requests',
+      headers: { authorization },
+    });
+    expect(requests.json()).toMatchObject({ items: [], totals: { all: 0 } });
+
+    const csv = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/addresses.csv',
+      headers: { authorization },
+    });
+    expect(csv.statusCode).toBe(200);
+    expect(csv.headers['content-type']).toContain('text/csv');
+    expect(csv.body.split('\n')[0]).toContain('address,country');
+  });
+
+  it('refuses what is not an address, and anyone without firewall:read', async () => {
+    const bad = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/addresses/not-an-address',
+      headers: { authorization: await bearer('firewall:read') },
+    });
+    expect(bad.statusCode).toBe(400);
+    const csv = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/addresses.csv',
+      headers: { authorization: await bearer('settings:read') },
+    });
+    expect(csv.statusCode).toBe(403);
+  });
+});

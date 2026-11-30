@@ -10,7 +10,9 @@ import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { ApiContext } from '../context.js';
 import { EventFanout } from '../services/events.js';
+import { FirewallEvents } from '../services/firewall-events.js';
 import { FirewallLiveCache } from '../services/firewall-live.js';
+import { FirewallRequestLog } from '../services/firewall-requests.js';
 import { GeoipUpdater } from '../services/geoip-updater.js';
 
 /** A folder with no location data in it. */
@@ -28,11 +30,13 @@ export function testGeoip(
   db: ApiContext['db'],
   logger: PlatformLogger,
   events: EventFanout = new EventFanout(logger),
-): Pick<ApiContext, 'geo' | 'geoip' | 'firewall'> {
+): Pick<ApiContext, 'geo' | 'geoip' | 'firewall' | 'firewallLog' | 'firewallEvents'> {
   const geo = new Geo(DIRECTORY);
   return {
     geo,
     firewall: new FirewallLiveCache({ db, events, logger }),
+    firewallLog: new FirewallRequestLog({ db, logger }),
+    firewallEvents: new FirewallEvents({ db, logger }),
     geoip: new GeoipUpdater({
       directory: DIRECTORY,
       baseUrl: 'http://geoip.invalid',

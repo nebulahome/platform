@@ -16,6 +16,7 @@ import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 
 import { CURRENT_API_VERSION, INGRESS_PREFIX, MaintenanceError } from '@nebulahome/contracts';
+import { normalizeIp } from '@nebulahome/geoip';
 
 import { readBearer } from './auth/authenticator.js';
 import type { ApiContext } from './context.js';
@@ -41,6 +42,7 @@ import { registerDashboardRoutes } from './routes/dashboards.js';
 import { registerDeviceRoutes } from './routes/devices.js';
 import { registerDiscoveryRoutes } from './routes/discovery.js';
 import { registerEntityRoutes } from './routes/entities.js';
+import { registerFirewallAddressRoutes } from './routes/firewall-addresses.js';
 import { registerFirewallRoutes } from './routes/firewall.js';
 import { registerHistoryRoutes } from './routes/history.js';
 import { registerIconRoutes } from './routes/icons.js';
@@ -67,6 +69,9 @@ import { HOOK_PATH_PREFIX, registerHookRoute, registerWebhookRoutes } from './ro
 import { registerWebSocket } from './routes/ws.js';
 
 /** Paths that are reachable without a credential. */
+/** The sign-ins whose refusal the firewall counts against an address (PLAN_FIREWALL.md F4.2). */
+const SIGN_IN_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/two-factor']);
+
 const PUBLIC_PATHS = new Set([
   '/healthz',
   '/readyz',
@@ -243,6 +248,7 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
 
       request.identity = await context.authenticator.authenticate(
         readBearer(request.headers.authorization),
+        request.ip,
       );
     },
   );
@@ -270,6 +276,36 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
         },
         'Request handled',
       );
+
+      // The firewall's record of the calls to the API (HANDOFF_FIREWALL.md §6.4): /api only; the files the
+      // proxy serves are not calls.
+      const remote = request.url.startsWith('/api/') ? normalizeIp(request.ip) : null;
+
+      if (remote !== null) {
+        const path = loggedPath(request.url);
+        const bytes = Number(reply.getHeader('content-length') ?? 0);
+
+        context.firewallLog.record({
+          at: new Date(Date.now() - reply.elapsedTime),
+          remote,
+          method: request.method.slice(0, 10),
+          path,
+          status: reply.statusCode,
+          bytes: Number.isFinite(bytes) ? bytes : 0,
+          durationMs: Math.round(reply.elapsedTime),
+          userAgent: request.headers['user-agent'] ?? null,
+          username: request.firewallUsername ?? null,
+        });
+
+        if (reply.statusCode === 429) {
+          context.firewallEvents.record('slowed_down', remote);
+        } else if (reply.statusCode === 401 && SIGN_IN_PATHS.has(path)) {
+          context.firewallEvents.record('sign_in_failed', remote, {
+            username: request.firewallUsername ?? null,
+          });
+        }
+      }
+
       done();
     },
   );
@@ -307,6 +343,7 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
   registerRoleRoutes(environment, context);
   registerSettingsRoutes(environment, context);
   registerFirewallRoutes(environment, context);
+  registerFirewallAddressRoutes(environment, context);
   registerSystemRoutes(environment, context);
   registerBackupRoutes(environment, context);
   registerContainerRoutes(environment, context);
