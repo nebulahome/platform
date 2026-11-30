@@ -90,6 +90,27 @@ work as anywhere. Every command below then takes both `-f` files.
 
 Switching between the two keeps everything: the data, the database and the containers.
 
+## The firewall
+
+**System → Firewall** shows every connection to and from the platform; **Settings → Network →
+Firewall** decides who may connect from the internet. It guards the platform's own ports only -
+the page, the MQTT broker, the containers it installed - and never touches the machine's other
+programs. Your network always gets in.
+
+- It needs `NET_ADMIN`, which `docker-compose.yml` already gives. Without it the page says so and
+  the web interface still follows the rules.
+- To see how much data each connection moves, the machine has to count it:
+  `sudo sysctl -w net.netfilter.nf_conntrack_acct=1`, and the same line in `/etc/sysctl.d/` to keep
+  it after a restart. Without it the page shows connections, not sizes.
+- **Locked out from outside?** From your network the page always opens. Otherwise add
+  `FIREWALL_OFF=1` to `.env`, `docker compose up -d`: every rule pauses, connections are still
+  counted. Remove it once you are back in.
+- Behind a reverse proxy or a tunnel (nginx, Traefik, Cloudflare Tunnel), add it in the firewall's
+  settings, **Behind a proxy or tunnel**: until then every caller looks like it, blocks and
+  countries cannot tell them apart, and the page suggests it when it sees one.
+- On a bridge the firewall sees only the platform's container: the containers integrations run stay
+  outside it.
+
 ## Zigbee
 
 Plug the coordinator into the machine, then in the page: **Integrations → Zigbee2MQTT → Configure**
