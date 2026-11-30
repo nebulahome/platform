@@ -16,6 +16,7 @@ import { RequestsPage } from '@/routes/firewall/requests-page';
 import {
   FirewallAuto,
   FirewallInternet,
+  FirewallProxies,
   FirewallStatusCard,
   FirewallTrustedSessions,
 } from '@/routes/settings/firewall-controls';
@@ -47,6 +48,12 @@ GEOIP_CACHE.setQueryData(FIREWALL_QUERY_KEYS.status, SAMPLE_OVERVIEW);
 GEOIP_CACHE.setQueryData(FIREWALL_QUERY_KEYS.settings, SAMPLE_FIREWALL_SETTINGS);
 GEOIP_CACHE.setQueryData(FIREWALL_QUERY_KEYS.rules, SAMPLE_RULES);
 GEOIP_CACHE.setQueryData(FIREWALL_QUERY_KEYS.trusted, SAMPLE_TRUSTED);
+GEOIP_CACHE.setQueryData(FIREWALL_QUERY_KEYS.proxySuggestion, {
+  address: '192.168.1.5',
+  header: 'x-forwarded-for',
+  requests: 214,
+  share: 0.98,
+});
 GEOIP_CACHE.setQueryData([...FIREWALL_QUERY_KEYS.address, SAMPLE_ADDRESS.remote], SAMPLE_ADDRESS);
 GEOIP_CACHE.setQueryData(
   [...FIREWALL_QUERY_KEYS.addresses, '24h', '', undefined, undefined, undefined, 0],
@@ -160,6 +167,7 @@ export function FirewallSample() {
                 <FirewallRules />
                 <FirewallAuto />
                 <FirewallTrustedSessions />
+                <FirewallProxies />
                 <FirewallLocationData />
               </div>
             ) : (

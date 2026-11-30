@@ -1,12 +1,15 @@
 /**
  * The firewall's endpoints, as its page and its settings call them.
  */
+import type { z } from 'zod';
+
 import {
   firewallAddressDetailSchema,
   firewallRuleCheckSchema,
   firewallRuleSchema,
   firewallRulesSchema,
   firewallTrustedListSchema,
+  proxySuggestionSchema,
   firewallAddressesSchema,
   firewallOverviewSchema,
   firewallRequestsSchema,
@@ -42,6 +45,7 @@ export const FIREWALL_QUERY_KEYS = {
   requests: ['firewall', 'requests'] as const,
   rules: ['firewall', 'rules'] as const,
   trusted: ['firewall', 'trusted'] as const,
+  proxySuggestion: ['firewall', 'proxy-suggestion'] as const,
 };
 
 /**
@@ -392,4 +396,18 @@ export async function setFirewallTrusted(
       body: { trusted: isTrusted },
     })
   ).items;
+}
+
+/** A machine of your network that looks like a proxy or tunnel nobody added. */
+export type ProxySuggestion = z.output<typeof proxySuggestionSchema>['suggestion'];
+
+/**
+ * Asks which machine of your network looks like a proxy or tunnel nobody added.
+ *
+ * @param signal - Cancels the request.
+ * @returns The machine, or null.
+ */
+export async function fetchProxySuggestion(signal?: AbortSignal): Promise<ProxySuggestion> {
+  return (await apiRequest('/firewall/proxies/suggestion', proxySuggestionSchema, { signal }))
+    .suggestion;
 }

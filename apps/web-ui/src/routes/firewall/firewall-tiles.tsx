@@ -10,6 +10,7 @@ import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
 
 import { formatBytes } from '@/lib/format-bytes';
 import { shortCount } from '@/lib/format-count';
+import { useEntrance } from '@/lib/use-entrance';
 
 import { Sparkline, sparkOf, TONE_CLASS, TRAFFIC_TONE, type TrafficTone } from './firewall-ui';
 
@@ -94,12 +95,14 @@ export function FirewallTiles(props: {
   const { t } = useTranslation();
   const { totals, series } = props.summary;
   const connections = totals.lan + totals.letIn + totals.stopped + totals.out;
+  // The numbers count up from zero as the page arrives (board FW-Motion).
+  const progress = useEntrance();
   const change =
     totals.previousConnections > 0
       ? Math.round(((connections - totals.previousConnections) / totals.previousConnections) * 100)
       : null;
   const bytes = formatBytes(totals.bytesIn).split(' ');
-  const total = splitCount(connections);
+  const total = splitCount(Math.round(connections * progress));
 
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-3.5">
@@ -149,7 +152,7 @@ export function FirewallTiles(props: {
         label={t('firewall.tiles.letIn', 'Let in from the internet')}
         icon="shield-check"
         tone="in"
-        value={totals.letIn.toLocaleString()}
+        value={Math.round(totals.letIn * progress).toLocaleString()}
         values={sparkOf(series.map((bar) => bar.letIn))}
         sub={
           totals.letIn === 0
@@ -168,7 +171,7 @@ export function FirewallTiles(props: {
         label={t('firewall.tiles.stopped', 'Stopped')}
         icon="shield-x"
         tone="stop"
-        value={totals.stopped.toLocaleString()}
+        value={Math.round(totals.stopped * progress).toLocaleString()}
         values={sparkOf(series.map((bar) => bar.stopped))}
         sub={
           totals.stopped === 0

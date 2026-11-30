@@ -1,7 +1,8 @@
 /**
  * Settings › Network › Firewall: who can reach Nebula from the internet, and who can't (HANDOFF_FIREWALL.md §10.4,
  * board FWS-Settings): the firewall's state and its switch, the country rule, the rules, the automatic blocks, the
- * trusted sessions, the location data, and how long things are kept. Proxies and tunnels come with F7.
+ * trusted sessions, the proxies and tunnels in front of the server, the location data, and how long things
+ * are kept.
  */
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -11,6 +12,7 @@ import { AppIcon, Button } from '@nebulahome/ui';
 import {
   FirewallAuto,
   FirewallInternet,
+  FirewallProxies,
   FirewallStatusCard,
   FirewallTrustedSessions,
 } from './firewall-controls';
@@ -47,6 +49,7 @@ export function FirewallSettings() {
       <FirewallRules />
       <FirewallAuto />
       <FirewallTrustedSessions />
+      <FirewallProxies />
       <FirewallLocationData />
 
       <SettingsSection label={t('settings.firewall.history', 'History')}>

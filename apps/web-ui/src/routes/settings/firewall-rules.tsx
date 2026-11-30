@@ -65,7 +65,7 @@ export function useFirewallRules() {
  * @param props.rule - The rule.
  * @returns The icon.
  */
-function RuleMark(props: { readonly rule: FirewallRule }) {
+export function RuleMark(props: { readonly rule: FirewallRule }) {
   const { rule } = props;
   const now = useNow(60_000);
   const tone =

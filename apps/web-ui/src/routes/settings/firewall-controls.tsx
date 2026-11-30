@@ -9,11 +9,13 @@ import { useTranslation } from 'react-i18next';
 
 import {
   COUNTRY_CODES,
+  FORWARDED_HEADERS,
   type FirewallInternetPolicy,
   type FirewallOverview,
   type FirewallTrusted,
   type JsonValue,
   type SettingsResponse,
+  type TrustedProxy,
 } from '@nebulahome/contracts';
 import {
   AppIcon,
@@ -36,6 +38,7 @@ import {
   fetchFirewallSettings,
   fetchFirewallStatus,
   fetchFirewallTrusted,
+  fetchProxySuggestion,
   setFirewallTrusted,
   switchFirewall,
   updateFirewallSettings,
@@ -312,6 +315,12 @@ export function FirewallInternet() {
   const { values, save } = useFirewallSettingValues();
   const [isPicking, setPicking] = useState(false);
   const [isAskingNobody, setAskingNobody] = useState(false);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const status = useQuery<FirewallOverview>({
+    queryKey: FIREWALL_QUERY_KEYS.status,
+    queryFn: signalled(fetchFirewallStatus),
+  });
+  const callerCountry = status.data?.callerCountry ?? null;
   if (values === null) return null;
 
   const policy = (values.get('firewall.internet') ?? 'everyone') as FirewallInternetPolicy;
@@ -348,7 +357,10 @@ export function FirewallInternet() {
                 })}
                 className="inline-flex size-5 items-center justify-center rounded-full text-foreground-subtle hover:text-foreground"
                 onClick={() => {
-                  void save({ 'firewall.countries': countries.filter((each) => each !== code) });
+                  // Removing the country this page is connected from closes it: asked first.
+                  if (code === callerCountry) setRemoving(code);
+                  else
+                    void save({ 'firewall.countries': countries.filter((each) => each !== code) });
                 }}
               >
                 <AppIcon id="x" className="size-3" />
@@ -432,6 +444,50 @@ export function FirewallInternet() {
           }}
         />
       ) : null}
+
+      {removing === null ? null : (
+        <Modal
+          isOpen
+          onClose={() => {
+            setRemoving(null);
+          }}
+          layout="card"
+          title={t('settings.firewall.removeOwnTitle', 'Remove {{country}}?', {
+            country: regionName(removing),
+          })}
+          footer={
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  void save({
+                    'firewall.countries': countries.filter((each) => each !== removing),
+                  }).then(() => {
+                    setRemoving(null);
+                  });
+                }}
+              >
+                {t('settings.firewall.removeOwnAnyway', 'Remove it anyway')}
+              </Button>
+              <Button
+                onClick={() => {
+                  setRemoving(null);
+                }}
+              >
+                {t('settings.firewall.removeOwnKeep', 'Keep it')}
+              </Button>
+            </>
+          }
+        >
+          <Note tone="warning">
+            {t(
+              'settings.firewall.removeOwnWarning',
+              'This page is connected from {{country}}. Without it, this page and every other one from there stop working, unless the session is trusted.',
+              { country: regionName(removing) },
+            )}
+          </Note>
+        </Modal>
+      )}
 
       {isAskingNobody ? (
         <Modal
@@ -784,6 +840,230 @@ export function FirewallTrustedSessions() {
           'Only a session that is already signed in can be trusted: a new sign-in from a country you don’t allow is still refused. A block you add by hand stops a trusted session too.',
         )}
       </SettingsNote>
+    </SettingsSection>
+  );
+}
+
+/** Where a proxy writes the real address, as the choice shows it. */
+const HEADER_LABELS = {
+  'x-forwarded-for': 'X-Forwarded-For',
+  forwarded: 'Forwarded',
+  'cf-connecting-ip': 'CF-Connecting-IP',
+} as const;
+
+/**
+ * The proxies and tunnels in front of the server (HANDOFF_FIREWALL.md §6.7, boards FWS-Settings and FWS-Proxy).
+ *
+ * @returns The section.
+ */
+export function FirewallProxies() {
+  const { t } = useTranslation();
+  const can = useSession((state) => state.can);
+  const canWrite = can('firewall:write');
+  const { values, save } = useFirewallSettingValues();
+  const [draft, setDraft] = useState<TrustedProxy | null>(null);
+  const suggestion = useQuery({
+    queryKey: FIREWALL_QUERY_KEYS.proxySuggestion,
+    queryFn: signalled(fetchProxySuggestion),
+    refetchInterval: 60_000,
+  });
+  if (values === null) return null;
+  const proxies = (values.get('firewall.proxies') ?? []) as readonly TrustedProxy[];
+  const hint = suggestion.data ?? null;
+
+  /**
+   * Opens the dialog, empty or with the suggestion.
+   *
+   * @param address - The address to start from.
+   */
+  const add = (address = ''): void => {
+    setDraft({ address, header: hint?.header ?? 'x-forwarded-for', name: '' });
+  };
+
+  /**
+   * Saves the list.
+   *
+   * @param next - The proxies.
+   * @returns Whether it was saved.
+   */
+  const write = async (next: readonly TrustedProxy[]): Promise<boolean> =>
+    save({ 'firewall.proxies': next.map((each) => ({ ...each })) });
+
+  return (
+    <SettingsSection label={t('settings.firewall.proxies', 'Behind a proxy or tunnel')}>
+      {proxies.map((proxy) => (
+        <SettingsRow
+          key={proxy.address}
+          leading={
+            <RowIcon>
+              <AppIcon id="arrow-right-left" className="size-4.5" />
+            </RowIcon>
+          }
+          title={
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-mono">{proxy.address}</span>
+              {proxy.name === '' ? null : (
+                <span className="text-ui-sm text-foreground-muted">{proxy.name}</span>
+              )}
+            </span>
+          }
+          note={t(
+            'settings.firewall.proxyNote',
+            'Passes on who is really connecting, in {{header}}',
+            {
+              header: HEADER_LABELS[proxy.header],
+            },
+          )}
+          control={
+            canWrite ? (
+              <Button
+                variant="ghost"
+                size="compact"
+                onClick={() => {
+                  void write(proxies.filter((each) => each.address !== proxy.address));
+                }}
+              >
+                {t('settings.firewall.proxyRemove', 'Remove')}
+              </Button>
+            ) : undefined
+          }
+        />
+      ))}
+      {hint === null || !canWrite ? null : (
+        <SettingsRow
+          leading={
+            <RowIcon>
+              <AppIcon id="lightbulb" className="size-4.5" />
+            </RowIcon>
+          }
+          title={t('settings.firewall.proxyLooksLike', '{{address}} looks like one', {
+            address: hint.address,
+          })}
+          note={t(
+            'settings.firewall.proxySuggestion',
+            '{{share}}% of its calls pass on who is really connecting. Until it is added, everyone behind it looks like it.',
+            { share: Math.round(hint.share * 100) },
+          )}
+          control={
+            <Button
+              variant="ghost"
+              size="compact"
+              onClick={() => {
+                add(hint.address);
+              }}
+            >
+              {t('settings.firewall.proxyUse', 'Use it')}
+            </Button>
+          }
+        />
+      )}
+      {canWrite ? (
+        <SettingsRow
+          title={
+            <button
+              type="button"
+              className="inline-flex items-center gap-2 text-ui text-foreground-muted hover:text-foreground"
+              onClick={() => {
+                add();
+              }}
+            >
+              <AppIcon id="plus" className="size-4" />
+              {t('settings.firewall.proxyAdd', 'Add a proxy or tunnel')}
+            </button>
+          }
+        />
+      ) : null}
+      {proxies.length === 0 && !canWrite ? (
+        <SettingsRow title={t('settings.firewall.noProxies', 'No proxy or tunnel')} />
+      ) : null}
+
+      {draft === null ? null : (
+        <Modal
+          isOpen
+          onClose={() => {
+            setDraft(null);
+          }}
+          layout="card"
+          size="large"
+          title={t('settings.firewall.proxyTitle', 'Add a proxy or tunnel')}
+          description={t(
+            'settings.firewall.proxyDescription',
+            'A machine connections pass through on their way here',
+          )}
+          footer={
+            <>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setDraft(null);
+                }}
+              >
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button
+                disabled={draft.address.trim() === ''}
+                onClick={() => {
+                  const next = { ...draft, address: draft.address.trim(), name: draft.name.trim() };
+                  void write([
+                    ...proxies.filter((each) => each.address !== next.address),
+                    next,
+                  ]).then((isSaved) => {
+                    if (isSaved) setDraft(null);
+                  });
+                }}
+              >
+                {t('settings.firewall.proxyAddButton', 'Add')}
+              </Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-5">
+            <TextField
+              label={t('settings.firewall.proxyAddress', 'Its address')}
+              placeholder="192.168.1.5"
+              value={draft.address}
+              maxLength={64}
+              className="font-mono"
+              hint={t(
+                'settings.firewall.proxyAddressHint',
+                'A range works too, for example 172.18.0.0/16 for containers.',
+              )}
+              onChange={(event) => {
+                setDraft({ ...draft, address: event.target.value });
+              }}
+            />
+            <div className="flex flex-col gap-2">
+              <span className="text-ui-sm text-foreground-muted">
+                {t('settings.firewall.proxyHeader', 'Where it writes the real address')}
+              </span>
+              <Segmented
+                label={t('settings.firewall.proxyHeader', 'Where it writes the real address')}
+                value={draft.header}
+                onChange={(header) => {
+                  setDraft({ ...draft, header });
+                }}
+                options={FORWARDED_HEADERS.map((value) => ({ value, label: HEADER_LABELS[value] }))}
+                className="self-start"
+              />
+              <span className="text-caption text-foreground-subtle">
+                {t(
+                  'settings.firewall.proxyHeaderHint',
+                  'Most proxies use X-Forwarded-For. Cloudflare Tunnel writes CF-Connecting-IP.',
+                )}
+              </span>
+            </div>
+            <TextField
+              label={t('settings.firewall.proxyName', 'Name · optional')}
+              placeholder={t('settings.firewall.proxyNamePlaceholder', 'nginx on the NAS')}
+              value={draft.name}
+              maxLength={80}
+              onChange={(event) => {
+                setDraft({ ...draft, name: event.target.value });
+              }}
+            />
+          </div>
+        </Modal>
+      )}
     </SettingsSection>
   );
 }

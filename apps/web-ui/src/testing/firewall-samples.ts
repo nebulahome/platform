@@ -40,6 +40,7 @@ export const SAMPLE_OVERVIEW: FirewallOverview = {
   internet: 'countries',
   countries: ['IT', 'CH'],
   geoip: 'ready',
+  callerCountry: 'IT',
   home: { latitude: 45.46, longitude: 9.19, label: 'Home · Milan' },
 };
 
@@ -493,6 +494,10 @@ export const SAMPLE_FIREWALL_SETTINGS: SettingsResponse = {
     ['firewall.auto.passwords', { enabled: true, threshold: 10 }],
     ['firewall.auto.requests', { enabled: true }],
     ['firewall.auto.mqtt', { enabled: true }],
+    [
+      'firewall.proxies',
+      [{ address: '192.168.1.6', header: 'forwarded', name: 'traefik on the server' }],
+    ],
   ].map(([key, value]) => ({
     key: key as string,
     value: value as SettingsResponse['items'][number]['value'],

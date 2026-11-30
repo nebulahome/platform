@@ -7584,7 +7584,28 @@
       "ruleTargetHint": "203.0.113.7, 203.0.113.0/24, AS9009 o un nome",
       "ruleKeep": "Com’è ora",
       "trustedSwitch": "Fidata",
-      "trustedSwitchLabel": "Fidata oltre la regola dei paesi del firewall"
+      "trustedSwitchLabel": "Fidata oltre la regola dei paesi del firewall",
+      "proxies": "Dietro un proxy o un tunnel",
+      "proxyNote": "Dice chi si collega davvero, in {{header}}",
+      "proxyRemove": "Togli",
+      "proxyLooksLike": "{{address}} sembra uno di questi",
+      "proxySuggestion": "Il {{share}}% delle sue chiamate dice chi si collega davvero. Finché non lo aggiungi, chiunque passi da lì sembra lui.",
+      "proxyUse": "Usalo",
+      "proxyAdd": "Aggiungi un proxy o un tunnel",
+      "noProxies": "Nessun proxy o tunnel",
+      "proxyTitle": "Aggiungi un proxy o un tunnel",
+      "proxyDescription": "Una macchina da cui passano le connessioni prima di arrivare qui",
+      "proxyAddButton": "Aggiungi",
+      "proxyAddress": "Il suo indirizzo",
+      "proxyAddressHint": "Va bene anche un intervallo, per esempio 172.18.0.0/16 per i container.",
+      "proxyHeader": "Dove scrive l’indirizzo vero",
+      "proxyHeaderHint": "Quasi tutti i proxy usano X-Forwarded-For. Cloudflare Tunnel scrive CF-Connecting-IP.",
+      "proxyName": "Nome · facoltativo",
+      "proxyNamePlaceholder": "nginx sul NAS",
+      "removeOwnTitle": "Togliere {{country}}?",
+      "removeOwnAnyway": "Toglilo comunque",
+      "removeOwnKeep": "Tienilo",
+      "removeOwnWarning": "Questa pagina è collegata da {{country}}. Senza, questa pagina e ogni altra da lì smettono di funzionare, a meno che la sessione sia fidata."
     }
   },
   "shell": {
@@ -8907,7 +8928,14 @@
       "untrusted": "{{name}} non è più fidato",
       "deleteFailed": "Non è stato possibile eliminare la regola",
       "deleted": "La regola per {{target}} è eliminata",
-      "extendFailed": "Non è stato possibile cambiare la regola"
+      "extendFailed": "Non è stato possibile cambiare la regola",
+      "geoipFailed": "I dati di posizione non si sono aggiornati",
+      "open": "Apri",
+      "autoBlocked": "{{target}} è stato bloccato in automatico",
+      "autoFor": "{{reason}} · per {{duration}}",
+      "causeRequests": "Ha continuato a mandare dopo essere stato rallentato",
+      "causeMqtt": "{{n}} accessi MQTT falliti",
+      "causePasswords": "{{n}} password sbagliate"
     },
     "address": {
       "copy": "Copia indirizzo",
@@ -9051,6 +9079,11 @@
       "stoppedCountry": "{{n}} chiamate da un paese che non consenti",
       "stoppedRule": "{{n}} chiamate da un indirizzo bloccato",
       "ruleChanged": "La sua regola è cambiata"
+    },
+    "blocked": {
+      "title": "Bloccati adesso",
+      "sub": "I blocchi che finiscono da soli, dal più vicino alla fine.",
+      "allRules": "Tutte le regole"
     }
   }
 }

@@ -5,7 +5,7 @@
  *
  * The countries come from the location data on the server: nothing is looked up outside.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
@@ -24,6 +24,8 @@ import {
 } from '@/firewall/world-map';
 import { shortCount } from '@/lib/format-count';
 import { regionName } from '@/lib/region-names';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { useLiveTopic } from '@/live/use-live-topic';
 
 import {
   CountryCode,
@@ -379,6 +381,7 @@ export function FirewallMap(props: {
                 }
               />
             ))}
+            {home === null ? null : <MapShots routes={visible} scale={scale} home={home} />}
             {summary.countries.map((each) => {
               const centre = centreOf(each.country);
               if (centre === null || (selected !== null && selected !== each.country)) return null;
@@ -425,6 +428,7 @@ export function FirewallMap(props: {
                   cy={home[1]}
                   r={34 * Math.max(scale, 0.35)}
                   fill="url(#fw-home-glow)"
+                  className="fw-glow"
                 />
                 <circle
                   cx={home[0]}
@@ -926,5 +930,111 @@ function CountryPanel(props: {
         </button>
       ) : null}
     </div>
+  );
+}
+
+/** The most shots in flight at once. */
+const MAX_SHOTS = 12;
+
+/** The least time between two shots, so a burst of traffic stays readable. */
+const SHOT_GAP_MS = 250;
+
+/** How long a shot takes to reach the house, or the halo. */
+const SHOT_MS = 1000;
+
+/** The arc a live row travels along, by its outcome. */
+const KIND_OF_OUTCOME: Readonly<Record<string, Route['kind']>> = {
+  let_in: 'in',
+  stopped: 'stop',
+  out: 'out',
+};
+
+/**
+ * The map's life (board FW-Motion): each address that comes, is stopped or is reached in the live list sends a
+ * shot along its country's arc; a stopped one bursts at the halo and the halo flashes. Nothing moves with reduced
+ * motion.
+ *
+ * @param props - The arcs drawn, the scale and the house.
+ * @param props.routes - The arcs drawn now.
+ * @param props.scale - The map's zoom, for the widths.
+ * @param props.home - Where the house is.
+ * @returns The shots.
+ */
+function MapShots(props: {
+  readonly routes: readonly Route[];
+  readonly scale: number;
+  readonly home: readonly [number, number];
+}) {
+  const isReduced = useReducedMotion();
+  const [shots, setShots] = useState<readonly { readonly id: number; readonly route: Route }[]>([]);
+  const [flash, setFlash] = useState(0);
+  const lastShot = useRef(0);
+  const nextId = useRef(0);
+  const byKey = useMemo(
+    () => new Map(props.routes.map((route) => [route.key, route])),
+    [props.routes],
+  );
+  const width = Math.max(props.scale, 0.45);
+
+  useLiveTopic('firewall', (message) => {
+    if (isReduced || message.type !== 'firewall_live' || message.live.isFull) return;
+    for (const row of message.live.rows) {
+      const now = Date.now();
+      if (now - lastShot.current < SHOT_GAP_MS) return;
+      const kind = KIND_OF_OUTCOME[row.outcome];
+      const route =
+        row.country === null || kind === undefined
+          ? undefined
+          : byKey.get(`${row.country}-${kind}`);
+      if (route === undefined) continue;
+      lastShot.current = now;
+      nextId.current += 1;
+      const id = nextId.current;
+      setShots((list) => [...list.slice(1 - MAX_SHOTS), { id, route }]);
+      window.setTimeout(() => {
+        setShots((list) => list.filter((shot) => shot.id !== id));
+        if (route.kind === 'stop') setFlash((count) => count + 1);
+      }, SHOT_MS);
+    }
+  });
+
+  return (
+    <g aria-hidden="true">
+      {shots.map((shot) => (
+        <path
+          key={shot.id}
+          d={shot.route.d}
+          pathLength={1}
+          className="fw-shot"
+          stroke={TRAFFIC_TONE[shot.route.kind]}
+          strokeWidth={2.4 * width}
+        />
+      ))}
+      {shots
+        .filter((shot) => shot.route.kind === 'stop')
+        .map((shot) => (
+          <circle
+            key={`burst-${String(shot.id)}`}
+            cx={shot.route.to[0]}
+            cy={shot.route.to[1]}
+            r={3 * width}
+            className="fw-burst"
+            stroke={TRAFFIC_TONE.stop}
+            strokeWidth={1.2 * width}
+          />
+        ))}
+      {flash === 0 ? null : (
+        <circle
+          key={`halo-${String(flash)}`}
+          cx={props.home[0]}
+          cy={props.home[1]}
+          r={HALO * Math.max(props.scale, 0.35)}
+          className="fw-halo-flash"
+          fill="none"
+          stroke={TRAFFIC_TONE.stop}
+          strokeWidth={1.6 * Math.max(props.scale, 0.35)}
+        />
+      )}
+    </g>
   );
 }

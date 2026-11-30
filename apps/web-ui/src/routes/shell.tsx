@@ -14,6 +14,7 @@ import { FloatingLayer } from '@/packages/floating/floating-layer';
 import { PackageBackgrounds } from '@/packages/package-backgrounds';
 import { CommandPalette } from '@/palette/command-palette';
 import { usePaletteShortcut } from '@/palette/use-palette-shortcut';
+import { FirewallToasts } from '@/routes/firewall/firewall-toasts';
 import { EntityDialogHost } from '@/routes/library/entity/entity-dialog-host';
 
 /**
@@ -93,6 +94,7 @@ export function Shell() {
       </div>
       <EntityDialogHost />
       <CommandPalette />
+      <FirewallToasts />
     </div>
   );
 }

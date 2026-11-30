@@ -20,6 +20,7 @@ import { signalled } from '@/lib/signalled';
 
 import { ActivityCard } from './activity-card';
 import { AddressDialogHost } from './address-dialog';
+import { BlockedNow } from './blocked-now';
 import { ByService } from './by-service';
 import { CountriesDialog } from './countries-dialog';
 import { FirewallMap } from './firewall-map';
@@ -120,6 +121,8 @@ export function FirewallView(props: {
       )}
 
       <ActivityCard initial={props.activity} now={props.now} />
+
+      <BlockedNow />
 
       {summary === undefined ? null : <ByService summary={summary} />}
 
