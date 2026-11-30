@@ -25,6 +25,11 @@ describe('normalizeIp', () => {
       expect(normalizeIp(input)).toBeNull();
     },
   );
+
+  it('answers null for a socket with no address', () => {
+    expect(normalizeIp(undefined)).toBeNull();
+    expect(normalizeIp(null)).toBeNull();
+  });
 });
 
 describe('parseCidr', () => {

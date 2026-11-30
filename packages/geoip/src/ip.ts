@@ -122,7 +122,9 @@ export function formatIp(ip: ParsedIp): string {
  * @param text - An address as a socket or a header gave it.
  * @returns The canonical text, or null when it isn't an address.
  */
-export function normalizeIp(text: string): string | null {
+export function normalizeIp(text: string | null | undefined): string | null {
+  // A socket that never had a peer (a test's, or one already closed) has no address at all.
+  if (typeof text !== 'string') return null;
   const ip = parseIp(text.trim());
   if (!ip) return null;
   if (ip.family === 6 && V4_MAPPED.every((b, i) => ip.bytes[i] === b)) {
