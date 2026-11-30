@@ -28,10 +28,11 @@ import { regionName } from '@/lib/region-names';
 import { useDebounced } from '@/lib/use-debounced';
 import { useLiveTopic } from '@/live/use-live-topic';
 
+import { useAddressParam } from './address-dialog';
 import { CountryCode, FirewallCard, TONE_CLASS, type TrafficTone } from './firewall-ui';
 
 /** The columns of a row. */
-const COLUMNS = 'grid-cols-[40px_minmax(200px,2.2fr)_minmax(140px,1.1fr)_64px_64px_76px_76px]';
+const COLUMNS = 'grid-cols-[40px_minmax(200px,2.2fr)_minmax(140px,1.1fr)_64px_64px_76px_76px_32px]';
 
 /**
  * Which way a row points, and in which colour.
@@ -235,6 +236,7 @@ export function ActivityCard(props: {
             <Caps>{t('firewall.activity.fiveMinutes', '5 min')}</Caps>
             <Caps isRight>{t('firewall.activity.data', 'Data')}</Caps>
             <Caps isRight>{t('firewall.activity.last', 'Last')}</Caps>
+            <span />
           </div>
           <div className="border-t border-border">
             {shown.length === 0 ? (
@@ -299,6 +301,7 @@ function ActivityRow(props: {
   const age = now - row.lastAt.getTime();
   const short = shortAddress(row.remote);
   const isLan = row.outcome === 'lan';
+  const { open } = useAddressParam();
 
   return (
     <div
@@ -415,6 +418,16 @@ function ActivityRow(props: {
       >
         {age < 30_000 ? t('firewall.activity.now', 'now') : relativeTime(row.lastAt, new Date(now))}
       </span>
+      <button
+        type="button"
+        aria-label={t('firewall.activity.open', 'Open {{address}}', { address: row.remote })}
+        onClick={() => {
+          open(row.remote);
+        }}
+        className="inline-flex size-7 items-center justify-center rounded-full text-foreground-subtle hover:bg-surface-raised hover:text-foreground"
+      >
+        <AppIcon id="chevron-right" className="size-4" />
+      </button>
     </div>
   );
 }

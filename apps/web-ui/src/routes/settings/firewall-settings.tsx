@@ -1,14 +1,21 @@
 /**
  * Settings › Network › Firewall: who can reach Nebula from the internet, and who can't (HANDOFF_FIREWALL.md §10.4,
- * board FWS-Settings). The location data and how long things are kept for now; the rules and the country choice
- * come with the rules (PLAN_FIREWALL.md F5).
+ * board FWS-Settings): the firewall's state and its switch, the country rule, the rules, the automatic blocks, the
+ * trusted sessions, the location data, and how long things are kept. Proxies and tunnels come with F7.
  */
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { AppIcon, Button } from '@nebulahome/ui';
 
+import {
+  FirewallAuto,
+  FirewallInternet,
+  FirewallStatusCard,
+  FirewallTrustedSessions,
+} from './firewall-controls';
 import { FirewallLocationData } from './firewall-location-data';
+import { FirewallRules, useFirewallRules } from './firewall-rules';
 import { RowIcon, SettingsPage, SettingsRow, SettingsSection } from './settings-ui';
 
 /**
@@ -19,6 +26,7 @@ import { RowIcon, SettingsPage, SettingsRow, SettingsSection } from './settings-
 export function FirewallSettings() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const rules = useFirewallRules();
 
   return (
     <SettingsPage
@@ -34,6 +42,11 @@ export function FirewallSettings() {
         </Button>
       </div>
 
+      <FirewallStatusCard rules={rules.data?.length ?? 0} />
+      <FirewallInternet />
+      <FirewallRules />
+      <FirewallAuto />
+      <FirewallTrustedSessions />
       <FirewallLocationData />
 
       <SettingsSection label={t('settings.firewall.history', 'History')}>

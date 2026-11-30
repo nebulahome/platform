@@ -161,3 +161,103 @@ export function firewallStanding(overview: FirewallOverview): FirewallStanding {
     tone: 'success',
   };
 }
+
+/**
+ * What the server answered a request, in words.
+ *
+ * @param status - The HTTP status.
+ * @param path - The path, for a refused sign-in.
+ * @returns "Too many requests", "Wrong username or password"…
+ */
+export function requestResultText(status: number, path: string): string {
+  if (status === 0)
+    return translate('firewall.result.more', 'More calls than the record keeps one by one');
+  if (status === 401) {
+    return path.endsWith('/auth/login') || path.endsWith('/auth/two-factor')
+      ? translate('firewall.result.wrongPassword', 'Wrong username or password')
+      : translate('firewall.result.signInNeeded', 'Sign-in needed');
+  }
+  if (status === 403) return translate('firewall.result.forbidden', 'Not allowed');
+  if (status === 404) return translate('firewall.result.notFound', 'Nothing there');
+  if (status === 429) return translate('firewall.result.tooMany', 'Too many requests');
+  if (status >= 500) return translate('firewall.result.serverError', 'The server failed');
+  if (status >= 400) return translate('firewall.result.refused', 'Refused');
+  return translate('firewall.result.answered', 'Answered');
+}
+
+/**
+ * What the firewall did or noticed, in words.
+ *
+ * @param event - Its kind.
+ * @param details - What was kept with it.
+ * @returns A title and a line.
+ */
+export function eventText(
+  event: string,
+  details: Record<string, unknown>,
+): { title: string; text: string } {
+  const times = typeof details['count'] === 'number' ? details['count'] : 1;
+  const username = typeof details['username'] === 'string' ? details['username'] : null;
+  switch (event) {
+    case 'sign_in_failed':
+      return {
+        title: translate('firewall.event.signInFailed', 'Sign-in refused'),
+        text:
+          username === null
+            ? translate('firewall.event.signInFailedTimes', '{{n}} times', { n: times })
+            : translate('firewall.event.signInFailedAs', '{{n}} times, as {{username}}', {
+                n: times,
+                username,
+              }),
+      };
+    case 'mqtt_sign_in_failed':
+      return {
+        title: translate('firewall.event.mqttFailed', 'MQTT sign-in refused'),
+        text: translate('firewall.event.mqttFailedAs', '{{n}} times, as {{username}}', {
+          n: times,
+          username: username ?? '—',
+        }),
+      };
+    case 'slowed_down':
+      return {
+        title: translate('firewall.event.slowedDown', 'Slowed down'),
+        text: translate(
+          'firewall.event.slowedDownText',
+          'More requests than the server takes. Each answer waits, and says to come back later.',
+        ),
+      };
+    case 'blocked':
+    case 'blocked_auto':
+      return {
+        title:
+          event === 'blocked'
+            ? translate('firewall.event.blocked', 'Blocked')
+            : translate('firewall.event.blockedAuto', 'Blocked automatically'),
+        text: typeof details['note'] === 'string' ? details['note'] : '',
+      };
+    case 'unblocked':
+      return { title: translate('firewall.event.unblocked', 'Unblocked'), text: '' };
+    case 'allowed':
+      return { title: translate('firewall.event.allowed', 'Always allowed'), text: '' };
+    case 'stopped':
+      return {
+        title: translate('firewall.event.stopped', 'Refused at the door'),
+        text:
+          details['reason'] === 'country'
+            ? translate(
+                'firewall.event.stoppedCountry',
+                '{{n}} calls from a country you don’t allow',
+                {
+                  n: times,
+                },
+              )
+            : translate('firewall.event.stoppedRule', '{{n}} calls from a blocked address', {
+                n: times,
+              }),
+      };
+    case 'rule_changed':
+      return { title: translate('firewall.event.ruleChanged', 'Its rule changed'), text: '' };
+    default:
+      return { title: event, text: '' };
+  }
+}

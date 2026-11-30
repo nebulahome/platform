@@ -7,6 +7,7 @@
  */
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router';
 
 import type { FirewallOverview, FirewallSummary } from '@nebulahome/contracts';
 import { AppIcon, cn } from '@nebulahome/ui';
@@ -843,6 +844,7 @@ function CountryPanel(props: {
   readonly onBack: () => void;
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const { country } = props;
   const stats: [string, number, TrafficTone | null][] = [
     ...(country.letIn > 0
@@ -911,6 +913,18 @@ function CountryPanel(props: {
           </span>
         ))}
       </div>
+      {country.addresses > 0 ? (
+        <button
+          type="button"
+          onClick={() => {
+            void navigate(`/firewall/addresses?country=${country.country}`);
+          }}
+          className="mx-3 mt-2.5 flex items-center justify-between rounded-tile px-2 py-1.5 text-ui-sm text-primary hover:bg-foreground/4"
+        >
+          {t('firewall.map.allAddresses', 'All {{n}} addresses', { n: country.addresses })}
+          <AppIcon id="chevron-right" className="size-4" />
+        </button>
+      ) : null}
     </div>
   );
 }

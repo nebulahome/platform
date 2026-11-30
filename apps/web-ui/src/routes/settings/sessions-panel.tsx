@@ -22,6 +22,8 @@ import { RowIcon, SettingsRow, SettingsSection } from '@/routes/settings/setting
 import { SETTINGS_QUERY_KEYS, fetchSessions, revokeSession } from '@/settings/api';
 import { describeUserAgent } from '@/settings/user-agent';
 
+import { TrustedSwitch } from './trusted-switch';
+
 /**
  * Renders the sessions panel.
  *
@@ -97,19 +99,27 @@ export function SessionsPanel() {
             </span>
           }
           control={
-            entry.isCurrent ? (
-              <Pill tone="success">{t('settings.sessions.thisDevice', 'This device')}</Pill>
-            ) : (
-              <Button
-                variant="danger"
-                size="compact"
-                onClick={() => {
-                  revoke(entry.id);
-                }}
-              >
-                {t('settings.sessions.signOut', 'Sign out')}
-              </Button>
-            )
+            <span className="flex items-center gap-3">
+              <TrustedSwitch
+                kind="session"
+                id={entry.id}
+                isTrusted={entry.trusted}
+                listKey={SETTINGS_QUERY_KEYS.sessions}
+              />
+              {entry.isCurrent ? (
+                <Pill tone="success">{t('settings.sessions.thisDevice', 'This device')}</Pill>
+              ) : (
+                <Button
+                  variant="danger"
+                  size="compact"
+                  onClick={() => {
+                    revoke(entry.id);
+                  }}
+                >
+                  {t('settings.sessions.signOut', 'Sign out')}
+                </Button>
+              )}
+            </span>
           }
         />
       ))}

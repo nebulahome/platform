@@ -236,6 +236,12 @@ const WebhookCalls = lazy(async () =>
 const FirewallPage = lazy(async () =>
   import('@/routes/firewall/firewall-page').then((module) => ({ default: module.FirewallPage })),
 );
+const AddressesPage = lazy(async () =>
+  import('@/routes/firewall/addresses-page').then((module) => ({ default: module.AddressesPage })),
+);
+const RequestsPage = lazy(async () =>
+  import('@/routes/firewall/requests-page').then((module) => ({ default: module.RequestsPage })),
+);
 const FirewallSettings = lazy(async () =>
   import('@/routes/settings/firewall-settings').then((module) => ({
     default: module.FirewallSettings,
@@ -666,6 +672,22 @@ export function SessionRoutes() {
           element={
             <RequiresPermission permission="firewall:read" section={t('nav.firewall', 'Firewall')}>
               <FirewallPage />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="/firewall/addresses"
+          element={
+            <RequiresPermission permission="firewall:read" section={t('nav.firewall', 'Firewall')}>
+              <AddressesPage />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="/firewall/addresses/:ip"
+          element={
+            <RequiresPermission permission="firewall:read" section={t('nav.firewall', 'Firewall')}>
+              <RequestsPage />
             </RequiresPermission>
           }
         />

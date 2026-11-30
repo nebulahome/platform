@@ -41,6 +41,7 @@ import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
 import { NoMatches } from '@/routes/library/no-matches';
 import { SearchField } from '@/routes/library/search-field';
 import { SettingsRow, SettingsSection } from '@/routes/settings/settings-ui';
+import { TrustedSwitch } from '@/routes/settings/trusted-switch';
 import {
   SETTINGS_QUERY_KEYS,
   createAccessToken,
@@ -297,15 +298,23 @@ export function TokensPanel() {
               </>
             }
             control={
-              <Button
-                variant="danger"
-                size="compact"
-                onClick={() => {
-                  revoke(token.id);
-                }}
-              >
-                {t('settings.sessions.revoke', 'Revoke')}
-              </Button>
+              <span className="flex items-center gap-3">
+                <TrustedSwitch
+                  kind="token"
+                  id={token.id}
+                  isTrusted={token.trusted}
+                  listKey={SETTINGS_QUERY_KEYS.accessTokens}
+                />
+                <Button
+                  variant="danger"
+                  size="compact"
+                  onClick={() => {
+                    revoke(token.id);
+                  }}
+                >
+                  {t('settings.sessions.revoke', 'Revoke')}
+                </Button>
+              </span>
             }
           />
         ))}
