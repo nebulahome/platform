@@ -159,6 +159,36 @@ export const busSubjects = {
   libraryEvent: (): string => `${BUS_SUBJECT_PREFIX}.event.library.changed`,
 
   /**
+   * Telling `netwatch` the firewall's rules, settings or location data changed: it reads them again from the
+   * database and the files. The message carries no data, so a forged one can only cause a re-read.
+   *
+   * @returns The subject `api` publishes on, `netwatch` follows.
+   */
+  firewallChanged: (): string => `${BUS_SUBJECT_PREFIX}.event.firewall.changed`,
+
+  /**
+   * What `netwatch` counted in the last few seconds: Nebula's connections, per address, and a count of the
+   * rest.
+   *
+   * @returns The subject `netwatch` publishes on, `core` follows.
+   */
+  firewallTraffic: (): string => `${BUS_SUBJECT_PREFIX}.event.firewall.traffic`,
+
+  /**
+   * What `netwatch` can do here and whether it is running, every 30 seconds.
+   *
+   * @returns The subject `netwatch` publishes on, `core` and `api` follow.
+   */
+  firewallStatus: (): string => `${BUS_SUBJECT_PREFIX}.event.firewall.status`,
+
+  /**
+   * The last five minutes of connections, one row per address, as they change.
+   *
+   * @returns The subject `core` publishes on, `api` forwards to the firewall page.
+   */
+  firewallLive: (): string => `${BUS_SUBJECT_PREFIX}.event.firewall.live`,
+
+  /**
    * Commanding an entity.
    *
    * @param entityId - The entity to command.
