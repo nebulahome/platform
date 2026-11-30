@@ -63,7 +63,7 @@ export function FirewallView(props: {
   });
 
   return (
-    <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-5 pt-6 pb-10">
+    <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-5 pt-6 pb-10 *:shrink-0">
       <PageHeader
         title={t('firewall.page.title', 'Firewall')}
         meta={
@@ -173,7 +173,9 @@ export function FirewallPage() {
   });
 
   if (status.data === undefined) {
-    return <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-5 pt-6 pb-10" />;
+    return (
+      <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-5 pt-6 pb-10 *:shrink-0" />
+    );
   }
 
   return (

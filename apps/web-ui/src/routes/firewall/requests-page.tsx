@@ -206,7 +206,7 @@ export function RequestsPage() {
   ];
 
   return (
-    <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-4 pt-6 pb-10">
+    <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-4 pt-6 pb-10 *:shrink-0">
       <PageHeader
         crumb={
           <button
