@@ -291,3 +291,14 @@ export const firewallOverviewSchema = z.object({
 
 /** The line under the page's title, and its notices. */
 export type FirewallOverview = z.output<typeof firewallOverviewSchema>;
+
+/** A sign-in to the MQTT broker refused (`event.firewall.auth_failed`). */
+export const firewallAuthFailedSchema = z.object({
+  /** The address as the socket said it: `api` writes it canonically. */
+  remote: z.string().min(2).max(64),
+  clientId: z.string().max(256),
+  username: z.string().max(120).nullable(),
+});
+
+/** A sign-in to the MQTT broker refused. */
+export type FirewallAuthFailed = z.output<typeof firewallAuthFailedSchema>;

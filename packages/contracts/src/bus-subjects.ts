@@ -189,6 +189,13 @@ export const busSubjects = {
   firewallLive: (): string => `${BUS_SUBJECT_PREFIX}.event.firewall.live`,
 
   /**
+   * A sign-in to the MQTT broker refused: who, from where.
+   *
+   * @returns The subject `hub` publishes on, `api` counts.
+   */
+  firewallAuthFailed: (): string => `${BUS_SUBJECT_PREFIX}.event.firewall.auth_failed`,
+
+  /**
    * Commanding an entity.
    *
    * @param entityId - The entity to command.

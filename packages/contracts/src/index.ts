@@ -57,6 +57,7 @@ export * from './history-reads.js';
 export * from './house-read.js';
 export * from './errors.js';
 export * from './firewall.js';
+export * from './firewall-addresses.js';
 export * from './firewall-traffic.js';
 export * from './exit-codes.js';
 export * from './icons.js';
