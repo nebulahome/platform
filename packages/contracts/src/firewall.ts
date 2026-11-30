@@ -98,6 +98,21 @@ export const trustedProxySchema = z.strictObject({
   name: z.string().max(80),
 });
 
+/** A machine connections pass through, trusted to say who is really connecting. */
+export type TrustedProxy = z.output<typeof trustedProxySchema>;
+
+/** What `GET /api/v1/firewall/proxies/suggestion` answers: a machine of your network that looks like a tunnel. */
+export const proxySuggestionSchema = z.object({
+  suggestion: z
+    .object({
+      address: z.string().max(49),
+      header: z.enum(FORWARDED_HEADERS),
+      requests: z.int().min(0),
+      share: z.number().min(0).max(1),
+    })
+    .nullable(),
+});
+
 /** One of the automatic blocks that has only an on/off switch. */
 export const firewallAutoSwitchSchema = z.strictObject({ enabled: z.boolean() });
 

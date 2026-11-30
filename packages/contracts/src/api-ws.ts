@@ -16,6 +16,7 @@ import { brokerEventSchemaOf } from './brokers.js';
 import { DISCOVERY_EVENTS } from './discovery.js';
 import { entityIdSchema } from './entity-id.js';
 import { changeContextSchema } from './entity-state.js';
+import { firewallToastSchema } from './firewall-addresses.js';
 import { firewallLiveSchema } from './firewall-traffic.js';
 import { jsonObjectSchema, jsonValueSchema } from './json.js';
 import { LIBRARY_KINDS } from './library-events.js';
@@ -67,6 +68,8 @@ export const WS_TOPICS = [
   'library',
   // The firewall's live traffic: followed only while its page is open (HANDOFF_FIREWALL.md §9.4).
   'firewall',
+  // What the firewall did that every page says in a toast: an address blocked on its own, the location data failing.
+  'firewall-events',
 ] as const;
 
 /** What a client may subscribe to. */
@@ -250,6 +253,11 @@ export const wsServerMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('firewall_live'),
     live: firewallLiveSchema,
+  }),
+  /** What the firewall did that every page says in a toast. */
+  z.object({
+    type: z.literal('firewall_event'),
+    event: firewallToastSchema,
   }),
   z.object({
     type: z.literal('package_event'),

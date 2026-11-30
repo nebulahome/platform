@@ -295,6 +295,9 @@ export const firewallOverviewSchema = z.object({
   countries: z.array(countryCodeSchema),
   geoip: z.enum(GEOIP_STATES),
 
+  /** The country the asking page is connected from; null on your network or without location data. */
+  callerCountry: countryCodeSchema.nullable().default(null),
+
   /** Where the house is, for the map's pin; null when it was never placed. */
   home: z
     .object({ latitude: z.number(), longitude: z.number(), label: z.string().max(120) })

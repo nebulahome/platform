@@ -325,3 +325,24 @@ export const firewallTrustedListSchema = z.object({ items: z.array(firewallTrust
 
 /** The body of `PUT /api/v1/firewall/trusted/:kind/:id`. */
 export const firewallTrustSchema = z.strictObject({ trusted: z.boolean() });
+
+/** What the firewall did that every page says in a toast (HANDOFF_FIREWALL.md §9.4, topic `firewall-events`). */
+export const firewallToastSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('blocked_auto'),
+    remote: firewallAddressSchema,
+    /** What the block names: the address, or its /64. */
+    target: z.string().max(60),
+    ruleId: z.uuid(),
+    until: timestampSchema,
+    reason: z.string().max(200),
+    /** What it did: wrong passwords, kept sending after being slowed down, failed MQTT sign-ins. */
+    cause: z.enum(['passwords', 'requests', 'mqtt']),
+    /** How many, for passwords and MQTT. */
+    count: z.int().min(0),
+  }),
+  z.object({ kind: z.literal('geoip_failed'), error: z.string().max(300) }),
+]);
+
+/** What the firewall did that every page says in a toast. */
+export type FirewallToast = z.output<typeof firewallToastSchema>;
