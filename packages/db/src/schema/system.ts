@@ -9,11 +9,13 @@ import {
   bigint,
   bigserial,
   boolean,
+  cidr,
   index,
   inet,
   integer,
   jsonb,
   pgSchema,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -229,3 +231,51 @@ export const backupRuns = systemSchema.table(
     index('backup_runs_requested_by_idx').on(table.requestedBy),
   ],
 );
+
+/**
+ * The firewall's rules: an address, a range or a network blocked or always let in, and the blocks made
+ * automatically. Written by `api` alone; `netwatch` reads them to apply in the kernel, `core` to name them.
+ */
+export const firewallRules = systemSchema.table(
+  'firewall_rules',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+
+    /** block, allow, or auto: a block made automatically. */
+    kind: text('kind').notNull(),
+
+    /** An address or a range; null when the rule names a network by its AS number. */
+    target: cidr('target'),
+    asn: integer('asn'),
+
+    /** nebula: every port of Nebula; web: the web interface only. */
+    scope: text('scope').notNull().default('nebula'),
+
+    /** When it ends by itself; null for always. */
+    until: timestamp('until', { withTimezone: true }),
+
+    note: text('note').notNull().default(''),
+
+    /** Who made it; null when it was made automatically. */
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+
+    /** For an automatic block, its step on the ladder: 0 is 15 minutes. */
+    autoLevel: smallint('auto_level'),
+
+    hits: bigint('hits', { mode: 'number' }).notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('firewall_rules_until_idx')
+      .on(table.until)
+      .where(sql`until IS NOT NULL`),
+  ],
+);
+
+/** Where an address stands on the ladder of automatic blocks; an IPv6 address is kept as its /64. */
+export const firewallAutoState = systemSchema.table('firewall_auto_state', {
+  address: inet('address').primaryKey(),
+  level: smallint('level').notNull(),
+  lastAt: timestamp('last_at', { withTimezone: true }).notNull(),
+});

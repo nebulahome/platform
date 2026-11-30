@@ -180,6 +180,13 @@ export const sessions = authSchema.table(
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     revokedReason: text('revoked_reason'),
+
+    /** The address the session was last seen from, and when; not only the one it signed in from. */
+    lastIp: inet('last_ip'),
+    lastIpAt: timestamp('last_ip_at', { withTimezone: true }),
+
+    /** Passes the firewall's country rule and is never blocked automatically. */
+    trusted: boolean('trusted').notNull().default(false),
   },
   (table) => [
     index('sessions_user_id_idx').on(table.userId),
@@ -246,6 +253,12 @@ export const accessTokens = authSchema.table(
     expiresAt: timestamp('expires_at', { withTimezone: true }),
     revokedAt: timestamp('revoked_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+
+    /** The address the token was last used from. */
+    lastIp: inet('last_ip'),
+
+    /** Passes the firewall's country rule and is never blocked automatically. */
+    trusted: boolean('trusted').notNull().default(false),
   },
   (table) => [index('access_tokens_user_id_idx').on(table.userId)],
 );

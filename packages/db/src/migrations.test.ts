@@ -66,6 +66,7 @@ describe('the migration set', () => {
       '0016_drop_package_routes.sql',
       '0017_calendar.sql',
       '0018_entity_event_capability.sql',
+      '0019_firewall.sql',
     ]);
   });
 
@@ -92,6 +93,8 @@ describe('the brokers migrations', () => {
     '0011_alias_action_runs.sql',
     '0012_telemetry_import.sql',
     '0017_calendar.sql',
+    // The firewall's: written by api and core, never by hub, which runs the integrations.
+    '0019_firewall.sql',
   ];
   const later = files.slice(1).filter(({ name }) => !CORE_MIGRATIONS.includes(name));
 
@@ -167,6 +170,58 @@ describe('the brokers migrations', () => {
       }
     },
   );
+});
+
+describe('the firewall migration', () => {
+  const firewall = files.find(({ name }) => name === '0019_firewall.sql')?.sql ?? '';
+
+  it('lets only api write the rules, and netwatch only read them through its own role', () => {
+    expect(firewall).toContain(
+      'GRANT SELECT, INSERT, UPDATE, DELETE ON system.firewall_rules, system.firewall_auto_state TO nebula_api;',
+    );
+    expect(firewall).toContain(
+      'GRANT SELECT ON system.firewall_rules, system.firewall_settings TO nebula_netwatch;',
+    );
+    expect(firewall).not.toMatch(/GRANT (INSERT|UPDATE|DELETE)[^;]*TO nebula_netwatch/);
+    expect(firewall).not.toMatch(
+      /GRANT (?!SELECT ON)[^;]*system.firewall_rules[^;]*TO nebula_core/,
+    );
+    expect(firewall).not.toMatch(/nebula_hub/);
+    expect(firewall).toContain('CREATE ROLE nebula_netwatch LOGIN;');
+  });
+
+  it('shows netwatch the firewall settings alone', () => {
+    expect(firewall).toContain(
+      "SELECT key, value FROM system.settings WHERE key LIKE 'firewall.%';",
+    );
+  });
+
+  it('grants every table it creates', () => {
+    const created = [...firewall.matchAll(/CREATE (?:TABLE|VIEW|MATERIALIZED VIEW) (\w+\.\w+)/g)];
+    const granted = new Set(
+      [...firewall.matchAll(/^GRANT [^;]* ON ([^;]*?) TO /gm)].flatMap(([, list]) =>
+        (list ?? '').split(/,\s*/),
+      ),
+    );
+
+    expect(created).toHaveLength(8);
+
+    for (const [, table] of created) {
+      expect(granted, String(table)).toContain(table);
+    }
+  });
+
+  it('keeps requests 7 days, connections 30 and the totals a year', () => {
+    expect(firewall).toContain(
+      "add_retention_policy('history.firewall_requests', INTERVAL '7 days')",
+    );
+    expect(firewall).toContain(
+      "add_retention_policy('history.firewall_traffic', INTERVAL '30 days')",
+    );
+    expect(firewall).toContain(
+      "add_retention_policy('history.firewall_traffic_1d', INTERVAL '365 days')",
+    );
+  });
 });
 
 describe('the initial schema', () => {

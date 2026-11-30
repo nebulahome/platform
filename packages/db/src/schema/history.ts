@@ -14,9 +14,11 @@
  */
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   doublePrecision,
   index,
+  inet,
   integer,
   jsonb,
   pgSchema,
@@ -190,6 +192,10 @@ export const webhookCalls = historySchema.table(
     durationMs: integer('duration_ms').notNull(),
     outcome: text('outcome').notNull(),
     runId: uuid('run_id'),
+
+    /** Where the call came from, from the location data on the server; null for your network. */
+    country: text('country'),
+    asn: integer('asn'),
   },
   (table) => [index('webhook_calls_hook_id_time_idx').on(table.hookId, table.time.desc())],
 );
@@ -227,4 +233,68 @@ export const logs = historySchema.table(
       .on(table.traceId, table.time.desc())
       .where(sql`trace_id IS NOT NULL`),
   ],
+);
+
+/**
+ * Connections the firewall saw, a minute per remote address, service and outcome. Written by `core`; `remote` is
+ * null for the addresses past the per-minute cap and for the count of the computer's other programs.
+ */
+export const firewallTraffic = historySchema.table(
+  'firewall_traffic',
+  {
+    time: timestamp('time', { withTimezone: true }).notNull(),
+    remote: inet('remote'),
+
+    /** in: to the server; out: opened by Nebula. */
+    direction: text('direction').notNull(),
+
+    service: text('service').notNull(),
+    port: integer('port'),
+
+    /** let_in, stopped, out, lan (your network) or other (not Nebula). */
+    outcome: text('outcome').notNull(),
+
+    connections: integer('connections').notNull(),
+    bytesIn: bigint('bytes_in', { mode: 'number' }).notNull().default(0),
+    bytesOut: bigint('bytes_out', { mode: 'number' }).notNull().default(0),
+    country: text('country'),
+    asn: integer('asn'),
+  },
+  (table) => [index('firewall_traffic_remote_time_idx').on(table.remote, table.time.desc())],
+);
+
+/**
+ * Calls to the API, a row per run of repeats, written by `api`. The path has its secrets hidden and no query; the
+ * username tried at a sign-in is kept, a password never.
+ */
+export const firewallRequests = historySchema.table(
+  'firewall_requests',
+  {
+    time: timestamp('time', { withTimezone: true }).notNull(),
+    lastAt: timestamp('last_at', { withTimezone: true }).notNull(),
+    remote: inet('remote').notNull(),
+    method: text('method').notNull(),
+    path: text('path').notNull(),
+    status: smallint('status').notNull(),
+    repeats: integer('repeats').notNull().default(1),
+    bytes: integer('bytes').notNull().default(0),
+    durationMs: integer('duration_ms').notNull().default(0),
+    userAgent: text('user_agent'),
+    username: text('username'),
+  },
+  (table) => [index('firewall_requests_remote_time_idx').on(table.remote, table.time.desc())],
+);
+
+/** What the firewall itself did or noticed: shown among an address's requests and as toasts. Written by `api`. */
+export const firewallEvents = historySchema.table(
+  'firewall_events',
+  {
+    time: timestamp('time', { withTimezone: true }).notNull(),
+    remote: inet('remote'),
+    kind: text('kind').notNull(),
+    details: jsonb('details')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+  },
+  (table) => [index('firewall_events_remote_time_idx').on(table.remote, table.time.desc())],
 );
