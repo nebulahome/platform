@@ -50,6 +50,8 @@ const LABELS: Readonly<Record<string, Message>> = {
   'container:control': defineMessage('permissionLabels.containerControl', 'Control containers'),
   'container:install': defineMessage('permissionLabels.containerInstall', 'Install containers'),
   'system:read': defineMessage('permissionLabels.systemRead', 'System monitor'),
+  'firewall:read': defineMessage('permissionLabels.firewallRead', 'See the firewall'),
+  'firewall:write': defineMessage('permissionLabels.firewallWrite', 'Manage the firewall'),
   'system:update': defineMessage('permissionLabels.systemUpdate', 'Update the system'),
   'system:power': defineMessage('permissionLabels.systemPower', 'Restart'),
   'logs:read': defineMessage('permissionLabels.logsRead', 'Read logs'),
@@ -94,7 +96,7 @@ const GROUPS: readonly { id: string; label: Message; resources: readonly string[
   {
     id: 'system',
     label: defineMessage('permissionGroups.system', 'System'),
-    resources: ['integration', 'package', 'container', 'system', 'logs'],
+    resources: ['integration', 'package', 'container', 'system', 'firewall', 'logs'],
   },
   {
     id: 'administration',

@@ -68,6 +68,7 @@ const EVERYTHING = [
   'integration:read',
   'package:read',
   'container:read',
+  'firewall:read',
 ] as const;
 
 /**
@@ -326,14 +327,14 @@ describe('Sidebar', () => {
     expect(house.queryByRole('link', { name: /Automations/u })).toBeNull();
   });
 
-  it('puts brokers, integrations, packages and containers under System, in that order', () => {
+  it('puts brokers, integrations, packages, containers and the firewall under System, in that order', () => {
     renderAt('/containers', EVERYTHING);
 
     const order = within(section('System'))
       .getAllByRole('link')
       .map((link) => link.textContent.replace(/\d+$/u, '').trim());
 
-    expect(order).toEqual(['Brokers', 'Integrations', 'Packages', 'Containers']);
+    expect(order).toEqual(['Brokers', 'Integrations', 'Packages', 'Containers', 'Firewall']);
     expect(screen.getByRole('link', { name: /Containers/u }).getAttribute('aria-current')).toBe(
       'page',
     );

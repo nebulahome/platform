@@ -112,6 +112,14 @@ const DESCRIPTIONS: Readonly<Record<string, Message>> = {
     'permissions.containerInstall',
     'Install and remove containers and compose projects',
   ),
+  'firewall:read': defineMessage(
+    'permissions.firewallRead',
+    'See every connection to and from Nebula: addresses, countries, requests and failed sign-ins',
+  ),
+  'firewall:write': defineMessage(
+    'permissions.firewallWrite',
+    'Block and allow addresses, choose who may connect from the internet, change the firewall',
+  ),
   'backup:restore': defineMessage(
     'permissions.backupRestore',
     'Restore the installation from a backup and download the backup key',

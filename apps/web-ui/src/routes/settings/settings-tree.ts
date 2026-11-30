@@ -187,6 +187,16 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
         icon: 'webhook',
         permission: 'settings:read',
       },
+      {
+        path: '/settings/network/firewall',
+        label: defineMessage('settings.tree.firewall', 'Firewall'),
+        description: defineMessage(
+          'settings.pages.firewall',
+          'Who can reach Nebula from the internet, and who can’t.',
+        ),
+        icon: 'shield',
+        permission: 'firewall:read',
+      },
     ],
   },
   {

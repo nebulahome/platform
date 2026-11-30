@@ -205,6 +205,12 @@ const GROUPS: readonly Group[] = [
         permission: 'container:read',
         count: 'containers',
       },
+      {
+        to: '/firewall',
+        label: defineMessage('nav.firewall', 'Firewall'),
+        icon: 'shield',
+        permission: 'firewall:read',
+      },
     ],
   },
 ];

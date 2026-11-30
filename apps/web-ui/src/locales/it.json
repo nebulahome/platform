@@ -6649,7 +6649,8 @@
     "updates_many": "{{count}} aggiornamenti",
     "updates_one": "{{count}} aggiornamento",
     "updates_other": "{{count}} aggiornamenti",
-    "calendar": "Calendario"
+    "calendar": "Calendario",
+    "firewall": "Firewall"
   },
   "packages": {
     "count_many": "{{count}} pacchetti",
@@ -6916,7 +6917,9 @@
     "userManage": "Creare, modificare, disattivare ed eliminare utenti",
     "userRead": "Vedere l'elenco degli utenti",
     "systemUpdate": "Aggiornare Nebula Home, i suoi pacchetti e le sue integrazioni",
-    "systemPower": "Riavviare Nebula Home"
+    "systemPower": "Riavviare Nebula Home",
+    "firewallRead": "Vedere ogni connessione da e verso Nebula: indirizzi, paesi, richieste e accessi falliti",
+    "firewallWrite": "Bloccare e consentire indirizzi, scegliere chi può collegarsi da internet, cambiare il firewall"
   },
   "roles": {
     "admin": {
@@ -7265,7 +7268,8 @@
       "roles": "Ruoli",
       "monitor": "Monitor",
       "retention": "Conservazione",
-      "software": "Software"
+      "software": "Software",
+      "firewall": "Firewall"
     },
     "sessions": {
       "browserOn": "{{browser}} su {{system}}",
@@ -7437,7 +7441,8 @@
       "webhooks": "Webhook",
       "customise": "Personalizza",
       "icons": "Icone",
-      "software": "Software"
+      "software": "Software",
+      "firewall": "Firewall"
     },
     "pages": {
       "account": "Il tuo profilo, l'accesso e le sessioni.",
@@ -7449,9 +7454,14 @@
       "retention": "Per quanto si conserva la cronologia, e le impostazioni di tutta la casa.",
       "webhooks": "Avvia automazioni da altre app con una chiamata web.",
       "icons": "Le icone usate in tutta Nebula.",
-      "software": "Aggiornamenti, canali di rilascio e modalità sviluppatore."
+      "software": "Aggiornamenti, canali di rilascio e modalità sviluppatore.",
+      "firewall": "Chi può raggiungere Nebula da internet, e chi no."
     },
-    "breadcrumb": "Percorso"
+    "breadcrumb": "Percorso",
+    "firewall": {
+      "line": "Chi può raggiungere questo server, e chi no. Quello che succede si vede in Sistema › Firewall.",
+      "open": "Apri Firewall"
+    }
   },
   "shell": {
     "notFound": {
@@ -7748,7 +7758,9 @@
     "auditRead": "Leggere il registro delle attività",
     "backupRestore": "Ripristinare i backup",
     "systemUpdate": "Aggiornare il sistema",
-    "systemPower": "Riavviare"
+    "systemPower": "Riavviare",
+    "firewallRead": "Vedere il firewall",
+    "firewallWrite": "Gestire il firewall"
   },
   "permissionGroups": {
     "entities": "Entità e cronologia",
@@ -8537,5 +8549,12 @@
     "nobody": "Nessuno a cui mostrarla.",
     "reading": "Lettura…",
     "you": "(tu)"
+  },
+  "firewall": {
+    "page": {
+      "title": "Firewall",
+      "rules": "Regole",
+      "lead": "Ogni connessione da e verso Nebula: le sue porte, i container che ha installato e quello che apre."
+    }
   }
 }

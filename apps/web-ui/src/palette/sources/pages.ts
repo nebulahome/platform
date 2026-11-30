@@ -121,6 +121,13 @@ const PAGES: readonly StaticPage[] = [
     icon: 'container',
     permission: 'container:read',
   },
+  {
+    to: '/firewall',
+    label: defineMessage('nav.firewall', 'Firewall'),
+    where: WHERE.system,
+    icon: 'shield',
+    permission: 'firewall:read',
+  },
 ];
 
 /** What the pages are built from. */
