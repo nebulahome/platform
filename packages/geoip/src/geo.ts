@@ -11,6 +11,8 @@ import { join } from 'node:path';
 
 import { Reader } from 'maxmind';
 
+import { COUNTRY_CODES } from '@nebulahome/contracts';
+
 import { normalizeIp } from './ip.js';
 
 /** The files of one copy. */
@@ -138,7 +140,7 @@ export class DbLookup implements GeoLookup {
    */
   country(ip: string): string | null {
     const code = field(field(ask(this.#countries, ip), 'country'), 'iso_code');
-    return typeof code === 'string' && /^[A-Z]{2}$/.test(code) ? code : null;
+    return typeof code === 'string' && COUNTRY_CODES.has(code) ? code : null;
   }
 
   /**
