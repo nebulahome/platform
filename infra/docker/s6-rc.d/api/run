@@ -2,8 +2,9 @@
 . /etc/s6-overlay/scripts/nebula-env
 
 DATABASE_URL="$(nebula_database_url nebula_api)"
-export DATABASE_URL
+export DATABASE_URL NEBULA_SECRETS_KEY API_TOTP_ENCRYPTION_KEY API_JWT_SECRET
 export API_HOST=127.0.0.1
-export NODE_COMPILE_CACHE=/var/cache/nebula-node/nebula
+export NODE_COMPILE_CACHE=/var/cache/nebula-node/api
 cd /app/apps/api
-exec s6-setuidgid nebula node dist/main.js
+# Its own Linux user: the hub and the packages, which run as `nebula`, cannot read its environment.
+exec s6-setuidgid nebula-api node dist/main.js

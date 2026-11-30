@@ -163,6 +163,12 @@ RUN set -eux; \
 # the host: the hub's Serial broker opens them.
 RUN addgroup -S -g 1000 nebula && adduser -S -D -H -u 1000 -G nebula nebula && \
     addgroup nebula dialout
+# The api runs as an account of its own. A process can read the environment of every other process
+# of its user, and the integrations and the packages run as `nebula`: the api holds what must stay
+# out of their reach, the key that signs sign-ins and the one database role that writes the
+# firewall's rules. In the `nebula` group, to read the packages' folders.
+RUN addgroup -S -g 1001 nebula-api && adduser -S -D -H -u 1001 -G nebula-api nebula-api && \
+    addgroup nebula-api nebula
 
 COPY --from=build /app /app
 COPY infra/docker/s6-rc.d /etc/s6-overlay/s6-rc.d

@@ -5,7 +5,7 @@
 . /etc/s6-overlay/scripts/nebula-env
 
 DATABASE_URL="$(nebula_database_url nebula_packet_manager)"
-export DATABASE_URL
+export DATABASE_URL NEBULA_SECRETS_KEY
 export NODE_COMPILE_CACHE=/var/cache/nebula-node/nebula
 cd /app/apps/packet-manager
 exec s6-setuidgid nebula node dist/main.js

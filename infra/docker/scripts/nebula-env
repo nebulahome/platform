@@ -18,9 +18,19 @@ nebula_secret() {
 : "${NEBULA_PG_SUPERUSER_PASSWORD:=$(nebula_secret postgres-password)}"
 : "${NEBULA_NATS_PASSWORD:=$(nebula_secret nats-password)}"
 : "${NEBULA_INSTALLATION_ID:=$(nebula_secret installation-id)}"
-export NEBULA_SECRETS_KEY API_TOTP_ENCRYPTION_KEY API_JWT_SECRET
-export NEBULA_PG_SUPERUSER_PASSWORD NEBULA_NATS_PASSWORD
 export NEBULA_INSTALLATION_ID
+
+# A secret reaches only the services that use it: each run script exports its own, since a process
+# can read the environment of every other process of its Linux user, and the integrations and the
+# packages run as `nebula`. The container's environment may carry them too (with-contenv): here they
+# leave it and stay plain shell variables, which this script and the run scripts can still read.
+for name in NEBULA_SECRETS_KEY API_TOTP_ENCRYPTION_KEY API_JWT_SECRET \
+  NEBULA_PG_SUPERUSER_PASSWORD NEBULA_NATS_PASSWORD; do
+  eval "secret=\"\${$name}\""
+  unset "$name"
+  eval "$name=\"\$secret\""
+done
+unset secret name
 
 # The house's MQTT broker is the hub's own: the supervisor asks it for its containers' usernames
 # over the bus. NEBULA_MQTT_URL (and _USERNAME, _PASSWORD), when the environment sets them, name an

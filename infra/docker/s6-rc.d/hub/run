@@ -2,7 +2,7 @@
 . /etc/s6-overlay/scripts/nebula-env
 
 DATABASE_URL="$(nebula_database_url nebula_hub)"
-export DATABASE_URL
+export DATABASE_URL NEBULA_SECRETS_KEY
 
 # Matter's Bluetooth pairing goes through BlueZ over D-Bus, not a raw HCI socket, so it shares the
 # adapter with the Bluetooth broker.
