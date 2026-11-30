@@ -60,3 +60,30 @@ jobs:
 
       - name: Integration SDK tarball
         run: pnpm --filter @nebulahome/integration-sdk check:package
+
+  # The firewall's rules as `netwatch` builds them, loaded into a real kernel between throw-away network
+  # namespaces (PLAN_FIREWALL.md F5.3): your network, replies, blocks, other programs' ports, a full
+  # `stopped` set, the country rule, Nobody with IPv6 going out, and FIREWALL_OFF.
+  firewall-netns:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nftables
+          pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm turbo build --filter=@nebulahome/netwatch...
+
+      - name: Rules on a real kernel
+        run: sudo env "PATH=$PATH" apps/netwatch/test/netns/run.sh
