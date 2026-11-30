@@ -21,7 +21,7 @@ import {
   type LibraryEvent,
 } from '@nebulahome/contracts';
 import { assertSchemaVersion, createDatabase, secretsKeyFrom } from '@nebulahome/db';
-import { openGeo } from '@nebulahome/geoip';
+import { openGeo, readHome } from '@nebulahome/geoip';
 import { loadBuiltinIcons } from '@nebulahome/icons';
 import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logging';
 
@@ -229,18 +229,19 @@ async function start(): Promise<void> {
       AddressJudge.read({
         db: database.db,
         geo,
-        home: firewall.status()?.status.home ?? [],
+        // Read here, in the same network as netwatch: never taken from a message on the bus.
+        home: (await readHome('/proc')).ranges,
         hasGeoip: geo.version !== null,
         now: new Date(),
       }),
     geo,
 
     /**
-     * Whether `FIREWALL_OFF` pauses every rule, here or in `netwatch`.
+     * Whether `FIREWALL_OFF` pauses every rule: this process's own, never a message on the bus.
      *
      * @returns True when it does.
      */
-    isPaused: () => config.FIREWALL_OFF || firewall.status()?.status.isPaused === true,
+    isPaused: () => config.FIREWALL_OFF,
 
     /**
      * Turns the firewall back on once its while off has passed.
@@ -275,7 +276,7 @@ async function start(): Promise<void> {
      *
      * @returns True when it does.
      */
-    isPaused: () => config.FIREWALL_OFF || firewall.status()?.status.isPaused === true,
+    isPaused: () => config.FIREWALL_OFF,
 
     /**
      * Records the block, tells `netwatch` and the door, and says it on every page.
@@ -307,8 +308,8 @@ async function start(): Promise<void> {
     },
     logger,
   });
-  firewallEvents.listen((kind, remote) => {
-    void firewallAuto.note(kind, remote);
+  firewallEvents.listen((kind, remote, details) => {
+    void firewallAuto.note(kind, remote, details);
   });
 
   const authenticator = new Authenticator({

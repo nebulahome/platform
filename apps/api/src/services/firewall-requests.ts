@@ -7,6 +7,7 @@
  * address may start at most 60 runs a minute; past that its calls are counted in one row, path `…`.
  */
 import { schema, type Database } from '@nebulahome/db';
+import { addressKey } from '@nebulahome/geoip';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 /** One call, as the server answered it. */
@@ -32,6 +33,9 @@ type Run = { row: RequestRow; readonly key: string; readonly startedMs: number; 
 
 /** A run ends after this long without a repeat. */
 const IDLE_MS = 10_000;
+
+/** Rows a statement writes at most: 11 columns each, well under PostgreSQL's 65,535 parameters. */
+const INSERT_BATCH = 1000;
 /** A run lasts at most this long. */
 const LONGEST_MS = 60_000;
 /** The most runs an address may start in a minute. */
@@ -110,9 +114,11 @@ export class FirewallRequestLog {
       };
       return;
     }
-    const started = this.#started.get(record.remote);
+    // The cap is per address, an IPv6 one as its /64: hopping inside it does not get round it.
+    const capKey = addressKey(record.remote) ?? record.remote;
+    const started = this.#started.get(capKey);
     const count = started?.minute === minute ? started.count + 1 : 1;
-    this.#started.set(record.remote, { minute, count });
+    this.#started.set(capKey, { minute, count });
     // Past the cap an address's calls still count, in one run without a path of its own.
     const isOver = count > RUNS_PER_MINUTE;
     const overKey = '* … 0 ';
@@ -193,14 +199,19 @@ export class FirewallRequestLog {
     if (this.#pending.length === 0) return;
     const rows = this.#pending;
     this.#pending = [];
-    await this.#options.db
-      .insert(schema.history.firewallRequests)
-      .values(rows)
-      .catch((error: unknown) => {
-        this.#options.logger.warn(
-          { err: error, rows: rows.length },
-          'Could not record the calls to the API',
-        );
-      });
+    // In batches: one statement of thousands of rows would pass PostgreSQL's limit of parameters.
+    for (let start = 0; start < rows.length; start += INSERT_BATCH) {
+      const batch = rows.slice(start, start + INSERT_BATCH);
+      // eslint-disable-next-line no-await-in-loop -- one batch after the other, on one connection
+      await this.#options.db
+        .insert(schema.history.firewallRequests)
+        .values(batch)
+        .catch((error: unknown) => {
+          this.#options.logger.warn(
+            { err: error, rows: batch.length },
+            'Could not record the calls to the API',
+          );
+        });
+    }
   }
 }

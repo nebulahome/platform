@@ -354,3 +354,33 @@ describe('the caller’s address', () => {
     expect(response.json()).toMatchObject({ error: { code: 'FIREWALL' } });
   });
 });
+
+describe('a country not admitted', () => {
+  it('is refused at once without a credential, and after it with one', async () => {
+    lastFirewallGate?.use(judgeWith({ internet: 'countries' }));
+    const bare = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/status',
+      headers: { 'x-forwarded-for': '61.177.172.13' },
+    });
+    expect(bare.statusCode).toBe(403);
+    expect(bare.json()).toMatchObject({ error: { code: 'FIREWALL' } });
+    lastFirewallGate?.use(judgeWith({ internet: 'everyone' }));
+  });
+});
+
+describe('a trusted proxy', () => {
+  it('is refused wider than a /16', async () => {
+    const response = await server.inject({
+      method: 'PATCH',
+      url: '/api/v1/firewall/settings',
+      headers: { authorization: await bearer('firewall:write') },
+      payload: {
+        changes: {
+          'firewall.proxies': [{ address: '0.0.0.0/0', header: 'x-forwarded-for', name: '' }],
+        },
+      },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+});

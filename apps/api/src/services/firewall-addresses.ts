@@ -505,7 +505,8 @@ export function toCsv(header: readonly string[], rows: readonly (readonly unknow
           : typeof value === 'number' || typeof value === 'boolean'
             ? String(value)
             : JSON.stringify(value);
-    if (/^[=+\-@]/.test(text)) text = `'${text}`;
+    // A leading tab or carriage return hides a formula from a quick look as well.
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
     return /[",\n\r]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
   };
   return [header, ...rows].map((row) => row.map(field).join(',')).join('\n') + '\n';

@@ -24,7 +24,7 @@ export type ProxySuggestion = {
 };
 
 /** What is counted of one machine of your network. */
-type Seen = { total: number; withHeader: number; header: TrustedProxy['header'] };
+type Seen = { total: number; withHeader: number };
 
 /** The most machines counted. */
 const MAX_SEEN = 64;
@@ -118,19 +118,16 @@ export class TrustedProxies {
     const hop = list.at(-1);
     if (hop === undefined) return;
     const proxy = this.#proxyAt(hop);
-    const forwarded = textOf(raw.headers.forwarded);
-    const cf = textOf(raw.headers['cf-connecting-ip']).trim();
 
     if (proxy === undefined) {
-      this.#count(
-        hop,
-        list.length > 1,
-        forwarded !== '' ? 'forwarded' : cf !== '' ? 'cf-connecting-ip' : 'x-forwarded-for',
-        forwarded !== '' || cf !== '',
-      );
+      // Only the list Nebula's proxy appended to: a caller can write Forwarded or CF-Connecting-IP itself, and a
+      // suggestion that went by them would have the owner trust what the caller wrote.
+      this.#count(hop, list.length > 1);
       return;
     }
     if (proxy.header === 'x-forwarded-for') return;
+    const forwarded = textOf(raw.headers.forwarded);
+    const cf = textOf(raw.headers['cf-connecting-ip']).trim();
     const real = proxy.header === 'forwarded' ? lastForwardedFor(forwarded) : normalizeIp(cf);
     if (real !== null) raw.headers['x-forwarded-for'] = `${real}, ${hop}`;
   }
@@ -140,23 +137,18 @@ export class TrustedProxies {
    *
    * @param hop - The machine.
    * @param hasList - Whether it sent an `X-Forwarded-For` of its own.
-   * @param header - The header it wrote.
-   * @param hasOther - Whether it sent `Forwarded` or `CF-Connecting-IP`.
    */
-  #count(hop: string, hasList: boolean, header: TrustedProxy['header'], hasOther: boolean): void {
+  #count(hop: string, hasList: boolean): void {
     const ip = normalizeIp(hop);
     if (ip === null || !inRanges(this.#home, ip)) return;
     let seen = this.#seen.get(ip);
     if (seen === undefined) {
       if (this.#seen.size >= MAX_SEEN) return;
-      seen = { total: 0, withHeader: 0, header };
+      seen = { total: 0, withHeader: 0 };
       this.#seen.set(ip, seen);
     }
     seen.total += 1;
-    if (hasList || hasOther) {
-      seen.withHeader += 1;
-      seen.header = header;
-    }
+    if (hasList) seen.withHeader += 1;
   }
 
   /**
@@ -172,7 +164,7 @@ export class TrustedProxies {
       const share = seen.withHeader / Math.max(1, seen.total);
       if (seen.withHeader < SUGGEST_AFTER || share < SUGGEST_SHARE) continue;
       if (best === null || seen.withHeader > best.requests) {
-        best = { address, header: seen.header, requests: seen.withHeader, share };
+        best = { address, header: 'x-forwarded-for', requests: seen.withHeader, share };
       }
     }
     return best;

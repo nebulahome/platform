@@ -7,7 +7,7 @@
  * Never blocked: your network, the addresses always allowed, and the address a trusted session or token was last
  * seen at. Nothing is blocked with the firewall off or paused.
  */
-import { eq } from 'drizzle-orm';
+import { and, count, eq, gt } from 'drizzle-orm';
 
 import { schema, type Database } from '@nebulahome/db';
 import { addressKey, parseCidr } from '@nebulahome/geoip';
@@ -34,6 +34,9 @@ const SLOWED_MS = 300_000;
 /** A pause in the 429s that ends a burst. */
 const BURST_GAP_MS = 60_000;
 
+/** The most automatic blocks in force; past it, no new one is made (each is a rule netwatch applies). */
+export const MAX_AUTO_BLOCKS = 1000;
+
 /** The most addresses followed at once; past it, new ones are not counted. */
 const MAX_FOLLOWED = 10_000;
 
@@ -43,6 +46,8 @@ export type AutoStore = {
   readonly readStep: (key: string) => Promise<{ level: number; lastAt: Date } | null>;
   /** Writes the step it reaches now. */
   readonly writeStep: (key: string, level: number, at: Date) => Promise<void>;
+  /** How many automatic blocks are in force. */
+  readonly countActive: () => Promise<number>;
   /** Makes the automatic block; answers its id. */
   readonly addBlock: (block: {
     target: string;
@@ -87,6 +92,18 @@ export function databaseAutoStore(db: Database): AutoStore {
         .insert(state)
         .values({ address: key, level, lastAt: at })
         .onConflictDoUpdate({ target: state.address, set: { level, lastAt: at } });
+    },
+    /**
+     * Counts the automatic blocks in force.
+     *
+     * @returns How many.
+     */
+    countActive: async () => {
+      const [row] = await db
+        .select({ value: count() })
+        .from(rules)
+        .where(and(eq(rules.kind, 'auto'), gt(rules.until, new Date())));
+      return row?.value ?? 0;
     },
     /**
      * Makes the automatic block.
@@ -167,10 +184,17 @@ export class FirewallAuto {
    *
    * @param kind - What happened.
    * @param remote - The address, canonical.
+   * @param details - What was kept with it.
    * @returns Once any block is made.
    */
-  async note(kind: FirewallEventKind, remote: string | null): Promise<void> {
+  async note(
+    kind: FirewallEventKind,
+    remote: string | null,
+    details: Readonly<Record<string, unknown>> = {},
+  ): Promise<void> {
     if (remote === null) return;
+    // A socket's first message fails with a token gone stale after a sleep: nothing to guess, nothing to count.
+    if (details['via'] === 'websocket') return;
     if (kind !== 'sign_in_failed' && kind !== 'mqtt_sign_in_failed' && kind !== 'slowed_down')
       return;
     const judge = this.#options.judge();
@@ -179,6 +203,8 @@ export class FirewallAuto {
     if (judge.rulesFor(remote).length > 0) return;
     const key = addressKey(remote);
     if (key === null || this.#blocking.has(key)) return;
+    // An IPv6 address is blocked as its /64: never one a trusted session was last seen in.
+    if (judge.isTrustedWithin(parseCidr(key)?.text ?? key)) return;
 
     const now = this.#now();
     let followed = this.#followed.get(key);
@@ -248,6 +274,13 @@ export class FirewallAuto {
     now: number,
   ): Promise<void> {
     const { store } = this.#options;
+    if ((await store.countActive()) >= MAX_AUTO_BLOCKS) {
+      this.#options.logger.warn(
+        { address: key },
+        'Too many automatic blocks in force: this one is not made',
+      );
+      return;
+    }
     const step = await store.readStep(key);
     const level =
       step === null || now - step.lastAt.getTime() >= FORGIVEN_MS

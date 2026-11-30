@@ -65,6 +65,7 @@ function blocker(judge = judgeWith()) {
       steps.set(key, { level, lastAt: at });
       return Promise.resolve();
     },
+    countActive: () => Promise.resolve(blocks.length),
     addBlock: () =>
       Promise.resolve(`00000000-0000-4000-8000-${String(blocks.length).padStart(12, '0')}`),
   };
@@ -185,5 +186,36 @@ describe('FirewallAuto', () => {
       for (let i = 0; i < 10; i += 1) await auto.note('sign_in_failed', '46.37.14.9');
       expect(blocks).toHaveLength(0);
     }
+  });
+});
+
+describe('FirewallAuto, what it never does', () => {
+  it('spares a /64 a trusted session was last seen in', async () => {
+    const judge = new AddressJudge({
+      rules: [],
+      settings: SETTINGS,
+      trusted: [
+        {
+          kind: 'session',
+          id: '00000000-0000-4000-8000-0000000000aa',
+          ip: '2001:db8:5:6::99',
+          name: 'bobby',
+        },
+      ],
+      home: [],
+      hasGeoip: true,
+      geo: { country: () => null, network: () => null },
+    });
+    const { auto, blocks } = blocker(judge);
+    for (let i = 0; i < 10; i += 1) await auto.note('sign_in_failed', '2001:db8:5:6::1');
+    expect(blocks).toHaveLength(0);
+  });
+
+  it('does not count a socket whose first message failed', async () => {
+    const { auto, blocks } = blocker();
+    for (let i = 0; i < 10; i += 1) {
+      await auto.note('sign_in_failed', '46.37.14.9', { via: 'websocket' });
+    }
+    expect(blocks).toHaveLength(0);
   });
 });

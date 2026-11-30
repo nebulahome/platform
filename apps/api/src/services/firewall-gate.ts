@@ -114,7 +114,9 @@ export class FirewallGate {
   screen(ip: string | undefined): GateVerdict {
     const judge = this.#judge;
     const remote = normalizeIp(ip);
-    if (judge === null || remote === null || this.#options.isPaused() || !judge.isOn) return 'pass';
+    if (judge === null || this.#options.isPaused() || !judge.isOn) return 'pass';
+    // An address that does not parse - a tunnel passing on something odd - is of no known country.
+    if (remote === null) return judge.isCountryStopped(null) ? 'country' : 'pass';
     if (judge.isHome(remote)) return 'pass';
     const [rule] = judge.rulesFor(remote, 'web');
     if (rule !== undefined) return rule.kind === 'allow' ? 'pass' : 'blocked';

@@ -204,6 +204,11 @@ describe('FirewallGate', () => {
     expect(unread.screen('46.37.14.9')).toBe('pass');
   });
 
+  it('treats an address that does not parse as of no known country', () => {
+    expect(gateWith().screen('not an address')).toBe('country');
+    expect(gateWith({ internet: 'everyone' }).screen('not an address')).toBe('pass');
+  });
+
   it('lets a trusted session past the country rule, and nobody else', () => {
     const gate = gateWith();
     expect(gate.isTrusted({ sessionId: session })).toBe(true);

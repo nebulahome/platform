@@ -6,6 +6,8 @@
  * The order is the kernel's (§6.3.4): your network always gets in; an address always allowed gets in; a blocked one
  * does not; then the country rule, which a trusted session or token passes.
  */
+import type { BlockList } from 'node:net';
+
 import { and, eq, gt, isNull, or } from 'drizzle-orm';
 
 import type { AddressState, FirewallAddressStatus } from '@nebulahome/contracts';
@@ -95,9 +97,14 @@ export async function readActiveRules(db: Database, now: Date): Promise<ActiveRu
 /** Decides what the firewall does with addresses, from one reading of its rules and settings. */
 export class AddressJudge {
   readonly #rules: readonly ActiveRule[];
+  /** Each rule naming a range, its range parsed once; and every range together, to answer most calls at once. */
+  readonly #ranges: readonly { readonly rule: ActiveRule; readonly range: BlockList }[];
+  readonly #anyRange: BlockList;
+  readonly #hasNetworks: boolean;
   readonly #settings: FirewallSettings;
   readonly #trusted: readonly Trusted[];
   readonly #home: ReturnType<typeof rangeSet>;
+  readonly #homeRanges: readonly string[];
   readonly #hasGeoip: boolean;
   readonly #geo: GeoLookup;
   readonly #isOn: boolean;
@@ -124,9 +131,17 @@ export class AddressJudge {
     now?: Date;
   }) {
     this.#rules = parts.rules;
+    this.#ranges = parts.rules.flatMap((rule) =>
+      rule.target === null ? [] : [{ rule, range: rangeSet([rule.target]) }],
+    );
+    this.#anyRange = rangeSet(
+      parts.rules.flatMap((rule) => (rule.target === null ? [] : [rule.target])),
+    );
+    this.#hasNetworks = parts.rules.some((rule) => rule.asn !== null);
     this.#settings = parts.settings;
     this.#trusted = parts.trusted;
-    this.#home = rangeSet([...FIXED_HOME, ...parts.home]);
+    this.#homeRanges = [...new Set([...FIXED_HOME, ...parts.home])];
+    this.#home = rangeSet(this.#homeRanges);
     this.#hasGeoip = parts.hasGeoip;
     this.#geo = parts.geo;
     this.#isOn = isFirewallOn(parts.settings, parts.now ?? new Date());
@@ -205,6 +220,15 @@ export class AddressJudge {
   }
 
   /**
+   * Your network as this reading has it.
+   *
+   * @returns Its ranges.
+   */
+  get homeRanges(): readonly string[] {
+    return this.#homeRanges;
+  }
+
+  /**
    * Whether the firewall applies its rules: on, or off for a while that has passed.
    *
    * @returns True when it does.
@@ -242,17 +266,37 @@ export class AddressJudge {
    * @returns The rules.
    */
   rulesFor(remote: string, scope: 'nebula' | 'web' = 'nebula'): ActiveRule[] {
-    let asn: number | null | undefined;
     const order = { allow: 0, block: 1, auto: 2 } as const;
-    return this.#rules
-      .filter((rule) => {
-        // A web-only rule covers the web interface only; an every-port rule covers it too.
-        if (scope === 'nebula' && rule.scope === 'web' && rule.kind !== 'allow') return false;
-        if (rule.target !== null) return cidrContains(rule.target, remote);
-        asn ??= this.#geo.network(remote)?.asn ?? null;
-        return rule.asn !== null && rule.asn === asn;
-      })
-      .sort((a, b) => order[a.kind] - order[b.kind]);
+    /**
+     * Whether a rule covers this part of Nebula: a web-only block covers the web interface only.
+     *
+     * @param rule - The rule.
+     * @returns True when it does.
+     */
+    const covers = (rule: ActiveRule): boolean =>
+      !(scope === 'nebula' && rule.scope === 'web' && rule.kind !== 'allow');
+    const found = inRanges(this.#anyRange, remote)
+      ? this.#ranges
+          .filter((each) => covers(each.rule) && inRanges(each.range, remote))
+          .map((each) => each.rule)
+      : [];
+    if (this.#hasNetworks) {
+      const asn = this.#geo.network(remote)?.asn ?? null;
+      if (asn !== null)
+        found.push(...this.#rules.filter((rule) => rule.asn === asn && covers(rule)));
+    }
+    return found.sort((a, b) => order[a.kind] - order[b.kind]);
+  }
+
+  /**
+   * Whether a trusted session or token was last seen inside a range: an automatic block of an IPv6 /64 must not
+   * shut out the owner on the same hotel or office network.
+   *
+   * @param range - The range, `address/prefix`.
+   * @returns True when one was.
+   */
+  isTrustedWithin(range: string): boolean {
+    return this.#trusted.some((each) => each.ip !== null && cidrContains(range, each.ip));
   }
 
   /**

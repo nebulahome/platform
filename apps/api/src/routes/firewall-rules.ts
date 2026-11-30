@@ -72,7 +72,7 @@ function ruleSources(context: ApiContext): CheckSources {
     geo: context.geo,
     asns: context.asns,
     now: context.now(),
-    home: context.firewall.status()?.status.home ?? [],
+    home: context.firewallGate.judge?.homeRanges ?? [],
   };
 }
 

@@ -49,7 +49,9 @@ export class FirewallEvents {
   readonly #now: () => number;
   readonly #pending = new Map<string, Pending>();
   #timer: NodeJS.Timeout | undefined;
-  #listener: ((kind: FirewallEventKind, remote: string | null) => void) | undefined;
+  #listener:
+    | ((kind: FirewallEventKind, remote: string | null, details: Record<string, unknown>) => void)
+    | undefined;
 
   /**
    * Prepares the writer.
@@ -87,9 +89,15 @@ export class FirewallEvents {
   /**
    * Tells one listener of every event as it is noted, before any folding: the automatic blocks count them.
    *
-   * @param listener - Told the kind and the address.
+   * @param listener - Told the kind, the address and the details.
    */
-  listen(listener: (kind: FirewallEventKind, remote: string | null) => void): void {
+  listen(
+    listener: (
+      kind: FirewallEventKind,
+      remote: string | null,
+      details: Record<string, unknown>,
+    ) => void,
+  ): void {
     this.#listener = listener;
   }
 
@@ -123,7 +131,7 @@ export class FirewallEvents {
     remote: string | null,
     details: Record<string, unknown> = {},
   ): void {
-    this.#listener?.(kind, remote);
+    this.#listener?.(kind, remote, details);
     const now = this.#now();
     const key = `${kind}|${remote ?? ''}|${JSON.stringify(details)}`;
     const same = this.#pending.get(key);

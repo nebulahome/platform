@@ -59,7 +59,7 @@ export async function addressSources(context: ApiContext): Promise<AddressSource
   const judge = await AddressJudge.read({
     db: context.db,
     geo: context.geo,
-    home: context.firewall.status()?.status.home ?? [],
+    home: context.firewallGate.judge?.homeRanges ?? [],
     hasGeoip: context.geo.version !== null,
     now,
   });

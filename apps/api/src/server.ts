@@ -295,10 +295,11 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
         return;
       }
 
-      request.identity = await context.authenticator.authenticate(
-        readBearer(request.headers.authorization),
-        request.ip,
-      );
+      // A country not admitted with no credential at all: nothing could make it trusted.
+      const credential = readBearer(request.headers.authorization);
+      if (verdict === 'country' && credential === undefined) refuse(request, 'country');
+
+      request.identity = await context.authenticator.authenticate(credential, request.ip);
 
       if (verdict === 'country' && !context.firewallGate.isTrusted(request.identity)) {
         refuse(request, 'country');
