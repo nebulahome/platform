@@ -26,6 +26,7 @@ import {
   UDP_UNCONNECTED,
   ownerOf,
   readSocketInodes,
+  readSocketInodesAs,
   readSockets,
   type ProcSocket,
 } from './proc/sockets.js';
@@ -56,6 +57,7 @@ function isNebulas(container: ContainerSummary): boolean {
 /** Nebula's perimeter, read again on a timer and when a container changes. */
 export class PerimeterWatch {
   readonly #procDir: string;
+  readonly #users: readonly string[];
   readonly #client: BusClient | undefined;
   readonly #logger: PlatformLogger;
   #value: Perimeter = { listening: new Map(), published: new Map(), containerAddresses: new Map() };
@@ -70,11 +72,18 @@ export class PerimeterWatch {
    *
    * @param options - Where to read.
    * @param options.procDir - `/proc`.
+   * @param options.users - The users Nebula's processes run as, whose descriptors only they can read.
    * @param options.client - The bus, for the supervisor; absent in fake mode.
    * @param options.logger - The logger.
    */
-  constructor(options: { procDir: string; client: BusClient | undefined; logger: PlatformLogger }) {
+  constructor(options: {
+    procDir: string;
+    users: readonly string[];
+    client: BusClient | undefined;
+    logger: PlatformLogger;
+  }) {
     this.#procDir = options.procDir;
+    this.#users = options.users;
     this.#client = options.client;
     this.#logger = options.logger;
   }
@@ -266,10 +275,14 @@ export class PerimeterWatch {
     const now = Date.now();
     if (!isForced && now - this.#scannedAt < RESCAN_MS) return;
     this.#scannedAt = now;
-    [this.#sockets, this.#inodes] = await Promise.all([
+    const [sockets, own, ...theirs] = await Promise.all([
       readSockets(this.#procDir),
       readSocketInodes(this.#procDir),
+      ...this.#users.map((user) => readSocketInodesAs(user, this.#procDir)),
     ]);
+    for (const inodes of theirs) for (const [inode, pid] of inodes) own.set(inode, pid);
+    this.#sockets = sockets;
+    this.#inodes = own;
   }
 
   /**

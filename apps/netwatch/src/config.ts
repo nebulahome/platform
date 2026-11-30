@@ -37,6 +37,16 @@ export const netwatchEnvSchema = runtimeEnvSchema
     NETWATCH_CONNTRACK: z.string().min(1).default('conntrack'),
     NETWATCH_NFT: z.string().min(1).default('nft'),
 
+    /**
+     * The users Nebula's processes run as (comma separated). Root in a container may not read where another
+     * user's descriptors point, so their sockets are read as each of them.
+     */
+    NETWATCH_SCAN_USERS: z
+      .string()
+      .regex(/^[a-z][a-z0-9-]*(?:,[a-z][a-z0-9-]*)*$|^$/)
+      .default('nebula,nebula-api')
+      .transform((list) => list.split(',').filter((user) => user !== '')),
+
     /** How often a summary goes to `core`. */
     NETWATCH_WINDOW_MS: z.coerce.number().int().min(1000).max(60_000).default(5000),
 

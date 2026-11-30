@@ -12,6 +12,8 @@ import { join } from 'node:path';
 
 import { formatIp } from '@nebulahome/geoip';
 
+import { runCommand } from '../conntrack/runner.js';
+
 /** A socket of the network namespace. */
 export type ProcSocket = {
   readonly protocol: 'tcp' | 'udp';
@@ -120,6 +122,50 @@ export async function readSocketInodes(procDir: string): Promise<Map<number, num
     }),
   );
   return inodes;
+}
+
+/**
+ * Reads what `ls -l` of every process's `fd` folder prints: a header per process, then a line per descriptor.
+ *
+ * @param text - The listing.
+ * @returns Inode to process id, for the descriptors that are sockets.
+ */
+export function parseFdListing(text: string): Map<number, number> {
+  const inodes = new Map<number, number>();
+  let pid: number | null = null;
+  for (const line of text.split('\n')) {
+    const header = /^\/[\w/.-]*\/(\d+)\/fd:$/.exec(line.trim());
+    if (header?.[1] !== undefined) {
+      pid = Number(header[1]);
+      continue;
+    }
+    const socket = /-> socket:\[(\d+)\]\s*$/.exec(line);
+    if (pid !== null && socket?.[1] !== undefined) inodes.set(Number(socket[1]), pid);
+  }
+  return inodes;
+}
+
+/**
+ * The same as {@link readSocketInodes}, read as another user. Root in a container has no CAP_SYS_PTRACE, so it may
+ * list another user's descriptors but not read where they point; the process's own user may. One `ls`, as that
+ * user, reads them all.
+ *
+ * @param user - The user, `nebula` or `nebula-api`.
+ * @param procDir - `/proc`.
+ * @returns Inode to process id; empty when the helper can't run (development, tests).
+ */
+export async function readSocketInodesAs(
+  user: string,
+  procDir: string,
+): Promise<Map<number, number>> {
+  const result = await runCommand(
+    's6-setuidgid',
+    [user, 'sh', '-c', 'ls -l "$1"/[0-9]*/fd 2>/dev/null', 'sh', procDir],
+    {
+      timeoutMs: 10_000,
+    },
+  );
+  return parseFdListing(result.stdout);
 }
 
 /** A process's parent and its command line. */

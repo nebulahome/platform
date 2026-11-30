@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { inRanges, parseFibTrie, parseInet6, parseRoutes, rangeSet, readHome } from './home.js';
-import { ownerOf, parseProcNet, procAddress, readSocketInodes } from './sockets.js';
+import { ownerOf, parseFdListing, parseProcNet, procAddress, readSocketInodes } from './sockets.js';
 
 const dirs: string[] = [];
 afterEach(async () => {
@@ -115,5 +115,27 @@ describe('who owns a socket', () => {
     expect(await ownerOf(proc, 51)).toBe('hub');
     expect(await ownerOf(proc, 61)).toBe('package:music');
     expect(await ownerOf(proc, 999)).toBeNull();
+  });
+});
+
+describe('parseFdListing', () => {
+  it('reads the sockets of a listing made as another user', () => {
+    const text = [
+      '/proc/651/fd:',
+      'total 0',
+      'lr-x------    1 nebula   nebula          64 Nov 30 11:50 0 -> /dev/null',
+      'lrwx------    1 nebula   nebula          64 Nov 30 11:50 21 -> socket:[26731]',
+      '',
+      '/proc/660/fd:',
+      'lrwx------    1 nebula-a nebula-a        64 Nov 30 11:50 3 -> socket:[30001]',
+      'lrwx------    1 nebula-a nebula-a        64 Nov 30 11:50 4 -> anon_inode:[eventpoll]',
+    ].join('\n');
+    expect(parseFdListing(text)).toEqual(
+      new Map([
+        [26731, 651],
+        [30001, 660],
+      ]),
+    );
+    expect(parseFdListing('ls: /proc/9/fd: Permission denied')).toEqual(new Map());
   });
 });

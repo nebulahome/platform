@@ -56,6 +56,7 @@ export class NetwatchService {
     const isFake = options.config.NETWATCH_SOURCE.startsWith('fake:');
     this.#perimeter = new PerimeterWatch({
       procDir: options.config.NETWATCH_PROC_DIR,
+      users: isFake ? [] : options.config.NETWATCH_SCAN_USERS,
       client: isFake ? undefined : options.client,
       logger: options.logger,
     });

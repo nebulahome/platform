@@ -57,6 +57,9 @@ export function runCommand(
         stderr: Buffer.concat(err).toString('utf8'),
       });
     });
+    // A command that ends before reading its input (or never reads it) would make the write fail with
+    // EPIPE: an error event nobody listened to ends the whole process (seen in the container).
+    child.stdin.on('error', () => undefined);
     child.stdin.end(options.input ?? '');
   });
 }
