@@ -29,6 +29,7 @@ import {
   type StateReport,
 } from '@nebulahome/contracts';
 import { secretsKeyFrom, type Database } from '@nebulahome/db';
+import { openGeo } from '@nebulahome/geoip';
 import { withTraceId, type PlatformLogger } from '@nebulahome/logging';
 
 import type { CoreConfig } from './config.js';
@@ -81,6 +82,9 @@ import { SystemMonitor } from './services/system-monitor.js';
 import { createSystemProbes } from './services/system-probes.js';
 import { runTelemetryIngest } from './services/telemetry-ingest.js';
 import { UpdatingSources } from './services/updating-sources.js';
+
+/** How often the location data is read again, in case `api` downloaded a new copy. */
+const GEO_REFRESH_MS = 60_000;
 
 /** What the service is built from. */
 export type CoreServiceOptions = {
@@ -141,6 +145,7 @@ export class CoreService {
   #quietTimeMonitor: QuietTimeMonitor | undefined;
   #calendarMonitor: CalendarMonitor | undefined;
   #icsFetcher: IcsFetcher | undefined;
+  #geoRefresh: NodeJS.Timeout | undefined;
   #updating: UpdatingSources | undefined;
   #client: BusClient | undefined;
   #subscriptions: BusSubscription[] = [];
@@ -455,6 +460,17 @@ export class CoreService {
       logger,
     });
 
+    // The location data `api` downloads: countries and networks of webhook callers and of the firewall's
+    // connections. Read again every minute, so a new copy is picked up without telling core.
+    const geo = await openGeo(resolveDataLayout(config).geoip);
+
+    this.#geoRefresh = setInterval(() => {
+      void geo.refresh().catch((error: unknown) => {
+        logger.warn({ err: error }, 'Could not read the location data again');
+      });
+    }, GEO_REFRESH_MS);
+    this.#geoRefresh.unref();
+
     const automationEngine = new AutomationEngine({
       db,
       client,
@@ -466,6 +482,7 @@ export class CoreService {
       newTraceId,
       secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),
       calendar: calendarMonitor,
+      geo,
     });
 
     this.#automationEngine = automationEngine;
@@ -629,6 +646,7 @@ export class CoreService {
     this.#quietTimeMonitor?.stop();
     this.#calendarMonitor?.stop();
     this.#icsFetcher?.stop();
+    clearInterval(this.#geoRefresh);
     this.#shutdown.abort();
 
     // Before the writers drain: a cancelled run is still written down.

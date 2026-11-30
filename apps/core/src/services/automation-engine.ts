@@ -61,6 +61,7 @@ import {
   type WebhookCallRequest,
 } from '@nebulahome/contracts';
 import { isSealed, openSecret, type Database } from '@nebulahome/db';
+import type { GeoLookup } from '@nebulahome/geoip';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import {
@@ -137,6 +138,9 @@ export type AutomationEngineOptions = {
 
   /** When calendar triggers fire. Absent in tests that need none: they report a problem. */
   readonly calendar?: Pick<CalendarMonitor, 'nextBoundary'>;
+
+  /** Countries and networks of addresses, for the webhook calls from outside. Absent in tests. */
+  readonly geo?: GeoLookup;
 
   /** The clock. */
   readonly now?: () => Date;
@@ -620,6 +624,8 @@ export class AutomationEngine {
       reply = { status: decision.status, outcome: decision.outcome, runId: null };
     }
 
+    const network = call.isLocal ? null : (this.#options.geo?.network(call.ip) ?? null);
+
     insertWebhookCall(this.#options.db, {
       time: receivedAt,
       hookId: call.hookId,
@@ -628,6 +634,8 @@ export class AutomationEngine {
       path: call.path,
       remoteIp: call.ip,
       isLocal: call.isLocal,
+      country: call.isLocal ? null : (this.#options.geo?.country(call.ip) ?? null),
+      asn: network?.asn ?? null,
       userAgent: call.userAgent,
       headers: call.headers,
       status: reply.status,
