@@ -93,7 +93,11 @@ export const FORWARDED_HEADERS = ['x-forwarded-for', 'forwarded', 'cf-connecting
 
 /** A machine connections pass through on their way here, trusted to say who is really connecting. */
 export const trustedProxySchema = z.strictObject({
-  address: addressOrRangeSchema,
+  // Every hop inside the range is believed about who is behind it: no wider than a /16, or an IPv6 /48.
+  address: addressOrRangeSchema.refine((text) => {
+    const prefix = text.split('/')[1];
+    return prefix === undefined || Number(prefix) >= (text.includes(':') ? 48 : 16);
+  }, 'No wider than a /16, or an IPv6 /48'),
   header: z.enum(FORWARDED_HEADERS),
   name: z.string().max(80),
 });
