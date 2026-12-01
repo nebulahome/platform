@@ -1,6 +1,6 @@
 {
   "name": "@nebulahome/proxy",
-  "version": "2026.10.0-alpha.90",
+  "version": "2026.10.0-alpha.91",
   "private": true,
   "type": "module",
   "scripts": {
