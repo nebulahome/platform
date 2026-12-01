@@ -20,6 +20,8 @@ import {
   AppIcon,
   Button,
   Checkbox,
+  copyText,
+  Facet,
   FormMessage,
   Modal,
   NoMatches,
@@ -32,7 +34,6 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { defineMessage, text, type Message } from '@/i18n/messages';
-import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { absoluteTime, relativeTime } from '@/lib/format-time';
 import { permissionDescription } from '@/lib/permission-descriptions';
@@ -40,7 +41,7 @@ import { matchesQuery } from '@/lib/search-text';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { OPEN_SEARCH_AND_FACET, searchAndFacetCodec } from '@/library/list-filters';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 import { SecretCode, SettingsRow, SettingsSection } from '@/routes/settings/settings-ui';
 import { TrustedSwitch } from '@/routes/settings/trusted-switch';
 import {

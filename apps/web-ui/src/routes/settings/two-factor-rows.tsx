@@ -20,10 +20,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, FormMessage, Modal, Pill, TextField } from '@nebulahome/ui';
+import { Button, copyText, FormMessage, Modal, Pill, TextField } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { SecretCode, SecretCodeList, SettingsRow } from '@/routes/settings/settings-ui';
 import {

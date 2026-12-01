@@ -203,4 +203,3 @@ export function facetChoices(
 }
 
 // Facet moved to the kit; the pages outside the library still import it from here.
-export { Facet } from '@nebulahome/ui';

@@ -21,6 +21,7 @@ import {
   Card,
   Checkbox,
   cn,
+  Facet,
   FilterChips,
   PageHeader,
   SearchField,
@@ -40,7 +41,7 @@ import { formatBytes } from '@/lib/format-bytes';
 import { relativeTime } from '@/lib/format-time';
 import { regionName } from '@/lib/region-names';
 import { useDebounced } from '@/lib/use-debounced';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 
 import { AddressDialogHost, useAddressParam } from './address-dialog';
 import { stateLabel, stateTextClass } from './address-parts';

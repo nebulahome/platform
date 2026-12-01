@@ -29,6 +29,7 @@ import {
   Collapse,
   CopyButton,
   CountTag,
+  Facet,
   FilterChips,
   GroupLabel,
   IconButton,
@@ -47,7 +48,7 @@ import { foldForSearch } from '@/lib/search-text';
 import { leaseBluetoothNearby } from '@/library/bluetooth-api';
 import { EmptyLine, rssiBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 
 /** How long before the lease runs out it is renewed. */
 const RENEW_MS = BLUETOOTH_NEARBY_LEASE_MS - 10_000;

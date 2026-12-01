@@ -23,9 +23,8 @@ import {
   type AliasTypeDef,
   type AliasView,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, GroupLabel, TabPanel, Tabs, toast } from '@nebulahome/ui';
+import { AppIcon, Button, Card, copyText, GroupLabel, TabPanel, Tabs, toast } from '@nebulahome/ui';
 
-import { copyText } from '@/lib/clipboard';
 import { relativeTime } from '@/lib/format-time';
 import { codeEntityReads } from '@/library/alias-model';
 import { saveJsonFile } from '@/library/library-file';

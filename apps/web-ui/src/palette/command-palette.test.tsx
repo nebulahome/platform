@@ -4,11 +4,10 @@ import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AutomationView, SceneView } from '@nebulahome/contracts';
-import { Modal } from '@nebulahome/ui';
+import { copyText, Modal } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { DASHBOARD_QUERY_KEYS } from '@/dashboard/api';
-import { copyText } from '@/lib/clipboard';
 import type * as LibraryApi from '@/library/api';
 import { applyScene, LIBRARY_QUERY_KEYS, updateAutomation } from '@/library/api';
 import { PACKAGE_QUERY_KEYS } from '@/packages/api';

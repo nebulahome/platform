@@ -77,7 +77,6 @@ export function DetailHeader(props: DetailHeaderProps) {
 }
 
 // DetailPlaceholder moved to the kit; the pages outside the library still import it from here.
-export { DetailPlaceholder } from '@nebulahome/ui';
 
 /** What the way back needs. */
 export type BackLinkProps = {

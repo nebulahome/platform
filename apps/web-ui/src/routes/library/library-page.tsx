@@ -198,4 +198,3 @@ export function PageScroll(props: { readonly children: ReactNode }) {
 }
 
 // Refusal moved to the kit; the package page still imports it from here.
-export { Refusal } from '@nebulahome/ui';

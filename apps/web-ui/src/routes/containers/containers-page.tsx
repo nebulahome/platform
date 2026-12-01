@@ -20,7 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Menu, NoMatches, SelectField, TILE_GRID } from '@nebulahome/ui';
+import { AppIcon, Button, Facet, Menu, NoMatches, SelectField, TILE_GRID } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { CONTAINER_QUERY_KEYS, dismissInstall, fetchContainers } from '@/containers/api';
@@ -40,7 +40,7 @@ import { ComposeEditorDialog } from '@/routes/containers/compose-editor-dialog';
 import { ComposeCard, ContainerCard, InstallCard } from '@/routes/containers/container-card';
 import { DockerUnavailable } from '@/routes/containers/container-parts';
 import { InstallContainerDialog } from '@/routes/containers/install-container-dialog';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryPage } from '@/routes/library/library-page';
 import { SearchWithInstall, StateFacet } from '@/routes/packages/catalogue-tools';
 

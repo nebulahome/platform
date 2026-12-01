@@ -20,6 +20,7 @@ import {
   Badge,
   Button,
   cn,
+  Facet,
   FormMessage,
   IconButton,
   Modal,
@@ -40,7 +41,7 @@ import { matchesQuery } from '@/lib/search-text';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { OPEN_PEOPLE_FILTER, PEOPLE_FILTER_CODEC } from '@/library/list-filters';
-import { Facet, facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
+import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
 import { SettingsPage } from '@/routes/settings/settings-ui';
 import { UserEditDialog } from '@/routes/settings/user-edit-dialog';
 import { SETTINGS_QUERY_KEYS, createUser, fetchRoles, fetchUsers } from '@/settings/api';

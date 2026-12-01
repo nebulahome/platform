@@ -18,6 +18,7 @@ import type { ComposeOperation, ContainerSummary } from '@nebulahome/contracts';
 import {
   Badge,
   Button,
+  DetailPlaceholder,
   FormMessage,
   Modal,
   Panel,
@@ -47,7 +48,6 @@ import {
   ContainerTile,
   dotOf,
 } from '@/routes/containers/container-parts';
-import { DetailPlaceholder } from '@/routes/library/detail-page';
 import { Fact } from '@/routes/library/entity/fact';
 import { LibraryPage } from '@/routes/library/library-page';
 import { MetaLine, Stat } from '@/routes/library/meta-line';

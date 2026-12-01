@@ -13,10 +13,17 @@ import {
   type AliasDetail,
   type AliasFallbackPolicy,
 } from '@nebulahome/contracts';
-import { AppIcon, Collapse, IconButton, IconWell, SelectField, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Collapse,
+  copyText,
+  IconButton,
+  IconWell,
+  SelectField,
+  toast,
+} from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
-import { copyText } from '@/lib/clipboard';
 import { absoluteTime } from '@/lib/format-time';
 import { NO_READING, readingOf } from '@/library/entity-reading';
 import { Ent } from '@/routes/library/aliases/alias-text';

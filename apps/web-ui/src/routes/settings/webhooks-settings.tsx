@@ -28,6 +28,8 @@ import {
   ChoiceChips,
   cn,
   Collapse,
+  copyText,
+  Facet,
   GroupLabel,
   IconButton,
   IconWell,
@@ -41,14 +43,13 @@ import {
 import { useSession } from '@/auth/session-store';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
-import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { absoluteTime, shortTime } from '@/lib/format-time';
 import { clockText } from '@/lib/format-time';
 import { METHOD_TONES } from '@/lib/http-methods';
 import { fetchWebhookCalls, fetchWebhooks, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { webhookAddress } from '@/routes/library/automation/webhook-fields';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 import {
   RowIcon,
   SettingsCard,

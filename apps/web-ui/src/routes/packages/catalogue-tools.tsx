@@ -5,9 +5,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Checkbox, cn, SearchField } from '@nebulahome/ui';
-
-import { Facet } from '@/routes/library/filter-sheet';
+import { Checkbox, cn, Facet, SearchField } from '@nebulahome/ui';
 
 /** What the facet of states needs. */
 export type StateFacetProps<TState extends string> = {

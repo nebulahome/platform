@@ -22,10 +22,10 @@ import {
   IconButton,
   NoMatches,
   SearchField,
+  SortHeader,
 } from '@nebulahome/ui';
 
 import { Avatar } from '@/components/avatar';
-import { SortHeader } from '@/components/sort-header';
 import { DASHBOARD_QUERY_KEYS, fetchAssignees, fetchManagedDashboards } from '@/dashboard/api';
 import { allCards } from '@/dashboard/dashboard-layout';
 import { collator } from '@/i18n/formatters';

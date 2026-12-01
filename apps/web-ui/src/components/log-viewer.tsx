@@ -25,6 +25,7 @@ import type { ContainerLogLine, ContainerLogsReply } from '@nebulahome/contracts
 import {
   AppIcon,
   cn,
+  copyText,
   IconButton,
   Panel,
   SearchField,
@@ -34,7 +35,6 @@ import {
 
 import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
-import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { readLine, type LogLevel, type LogTone, type ReadLine } from '@/lib/log-lines';
 import { saveTextFile } from '@/lib/save-text-file';
