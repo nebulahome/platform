@@ -428,6 +428,41 @@ export function SheetBlock(props: SheetBlockProps) {
   );
 }
 
+/** What a row with a control at its right needs. */
+export type SwitchRowProps = {
+  /** What it sets: "Oscillate". */
+  readonly title: string;
+
+  /** A line under the title, when it needs one: "Turns from side to side". */
+  readonly hint?: string;
+
+  /** The control at its right: a small switch, or a small choice. */
+  readonly children: ReactNode;
+};
+
+/**
+ * A row under a line, its words at the left and a small control at its right: Oscillate,
+ * Direction, Motion detection.
+ *
+ * @param props - See {@link SwitchRowProps}.
+ * @returns The row.
+ */
+export function SwitchRow(props: SwitchRowProps) {
+  return (
+    <div className="flex items-center gap-4 border-t border-border pt-4">
+      {props.hint === undefined ? (
+        <span className="grow text-ui">{props.title}</span>
+      ) : (
+        <div className="flex grow flex-col gap-0.5">
+          <span className="text-ui">{props.title}</span>
+          <span className="text-caption text-foreground-subtle">{props.hint}</span>
+        </div>
+      )}
+      {props.children}
+    </div>
+  );
+}
+
 /** One level of a levels bar. */
 export type Level = {
   readonly value: string;

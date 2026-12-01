@@ -20,6 +20,7 @@ import {
   LevelBar,
   QuickPicks,
   SheetBlock,
+  SwitchRow,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import { BigSwitch, ValueHead } from '@/routes/library/entity/sheet/parts/sheet-parts';
@@ -251,13 +252,10 @@ export function FanBody(props: SheetBodyProps) {
       {params?.canOscillate === true || params?.canReverse === true ? (
         <div className="flex flex-col gap-4">
           {params.canOscillate ? (
-            <div className="flex items-center gap-4 border-t border-border pt-4">
-              <div className="flex grow flex-col gap-0.5">
-                <span className="text-ui">{t('entity.sheet.fan.oscillate', 'Oscillate')}</span>
-                <span className="text-caption text-foreground-subtle">
-                  {t('entity.sheet.fan.oscillateHint', 'Turns from side to side')}
-                </span>
-              </div>
+            <SwitchRow
+              title={t('entity.sheet.fan.oscillate', 'Oscillate')}
+              hint={t('entity.sheet.fan.oscillateHint', 'Turns from side to side')}
+            >
               <BigSwitch
                 label={t('entity.sheet.fan.oscillate', 'Oscillate')}
                 size="small"
@@ -268,11 +266,10 @@ export function FanBody(props: SheetBodyProps) {
                   commander.send('fan', { command: 'set_oscillating', isOscillating: next });
                 }}
               />
-            </div>
+            </SwitchRow>
           ) : null}
           {params.canReverse ? (
-            <div className="flex items-center gap-4 border-t border-border pt-4">
-              <span className="grow text-ui">{t('entity.sheet.fan.direction', 'Direction')}</span>
+            <SwitchRow title={t('entity.sheet.fan.direction', 'Direction')}>
               <div className="w-47.5">
                 <OptionList
                   title={t('entity.sheet.fan.direction', 'Direction')}
@@ -289,7 +286,7 @@ export function FanBody(props: SheetBodyProps) {
                   }}
                 />
               </div>
-            </div>
+            </SwitchRow>
           ) : null}
         </div>
       ) : null}

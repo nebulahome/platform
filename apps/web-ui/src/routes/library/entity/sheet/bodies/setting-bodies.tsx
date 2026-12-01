@@ -21,6 +21,7 @@ import { OptionList, usePicked } from '@/routes/library/entity/sheet/parts/optio
 import {
   BlockHead,
   RoundAction,
+  SwitchRow,
   ThinSlider,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
@@ -32,24 +33,31 @@ import {
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
 
+/** What a choice row needs. */
+type ChoiceRowProps = {
+  /** The option. */
+  readonly label: string;
+
+  /** Whether it is the one chosen. */
+  readonly isChosen: boolean;
+
+  /** Picks it. */
+  readonly onPick: () => void;
+
+  /** A row of a short list (52 px), or of a long one (48 px). */
+  readonly size: 'large' | 'medium';
+
+  /** Whether it cannot be picked now. */
+  readonly disabled: boolean;
+};
+
 /**
- * A radio row: one option of a select, its ring filled when it is the one.
+ * A choice row: one option of a select, its ring filled when it is the one.
  *
- * @param props - The option, whether it is chosen, and what picking it does.
- * @param props.label - The option.
- * @param props.isChosen - Whether it is the one chosen.
- * @param props.onPick - Picks it.
- * @param props.isTall - Whether it is a row of a short list (52 px) or a long one (46 px).
- * @param props.disabled - Whether it cannot be picked now.
+ * @param props - See {@link ChoiceRowProps}.
  * @returns The row.
  */
-function RadioRow(props: {
-  label: string;
-  isChosen: boolean;
-  onPick: () => void;
-  isTall: boolean;
-  disabled: boolean;
-}) {
+function ChoiceRow(props: ChoiceRowProps) {
   return (
     <button
       type="button"
@@ -60,7 +68,7 @@ function RadioRow(props: {
       className={cn(
         'press flex shrink-0 cursor-pointer items-center gap-3 border px-3.5 text-left text-foreground',
         'transition-colors duration-200 disabled:cursor-not-allowed',
-        props.isTall ? 'h-13 rounded-inner text-title' : 'h-12 rounded-tile text-ui',
+        props.size === 'large' ? 'h-13 rounded-inner text-title' : 'h-12 rounded-tile text-ui',
         props.isChosen
           ? 'border-violet/45 bg-violet/8'
           : 'border-border bg-surface-raised/40 hover:border-border-strong hover:bg-surface-raised',
@@ -147,11 +155,11 @@ export function SelectBody(props: SheetBodyProps) {
           className="entity-stagger flex flex-col gap-2"
         >
           {options.map((option) => (
-            <RadioRow
+            <ChoiceRow
               key={option.value}
               label={option.label}
               isChosen={option.value === chosen}
-              isTall
+              size="large"
               disabled={disabled}
               onPick={() => {
                 pick(option.value);
@@ -190,11 +198,11 @@ export function SelectBody(props: SheetBodyProps) {
           className="entity-stagger -mr-2 flex max-h-96 flex-col gap-1.5 overflow-auto pr-2"
         >
           {found.map((option) => (
-            <RadioRow
+            <ChoiceRow
               key={option.value}
               label={option.label}
               isChosen={option.value === chosen}
-              isTall={false}
+              size="medium"
               disabled={disabled}
               onPick={() => {
                 pick(option.value);
@@ -589,10 +597,7 @@ export function CameraBody(props: SheetBodyProps) {
         ))}
       </div>
       {params.hasMotionDetection && !isOff ? (
-        <div className="flex items-center gap-4 border-t border-border pt-4">
-          <span className="grow text-ui">
-            {t('entity.sheet.camera.motionDetection', 'Motion detection')}
-          </span>
+        <SwitchRow title={t('entity.sheet.camera.motionDetection', 'Motion detection')}>
           <BigSwitch
             label={t('entity.sheet.camera.motionDetection', 'Motion detection')}
             size="small"
@@ -603,7 +608,7 @@ export function CameraBody(props: SheetBodyProps) {
               commander.send('camera', { command: 'set_motion_detection', isOn });
             }}
           />
-        </div>
+        </SwitchRow>
       ) : null}
       <span className="text-ui-sm text-foreground-subtle">
         {isOff
