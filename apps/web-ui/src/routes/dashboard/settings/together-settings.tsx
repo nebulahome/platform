@@ -8,7 +8,7 @@
  * card's name and icon, as the board draws them for this card.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type {
@@ -31,6 +31,7 @@ import { capabilityStateOf } from '@/library/entity-control';
 import { useCardSample } from '@/routes/dashboard/cards/card-sample';
 import { togetherMembers } from '@/routes/dashboard/cards/together-members';
 import { MemberMarks, membersCount } from '@/routes/dashboard/cards/together-parts';
+import { SettingsField } from '@/routes/dashboard/settings/settings-parts';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
 import { NameIconField } from '@/routes/library/name-icon-field';
 
@@ -71,25 +72,6 @@ function isLitIn(domain: TogetherDomain, state: CapabilityState): boolean {
     case 'thermostat':
       return state.thermostat !== undefined && state.thermostat.mode !== 'off';
   }
-}
-
-/**
- * Renders a field's label row, as the panel's own fields have it, and the control.
- *
- * @param props - The field.
- * @param props.label - What it sets.
- * @param props.children - The control.
- * @returns The field.
- */
-function Field(props: { readonly label: string; readonly children: ReactNode }) {
-  const { label, children } = props;
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="flex h-4.5 items-center text-caption text-foreground-subtle">{label}</span>
-      {children}
-    </div>
-  );
 }
 
 /** What the pick list needs. */
@@ -312,7 +294,7 @@ export function TogetherSettings(props: TypeSettingsProps<DashboardTogetherCard>
 
   return (
     <>
-      <Field label={t('dashboard.togetherSettings.members', 'Members')}>
+      <SettingsField label={t('dashboard.togetherSettings.members', 'Members')}>
         <Segmented
           isFilled
           label={t('dashboard.togetherSettings.members', 'Members')}
@@ -320,7 +302,7 @@ export function TogetherSettings(props: TypeSettingsProps<DashboardTogetherCard>
           value={members.mode}
           onChange={chooseMode}
         />
-      </Field>
+      </SettingsField>
 
       {members.mode === 'rule' ? (
         <>
@@ -347,7 +329,7 @@ export function TogetherSettings(props: TypeSettingsProps<DashboardTogetherCard>
             }}
           />
 
-          <Field label={t('dashboard.togetherSettings.leaveOut', 'Leave out')}>
+          <SettingsField label={t('dashboard.togetherSettings.leaveOut', 'Leave out')}>
             {/* One child: the field's gap would otherwise stay under the shut list. */}
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -417,7 +399,7 @@ export function TogetherSettings(props: TypeSettingsProps<DashboardTogetherCard>
                 />
               </Collapse>
             </div>
-          </Field>
+          </SettingsField>
 
           <div className="flex min-w-0 items-center justify-between gap-2.5 border-t border-border pt-3.5">
             <MemberMarks marks={marks} lit={LIT[domain]} />

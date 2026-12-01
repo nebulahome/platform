@@ -31,6 +31,7 @@ import type { DragLook } from '@/lib/block-drag';
 import { blockIdOf, carryBlockId } from '@/lib/block-ids';
 import { actionSummary, triggerSummary, type BlockNames } from '@/lib/block-summary';
 import { useBlockUi } from '@/lib/block-ui';
+import { WEEK_MS } from '@/lib/duration';
 import {
   blankAction,
   keepMeta,
@@ -56,9 +57,6 @@ import {
 } from '@/routes/library/editor-choices';
 import { EntityField } from '@/routes/library/entity-field';
 import { StateField, TriggerFields } from '@/routes/library/trigger-fields';
-
-/** The longest a wait may be: the format's week. */
-const WEEK_MS = 604_800_000;
 
 /** The glyph of Set entity by what it tells the entity (N-Blocks-Actions). */
 const COMMAND_GLYPHS: Readonly<Partial<Record<string, UiIconId>>> = {

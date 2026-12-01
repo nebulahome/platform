@@ -7,6 +7,9 @@
  */
 import { translate } from '@/i18n/messages';
 
+/** A week, in milliseconds: the longest a wait or a timeout may be set to. */
+export const WEEK_MS = 604_800_000;
+
 /** Milliseconds in each unit a duration is written in. */
 const UNITS: readonly (readonly [unit: string, ms: number])[] = [
   ['ms', 1],

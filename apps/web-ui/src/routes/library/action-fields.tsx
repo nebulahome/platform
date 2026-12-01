@@ -46,6 +46,7 @@ import {
   type CommandChoice,
   type CommandField,
 } from '@/lib/command-choices';
+import { WEEK_MS } from '@/lib/duration';
 import { partialEntityId } from '@/library/automation-draft';
 import {
   capabilityStateOf,
@@ -79,9 +80,6 @@ export type ActionFieldsProps = {
   /** Called with the action as it now stands. */
   readonly onChange: (action: AutomationAction) => void;
 };
-
-/** The longest a wait may be: the format's week. */
-const WEEK_MS = 604_800_000;
 
 /**
  * The capabilities an entity can be told something on.

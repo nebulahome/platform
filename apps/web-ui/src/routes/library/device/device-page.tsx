@@ -42,8 +42,8 @@ import {
   HealthStrip,
   HeroFact,
   HeroMark,
-  OverflowMenu,
   ListRow,
+  OverflowMenu,
   Pill,
   RowList,
   Section,
@@ -282,7 +282,7 @@ function EntityGroups(props: {
               )
             }
           >
-            <div className="flex flex-col rounded-card border border-border bg-surface px-5 py-0.5">
+            <RowList>
               {lines.length === 0 ? (
                 <p className="py-4 text-ui-sm text-foreground-subtle">
                   {t('device.device.allDisabled', 'All disabled.')}
@@ -317,7 +317,7 @@ function EntityGroups(props: {
                   )}
                 </p>
               ))}
-            </div>
+            </RowList>
           </Section>
         );
       })}

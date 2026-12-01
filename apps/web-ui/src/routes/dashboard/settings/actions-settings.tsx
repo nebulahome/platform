@@ -11,7 +11,8 @@ import { AppIcon, SelectField } from '@nebulahome/ui';
 
 import { hasCapability } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
-import { ChosenRow, moved, OverviewField } from '@/routes/dashboard/settings/overview-fields';
+import { ChosenRow, moved } from '@/routes/dashboard/settings/overview-fields';
+import { SettingsField } from '@/routes/dashboard/settings/settings-parts';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
 import { EntityTile } from '@/routes/library/entity-tile';
 
@@ -82,7 +83,7 @@ export function ActionsSettings(props: TypeSettingsProps<DashboardActionsCard>) 
 
   return (
     <>
-      <OverviewField
+      <SettingsField
         label={t('dashboard.settings.actions.buttons', 'Buttons')}
         note={t('dashboard.settings.list.countOf', '{{count}} of {{most}}', {
           count: items.length,
@@ -145,7 +146,7 @@ export function ActionsSettings(props: TypeSettingsProps<DashboardActionsCard>) 
             })}
           </ul>
         )}
-      </OverviewField>
+      </SettingsField>
       {items.length >= MOST ? null : (
         <SelectField
           label={t('dashboard.settings.actions.add', 'Add a button')}

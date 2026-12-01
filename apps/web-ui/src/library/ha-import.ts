@@ -18,6 +18,7 @@ import {
 } from '@nebulahome/contracts';
 
 import { translate } from '@/i18n/messages';
+import { WEEK_MS } from '@/lib/duration';
 import { toKey } from '@/library/automation-draft';
 import { hexToHs, kelvinToMireds } from '@/library/entity-control';
 
@@ -68,9 +69,6 @@ export type Converted<TItem> = {
 
 /** A record read from YAML. */
 type Raw = Readonly<Record<string, unknown>>;
-
-/** The longest wait the format takes: a week. */
-const WEEK_MS = 604_800_000;
 
 /** How long a ported automation may run, as a new one starts. */
 const DEFAULT_RUNTIME_MS = 300_000;

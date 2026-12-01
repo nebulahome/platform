@@ -13,7 +13,7 @@
  * options), its size - the only place a size is chosen, each one drawn as its cells - and then
  * its name and icon, the parts it shows, and what a tap does. At the foot, Remove and Copy.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -57,6 +57,7 @@ import { AutomationSettings } from '@/routes/dashboard/settings/automation-setti
 import { CompareSettings } from '@/routes/dashboard/settings/compare-settings';
 import { ListSettings } from '@/routes/dashboard/settings/list-settings';
 import { RoomSettings } from '@/routes/dashboard/settings/room-settings';
+import { SettingsField } from '@/routes/dashboard/settings/settings-parts';
 import { ShortcutSettings } from '@/routes/dashboard/settings/shortcut-settings';
 import { SummarySettings } from '@/routes/dashboard/settings/summary-settings';
 import { TogetherSettings } from '@/routes/dashboard/settings/together-settings';
@@ -114,33 +115,6 @@ const TYPE_NAMES = {
 } as const;
 
 /**
- * Renders one field of the panel: its label, a quiet note at the right, and the control.
- *
- * @param props - The field.
- * @param props.label - What it sets.
- * @param props.note - A quiet word at the right of the label.
- * @param props.children - The control.
- * @returns The field.
- */
-function Field(props: {
-  readonly label: string;
-  readonly note?: string | undefined;
-  readonly children: ReactNode;
-}) {
-  const { label, note, children } = props;
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex h-4.5 items-center justify-between gap-2 text-caption text-foreground-subtle">
-        <span>{label}</span>
-        {note === undefined ? null : <span>{note}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-/**
  * Renders a size as the small blocks of its cells.
  *
  * @param props - The size and whether it is chosen.
@@ -194,7 +168,7 @@ function SizeChoice(props: {
   const { label, sizes, value, missing, onChange } = props;
 
   return (
-    <Field label={label}>
+    <SettingsField label={label}>
       <div
         role="radiogroup"
         aria-label={label}
@@ -230,7 +204,7 @@ function SizeChoice(props: {
       {missing === undefined ? null : (
         <span className="text-caption text-foreground-subtle">{missing}</span>
       )}
-    </Field>
+    </SettingsField>
   );
 }
 
@@ -293,7 +267,7 @@ function EntityChooser(props: EntityChooserProps) {
 
   if (!isOpen) {
     return (
-      <Field label={t('dashboard.cardSettings.entity', 'Entity')}>
+      <SettingsField label={t('dashboard.cardSettings.entity', 'Entity')}>
         <button
           type="button"
           className="flex h-10 items-center gap-2 rounded-tile border border-border-strong bg-surface-raised px-3 text-left text-ui-sm transition-colors duration-150 hover:border-foreground-disabled"
@@ -318,12 +292,12 @@ function EntityChooser(props: EntityChooserProps) {
           </span>
           <AppIcon id="chevron-down" size={14} />
         </button>
-      </Field>
+      </SettingsField>
     );
   }
 
   return (
-    <Field
+    <SettingsField
       label={t('dashboard.cardSettings.entity', 'Entity')}
       note={t('dashboard.cardSettings.countOfKind', '{{count}} {{noun}}', {
         count: offered.length,
@@ -404,7 +378,7 @@ function EntityChooser(props: EntityChooserProps) {
           )}
         </ul>
       </div>
-    </Field>
+    </SettingsField>
   );
 }
 
@@ -790,7 +764,7 @@ export function CardSettings(props: CardSettingsProps) {
         ) : null}
 
         {card.type === 'clock' ? (
-          <Field label={t('dashboard.cardSettings.show', 'Show')}>
+          <SettingsField label={t('dashboard.cardSettings.show', 'Show')}>
             <div className="flex flex-col">
               <PartSwitch
                 label={t('dashboard.cardInspector.seconds', 'Seconds')}
@@ -812,7 +786,7 @@ export function CardSettings(props: CardSettingsProps) {
                 }}
               />
             </div>
-          </Field>
+          </SettingsField>
         ) : null}
 
         {card.type === 'energy' ? <EnergySettings card={card} onChange={change} /> : null}
@@ -910,7 +884,7 @@ function EntityOptions(props: {
   return (
     <>
       {parts.length === 0 ? null : (
-        <Field label={t('dashboard.cardSettings.show', 'Show')}>
+        <SettingsField label={t('dashboard.cardSettings.show', 'Show')}>
           <div className="flex flex-col">
             {parts.map((part, index) => (
               <PartSwitch
@@ -932,7 +906,7 @@ function EntityOptions(props: {
               />
             ))}
           </div>
-        </Field>
+        </SettingsField>
       )}
       <SelectField
         label={t('dashboard.cardSettings.whenTapped', 'When tapped')}

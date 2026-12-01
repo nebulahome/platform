@@ -12,33 +12,6 @@ import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { useAreas } from '@/routes/library/use-areas';
 
 /**
- * Renders a field of the panel: its label, a quiet note at the right, and the control.
- *
- * @param props - The field.
- * @param props.label - What it sets.
- * @param props.note - A quiet word at the right of the label.
- * @param props.children - The control.
- * @returns The field.
- */
-export function OverviewField(props: {
-  readonly label: string;
-  readonly note?: string | undefined;
-  readonly children: ReactNode;
-}) {
-  const { label, note, children } = props;
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex h-4.5 items-center justify-between gap-2 text-caption text-foreground-subtle">
-        <span>{label}</span>
-        {note === undefined ? null : <span>{note}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-/**
  * Renders a small round button of a chosen row.
  *
  * @param props - What it does.

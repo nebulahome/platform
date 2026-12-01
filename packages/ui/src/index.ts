@@ -116,7 +116,13 @@ export {
   type ListRowProps,
   type RowListProps,
 } from './components/list-row.js';
-export { Menu, type MenuItem, type MenuProps, type MenuState } from './components/menu.js';
+export {
+  Menu,
+  MENU_SURFACE,
+  type MenuItem,
+  type MenuProps,
+  type MenuState,
+} from './components/menu.js';
 export { MenuButton, type MenuButtonProps } from './components/menu-button.js';
 export { Note, type NoteProps, type NoteTone } from './components/note.js';
 export { OverflowMenu, type OverflowMenuProps } from './components/overflow-menu.js';
@@ -138,7 +144,8 @@ export {
   type TabsProps,
 } from './components/tabs.js';
 export { WizardSteps, type WizardStepsProps } from './components/wizard-steps.js';
-export { Hint, type HintProps, type HintSide } from './components/hint.js';
+export { Hint, type HintProps } from './components/hint.js';
+export type { HintSide } from './lib/hint-side.js';
 export { IconButton, type IconButtonProps } from './components/icon-button.js';
 export { Logo, type LogoProps } from './components/logo.js';
 export { Modal, type ModalProps } from './components/modal.js';

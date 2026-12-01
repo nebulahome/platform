@@ -3,18 +3,10 @@
  * in its tooltip and for a screen reader. Bare, the dot alone, for a cell where a word follows.
  */
 import { cn } from '../lib/cn.js';
+import { TONE_DOT, type DotTone } from '../lib/tone-dot.js';
 
 /** How a dot reads. */
-export type StatusDotTone = 'success' | 'warning' | 'danger' | 'neutral' | 'accent';
-
-/** The colour of each tone's dot. */
-const DOT_CLASSES: Readonly<Record<StatusDotTone, string>> = {
-  success: 'bg-success',
-  warning: 'bg-warning',
-  danger: 'bg-danger',
-  neutral: 'bg-foreground-subtle',
-  accent: 'bg-primary',
-};
+export type StatusDotTone = DotTone;
 
 /** What a dot needs. */
 export type StatusDotProps = {
@@ -44,7 +36,7 @@ export function StatusDot(props: StatusDotProps) {
         role="img"
         aria-label={props.title}
         title={props.title}
-        className={cn('size-1.5 shrink-0 rounded-full', DOT_CLASSES[props.tone])}
+        className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT[props.tone])}
       />
     );
   }
@@ -59,7 +51,7 @@ export function StatusDot(props: StatusDotProps) {
       <span
         className={cn(
           'size-2 rounded-full',
-          DOT_CLASSES[props.tone],
+          TONE_DOT[props.tone],
           props.isBusy === true ? 'animate-pulse' : null,
         )}
       />

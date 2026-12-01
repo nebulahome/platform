@@ -35,6 +35,7 @@ import { controlFace, type ControlFaceVariants } from '../lib/control-face.js';
 
 import { AppIcon } from './app-icon.js';
 import { FieldShell } from './field-shell.js';
+import { MENU_SURFACE } from './menu.js';
 
 /** One option. */
 export type SelectOption = {
@@ -390,10 +391,7 @@ export function SelectField(props: SelectFieldProps) {
                       ...(placement.top === undefined ? {} : { top: placement.top }),
                       ...(placement.bottom === undefined ? {} : { bottom: placement.bottom }),
                     }}
-                    className={cn(
-                      'z-50 overflow-y-auto rounded-tile border border-border-strong',
-                      'animate-rise bg-surface p-1 shadow-float',
-                    )}
+                    className={cn('z-50 animate-rise overflow-y-auto', MENU_SURFACE)}
                   >
                     {options.map((option, index) => [
                       option.group !== undefined && option.group !== options[index - 1]?.group ? (

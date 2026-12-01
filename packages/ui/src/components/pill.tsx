@@ -12,15 +12,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
-
-const DOT_CLASSES = {
-  neutral: 'bg-foreground-subtle',
-  success: 'bg-success',
-  warning: 'bg-warning',
-  danger: 'bg-danger',
-  accent: 'bg-primary',
-  cyan: 'bg-cyan',
-} as const;
+import { TONE_DOT, type DotTone } from '../lib/tone-dot.js';
 
 /** The word and its ground, for each tone. */
 const WORD_CLASSES = {
@@ -38,7 +30,7 @@ const pill = cva(
 );
 
 /** What a pill can say. */
-export type PillTone = keyof typeof DOT_CLASSES;
+export type PillTone = DotTone;
 
 /** What a pill needs. */
 export type PillProps = VariantProps<typeof pill> & {
@@ -63,10 +55,7 @@ export function Pill(props: PillProps) {
 
   return (
     <span className={cn(pill(), WORD_CLASSES[tone], className)}>
-      <span
-        aria-hidden="true"
-        className={cn('size-1.5 shrink-0 rounded-full', DOT_CLASSES[tone])}
-      />
+      <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT[tone])} />
       {children}
     </span>
   );

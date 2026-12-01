@@ -42,7 +42,7 @@ import { translate } from '@/i18n/messages';
 import { BlockDragProvider } from '@/lib/block-drag';
 import { BlockUiProvider } from '@/lib/block-ui';
 import { commandChoicesOf, commandLabel } from '@/lib/command-choices';
-import { formatDuration } from '@/lib/duration';
+import { formatDuration, WEEK_MS } from '@/lib/duration';
 import { clockText } from '@/lib/format-time';
 import { partLabel } from '@/library/alias-model';
 import type { AutomationDraft } from '@/library/automation-draft';
@@ -52,9 +52,6 @@ import { DurationField } from '@/routes/library/automation/duration-field';
 import { EditorHouseProvider } from '@/routes/library/automation/editor-house';
 import { Comparison, operatorOptions } from '@/routes/library/automation/entity-match-fields';
 import { StepFormulasProvider } from '@/routes/library/automation/step-formulas';
-
-/** The longest a change may be waited on: the format's week. */
-const WEEK_MS = 604_800_000;
 
 /** What the actions need. */
 export type PartActionsProps = {

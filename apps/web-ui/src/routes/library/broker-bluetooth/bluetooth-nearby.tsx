@@ -31,6 +31,7 @@ import {
   IconButton,
   Note,
   RadioGroup,
+  RowList,
   Segmented,
   Switch,
   type ActiveFilter,
@@ -480,21 +481,23 @@ export function BluetoothNearbyView(props: BluetoothNearbyViewProps) {
             : t('brokers.bluetooth.nearby.noneKept', 'Nothing heard matches. Clear a filter.')}
         </p>
       ) : (
-        <ul className="flex flex-col rounded-card border border-border bg-surface px-5 py-0.5">
-          {kept.map((item) => (
-            <NearbyRow
-              key={item.address}
-              item={item}
-              isOpen={open === item.address}
-              onToggle={() => {
-                setOpen(open === item.address ? null : item.address);
-              }}
-              onAdd={props.onAdd}
-              onIgnore={props.onIgnore}
-              addingAddress={props.addingAddress}
-            />
-          ))}
-        </ul>
+        <RowList>
+          <ul className="flex flex-col">
+            {kept.map((item) => (
+              <NearbyRow
+                key={item.address}
+                item={item}
+                isOpen={open === item.address}
+                onToggle={() => {
+                  setOpen(open === item.address ? null : item.address);
+                }}
+                onAdd={props.onAdd}
+                onIgnore={props.onIgnore}
+                addingAddress={props.addingAddress}
+              />
+            ))}
+          </ul>
+        </RowList>
       )}
     </div>
   );

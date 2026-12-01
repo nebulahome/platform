@@ -13,8 +13,7 @@
 import { cloneElement, useId, useRef, useState, type ReactElement } from 'react';
 
 import { cn } from '../lib/cn.js';
-
-import { hintSide, type HintSide } from './hint.js';
+import { hintSide, type HintSide } from '../lib/hint-side.js';
 
 /** What a tooltip needs. */
 export type TooltipProps = {

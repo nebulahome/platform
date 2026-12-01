@@ -665,19 +665,21 @@ export function BluetoothScanners(props: BluetoothScannersProps) {
           {t('brokers.bluetooth.noScanners', 'No adapter and no proxy yet.')}
         </p>
       ) : (
-        <ul className="flex flex-col rounded-card border border-border bg-surface px-5 py-0.5">
-          {scanners.map((scanner) => (
-            <ScannerRow
-              key={scanner.id}
-              scanner={scanner}
-              isOpen={open === scanner.id}
-              onToggle={() => {
-                setOpen(open === scanner.id ? null : scanner.id);
-              }}
-              {...props}
-            />
-          ))}
-        </ul>
+        <RowList>
+          <ul className="flex flex-col">
+            {scanners.map((scanner) => (
+              <ScannerRow
+                key={scanner.id}
+                scanner={scanner}
+                isOpen={open === scanner.id}
+                onToggle={() => {
+                  setOpen(open === scanner.id ? null : scanner.id);
+                }}
+                {...props}
+              />
+            ))}
+          </ul>
+        </RowList>
       )}
     </Section>
   );

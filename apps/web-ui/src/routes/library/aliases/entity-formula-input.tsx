@@ -10,7 +10,7 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { aliasExpressionNames, ENTITY_ID_PATTERN } from '@nebulahome/contracts';
-import { AppIcon } from '@nebulahome/ui';
+import { AppIcon, cn, MENU_SURFACE } from '@nebulahome/ui';
 
 import { AliasFormulaField, entityFormulaPainter } from '@/routes/library/alias-formula-field';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
@@ -172,7 +172,7 @@ export function EntityFormulaInput(props: EntityFormulaInputProps) {
           <div
             role="listbox"
             aria-label={t('library.aliasPage.entities', 'Entities')}
-            className="absolute top-full left-0 z-30 mt-1.5 flex w-85 flex-col rounded-tile border border-border-strong bg-surface p-1 shadow-float"
+            className={cn('absolute top-full left-0 z-30 mt-1.5 flex w-85 flex-col', MENU_SURFACE)}
           >
             <span className="px-3 pt-1.5 pb-1 font-mono text-label text-foreground-subtle uppercase">
               {t('library.aliasPage.entitiesCountHead', 'Entities · {{count}}', {
