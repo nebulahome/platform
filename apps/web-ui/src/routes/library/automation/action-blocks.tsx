@@ -45,6 +45,7 @@ import { AddBlock, BlockSequence } from '@/routes/library/automation/block-seque
 import { useBlockTools } from '@/routes/library/automation/block-tools';
 import { ConditionsField } from '@/routes/library/automation/condition-blocks';
 import { DurationField } from '@/routes/library/automation/duration-field';
+import { EditorBlock } from '@/routes/library/automation/editor-block';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { triggerGlyph } from '@/routes/library/automation/trigger-blocks';
 import {
@@ -307,28 +308,21 @@ function ActionBlock(props: ActionBlockProps) {
 
   return (
     <div data-block-closed={!ui.isOpen && holdsBlocks(action) ? id : undefined}>
-      <Block
+      <EditorBlock
         lane={CONTROL_KINDS.has(action.type) ? 'control' : 'then'}
         glyph={<AppIcon id={actionGlyph(action)} size={15} />}
         kind={kind}
         summary={action.name === undefined ? said : <span title={said}>{action.name}</span>}
         isWarning={isGone || isForEach || unavailableReason('action', action.type) !== undefined}
-        isOpen={ui.isOpen}
-        onToggle={ui.toggle}
-        isSelected={ui.isSelected}
-        onSelect={ui.select}
+        ui={ui}
+        tools={tools}
         isNested={isNested}
         grip={grip}
         onRemove={onRemove}
-        menu={tools.menu}
-        status={tools.status}
-        notice={tools.notice}
-        rename={tools.rename}
-        isDisabled={tools.isDisabled}
         branches={content.branches}
       >
         {content.fields}
-      </Block>
+      </EditorBlock>
     </div>
   );
 }
