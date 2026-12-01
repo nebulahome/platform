@@ -215,10 +215,46 @@ export const FIREWALL_PERIODS = ['1h', '24h', '7d', '30d'] as const;
 /** One of {@link FIREWALL_PERIODS}. */
 export type FirewallPeriod = (typeof FIREWALL_PERIODS)[number];
 
-/** The query of `GET /api/v1/firewall/summary`. */
+/** The four kinds of traffic the page's tiles and filters name: your network, let in, going out, stopped. */
+export const FIREWALL_KINDS = ['lan', 'in', 'out', 'stopped'] as const;
+
+/** One of {@link FIREWALL_KINDS}. */
+export type FirewallKind = (typeof FIREWALL_KINDS)[number];
+
+/** Who the page can narrow to: the people of the house, the trusted sessions and tokens (by their addresses). */
+export const FIREWALL_WHO = ['people', 'trusted'] as const;
+
+/** One of {@link FIREWALL_WHO}. */
+export type FirewallWho = (typeof FIREWALL_WHO)[number];
+
+/**
+ * A comma-separated list in a query string: `country=IT,DE`. Absent is an empty list (no narrowing).
+ *
+ * @param item - One value.
+ * @param max - How many at most.
+ * @returns The schema.
+ */
+function commaList<T extends z.ZodType<unknown, string>>(item: T, max: number) {
+  return z
+    .string()
+    .max(4096)
+    .transform((value) => value.split(',').filter((part) => part !== ''))
+    .pipe(z.array(item).max(max))
+    .optional()
+    .transform((list) => list ?? []);
+}
+
+/** The query of `GET /api/v1/firewall/summary`: the period, and what narrows it (every list empty: all of it). */
 export const firewallSummaryQuerySchema = z.object({
   period: z.enum(FIREWALL_PERIODS).default('24h'),
+  kind: commaList(z.enum(FIREWALL_KINDS), FIREWALL_KINDS.length),
+  country: commaList(countryCodeSchema, 250),
+  service: commaList(z.string().min(1).max(170), 24),
+  who: commaList(z.enum(FIREWALL_WHO), FIREWALL_WHO.length),
 });
+
+/** What narrows the summary. */
+export type FirewallSummaryQuery = z.output<typeof firewallSummaryQuerySchema>;
 
 /** Connections by what became of them. */
 const tallySchema = z.object({
@@ -248,6 +284,10 @@ export const firewallSummarySchema = z.object({
     previousLetIn: z.int().min(0),
     previousStopped: z.int().min(0),
     previousBytesIn: bytesSchema,
+
+    /** The same period just before, for the your network and going out tiles. */
+    previousLan: z.int().min(0).default(0),
+    previousOut: z.int().min(0).default(0),
 
     /** Distinct addresses and countries let in, and stopped. */
     addressesIn: z.int().min(0),

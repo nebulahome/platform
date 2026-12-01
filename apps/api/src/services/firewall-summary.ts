@@ -3,10 +3,77 @@
  * address in `history.firewall_traffic`: the tiles' totals, the bars of the Traffic chart, the countries of the map
  * and the parts of Nebula. The computer's other programs (`outcome = 'other'`) appear only as one count.
  */
-import { sql } from 'drizzle-orm';
+import { sql, type SQL } from 'drizzle-orm';
 
-import { COUNTRY_CODES, type FirewallPeriod, type FirewallSummary } from '@nebulahome/contracts';
+import {
+  COUNTRY_CODES,
+  type FirewallKind,
+  type FirewallPeriod,
+  type FirewallSummary,
+} from '@nebulahome/contracts';
 import type { Database } from '@nebulahome/db';
+
+/** What narrows a summary; every list empty is all of it. */
+export type FirewallSummaryFilters = {
+  readonly kind: readonly FirewallKind[];
+  readonly country: readonly string[];
+  readonly service: readonly string[];
+
+  /** The addresses of the people or trusted sessions asked for; null when nobody is asked for. */
+  readonly remotes: readonly string[] | null;
+};
+
+/** No narrowing. */
+export const NO_FIREWALL_FILTERS: FirewallSummaryFilters = {
+  kind: [],
+  country: [],
+  service: [],
+  remotes: null,
+};
+
+/** Each kind of the page, as the rows' `outcome`. */
+const OUTCOME_OF: Readonly<Record<FirewallKind, string>> = {
+  lan: 'lan',
+  in: 'let_in',
+  out: 'out',
+  stopped: 'stopped',
+};
+
+/**
+ * The `AND …` the filters add to every query of the summary. A kind leaves out the computer's other programs; a
+ * country leaves out your network (it has none); asking for people nobody is at gives nothing.
+ *
+ * @param filters - What narrows the summary.
+ * @returns The condition, empty without filters.
+ */
+export function summaryFilterSql(filters: FirewallSummaryFilters): SQL {
+  /**
+   * Values as bound parameters, comma-separated.
+   *
+   * @param values - The values.
+   * @returns The list.
+   */
+  const list = (values: readonly string[]): SQL =>
+    sql.join(
+      values.map((value) => sql`${value}`),
+      sql`, `,
+    );
+  const parts: SQL[] = [];
+  if (filters.kind.length > 0)
+    parts.push(sql`outcome IN (${list(filters.kind.map((kind) => OUTCOME_OF[kind]))})`);
+  if (filters.country.length > 0) parts.push(sql`country IN (${list(filters.country)})`);
+  if (filters.service.length > 0) parts.push(sql`service IN (${list(filters.service)})`);
+  if (filters.remotes !== null)
+    parts.push(
+      filters.remotes.length === 0
+        ? sql`false`
+        : sql`remote IN (${sql.join(
+            filters.remotes.map((remote) => sql`${remote}::inet`),
+            sql`, `,
+          )})`,
+    );
+  return parts.length === 0 ? sql`` : sql` AND ${sql.join(parts, sql` AND `)}`;
+}
 
 /** Each period: how far back, and the width of one bar. */
 export const FIREWALL_PERIOD_SPANS: Readonly<
@@ -33,7 +100,14 @@ type TotalsRow = OutcomeSums & {
   countries_stopped: Sum;
 };
 /** The connections of the period before. */
-type PreviousRow = { connections: Sum; let_in: Sum; stopped: Sum; bytes_in: Sum };
+type PreviousRow = {
+  connections: Sum;
+  let_in: Sum;
+  stopped: Sum;
+  bytes_in: Sum;
+  lan?: Sum;
+  out?: Sum;
+};
 /** One bar of the chart. */
 type SeriesRow = OutcomeSums & { at: string | Date; bytes_in: Sum; bytes_out: Sum };
 /** One country. */
@@ -57,12 +131,14 @@ function count(value: Sum | undefined): number {
  * @param db - The database.
  * @param period - The period.
  * @param now - Its end.
+ * @param filters - What narrows it; none by default.
  * @returns Everything the page draws.
  */
 export async function readFirewallSummary(
   db: Database,
   period: FirewallPeriod,
   now: Date,
+  filters: FirewallSummaryFilters = NO_FIREWALL_FILTERS,
 ): Promise<FirewallSummary> {
   const span = FIREWALL_PERIOD_SPANS[period];
   // The bars line up on whole buckets: the period starts at the beginning of its first one.
@@ -70,7 +146,8 @@ export async function readFirewallSummary(
   const to = now;
   const from = new Date(Math.floor((now.getTime() - span.ms) / bucketMs + 1) * bucketMs);
   const before = new Date(from.getTime() - span.ms);
-  const range = sql`time >= ${from.toISOString()}::timestamptz AND time < ${to.toISOString()}::timestamptz`;
+  const narrow = summaryFilterSql(filters);
+  const range = sql`time >= ${from.toISOString()}::timestamptz AND time < ${to.toISOString()}::timestamptz${narrow}`;
 
   // shortcut: every period reads the minute rows (30 days at most); switch the 7 and 30 days to the daily
   // aggregates (history.firewall_traffic_1d, _ip_1d) when a busy server makes them slow.
@@ -94,10 +171,12 @@ export async function readFirewallSummary(
         sum(connections) AS connections,
         sum(connections) FILTER (WHERE outcome = 'let_in') AS let_in,
         sum(connections) FILTER (WHERE outcome = 'stopped') AS stopped,
-        sum(bytes_in) AS bytes_in
+        sum(bytes_in) AS bytes_in,
+        sum(connections) FILTER (WHERE outcome = 'lan') AS lan,
+        sum(connections) FILTER (WHERE outcome = 'out') AS out
       FROM history.firewall_traffic
       WHERE outcome <> 'other'
-        AND time >= ${before.toISOString()}::timestamptz AND time < ${from.toISOString()}::timestamptz`),
+        AND time >= ${before.toISOString()}::timestamptz AND time < ${from.toISOString()}::timestamptz${narrow}`),
     db.execute<SeriesRow>(sql`
       SELECT
         time_bucket(${span.bucketSeconds} * interval '1 second', time, ${from.toISOString()}::timestamptz) AS at,
@@ -166,6 +245,8 @@ export async function readFirewallSummary(
       previousLetIn: count(previous[0]?.let_in),
       previousStopped: count(previous[0]?.stopped),
       previousBytesIn: count(previous[0]?.bytes_in),
+      previousLan: count(previous[0]?.lan),
+      previousOut: count(previous[0]?.out),
       addressesIn: count(total.addresses_in),
       countriesIn: count(total.countries_in),
       addressesStopped: count(total.addresses_stopped),

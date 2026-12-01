@@ -122,6 +122,23 @@ describe('the page', () => {
     expect(body.series).toHaveLength(30);
   });
 
+  it('reads the summary narrowed by the page filters, comma-separated', async () => {
+    const authorization = await bearer('firewall:read');
+    const narrowed = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/summary?period=24h&kind=stopped,in&country=IT,DE&service=web&who=people',
+      headers: { authorization },
+    });
+    expect(narrowed.statusCode).toBe(200);
+
+    const wrong = await server.inject({
+      method: 'GET',
+      url: '/api/v1/firewall/summary?kind=everything',
+      headers: { authorization },
+    });
+    expect(wrong.statusCode).toBe(400);
+  });
+
   it('is not shown without firewall:read', async () => {
     const response = await server.inject({
       method: 'GET',

@@ -28,6 +28,7 @@ import { defineRoute, type RouteEnvironment } from '../http/route.js';
 import { auditOrigin } from '../services/audit.js';
 import { readFirewallSettings } from '../services/firewall-settings.js';
 import { readFirewallSummary } from '../services/firewall-summary.js';
+import { readWhoAddresses } from '../services/firewall-who.js';
 import {
   auditableChanges,
   readSettingValues,
@@ -125,14 +126,18 @@ export function registerFirewallRoutes(environment: RouteEnvironment, context: A
     },
 
     /**
-     * Reads the tiles, the Traffic bars, the countries and the parts of Nebula for a period.
+     * Reads the tiles, the Traffic bars, the countries and the parts of Nebula for a period, narrowed by the
+     * page's filters.
      *
-     * @param route - The period and who is asking.
+     * @param route - The period, the filters and who is asking.
      * @returns The summary.
      */
     async (route): Promise<FirewallSummary> => {
       requirePermission(route.identity, 'firewall:read');
-      return readFirewallSummary(context.db, route.query.period, context.now());
+      const { period, kind, country, service, who } = route.query;
+      const now = context.now();
+      const remotes = await readWhoAddresses(context.db, who, now);
+      return readFirewallSummary(context.db, period, now, { kind, country, service, remotes });
     },
   );
 
