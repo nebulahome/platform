@@ -73,6 +73,7 @@ import {
   TextField,
   toast,
   Toaster,
+  ToggleChip,
   type BadgeTone,
 } from '@nebulahome/ui';
 
@@ -1261,6 +1262,24 @@ function Gallery() {
               </tr>
             </DataTable>
           </div>
+        </Section>
+
+        <Section
+          title="Toggle chip"
+          note="A filter or a legend you can switch: raised while on, bare while off."
+        >
+          <ToggleChip isOn label="All" count={128} onToggle={doNothing} />
+          <ToggleChip isOn={false} label="Stopped" count={4} onToggle={doNothing} />
+          <ToggleChip isOn dot="primary" label="Let in" count="1.2k" onToggle={doNothing} />
+          <ToggleChip
+            isOn={false}
+            dot="tag-orange"
+            label="Stopped"
+            count="31"
+            onToggle={doNothing}
+          />
+          <ToggleChip isOn dot="tag-teal" label="Your network" count="3.4k" />
+          <ToggleChip isOn size="large" label="Internet" count={12} onToggle={doNothing} />
         </Section>
 
         <Section

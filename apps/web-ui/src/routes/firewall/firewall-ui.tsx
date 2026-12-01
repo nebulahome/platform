@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 
-import { Card, CardHead, cn } from '@nebulahome/ui';
+import { Card, CardHead, cn, ToggleChip, type ToggleChipProps } from '@nebulahome/ui';
 
 /** The colour of each kind of traffic, as a CSS value of the theme. */
 export const TRAFFIC_TONE = {
@@ -43,6 +43,14 @@ export const TONE_CLASS = {
   TrafficTone,
   { bg: string; text: string; soft: string; border: string }
 >;
+
+/** The dot of each kind of traffic, in the legend's chips. */
+const DOT = {
+  in: 'primary',
+  stop: 'tag-orange',
+  out: 'tag-cyan',
+  lan: 'tag-teal',
+} as const satisfies Record<TrafficTone, ToggleChipProps['dot']>;
 
 /**
  * A card of the page, with its title, its line and what sits on its right.
@@ -89,38 +97,8 @@ export function LegendChip(props: {
   readonly onToggle?: (() => void) | undefined;
 }) {
   const { label, count, tone, isOn, onToggle } = props;
-  return (
-    <button
-      type="button"
-      aria-pressed={isOn}
-      onClick={onToggle}
-      disabled={onToggle === undefined}
-      className={cn(
-        'inline-flex h-8 items-center gap-2 rounded-pill border px-3 text-ui-sm whitespace-nowrap transition-colors disabled:cursor-default',
-        isOn
-          ? 'border-border-strong bg-surface-raised font-medium text-foreground'
-          : 'border-transparent text-foreground-subtle hover:enabled:text-foreground',
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'size-2 shrink-0 rounded-full border-[1.5px]',
-          TONE_CLASS[tone].border,
-          isOn && TONE_CLASS[tone].bg,
-        )}
-      />
-      {label}
-      <span
-        className={cn(
-          'font-mono text-caption',
-          isOn ? 'text-foreground-muted' : 'text-foreground-subtle',
-        )}
-      >
-        {count}
-      </span>
-    </button>
-  );
+
+  return <ToggleChip label={label} count={count} dot={DOT[tone]} isOn={isOn} onToggle={onToggle} />;
 }
 
 /**

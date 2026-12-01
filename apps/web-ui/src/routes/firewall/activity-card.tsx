@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FirewallLiveRow } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, TextField } from '@nebulahome/ui';
+import { AppIcon, Button, cn, TextField, ToggleChip } from '@nebulahome/ui';
 
 import { isContainer, serviceName, shortAddress } from '@/firewall/firewall-text';
 import {
@@ -180,36 +180,24 @@ export function ActivityCard(props: {
           className="flex flex-wrap gap-1"
         >
           {(['all', 'lan', 'internet', 'stopped'] as const).map((each) => (
-            <button
+            <ToggleChip
               key={each}
-              type="button"
-              aria-pressed={filter === each}
-              onClick={() => {
+              size="large"
+              label={
+                each === 'all'
+                  ? t('firewall.activity.all', 'All')
+                  : each === 'lan'
+                    ? t('firewall.activity.lan', 'Your network')
+                    : each === 'internet'
+                      ? t('firewall.activity.internet', 'Internet')
+                      : t('firewall.activity.stopped', 'Stopped')
+              }
+              count={counts[each]}
+              isOn={filter === each}
+              onToggle={() => {
                 setFilter(each);
               }}
-              className={cn(
-                'inline-flex h-9 items-center gap-2 rounded-pill border px-3.5 text-ui-sm whitespace-nowrap',
-                filter === each
-                  ? 'border-border-strong bg-surface-raised font-medium text-foreground'
-                  : 'border-transparent text-foreground-muted hover:text-foreground',
-              )}
-            >
-              {each === 'all'
-                ? t('firewall.activity.all', 'All')
-                : each === 'lan'
-                  ? t('firewall.activity.lan', 'Your network')
-                  : each === 'internet'
-                    ? t('firewall.activity.internet', 'Internet')
-                    : t('firewall.activity.stopped', 'Stopped')}
-              <span
-                className={cn(
-                  'font-mono text-caption',
-                  filter === each ? 'text-foreground-muted' : 'text-foreground-subtle',
-                )}
-              >
-                {counts[each]}
-              </span>
-            </button>
+            />
           ))}
         </div>
       </div>

@@ -14,7 +14,7 @@ import type {
   FirewallRequestItem,
   FirewallRequests,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, cn, PageHeader, Switch, toast } from '@nebulahome/ui';
+import { AppIcon, Button, Card, cn, PageHeader, Switch, toast, ToggleChip } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import {
@@ -320,23 +320,15 @@ export function RequestsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1">
               {chips.map(([value, label, count]) => (
-                <button
+                <ToggleChip
                   key={value}
-                  type="button"
-                  aria-pressed={result === value}
-                  onClick={() => {
+                  label={label}
+                  count={count}
+                  isOn={result === value}
+                  onToggle={() => {
                     setResult(value);
                   }}
-                  className={cn(
-                    'inline-flex h-8 items-center gap-2 rounded-pill border px-3 text-ui-sm',
-                    result === value
-                      ? 'border-border-strong bg-surface-raised font-medium text-foreground'
-                      : 'border-transparent text-foreground-muted hover:text-foreground',
-                  )}
-                >
-                  {label}
-                  <span className="font-mono text-caption text-foreground-subtle">{count}</span>
-                </button>
+                />
               ))}
             </div>
             <span className="flex items-center gap-2.5 text-ui-sm text-foreground-muted">

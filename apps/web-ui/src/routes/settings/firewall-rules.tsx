@@ -20,6 +20,7 @@ import {
   RadioGroup,
   Segmented,
   TextField,
+  ToggleChip,
   useNow,
   type MenuItem,
 } from '@nebulahome/ui';
@@ -244,23 +245,15 @@ export function FirewallRules() {
     >
       <div className="flex flex-wrap gap-1 py-3">
         {counts.map(([value, label, count]) => (
-          <button
+          <ToggleChip
             key={value}
-            type="button"
-            aria-pressed={filter === value}
-            onClick={() => {
+            label={label}
+            count={count}
+            isOn={filter === value}
+            onToggle={() => {
               setFilter(value);
             }}
-            className={cn(
-              'inline-flex h-8 items-center gap-2 rounded-pill border px-3 text-ui-sm',
-              filter === value
-                ? 'border-border-strong bg-surface-raised font-medium text-foreground'
-                : 'border-transparent text-foreground-muted hover:text-foreground',
-            )}
-          >
-            {label}
-            <span className="font-mono text-caption text-foreground-subtle">{count}</span>
-          </button>
+          />
         ))}
       </div>
       {shown.length === 0 ? (
