@@ -63,7 +63,7 @@ function clock(at: Date, isEnd: boolean): string {
 
 /**
  * The time a chart's bucket covers, written for its period: "20:30 – 21:00" for an hour or a day,
- * "Sun 29, 18:00 – 24:00" for a week, "29 Nov" for a month. The last bucket is still running, so
+ * "Sun, Nov 29, 18:00 – 24:00" for a week, "29 Nov" for a month. The last bucket is still running, so
  * it ends with the word for now.
  *
  * @param at - Where the bucket starts.
@@ -90,7 +90,8 @@ export function bucketSpan(
   }
 
   if (period === '7d') {
-    const day = dateTimeFormat({ weekday: 'short', day: 'numeric' }).format(at);
+    // With the month: weekday and day alone read "1 Tue" in English.
+    const day = dateTimeFormat({ weekday: 'short', day: 'numeric', month: 'short' }).format(at);
 
     return `${day}, ${clock(at, false)} – ${until}`;
   }

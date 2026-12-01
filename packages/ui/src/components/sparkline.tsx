@@ -34,9 +34,8 @@ const TOP = 14;
 /** How far above the bottom zero sits. */
 const FLOOR = 6;
 
-/** The bubble's size. */
-const TIP_W = 132;
-const TIP_H = 48;
+/** The bubble's height: its two lines, the gap and the padding; it is as wide as its words. */
+const TIP_H = 58;
 
 /** A point of the line. */
 export type SparkPoint = { readonly x: number; readonly y: number };
@@ -392,13 +391,12 @@ function Column(props: ColumnProps) {
       />
       <div
         className={cn(
-          'pointer-events-none absolute z-2 flex flex-col gap-0.75 rounded-field border border-border-strong bg-surface-raised px-2.5 py-1.75 shadow-float',
+          'pointer-events-none absolute z-2 flex w-max flex-col gap-0.75 rounded-field border border-border-strong bg-surface-raised px-2.5 py-1.75 shadow-float',
           shown,
         )}
         // eslint-disable-next-line react/forbid-dom-props -- the bubble sits beside its point
         style={{
-          width: TIP_W,
-          height: TIP_H,
+          minHeight: TIP_H,
           top,
           ...(side === 'right' ? { left: 'calc(50% + 12px)' } : { right: 'calc(50% + 12px)' }),
         }}

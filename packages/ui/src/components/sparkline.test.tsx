@@ -64,7 +64,7 @@ describe('the bubble', () => {
 
   it('is kept inside the chart at the top and at the bottom', () => {
     expect(tipPlace(0, 48, 14).top).toBe(-10);
-    expect(tipPlace(0, 48, BASE).top).toBe(SPARK_HEIGHT - 48 - 4);
+    expect(tipPlace(0, 48, BASE).top).toBe(SPARK_HEIGHT - 58 - 4);
   });
 });
 
