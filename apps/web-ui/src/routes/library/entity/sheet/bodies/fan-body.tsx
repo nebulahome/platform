@@ -17,9 +17,9 @@ import { paramsOf } from '@/library/entity-control';
 import { FanPicture } from '@/routes/library/entity/sheet/illustrations/fan-picture';
 import { knownIcon, OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import {
-  BlockHead,
   LevelBar,
   QuickPicks,
+  SheetBlock,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import { BigSwitch, ValueHead } from '@/routes/library/entity/sheet/parts/sheet-parts';
@@ -197,8 +197,7 @@ export function FanBody(props: SheetBodyProps) {
       ) : null}
 
       {presets.length === 0 ? null : count === 0 ? (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead title={t('entity.sheet.fan.preset', 'Preset')} />
+        <SheetBlock title={t('entity.sheet.fan.preset', 'Preset')}>
           <div
             role="radiogroup"
             aria-label={t('entity.sheet.fan.preset', 'Preset')}
@@ -230,13 +229,12 @@ export function FanBody(props: SheetBodyProps) {
               );
             })}
           </div>
-        </div>
+        </SheetBlock>
       ) : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead
-            title={t('entity.sheet.fan.preset', 'Preset')}
-            aside={isOn && preset !== null ? preset : t('entity.sheet.fan.manual', 'Manual')}
-          />
+        <SheetBlock
+          title={t('entity.sheet.fan.preset', 'Preset')}
+          aside={isOn && preset !== null ? preset : t('entity.sheet.fan.manual', 'Manual')}
+        >
           <OptionList
             title={t('entity.sheet.fan.preset', 'Preset')}
             options={presets.map((value) => ({ value }))}
@@ -247,7 +245,7 @@ export function FanBody(props: SheetBodyProps) {
               commander.send('fan', { command: 'set_preset', preset: next });
             }}
           />
-        </div>
+        </SheetBlock>
       )}
 
       {params?.canOscillate === true || params?.canReverse === true ? (

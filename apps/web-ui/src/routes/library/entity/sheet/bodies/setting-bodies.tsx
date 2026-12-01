@@ -19,14 +19,15 @@ import {
 import { HoldAction } from '@/routes/library/entity/sheet/parts/hold-action';
 import { OptionList, usePicked } from '@/routes/library/entity/sheet/parts/option-list';
 import {
+  BlockHead,
   RoundAction,
   ThinSlider,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import {
   BigSwitch,
-  MonoLabel,
   SendingSpinner,
+  SheetSearch,
 } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
@@ -171,24 +172,16 @@ export function SelectBody(props: SheetBodyProps) {
 
   return (
     <div className="flex grow flex-col gap-4">
-      <label className="flex h-10 items-center gap-2 rounded-tile border border-border-strong bg-surface-raised px-3 text-ui-sm text-foreground-subtle">
-        <AppIcon id="search" size={15} />
-        <input
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-          }}
-          placeholder={t('entity.sheet.select.find', 'Find an option')}
-          className="min-w-0 grow bg-transparent text-foreground outline-none placeholder:text-foreground-subtle"
-        />
-      </label>
+      <SheetSearch
+        value={search}
+        onChange={setSearch}
+        placeholder={t('entity.sheet.select.find', 'Find an option')}
+      />
       <div className="flex flex-col gap-2">
-        <div className="flex h-4.5 items-center justify-between gap-3">
-          <MonoLabel>{t('entity.sheet.select.all', 'All')}</MonoLabel>
-          <span className="text-ui-sm text-foreground-muted">
-            {t('entity.sheet.select.count', '{{count}} options', { count: options.length })}
-          </span>
-        </div>
+        <BlockHead
+          title={t('entity.sheet.select.all', 'All')}
+          aside={t('entity.sheet.select.count', '{{count}} options', { count: options.length })}
+        />
         {/* One list, the option chosen lit where it stands: never shown twice. */}
         <div
           ref={list}

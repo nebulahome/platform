@@ -31,9 +31,9 @@ import { isBusy } from '@/routes/library/entity/controls/control-block';
 import { OnOffBody } from '@/routes/library/entity/sheet/bodies/switch-body';
 import { OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import {
-  BlockHead,
   LevelBar,
   QuickPicks,
+  SheetBlock,
   ThinSlider,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
@@ -539,11 +539,10 @@ export function LightBody(props: SheetBodyProps) {
       ) : null}
 
       {isColorShown && hs.hasWhiteChannel ? (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead
-            title={t('entity.sheet.light.whiteChannel', 'White channel')}
-            aside={t('entity.sheet.percent', '{{value}}%', { value: Math.round(white.shown) })}
-          />
+        <SheetBlock
+          title={t('entity.sheet.light.whiteChannel', 'White channel')}
+          aside={t('entity.sheet.percent', '{{value}}%', { value: Math.round(white.shown) })}
+        >
           <ThinSlider
             label={t('entity.sheet.light.whiteChannel', 'White channel')}
             value={Math.round(white.shown)}
@@ -554,17 +553,16 @@ export function LightBody(props: SheetBodyProps) {
               commander.send('color_hs', { command: 'set_white', white: next });
             }}
           />
-        </div>
+        </SheetBlock>
       ) : null}
 
       {effects === null ? null : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead
-            title={t('entity.sheet.light.effect', 'Effect')}
-            aside={t('entity.sheet.light.fromTheLight', '{{count}} from the light', {
-              count: effects.effects.length,
-            })}
-          />
+        <SheetBlock
+          title={t('entity.sheet.light.effect', 'Effect')}
+          aside={t('entity.sheet.light.fromTheLight', '{{count}} from the light', {
+            count: effects.effects.length,
+          })}
+        >
           <OptionList
             title={t('entity.sheet.light.effect', 'Effect')}
             options={[
@@ -582,7 +580,7 @@ export function LightBody(props: SheetBodyProps) {
               });
             }}
           />
-        </div>
+        </SheetBlock>
       )}
     </div>
   );

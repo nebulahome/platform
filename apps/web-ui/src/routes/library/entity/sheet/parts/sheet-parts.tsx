@@ -55,6 +55,79 @@ export function SheetIconButton(props: SheetIconButtonProps) {
   );
 }
 
+/** What the head of the dialog needs. */
+export type SheetHeadProps = {
+  /** What stands first, before the mark: Back, in a list opened over the body. */
+  readonly lead?: ReactNode;
+
+  /** The tile with the glyph of what the dialog is about. */
+  readonly mark: ReactNode;
+
+  /** Its name. */
+  readonly title: string;
+
+  /** The line under the name. */
+  readonly sub: ReactNode;
+
+  /** The round buttons at its right: History, Settings, Close. */
+  readonly actions: ReactNode;
+};
+
+/**
+ * The head of the dialog and of a list opened in place of its body: the mark, the name with its
+ * line, and the round buttons.
+ *
+ * @param props - See {@link SheetHeadProps}.
+ * @returns The head.
+ */
+export function SheetHead(props: SheetHeadProps) {
+  return (
+    <div className="flex items-center gap-3 pt-5 pr-3.5 pb-4 pl-5">
+      {props.lead}
+      {props.mark}
+      <div className="flex min-w-0 grow flex-col gap-0.75 select-text">
+        <span className="truncate text-[17px] font-medium tracking-[-0.01em]">{props.title}</span>
+        <span className="truncate text-ui-sm text-foreground-subtle">{props.sub}</span>
+      </div>
+      {props.actions}
+    </div>
+  );
+}
+
+/** What the search over a long list needs. */
+export type SheetSearchProps = {
+  /** What is typed. */
+  readonly value: string;
+
+  /** Called with what is typed. */
+  readonly onChange: (value: string) => void;
+
+  /** What it finds: "Find an option". */
+  readonly placeholder: string;
+};
+
+/**
+ * The search over a long list of options, in the dialog.
+ *
+ * @param props - See {@link SheetSearchProps}.
+ * @returns The field.
+ */
+export function SheetSearch(props: SheetSearchProps) {
+  return (
+    <label className="flex h-10 items-center gap-2 rounded-tile border border-border-strong bg-surface-raised px-3 text-ui-sm text-foreground-subtle">
+      <AppIcon id="search" size={15} />
+      <input
+        value={props.value}
+        onChange={(event) => {
+          props.onChange(event.target.value);
+        }}
+        placeholder={props.placeholder}
+        className="min-w-0 grow bg-transparent text-foreground outline-none placeholder:text-foreground-subtle"
+      />
+    </label>
+  );
+}
+
 /** What the head of a raised sheet needs. */
 export type RaisedHeadProps = {
   /** What the sheet is: "Settings", "History". */

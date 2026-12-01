@@ -26,9 +26,9 @@ import { RoomMap } from '@/routes/library/entity/sheet/illustrations/room-map';
 import { OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import {
   BatteryRing,
-  BlockHead,
   LevelSteps,
   RoundAction,
+  SheetBlock,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
@@ -399,8 +399,7 @@ export function VacuumBody(props: SheetBodyProps) {
       />
 
       {params.cleanModes.length === 0 ? null : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead title={t('entity.sheet.robot.mode', 'Mode')} />
+        <SheetBlock title={t('entity.sheet.robot.mode', 'Mode')}>
           <OptionList
             title={t('entity.sheet.robot.mode', 'Mode')}
             options={params.cleanModes.map((value) => ({
@@ -420,7 +419,7 @@ export function VacuumBody(props: SheetBodyProps) {
               send({ command: 'set_clean_mode', cleanMode });
             }}
           />
-        </div>
+        </SheetBlock>
       )}
 
       {(
@@ -430,18 +429,18 @@ export function VacuumBody(props: SheetBodyProps) {
         ] as const
       ).map(([list, field, command, title]) =>
         params[list].length === 0 ? null : (
-          <div key={list} className="flex flex-col gap-2.5">
-            <BlockHead
-              title={title}
-              {...(params[list].length > 10 && vacuum[field] !== undefined
-                ? {
-                    aside: t('entity.sheet.robot.ofCount', '{{step}} of {{count}}', {
-                      step: params[list].indexOf(vacuum[field] ?? '') + 1,
-                      count: params[list].length,
-                    }),
-                  }
-                : {})}
-            />
+          <SheetBlock
+            key={list}
+            title={title}
+            {...(params[list].length > 10 && vacuum[field] !== undefined
+              ? {
+                  aside: t('entity.sheet.robot.ofCount', '{{step}} of {{count}}', {
+                    step: params[list].indexOf(vacuum[field] ?? '') + 1,
+                    count: params[list].length,
+                  }),
+                }
+              : {})}
+          >
             <LevelSteps
               title={title}
               levels={params[list].map((value) => ({ value, label: value }))}
@@ -452,7 +451,7 @@ export function VacuumBody(props: SheetBodyProps) {
                 send({ command, [field]: value });
               }}
             />
-          </div>
+          </SheetBlock>
         ),
       )}
     </div>

@@ -15,6 +15,11 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
 
 import {
+  SheetHead,
+  SheetIconButton,
+  SheetSearch,
+} from '@/routes/library/entity/sheet/parts/sheet-parts';
+import {
   TILE_LIT,
   TONE_CHOSEN,
   TONE_DOT,
@@ -358,57 +363,40 @@ export function ListViewPanel(props: ListViewPanelProps) {
 
   return (
     <div className="entity-slide flex flex-col">
-      <div className="flex items-center gap-3 pt-5 pr-3.5 pb-4 pl-5">
-        <button
-          type="button"
-          onClick={onBack}
-          aria-label={t('entity.sheet.list.back', 'Back')}
-          title={t('entity.sheet.list.back', 'Back')}
-          className="press-scale inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground-muted hover:bg-surface-raised"
-        >
-          <AppIcon id="chevron-left" size={18} />
-        </button>
-        <span
-          className={cn(
-            'flex size-11 shrink-0 items-center justify-center rounded-inner border',
-            TILE_LIT[tone],
-          )}
-        >
-          <AppIcon id="list" size={20} />
-        </span>
-        <div className="flex min-w-0 grow flex-col gap-0.75">
-          <span className="truncate text-[17px] font-medium tracking-[-0.01em]">{title}</span>
-          <span className="truncate text-ui-sm text-foreground-subtle">
-            {t('entity.sheet.list.options', '{{name}} · {{count}} options', {
-              name: entityName,
-              count: options.length,
-            })}
-          </span>
-        </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label={t('common.close', 'Close')}
-          title={t('common.close', 'Close')}
-          className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full text-foreground-muted hover:bg-surface-raised"
-        >
-          <AppIcon id="x" size={17} />
-        </button>
-      </div>
-      <div className="flex flex-col gap-4 px-6 pt-1 pb-6">
-        <label className="flex h-10 items-center gap-2 rounded-tile border border-border-strong bg-surface-raised px-3 text-ui-sm text-foreground-subtle">
-          <AppIcon id="search" size={15} />
-          <input
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-            }}
-            placeholder={t('entity.sheet.list.find', 'Find a {{what}}', {
-              what: title.toLowerCase(),
-            })}
-            className="min-w-0 grow bg-transparent text-foreground outline-none placeholder:text-foreground-subtle"
+      <SheetHead
+        lead={
+          <SheetIconButton
+            icon="chevron-left"
+            size={18}
+            label={t('entity.sheet.list.back', 'Back')}
+            onClick={onBack}
           />
-        </label>
+        }
+        mark={
+          <span
+            className={cn(
+              'flex size-11 shrink-0 items-center justify-center rounded-inner border',
+              TILE_LIT[tone],
+            )}
+          >
+            <AppIcon id="list" size={20} />
+          </span>
+        }
+        title={title}
+        sub={t('entity.sheet.list.options', '{{name}} · {{count}} options', {
+          name: entityName,
+          count: options.length,
+        })}
+        actions={<SheetIconButton icon="x" label={t('common.close', 'Close')} onClick={onClose} />}
+      />
+      <div className="flex flex-col gap-4 px-6 pt-1 pb-6">
+        <SheetSearch
+          value={search}
+          onChange={setSearch}
+          placeholder={t('entity.sheet.list.find', 'Find a {{what}}', {
+            what: title.toLowerCase(),
+          })}
+        />
         <div
           role="radiogroup"
           aria-label={title}

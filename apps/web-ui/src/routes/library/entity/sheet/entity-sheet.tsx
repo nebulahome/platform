@@ -28,7 +28,7 @@ import {
   ListViewPanel,
   type ListView,
 } from '@/routes/library/entity/sheet/parts/option-list';
-import { SheetIconButton } from '@/routes/library/entity/sheet/parts/sheet-parts';
+import { SheetHead, SheetIconButton } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import {
   SettingsSheet,
   type SheetSettingsChange,
@@ -236,66 +236,68 @@ export function EntitySheet(props: EntitySheetProps) {
               }
         }
       >
-        <div className="flex items-center gap-3 pt-5 pr-3.5 pb-4 pl-5">
-          <span
-            className={cn(
-              'relative flex size-11 shrink-0 items-center justify-center rounded-inner border',
-              'entity-tint',
-              isLit
-                ? cn(
-                    kind.color === undefined && TILE_LIT[tone],
-                    'shadow-[0_0_10px_-7px_currentColor]',
-                  )
-                : TILE_REST,
-            )}
-            // eslint-disable-next-line react/forbid-dom-props -- a lamp's tile takes the colour it shines in
-            style={
-              isLit && kind.color !== undefined
-                ? {
-                    color: kind.color,
-                    borderColor: `color-mix(in oklab, ${kind.color} 40%, transparent)`,
-                    backgroundColor: `color-mix(in oklab, ${kind.color} 15%, transparent)`,
-                  }
-                : undefined
-            }
-          >
-            {icon === undefined ? (
-              <AppIcon id={glyph} size={20} />
-            ) : (
-              <CatalogueIcon node={icon.node} frame={icon.frame} size={20} />
-            )}
-            {entity.isAvailable ? null : (
-              <span
-                aria-hidden="true"
-                className="entity-pop absolute -top-0.75 -right-0.75 size-2.5 rounded-full border-2 border-surface bg-danger"
-              />
-            )}
-          </span>
-          <div className="flex min-w-0 grow flex-col gap-0.75 select-text">
-            <span className="truncate text-[17px] font-medium tracking-[-0.01em]">
-              {entity.name}
+        <SheetHead
+          mark={
+            <span
+              className={cn(
+                'relative flex size-11 shrink-0 items-center justify-center rounded-inner border',
+                'entity-tint',
+                isLit
+                  ? cn(
+                      kind.color === undefined && TILE_LIT[tone],
+                      'shadow-[0_0_10px_-7px_currentColor]',
+                    )
+                  : TILE_REST,
+              )}
+              // eslint-disable-next-line react/forbid-dom-props -- a lamp's tile takes the colour it shines in
+              style={
+                isLit && kind.color !== undefined
+                  ? {
+                      color: kind.color,
+                      borderColor: `color-mix(in oklab, ${kind.color} 40%, transparent)`,
+                      backgroundColor: `color-mix(in oklab, ${kind.color} 15%, transparent)`,
+                    }
+                  : undefined
+              }
+            >
+              {icon === undefined ? (
+                <AppIcon id={glyph} size={20} />
+              ) : (
+                <CatalogueIcon node={icon.node} frame={icon.frame} size={20} />
+              )}
+              {entity.isAvailable ? null : (
+                <span
+                  aria-hidden="true"
+                  className="entity-pop absolute -top-0.75 -right-0.75 size-2.5 rounded-full border-2 border-surface bg-danger"
+                />
+              )}
             </span>
-            <span className="truncate text-ui-sm text-foreground-subtle">{sub}</span>
-          </div>
-          {drawer === null ? null : (
-            <SheetIconButton
-              icon="chart-line"
-              label={t('entity.sheet.history.title', 'History')}
-              isPressed={view === 'history'}
-              onClick={() => {
-                raise('history');
-              }}
-            />
-          )}
-          <SheetIconButton
-            icon="settings"
-            label={t('entity.sheet.settings.title', 'Settings')}
-            onClick={() => {
-              raise('settings');
-            }}
-          />
-          <SheetIconButton icon="x" label={t('common.close', 'Close')} onClick={onClose} />
-        </div>
+          }
+          title={entity.name}
+          sub={sub}
+          actions={
+            <>
+              {drawer === null ? null : (
+                <SheetIconButton
+                  icon="chart-line"
+                  label={t('entity.sheet.history.title', 'History')}
+                  isPressed={view === 'history'}
+                  onClick={() => {
+                    raise('history');
+                  }}
+                />
+              )}
+              <SheetIconButton
+                icon="settings"
+                label={t('entity.sheet.settings.title', 'Settings')}
+                onClick={() => {
+                  raise('settings');
+                }}
+              />
+              <SheetIconButton icon="x" label={t('common.close', 'Close')} onClick={onClose} />
+            </>
+          }
+        />
 
         {isEnabled ? null : (
           <Note

@@ -405,6 +405,28 @@ export function BlockHead(props: BlockHeadProps) {
   );
 }
 
+/** What a block of controls needs. */
+export type SheetBlockProps = BlockHeadProps & {
+  /** Its controls, under the head. */
+  readonly children: ReactNode;
+};
+
+/**
+ * A block of controls under its head: "PRESET" over the presets, "EFFECT · 4 from the light"
+ * over the effects.
+ *
+ * @param props - See {@link SheetBlockProps}.
+ * @returns The block.
+ */
+export function SheetBlock(props: SheetBlockProps) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <BlockHead title={props.title} aside={props.aside} />
+      {props.children}
+    </div>
+  );
+}
+
 /** One level of a levels bar. */
 export type Level = {
   readonly value: string;

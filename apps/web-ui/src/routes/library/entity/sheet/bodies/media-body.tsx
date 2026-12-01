@@ -17,7 +17,7 @@ import { AppIcon, cn, useNow, type UiIconId } from '@nebulahome/ui';
 import { hasCapability, paramsOf } from '@/library/entity-control';
 import { CoverArt, TvScreen } from '@/routes/library/entity/sheet/illustrations/media-art';
 import { ListViewContext, OptionList } from '@/routes/library/entity/sheet/parts/option-list';
-import { BlockHead, useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls';
+import { SheetBlock, useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import { SendingSpinner } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
@@ -621,13 +621,12 @@ export function MediaBody(props: SheetBodyProps) {
       {volumeRow}
 
       {params.soundModes.length === 0 ? null : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead
-            title={t('entity.sheet.media.soundMode', 'Sound mode')}
-            aside={t('entity.sheet.media.fromThePlayer', '{{count}} from the player', {
-              count: params.soundModes.length,
-            })}
-          />
+        <SheetBlock
+          title={t('entity.sheet.media.soundMode', 'Sound mode')}
+          aside={t('entity.sheet.media.fromThePlayer', '{{count}} from the player', {
+            count: params.soundModes.length,
+          })}
+        >
           <OptionList
             title={t('entity.sheet.media.soundMode', 'Sound mode')}
             options={params.soundModes.map((value) => ({ value }))}
@@ -639,7 +638,7 @@ export function MediaBody(props: SheetBodyProps) {
               send({ command: 'set_sound_mode', soundMode });
             }}
           />
-        </div>
+        </SheetBlock>
       )}
     </div>
   );

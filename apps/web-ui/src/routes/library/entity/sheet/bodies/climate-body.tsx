@@ -20,9 +20,9 @@ import { defineMessage, text, type Message } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
 import { OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import {
-  BlockHead,
   LevelSteps,
   RoundAction,
+  SheetBlock,
   ThinSlider,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
@@ -724,8 +724,7 @@ export function ClimateBody(props: SheetBodyProps) {
       ) : null}
 
       {params.presets.length === 0 ? null : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead title={t('entity.sheet.climate.preset', 'Preset')} />
+        <SheetBlock title={t('entity.sheet.climate.preset', 'Preset')}>
           <OptionList
             title={t('entity.sheet.climate.preset', 'Preset')}
             options={params.presets.map((value) => ({ value }))}
@@ -736,12 +735,11 @@ export function ClimateBody(props: SheetBodyProps) {
               send({ command: 'set_preset', preset });
             }}
           />
-        </div>
+        </SheetBlock>
       )}
 
       {fanModes.length === 0 ? null : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead title={t('entity.sheet.climate.fan', 'Fan')} />
+        <SheetBlock title={t('entity.sheet.climate.fan', 'Fan')}>
           {isFanBar ? (
             <div className="flex gap-2">
               {hasAutoFan ? (
@@ -790,7 +788,7 @@ export function ClimateBody(props: SheetBodyProps) {
               }}
             />
           )}
-        </div>
+        </SheetBlock>
       )}
 
       {(
@@ -805,8 +803,7 @@ export function ClimateBody(props: SheetBodyProps) {
         ] as const
       ).map(([list, field, command, title]) =>
         params[list].length === 0 ? null : (
-          <div key={list} className="flex flex-col gap-2.5">
-            <BlockHead title={title} />
+          <SheetBlock key={list} title={title}>
             <OptionList
               title={title}
               options={params[list].map((value) => ({ value }))}
@@ -819,7 +816,7 @@ export function ClimateBody(props: SheetBodyProps) {
                 send({ command, swingMode });
               }}
             />
-          </div>
+          </SheetBlock>
         ),
       )}
     </div>
