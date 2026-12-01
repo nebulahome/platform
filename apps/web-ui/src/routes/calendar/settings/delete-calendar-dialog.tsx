@@ -11,6 +11,7 @@ import type { CalendarView } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
+  Card,
   IconWell,
   Modal,
   ModalActions,
@@ -167,7 +168,7 @@ export function DeleteCalendarDialog(props: DeleteCalendarDialogProps) {
           <span className="text-ui-sm text-foreground-muted">
             {t('calendar.deleteCalendar.goes', 'This goes, and can’t be brought back:')}
           </span>
-          <ul className="flex flex-col rounded-card border border-border">
+          <Card as="ul" className="flex flex-col">
             <GoneRow
               icon="calendar"
               title={t('calendar.deleteCalendar.events', {
@@ -211,7 +212,7 @@ export function DeleteCalendarDialog(props: DeleteCalendarDialogProps) {
                 )}
               />
             ))}
-          </ul>
+          </Card>
         </div>
       )}
     </Modal>
