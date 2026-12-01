@@ -78,6 +78,9 @@ function LineSlider(props: LineSliderProps) {
         onPointerUp={(event) => {
           onCommit(Number(event.currentTarget.value));
         }}
+        onKeyUp={(event) => {
+          onCommit(Number(event.currentTarget.value));
+        }}
         className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
       />
     </div>

@@ -218,6 +218,18 @@ export function LightBody(props: SheetBodyProps) {
     reportedAt,
     commander.busy.has('color_temp'),
   );
+
+  /**
+   * Sends the colour temperature the slider was let go at, by pointer or by key.
+   *
+   * @param kelvin - Where the slider stands.
+   */
+  const sendKelvin = (kelvin: number): void => {
+    const next = kelvinToMireds(kelvin);
+
+    mireds.sent(next);
+    commander.send('color_temp', { command: 'set_color_temp', mireds: next });
+  };
   const white = usePendingValue(
     state.color_hs?.white ?? 0,
     reportedAt,
@@ -424,10 +436,10 @@ export function LightBody(props: SheetBodyProps) {
                 mireds.hold(kelvinToMireds(Number(event.target.value)));
               }}
               onPointerUp={(event) => {
-                const next = kelvinToMireds(Number(event.currentTarget.value));
-
-                mireds.sent(next);
-                commander.send('color_temp', { command: 'set_color_temp', mireds: next });
+                sendKelvin(Number(event.currentTarget.value));
+              }}
+              onKeyUp={(event) => {
+                sendKelvin(Number(event.currentTarget.value));
               }}
               className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
             />
