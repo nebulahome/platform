@@ -24,7 +24,7 @@ import { LIBRARY_QUERY_KEYS, triggerAutomation, updateAutomation } from '@/libra
 import { Caption, CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { useCardSample } from '@/routes/dashboard/cards/card-sample';
-import { RoundButton } from '@/routes/dashboard/cards/control-parts';
+import { RoundButton, StatCell } from '@/routes/dashboard/cards/control-parts';
 import {
   nextRunOf,
   useAutomationList,
@@ -285,27 +285,15 @@ export function AutomationCard(props: AutomationCardProps) {
       <div className="flex h-full items-center gap-5">
         <div className="w-40 shrink-0">{head}</div>
         <div className="grid min-w-0 grow grid-cols-2 gap-3">
-          <span className="flex min-w-0 flex-col gap-0.75">
-            <span className="text-label text-foreground-subtle">
-              {t('dashboard.cards.automationCard.lastRun', 'Last run')}
-            </span>
-            <span
-              className={cn(
-                'truncate text-title font-medium tabular-nums',
-                hasFailed ? 'text-danger' : 'text-foreground',
-              )}
-            >
-              {lastWords}
-            </span>
-          </span>
-          <span className="flex min-w-0 flex-col gap-0.75">
-            <span className="text-label text-foreground-subtle">
-              {t('dashboard.cards.automationCard.next', 'Next')}
-            </span>
-            <span className="truncate text-title font-medium text-foreground tabular-nums">
-              {isOn ? nextWords : t('dashboard.cards.automationCard.paused', 'Paused')}
-            </span>
-          </span>
+          <StatCell
+            label={t('dashboard.cards.automationCard.lastRun', 'Last run')}
+            className={hasFailed ? 'text-danger' : undefined}
+          >
+            {lastWords}
+          </StatCell>
+          <StatCell label={t('dashboard.cards.automationCard.next', 'Next')}>
+            {isOn ? nextWords : t('dashboard.cards.automationCard.paused', 'Paused')}
+          </StatCell>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           {runButton}

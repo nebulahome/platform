@@ -220,18 +220,26 @@ export function whenText(when: Date): string {
  *
  * @param props - The cell.
  * @param props.label - What it is.
+ * @param props.className - The value's colour class, when not the plain one: a run that failed.
  * @param props.children - Its value.
  * @returns The cell.
  */
-export function StatCell(props: { readonly label: string; readonly children: ReactNode }) {
-  const { label, children } = props;
+export function StatCell(props: {
+  readonly label: string;
+  readonly className?: string | undefined;
+  readonly children: ReactNode;
+}) {
+  const { label, className, children } = props;
 
   return (
     <div className="flex min-w-0 flex-col gap-0.75">
-      <span className="truncate text-label tracking-normal whitespace-nowrap text-foreground-subtle">
-        {label}
-      </span>
-      <span className="truncate text-title font-medium tracking-normal text-foreground tabular-nums">
+      <span className="truncate text-label whitespace-nowrap text-foreground-subtle">{label}</span>
+      <span
+        className={cn(
+          'truncate text-title font-medium tabular-nums transition-colors duration-200',
+          className ?? 'text-foreground',
+        )}
+      >
         {children}
       </span>
     </div>

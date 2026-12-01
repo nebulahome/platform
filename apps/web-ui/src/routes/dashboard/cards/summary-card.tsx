@@ -21,6 +21,7 @@ import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
 import { BigValue, Caption, forHowLong, StateWord } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame, type CardTap } from '@/routes/dashboard/cards/card-parts';
+import { StatCell } from '@/routes/dashboard/cards/control-parts';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
 import { useGroupCommand } from '@/routes/dashboard/cards/overview-command';
 import {
@@ -583,19 +584,9 @@ function GlanceFace(props: GlanceFaceProps) {
           {/* Columns as wide as their words, so a longer language still fits five. */}
           <div className="flex min-w-0 grow justify-between gap-2.5">
             {columns.map((column) => (
-              <div key={column.subject} className="flex min-w-0 flex-col gap-0.75">
-                <span className="text-label tracking-normal whitespace-nowrap text-foreground-subtle">
-                  {column.label}
-                </span>
-                <span
-                  className={cn(
-                    'truncate text-title font-medium tabular-nums transition-colors duration-200',
-                    column.color,
-                  )}
-                >
-                  {column.value}
-                </span>
-              </div>
+              <StatCell key={column.subject} label={column.label} className={column.color}>
+                {column.value}
+              </StatCell>
             ))}
           </div>
         </div>
