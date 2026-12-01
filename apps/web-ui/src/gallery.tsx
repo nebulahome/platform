@@ -592,9 +592,10 @@ function FirstRunSample() {
           setStep(Number(value));
         }}
       />
+      {/* `transform-gpu` makes the frame hold the layout's fixed sky, which would otherwise cover the page. */}
       <div
         data-sample="/setup"
-        className="relative h-[62rem] w-full overflow-hidden rounded-panel border border-border"
+        className="relative h-[62rem] w-full transform-gpu overflow-hidden rounded-panel border border-border"
       >
         <AuthLayout
           isWide
