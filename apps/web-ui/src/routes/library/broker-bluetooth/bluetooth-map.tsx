@@ -29,12 +29,12 @@ export type BluetoothLinkLook = 'adapter' | 'wifi' | 'strong' | 'fair' | 'weak' 
 
 /** How each link is drawn. */
 const LINK_STYLES: Record<BluetoothLinkLook, CSSProperties> = {
-  adapter: { stroke: '#5b9dff', strokeWidth: 2.2, opacity: 0.9 },
+  adapter: { stroke: 'var(--color-bluetooth)', strokeWidth: 2.2, opacity: 0.9 },
   wifi: { stroke: 'var(--color-cyan)', strokeWidth: 1.5, opacity: 0.7, strokeDasharray: '5 5' },
-  strong: { stroke: '#5b9dff', strokeWidth: 2.2, opacity: 0.9 },
-  fair: { stroke: '#5b9dff', strokeWidth: 1.5, opacity: 0.45 },
+  strong: { stroke: 'var(--color-bluetooth)', strokeWidth: 2.2, opacity: 0.9 },
+  fair: { stroke: 'var(--color-bluetooth)', strokeWidth: 1.5, opacity: 0.45 },
   weak: { stroke: 'var(--color-warning)', strokeWidth: 1.5, opacity: 0.8 },
-  connected: { stroke: '#5b9dff', strokeWidth: 3, opacity: 1 },
+  connected: { stroke: 'var(--color-bluetooth)', strokeWidth: 3, opacity: 1 },
 };
 
 /** One point of the map. */
@@ -270,7 +270,7 @@ function PointShape(props: { readonly point: BluetoothPoint; readonly isSelected
 
   if (point.kind === 'server') {
     return (
-      <span className="flex size-18 items-center justify-center rounded-panel border border-border-strong bg-surface-raised bluetooth-glow shadow-[0_0_0_10px_color-mix(in_oklab,#5b9dff_7%,transparent),0_0_60px_color-mix(in_oklab,#5b9dff_25%,transparent)]">
+      <span className="flex size-18 items-center justify-center rounded-panel border border-border-strong bg-surface-raised bluetooth-glow shadow-[0_0_0_10px_color-mix(in_oklab,var(--color-bluetooth)_7%,transparent),0_0_60px_color-mix(in_oklab,var(--color-bluetooth)_25%,transparent)]">
         <BluetoothLogo width={32} height={32} />
       </span>
     );
@@ -282,7 +282,7 @@ function PointShape(props: { readonly point: BluetoothPoint; readonly isSelected
         className={cn(
           'flex size-13 items-center justify-center rounded-card border-[1.5px] font-mono text-mono-ui ring-6',
           point.kind === 'adapter'
-            ? 'border-[#5b9dff]/70 bg-[#5b9dff]/14 text-[#5b9dff] ring-[#5b9dff]/6'
+            ? 'border-bluetooth/70 bg-bluetooth/14 text-bluetooth ring-bluetooth/6'
             : point.isOnline
               ? 'border-cyan/60 bg-cyan/12 text-cyan ring-cyan/6'
               : 'border-warning/60 bg-warning/12 text-warning ring-warning/6',
@@ -302,7 +302,7 @@ function PointShape(props: { readonly point: BluetoothPoint; readonly isSelected
     <span
       className={cn(
         'flex size-11 items-center justify-center rounded-full border-[1.5px] bg-surface-raised text-foreground-muted',
-        rssiBars(point.rssi) <= 1 ? 'border-warning/60' : 'border-[#5b9dff]/55',
+        rssiBars(point.rssi) <= 1 ? 'border-warning/60' : 'border-bluetooth/55',
         isSelected && 'border-primary ring-5 ring-primary/18',
       )}
     >
@@ -337,14 +337,14 @@ function PointLabel(props: {
           ? {
               name: point.name,
               line: t('brokers.bluetooth.map.thisServer', 'This server'),
-              tone: 'text-[#5b9dff]',
+              tone: 'text-bluetooth',
               isStrong: true,
             }
           : point.kind === 'adapter'
             ? {
                 name: point.name,
                 line: t('brokers.bluetooth.map.adapter', 'Local adapter'),
-                tone: 'text-[#5b9dff]',
+                tone: 'text-bluetooth',
                 isStrong: true,
               }
             : point.kind === 'proxy'

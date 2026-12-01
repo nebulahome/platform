@@ -463,7 +463,7 @@ export function SerialPorts(props: SerialPortsProps) {
                 >
                   <td className="py-3.5 pr-4 pl-5">
                     <span className="flex items-start gap-3.5">
-                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-[#f0c27b]">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-serial">
                         <AppIcon id={PORT_ICONS[port.kind]} size={15} />
                       </span>
                       <span className="flex min-w-0 flex-col gap-1">

@@ -315,7 +315,7 @@ export function AddRemoteDialog(props: AddRemoteDialogProps) {
               >
                 <span
                   className={cn(
-                    'flex size-11 shrink-0 items-center justify-center rounded-field bg-[#f7895c]/12',
+                    'flex size-11 shrink-0 items-center justify-center rounded-field bg-infrared/12',
                     INFRARED_TEXT,
                   )}
                 >

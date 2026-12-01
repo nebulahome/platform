@@ -107,7 +107,7 @@ export function PulseStrip(props: {
       aria-hidden="true"
       viewBox="0 0 1000 24"
       preserveAspectRatio="none"
-      className={cn('h-9 w-full rounded-field bg-rail px-2 text-[#f7895c]', props.className)}
+      className={cn('h-9 w-full rounded-field bg-rail px-2 text-infrared', props.className)}
     >
       <line x1="0" y1="20" x2="1000" y2="20" stroke="var(--color-border-strong)" strokeWidth="1" />
       {marks.map((mark) => (

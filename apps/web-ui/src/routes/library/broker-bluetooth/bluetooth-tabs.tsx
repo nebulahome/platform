@@ -260,7 +260,7 @@ export function BluetoothOverview(props: BluetoothOverviewProps) {
                       return (
                         <ListRow
                           key={each.address}
-                          icon={<AppIcon id="bluetooth" size={16} className="text-[#5b9dff]" />}
+                          icon={<AppIcon id="bluetooth" size={16} className="text-bluetooth" />}
                           title={
                             <span className="flex items-baseline gap-2">
                               {each.name ?? t('brokers.bluetooth.unnamed', 'Unnamed')}
@@ -451,7 +451,7 @@ export function NoAdapter(props: {
         </span>
       </Note>
       <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5">
-        <span className="flex size-10 items-center justify-center rounded-field bg-[#5b9dff]/12 text-[#5b9dff]">
+        <span className="flex size-10 items-center justify-center rounded-field bg-bluetooth/12 text-bluetooth">
           <AppIcon id="cpu" size={18} />
         </span>
         <span className="text-title font-medium text-foreground">
@@ -709,7 +709,7 @@ function ScannerRow(
   return (
     <li className="border-t border-border first:border-t-0">
       <div className="flex flex-wrap items-center gap-3.5 py-3.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised font-mono text-mono-ui text-[#5b9dff]">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised font-mono text-mono-ui text-bluetooth">
           {isAdapter ? (
             <AppIcon id="bluetooth" size={16} />
           ) : (
@@ -725,7 +725,7 @@ function ScannerRow(
             </span>
             {isAdapter ? (
               <>
-                <span className="inline-flex h-5.5 items-center rounded-pill border border-[#5b9dff]/45 bg-[#5b9dff]/10 px-2 text-caption text-[#5b9dff]">
+                <span className="inline-flex h-5.5 items-center rounded-pill border border-bluetooth/45 bg-bluetooth/10 px-2 text-caption text-bluetooth">
                   {t('brokers.bluetooth.localAdapter', 'Local adapter')}
                 </span>
                 <CapabilityChip>{t('brokers.bluetooth.connects', 'Connects')}</CapabilityChip>

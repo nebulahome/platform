@@ -341,7 +341,7 @@ export function AddProxyDialog(props: AddProxyDialogProps) {
                         )
                       }
                     >
-                      <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised font-mono text-mono-caption text-[#5b9dff]">
+                      <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised font-mono text-mono-caption text-bluetooth">
                         {each.vendorId.slice(0, 1).toUpperCase()}
                       </span>
                       <span className="flex min-w-0 flex-col">
@@ -363,7 +363,7 @@ export function AddProxyDialog(props: AddProxyDialogProps) {
         {step === 1 && device !== undefined ? (
           <>
             <div className="flex items-start gap-3.5 rounded-inner border border-border px-4 py-3.5">
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised font-mono text-mono-ui text-[#5b9dff]">
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised font-mono text-mono-ui text-bluetooth">
                 {device.name.slice(0, 1).toUpperCase()}
               </span>
               <span className="flex flex-col gap-1">

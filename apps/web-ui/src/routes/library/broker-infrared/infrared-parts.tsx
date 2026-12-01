@@ -17,7 +17,7 @@ import { translate } from '@/i18n/messages';
 import { CapabilityChip } from '@/routes/library/broker-parts';
 
 /** The broker's colour, as text: the glyph's orange. */
-export const INFRARED_TEXT = 'text-[#f7895c]';
+export const INFRARED_TEXT = 'text-infrared';
 
 /** The glyph of each kind of remote. */
 export const KIND_ICONS: Readonly<Record<InfraredRemoteKind, UiIconId>> = {
@@ -98,7 +98,7 @@ export function BlasterChips(props: { readonly blaster: InfraredBlaster }) {
         <span
           key={signal}
           className={cn(
-            'inline-flex h-5.5 items-center rounded-pill border border-[#f7895c]/45 bg-[#f7895c]/10 px-2 text-caption whitespace-nowrap',
+            'inline-flex h-5.5 items-center rounded-pill border border-infrared/45 bg-infrared/10 px-2 text-caption whitespace-nowrap',
             INFRARED_TEXT,
           )}
         >
@@ -149,7 +149,7 @@ export function ProtocolPill(props: { readonly protocol: InfraredProtocol | null
   ) : (
     <span
       className={cn(
-        'inline-flex h-5.5 items-center rounded-pill border border-[#f7895c]/45 bg-[#f7895c]/10 px-2 text-caption font-medium',
+        'inline-flex h-5.5 items-center rounded-pill border border-infrared/45 bg-infrared/10 px-2 text-caption font-medium',
         INFRARED_TEXT,
       )}
     >

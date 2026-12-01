@@ -445,10 +445,10 @@ function Ready(props: { readonly blasterName: string; readonly signal: InfraredS
     <div className="flex flex-col gap-4">
       <div
         aria-hidden="true"
-        className="flex items-center gap-5 rounded-card border border-border bg-[radial-gradient(circle_at_85%_50%,color-mix(in_srgb,#f7895c_14%,transparent),transparent_55%)] px-8 py-7"
+        className="flex items-center gap-5 rounded-card border border-border bg-[radial-gradient(circle_at_85%_50%,color-mix(in_srgb,var(--color-infrared)_14%,transparent),transparent_55%)] px-8 py-7"
       >
         <span className="flex h-24 w-13 shrink-0 flex-col items-center gap-2 rounded-inner border border-border-strong bg-surface-raised pt-3">
-          <span className="size-2 rounded-full bg-[#f7895c]" />
+          <span className="size-2 rounded-full bg-infrared" />
           <span className="grid grid-cols-2 gap-1.5">
             {['a', 'b', 'c', 'd', 'e', 'f'].map((key) => (
               <span key={key} className="size-2.5 rounded-[3px] bg-border-strong" />
@@ -456,7 +456,7 @@ function Ready(props: { readonly blasterName: string; readonly signal: InfraredS
           </span>
         </span>
         <span className="relative flex grow items-center">
-          <span className="h-0 grow border-t-2 border-dashed border-[#f7895c]/80" />
+          <span className="h-0 grow border-t-2 border-dashed border-infrared/80" />
           <span className="absolute -top-6 left-1/2 -translate-x-1/2 font-mono text-mono-caption text-foreground-subtle">
             {t('brokers.infrared.learn.tenCm', 'about 10 cm')}
           </span>
@@ -541,7 +541,7 @@ function Listening(props: {
             cy="90"
             r={radius}
             fill="none"
-            stroke="#f7895c"
+            stroke="var(--color-infrared)"
             strokeWidth="5"
             strokeLinecap="round"
             strokeDasharray={length}
@@ -549,7 +549,7 @@ function Listening(props: {
             className="transition-[stroke-dashoffset] duration-1000 ease-linear"
           />
         </svg>
-        <span className="absolute inset-4 rounded-full bg-[#f7895c]/6 motion-safe:animate-pulse" />
+        <span className="absolute inset-4 rounded-full bg-infrared/6 motion-safe:animate-pulse" />
         <span className="relative flex size-16 items-center justify-center rounded-inner border border-border-strong bg-surface-raised infrared-glow">
           <InfraredLogo width={30} height={30} />
         </span>

@@ -132,6 +132,15 @@
   /** Thread, on a network map: its links, its routers. */
   --color-thread: #e879f9;
 
+  /** Bluetooth: its broker's mark, its scanners, the links of its map. The same in both themes. */
+  --color-bluetooth: #5b9dff;
+
+  /** Infrared: the remotes, the blasters, a signal being learned. The same in both themes. */
+  --color-infrared: #f7895c;
+
+  /** A serial port and what hangs off it. The same in both themes. */
+  --color-serial: #f0c27b;
+
   /* --- states ------------------------------------------------------------------------------ */
 
   --color-success: #52cd86;
@@ -848,7 +857,7 @@
 @utility bluetooth-glow {
   background-image: radial-gradient(
     120% 120% at 0% 0%,
-    color-mix(in srgb, #5b9dff 20%, transparent),
+    color-mix(in srgb, var(--color-bluetooth) 20%, transparent),
     transparent 60%
   );
 }
@@ -856,7 +865,7 @@
 @utility serial-glow {
   background-image: radial-gradient(
     120% 120% at 0% 0%,
-    color-mix(in srgb, #f0c27b 18%, transparent),
+    color-mix(in srgb, var(--color-serial) 18%, transparent),
     transparent 60%
   );
 }
@@ -864,7 +873,7 @@
 @utility infrared-glow {
   background-image: radial-gradient(
     120% 120% at 0% 0%,
-    color-mix(in srgb, #f7895c 18%, transparent),
+    color-mix(in srgb, var(--color-infrared) 18%, transparent),
     transparent 60%
   );
 }

@@ -251,7 +251,7 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
             }}
             className="items-start py-3.5"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-[#5b9dff]/12 text-[#5b9dff]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-bluetooth/12 text-bluetooth">
               <AppIcon id="bluetooth" size={18} />
             </span>
             <span className="flex min-w-0 flex-col gap-0.5">
