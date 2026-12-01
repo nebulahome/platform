@@ -12,6 +12,7 @@ import {
   AppIcon,
   Button,
   cn,
+  GroupLabel,
   IconButton,
   OverflowMenu,
   TAG_FILL_CLASSES,
@@ -50,9 +51,6 @@ type Dialog =
   | { readonly at: 'ready'; readonly feed: CalendarFeed; readonly isNew: boolean }
   | { readonly at: 'edit'; readonly feed: CalendarFeed }
   | { readonly at: 'revoke'; readonly feed: CalendarFeed };
-
-/** A column's heading. */
-const HEAD = 'font-mono text-label text-foreground-subtle uppercase';
 
 /** The columns of the table. */
 const GRID =
@@ -150,13 +148,13 @@ export function ShareTab(props: ShareTabProps) {
       ) : (
         <section className="rounded-card border border-border bg-surface shadow-edge">
           <div className={cn(GRID, 'border-b border-border py-3 pr-4 pl-5')} aria-hidden="true">
-            <span className={HEAD}>{t('calendar.share.columnLink', 'Link')}</span>
-            <span className={cn(HEAD, 'max-md:hidden')}>
+            <GroupLabel>{t('calendar.share.columnLink', 'Link')}</GroupLabel>
+            <GroupLabel className="max-md:hidden">
               {t('calendar.share.columnCalendars', 'Calendars')}
-            </span>
-            <span className={cn(HEAD, 'max-md:hidden')}>
+            </GroupLabel>
+            <GroupLabel className="max-md:hidden">
               {t('calendar.share.columnRead', 'Last read')}
-            </span>
+            </GroupLabel>
             <span />
           </div>
           {feeds.map((feed) => {

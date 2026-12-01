@@ -8,7 +8,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 
 import { clockText } from '@/lib/format-time';
 import { usePicked } from '@/routes/library/entity/sheet/parts/option-list';
@@ -383,7 +383,7 @@ export type BlockHeadProps = {
 export function BlockHead(props: BlockHeadProps) {
   return (
     <div className="flex h-4.5 items-center justify-between gap-3">
-      <span className="font-mono text-label text-foreground-subtle uppercase">{props.title}</span>
+      <GroupLabel>{props.title}</GroupLabel>
       {props.aside === undefined ? null : (
         <span className="text-ui-sm text-foreground-muted">{props.aside}</span>
       )}

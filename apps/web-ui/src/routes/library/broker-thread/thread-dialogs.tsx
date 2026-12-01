@@ -20,6 +20,7 @@ import type { ThreadRadio, ThreadSetupRequest, ThreadStatus } from '@nebulahome/
 import {
   AppIcon,
   Button,
+  GroupLabel,
   Modal,
   Note,
   Segmented,
@@ -243,9 +244,7 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
 
         {step === 0 ? (
           <div role="radiogroup" className="flex flex-col gap-2.5">
-            <span className="font-mono text-label text-foreground-subtle uppercase">
-              {t('brokers.thread.setup.freePorts', 'Free serial ports')}
-            </span>
+            <GroupLabel>{t('brokers.thread.setup.freePorts', 'Free serial ports')}</GroupLabel>
             {radioList.length === 0 ? (
               <p className="text-ui-sm text-foreground-subtle">
                 {t(
@@ -267,9 +266,7 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
                 />
               ))
             )}
-            <span className="mt-1 font-mono text-label text-foreground-subtle uppercase">
-              {t('brokers.thread.setup.or', 'Or')}
-            </span>
+            <GroupLabel className="mt-1">{t('brokers.thread.setup.or', 'Or')}</GroupLabel>
             <ChoiceCard
               isChosen={isExternal}
               onSelect={() => {
@@ -605,7 +602,6 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
       onClose();
     },
   });
-  const group = 'font-mono text-label text-foreground-subtle uppercase';
   const row = 'flex flex-wrap items-center justify-between gap-3 py-3';
   const isDatasetValid = /^(?:[0-9a-fA-F]{2})+$/u.test(dataset.trim());
 
@@ -640,7 +636,7 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
         }
       >
         <div className="flex flex-col">
-          <span className={group}>{t('brokers.thread.settings.network', 'Network')}</span>
+          <GroupLabel>{t('brokers.thread.settings.network', 'Network')}</GroupLabel>
           <div className={row}>
             <span className="text-ui font-medium text-foreground">
               {t('brokers.thread.setup.name', 'Name')}
@@ -671,9 +667,9 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
               options={CHANNELS.map((each) => ({ value: String(each), label: String(each) }))}
             />
           </div>
-          <span className={`${group} mt-4`}>
+          <GroupLabel className="mt-4">
             {t('brokers.thread.settings.joinAnother', 'Join another network')}
-          </span>
+          </GroupLabel>
           <div className="flex flex-col items-start gap-2.5 py-3">
             <TextArea
               label={t('brokers.thread.setup.dataset', 'Dataset')}
@@ -700,7 +696,7 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
               {t('brokers.thread.settings.join', 'Join')}
             </button>
           </div>
-          <span className={`${group} mt-2`}>{t('brokers.thread.settings.matter', 'Matter')}</span>
+          <GroupLabel className="mt-2">{t('brokers.thread.settings.matter', 'Matter')}</GroupLabel>
           <div className={row}>
             <span className="flex flex-col gap-0.5">
               <span className="text-ui font-medium text-foreground">
@@ -719,9 +715,9 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
               onChange={setUseForMatter}
             />
           </div>
-          <span className={`${group} mt-4`}>
+          <GroupLabel className="mt-4">
             {t('brokers.thread.borderRouter', 'Border router')}
-          </span>
+          </GroupLabel>
           {status.mode === 'local' ? (
             <div className={row}>
               <span className="flex flex-col gap-0.5">

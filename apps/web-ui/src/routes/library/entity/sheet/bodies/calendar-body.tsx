@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { CalendarOccurrence } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Note } from '@nebulahome/ui';
+import { AppIcon, Button, cn, GroupLabel, Note } from '@nebulahome/ui';
 
 import {
   dayOfEvent,
@@ -154,9 +154,7 @@ export function CalendarBody(props: SheetBodyProps) {
         {current === null ? (
           <MonoLabel>{t('entity.sheet.calendar.next', 'Next')}</MonoLabel>
         ) : (
-          <span className="font-mono text-label text-success uppercase">
-            {t('entity.sheet.calendar.onNow', 'On now')}
-          </span>
+          <GroupLabel tone="success">{t('entity.sheet.calendar.onNow', 'On now')}</GroupLabel>
         )}
         {lead === null ? (
           <>

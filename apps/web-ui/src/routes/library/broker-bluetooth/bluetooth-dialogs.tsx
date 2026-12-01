@@ -23,6 +23,7 @@ import type {
 import {
   AppIcon,
   Button,
+  GroupLabel,
   Modal,
   Note,
   Segmented,
@@ -458,7 +459,6 @@ export function BluetoothSettingsDialog(props: BluetoothSettingsDialogProps) {
       props.onClose();
     },
   });
-  const group = 'font-mono text-label text-foreground-subtle uppercase';
   const row = 'flex flex-wrap items-center justify-between gap-3 py-3';
 
   return (
@@ -494,7 +494,7 @@ export function BluetoothSettingsDialog(props: BluetoothSettingsDialogProps) {
         }
       >
         <div className="flex flex-col">
-          <span className={group}>{t('brokers.bluetooth.settings.local', 'Local adapter')}</span>
+          <GroupLabel>{t('brokers.bluetooth.settings.local', 'Local adapter')}</GroupLabel>
           <div className={row}>
             <span className="flex flex-col gap-0.5">
               <span className="text-ui font-medium text-foreground">
@@ -555,9 +555,9 @@ export function BluetoothSettingsDialog(props: BluetoothSettingsDialogProps) {
               ]}
             />
           </div>
-          <span className={`${group} mt-4`}>
+          <GroupLabel className="mt-4">
             {t('brokers.bluetooth.settings.nearby', 'Nearby')}
-          </span>
+          </GroupLabel>
           <div className={row}>
             <span className="text-ui font-medium text-foreground">
               {t('brokers.bluetooth.settings.forget', 'Forget devices not heard for')}

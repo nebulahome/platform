@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { BluetoothDevice, BluetoothMap } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, IconButton, Note } from '@nebulahome/ui';
+import { AppIcon, Button, cn, GroupLabel, IconButton, Note } from '@nebulahome/ui';
 
 import { BluetoothLogo } from '@/components/brand-logos';
 import { relativeTime } from '@/lib/format-time';
@@ -408,9 +408,7 @@ function DevicePanel(props: {
         </IconButton>
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="font-mono text-label text-foreground-subtle uppercase">
-          {t('brokers.bluetooth.heardBy', 'Heard by')}
-        </span>
+        <GroupLabel>{t('brokers.bluetooth.heardBy', 'Heard by')}</GroupLabel>
         {device.heardBy.map((hearing) => (
           <span key={hearing.scannerId} className="flex items-center gap-2 text-ui-sm">
             <span className="grow truncate text-foreground">{hearing.scannerName}</span>

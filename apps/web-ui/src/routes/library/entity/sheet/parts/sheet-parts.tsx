@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 
 import { TONE_FILL, TONE_TEXT, type SheetTone } from '@/routes/library/entity/sheet/tones';
 
@@ -435,7 +435,5 @@ export type MonoLabelProps = {
  * @returns The label.
  */
 export function MonoLabel(props: MonoLabelProps) {
-  return (
-    <span className="font-mono text-label text-foreground-subtle uppercase">{props.children}</span>
-  );
+  return <GroupLabel>{props.children}</GroupLabel>;
 }

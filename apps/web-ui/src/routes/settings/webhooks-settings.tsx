@@ -25,13 +25,14 @@ import {
 import {
   AppIcon,
   Button,
+  cn,
   Collapse,
+  GroupLabel,
   IconButton,
   Pill,
   Segmented,
   SelectField,
   Switch,
-  cn,
   toast,
 } from '@nebulahome/ui';
 
@@ -62,9 +63,6 @@ const RATE_CHOICES = [10, 30, 60, 120, 300] as const;
 /** The columns of the calls table. */
 const CALL_COLUMNS =
   'grid grid-cols-[80px_minmax(0,1fr)_minmax(0,128px)_88px_60px_60px_minmax(0,1fr)_16px] items-center gap-3 px-4';
-
-/** A column heading. */
-const HEADING = 'font-mono text-label text-foreground-subtle uppercase';
 
 /** How the calls are narrowed. */
 type CallFilter = {
@@ -321,7 +319,9 @@ function WebhookRow(props: WebhookRowProps) {
         </div>
 
         <div className="flex flex-col">
-          <h4 className={cn(HEADING, 'pb-2')}>{t('settings.webhooks.address', 'Address')}</h4>
+          <GroupLabel as="h4" className="pb-2">
+            {t('settings.webhooks.address', 'Address')}
+          </GroupLabel>
           <DetailLine label={t('settings.webhooks.url', 'URL')}>
             <span translate="no" className="truncate font-mono text-ui-sm text-foreground">
               {address}
@@ -351,13 +351,15 @@ function WebhookRow(props: WebhookRowProps) {
         </div>
 
         <div className="flex flex-col">
-          <h4 className={cn(HEADING, 'pb-2')}>{t('settings.webhooks.last24h', 'Last 24 hours')}</h4>
+          <GroupLabel as="h4" className="pb-2">
+            {t('settings.webhooks.last24h', 'Last 24 hours')}
+          </GroupLabel>
           <HourlyCalls hook={hook} />
         </div>
 
         <div className="flex flex-col">
           <div className="flex items-center justify-between gap-3 pb-2">
-            <h4 className={HEADING}>{t('settings.webhooks.recentCalls', 'Recent calls')}</h4>
+            <GroupLabel as="h4">{t('settings.webhooks.recentCalls', 'Recent calls')}</GroupLabel>
             <button
               type="button"
               className="flex items-center gap-1 text-ui-sm text-primary transition-colors hover:text-primary-hover"
@@ -764,7 +766,7 @@ export function WebhookCalls() {
     >
       <div className="flex flex-col gap-3">
         <div className="flex min-h-9 items-center justify-between gap-4 px-1">
-          <h3 className="font-mono text-label text-foreground-subtle uppercase">{sinceLabel}</h3>
+          <GroupLabel as="h3">{sinceLabel}</GroupLabel>
           <FilterSheet
             label={t('settings.webhooks.narrowTheCalls', 'Narrow the calls')}
             count={facets}
@@ -832,13 +834,13 @@ export function WebhookCalls() {
 
         <SettingsCard className="px-0">
           <div className={cn(CALL_COLUMNS, 'border-b border-border py-2.5')}>
-            <span className={HEADING}>{t('settings.webhooks.time', 'Time')}</span>
-            <span className={HEADING}>{t('settings.webhooks.webhook', 'Webhook')}</span>
-            <span className={HEADING}>{t('settings.webhooks.from', 'From')}</span>
-            <span className={HEADING}>{t('settings.webhooks.where', 'Where')}</span>
-            <span className={HEADING}>{t('settings.webhooks.method', 'Method')}</span>
-            <span className={HEADING}>{t('settings.webhooks.answer', 'Answer')}</span>
-            <span className={HEADING}>{t('settings.webhooks.whatHappened', 'What happened')}</span>
+            <GroupLabel>{t('settings.webhooks.time', 'Time')}</GroupLabel>
+            <GroupLabel>{t('settings.webhooks.webhook', 'Webhook')}</GroupLabel>
+            <GroupLabel>{t('settings.webhooks.from', 'From')}</GroupLabel>
+            <GroupLabel>{t('settings.webhooks.where', 'Where')}</GroupLabel>
+            <GroupLabel>{t('settings.webhooks.method', 'Method')}</GroupLabel>
+            <GroupLabel>{t('settings.webhooks.answer', 'Answer')}</GroupLabel>
+            <GroupLabel>{t('settings.webhooks.whatHappened', 'What happened')}</GroupLabel>
             <span />
           </div>
 

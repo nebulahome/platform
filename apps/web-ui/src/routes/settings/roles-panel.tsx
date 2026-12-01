@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView, RoleView, UserView } from '@nebulahome/contracts';
-import { AppIcon, Button, Collapse, IconButton, cn, toast } from '@nebulahome/ui';
+import { AppIcon, Button, cn, Collapse, GroupLabel, IconButton, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { Avatar } from '@/components/avatar';
@@ -295,9 +295,9 @@ function RoleRow(props: RoleRowProps) {
 
         {people.length === 0 ? null : (
           <div className="flex flex-col">
-            <h4 className="pt-1 pb-2 font-mono text-label text-foreground-subtle uppercase">
+            <GroupLabel as="h4" className="pt-1 pb-2">
               {t('settings.roles.peopleCount', 'People · {{count}}', { count: people.length })}
-            </h4>
+            </GroupLabel>
             {people.map((person, index) => (
               <div
                 key={person.id}
@@ -339,12 +339,12 @@ function RoleRow(props: RoleRowProps) {
         )}
 
         <div className="flex flex-col">
-          <h4 className="pt-1 pb-2 font-mono text-label text-foreground-subtle uppercase">
+          <GroupLabel as="h4" className="pt-1 pb-2">
             {t('settings.roles.permissionsCount', 'Permissions · {{held}} of {{count}}', {
               held: heldCount,
               count: PERMISSION_COUNT,
             })}
-          </h4>
+          </GroupLabel>
 
           {PERMISSION_GROUPS.map((group) => {
             const inGroup = group.keys.filter((key) => isOwner || held.has(key)).length;
@@ -352,9 +352,7 @@ function RoleRow(props: RoleRowProps) {
             return (
               <div key={group.id} className="flex flex-col pt-2.5">
                 <div className="flex items-center justify-between gap-3 pt-1 pb-2">
-                  <span className="font-mono text-label whitespace-nowrap text-foreground-subtle uppercase">
-                    {text(group.label)}
-                  </span>
+                  <GroupLabel className="whitespace-nowrap">{text(group.label)}</GroupLabel>
                   <span className="flex items-center gap-3">
                     {isEditable ? (
                       <>

@@ -28,6 +28,7 @@ import {
   cn,
   Collapse,
   FilterChips,
+  GroupLabel,
   IconButton,
   Note,
   RadioGroup,
@@ -692,9 +693,7 @@ function NearbyRow(props: {
         </div>
         {raw.length === 0 ? null : (
           <div className="flex flex-col gap-2">
-            <span className="font-mono text-label text-foreground-subtle uppercase">
-              {t('brokers.bluetooth.nearby.raw', 'Raw advertisement')}
-            </span>
+            <GroupLabel>{t('brokers.bluetooth.nearby.raw', 'Raw advertisement')}</GroupLabel>
             <div className="relative rounded-inner border border-border bg-rail px-4 py-3 pr-14">
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 font-mono text-mono-caption">
                 {raw.map(([label, value]) => (

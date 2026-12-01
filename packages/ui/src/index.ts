@@ -145,6 +145,7 @@ export {
   type TabsProps,
 } from './components/tabs.js';
 export { WizardSteps, type WizardStepsProps } from './components/wizard-steps.js';
+export { GroupLabel, type GroupLabelProps, type GroupLabelTone } from './components/group-label.js';
 export { Hint, type HintProps } from './components/hint.js';
 export type { HintSide } from './lib/hint-side.js';
 export { IconButton, type IconButtonProps } from './components/icon-button.js';

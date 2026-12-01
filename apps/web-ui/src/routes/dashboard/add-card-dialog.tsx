@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DashboardCard, EntityView, SceneView, TogetherDomain } from '@nebulahome/contracts';
-import { AppIcon, cn, Modal } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, Modal } from '@nebulahome/ui';
 
 import { kindDescription, kindName } from '@/dashboard/card-options';
 import {
@@ -560,9 +560,9 @@ function CatalogueTile(props: {
           )}
         </span>
         <span className="truncate text-caption text-foreground-muted">{tile.description}</span>
-        <span className="font-mono text-label text-foreground-subtle uppercase tabular">
+        <GroupLabel className="tabular">
           {tile.sizes === '' ? t('dashboard.addCardDialog.fullWidth', 'Full width') : tile.sizes}
-        </span>
+        </GroupLabel>
       </span>
     </button>
   );

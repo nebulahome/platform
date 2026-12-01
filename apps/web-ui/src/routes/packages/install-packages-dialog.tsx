@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import type { InstalledPackage, PackageListing } from '@nebulahome/contracts';
-import { Button } from '@nebulahome/ui';
+import { Button, GroupLabel } from '@nebulahome/ui';
 
 import { CatalogueDialog } from '@/components/catalogue/catalogue-dialog';
 import { CatalogueChip, CatalogueItem, CatalogueStat } from '@/components/catalogue/catalogue-item';
@@ -59,14 +59,14 @@ function Results(props: ResultsProps) {
           )}
           className="flex flex-col gap-1"
         >
-          <h3 className="flex items-baseline justify-between px-1 pt-1 font-mono text-label text-foreground-subtle uppercase">
+          <GroupLabel as="h3" className="flex items-baseline justify-between px-1 pt-1">
             <span>
               {t('packages.installPackagesDialog.inThePackagesFolder', 'In the packages folder')}
             </span>
             <span className="font-sans text-caption tracking-normal normal-case">
               {t('packages.installPackagesDialog.notReleasedYet', 'not released yet')}
             </span>
-          </h3>
+          </GroupLabel>
           <ul className="flex flex-col">
             {local.map((listing) => (
               <CatalogueRow
@@ -108,7 +108,7 @@ function Results(props: ResultsProps) {
           className="flex flex-col gap-1"
         >
           {local.length === 0 ? null : (
-            <h3 className="flex items-baseline justify-between px-1 pt-1 font-mono text-label text-foreground-subtle uppercase">
+            <GroupLabel as="h3" className="flex items-baseline justify-between px-1 pt-1">
               <span>{t('packages.installPackagesDialog.communityHub', 'Community Hub')}</span>
               <span className="font-sans text-caption tracking-normal normal-case">
                 {hub.length}{' '}
@@ -116,7 +116,7 @@ function Results(props: ResultsProps) {
                   ? t('packages.installPackagesDialog.package', 'package')
                   : t('packages.installPackagesDialog.packages', 'packages')}
               </span>
-            </h3>
+            </GroupLabel>
           )}
           <ul className="flex flex-col">
             {hub.map((listing) => (

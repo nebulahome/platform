@@ -27,6 +27,7 @@ import {
   Button,
   CatalogueIcon,
   cn,
+  GroupLabel,
   IconButton,
   Modal,
   Segmented,
@@ -203,7 +204,7 @@ function keywordsOf(text: string): string[] {
 function Block(props: { readonly label: string; readonly children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="font-mono text-label text-foreground-subtle uppercase">{props.label}</h3>
+      <GroupLabel as="h3">{props.label}</GroupLabel>
       {props.children}
     </section>
   );

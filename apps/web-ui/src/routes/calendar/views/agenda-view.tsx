@@ -15,7 +15,7 @@ import {
   weekdayOf,
   type CalendarOccurrence,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, CatalogueIcon, cn } from '@nebulahome/ui';
+import { AppIcon, Button, CatalogueIcon, cn, GroupLabel } from '@nebulahome/ui';
 
 import {
   clockText,
@@ -368,9 +368,7 @@ export function AgendaDay(props: AgendaDayProps) {
             >
               {Number(day.slice(8))}
             </span>
-            <span className="font-mono text-label text-foreground-subtle uppercase">
-              {monthShort(day)}
-            </span>
+            <GroupLabel>{monthShort(day)}</GroupLabel>
           </span>
           <span
             className={cn(

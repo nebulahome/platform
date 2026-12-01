@@ -16,7 +16,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, useEscape } from '@nebulahome/ui';
+import { AppIcon, Button, cn, GroupLabel, useEscape } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { isOwnedListbox } from '@/lib/owned-listbox';
@@ -231,7 +231,7 @@ export function Facet(props: FacetProps) {
       className={cn('flex min-w-0 flex-col gap-2.5 border-t border-border px-6 py-4', className)}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <span className="font-mono text-label text-foreground-subtle uppercase">{title}</span>
+        <GroupLabel>{title}</GroupLabel>
         {aside === undefined ? null : (
           <span className="text-caption text-foreground-subtle">{aside}</span>
         )}

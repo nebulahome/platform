@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { CalendarOccurrence, DashboardAgendaCard } from '@nebulahome/contracts';
-import { AppIcon, cn, TAG_FILL_CLASSES } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, TAG_FILL_CLASSES } from '@nebulahome/ui';
 
 import { kindName } from '@/dashboard/card-options';
 import { dateTimeFormat } from '@/i18n/formatters';
@@ -293,11 +293,11 @@ export function AgendaCard(props: AgendaCardProps) {
         <div className="mt-3 grid min-h-0 grid-cols-2 gap-5">
           {[today, tomorrow].map((day) => (
             <div key={day} className="flex min-w-0 flex-col gap-0.5">
-              <span className="font-mono text-label text-foreground-subtle uppercase">
+              <GroupLabel>
                 {day === today
                   ? t('dashboard.cards.agendaCard.today', 'Today')
                   : t('dashboard.cards.agendaCard.tomorrow', 'Tomorrow')}
-              </span>
+              </GroupLabel>
               <ul className="flex flex-col">
                 {rows
                   .filter((row) => row.day === day)
@@ -311,9 +311,7 @@ export function AgendaCard(props: AgendaCardProps) {
         <div className="mt-3 flex min-h-0 flex-col gap-2 overflow-hidden">
           {days.slice(0, 4).map((day) => (
             <div key={day} className="flex flex-col gap-0.5">
-              <span className="font-mono text-label text-foreground-subtle uppercase">
-                {heading(day)}
-              </span>
+              <GroupLabel>{heading(day)}</GroupLabel>
               <ul className="flex flex-col">
                 {rows
                   .filter((row) => row.day === day)

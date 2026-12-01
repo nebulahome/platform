@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Panel, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, GroupLabel, Panel, type UiIconId } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { absoluteTime } from '@/lib/format-time';
@@ -99,9 +99,9 @@ export function ActivityPanel(props: ActivityPanelProps) {
         <div className="flex max-h-120 flex-col overflow-y-auto pb-1.5">
           {byDay(lines).map((group) => (
             <section key={group.day} aria-label={group.day}>
-              <h3 className="px-4 pt-3 pb-1 font-mono text-label text-foreground-subtle uppercase">
+              <GroupLabel as="h3" className="px-4 pt-3 pb-1">
                 {group.day}
-              </h3>
+              </GroupLabel>
               <ol className="flex flex-col px-1.5">
                 {group.lines.map((line) => {
                   const mark = MARKS[line.tone];

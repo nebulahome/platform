@@ -23,7 +23,7 @@ import {
   type AliasTypeDef,
   type AliasView,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, TabPanel, Tabs, toast } from '@nebulahome/ui';
+import { AppIcon, Button, GroupLabel, TabPanel, Tabs, toast } from '@nebulahome/ui';
 
 import { copyText } from '@/lib/clipboard';
 import { relativeTime } from '@/lib/format-time';
@@ -522,11 +522,7 @@ function Chip(props: { readonly children: ReactNode }) {
  * @returns The heading.
  */
 function Head(props: { readonly children: ReactNode }) {
-  return (
-    <span className="pb-1 font-mono text-label text-foreground-subtle uppercase">
-      {props.children}
-    </span>
-  );
+  return <GroupLabel className="pb-1">{props.children}</GroupLabel>;
 }
 
 /**

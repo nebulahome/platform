@@ -18,6 +18,7 @@ import { cn } from '../lib/cn.js';
 import { TAG_FILL_CLASSES } from '../lib/tag-colors.js';
 
 import { AppIcon } from './app-icon.js';
+import { GroupLabel } from './group-label.js';
 
 /** What the swatches need. */
 export type ColorSwatchesProps = {
@@ -53,15 +54,9 @@ export function ColorSwatches(props: ColorSwatchesProps) {
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <span
-        id={labelId}
-        className={cn(
-          'font-mono text-label text-foreground-subtle uppercase',
-          isLabelHidden && 'sr-only',
-        )}
-      >
+      <GroupLabel id={labelId} className={isLabelHidden ? 'sr-only' : undefined}>
         {label}
-      </span>
+      </GroupLabel>
       <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-2">
         {TAG_COLORS.map((color) => {
           const isChosen = color === value;

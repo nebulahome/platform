@@ -16,7 +16,7 @@ import {
   type SerialLine,
   type SerialPort,
 } from '@nebulahome/contracts';
-import { SelectField } from '@nebulahome/ui';
+import { GroupLabel, SelectField } from '@nebulahome/ui';
 
 import { signalled } from '@/lib/signalled';
 import { fetchSerialPorts, SERIAL_QUERY_KEYS } from '@/library/serial-api';
@@ -96,9 +96,9 @@ export function SerialPortFields(props: SerialPortFieldsProps) {
 
   return (
     <fieldset className="flex flex-col gap-4 rounded-card border border-border px-4 py-4">
-      <legend className="px-1 font-mono text-label text-foreground-subtle uppercase">
+      <GroupLabel as="legend" className="px-1">
         {t('library.serialPort.title', 'Serial port')}
-      </legend>
+      </GroupLabel>
       <SelectField
         label={t('library.serialPort.port', 'Port')}
         value={value.portId}

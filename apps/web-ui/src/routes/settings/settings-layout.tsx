@@ -22,7 +22,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
-import { AppIcon, Collapse, cn } from '@nebulahome/ui';
+import { AppIcon, cn, Collapse, GroupLabel } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { text } from '@/i18n/messages';
@@ -63,9 +63,7 @@ function Scope(props: ScopeProps) {
   return (
     <>
       <div className="flex items-center gap-2.5 px-2.5 pb-2 [&:not(:first-child)]:pt-4.5">
-        <span className="font-mono text-label whitespace-nowrap text-foreground-subtle uppercase">
-          {title}
-        </span>
+        <GroupLabel className="whitespace-nowrap">{title}</GroupLabel>
         <span aria-hidden="true" className="h-px grow bg-border" />
       </div>
 

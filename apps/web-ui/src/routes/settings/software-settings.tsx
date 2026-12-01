@@ -30,6 +30,7 @@ import {
   Checkbox,
   cn,
   Collapse,
+  GroupLabel,
   IconButton,
   Logo,
   Modal,
@@ -1285,9 +1286,7 @@ export function SoftwareSettings() {
         >
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2.5 rounded-inner border border-border bg-canvas/40 px-4 py-3.5">
-              <span className="font-mono text-label text-foreground-subtle uppercase">
-                {t('settingsMaintenance.developerTurnsOn', 'It turns on')}
-              </span>
+              <GroupLabel>{t('settingsMaintenance.developerTurnsOn', 'It turns on')}</GroupLabel>
               <span className="flex items-center gap-2.5 text-ui text-foreground">
                 <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />
                 {t(

@@ -29,6 +29,7 @@ import {
   CatalogueIcon,
   cn,
   Collapse,
+  GroupLabel,
   IconButton,
   SelectField,
   TextField,
@@ -476,9 +477,9 @@ function Side(props: {
 }) {
   return (
     <fieldset className={cn('flex min-w-0 flex-col gap-3', props.className)}>
-      <legend className="mb-2 font-mono text-label text-foreground-subtle uppercase">
+      <GroupLabel as="legend" className="mb-2">
         {props.title}
-      </legend>
+      </GroupLabel>
       {props.children}
     </fieldset>
   );

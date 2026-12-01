@@ -24,44 +24,45 @@ import {
 import {
   AppIcon,
   Badge,
+  Button,
+  ColorSwatches,
   DetailHero,
   FactGrid,
   FilterChips,
+  GroupLabel,
   HealthCard,
   HealthStrip,
   HERO_BACK,
   HeroFact,
   HeroMark,
   HoldButton,
+  IconButton,
   ListRow,
   MenuButton,
+  Modal,
   Note,
   OverflowMenu,
-  RadioGroup,
-  RowList,
-  ROW_LIST_MORE,
-  Section as KitSection,
-  TableFooter,
-  Tabs,
-  type BadgeTone,
-  Button,
-  ColorSwatches,
-  IconButton,
-  Modal,
   Panel,
   PanelNote,
   PanelRow,
   Pill,
+  RadioGroup,
+  ROW_LIST_MORE,
+  RowList,
+  Section as KitSection,
   Segmented,
-  SetupSteps,
   SelectField,
+  SetupSteps,
   Slider,
   Stepper,
   Switch,
+  TableFooter,
+  Tabs,
   TagChip,
   TextField,
   toast,
   Toaster,
+  type BadgeTone,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -1071,6 +1072,15 @@ function Gallery() {
           <Pill tone="danger">Failed</Pill>
           <Pill tone="accent">Update ready</Pill>
           <Pill>Stopped</Pill>
+        </Section>
+
+        <Section
+          title="Group label"
+          note="The small capitals over a group: subtle by default, muted where nothing else names it."
+        >
+          <GroupLabel>Account</GroupLabel>
+          <GroupLabel tone="muted">Step 3 of 7</GroupLabel>
+          <GroupLabel tone="success">Today</GroupLabel>
         </Section>
 
         <Section

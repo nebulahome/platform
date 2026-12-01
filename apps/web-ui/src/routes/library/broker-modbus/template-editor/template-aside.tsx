@@ -19,6 +19,7 @@ import {
   AppIcon,
   Button,
   cn,
+  GroupLabel,
   Popover,
   Segmented,
   SelectField,
@@ -210,7 +211,7 @@ export function TemplateAside(props: TemplateAsideProps) {
 function Card(props: { readonly title: string; readonly children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3 rounded-card border border-border bg-surface px-4 py-3.5">
-      <h2 className="font-mono text-label text-foreground-subtle uppercase">{props.title}</h2>
+      <GroupLabel as="h2">{props.title}</GroupLabel>
       {props.children}
     </section>
   );
@@ -300,9 +301,7 @@ function TestDeviceCard(props: TemplateAsideProps) {
 
             return inGroup.length === 0 ? null : (
               <div key={group.id} className="flex flex-col">
-                <span className="px-3 pt-2 pb-1 font-mono text-label text-foreground-subtle uppercase">
-                  {group.label}
-                </span>
+                <GroupLabel className="px-3 pt-2 pb-1">{group.label}</GroupLabel>
                 {inGroup.map((choice) => (
                   <button
                     key={choice.key}

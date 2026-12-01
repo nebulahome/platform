@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DeviceView, EntityView, TagView } from '@nebulahome/contracts';
-import { AppIcon, cn, Collapse, IconButton, TagChip } from '@nebulahome/ui';
+import { AppIcon, cn, Collapse, GroupLabel, IconButton, TagChip } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { devicePath } from '@/routes/library/device/device-path';
@@ -199,7 +199,7 @@ function Carried(props: CarriedProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="font-mono text-label text-foreground-subtle uppercase">{title}</span>
+      <GroupLabel>{title}</GroupLabel>
       {isEmpty ? (
         <span className="text-caption text-foreground-subtle">
           {t('library.tagRow.noneCarryIt', 'None carry it.')}

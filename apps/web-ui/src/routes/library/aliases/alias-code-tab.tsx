@@ -29,7 +29,16 @@ import {
   type JsonValue,
   type RunResult,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Menu, Note, TextField, toast, type MenuItem } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  GroupLabel,
+  Menu,
+  Note,
+  TextField,
+  toast,
+  type MenuItem,
+} from '@nebulahome/ui';
 
 import { signalled } from '@/lib/signalled';
 import { BROWSER_ZONE } from '@/lib/time-zones';
@@ -1023,11 +1032,7 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
  * @returns The heading.
  */
 function DocsHead(props: { readonly children: ReactNode }) {
-  return (
-    <span className="pb-1 font-mono text-label text-foreground-subtle uppercase">
-      {props.children}
-    </span>
-  );
+  return <GroupLabel className="pb-1">{props.children}</GroupLabel>;
 }
 
 /**

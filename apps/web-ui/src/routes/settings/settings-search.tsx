@@ -16,7 +16,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { AppIcon, cn, Popover, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, Popover, type UiIconId } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { markMatch } from '@/lib/mark-match';
@@ -296,9 +296,7 @@ export function SettingsSearch(props: SettingsSearchProps) {
 
               return inGroup.length === 0 ? null : (
                 <div key={group.kind} className="flex flex-col">
-                  <span className="px-2.5 pt-2 pb-1.5 font-mono text-label text-foreground-subtle uppercase">
-                    {group.label}
-                  </span>
+                  <GroupLabel className="px-2.5 pt-2 pb-1.5">{group.label}</GroupLabel>
                   {inGroup.map((result) => {
                     // The results are already in the order the groups read, so the arrows walk them as seen.
                     const at = results.indexOf(result);

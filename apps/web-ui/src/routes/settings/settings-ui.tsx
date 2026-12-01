@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
-import { AppIcon, cn, Pill } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, Pill } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { settingsPageAt } from '@/routes/settings/settings-tree';
@@ -211,9 +211,9 @@ export function SettingsSection(props: SettingsSectionProps) {
           action === undefined ? 'min-h-4.5' : 'min-h-9',
         )}
       >
-        <h3 className="font-mono text-label whitespace-nowrap text-foreground-subtle uppercase">
+        <GroupLabel as="h3" className="whitespace-nowrap">
           {label}
-        </h3>
+        </GroupLabel>
         {action}
       </div>
       {isBare ? children : <SettingsCard className={className}>{children}</SettingsCard>}

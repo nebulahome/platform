@@ -13,7 +13,7 @@ import {
   weekdayOf,
   type CalendarOccurrence,
 } from '@nebulahome/contracts';
-import { AppIcon, cn } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel } from '@nebulahome/ui';
 
 import { dateTimeFormat } from '@/i18n/formatters';
 
@@ -192,9 +192,7 @@ export function TodayCard(props: TodayCardProps) {
       {timed.length === 0 ? null : (
         <div className="flex flex-col gap-0.5 border-t border-border pt-1">
           <div className="flex h-7.5 items-center justify-between">
-            <span className="font-mono text-label text-foreground-subtle uppercase">
-              {t('calendar.today.stillToday', 'Still today')}
-            </span>
+            <GroupLabel>{t('calendar.today.stillToday', 'Still today')}</GroupLabel>
             <span className="font-mono text-label text-foreground-subtle">
               {t('calendar.today.left', {
                 count: left,

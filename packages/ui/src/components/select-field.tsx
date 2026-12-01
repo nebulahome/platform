@@ -35,6 +35,7 @@ import { controlFace, type ControlFaceVariants } from '../lib/control-face.js';
 
 import { AppIcon } from './app-icon.js';
 import { FieldShell } from './field-shell.js';
+import { GroupLabel } from './group-label.js';
 import { MENU_SURFACE } from './menu.js';
 
 /** One option. */
@@ -395,13 +396,14 @@ export function SelectField(props: SelectFieldProps) {
                   >
                     {options.map((option, index) => [
                       option.group !== undefined && option.group !== options[index - 1]?.group ? (
-                        <li
+                        <GroupLabel
                           key={`group-${option.group}`}
+                          as="li"
                           role="presentation"
-                          className="px-2.5 pt-2.5 pb-1 font-mono text-label text-foreground-subtle uppercase first:pt-1"
+                          className="px-2.5 pt-2.5 pb-1 first:pt-1"
                         >
                           {option.group}
-                        </li>
+                        </GroupLabel>
                       ) : null,
                       /* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- an
                          option in an `aria-activedescendant` listbox is not a focus target and

@@ -32,6 +32,7 @@ import {
   Button,
   cn,
   Collapse,
+  GroupLabel,
   Modal,
   Note,
   Segmented,
@@ -175,7 +176,6 @@ export function UseWithDialog(props: UseWithDialogProps) {
       </span>
     </ChoiceCard>
   );
-  const group = 'font-mono text-label text-foreground-subtle uppercase';
 
   return (
     <Modal
@@ -242,23 +242,21 @@ export function UseWithDialog(props: UseWithDialogProps) {
           <div role="radiogroup" className="flex flex-col gap-2.5">
             {recognised.length === 0 ? null : (
               <>
-                <span className={group}>
-                  {t('brokers.serial.useWith.recognised', 'Recognised')}
-                </span>
+                <GroupLabel>{t('brokers.serial.useWith.recognised', 'Recognised')}</GroupLabel>
                 {recognised.map((vendor) => vendorCard(vendor, true))}
               </>
             )}
             {others.length === 0 ? null : (
               <>
-                <span className={cn(group, 'mt-1.5')}>
+                <GroupLabel className="mt-1.5">
                   {t('brokers.serial.useWith.others', 'Other integrations with serial drivers')}
-                </span>
+                </GroupLabel>
                 {others.map((vendor) => vendorCard(vendor, false))}
               </>
             )}
-            <span className={cn(group, 'mt-1.5')}>
+            <GroupLabel className="mt-1.5">
               {t('brokers.serial.useWith.brokers', 'Brokers')}
-            </span>
+            </GroupLabel>
             <ChoiceCard
               isChosen={choice?.kind === 'thread'}
               onSelect={() => {
@@ -757,9 +755,7 @@ export function SerialSettingsDialog(props: SerialSettingsDialogProps) {
           />
         </div>
         <div className="flex flex-col gap-2">
-          <span className="font-mono text-label text-foreground-subtle uppercase">
-            {t('brokers.serial.settings.ignored', 'Ignored ports')}
-          </span>
+          <GroupLabel>{t('brokers.serial.settings.ignored', 'Ignored ports')}</GroupLabel>
           {ignored.length === 0 ? (
             <span className="text-ui-sm text-foreground-muted">
               {t('brokers.serial.settings.noIgnored', 'None: every port is offered.')}

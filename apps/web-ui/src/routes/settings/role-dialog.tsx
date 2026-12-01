@@ -14,7 +14,15 @@ import { useState, type SubmitEventHandler } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView, RoleView } from '@nebulahome/contracts';
-import { AppIcon, Button, CatalogueIcon, Modal, SelectField, TextField } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  CatalogueIcon,
+  GroupLabel,
+  Modal,
+  SelectField,
+  TextField,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { PERMISSION_COUNT } from '@/lib/permission-labels';
@@ -275,9 +283,7 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
                 : description.trim()}
             </span>
           </span>
-          <span className="font-mono text-label text-foreground-subtle uppercase">
-            {t('settings.roles.preview', 'Preview')}
-          </span>
+          <GroupLabel>{t('settings.roles.preview', 'Preview')}</GroupLabel>
         </div>
 
         {error === undefined ? null : (
