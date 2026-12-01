@@ -562,14 +562,20 @@ export function FirewallMap(props: {
   );
 
   /**
-   * Adds a country to the filter, or takes it out; the map comes back home when the last one goes.
+   * Filters the page on a country; clicking it again changes nothing (Esc or a click outside lets it go).
    *
    * @param code - The country.
    */
-  const togglePick = (code: string): void => {
-    const next = picked.includes(code) ? picked.filter((each) => each !== code) : [...picked, code];
-    if (next.length === 0) fly(start);
-    props.onPick(next);
+  const pick = (code: string): void => {
+    if (picked.length === 1 && picked[0] === code) return;
+    props.onPick([code]);
+  };
+
+  /** Lets the countries go, and the map comes back home. */
+  const clearPick = (): void => {
+    if (picked.length === 0) return;
+    props.onPick([]);
+    fly(start);
   };
   const hoveredTraffic = hovered === null ? undefined : byCode.get(hovered);
   const selectedTraffic = selected === null ? undefined : byCode.get(selected);
@@ -613,6 +619,21 @@ export function FirewallMap(props: {
             'World map of the connections: the arrow keys move it, + and - zoom, 0 comes back to the house',
           )}
           {...handlers}
+          onKeyDown={(event) => {
+            // Esc lets the country go (clicking one gives the map the focus); the other keys move the map.
+            if (event.key === 'Escape' && picked.length > 0) {
+              event.preventDefault();
+              clearPick();
+              return;
+            }
+            handlers.onKeyDown(event);
+          }}
+          onClick={() => {
+            // A click on the sea or on a country with nothing in the period lets the country go; the end of a
+            // drag is not a click.
+            if (didDrag()) return;
+            clearPick();
+          }}
         >
           <path
             d={SPHERE}
@@ -652,11 +673,11 @@ export function FirewallMap(props: {
                   onMouseEnter={() => {
                     setHovered(traffic ? country.code : null);
                   }}
-                  onClick={() => {
-                    // The end of a drag is not a pick.
-                    if (didDrag()) return;
-                    if (traffic === undefined) return;
-                    togglePick(country.code);
+                  onClick={(event) => {
+                    // The end of a drag is not a pick; a country with nothing in the period is outside.
+                    if (didDrag() || traffic === undefined) return;
+                    event.stopPropagation();
+                    pick(country.code);
                   }}
                 />
               );
@@ -914,7 +935,7 @@ export function FirewallMap(props: {
                           isOn={each.country === hovered || picked.includes(each.country)}
                           max={panelMax}
                           onPick={() => {
-                            togglePick(each.country);
+                            pick(each.country);
                           }}
                         />
                       ))

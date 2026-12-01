@@ -98,6 +98,7 @@ export function FirewallView(props: {
               />
               <Segmented
                 label={t('firewall.period.label', 'Period')}
+                size="toolbar"
                 value={filters.period}
                 options={PERIODS.map((each) => ({ value: each, label: periodLabel(each) }))}
                 onChange={(period) => {

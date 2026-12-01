@@ -34,6 +34,8 @@ const track = cva(
       size: {
         compact: 'gap-0.5 p-0.5',
         medium: 'gap-1 p-1',
+        // As tall as a medium button, border included: beside the buttons of a toolbar.
+        toolbar: 'gap-1 p-0.75',
       },
     },
     defaultVariants: { size: 'medium' },
@@ -49,6 +51,7 @@ const option = cva(
       size: {
         compact: 'h-6 px-2.5 text-caption',
         medium: 'h-7 px-3.5 text-ui-sm',
+        toolbar: 'h-7 px-3.5 text-ui-sm',
       },
       isChosen: {
         true: 'font-medium text-foreground',
@@ -69,6 +72,7 @@ const pillBox = cva('segment-pill absolute left-0 rounded-pill bg-surface-high',
     size: {
       compact: 'top-0.5 bottom-0.5',
       medium: 'top-1 bottom-1',
+      toolbar: 'top-0.75 bottom-0.75',
     },
   },
   defaultVariants: { size: 'medium' },
