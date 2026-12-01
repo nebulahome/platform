@@ -15,9 +15,9 @@ import { clockText, shortTime } from '@/lib/format-time';
 import { paramsOf } from '@/library/entity-control';
 import { durationText } from '@/library/history-stats';
 import { HistoryCard } from '@/routes/library/entity/sheet/bodies/sensor-body';
-import { AxisRow, ChartLoading, MarkChart } from '@/routes/library/entity/sheet/charts';
+import { ChartLoading, MarkChart } from '@/routes/library/entity/sheet/charts';
 import { axisLabels, timesText } from '@/routes/library/entity/sheet/history';
-import { MonoLabel } from '@/routes/library/entity/sheet/parts/sheet-parts';
+import { EndLabels, MonoLabel } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import { SHEET_RANGES, type SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { TILE_LIT, TILE_REST } from '@/routes/library/entity/sheet/tones';
 
@@ -167,7 +167,7 @@ export function EventBody(props: SheetBodyProps) {
             })}
           />
         )}
-        <AxisRow labels={axisLabels(history.window, history.range)} />
+        <EndLabels labels={axisLabels(history.window, history.range)} />
         {history.isLoading === true ? null : isWaiting ? (
           <div className="flex flex-col gap-2 pt-0.5">
             <MonoLabel>{t('entity.sheet.event.waitsFor', 'Waits for')}</MonoLabel>

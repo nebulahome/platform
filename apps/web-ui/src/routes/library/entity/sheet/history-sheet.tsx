@@ -10,7 +10,6 @@ import type { EntityView } from '@nebulahome/contracts';
 
 import { ActivityList } from '@/routes/library/entity/sheet/activity-list';
 import {
-  AxisRow,
   BandChart,
   ChartLoading,
   LineChart,
@@ -18,6 +17,7 @@ import {
 } from '@/routes/library/entity/sheet/charts';
 import { axisLabels, withUnit, type DrawerContent } from '@/routes/library/entity/sheet/history';
 import {
+  EndLabels,
   MonoLabel,
   RaisedHead,
   RangePill,
@@ -121,7 +121,7 @@ export function HistorySheet(props: HistorySheetProps) {
                 })}
               />
             )}
-            <AxisRow labels={axisLabels(history.window, history.range)} />
+            <EndLabels labels={axisLabels(history.window, history.range)} />
           </div>
         )}
         {history.isLoading === true ? (

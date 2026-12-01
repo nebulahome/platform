@@ -18,31 +18,35 @@ import { useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import type { SheetTone } from '@/routes/library/entity/sheet/tones';
 
+/** The ring's glow, in the colour of the bolt's standing (`currentColor`). */
+const RING =
+  'border-current/40 bg-[radial-gradient(circle_at_50%_38%,color-mix(in_oklab,currentColor_15%,transparent),color-mix(in_oklab,currentColor_3%,transparent)_72%)] shadow-[0_0_60px_color-mix(in_oklab,currentColor_14%,transparent)]';
+
 /** How the ring is drawn for each standing of the bolt. */
 const LOOKS = {
   locked: {
     icon: 'lock',
     tone: 'success',
     hold: 'bg-success/25',
-    ring: 'text-success border-current/40 bg-[radial-gradient(circle_at_50%_38%,color-mix(in_oklab,currentColor_15%,transparent),color-mix(in_oklab,currentColor_3%,transparent)_72%)] shadow-[0_0_60px_color-mix(in_oklab,currentColor_14%,transparent)]',
+    ring: `text-success ${RING}`,
   },
   unlocked: {
     icon: 'lock-open',
     tone: 'lamp',
     hold: 'bg-lamp/25',
-    ring: 'text-lamp border-current/40 bg-[radial-gradient(circle_at_50%_38%,color-mix(in_oklab,currentColor_15%,transparent),color-mix(in_oklab,currentColor_3%,transparent)_72%)] shadow-[0_0_60px_color-mix(in_oklab,currentColor_14%,transparent)]',
+    ring: `text-lamp ${RING}`,
   },
   jammed: {
     icon: 'lock-keyhole',
     tone: 'danger',
     hold: 'bg-danger/25',
-    ring: 'text-danger border-current/40 bg-[radial-gradient(circle_at_50%_38%,color-mix(in_oklab,currentColor_15%,transparent),color-mix(in_oklab,currentColor_3%,transparent)_72%)] shadow-[0_0_60px_color-mix(in_oklab,currentColor_14%,transparent)]',
+    ring: `text-danger ${RING}`,
   },
   moving: {
     icon: 'loader-circle',
     tone: 'lamp',
     hold: 'bg-lamp/25',
-    ring: 'border-dashed text-lamp border-current/40 bg-[radial-gradient(circle_at_50%_38%,color-mix(in_oklab,currentColor_15%,transparent),color-mix(in_oklab,currentColor_3%,transparent)_72%)] shadow-[0_0_60px_color-mix(in_oklab,currentColor_14%,transparent)]',
+    ring: `border-dashed text-lamp ${RING}`,
   },
 } as const satisfies Record<
   string,

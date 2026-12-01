@@ -12,39 +12,52 @@ import { CameraView } from '@/components/camera-view';
 import { clockText } from '@/lib/format-time';
 import { hasCapability, paramsOf } from '@/library/entity-control';
 import { useCameraStill } from '@/routes/dashboard/cards/use-camera-still';
+import {
+  CAMERA_GROUND,
+  CameraPlaceholder,
+} from '@/routes/library/entity/sheet/illustrations/camera-placeholder';
 import { HoldAction } from '@/routes/library/entity/sheet/parts/hold-action';
 import { OptionList, usePicked } from '@/routes/library/entity/sheet/parts/option-list';
 import {
+  BlockHead,
   RoundAction,
+  SwitchRow,
   ThinSlider,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import {
   BigSwitch,
-  MonoLabel,
   SendingSpinner,
+  SheetSearch,
 } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
 
+/** What a choice row needs. */
+type ChoiceRowProps = {
+  /** The option. */
+  readonly label: string;
+
+  /** Whether it is the one chosen. */
+  readonly isChosen: boolean;
+
+  /** Picks it. */
+  readonly onPick: () => void;
+
+  /** A row of a short list (52 px), or of a long one (48 px). */
+  readonly size: 'large' | 'medium';
+
+  /** Whether it cannot be picked now. */
+  readonly disabled: boolean;
+};
+
 /**
- * A radio row: one option of a select, its ring filled when it is the one.
+ * A choice row: one option of a select, its ring filled when it is the one.
  *
- * @param props - The option, whether it is chosen, and what picking it does.
- * @param props.label - The option.
- * @param props.isChosen - Whether it is the one chosen.
- * @param props.onPick - Picks it.
- * @param props.isTall - Whether it is a row of a short list (52 px) or a long one (46 px).
- * @param props.disabled - Whether it cannot be picked now.
+ * @param props - See {@link ChoiceRowProps}.
  * @returns The row.
  */
-function RadioRow(props: {
-  label: string;
-  isChosen: boolean;
-  onPick: () => void;
-  isTall: boolean;
-  disabled: boolean;
-}) {
+function ChoiceRow(props: ChoiceRowProps) {
   return (
     <button
       type="button"
@@ -55,7 +68,7 @@ function RadioRow(props: {
       className={cn(
         'press flex shrink-0 cursor-pointer items-center gap-3 border px-3.5 text-left text-foreground',
         'transition-colors duration-200 disabled:cursor-not-allowed',
-        props.isTall ? 'h-13 rounded-inner text-title' : 'h-12 rounded-tile text-ui',
+        props.size === 'large' ? 'h-13 rounded-inner text-title' : 'h-12 rounded-tile text-ui',
         props.isChosen
           ? 'border-violet/45 bg-violet/8'
           : 'border-border bg-surface-raised/40 hover:border-border-strong hover:bg-surface-raised',
@@ -142,11 +155,11 @@ export function SelectBody(props: SheetBodyProps) {
           className="entity-stagger flex flex-col gap-2"
         >
           {options.map((option) => (
-            <RadioRow
+            <ChoiceRow
               key={option.value}
               label={option.label}
               isChosen={option.value === chosen}
-              isTall
+              size="large"
               disabled={disabled}
               onPick={() => {
                 pick(option.value);
@@ -167,24 +180,16 @@ export function SelectBody(props: SheetBodyProps) {
 
   return (
     <div className="flex grow flex-col gap-4">
-      <label className="flex h-10 items-center gap-2 rounded-tile border border-border-strong bg-surface-raised px-3 text-ui-sm text-foreground-subtle">
-        <AppIcon id="search" size={15} />
-        <input
-          value={search}
-          onChange={(event) => {
-            setSearch(event.target.value);
-          }}
-          placeholder={t('entity.sheet.select.find', 'Find an option')}
-          className="min-w-0 grow bg-transparent text-foreground outline-none placeholder:text-foreground-subtle"
-        />
-      </label>
+      <SheetSearch
+        value={search}
+        onChange={setSearch}
+        placeholder={t('entity.sheet.select.find', 'Find an option')}
+      />
       <div className="flex flex-col gap-2">
-        <div className="flex h-4.5 items-center justify-between gap-3">
-          <MonoLabel>{t('entity.sheet.select.all', 'All')}</MonoLabel>
-          <span className="text-ui-sm text-foreground-muted">
-            {t('entity.sheet.select.count', '{{count}} options', { count: options.length })}
-          </span>
-        </div>
+        <BlockHead
+          title={t('entity.sheet.select.all', 'All')}
+          aside={t('entity.sheet.select.count', '{{count}} options', { count: options.length })}
+        />
         {/* One list, the option chosen lit where it stands: never shown twice. */}
         <div
           ref={list}
@@ -193,11 +198,11 @@ export function SelectBody(props: SheetBodyProps) {
           className="entity-stagger -mr-2 flex max-h-96 flex-col gap-1.5 overflow-auto pr-2"
         >
           {found.map((option) => (
-            <RadioRow
+            <ChoiceRow
               key={option.value}
               label={option.label}
               isChosen={option.value === chosen}
-              isTall={false}
+              size="medium"
               disabled={disabled}
               onPick={() => {
                 pick(option.value);
@@ -492,25 +497,13 @@ export function CameraBody(props: SheetBodyProps) {
         role="img"
         aria-label={entity.name}
         className={cn(
-          'relative h-49.5 overflow-hidden rounded-card border border-border-strong bg-linear-to-b from-[#1e2438] via-[#161a2c] via-55% to-[#10131f]',
+          'relative h-49.5 overflow-hidden rounded-card border border-border-strong',
+          CAMERA_GROUND,
           isOff && '[filter:grayscale(0.7)_brightness(0.65)]',
         )}
       >
         {still === null ? (
-          <>
-            <span
-              aria-hidden="true"
-              className="absolute inset-x-[-10%] -bottom-[30%] h-[70%] rounded-t-[50%] bg-[#191d30]"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute bottom-[18%] left-[22%] h-[24%] w-[34%] rounded-t-field rounded-b-[4px] bg-border-strong"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute right-[12%] bottom-[30%] h-[44%] w-[16%] rounded-[4px] border-2 border-b-0 border-foreground-muted/18"
-            />
-          </>
+          <CameraPlaceholder />
         ) : (
           <img
             key={still}
@@ -604,10 +597,7 @@ export function CameraBody(props: SheetBodyProps) {
         ))}
       </div>
       {params.hasMotionDetection && !isOff ? (
-        <div className="flex items-center gap-4 border-t border-border pt-4">
-          <span className="grow text-ui">
-            {t('entity.sheet.camera.motionDetection', 'Motion detection')}
-          </span>
+        <SwitchRow title={t('entity.sheet.camera.motionDetection', 'Motion detection')}>
           <BigSwitch
             label={t('entity.sheet.camera.motionDetection', 'Motion detection')}
             size="small"
@@ -618,7 +608,7 @@ export function CameraBody(props: SheetBodyProps) {
               commander.send('camera', { command: 'set_motion_detection', isOn });
             }}
           />
-        </div>
+        </SwitchRow>
       ) : null}
       <span className="text-ui-sm text-foreground-subtle">
         {isOff

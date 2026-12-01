@@ -20,15 +20,20 @@ import { defineMessage, text, type Message } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
 import { OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import {
-  BlockHead,
   LevelSteps,
   RoundAction,
+  SheetBlock,
   ThinSlider,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import { SendingSpinner } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
-import { TONE_SVG, TONE_TEXT, type SheetTone } from '@/routes/library/entity/sheet/tones';
+import {
+  MODE_CHOSEN,
+  TONE_SVG,
+  TONE_TEXT,
+  type SheetTone,
+} from '@/routes/library/entity/sheet/tones';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
 
 /** A thermostat's mode. */
@@ -106,19 +111,6 @@ const ACTIONS: Readonly<Record<Action, { icon: UiIconId; tone: SheetTone; word: 
 /** The breathing glow behind the number, in the action's colour. */
 const GLOW =
   'bg-[radial-gradient(circle,color-mix(in_oklab,currentColor_20%,transparent),transparent_70%)]';
-
-/** The tile of a mode chosen, in its colour. */
-const MODE_CHOSEN: Readonly<Record<SheetTone, string>> = {
-  lamp: 'border-lamp/55 bg-lamp/14 text-lamp',
-  primary: 'border-primary/55 bg-primary/14 text-primary',
-  success: 'border-success/55 bg-success/14 text-success',
-  heat: 'border-heat/55 bg-heat/14 text-heat',
-  cyan: 'border-cyan/55 bg-cyan/14 text-cyan',
-  media: 'border-media/55 bg-media/14 text-media',
-  violet: 'border-violet/55 bg-violet/14 text-violet',
-  danger: 'border-danger/55 bg-danger/14 text-danger',
-  muted: 'border-border-strong bg-surface-high text-foreground-muted',
-};
 
 /** The names of fan modes that read as levels, in their order, so the fan can be a bar. */
 const FAN_LEVELS = ['quiet', 'silent', 'low', 'mid', 'medium', 'middle', 'high', 'max', 'turbo'];
@@ -732,8 +724,7 @@ export function ClimateBody(props: SheetBodyProps) {
       ) : null}
 
       {params.presets.length === 0 ? null : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead title={t('entity.sheet.climate.preset', 'Preset')} />
+        <SheetBlock title={t('entity.sheet.climate.preset', 'Preset')}>
           <OptionList
             title={t('entity.sheet.climate.preset', 'Preset')}
             options={params.presets.map((value) => ({ value }))}
@@ -744,12 +735,11 @@ export function ClimateBody(props: SheetBodyProps) {
               send({ command: 'set_preset', preset });
             }}
           />
-        </div>
+        </SheetBlock>
       )}
 
       {fanModes.length === 0 ? null : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead title={t('entity.sheet.climate.fan', 'Fan')} />
+        <SheetBlock title={t('entity.sheet.climate.fan', 'Fan')}>
           {isFanBar ? (
             <div className="flex gap-2">
               {hasAutoFan ? (
@@ -798,7 +788,7 @@ export function ClimateBody(props: SheetBodyProps) {
               }}
             />
           )}
-        </div>
+        </SheetBlock>
       )}
 
       {(
@@ -813,8 +803,7 @@ export function ClimateBody(props: SheetBodyProps) {
         ] as const
       ).map(([list, field, command, title]) =>
         params[list].length === 0 ? null : (
-          <div key={list} className="flex flex-col gap-2.5">
-            <BlockHead title={title} />
+          <SheetBlock key={list} title={title}>
             <OptionList
               title={title}
               options={params[list].map((value) => ({ value }))}
@@ -827,7 +816,7 @@ export function ClimateBody(props: SheetBodyProps) {
                 send({ command, swingMode });
               }}
             />
-          </div>
+          </SheetBlock>
         ),
       )}
     </div>
