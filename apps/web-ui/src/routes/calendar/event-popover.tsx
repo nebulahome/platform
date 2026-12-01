@@ -114,7 +114,6 @@ export function EventPopover(props: EventPopoverProps) {
       side="beside"
       width={WIDTH}
       label={occurrence?.title ?? t('calendar.popover.event', 'Event')}
-      className="rounded-dialog"
     >
       {occurrence === null ? null : <EventDetails {...props} occurrence={occurrence} />}
     </Popover>
@@ -536,7 +535,6 @@ export function PickupsPopover(props: PickupsPopoverProps) {
       side="beside"
       width={WIDTH}
       label={day === null ? '' : dayWords(day)}
-      className="rounded-dialog"
     >
       {day === null ? null : (
         <div className="flex flex-col">

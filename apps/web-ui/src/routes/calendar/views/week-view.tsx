@@ -965,7 +965,6 @@ export function QuickAdd(props: QuickAddProps) {
       side="beside"
       width={300}
       label={t('calendar.week.newEvent', 'New event')}
-      className="rounded-panel"
     >
       {drawn === null ? null : (
         <form

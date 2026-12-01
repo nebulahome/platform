@@ -220,7 +220,7 @@ export function SearchResults(props: SearchResultsProps) {
       width={440}
       label={t('calendar.search.results', 'Search results')}
       // A little clear of the search's pill, which is lit while the results are open.
-      className="mt-1.5 rounded-panel"
+      className="mt-1.5"
     >
       <div
         role="listbox"

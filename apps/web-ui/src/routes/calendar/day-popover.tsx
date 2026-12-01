@@ -56,7 +56,6 @@ export function DayPopover(props: DayPopoverProps) {
       side="beside"
       width={330}
       label={day === null ? '' : dayWords(day)}
-      className="rounded-dialog"
     >
       {day === null ? null : (
         <div className="flex flex-col overflow-y-auto">
