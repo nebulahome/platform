@@ -4,8 +4,9 @@
  * primary, stopped orange (the firewall working, not an error), going out cyan, your network teal.
  */
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 
-import { Card, CardHead, cn, ToggleChip, type ToggleChipProps } from '@nebulahome/ui';
+import { AppIcon, Card, CardHead, cn, ToggleChip, type ToggleChipProps } from '@nebulahome/ui';
 
 /** The colour of each kind of traffic, as a CSS value of the theme. */
 export const TRAFFIC_TONE = {
@@ -51,6 +52,59 @@ const DOT = {
   out: 'tag-cyan',
   lan: 'tag-teal',
 } as const satisfies Record<TrafficTone, ToggleChipProps['dot']>;
+
+/**
+ * The way back over a page's title, the same link the library's pages show.
+ *
+ * @param props - The link.
+ * @param props.to - Where it goes.
+ * @param props.label - The page it goes to.
+ * @returns The link.
+ */
+export function Crumb(props: { readonly to: string; readonly label: string }) {
+  return (
+    <Link
+      to={props.to}
+      className="flex items-center gap-1 rounded-chip normal-case transition-colors hover:text-foreground"
+    >
+      <AppIcon id="chevron-left" size={14} />
+      <span className="font-sans text-ui-sm tracking-normal">{props.label}</span>
+    </Link>
+  );
+}
+
+/**
+ * The frame of a firewall page: the column it scrolls in, its header and, under the title, the
+ * sentence that says what the page is for (`PageHeader` has no place for one).
+ *
+ * @param props - The page.
+ * @param props.header - Its `PageHeader`.
+ * @param props.lead - The sentence under the title.
+ * @param props.gap - The room between its parts: 5 on the overview, 4 on the lists.
+ * @param props.children - The page under its header.
+ * @returns The page.
+ */
+export function FirewallFrame(props: {
+  readonly header?: ReactNode;
+  readonly lead?: ReactNode;
+  readonly gap: 4 | 5;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'page-scroll flex min-h-0 min-w-0 grow flex-col pt-6 pb-10 *:shrink-0',
+        props.gap === 5 ? 'gap-5' : 'gap-4',
+      )}
+    >
+      {props.header}
+      {props.lead === undefined ? null : (
+        <p className="-mt-3 text-ui text-foreground-muted">{props.lead}</p>
+      )}
+      {props.children}
+    </div>
+  );
+}
 
 /**
  * A card of the page, with its title, its line and what sits on its right.
