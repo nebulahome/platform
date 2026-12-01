@@ -12,7 +12,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { DiskUsage } from '@nebulahome/contracts';
-import { cn, Panel, PanelNote } from '@nebulahome/ui';
+import { cn, Panel, PanelNote, SegmentBar } from '@nebulahome/ui';
 
 import { formatBytes, formatPercent, formatShare } from '@/lib/format-bytes';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -111,24 +111,15 @@ export function SystemDiskCard(props: SystemDiskCardProps) {
           </span>
         </div>
 
-        <div
-          aria-hidden
-          className="flex h-3 w-full gap-px overflow-hidden rounded-full border border-border bg-surface-high"
-        >
-          {segments.map((segment) => (
-            <span
-              key={segment.id}
-              className={cn(
-                'h-full first:rounded-l-full last:rounded-r-full',
-                fills.get(segment.id),
-                isReduced ? undefined : 'transition-[width] duration-700 ease-out',
-              )}
-              /* eslint-disable-next-line react/forbid-dom-props -- a slice's width is its share
-                 of the disk, read from the answer: the one value on the card no class can hold. */
-              style={{ width: `${String(segment.share * 100)}%` }}
-            />
-          ))}
-        </div>
+        <SegmentBar
+          size="thick"
+          isAnimated={!isReduced}
+          segments={segments.map((segment) => ({
+            id: segment.id,
+            share: segment.share,
+            fill: fills.get(segment.id) ?? '',
+          }))}
+        />
 
         <ul className="flex flex-col divide-y divide-border">
           {segments.map((segment) => (

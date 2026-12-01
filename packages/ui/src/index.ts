@@ -142,6 +142,7 @@ export {
 } from './components/pagination.js';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './components/radio-group.js';
 export { Section, type SectionProps } from './components/section.js';
+export { SegmentBar, type BarSegment, type SegmentBarProps } from './components/segment-bar.js';
 export {
   TabPanel,
   Tabs,
