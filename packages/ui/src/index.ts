@@ -158,7 +158,7 @@ export { Kbd, type KbdProps } from './components/kbd.js';
 export { IconWell, type IconWellProps } from './components/icon-well.js';
 export { ModalMark, type ModalMarkProps, type ModalMarkTone } from './components/modal-mark.js';
 export type { HintSide } from './lib/hint-side.js';
-export { IconButton, type IconButtonProps } from './components/icon-button.js';
+export { IconButton, iconButtonFace, type IconButtonProps } from './components/icon-button.js';
 export { Logo, type LogoProps } from './components/logo.js';
 export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.js';
 export {
