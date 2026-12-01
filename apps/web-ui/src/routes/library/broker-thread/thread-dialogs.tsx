@@ -20,6 +20,7 @@ import type { ThreadRadio, ThreadSetupRequest, ThreadStatus } from '@nebulahome/
 import {
   AppIcon,
   Button,
+  Chip,
   GroupLabel,
   IconWell,
   Modal,
@@ -499,10 +500,10 @@ function RadioChoice(props: {
         <span className="flex flex-wrap items-center gap-2">
           <span className="text-ui font-medium text-foreground">{radio.name}</span>
           {radio.model === null ? null : (
-            <span className="inline-flex h-5.5 items-center gap-1 rounded-pill border border-thread/50 bg-thread/10 px-2 text-caption text-thread">
+            <Chip tone="thread">
               <ThreadLogo width={11} height={11} />
               {t('brokers.thread.setup.threadRadio', 'Thread radio')}
-            </span>
+            </Chip>
           )}
         </span>
         <span className="truncate font-mono text-mono-caption text-foreground-muted">

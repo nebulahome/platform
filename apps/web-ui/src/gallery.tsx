@@ -27,6 +27,7 @@ import {
   Button,
   Card,
   CardHead,
+  Chip,
   ColorSwatches,
   ConfirmDialog,
   DetailHero,
@@ -1196,6 +1197,33 @@ function Gallery() {
           <Kbd>/</Kbd>
           <Kbd>Esc</Kbd>
           <EmptyNote>No devices found on this network.</EmptyNote>
+        </Section>
+
+        <Section
+          title="Chip"
+          note="A short fact in a colour, without a dot: not a status, not a label."
+        >
+          {(
+            [
+              'neutral',
+              'primary',
+              'success',
+              'warning',
+              'danger',
+              'cyan',
+              'thread',
+              'bluetooth',
+              'infrared',
+              'serial',
+            ] as const
+          ).map((tone) => (
+            <Chip key={tone} tone={tone}>
+              {tone}
+            </Chip>
+          ))}
+          <Chip size="small" tone="primary" icon={<AppIcon id="check" size={12} />}>
+            Paired
+          </Chip>
         </Section>
 
         <Section

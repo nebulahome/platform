@@ -11,7 +11,7 @@ import type {
   InfraredRemoteKind,
   InfraredProtocol,
 } from '@nebulahome/contracts';
-import { AppIcon, cn, Pill, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Chip, cn, Pill, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { CapabilityChip } from '@/routes/library/broker-parts';
@@ -95,15 +95,9 @@ export function BlasterChips(props: { readonly blaster: InfraredBlaster }) {
   return (
     <span className="flex flex-wrap items-center gap-1.5">
       {blaster.signals.map((signal) => (
-        <span
-          key={signal}
-          className={cn(
-            'inline-flex h-5.5 items-center rounded-pill border border-infrared/45 bg-infrared/10 px-2 text-caption whitespace-nowrap',
-            INFRARED_TEXT,
-          )}
-        >
+        <Chip key={signal} tone="infrared">
           {signal === 'ir' ? t('brokers.infrared.ir', 'IR') : t('brokers.infrared.rf433', 'RF 433')}
-        </span>
+        </Chip>
       ))}
       {blaster.receives ? (
         <CapabilityChip>{t('brokers.infrared.receives', 'Receives')}</CapabilityChip>

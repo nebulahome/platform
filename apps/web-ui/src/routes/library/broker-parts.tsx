@@ -7,7 +7,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, IconButton } from '@nebulahome/ui';
+import { AppIcon, Button, Chip, cn, IconButton } from '@nebulahome/ui';
 
 import { copyText } from '@/lib/clipboard';
 
@@ -371,11 +371,7 @@ export function CountTag(props: { readonly children: ReactNode; readonly isLit?:
  * @returns The chip.
  */
 export function CapabilityChip(props: { readonly children: ReactNode }) {
-  return (
-    <span className="inline-flex h-5.5 items-center rounded-pill border border-border-strong px-2 text-caption whitespace-nowrap text-foreground-muted">
-      {props.children}
-    </span>
-  );
+  return <Chip>{props.children}</Chip>;
 }
 
 /**

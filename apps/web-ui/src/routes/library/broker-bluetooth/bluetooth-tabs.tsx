@@ -25,6 +25,7 @@ import {
   AppIcon,
   Button,
   Card,
+  Chip,
   cn,
   HealthCard,
   HealthStrip,
@@ -601,9 +602,7 @@ export function BluetoothDevices(props: BluetoothDevicesProps) {
                     </td>
                     <td className="py-3 pr-4 text-ui-sm">
                       {device.link === 'connected' ? (
-                        <span className="inline-flex h-5.5 items-center rounded-pill border border-primary/50 bg-primary/10 px-2 text-caption text-primary">
-                          {t('brokers.bluetooth.connected', 'Connected')}
-                        </span>
+                        <Chip tone="primary">{t('brokers.bluetooth.connected', 'Connected')}</Chip>
                       ) : (
                         <span className="text-foreground-muted">
                           {t('brokers.bluetooth.listening', 'Listening')}
@@ -728,9 +727,7 @@ function ScannerRow(
             </span>
             {isAdapter ? (
               <>
-                <span className="inline-flex h-5.5 items-center rounded-pill border border-bluetooth/45 bg-bluetooth/10 px-2 text-caption text-bluetooth">
-                  {t('brokers.bluetooth.localAdapter', 'Local adapter')}
-                </span>
+                <Chip tone="bluetooth">{t('brokers.bluetooth.localAdapter', 'Local adapter')}</Chip>
                 <CapabilityChip>{t('brokers.bluetooth.connects', 'Connects')}</CapabilityChip>
               </>
             ) : scanner.connections === null ? (
@@ -739,12 +736,12 @@ function ScannerRow(
               <CapabilityChip>{t('brokers.bluetooth.connects', 'Connects')}</CapabilityChip>
             )}
             {scanner.script?.isOutdated === true ? (
-              <span className="inline-flex h-5.5 items-center gap-1 rounded-pill border border-warning/45 bg-warning/10 px-2 text-caption text-warning">
+              <Chip tone="warning">
                 <AppIcon id="triangle-alert" size={12} />
                 {t('brokers.bluetooth.scriptOutdated', 'Script {{version}} out of date', {
                   version: scanner.script.version ?? '',
                 })}
-              </span>
+              </Chip>
             ) : null}
           </span>
           <span className="text-ui-sm text-foreground-muted">

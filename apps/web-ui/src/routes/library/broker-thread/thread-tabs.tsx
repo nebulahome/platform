@@ -19,6 +19,7 @@ import {
   AppIcon,
   Button,
   Card,
+  Chip,
   cn,
   FactGrid,
   HealthCard,
@@ -616,9 +617,7 @@ export function ThreadBorderRouters(props: ThreadBorderRoutersProps) {
                 <span className="flex items-center gap-2">
                   {router.name}
                   {router.isThisServer ? (
-                    <span className="inline-flex h-5.5 items-center rounded-pill border border-thread/50 bg-thread/10 px-2 text-caption font-normal text-thread">
-                      {t('brokers.thread.thisServer', 'This server')}
-                    </span>
+                    <Chip tone="thread">{t('brokers.thread.thisServer', 'This server')}</Chip>
                   ) : null}
                 </span>
               }
