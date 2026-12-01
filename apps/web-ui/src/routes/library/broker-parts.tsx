@@ -6,7 +6,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, Note } from '@nebulahome/ui';
+import { AppIcon, Button, cn, GroupLabel, Note } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 
@@ -148,4 +148,58 @@ export function MutationErrors(props: { readonly errors: readonly unknown[] }) {
  */
 export function EmptyLine(props: { readonly children: ReactNode }) {
   return <p className="text-ui text-foreground-subtle">{props.children}</p>;
+}
+
+/**
+ * A group of a broker's settings: its mono label, then its rows, a line between each two.
+ *
+ * @param props - The label and the rows.
+ * @param props.label - What the group is.
+ * @param props.className - Room above it, when it follows another group.
+ * @param props.children - Its {@link SettingRow}s.
+ * @returns The group.
+ */
+export function SettingGroup(props: {
+  readonly label: string;
+  readonly className?: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className={cn('flex flex-col', props.className)}>
+      <GroupLabel>{props.label}</GroupLabel>
+      <div className="flex flex-col divide-y divide-border">{props.children}</div>
+    </div>
+  );
+}
+
+/**
+ * One of a broker's settings: what it is, a line on what it does, and its control on the right,
+ * dropping under them when the dialog is narrow.
+ *
+ * @param props - What it shows.
+ * @param props.title - What the setting is.
+ * @param props.line - What it does, or what it costs.
+ * @param props.children - Its control.
+ * @returns The row.
+ */
+export function SettingRow(props: {
+  readonly title: string;
+  readonly line?: string;
+  readonly children: ReactNode;
+}) {
+  const title = <span className="text-ui font-medium text-foreground">{props.title}</span>;
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 py-3">
+      {props.line === undefined ? (
+        title
+      ) : (
+        <span className="flex flex-col gap-0.5">
+          {title}
+          <span className="text-ui-sm text-foreground-muted">{props.line}</span>
+        </span>
+      )}
+      {props.children}
+    </div>
+  );
 }

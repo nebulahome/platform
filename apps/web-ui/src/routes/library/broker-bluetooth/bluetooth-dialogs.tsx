@@ -25,7 +25,6 @@ import {
   Button,
   ChoiceCard,
   ConfirmDialog,
-  GroupLabel,
   Modal,
   ModalActions,
   Note,
@@ -48,7 +47,7 @@ import {
 } from '@/library/bluetooth-api';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
 import { TickingSteps } from '@/routes/library/broker-matter/matter-steps';
-import { MutationErrors } from '@/routes/library/broker-parts';
+import { MutationErrors, SettingGroup, SettingRow } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 
@@ -458,7 +457,6 @@ export function BluetoothSettingsDialog(props: BluetoothSettingsDialogProps) {
       props.onClose();
     },
   });
-  const row = 'flex flex-wrap items-center justify-between gap-3 py-3';
 
   return (
     <>
@@ -490,113 +488,96 @@ export function BluetoothSettingsDialog(props: BluetoothSettingsDialogProps) {
         }
       >
         <div className="flex flex-col">
-          <GroupLabel>{t('brokers.bluetooth.settings.local', 'Local adapter')}</GroupLabel>
-          <div className={row}>
-            <span className="flex flex-col gap-0.5">
-              <span className="text-ui font-medium text-foreground">
-                {t('brokers.bluetooth.useAdapter', 'Use this server’s adapter')}
-              </span>
-              <span className="text-ui-sm text-foreground-muted">
-                {t(
-                  'brokers.bluetooth.settings.offLine',
-                  'Turning it off also turns off adding new Matter devices, which pair through it.',
-                )}
-              </span>
-            </span>
-            <Switch
-              label={t('brokers.bluetooth.useAdapter', 'Use this server’s adapter')}
-              isOn={settings.localEnabled}
-              onChange={(localEnabled) => {
-                setSettings({ ...settings, localEnabled });
-              }}
-            />
-          </div>
-          {status.adapters.length < 2 ? null : (
-            <div className={`${row} border-t border-border`}>
-              <span className="text-ui font-medium text-foreground">
-                {t('brokers.bluetooth.adapter', 'Adapter')}
-              </span>
-              <SelectField
-                label={t('brokers.bluetooth.adapter', 'Adapter')}
-                isLabelHidden
-                className="w-60"
-                value={settings.adapterId ?? ''}
-                onChange={(adapterId) => {
-                  setSettings({ ...settings, adapterId: adapterId === '' ? null : adapterId });
+          <SettingGroup label={t('brokers.bluetooth.settings.local', 'Local adapter')}>
+            <SettingRow
+              title={t('brokers.bluetooth.useAdapter', 'Use this server’s adapter')}
+              line={t(
+                'brokers.bluetooth.settings.offLine',
+                'Turning it off also turns off adding new Matter devices, which pair through it.',
+              )}
+            >
+              <Switch
+                label={t('brokers.bluetooth.useAdapter', 'Use this server’s adapter')}
+                isOn={settings.localEnabled}
+                onChange={(localEnabled) => {
+                  setSettings({ ...settings, localEnabled });
                 }}
-                options={status.adapters.map((adapter) => ({
-                  value: adapter.id,
-                  label: [adapter.id, adapter.name].filter(Boolean).join(' · '),
-                }))}
               />
-            </div>
-          )}
-          <div className={`${row} border-t border-border`}>
-            <span className="text-ui font-medium text-foreground">
-              {t('brokers.bluetooth.scanMode', 'Scan mode')}
-            </span>
-            <Segmented
-              label={t('brokers.bluetooth.scanMode', 'Scan mode')}
-              value={settings.localScanMode}
-              onChange={(localScanMode) => {
-                setSettings({ ...settings, localScanMode });
-              }}
-              options={[
-                {
-                  value: 'passive',
-                  label: t('brokers.bluetooth.passive', 'Passive'),
-                  disabled: status.adapter?.canPassive === false,
-                },
-                { value: 'active', label: t('brokers.bluetooth.active', 'Active') },
-              ]}
-            />
-          </div>
-          <GroupLabel className="mt-4">
-            {t('brokers.bluetooth.settings.nearby', 'Nearby')}
-          </GroupLabel>
-          <div className={row}>
-            <span className="text-ui font-medium text-foreground">
-              {t('brokers.bluetooth.settings.forget', 'Forget devices not heard for')}
-            </span>
-            <Stepper
-              label={t('brokers.bluetooth.settings.forget', 'Forget devices not heard for')}
-              value={settings.forgetAfterDays}
-              min={1}
-              max={365}
-              step={1}
-              size="field"
-              format={(days) =>
-                t('brokers.bluetooth.settings.days', {
-                  count: days,
-                  defaultValue_one: '{{count}} day',
-                  defaultValue_other: '{{count}} days',
-                })
-              }
-              onChange={(forgetAfterDays) => {
-                setSettings({ ...settings, forgetAfterDays });
-              }}
-            />
-          </div>
-          <div className={`${row} border-t border-border`}>
-            <span className="flex flex-col gap-0.5">
-              <span className="text-ui font-medium text-foreground">
-                {t('brokers.bluetooth.settings.private', 'Show private addresses')}
-              </span>
-              <span className="text-ui-sm text-foreground-muted">
-                {t(
-                  'brokers.bluetooth.settings.privateLine',
-                  'Phones and watches change address every few minutes.',
-                )}
-              </span>
-            </span>
-            <Switch
-              label={t('brokers.bluetooth.settings.private', 'Show private addresses')}
-              isOn={settings.showPrivate}
-              onChange={(showPrivate) => {
-                setSettings({ ...settings, showPrivate });
-              }}
-            />
-          </div>
+            </SettingRow>
+            {status.adapters.length < 2 ? null : (
+              <SettingRow title={t('brokers.bluetooth.adapter', 'Adapter')}>
+                <SelectField
+                  label={t('brokers.bluetooth.adapter', 'Adapter')}
+                  isLabelHidden
+                  className="w-60"
+                  value={settings.adapterId ?? ''}
+                  onChange={(adapterId) => {
+                    setSettings({ ...settings, adapterId: adapterId === '' ? null : adapterId });
+                  }}
+                  options={status.adapters.map((adapter) => ({
+                    value: adapter.id,
+                    label: [adapter.id, adapter.name].filter(Boolean).join(' · '),
+                  }))}
+                />
+              </SettingRow>
+            )}
+            <SettingRow title={t('brokers.bluetooth.scanMode', 'Scan mode')}>
+              <Segmented
+                label={t('brokers.bluetooth.scanMode', 'Scan mode')}
+                value={settings.localScanMode}
+                onChange={(localScanMode) => {
+                  setSettings({ ...settings, localScanMode });
+                }}
+                options={[
+                  {
+                    value: 'passive',
+                    label: t('brokers.bluetooth.passive', 'Passive'),
+                    disabled: status.adapter?.canPassive === false,
+                  },
+                  { value: 'active', label: t('brokers.bluetooth.active', 'Active') },
+                ]}
+              />
+            </SettingRow>
+          </SettingGroup>
+          <SettingGroup label={t('brokers.bluetooth.settings.nearby', 'Nearby')} className="mt-4">
+            <SettingRow
+              title={t('brokers.bluetooth.settings.forget', 'Forget devices not heard for')}
+            >
+              <Stepper
+                label={t('brokers.bluetooth.settings.forget', 'Forget devices not heard for')}
+                value={settings.forgetAfterDays}
+                min={1}
+                max={365}
+                step={1}
+                size="field"
+                format={(days) =>
+                  t('brokers.bluetooth.settings.days', {
+                    count: days,
+                    defaultValue_one: '{{count}} day',
+                    defaultValue_other: '{{count}} days',
+                  })
+                }
+                onChange={(forgetAfterDays) => {
+                  setSettings({ ...settings, forgetAfterDays });
+                }}
+              />
+            </SettingRow>
+            <SettingRow
+              title={t('brokers.bluetooth.settings.private', 'Show private addresses')}
+              line={t(
+                'brokers.bluetooth.settings.privateLine',
+                'Phones and watches change address every few minutes.',
+              )}
+            >
+              <Switch
+                label={t('brokers.bluetooth.settings.private', 'Show private addresses')}
+                isOn={settings.showPrivate}
+                onChange={(showPrivate) => {
+                  setSettings({ ...settings, showPrivate });
+                }}
+              />
+            </SettingRow>
+          </SettingGroup>
           <MutationErrors errors={[save.error]} />
         </div>
       </Modal>

@@ -22,6 +22,7 @@ import {
   Button,
   Chip,
   ChoiceCard,
+  cn,
   GroupLabel,
   IconWell,
   Modal,
@@ -50,7 +51,7 @@ import {
   THREAD_QUERY_KEYS,
 } from '@/library/thread-api';
 import { TickingSteps } from '@/routes/library/broker-matter/matter-steps';
-import { MutationErrors } from '@/routes/library/broker-parts';
+import { MutationErrors, SettingGroup, SettingRow } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 
 /** The channels a Thread network can be on. */
@@ -603,7 +604,6 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
       onClose();
     },
   });
-  const row = 'flex flex-wrap items-center justify-between gap-3 py-3';
   const isDatasetValid = /^(?:[0-9a-fA-F]{2})+$/u.test(dataset.trim());
 
   return (
@@ -634,137 +634,131 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
         }
       >
         <div className="flex flex-col">
-          <GroupLabel>{t('brokers.thread.settings.network', 'Network')}</GroupLabel>
-          <div className={row}>
-            <span className="text-ui font-medium text-foreground">
-              {t('brokers.thread.setup.name', 'Name')}
-            </span>
-            <TextField
-              label={t('brokers.thread.setup.name', 'Name')}
-              isLabelHidden
-              value={name}
-              maxLength={16}
-              className="w-65 font-mono"
-              onChange={(event) => {
-                setName(event.target.value);
-              }}
-            />
-          </div>
-          <div className={`${row} border-t border-border`}>
-            <span className="text-ui font-medium text-foreground">
-              {t('brokers.thread.setup.channel', 'Channel')}
-            </span>
-            <SelectField
-              label={t('brokers.thread.setup.channel', 'Channel')}
-              isLabelHidden
-              className="w-40"
-              value={String(channel)}
-              onChange={(value) => {
-                setChannel(Number(value));
-              }}
-              options={CHANNELS.map((each) => ({ value: String(each), label: String(each) }))}
-            />
-          </div>
-          <GroupLabel className="mt-4">
-            {t('brokers.thread.settings.joinAnother', 'Join another network')}
-          </GroupLabel>
-          <div className="flex flex-col items-start gap-2.5 py-3">
-            <TextArea
-              label={t('brokers.thread.setup.dataset', 'Dataset')}
-              isLabelHidden
-              rows={3}
-              value={dataset}
-              className="w-full font-mono text-mono-caption"
-              placeholder={t(
-                'brokers.thread.settings.datasetPlaceholder',
-                'Paste the other network’s dataset (TLV hex)',
-              )}
-              onChange={(event) => {
-                setDataset(event.target.value);
-              }}
-            />
-            <Button
-              variant="danger"
-              size="compact"
-              disabled={!isDatasetValid}
-              onClick={() => {
-                setConfirming('join');
-              }}
-            >
-              {t('brokers.thread.settings.join', 'Join')}
-            </Button>
-          </div>
-          <GroupLabel className="mt-2">{t('brokers.thread.settings.matter', 'Matter')}</GroupLabel>
-          <div className={row}>
-            <span className="flex flex-col gap-0.5">
-              <span className="text-ui font-medium text-foreground">
-                {t('brokers.thread.settings.useForMatter', 'Use this network for Matter')}
-              </span>
-              <span className="text-ui-sm text-foreground-muted">
-                {t(
-                  'brokers.thread.settings.useForMatterLine',
-                  'New Matter devices paired over Bluetooth join this network.',
+          <SettingGroup label={t('brokers.thread.settings.network', 'Network')}>
+            <SettingRow title={t('brokers.thread.setup.name', 'Name')}>
+              <TextField
+                label={t('brokers.thread.setup.name', 'Name')}
+                isLabelHidden
+                value={name}
+                maxLength={16}
+                className="w-65 font-mono"
+                onChange={(event) => {
+                  setName(event.target.value);
+                }}
+              />
+            </SettingRow>
+            <SettingRow title={t('brokers.thread.setup.channel', 'Channel')}>
+              <SelectField
+                label={t('brokers.thread.setup.channel', 'Channel')}
+                isLabelHidden
+                className="w-40"
+                value={String(channel)}
+                onChange={(value) => {
+                  setChannel(Number(value));
+                }}
+                options={CHANNELS.map((each) => ({ value: String(each), label: String(each) }))}
+              />
+            </SettingRow>
+          </SettingGroup>
+          <SettingGroup
+            label={t('brokers.thread.settings.joinAnother', 'Join another network')}
+            className="mt-4"
+          >
+            <div className="flex flex-col items-start gap-2.5 py-3">
+              <TextArea
+                label={t('brokers.thread.setup.dataset', 'Dataset')}
+                isLabelHidden
+                rows={3}
+                value={dataset}
+                className="w-full font-mono text-mono-caption"
+                placeholder={t(
+                  'brokers.thread.settings.datasetPlaceholder',
+                  'Paste the other network’s dataset (TLV hex)',
                 )}
-              </span>
-            </span>
-            <Switch
-              label={t('brokers.thread.settings.useForMatter', 'Use this network for Matter')}
-              isOn={useForMatter}
-              onChange={setUseForMatter}
-            />
-          </div>
-          <GroupLabel className="mt-4">
-            {t('brokers.thread.borderRouter', 'Border router')}
-          </GroupLabel>
-          {status.mode === 'local' ? (
-            <div className={row}>
-              <span className="flex flex-col gap-0.5">
-                <span className="text-ui font-medium text-foreground">
+                onChange={(event) => {
+                  setDataset(event.target.value);
+                }}
+              />
+              <Button
+                variant="danger"
+                size="compact"
+                disabled={!isDatasetValid}
+                onClick={() => {
+                  setConfirming('join');
+                }}
+              >
+                {t('brokers.thread.settings.join', 'Join')}
+              </Button>
+            </div>
+          </SettingGroup>
+          <SettingGroup label={t('brokers.thread.settings.matter', 'Matter')} className="mt-2">
+            <SettingRow
+              title={t('brokers.thread.settings.useForMatter', 'Use this network for Matter')}
+              line={t(
+                'brokers.thread.settings.useForMatterLine',
+                'New Matter devices paired over Bluetooth join this network.',
+              )}
+            >
+              <Switch
+                label={t('brokers.thread.settings.useForMatter', 'Use this network for Matter')}
+                isOn={useForMatter}
+                onChange={setUseForMatter}
+              />
+            </SettingRow>
+          </SettingGroup>
+          <SettingGroup label={t('brokers.thread.borderRouter', 'Border router')} className="mt-4">
+            {status.mode === 'local' ? (
+              <SettingRow
+                title={t('brokers.thread.restart', 'Restart')}
+                line={t(
+                  'brokers.thread.settings.restartLine',
+                  'Thread devices keep their network; routes come back in a few seconds.',
+                )}
+              >
+                <Button
+                  variant="ghost"
+                  size="compact"
+                  isBusy={restart.isPending}
+                  onClick={() => {
+                    restart.mutate();
+                  }}
+                >
+                  <AppIcon id="rotate-ccw" size={14} />
                   {t('brokers.thread.restart', 'Restart')}
+                </Button>
+              </SettingRow>
+            ) : null}
+            {/* Not a SettingRow: its long line keeps to 440px so the button stays beside it. */}
+            <div
+              className={cn(
+                'flex flex-wrap items-center justify-between gap-3 py-3',
+                // Alone in its group, it keeps the line under the label it always had.
+                status.mode === 'local' ? undefined : 'border-t border-border',
+              )}
+            >
+              <span className="flex max-w-110 flex-col gap-0.5">
+                <span className="text-ui font-medium text-foreground">
+                  {t('brokers.thread.settings.remove', 'Remove border router')}
                 </span>
                 <span className="text-ui-sm text-foreground-muted">
                   {t(
-                    'brokers.thread.settings.restartLine',
-                    'Thread devices keep their network; routes come back in a few seconds.',
+                    'brokers.thread.settings.removeLine',
+                    'Thread devices lose their way to the house until another border router of the same network is around.',
                   )}
                 </span>
               </span>
               <Button
-                variant="ghost"
+                variant="danger"
                 size="compact"
-                isBusy={restart.isPending}
                 onClick={() => {
-                  restart.mutate();
+                  setConfirming('remove');
                 }}
               >
-                <AppIcon id="rotate-ccw" size={14} />
-                {t('brokers.thread.restart', 'Restart')}
+                <AppIcon id="trash-2" size={14} />
+                {t('brokers.thread.settings.removeShort', 'Remove')}
               </Button>
             </div>
-          ) : null}
-          <div className={`${row} border-t border-border`}>
-            <span className="flex max-w-110 flex-col gap-0.5">
-              <span className="text-ui font-medium text-foreground">
-                {t('brokers.thread.settings.remove', 'Remove border router')}
-              </span>
-              <span className="text-ui-sm text-foreground-muted">
-                {t(
-                  'brokers.thread.settings.removeLine',
-                  'Thread devices lose their way to the house until another border router of the same network is around.',
-                )}
-              </span>
-            </span>
-            <Button
-              variant="danger"
-              size="compact"
-              onClick={() => {
-                setConfirming('remove');
-              }}
-            >
-              <AppIcon id="trash-2" size={14} />
-              {t('brokers.thread.settings.removeShort', 'Remove')}
-            </Button>
-          </div>
+          </SettingGroup>
           <MutationErrors errors={[save.error, restart.error]} />
         </div>
       </Modal>
