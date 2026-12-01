@@ -1,8 +1,9 @@
 /**
  * The controls the bodies of the entity dialog share, as the Nebula canvas draws them: the round
- * power target, the wide level bar with its quick levels, the levels bar of speeds and suctions,
- * the head of a block, the thin slider of a second level, the round buttons of an action, the
- * battery ring, and the line saying since when and because of whom.
+ * power target, the wide level bar with its quick levels, the unseen range every drawn slider
+ * takes its input from, the levels bar of speeds and suctions, a block with its head, a row with
+ * a small switch, the thin slider of a second level, the round buttons of an action, the battery
+ * ring, and the line saying since when and because of whom.
  */
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';

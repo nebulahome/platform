@@ -1,7 +1,8 @@
 /**
  * The small pieces every body of the entity dialog is built from, as the Nebula canvas draws them:
- * the round icon button of the header, the big value with its line underneath, the wide switch,
- * the spinner of a command on its way, the three figures under a chart and the pill of windows.
+ * the head with its round icon buttons, the search over a long list, the big value with its line
+ * underneath, the wide switch, the spinner of a command on its way, the three figures under a
+ * chart, the pill of windows and the labels spread under a bar or a chart.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
