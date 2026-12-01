@@ -142,6 +142,7 @@ describe('the narrowed summary', () => {
       remotes: ['151.38.112.7'],
     });
     expect(byAddress.totals).toMatchObject({ letIn: 10, stopped: 0, previousStopped: 7 });
+    expect(byAddress.whoAddresses).toEqual(['151.38.112.7']);
 
     const nobody = await readFirewallSummary(db, '24h', NOW, {
       ...NO_FIREWALL_FILTERS,

@@ -262,6 +262,7 @@ export async function readFirewallSummary(
         out: count(row.out),
         addresses: count(row.addresses),
       })),
+    whoAddresses: filters.remotes === null ? null : [...filters.remotes],
     services: services.map((row) => ({
       service: row.service,
       ports: Array.isArray(row.ports) ? row.ports.map(Number).filter(Number.isInteger) : [],

@@ -312,6 +312,9 @@ export const firewallSummarySchema = z.object({
     }),
   ),
 
+  /** The addresses the Who filter stood for, so the live list narrows the same way; null without it. */
+  whoAddresses: z.array(z.string().max(64)).max(4000).nullable().default(null),
+
   /** Connections per part of Nebula, and `other`: the computer's other programs, only counted. */
   services: z.array(
     z.object({
