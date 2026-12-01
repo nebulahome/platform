@@ -275,10 +275,9 @@ export function LinkReadyDialog(props: LinkReadyDialogProps) {
       closeLabel={t('common.close', 'Close')}
       onClose={onClose}
       footer={
-        <>
-          <span />
+        <ModalActions>
           <Button onClick={onClose}>{t('common.done', 'Done')}</Button>
-        </>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
