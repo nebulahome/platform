@@ -23,7 +23,6 @@ import {
   type FirewallAddresses,
   type FirewallOverview,
   type FirewallRequests,
-  type FirewallPeriod,
   type FirewallSummary,
   type GeoipStatus,
   type JsonValue,
@@ -158,17 +157,17 @@ export async function fetchFirewallStatus(signal?: AbortSignal): Promise<Firewal
 }
 
 /**
- * Reads what the firewall saw in a period.
+ * Reads what the firewall saw in a period, narrowed by the page's filters.
  *
- * @param period - The period.
+ * @param query - The query string: the period and the filters (`summaryQuery`).
  * @param signal - Cancels the request.
  * @returns The tiles, the bars, the countries and the parts of Nebula.
  */
 export async function fetchFirewallSummary(
-  period: FirewallPeriod,
+  query: string,
   signal?: AbortSignal,
 ): Promise<FirewallSummary> {
-  return apiRequest(`/firewall/summary?period=${period}`, firewallSummarySchema, { signal });
+  return apiRequest(`/firewall/summary?${query}`, firewallSummarySchema, { signal });
 }
 
 /**

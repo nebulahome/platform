@@ -1,24 +1,21 @@
 /**
- * The four tiles at the top of the firewall page (board FW-Page, proposal A): connections, data,
- * let in from the internet, stopped. Each with its number, one line comparing it with the period
- * before, and the period's chart sunk into its foot, read bucket by bucket under the pointer.
+ * The four tiles at the top of the firewall page (board FW-Page, round 7): the four kinds of traffic - your
+ * network, let in from the internet, going out, stopped - which are also the page's colours. Each with its
+ * number, one line comparing it with the period before, and the period's chart sunk into its foot, read bucket by
+ * bucket under the pointer. A click on a tile shows only that kind, everywhere on the page.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { FirewallSummary } from '@nebulahome/contracts';
+import type { FirewallKind, FirewallSummary } from '@nebulahome/contracts';
 import { AppIcon, Sparkline, StatTile, type UiIconId } from '@nebulahome/ui';
 
 import { numberFormat } from '@/i18n/formatters';
-import { formatBytes } from '@/lib/format-bytes';
 import { shortCount } from '@/lib/format-count';
 import { useEntrance } from '@/lib/use-entrance';
 
 import { TRAFFIC_TONE } from './firewall-ui';
 import { bucketSpan, tileLine, type TileLine } from './tile-lines';
-
-/** Which tile. */
-type TileKind = 'connections' | 'data' | 'letIn' | 'stopped';
 
 /**
  * A number in a tile: short, its unit apart (`48.2` `k`).
@@ -36,32 +33,21 @@ function splitCount(count: number): { value: string; unit?: string } {
 }
 
 /**
- * A size in bytes, its unit apart (`2.1` `GB`).
- *
- * @param bytes - The size.
- * @returns The number and its unit.
- */
-function splitBytes(bytes: number): readonly [value: string, unit: string] {
-  const [value = '0', unit = ''] = formatBytes(bytes).split(' ');
-
-  return [value, unit];
-}
-
-/**
  * Renders the tiles.
  *
  * @param props - What the period saw.
  * @param props.summary - The summary.
- * @param props.hasBytes - Whether the computer measures bytes.
+ * @param props.selected - The kinds the page shows; none is every kind.
+ * @param props.onSelect - Shows only one kind, or every kind again.
  * @returns The tiles.
  */
 export function FirewallTiles(props: {
   readonly summary: FirewallSummary;
-  readonly hasBytes: boolean;
+  readonly selected: readonly FirewallKind[];
+  readonly onSelect: (kinds: FirewallKind[]) => void;
 }) {
   const { t } = useTranslation();
   const { totals, series, period, bucketSeconds } = props.summary;
-  const connections = totals.lan + totals.letIn + totals.stopped + totals.out;
   // The numbers count up from zero as the page arrives (board FW-Motion).
   const progress = useEntrance();
   const whole = numberFormat();
@@ -104,18 +90,13 @@ export function FirewallTiles(props: {
    * @param line - What it says.
    * @returns The line, the change in the tile's colour.
    */
-  const lineOf = (kind: TileKind, line: TileLine): ReactNode => {
+  const lineOf = (kind: FirewallKind, line: TileLine): ReactNode => {
     switch (line.kind) {
       case 'change': {
         const n = line.percent;
-        const change =
-          kind === 'data'
-            ? line.isMore
-              ? t('firewall.tiles.more', '{{n}}% more', { n })
-              : t('firewall.tiles.less', '{{n}}% less', { n })
-            : line.isMore
-              ? t('firewall.tiles.more', '{{n}}% more', { n })
-              : t('firewall.tiles.fewer', '{{n}}% fewer', { n });
+        const change = line.isMore
+          ? t('firewall.tiles.more', '{{n}}% more', { n })
+          : t('firewall.tiles.fewer', '{{n}}% fewer', { n });
 
         return (
           <>
@@ -129,20 +110,20 @@ export function FirewallTiles(props: {
       case 'notMeasured':
         return t('firewall.tiles.notMeasured', 'Not measured on this computer');
       case 'zero':
-        return kind === 'connections'
-          ? t('firewall.tiles.zeroConnections', 'Nothing has connected yet')
-          : kind === 'data'
-            ? t('firewall.tiles.zeroData', 'Nothing received yet')
-            : kind === 'letIn'
-              ? t('firewall.tiles.nobodyTried', 'Nobody outside has connected')
+        return kind === 'lan'
+          ? t('firewall.tiles.zeroLan', 'Nothing in your network yet')
+          : kind === 'in'
+            ? t('firewall.tiles.nobodyTried', 'Nobody outside has connected')
+            : kind === 'out'
+              ? t('firewall.tiles.zeroOut', 'Nebula opened nothing outside')
               : t('firewall.tiles.rulesReady', 'Rules are ready for when it happens');
       case 'noBefore':
-        return kind === 'connections'
-          ? t('firewall.tiles.noBeforeConnections', 'Nothing connected the period before')
-          : kind === 'data'
-            ? t('firewall.tiles.noBeforeData', 'Nothing received the period before')
-            : kind === 'letIn'
-              ? t('firewall.tiles.noBeforeLetIn', 'Nobody outside connected the period before')
+        return kind === 'lan'
+          ? t('firewall.tiles.noBeforeLan', 'Nothing in your network the period before')
+          : kind === 'in'
+            ? t('firewall.tiles.noBeforeLetIn', 'Nobody outside connected the period before')
+            : kind === 'out'
+              ? t('firewall.tiles.noBeforeOut', 'Nothing went out the period before')
               : t('firewall.tiles.noBeforeStopped', 'Nothing was stopped the period before');
     }
   };
@@ -160,11 +141,10 @@ export function FirewallTiles(props: {
    * @param tile.line - The line under it.
    * @param tile.values - The chart, one value per bucket.
    * @param tile.formatValue - A bucket's value and its unit.
-   * @param tile.isMeasured - Whether there is anything to chart.
    * @returns The tile.
    */
   const tile = (tile: {
-    readonly kind: TileKind;
+    readonly kind: FirewallKind;
     readonly label: string;
     readonly icon: UiIconId;
     readonly tone: string;
@@ -173,10 +153,17 @@ export function FirewallTiles(props: {
     readonly line: TileLine;
     readonly values: readonly number[];
     readonly formatValue: (value: number) => readonly [value: string, unit: string];
-    readonly isMeasured?: boolean;
   }) => (
     <StatTile
       key={tile.kind}
+      isSelected={props.selected.length === 1 && props.selected[0] === tile.kind}
+      isDimmed={props.selected.length > 0 && !props.selected.includes(tile.kind)}
+      onSelect={() => {
+        // A click shows only this kind; on the kind shown alone, every kind again.
+        props.onSelect(
+          props.selected.length === 1 && props.selected[0] === tile.kind ? [] : [tile.kind],
+        );
+      }}
       icon={<AppIcon id={tile.icon} size={15} />}
       tone={tile.tone}
       label={tile.label}
@@ -191,7 +178,6 @@ export function FirewallTiles(props: {
           label={chartLabel(tile.label)}
           formatSpan={span}
           formatValue={tile.formatValue}
-          isMeasured={tile.isMeasured ?? true}
         />
       }
     />
@@ -242,36 +228,23 @@ export function FirewallTiles(props: {
     }),
   ];
 
-  const total = splitCount(Math.round(connections * progress));
-  const [dataValue, dataUnit] = splitBytes(Math.round(totals.bytesIn * progress));
+  const lan = splitCount(Math.round(totals.lan * progress));
 
   return (
     <div className="grid grid-cols-[repeat(auto-fit,minmax(min(250px,100%),1fr))] gap-3.5">
       {tile({
-        kind: 'connections',
-        label: t('firewall.tiles.connections', 'Connections'),
-        icon: 'activity',
+        kind: 'lan',
+        label: t('firewall.tiles.lan', 'Your network'),
+        icon: 'house',
         tone: TRAFFIC_TONE.lan,
-        value: total.value,
-        unit: total.unit,
-        line: tileLine(connections, totals.previousConnections),
-        values: series.map((bar) => bar.lan + bar.letIn + bar.stopped + bar.out),
+        value: lan.value,
+        unit: lan.unit,
+        line: tileLine(totals.lan, totals.previousLan),
+        values: series.map((bar) => bar.lan),
         formatValue: connectionsOf,
       })}
       {tile({
-        kind: 'data',
-        label: t('firewall.tiles.data', 'Data'),
-        icon: 'arrow-up-down',
-        tone: TRAFFIC_TONE.in,
-        value: props.hasBytes ? dataValue : '–',
-        unit: props.hasBytes ? dataUnit : undefined,
-        line: tileLine(totals.bytesIn, totals.previousBytesIn, props.hasBytes),
-        values: series.map((bar) => bar.bytesIn),
-        formatValue: splitBytes,
-        isMeasured: props.hasBytes,
-      })}
-      {tile({
-        kind: 'letIn',
+        kind: 'in',
         label: t('firewall.tiles.letIn', 'Let in from the internet'),
         icon: 'shield-check',
         tone: TRAFFIC_TONE.in,
@@ -279,6 +252,16 @@ export function FirewallTiles(props: {
         line: tileLine(totals.letIn, totals.previousLetIn),
         values: series.map((bar) => bar.letIn),
         formatValue: letInOf,
+      })}
+      {tile({
+        kind: 'out',
+        label: t('firewall.tiles.out', 'Going out'),
+        icon: 'arrow-up-right',
+        tone: TRAFFIC_TONE.out,
+        value: whole.format(Math.round(totals.out * progress)),
+        line: tileLine(totals.out, totals.previousOut),
+        values: series.map((bar) => bar.out),
+        formatValue: connectionsOf,
       })}
       {tile({
         kind: 'stopped',

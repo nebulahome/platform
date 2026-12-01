@@ -72,6 +72,8 @@ export const SAMPLE_SUMMARY: FirewallSummary = {
     previousLetIn: 1_590,
     previousStopped: 1_410,
     previousBytesIn: 2_180_000_000,
+    previousLan: 39_400,
+    previousOut: 3_900,
     addressesIn: 4,
     countriesIn: 3,
     addressesStopped: 150,
@@ -101,6 +103,7 @@ export const SAMPLE_SUMMARY: FirewallSummary = {
     { country: 'SE', letIn: 0, stopped: 0, out: 600, addresses: 0 },
     { country: 'IE', letIn: 0, stopped: 0, out: 340, addresses: 0 },
   ],
+  whoAddresses: null,
   services: [
     { service: 'mqtt', ports: [1883], connections: 31_400 },
     { service: 'integrations', ports: [], connections: 7930 },

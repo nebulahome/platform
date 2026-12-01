@@ -1,30 +1,38 @@
 /**
- * System › Firewall (HANDOFF_FIREWALL.md §10.1, boards FW-Page, FW-Country, FW-Local, FW-All-Countries, FW-States,
- * FW-Watch): every connection to and from Nebula - its ports, the containers it installed and what it opens.
+ * System › Firewall (boards FW-Page, FW2-Filtered, FW2-Variants; PLAN_FIREWALL_PAGE.md): every connection to and
+ * from Nebula - its ports, the containers it installed and what it opens.
  *
- * The status line and the notices first, then the tiles, the map, Traffic, the live Activity and the parts of
- * Nebula. Blocked right now comes with the rules (PLAN_FIREWALL.md F5); the address pages with F4.
+ * One header row: the title and the status pill (on or off; who may connect and the notices in its popover), the
+ * search, the Filter sheet and the period. Under it the chips of the filters in force, the blocking notices, the
+ * four tiles (the kinds of traffic, which filter the page), the map, Traffic with the parts of Nebula, and the live
+ * Activity. The filters live in the URL and narrow every part.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useSearchParams } from 'react-router';
 
 import type { FirewallOverview, FirewallPeriod, FirewallSummary } from '@nebulahome/contracts';
-import { AppIcon, Button, PageHeader, Segmented } from '@nebulahome/ui';
+import { PageHeader, SearchField, Segmented } from '@nebulahome/ui';
 
 import { FIREWALL_QUERY_KEYS, fetchFirewallStatus, fetchFirewallSummary } from '@/firewall/api';
-import { firewallStanding, periodLabel } from '@/firewall/firewall-text';
+import { periodLabel } from '@/firewall/firewall-text';
 import type { ActivityState } from '@/firewall/live-activity';
+import {
+  narrowCount,
+  readFilters,
+  summaryQuery,
+  writeFilters,
+  type FirewallFilters,
+} from '@/firewall/page-filters';
 import { signalled } from '@/lib/signalled';
 
 import { ActivityCard } from './activity-card';
 import { AddressDialogHost } from './address-dialog';
-import { BlockedNow } from './blocked-now';
-import { ByService } from './by-service';
-import { CountriesDialog } from './countries-dialog';
+import { FirewallFilterChips, FirewallFilterSheet } from './firewall-filters';
 import { FirewallMap } from './firewall-map';
 import { FirewallNotices } from './firewall-notices';
+import { FirewallStatus } from './firewall-status';
 import { FirewallTiles } from './firewall-tiles';
 import { FirewallFrame } from './firewall-ui';
 import { TrafficChart } from './traffic-chart';
@@ -37,31 +45,28 @@ const PERIODS: readonly FirewallPeriod[] = ['1h', '24h', '7d', '30d'];
  *
  * @param props - What to show.
  * @param props.overview - The firewall's state.
- * @param props.summary - The period's summary, while it loads none.
- * @param props.period - The period.
- * @param props.onPeriod - Changes the period.
+ * @param props.summary - The period narrowed by the filters; while it loads none.
+ * @param props.all - The whole period: the facets' counts and "of M".
+ * @param props.filters - What narrows the page.
+ * @param props.onFilters - Changes it.
  * @param props.activity - A list for the Activity card to start from (the gallery).
  * @param props.now - The clock (the gallery).
+ * @param props.isStatusOpen - Opens the status popover at once (the gallery).
  * @returns The page.
  */
 export function FirewallView(props: {
   readonly overview: FirewallOverview;
   readonly summary: FirewallSummary | undefined;
-  readonly period: FirewallPeriod;
-  readonly onPeriod: (period: FirewallPeriod) => void;
+  readonly all: FirewallSummary | undefined;
+  readonly filters: FirewallFilters;
+  readonly onFilters: (changes: Partial<FirewallFilters>) => void;
   readonly activity?: ActivityState;
   readonly now?: () => number;
+  readonly isStatusOpen?: boolean;
 }) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
-  const [isCountriesOpen, setCountriesOpen] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
-  const { overview, summary } = props;
-  const standing = firewallStanding(overview);
+  const { overview, summary, all, filters, onFilters } = props;
   const hasBytes = overview.netwatch?.hasBytes ?? false;
-  const periodText = t('firewall.periodText', 'Last {{period}}', {
-    period: periodLabel(props.period),
-  });
 
   return (
     <FirewallFrame
@@ -70,82 +75,103 @@ export function FirewallView(props: {
         <PageHeader
           title={t('firewall.page.title', 'Firewall')}
           meta={
-            <span
-              className={
-                standing.tone === 'success'
-                  ? 'inline-flex h-7 items-center gap-2 rounded-pill bg-success-soft px-3 font-sans text-caption font-medium text-success'
-                  : 'inline-flex h-7 items-center gap-2 rounded-pill bg-warning-soft px-3 font-sans text-caption font-medium text-warning'
-              }
-            >
-              <span className="size-2 rounded-full bg-current" />
-              {standing.text}
+            <span className="font-sans">
+              <FirewallStatus overview={overview} isInitiallyOpen={props.isStatusOpen === true} />
             </span>
           }
           actions={
             <>
+              <SearchField
+                label={t('firewall.page.search', 'Search an address or a device')}
+                placeholder={t('firewall.page.search', 'Search an address or a device')}
+                value={filters.q}
+                onChange={(q) => {
+                  onFilters({ q });
+                }}
+              />
+              <FirewallFilterSheet
+                filters={filters}
+                onFilters={onFilters}
+                summary={summary}
+                all={all}
+              />
               <Segmented
                 label={t('firewall.period.label', 'Period')}
                 size="compact"
-                value={props.period}
+                value={filters.period}
                 options={PERIODS.map((each) => ({ value: each, label: periodLabel(each) }))}
-                onChange={props.onPeriod}
+                onChange={(period) => {
+                  onFilters({ period });
+                }}
               />
-              <Button variant="ghost" onClick={() => void navigate('/settings/network/firewall')}>
-                <AppIcon id="sliders-horizontal" className="size-4" />
-                {t('firewall.page.rules', 'Rules')}
-              </Button>
             </>
           }
         />
       }
-      lead={t(
-        'firewall.page.lead',
-        'Every connection to and from Nebula: its ports, the containers it installed and what it opens.',
-      )}
     >
+      {narrowCount(filters) === 0 ? null : (
+        <FirewallFilterChips filters={filters} onFilters={onFilters} summary={summary} all={all} />
+      )}
+
       <FirewallNotices overview={overview} />
 
       {summary === undefined ? null : (
         <>
-          <FirewallTiles summary={summary} hasBytes={hasBytes} />
+          <FirewallTiles
+            summary={summary}
+            selected={filters.kind}
+            onSelect={(kind) => {
+              onFilters({ kind });
+            }}
+          />
           <FirewallMap
             summary={summary}
             overview={overview}
-            periodText={periodText}
-            selected={selected}
-            onSelect={setSelected}
-            onAllCountries={() => {
-              setCountriesOpen(true);
+            picked={filters.country}
+            onPick={(country) => {
+              onFilters({ country });
             }}
           />
-          <TrafficChart summary={summary} hasBytes={hasBytes} />
+          <TrafficChart
+            summary={summary}
+            hasBytes={hasBytes}
+            filters={filters}
+            onFilters={onFilters}
+            all={all}
+          />
         </>
       )}
 
-      <ActivityCard initial={props.activity} now={props.now} />
-
-      <BlockedNow />
-
-      {summary === undefined ? null : <ByService summary={summary} />}
+      <ActivityCard
+        filters={filters}
+        whoAddresses={summary?.whoAddresses ?? null}
+        initial={props.activity}
+        now={props.now}
+      />
 
       <AddressDialogHost />
-
-      {isCountriesOpen && summary !== undefined ? (
-        <CountriesDialog
-          summary={summary}
-          overview={overview}
-          periodText={periodText}
-          onClose={() => {
-            setCountriesOpen(false);
-          }}
-          onPick={(code) => {
-            setSelected(code);
-            setCountriesOpen(false);
-          }}
-        />
-      ) : null}
     </FirewallFrame>
   );
+}
+
+/**
+ * The page's filters, in the URL next to `?address=`.
+ *
+ * @returns The filters and how to change them.
+ */
+function useFirewallFilters(): {
+  readonly filters: FirewallFilters;
+  readonly onFilters: (changes: Partial<FirewallFilters>) => void;
+} {
+  const [params, setParams] = useSearchParams();
+  const filters = useMemo(() => readFilters(params), [params]);
+  const onFilters = useCallback(
+    (changes: Partial<FirewallFilters>) => {
+      setParams((current) => writeFilters(current, changes), { replace: true });
+    },
+    [setParams],
+  );
+  return { filters, onFilters };
 }
 
 /**
@@ -154,24 +180,41 @@ export function FirewallView(props: {
  * @returns The page.
  */
 export function FirewallPage() {
-  const [period, setPeriod] = useState<FirewallPeriod>('24h');
+  const { filters, onFilters } = useFirewallFilters();
+  const isNarrowed = narrowCount(filters) > 0;
   const status = useQuery({
     queryKey: FIREWALL_QUERY_KEYS.status,
     queryFn: signalled(fetchFirewallStatus),
     refetchInterval: 30_000,
   });
-  const summary = useQuery({
-    queryKey: [...FIREWALL_QUERY_KEYS.summary, period],
+  const wholeQuery = summaryQuery(filters, false);
+  const narrowQuery = summaryQuery(filters);
+  const all = useQuery({
+    queryKey: [...FIREWALL_QUERY_KEYS.summary, wholeQuery],
     /**
-     * Reads the period chosen.
+     * Reads the whole period.
      *
      * @param context - What TanStack Query provides.
      * @param context.signal - Cancels the request.
      * @returns The summary.
      */
-    queryFn: ({ signal }) => fetchFirewallSummary(period, signal),
+    queryFn: ({ signal }) => fetchFirewallSummary(wholeQuery, signal),
     refetchInterval: 60_000,
     placeholderData: keepPreviousData,
+  });
+  const narrowed = useQuery({
+    queryKey: [...FIREWALL_QUERY_KEYS.summary, narrowQuery],
+    /**
+     * Reads the period, narrowed.
+     *
+     * @param context - What TanStack Query provides.
+     * @param context.signal - Cancels the request.
+     * @returns The summary.
+     */
+    queryFn: ({ signal }) => fetchFirewallSummary(narrowQuery, signal),
+    refetchInterval: 60_000,
+    placeholderData: keepPreviousData,
+    enabled: isNarrowed,
   });
 
   if (status.data === undefined) {
@@ -181,9 +224,10 @@ export function FirewallPage() {
   return (
     <FirewallView
       overview={status.data}
-      summary={summary.data}
-      period={period}
-      onPeriod={setPeriod}
+      summary={isNarrowed ? narrowed.data : all.data}
+      all={all.data}
+      filters={filters}
+      onFilters={onFilters}
     />
   );
 }

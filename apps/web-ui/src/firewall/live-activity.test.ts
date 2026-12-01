@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { FirewallLiveRow } from '@nebulahome/contracts';
 
 import { shortAddress } from './firewall-text';
-import { barsAt, EMPTY_ACTIVITY, passesFilter, setPaused, takeLive } from './live-activity';
+import { barsAt, EMPTY_ACTIVITY, setPaused, takeLive } from './live-activity';
 
 function row(remote: string, at: number, extra: Partial<FirewallLiveRow> = {}): FirewallLiveRow {
   return {
@@ -63,13 +63,6 @@ describe('the Activity list', () => {
     expect(state.order).toEqual(['c', 'b', 'a']);
     expect(state.rows.get('a')?.connections).toBe(4);
     expect(state.newWhilePaused).toBe(0);
-  });
-
-  it('filters by your network, the internet and stopped', () => {
-    expect(passesFilter(row('a', 1, { outcome: 'lan' }), 'lan')).toBe(true);
-    expect(passesFilter(row('a', 1, { outcome: 'lan' }), 'internet')).toBe(false);
-    expect(passesFilter(row('a', 1), 'stopped')).toBe(false);
-    expect(passesFilter(row('a', 1), 'all')).toBe(true);
   });
 
   it('slides the bars left as time passes', () => {

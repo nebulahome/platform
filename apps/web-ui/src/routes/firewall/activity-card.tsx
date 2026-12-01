@@ -1,6 +1,8 @@
 /**
- * Activity (board FW-Page, FW-States): the last five minutes, one row per address, live. A row stays where it is
- * and counts up; a new address comes in at the top. Pause holds the list still and counts what waits.
+ * Activity (board FW-Page, FW-States): the last five minutes, one row per address, live, whatever the period. The
+ * page's filters narrow it the way they narrow the summary. A row stays where it is and counts up; a new address
+ * comes in at the top - unless a column is sorted. Eight rows, then the rest on request; a whole row opens its
+ * address. Pause holds the list still and counts what waits.
  *
  * The topic is followed only while the page is open (HANDOFF_FIREWALL.md §9.4): on subscribing, the server sends
  * the whole list, then the changes at most once a second.
@@ -9,30 +11,77 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FirewallLiveRow } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, TextField, ToggleChip } from '@nebulahome/ui';
+import { AppIcon, Button, cn, SortHeader, type SortState } from '@nebulahome/ui';
 
 import { isContainer, serviceName, shortAddress } from '@/firewall/firewall-text';
 import {
   barsAt,
   EMPTY_ACTIVITY,
-  passesFilter,
   setPaused,
   takeLive,
-  type ActivityFilter,
   type ActivityState,
 } from '@/firewall/live-activity';
+import { passesFilters, type FirewallFilters } from '@/firewall/page-filters';
 import { formatBytes } from '@/lib/format-bytes';
 import { shortCount } from '@/lib/format-count';
 import { relativeTime } from '@/lib/format-time';
 import { regionName } from '@/lib/region-names';
-import { useDebounced } from '@/lib/use-debounced';
 import { useLiveTopic } from '@/live/use-live-topic';
 
 import { useAddressParam } from './address-dialog';
 import { CountryCode, FirewallCard, TONE_CLASS, type TrafficTone } from './firewall-ui';
 
-/** The columns of a row. */
-const COLUMNS = 'grid-cols-[40px_minmax(200px,2.2fr)_minmax(140px,1.1fr)_64px_64px_76px_76px_32px]';
+/** The columns of a row: the way, the address, the service, the last five minutes, data, last, the arrow. */
+const COLUMNS = 'grid-cols-[40px_minmax(200px,2.2fr)_minmax(140px,1.1fr)_88px_76px_84px_32px]';
+
+/** The rows shown before "N more addresses". */
+const FIRST_ROWS = 8;
+
+/** What a column sorts by; `arrival` is the list's own order, new on top. */
+type SortColumn = 'arrival' | 'address' | 'service' | 'recent' | 'data' | 'last';
+
+/**
+ * Sorts the rows by a column.
+ *
+ * @param rows - The rows, in arrival order.
+ * @param sort - The column.
+ * @param direction - Which way.
+ * @returns The rows sorted; the arrival order breaks ties.
+ */
+function sortRows(
+  rows: readonly FirewallLiveRow[],
+  sort: SortColumn,
+  direction: 'asc' | 'desc',
+): FirewallLiveRow[] {
+  if (sort === 'arrival') return [...rows];
+  const sign = direction === 'asc' ? 1 : -1;
+  /**
+   * What a row is sorted by.
+   *
+   * @param row - The row.
+   * @returns A number or a text.
+   */
+  const keyOf = (row: FirewallLiveRow): number | string =>
+    sort === 'address'
+      ? row.remote
+      : sort === 'service'
+        ? serviceName(row.service)
+        : sort === 'recent'
+          ? row.connections
+          : sort === 'data'
+            ? row.bytes
+            : row.lastAt.getTime();
+  return rows
+    .map((row, index) => ({ row, index, key: keyOf(row) }))
+    .sort((left, right) => {
+      const order =
+        typeof left.key === 'number' && typeof right.key === 'number'
+          ? left.key - right.key
+          : String(left.key).localeCompare(String(right.key), undefined, { numeric: true });
+      return order === 0 ? left.index - right.index : order * sign;
+    })
+    .map((each) => each.row);
+}
 
 /**
  * Which way a row points, and in which colour.
@@ -51,45 +100,28 @@ function wayOf(row: FirewallLiveRow): {
 }
 
 /**
- * Whether a row matches what was searched.
- *
- * @param row - The row.
- * @param query - The search, lower case.
- * @returns True when one of its words does.
- */
-function matches(row: FirewallLiveRow, query: string): boolean {
-  if (query === '') return true;
-  return [
-    row.remote,
-    row.device,
-    row.person,
-    row.org,
-    row.country,
-    row.country === null ? null : regionName(row.country),
-    serviceName(row.service),
-    String(row.port),
-  ]
-    .filter((text): text is string => text !== null)
-    .some((text) => text.toLowerCase().includes(query));
-}
-
-/**
  * Renders the card.
  *
- * @param props - Seeds for the gallery.
+ * @param props - The filters, and seeds for the gallery.
+ * @param props.filters - The page's filters.
+ * @param props.whoAddresses - The addresses the Who filter stands for, from the summary; null until known.
  * @param props.initial - A list to start from, instead of the live one.
  * @param props.now - The clock, for the gallery.
  * @returns The card.
  */
 export function ActivityCard(props: {
+  readonly filters: FirewallFilters;
+  readonly whoAddresses: readonly string[] | null;
   readonly initial?: ActivityState | undefined;
   readonly now?: (() => number) | undefined;
 }) {
   const { t } = useTranslation();
   const [state, setState] = useState<ActivityState>(props.initial ?? EMPTY_ACTIVITY);
-  const [filter, setFilter] = useState<ActivityFilter>('all');
-  const [search, setSearch] = useState('');
-  const query = useDebounced(search.trim().toLowerCase(), 200);
+  const [sort, setSort] = useState<SortColumn>('arrival');
+  const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
+  const [isAllShown, setAllShown] = useState(false);
+  const { filters, whoAddresses } = props;
+  const who = useMemo(() => (whoAddresses === null ? null : new Set(whoAddresses)), [whoAddresses]);
   const clock = props.now ?? Date.now;
   const [now, setNow] = useState(clock());
 
@@ -114,13 +146,35 @@ export function ActivityCard(props: {
         .filter((row): row is FirewallLiveRow => row !== undefined),
     [state],
   );
-  const counts: Record<ActivityFilter, number> = {
-    all: all.length,
-    lan: all.filter((row) => passesFilter(row, 'lan')).length,
-    internet: all.filter((row) => passesFilter(row, 'internet')).length,
-    stopped: all.filter((row) => passesFilter(row, 'stopped')).length,
+  const matching = sortRows(
+    all.filter((row) => passesFilters(row, filters, who)),
+    sort,
+    direction,
+  );
+  const shown = isAllShown ? matching : matching.slice(0, FIRST_ROWS);
+  const more = matching.length - shown.length;
+
+  // A column sorts down, then up, then back to the order of arrival.
+  const paging: SortState<SortColumn> = {
+    sort,
+    direction,
+    /**
+     * Sorts by a column: down, then up, then back to the order of arrival.
+     *
+     * @param column - The column clicked.
+     */
+    toggleSort: (column) => {
+      if (column !== sort) {
+        setSort(column);
+        setDirection(column === 'address' || column === 'service' ? 'asc' : 'desc');
+      } else if (direction === (column === 'address' || column === 'service' ? 'asc' : 'desc')) {
+        setDirection(direction === 'asc' ? 'desc' : 'asc');
+      } else {
+        setSort('arrival');
+        setDirection('desc');
+      }
+    },
   };
-  const shown = all.filter((row) => passesFilter(row, filter) && matches(row, query));
 
   return (
     <FirewallCard
@@ -143,8 +197,8 @@ export function ActivityCard(props: {
         </span>
       }
       sub={t(
-        'firewall.activity.sub',
-        'The last 5 minutes, one row per address. A row stays where it is and counts up; a new address comes in at the top.',
+        'firewall.activity.subLive',
+        'The last 5 minutes, whatever the period; the filters still apply. One row per address: click it to open.',
       )}
       right={
         <Button
@@ -160,47 +214,6 @@ export function ActivityCard(props: {
         </Button>
       }
     >
-      <div className="flex flex-col gap-2.5 px-5 pt-3.5 pb-1.5">
-        <TextField
-          label={t('firewall.activity.search', 'Search')}
-          isLabelHidden
-          type="search"
-          value={search}
-          placeholder={t(
-            'firewall.activity.searchPlaceholder',
-            'Search an address, a device, a country or a service',
-          )}
-          onChange={(event) => {
-            setSearch(event.target.value);
-          }}
-        />
-        <div
-          role="group"
-          aria-label={t('firewall.activity.show', 'Show')}
-          className="flex flex-wrap gap-1"
-        >
-          {(['all', 'lan', 'internet', 'stopped'] as const).map((each) => (
-            <ToggleChip
-              key={each}
-              size="large"
-              label={
-                each === 'all'
-                  ? t('firewall.activity.all', 'All')
-                  : each === 'lan'
-                    ? t('firewall.activity.lan', 'Your network')
-                    : each === 'internet'
-                      ? t('firewall.activity.internet', 'Internet')
-                      : t('firewall.activity.stopped', 'Stopped')
-              }
-              count={counts[each]}
-              isOn={filter === each}
-              onToggle={() => {
-                setFilter(each);
-              }}
-            />
-          ))}
-        </div>
-      </div>
       {state.isPaused && state.newWhilePaused > 0 ? (
         <button
           type="button"
@@ -218,12 +231,33 @@ export function ActivityCard(props: {
         <div className="min-w-190">
           <div className={cn('grid items-center gap-3.5 pt-3 pr-3 pb-2 pl-5', COLUMNS)}>
             <span />
-            <Caps>{t('firewall.activity.address', 'Address')}</Caps>
-            <Caps>{t('firewall.activity.service', 'Service')}</Caps>
-            <Caps isRight>{t('firewall.activity.count', 'Count')}</Caps>
-            <Caps>{t('firewall.activity.fiveMinutes', '5 min')}</Caps>
-            <Caps isRight>{t('firewall.activity.data', 'Data')}</Caps>
-            <Caps isRight>{t('firewall.activity.last', 'Last')}</Caps>
+            <SortHeader
+              column="address"
+              label={t('firewall.activity.address', 'Address')}
+              paging={paging}
+            />
+            <SortHeader
+              column="service"
+              label={t('firewall.activity.service', 'Service')}
+              paging={paging}
+            />
+            <SortHeader
+              column="recent"
+              label={t('firewall.activity.fiveMinutes', '5 min')}
+              paging={paging}
+            />
+            <SortHeader
+              column="data"
+              label={t('firewall.activity.data', 'Data')}
+              paging={paging}
+              className="text-right"
+            />
+            <SortHeader
+              column="last"
+              label={t('firewall.activity.last', 'Last')}
+              paging={paging}
+              className="text-right"
+            />
             <span />
           </div>
           <div className="border-t border-border">
@@ -238,31 +272,29 @@ export function ActivityCard(props: {
                 <ActivityRow key={row.remote} row={row} now={now} isFirst={index === 0} />
               ))
             )}
+            {more > 0 || isAllShown ? (
+              <button
+                type="button"
+                aria-expanded={isAllShown}
+                onClick={() => {
+                  setAllShown(!isAllShown);
+                }}
+                className="flex h-11 w-full items-center justify-center gap-2 border-t border-border text-ui-sm text-foreground-muted transition-colors hover:text-foreground"
+              >
+                {isAllShown
+                  ? t('firewall.activity.fewer', 'Fewer')
+                  : t('firewall.activity.more', {
+                      count: more,
+                      defaultValue_one: '{{count}} more address in the last 5 minutes',
+                      defaultValue_other: '{{count}} more addresses in the last 5 minutes',
+                    })}
+                <AppIcon id={isAllShown ? 'chevron-up' : 'chevron-down'} size={15} />
+              </button>
+            ) : null}
           </div>
         </div>
       </div>
     </FirewallCard>
-  );
-}
-
-/**
- * A column's caption.
- *
- * @param props - The caption.
- * @param props.children - Its text.
- * @param props.isRight - Aligned right, over numbers.
- * @returns The caption.
- */
-function Caps(props: { readonly children: string; readonly isRight?: boolean }) {
-  return (
-    <span
-      className={cn(
-        'font-mono text-label text-foreground-subtle uppercase',
-        props.isRight === true && 'text-right',
-      )}
-    >
-      {props.children}
-    </span>
   );
 }
 
@@ -294,7 +326,7 @@ function ActivityRow(props: {
   return (
     <div
       className={cn(
-        'grid items-center gap-3.5 py-2.5 pr-3 pl-5',
+        'relative grid items-center gap-3.5 py-2.5 pr-3 pl-5 transition-colors hover:bg-surface-raised',
         COLUMNS,
         !props.isFirst && 'border-t border-border',
       )}
@@ -317,12 +349,18 @@ function ActivityRow(props: {
       </span>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="flex min-w-0 items-center gap-2">
-          <span
+          {/* The whole row opens the address: this button's box covers it. */}
+          <button
+            type="button"
             title={short === row.remote ? undefined : row.remote}
-            className="font-mono text-ui whitespace-nowrap text-foreground"
+            aria-label={t('firewall.activity.open', 'Open {{address}}', { address: row.remote })}
+            onClick={() => {
+              open(row.remote);
+            }}
+            className="font-mono text-ui whitespace-nowrap text-foreground after:absolute after:inset-0 after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-primary/50 focus-visible:after:ring-inset"
           >
             {short}
-          </span>
+          </button>
           {row.person === null ? null : (
             <span className="inline-flex h-5 items-center rounded-pill bg-surface-raised px-2 text-micro whitespace-nowrap text-foreground-muted">
               {row.person}
@@ -377,10 +415,12 @@ function ActivityRow(props: {
             : t('firewall.activity.onPort', 'on {{port}}', { port: row.port })}
         </span>
       </span>
-      <span className="text-right font-mono text-ui-sm text-foreground">
-        ×{row.connections >= 1000 ? shortCount(row.connections) : row.connections}
-      </span>
-      <span aria-hidden="true" className="inline-flex h-4.5 items-end gap-0.5">
+      <span
+        title={t('firewall.activity.connections', '{{n}} connections', {
+          n: row.connections >= 1000 ? shortCount(row.connections) : row.connections,
+        })}
+        className="inline-flex h-4.5 items-end gap-0.5"
+      >
         {bars.map((value, index) => (
           <span
             // The bars have no identity of their own: their place is the moment they stand for.
@@ -406,16 +446,12 @@ function ActivityRow(props: {
       >
         {age < 30_000 ? t('firewall.activity.now', 'now') : relativeTime(row.lastAt, new Date(now))}
       </span>
-      <button
-        type="button"
-        aria-label={t('firewall.activity.open', 'Open {{address}}', { address: row.remote })}
-        onClick={() => {
-          open(row.remote);
-        }}
-        className="inline-flex size-7 items-center justify-center rounded-full text-foreground-subtle hover:bg-surface-raised hover:text-foreground"
+      <span
+        aria-hidden="true"
+        className="inline-flex size-7 items-center justify-center text-foreground-subtle"
       >
         <AppIcon id="chevron-right" className="size-4" />
-      </button>
+      </span>
     </div>
   );
 }

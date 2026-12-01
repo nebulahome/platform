@@ -1,15 +1,16 @@
 /**
- * The firewall in the gallery: the real page over samples (boards FW-Page, FW-Local, FW-Watch) and the location
- * data of its settings, so the page can be looked at without signing in.
+ * The firewall in the gallery: the real page over samples (boards FW-Page, FW2-Filtered, FW2-Variants, FW-Local)
+ * and the location data of its settings, so the page can be looked at without signing in.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
-import type { FirewallOverview, FirewallPeriod, FirewallSummary } from '@nebulahome/contracts';
+import type { FirewallOverview, FirewallSummary } from '@nebulahome/contracts';
 import { Segmented } from '@nebulahome/ui';
 
 import { FIREWALL_QUERY_KEYS } from '@/firewall/api';
+import { NO_FILTERS, type FirewallFilters } from '@/firewall/page-filters';
 import { AddressesPage } from '@/routes/firewall/addresses-page';
 import { FirewallView } from '@/routes/firewall/firewall-page';
 import { FirewallTiles } from '@/routes/firewall/firewall-tiles';
@@ -38,7 +39,37 @@ import {
 } from '@/testing/firewall-samples';
 
 /** The variants the sample shows. */
-type Variant = 'page' | 'local' | 'watch' | 'address' | 'addresses' | 'requests' | 'settings';
+type Variant =
+  'page' | 'filtered' | 'status' | 'local' | 'address' | 'addresses' | 'requests' | 'settings';
+
+/** Stopped, from Italy: the summary the server answers for those filters (board FW2-Filtered). */
+const FILTERED_SUMMARY: FirewallSummary = {
+  ...SAMPLE_SUMMARY,
+  totals: {
+    ...SAMPLE_SUMMARY.totals,
+    lan: 0,
+    letIn: 0,
+    out: 0,
+    stopped: 367,
+    previousLan: 0,
+    previousOut: 0,
+    previousLetIn: 0,
+    previousStopped: 238,
+  },
+  series: SAMPLE_SUMMARY.series.map((bar) => ({
+    ...bar,
+    lan: 0,
+    letIn: 0,
+    out: 0,
+    stopped: Math.round(bar.stopped * 0.22),
+  })),
+  countries: [{ country: 'IT', letIn: 0, stopped: 367, out: 0, addresses: 3 }],
+  services: [
+    { service: 'web', ports: [8443], connections: 298 },
+    { service: 'mqtt', ports: [1883], connections: 61 },
+    { service: 'container:zigbee2mqtt', ports: [8099], connections: 8 },
+  ],
+};
 
 /** The location data's answer, already in the cache. */
 const GEOIP_CACHE = new QueryClient({
@@ -92,16 +123,17 @@ GEOIP_CACHE.setQueryData([...FIREWALL_QUERY_KEYS.requests, SAMPLE_ADDRESS.remote
  * @param variant - The variant.
  * @returns Its state and its summary.
  */
-function stateOf(variant: 'page' | 'local' | 'watch'): {
+function stateOf(variant: 'page' | 'filtered' | 'status' | 'local'): {
   overview: FirewallOverview;
   summary: FirewallSummary;
 } {
+  if (variant === 'filtered') return { overview: SAMPLE_OVERVIEW, summary: FILTERED_SUMMARY };
   if (variant === 'local')
     return {
       overview: { ...SAMPLE_OVERVIEW, internet: 'everyone', countries: [] },
       summary: SAMPLE_LOCAL_SUMMARY,
     };
-  if (variant === 'watch') {
+  if (variant === 'status') {
     return {
       overview: {
         ...SAMPLE_OVERVIEW,
@@ -123,9 +155,13 @@ function stateOf(variant: 'page' | 'local' | 'watch'): {
  */
 export function FirewallSample() {
   const [variant, setVariant] = useState<Variant>('page');
-  const [period, setPeriod] = useState<FirewallPeriod>('24h');
-  const isPage = variant === 'page' || variant === 'local' || variant === 'watch';
+  const [filters, setFilters] = useState<FirewallFilters>(NO_FILTERS);
+  const isPage =
+    variant === 'page' || variant === 'filtered' || variant === 'status' || variant === 'local';
   const { overview, summary } = stateOf(isPage ? variant : 'page');
+  // The filtered variant shows its filters; the others whatever the sample's controls set.
+  const shown: FirewallFilters =
+    variant === 'filtered' ? { ...filters, kind: ['stopped'], country: ['IT'] } : filters;
   const entry =
     variant === 'address'
       ? `/firewall?address=${SAMPLE_ADDRESS.remote}`
@@ -145,8 +181,9 @@ export function FirewallSample() {
             value={variant}
             options={[
               { value: 'page', label: 'The page' },
+              { value: 'filtered', label: 'Stopped from Italy' },
+              { value: 'status', label: 'Status, two notices' },
               { value: 'local', label: 'Nothing from the internet' },
-              { value: 'watch', label: 'Bridge, no sizes' },
               { value: 'address', label: 'An address' },
               { value: 'addresses', label: 'Addresses' },
               { value: 'requests', label: 'Requests' },
@@ -176,10 +213,14 @@ export function FirewallSample() {
                 key={variant}
                 overview={overview}
                 summary={summary}
-                period={period}
-                onPeriod={setPeriod}
+                all={variant === 'local' ? SAMPLE_LOCAL_SUMMARY : SAMPLE_SUMMARY}
+                filters={shown}
+                onFilters={(changes) => {
+                  setFilters({ ...filters, ...changes });
+                }}
                 activity={SAMPLE_ACTIVITY}
                 now={() => SAMPLE_NOW + 2000}
+                isStatusOpen={variant === 'status'}
               />
             )}
           </div>
@@ -204,6 +245,8 @@ const EMPTY_SUMMARY: FirewallSummary = {
     previousLetIn: 0,
     previousStopped: 0,
     previousBytesIn: 0,
+    previousLan: 0,
+    previousOut: 0,
   },
   series: SAMPLE_SUMMARY.series.map((bar) => ({
     ...bar,
@@ -217,18 +260,17 @@ const EMPTY_SUMMARY: FirewallSummary = {
 };
 
 /**
- * The four tiles in their four states: a full day, nothing from the internet, sizes not measured,
- * and nothing at all.
+ * The four tiles in their four states: a full day, one kind picked, nothing from the internet, and nothing at all.
  *
  * @returns The sample.
  */
 export function FirewallTilesSample() {
   return (
     <div className="flex w-full flex-col gap-6">
-      <FirewallTiles summary={SAMPLE_SUMMARY} hasBytes />
-      <FirewallTiles summary={SAMPLE_LOCAL_SUMMARY} hasBytes />
-      <FirewallTiles summary={SAMPLE_SUMMARY} hasBytes={false} />
-      <FirewallTiles summary={EMPTY_SUMMARY} hasBytes />
+      <FirewallTiles summary={SAMPLE_SUMMARY} selected={[]} onSelect={() => undefined} />
+      <FirewallTiles summary={SAMPLE_SUMMARY} selected={['stopped']} onSelect={() => undefined} />
+      <FirewallTiles summary={SAMPLE_LOCAL_SUMMARY} selected={[]} onSelect={() => undefined} />
+      <FirewallTiles summary={EMPTY_SUMMARY} selected={[]} onSelect={() => undefined} />
     </div>
   );
 }
