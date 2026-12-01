@@ -33,6 +33,7 @@ import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { DeviceIcon, type DeviceIcons } from '@/routes/library/device-icon';
 import { CardRow, MapCanvas, MapLabel } from '@/routes/library/network-map/map-canvas';
+import { MapRouterBadge } from '@/routes/library/network-map/map-marks';
 
 /** How each link is drawn. */
 export const LINK_STYLES: Record<LinkLook, CSSProperties> = {
@@ -300,11 +301,7 @@ function PointShape(props: {
         {...(view === undefined ? {} : { device: view })}
         size={20}
       />
-      {isThreadRouter(point) ? (
-        <span className="absolute -right-1.5 -bottom-1 flex size-5 items-center justify-center rounded-chip border-[1.5px] border-thread/80 bg-surface text-thread">
-          <AppIcon id="router" size={11} />
-        </span>
-      ) : null}
+      {isThreadRouter(point) ? <MapRouterBadge /> : null}
     </span>
   );
 }

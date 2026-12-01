@@ -24,11 +24,11 @@ import {
   SignalBars,
 } from '@nebulahome/ui';
 
-import { BluetoothLogo } from '@/components/brand-logos';
 import { relativeTime } from '@/lib/format-time';
 import { rssiBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { MapCanvas, MapLabel, type CanvasPoint } from '@/routes/library/network-map/map-canvas';
+import { MapHub } from '@/routes/library/network-map/map-marks';
 import { radialLayout } from '@/routes/library/network-map/radial-layout';
 
 /** The middle of the map. */
@@ -279,11 +279,7 @@ function PointShape(props: { readonly point: BluetoothPoint; readonly isSelected
   const { point, isSelected } = props;
 
   if (point.kind === 'server') {
-    return (
-      <span className="flex size-18 items-center justify-center rounded-panel border border-border-strong bg-surface-raised bluetooth-glow shadow-[0_0_0_10px_color-mix(in_oklab,var(--color-bluetooth)_7%,transparent),0_0_60px_color-mix(in_oklab,var(--color-bluetooth)_25%,transparent)]">
-        <BluetoothLogo width={32} height={32} />
-      </span>
-    );
+    return <MapHub broker="bluetooth" />;
   }
 
   if (point.kind === 'adapter' || point.kind === 'proxy') {
