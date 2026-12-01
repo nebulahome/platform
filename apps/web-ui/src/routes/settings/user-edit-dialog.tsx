@@ -14,7 +14,16 @@ import { useState, type SubmitEventHandler } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { UserView } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal, Pill, Segmented, SelectField, TextField } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  FormMessage,
+  Modal,
+  Pill,
+  Segmented,
+  SelectField,
+  TextField,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { Avatar } from '@/components/avatar';
@@ -252,11 +261,7 @@ function EditForm(props: { readonly user: UserView; readonly onClose: () => void
               </div>
             </div>
 
-            {error === undefined ? null : (
-              <span role="alert" className="text-ui text-danger">
-                {error}
-              </span>
-            )}
+            {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
           </form>
         </div>
       </Modal>
@@ -297,9 +302,7 @@ function EditForm(props: { readonly user: UserView; readonly onClose: () => void
         {error === undefined ? (
           <p className="font-mono text-ui text-foreground-muted">@{user.username}</p>
         ) : (
-          <span role="alert" className="text-ui text-danger">
-            {error}
-          </span>
+          <FormMessage as="span">{error}</FormMessage>
         )}
       </Modal>
     </>

@@ -33,7 +33,7 @@ import {
   type JsonValue,
   type SettingsResponse,
 } from '@nebulahome/contracts';
-import { Button, cn, Segmented, SelectField } from '@nebulahome/ui';
+import { Button, cn, FormMessage, Segmented, SelectField } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { defineMessage, text, type Message } from '@/i18n/messages';
@@ -271,9 +271,7 @@ export function DataAndRetention() {
   if (settings.isError) {
     return (
       <SettingsPage path="/settings/data/retention">
-        <p role="alert" className="text-ui text-danger">
-          {toMessage(settings.error)}
-        </p>
+        <FormMessage>{toMessage(settings.error)}</FormMessage>
       </SettingsPage>
     );
   }
@@ -488,11 +486,7 @@ export function DataAndRetention() {
             })}
           </span>
 
-          {error === undefined ? null : (
-            <span role="alert" className="text-ui text-danger">
-              {error}
-            </span>
-          )}
+          {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
 
           <Button
             variant="ghost"

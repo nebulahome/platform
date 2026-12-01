@@ -146,6 +146,7 @@ export {
   type TabsProps,
 } from './components/tabs.js';
 export { WizardSteps, type WizardStepsProps } from './components/wizard-steps.js';
+export { FormMessage, type FormMessageProps } from './components/form-message.js';
 export { GroupLabel, type GroupLabelProps, type GroupLabelTone } from './components/group-label.js';
 export { Hint, type HintProps } from './components/hint.js';
 export { IconWell, type IconWellProps } from './components/icon-well.js';

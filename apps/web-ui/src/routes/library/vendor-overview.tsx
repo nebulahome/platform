@@ -23,6 +23,7 @@ import {
   AppIcon,
   Button,
   FactGrid,
+  FormMessage,
   HealthCard,
   HealthStrip,
   ListRow,
@@ -284,11 +285,7 @@ export function VendorOverview(props: VendorOverviewProps) {
         </p>
       ) : null}
 
-      {pairing.problem === null ? null : (
-        <p role="alert" className="text-ui text-danger">
-          {pairing.problem}
-        </p>
-      )}
+      {pairing.problem === null ? null : <FormMessage>{pairing.problem}</FormMessage>}
 
       <PairingPanel vendor={vendor} pairing={pairing} devices={[...devices]} />
 

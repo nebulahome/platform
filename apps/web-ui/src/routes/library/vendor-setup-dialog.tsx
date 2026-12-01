@@ -13,7 +13,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { IntegrationVendorView } from '@nebulahome/contracts';
-import { Button, Modal } from '@nebulahome/ui';
+import { Button, FormMessage, Modal } from '@nebulahome/ui';
 
 import { useVendorSetup, type VendorSetup } from '@/library/use-vendor-setup';
 import { SetupForm } from '@/routes/library/setup-form';
@@ -57,11 +57,7 @@ export function VendorSetupFields(props: { readonly form: VendorSetup }) {
         onChange={form.change('options')}
       />
 
-      {form.errors.general === undefined ? null : (
-        <p role="alert" className="text-ui text-danger">
-          {form.errors.general}
-        </p>
-      )}
+      {form.errors.general === undefined ? null : <FormMessage>{form.errors.general}</FormMessage>}
     </div>
   );
 }

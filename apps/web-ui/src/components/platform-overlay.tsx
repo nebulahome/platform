@@ -17,7 +17,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import type { PlatformUpdateOutcome } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Logo } from '@nebulahome/ui';
+import { AppIcon, Button, cn, FormMessage, Logo } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { numberFormat } from '@/i18n/formatters';
@@ -588,11 +588,7 @@ export function PlatformOverlay() {
             <pre className="m-0 w-105 rounded-tile border border-border-strong bg-canvas/45 px-3.5 py-3 text-left font-mono text-mono-caption leading-relaxed break-words whitespace-pre-wrap text-foreground-muted backdrop-blur-lg">
               {outcome?.error ?? outcome?.log.at(-1) ?? ''}
             </pre>
-            {retryError?.watch === watch ? (
-              <p role="alert" className="text-ui text-danger">
-                {retryError.message}
-              </p>
-            ) : null}
+            {retryError?.watch === watch ? <FormMessage>{retryError.message}</FormMessage> : null}
             <div className="flex gap-2">
               <Button
                 variant="bare"

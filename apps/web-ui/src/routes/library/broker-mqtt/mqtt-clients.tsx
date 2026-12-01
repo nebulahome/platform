@@ -14,6 +14,7 @@ import type { MqttPrincipal, MqttSession } from '@nebulahome/contracts';
 import {
   Badge,
   Button,
+  FormMessage,
   Modal,
   Panel,
   PanelNote,
@@ -160,11 +161,7 @@ export function AddClientDialog(props: AddClientDialogProps) {
             value={access}
             onChange={setAccess}
           />
-          {add.error === null ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {toMessage(add.error)}
-            </p>
-          )}
+          {add.error === null ? null : <FormMessage>{toMessage(add.error)}</FormMessage>}
         </div>
       ) : (
         <div className="flex flex-col gap-3 text-ui">

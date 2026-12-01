@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { IntegrationVendorView } from '@nebulahome/contracts';
-import { Button, Modal, OverflowMenu, toast, type MenuItem } from '@nebulahome/ui';
+import { Button, FormMessage, Modal, OverflowMenu, toast, type MenuItem } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -194,11 +194,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
         ) : (
           <RemovalSummary removal={removal} asked={deviceIds} />
         )}
-        {remove.error === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {toMessage(remove.error)}
-          </p>
-        )}
+        {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
       </Modal>
     </>
   );

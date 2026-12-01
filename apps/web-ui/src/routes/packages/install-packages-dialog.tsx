@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
 import type { InstalledPackage, PackageListing } from '@nebulahome/contracts';
-import { Button, GroupLabel } from '@nebulahome/ui';
+import { Button, FormMessage, GroupLabel } from '@nebulahome/ui';
 
 import { CatalogueDialog } from '@/components/catalogue/catalogue-dialog';
 import { CatalogueChip, CatalogueItem, CatalogueStat } from '@/components/catalogue/catalogue-item';
@@ -433,9 +433,7 @@ export function InstallPackagesDialog(props: InstallPackagesDialogProps) {
           )}
 
           {picked.unavailableReason === null ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {picked.unavailableReason}.
-            </p>
+            <FormMessage>{picked.unavailableReason}.</FormMessage>
           )}
 
           {isInstallable && plan.isPending ? (
@@ -452,17 +450,9 @@ export function InstallPackagesDialog(props: InstallPackagesDialogProps) {
             </ul>
           )}
 
-          {plan.error === null ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {toMessage(plan.error)}
-            </p>
-          )}
+          {plan.error === null ? null : <FormMessage>{toMessage(plan.error)}</FormMessage>}
 
-          {install.error === null ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {toMessage(install.error)}
-            </p>
-          )}
+          {install.error === null ? null : <FormMessage>{toMessage(install.error)}</FormMessage>}
 
           {install.isPending ? (
             <p role="status" className="text-ui text-foreground-muted">

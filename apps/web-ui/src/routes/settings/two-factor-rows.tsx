@@ -20,7 +20,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Modal, Pill, TextField } from '@nebulahome/ui';
+import { Button, FormMessage, Modal, Pill, TextField } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { copyText } from '@/lib/clipboard';
@@ -176,9 +176,7 @@ export function TwoFactorRow() {
         }
       >
         {stage.step === 'idle' && error !== undefined ? (
-          <span role="alert" className="text-ui text-danger">
-            {error}
-          </span>
+          <FormMessage as="span">{error}</FormMessage>
         ) : null}
       </SettingsRow>
 
@@ -298,9 +296,7 @@ export function TwoFactorRow() {
         {error === undefined ? (
           <span className="sr-only">{t('common.nothingWrong', 'Nothing has gone wrong.')}</span>
         ) : (
-          <span role="alert" className="text-ui text-danger">
-            {error}
-          </span>
+          <FormMessage as="span">{error}</FormMessage>
         )}
       </Modal>
     </>

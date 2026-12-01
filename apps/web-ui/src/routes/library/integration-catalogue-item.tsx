@@ -6,7 +6,7 @@
 import { Trans, useTranslation } from 'react-i18next';
 
 import type { HubDetail, IntegrationListing } from '@nebulahome/contracts';
-import { Checkbox } from '@nebulahome/ui';
+import { Checkbox, FormMessage } from '@nebulahome/ui';
 
 import { CatalogueChip, CatalogueItem, CatalogueStat } from '@/components/catalogue/catalogue-item';
 import { ListingLogo } from '@/components/catalogue/listing-logo';
@@ -157,9 +157,7 @@ export function IntegrationCatalogueItem(props: IntegrationCatalogueItemProps) {
       )}
 
       {listing.unavailableReason === null ? null : (
-        <p role="alert" className="text-ui text-danger">
-          {listing.unavailableReason}.
-        </p>
+        <FormMessage>{listing.unavailableReason}.</FormMessage>
       )}
 
       {needsTrust(listing) && listing.installedVersion === null ? (
@@ -178,11 +176,7 @@ export function IntegrationCatalogueItem(props: IntegrationCatalogueItemProps) {
         />
       ) : null}
 
-      {error === null ? null : (
-        <p role="alert" className="text-ui text-danger">
-          {error}
-        </p>
-      )}
+      {error === null ? null : <FormMessage>{error}</FormMessage>}
 
       {isInstalling ? (
         <p role="status" className="text-ui text-foreground-muted">

@@ -19,12 +19,13 @@ import {
   AppIcon,
   Badge,
   Button,
+  cn,
+  FormMessage,
   IconButton,
   Modal,
   Segmented,
   SelectField,
   TextField,
-  cn,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -248,11 +249,7 @@ export function PeoplePanel() {
         </p>
       ) : null}
 
-      {users.isError ? (
-        <p role="alert" className="text-ui text-danger">
-          {toMessage(users.error)}
-        </p>
-      ) : null}
+      {users.isError ? <FormMessage>{toMessage(users.error)}</FormMessage> : null}
 
       {!users.isPending && people.length > 0 && shown.length === 0 ? (
         <NoMatches
@@ -391,11 +388,7 @@ export function PeoplePanel() {
             onChange={setRole}
           />
 
-          {error === undefined ? null : (
-            <span role="alert" className="text-ui text-danger">
-              {error}
-            </span>
-          )}
+          {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
         </form>
       </Modal>
 

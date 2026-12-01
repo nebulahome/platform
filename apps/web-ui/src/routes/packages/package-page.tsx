@@ -24,6 +24,7 @@ import {
   AppIcon,
   Button,
   DetailHero,
+  FormMessage,
   HeroFact,
   Modal,
   OverflowMenu,
@@ -167,11 +168,7 @@ function RemoveDialog(props: RemoveDialogProps) {
                 'Its data folder is kept: installing it again picks up where it left off.',
               )}
         </p>
-        {remove.error === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {toMessage(remove.error)}
-          </p>
-        )}
+        {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
       </div>
     </Modal>
   );

@@ -36,6 +36,7 @@ import {
   Button,
   cn,
   Collapse,
+  FormMessage,
   IconButton,
   Modal,
   Segmented,
@@ -207,11 +208,7 @@ function KeyDialog(props: KeyDialogProps) {
           autoComplete="current-password"
           hasRules={false}
         />
-        {download.isError ? (
-          <p role="alert" className="text-ui text-danger">
-            {toMessage(download.error)}
-          </p>
-        ) : null}
+        {download.isError ? <FormMessage>{toMessage(download.error)}</FormMessage> : null}
       </div>
     </Modal>
   );
@@ -479,11 +476,11 @@ export function BackupSettings() {
   if (status.isError) {
     return (
       <SettingsPage path="/settings/system/backup">
-        <p role="alert" className="text-ui text-danger">
+        <FormMessage>
           {t('backup.unreachable', 'The backup service could not be reached: {{message}}', {
             message: toMessage(status.error),
           })}
-        </p>
+        </FormMessage>
       </SettingsPage>
     );
   }
@@ -1107,11 +1104,7 @@ export function BackupSettings() {
               defaultValue_other: '{{count}} unsaved changes',
             })}
           </span>
-          {saveError === undefined ? null : (
-            <span role="alert" className="text-ui text-danger">
-              {saveError}
-            </span>
-          )}
+          {saveError === undefined ? null : <FormMessage as="span">{saveError}</FormMessage>}
           <Button
             variant="ghost"
             onClick={() => {

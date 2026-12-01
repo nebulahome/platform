@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { BackupArchive } from '@nebulahome/contracts';
-import { Button, Modal, Switch } from '@nebulahome/ui';
+import { Button, FormMessage, Modal, Switch } from '@nebulahome/ui';
 
 import { useMaintenance } from '@/auth/maintenance-store';
 import { startRestore } from '@/backup/api';
@@ -227,11 +227,7 @@ export function RestoreDialog(props: RestoreDialogProps) {
           size="medium"
         />
 
-        {problem === null ? null : (
-          <p role="alert" className="text-ui break-words text-danger">
-            {problem}
-          </p>
-        )}
+        {problem === null ? null : <FormMessage className="break-words">{problem}</FormMessage>}
       </div>
     </Modal>
   );

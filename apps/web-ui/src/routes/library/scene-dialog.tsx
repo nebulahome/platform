@@ -31,6 +31,7 @@ import {
   cn,
   Collapse,
   DetailHero,
+  FormMessage,
   IconButton,
   Modal,
   Panel,
@@ -692,12 +693,7 @@ export function SceneDialog(props: SceneDialogProps) {
       />
     ) : null;
 
-  const problemLine =
-    problem === null ? null : (
-      <p role="alert" className="text-ui text-danger">
-        {problem}
-      </p>
-    );
+  const problemLine = problem === null ? null : <FormMessage>{problem}</FormMessage>;
 
   if (presentation === 'page') {
     return (

@@ -51,7 +51,15 @@ import {
   type ModelChoice,
   type SerialDeviceConfig,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal, Segmented, SelectField, TextField } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  FormMessage,
+  Modal,
+  Segmented,
+  SelectField,
+  TextField,
+} from '@nebulahome/ui';
 
 import { listFormat } from '@/i18n/formatters';
 import { roomChoices } from '@/lib/area-tree';
@@ -808,13 +816,13 @@ export function DeviceDialog(props: DeviceDialogProps) {
               }}
             />
           ) : driver === undefined && !isSystem && !isLinked ? (
-            <p role="alert" className="text-ui text-danger">
+            <FormMessage>
               {t(
                 'library.deviceDialog.hubNoLongerHas',
                 'The hub no longer has the driver {{kind}}, so its fields cannot be shown.',
                 { kind: existing.kind },
               )}
-            </p>
+            </FormMessage>
           ) : null}
 
           {isLinked ? (
@@ -895,11 +903,7 @@ export function DeviceDialog(props: DeviceDialogProps) {
             </p>
           )}
 
-          {errors.general === undefined ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {errors.general}
-            </p>
-          )}
+          {errors.general === undefined ? null : <FormMessage>{errors.general}</FormMessage>}
         </div>
       </Modal>
       {/* Only while removing: it asks what the removal would do as soon as it is drawn. */}

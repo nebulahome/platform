@@ -23,7 +23,16 @@ import {
   type BackupLocationTestResult,
   type BackupTargetInput,
 } from '@nebulahome/contracts';
-import { Button, cn, Modal, Segmented, SelectField, Switch, TextField } from '@nebulahome/ui';
+import {
+  Button,
+  cn,
+  FormMessage,
+  Modal,
+  Segmented,
+  SelectField,
+  Switch,
+  TextField,
+} from '@nebulahome/ui';
 
 import {
   BACKUP_QUERY_KEYS,
@@ -746,9 +755,9 @@ export function BackupLocationDialog(props: BackupLocationDialogProps) {
                       })}`}
                 </p>
               ) : (
-                <p role="alert" className="text-ui break-words text-danger">
+                <FormMessage className="break-words">
                   {trial.message ?? t('backup.location.doesNotWork', 'It does not work.')}
-                </p>
+                </FormMessage>
               )}
             </div>
           )}
@@ -764,11 +773,7 @@ export function BackupLocationDialog(props: BackupLocationDialogProps) {
             </div>
           )}
 
-          {problem === null ? null : (
-            <p role="alert" className="text-ui break-words text-danger">
-              {problem}
-            </p>
-          )}
+          {problem === null ? null : <FormMessage className="break-words">{problem}</FormMessage>}
         </div>
       </Modal>
 

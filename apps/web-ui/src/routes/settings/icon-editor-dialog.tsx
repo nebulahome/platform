@@ -27,6 +27,7 @@ import {
   Button,
   CatalogueIcon,
   cn,
+  FormMessage,
   GroupLabel,
   IconButton,
   IconWell,
@@ -960,11 +961,7 @@ export function IconEditorDialog(props: IconEditorDialogProps) {
             </div>
           </Block>
 
-          {error === undefined ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {error}
-            </p>
-          )}
+          {error === undefined ? null : <FormMessage>{error}</FormMessage>}
         </div>
       </div>
     </Modal>

@@ -26,7 +26,7 @@ import {
   type AreaUpdate,
   type AreaView,
 } from '@nebulahome/contracts';
-import { Button, Modal, TextField } from '@nebulahome/ui';
+import { Button, FormMessage, Modal, TextField } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { isApiError } from '@/lib/api-error';
@@ -411,11 +411,7 @@ export function AreaDialog(props: AreaDialogProps) {
             }}
           />
         )}
-        {problem === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {problem}
-          </p>
-        )}
+        {problem === null ? null : <FormMessage>{problem}</FormMessage>}
       </div>
     </Modal>
   );

@@ -19,6 +19,7 @@ import {
   Button,
   Card,
   CatalogueIcon,
+  FormMessage,
   GroupLabel,
   IconWell,
   Modal,
@@ -286,11 +287,7 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
           <GroupLabel>{t('settings.roles.preview', 'Preview')}</GroupLabel>
         </Card>
 
-        {error === undefined ? null : (
-          <span role="alert" className="text-ui text-danger">
-            {error}
-          </span>
-        )}
+        {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
       </form>
     </Modal>
   );
@@ -409,11 +406,7 @@ function DeleteForm(props: RoleDeleteDialogProps & { readonly role: RoleView }) 
             onChange={setMoveTo}
           />
         )}
-        {error === undefined ? null : (
-          <span role="alert" className="text-ui text-danger">
-            {error}
-          </span>
-        )}
+        {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
       </div>
     </Modal>
   );

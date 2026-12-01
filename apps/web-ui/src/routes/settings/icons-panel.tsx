@@ -17,7 +17,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView } from '@nebulahome/contracts';
-import { AppIcon, Badge, Button, CatalogueIcon, Segmented, UI_ICON_IDS } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Badge,
+  Button,
+  CatalogueIcon,
+  FormMessage,
+  Segmented,
+  UI_ICON_IDS,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { iconName } from '@/lib/icon-names';
@@ -189,9 +197,9 @@ export function IconsPanel() {
       {icons.isPending ? (
         <p className="text-ui text-foreground-muted">{t('common.loading', 'Loading…')}</p>
       ) : icons.error !== null ? (
-        <p role="alert" className="text-ui text-danger">
+        <FormMessage>
           {t('settings.icons.unreadable', 'The catalogue could not be read.')}
-        </p>
+        </FormMessage>
       ) : icons.data.length === 0 ? (
         query === '' ? (
           <p className="text-ui text-foreground-muted">

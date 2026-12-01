@@ -32,6 +32,7 @@ import {
   DetailHero,
   FactGrid,
   FilterChips,
+  FormMessage,
   GroupLabel,
   HealthCard,
   HealthStrip,
@@ -1184,6 +1185,17 @@ function Gallery() {
           <IconWell size={44} look="framed">
             <AppIcon id="shield-check" size={20} />
           </IconWell>
+        </Section>
+
+        <Section
+          title="Form message"
+          note="Under a form: what failed is an alert, read out at once; what worked and a quiet note are a status."
+        >
+          <FormMessage>The password is wrong.</FormMessage>
+          <FormMessage tone="success">Saved.</FormMessage>
+          <FormMessage tone="muted" icon={<AppIcon id="clock" size={14} />}>
+            Sent 2 minutes ago
+          </FormMessage>
         </Section>
 
         <Section

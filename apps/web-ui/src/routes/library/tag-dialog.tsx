@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { TAG_COLORS, type TagColor, type TagUpdate, type TagView } from '@nebulahome/contracts';
-import { Button, ColorSwatches, Modal } from '@nebulahome/ui';
+import { Button, ColorSwatches, FormMessage, Modal } from '@nebulahome/ui';
 
 import { listFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
@@ -265,11 +265,7 @@ export function TagDialog(props: TagDialogProps) {
           onChange={setColor}
           disabled={isBusy}
         />
-        {problem === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {problem}
-          </p>
-        )}
+        {problem === null ? null : <FormMessage>{problem}</FormMessage>}
       </div>
     </Modal>
   );

@@ -20,6 +20,7 @@ import {
   AppIcon,
   Button,
   Checkbox,
+  FormMessage,
   Modal,
   Segmented,
   SelectField,
@@ -404,11 +405,7 @@ export function TokensPanel() {
               </div>
             </fieldset>
 
-            {error === undefined ? null : (
-              <span role="alert" className="text-ui text-danger">
-                {error}
-              </span>
-            )}
+            {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
           </div>
         ) : (
           <div className="flex flex-col gap-3">

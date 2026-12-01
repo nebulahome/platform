@@ -31,6 +31,7 @@ import {
   Checkbox,
   cn,
   Collapse,
+  FormMessage,
   GroupLabel,
   IconButton,
   Logo,
@@ -1159,11 +1160,7 @@ export function SoftwareSettings() {
               defaultValue_other: '{{count}} unsaved changes',
             })}
           </span>
-          {saveError === undefined ? null : (
-            <span role="alert" className="text-ui text-danger">
-              {saveError}
-            </span>
-          )}
+          {saveError === undefined ? null : <FormMessage as="span">{saveError}</FormMessage>}
           <Button
             variant="ghost"
             onClick={() => {
@@ -1220,9 +1217,9 @@ export function SoftwareSettings() {
           footer={
             <>
               {restart.isError ? (
-                <span role="alert" className="grow text-ui text-danger">
+                <FormMessage as="span" className="grow">
                   {toMessage(restart.error)}
-                </span>
+                </FormMessage>
               ) : null}
               <Button
                 variant="bare"

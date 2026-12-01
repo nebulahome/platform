@@ -10,7 +10,16 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MqttMapping, MqttMappingInput } from '@nebulahome/contracts';
-import { Button, Modal, Panel, PanelNote, PanelRow, SelectField, TextField } from '@nebulahome/ui';
+import {
+  Button,
+  FormMessage,
+  Modal,
+  Panel,
+  PanelNote,
+  PanelRow,
+  SelectField,
+  TextField,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { saveMqttMapping } from '@/library/brokers-api';
@@ -201,11 +210,7 @@ export function MapTopicDialog(props: MapTopicDialogProps) {
             }}
           />
         ) : null}
-        {save.error === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {toMessage(save.error)}
-          </p>
-        )}
+        {save.error === null ? null : <FormMessage>{toMessage(save.error)}</FormMessage>}
       </div>
     </Modal>
   );

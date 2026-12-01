@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { AreaUpdate, AreaView } from '@nebulahome/contracts';
-import { Button, Modal, TextField } from '@nebulahome/ui';
+import { Button, FormMessage, Modal, TextField } from '@nebulahome/ui';
 
 import { describeRemoval, type RemovalImpact } from '@/lib/area-tree';
 import { toMessage } from '@/lib/error-message';
@@ -299,11 +299,7 @@ export function HouseDialog(props: HouseDialogProps) {
             }}
           />
         </div>
-        {problem === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {problem}
-          </p>
-        )}
+        {problem === null ? null : <FormMessage>{problem}</FormMessage>}
       </div>
     </Modal>
   );

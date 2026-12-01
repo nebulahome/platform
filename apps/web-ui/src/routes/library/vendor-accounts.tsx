@@ -19,7 +19,7 @@ import type {
   IntegrationAccountView,
   IntegrationVendorView,
 } from '@nebulahome/contracts';
-import { Badge, Button, Modal, Panel, Switch, type BadgeTone } from '@nebulahome/ui';
+import { Badge, Button, FormMessage, Modal, Panel, Switch, type BadgeTone } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
@@ -374,11 +374,7 @@ export function VendorAccounts(props: VendorAccountsProps) {
           ) : (
             <RemovalSummary removal={removal} asked={asked} />
           )}
-          {remove.error === null ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {toMessage(remove.error)}
-            </p>
-          )}
+          {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
         </div>
       </Modal>
     </>

@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MqttSettings } from '@nebulahome/contracts';
-import { Button, Modal, PanelRow, Switch, TextField, toast } from '@nebulahome/ui';
+import { Button, FormMessage, Modal, PanelRow, Switch, TextField, toast } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { BROKER_QUERY_KEYS, saveMqttSettings } from '@/library/brokers-api';
@@ -132,9 +132,7 @@ export function MqttSettingsDialog(props: MqttSettingsDialogProps) {
           />
         </PanelRow>
         {save.error === null ? null : (
-          <p role="alert" className="mt-3.5 text-ui text-danger">
-            {toMessage(save.error)}
-          </p>
+          <FormMessage className="mt-3.5">{toMessage(save.error)}</FormMessage>
         )}
       </div>
     </Modal>

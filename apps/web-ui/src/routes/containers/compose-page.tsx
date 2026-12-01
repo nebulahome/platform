@@ -15,7 +15,17 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import type { ComposeOperation, ContainerSummary } from '@nebulahome/contracts';
-import { Badge, Button, Modal, Panel, PanelNote, Switch, StatusDot, toast } from '@nebulahome/ui';
+import {
+  Badge,
+  Button,
+  FormMessage,
+  Modal,
+  Panel,
+  PanelNote,
+  StatusDot,
+  Switch,
+  toast,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import {
@@ -217,9 +227,7 @@ function RemoveDialog(props: {
       footer={
         <>
           {removal.error === null ? null : (
-            <p role="alert" className="mr-auto text-ui text-danger">
-              {toMessage(removal.error)}
-            </p>
+            <FormMessage className="mr-auto">{toMessage(removal.error)}</FormMessage>
           )}
           <Button variant="ghost" disabled={removal.isPending} onClick={props.onClose}>
             {t('common.cancel', 'Cancel')}
