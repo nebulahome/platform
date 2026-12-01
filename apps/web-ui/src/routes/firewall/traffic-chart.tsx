@@ -1,25 +1,23 @@
 /**
  * Traffic (board FW-Page): a bar per stretch of the period. Above the line what got through - let in, going out,
- * and your network when asked - below it what was stopped. In Data, what came in above and what went out below.
+ * and your network when the page is filtered on it - below it what was stopped. In Data, what came in above and
+ * what went out below. Connections or Data is the chart's own; the page's filters narrow its bars. At its foot,
+ * the parts of Nebula as pills: a click filters the page on one (the other programs are only counted).
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FirewallSummary } from '@nebulahome/contracts';
-import { cn, Segmented } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, Segmented } from '@nebulahome/ui';
 
+import { serviceName } from '@/firewall/firewall-text';
+import { toggled, type FirewallFilters } from '@/firewall/page-filters';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { formatBytes } from '@/lib/format-bytes';
 import { shortCount } from '@/lib/format-count';
 
-import {
-  FirewallCard,
-  LegendChip,
-  TONE_CLASS,
-  ToneDot,
-  TRAFFIC_TONE,
-  type TrafficTone,
-} from './firewall-ui';
+import { FirewallCard, TONE_CLASS, ToneDot, TRAFFIC_TONE, type TrafficTone } from './firewall-ui';
+import { lookOf } from './service-look';
 
 /** The chart's size, in its own units: the bars above the line and below. */
 const W = 1000;
@@ -36,16 +34,23 @@ const LABELS = 6;
  * @param props - The period.
  * @param props.summary - Its bars.
  * @param props.hasBytes - Whether the computer measures bytes; without, Data says so.
+ * @param props.filters - The page's filters: your network is drawn when they pick it.
+ * @param props.onFilters - Changes them: a service pill.
+ * @param props.all - The whole period: the service pills and their counts.
  * @returns The card.
  */
 export function TrafficChart(props: {
   readonly summary: FirewallSummary;
   readonly hasBytes: boolean;
+  readonly filters: FirewallFilters;
+  readonly onFilters: (changes: Partial<FirewallFilters>) => void;
+  readonly all: FirewallSummary | undefined;
 }) {
   const { t } = useTranslation();
   const { summary } = props;
   const [mode, setMode] = useState<'connections' | 'data'>('connections');
-  const [isLanShown, setLanShown] = useState(false);
+  // Your network would flatten the rest: drawn only when the page is filtered on it.
+  const isLanShown = props.filters.kind.includes('lan');
   const [hoverAt, setHoverAt] = useState<number | null>(null);
   const bars = summary.series;
   const count = Math.max(1, bars.length);
@@ -140,54 +145,6 @@ export function TrafficChart(props: {
         />
       }
     >
-      <div className="flex flex-wrap gap-1 px-3.5 pt-3">
-        {mode === 'connections' ? (
-          <>
-            <LegendChip
-              label={t('firewall.legend.lan', 'Your network')}
-              count={shortCount(summary.totals.lan)}
-              tone="lan"
-              isOn={isLanShown}
-              onToggle={() => {
-                setLanShown(!isLanShown);
-              }}
-            />
-            <LegendChip
-              label={t('firewall.legend.letIn', 'Let in')}
-              count={summary.totals.letIn.toLocaleString()}
-              tone="in"
-              isOn
-            />
-            <LegendChip
-              label={t('firewall.legend.out', 'Going out')}
-              count={summary.totals.out.toLocaleString()}
-              tone="out"
-              isOn
-            />
-            <LegendChip
-              label={t('firewall.legend.stopped', 'Stopped')}
-              count={summary.totals.stopped.toLocaleString()}
-              tone="stop"
-              isOn
-            />
-          </>
-        ) : (
-          <>
-            <LegendChip
-              label={t('firewall.traffic.received', 'Received')}
-              count={formatBytes(summary.totals.bytesIn)}
-              tone="in"
-              isOn
-            />
-            <LegendChip
-              label={t('firewall.traffic.sent', 'Sent')}
-              count={formatBytes(summary.totals.bytesOut)}
-              tone="out"
-              isOn
-            />
-          </>
-        )}
-      </div>
       <div className="relative mx-5 mt-3.5 mb-3 pb-1">
         {isEmpty ? (
           <div className="flex h-53 items-center justify-center text-ui-sm text-foreground-subtle">
@@ -370,7 +327,98 @@ export function TrafficChart(props: {
           </div>
         )}
       </div>
+      <ServicePills
+        summary={props.all ?? summary}
+        chosen={props.filters.service}
+        onToggle={(service, isOn) => {
+          props.onFilters({ service: toggled(props.filters.service, service, isOn) });
+        }}
+      />
     </FirewallCard>
+  );
+}
+
+/**
+ * The parts of Nebula, as pills at the foot of the card: a click filters the page on one. The computer's other
+ * programs come last, dashed: only counted, never listed, so never a filter (U16).
+ *
+ * @param props - The pills.
+ * @param props.summary - The whole period's parts.
+ * @param props.chosen - The parts the page is filtered on.
+ * @param props.onToggle - Filters on a part, or stops.
+ * @returns The row, or nothing.
+ */
+function ServicePills(props: {
+  readonly summary: FirewallSummary;
+  readonly chosen: readonly string[];
+  readonly onToggle: (service: string, isOn: boolean) => void;
+}) {
+  const { t } = useTranslation();
+  // The other programs last, whatever their count: they are not Nebula.
+  const services = [
+    ...props.summary.services.filter((each) => each.service !== 'other'),
+    ...props.summary.services.filter((each) => each.service === 'other'),
+  ];
+  if (services.length === 0) return null;
+
+  return (
+    <div className="mx-5 mb-4 flex flex-col gap-2.5 border-t border-border pt-3.5">
+      <GroupLabel>{t('firewall.traffic.byService', 'By service · click one to filter')}</GroupLabel>
+      <div className="flex flex-wrap gap-2">
+        {services.map((each) => {
+          const look = lookOf(each.service);
+          const isOther = each.service === 'other';
+          const isOn = props.chosen.includes(each.service);
+          const inner = (
+            <>
+              <span
+                className={cn(
+                  'inline-flex size-6 shrink-0 items-center justify-center rounded-full',
+                  isOther ? undefined : look.chip,
+                )}
+              >
+                <AppIcon id={look.icon} size={13} className={isOther ? look.text : undefined} />
+              </span>
+              {isOther
+                ? t('firewall.traffic.otherPrograms', 'Other programs')
+                : serviceName(each.service)}
+              <span className="font-mono text-caption text-foreground-muted">
+                {shortCount(each.connections)}
+              </span>
+            </>
+          );
+          return isOther ? (
+            <span
+              key={each.service}
+              title={t(
+                'firewall.traffic.otherNote',
+                'Other programs on this computer: counted, never listed, never blocked',
+              )}
+              className="inline-flex h-8.5 items-center gap-2 rounded-pill border border-dashed border-border-strong pr-3 pl-1.5 text-ui-sm whitespace-nowrap text-foreground-subtle"
+            >
+              {inner}
+            </span>
+          ) : (
+            <button
+              key={each.service}
+              type="button"
+              aria-pressed={isOn}
+              onClick={() => {
+                props.onToggle(each.service, !isOn);
+              }}
+              className={cn(
+                'inline-flex h-8.5 items-center gap-2 rounded-pill border pr-3 pl-1.5 text-ui-sm whitespace-nowrap transition-colors',
+                isOn
+                  ? 'border-primary bg-primary-soft text-foreground'
+                  : 'border-border-strong bg-surface-raised text-foreground hover:bg-surface-high',
+              )}
+            >
+              {inner}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

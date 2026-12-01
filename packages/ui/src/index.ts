@@ -182,6 +182,7 @@ export {
   type StatusChoice,
   type StatusFacetProps,
 } from './components/facet.js';
+export { PickFacet, type PickFacetProps, type PickOption } from './components/pick-facet.js';
 export { SortHeader, type SortHeaderProps, type SortState } from './components/sort-header.js';
 export { DetailPlaceholder, type DetailPlaceholderProps } from './components/detail-placeholder.js';
 export { Refusal, type RefusalProps } from './components/refusal.js';

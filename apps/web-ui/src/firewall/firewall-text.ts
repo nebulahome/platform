@@ -4,10 +4,8 @@
  */
 import type { FirewallOverview, FirewallPeriod } from '@nebulahome/contracts';
 
-import { listFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { clockText } from '@/lib/format-time';
-import { regionName } from '@/lib/region-names';
 
 /**
  * The name of a part of Nebula, as `core` keys it.
@@ -96,70 +94,67 @@ export function periodLabel(period: FirewallPeriod): string {
   }
 }
 
-/** How the line next to the title reads, and in which colour. */
+/** How the status pill reads, and in which colour. */
 export type FirewallStanding = { readonly text: string; readonly tone: 'success' | 'warning' };
 
 /**
- * The line next to the title: on or off, who may connect, and what stops it from watching.
+ * The status pill next to the title (PLAN_FIREWALL_PAGE.md D2): on, off, paused or not watching, and nothing
+ * else. Who may connect is in its popover ({@link internetText}).
  *
  * @param overview - The firewall's state.
  * @returns The text and its tone.
  */
 export function firewallStanding(overview: FirewallOverview): FirewallStanding {
   const watch = overview.netwatch;
-  if (watch?.canWatch !== true) {
+  if (watch?.canWatch !== true || !watch.canAdmin)
     return { text: translate('firewall.standing.notWatching', 'Not watching'), tone: 'warning' };
-  }
-  if (watch.isPaused) {
-    return {
-      text: translate('firewall.standing.paused', 'Paused · FIREWALL_OFF is set'),
-      tone: 'warning',
-    };
-  }
+  if (watch.isPaused)
+    return { text: translate('firewall.standing.pausedShort', 'Paused'), tone: 'warning' };
   if (overview.isStale) {
     return {
-      text: translate('firewall.standing.stale', 'On · not watching since {{time}}', {
+      text: translate('firewall.standing.staleShort', 'Not watching since {{time}}', {
         time: clockText(watch.at),
       }),
       tone: 'warning',
     };
   }
-  if (!overview.enabled)
-    return { text: translate('firewall.standing.off', 'Off'), tone: 'warning' };
-  if (overview.internet === 'nobody') {
-    return {
-      text: translate('firewall.standing.nobody', 'On · only your network'),
-      tone: 'success',
-    };
+  if (!overview.enabled) {
+    return overview.offUntil === null
+      ? { text: translate('firewall.standing.off', 'Off'), tone: 'warning' }
+      : {
+          text: translate('firewall.standing.offUntil', 'Off · until {{time}}', {
+            time: clockText(overview.offUntil),
+          }),
+          tone: 'warning',
+        };
   }
+  return { text: translate('firewall.standing.on', 'On'), tone: 'success' };
+}
+
+/** Who may connect from the internet, as the pill's popover says it. */
+export type InternetText =
+  /** Only some countries: their codes are drawn; `isWaiting` while the location data isn't there. */
+  | { readonly kind: 'countries'; readonly codes: readonly string[]; readonly isWaiting: boolean }
+  | { readonly kind: 'text'; readonly text: string };
+
+/**
+ * Who may connect from the internet.
+ *
+ * @param overview - The firewall's state.
+ * @returns The countries, or the words.
+ */
+export function internetText(overview: FirewallOverview): InternetText {
+  if (overview.internet === 'nobody')
+    return { kind: 'text', text: translate('firewall.status.nobody', 'Nobody') };
   if (overview.internet === 'countries') {
-    if (
-      overview.geoip !== 'ready' &&
-      overview.geoip !== 'updating' &&
-      overview.geoip !== 'failed'
-    ) {
-      return {
-        text: translate('firewall.standing.countryPaused', 'On · country rule paused'),
-        tone: 'warning',
-      };
-    }
-    const names =
-      overview.countries.length <= 3
-        ? listFormat({ type: 'conjunction' }).format(
-            overview.countries.map((code) => regionName(code)),
-          )
-        : translate('firewall.standing.countryCount', '{{count}} countries', {
-            count: overview.countries.length,
-          });
     return {
-      text: translate('firewall.standing.countries', 'On · only {{names}}', { names }),
-      tone: 'success',
+      kind: 'countries',
+      codes: overview.countries,
+      isWaiting:
+        overview.geoip !== 'ready' && overview.geoip !== 'updating' && overview.geoip !== 'failed',
     };
   }
-  return {
-    text: translate('firewall.standing.everyone', 'On · everyone can connect'),
-    tone: 'success',
-  };
+  return { kind: 'text', text: translate('firewall.status.everyone', 'Everyone') };
 }
 
 /**

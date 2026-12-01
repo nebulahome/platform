@@ -25,7 +25,7 @@ import type {
   FirewallPeriod,
   FirewallSummary,
 } from '@nebulahome/contracts';
-import { AppIcon, cn } from '@nebulahome/ui';
+import { AppIcon, Card, cn, SearchField } from '@nebulahome/ui';
 
 import { fetchFirewallAddresses, FIREWALL_QUERY_KEYS } from '@/firewall/api';
 import { shortAddress } from '@/firewall/firewall-text';
@@ -51,15 +51,7 @@ import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { useLiveTopic } from '@/live/use-live-topic';
 
 import { useAddressParam } from './address-dialog';
-import {
-  CountryCode,
-  FirewallCard,
-  LegendChip,
-  TONE_CLASS,
-  ToneDot,
-  TRAFFIC_TONE,
-  type TrafficTone,
-} from './firewall-ui';
+import { CountryCode, TONE_CLASS, ToneDot, TRAFFIC_TONE, type TrafficTone } from './firewall-ui';
 
 /** One country as the map draws it. */
 type CountryTraffic = FirewallSummary['countries'][number];
@@ -434,28 +426,26 @@ function useMapView(selected: string | null, start: MapBox) {
  * Renders the map card.
  *
  * @param props - What to draw.
- * @param props.summary - The period's countries and totals.
+ * @param props.summary - The period's countries and totals, narrowed by the page's filters.
  * @param props.overview - Where the house is and who may connect.
- * @param props.periodText - The period, written, for the card's line.
- * @param props.onAllCountries - Opens the list of every country.
- * @param props.selected - The country picked, whose routes alone are drawn.
- * @param props.onSelect - Picks a country, or none.
+ * @param props.picked - The countries the page is filtered on.
+ * @param props.onPick - Changes them: a click on a country adds or removes it.
  * @returns The card.
  */
 export function FirewallMap(props: {
   readonly summary: FirewallSummary;
   readonly overview: FirewallOverview;
-  readonly periodText: string;
-  readonly onAllCountries: () => void;
-  readonly selected: string | null;
-  readonly onSelect: (code: string | null) => void;
+  readonly picked: readonly string[];
+  readonly onPick: (codes: string[]) => void;
 }) {
   const { t } = useTranslation();
-  const { summary, overview } = props;
-  const [show, setShow] = useState<MapShow>({ in: true, stop: true, out: true });
+  const { summary, overview, picked } = props;
   const [hovered, setHovered] = useState<string | null>(null);
-  const { selected, onSelect: setSelected } = props;
+  // One country filtered on is the one the map flies to, outlines, and tells about in its panel.
+  const selected = picked.length === 1 ? (picked[0] ?? null) : null;
   const [isPanelOpen, setPanelOpen] = useState(true);
+  const [isAll, setAll] = useState(false);
+  const [query, setQuery] = useState('');
   // The map starts around the house, and comes back there.
   const start = useMemo<MapBox>(() => {
     if (overview.home === null) return MAP_WORLD;
@@ -466,7 +456,8 @@ export function FirewallMap(props: {
 
   const fromInternet = summary.totals.letIn + summary.totals.stopped;
   const isQuiet = fromInternet === 0;
-  const effectiveShow: MapShow = isQuiet ? { in: false, stop: false, out: show.out } : show;
+  // The kinds are narrowed on the server; with nothing from the internet, only what the server opened is drawn.
+  const effectiveShow: MapShow = { in: !isQuiet, stop: !isQuiet, out: true };
   const byCode = useMemo(
     () => new Map(summary.countries.map((each) => [each.country, each])),
     [summary.countries],
@@ -549,12 +540,37 @@ export function FirewallMap(props: {
         : route.kind === 'stop'
           ? effectiveShow.stop
           : effectiveShow.out) &&
-      (selected === null || route.code === selected),
+      (picked.length === 0 || picked.includes(route.code)),
   );
   const ordered = [...summary.countries].sort(
     (a, b) => b.letIn + b.stopped + b.out - (a.letIn + a.stopped + a.out),
   );
   const panelList = isQuiet ? ordered.filter((each) => each.out > 0) : ordered;
+  const needle = query.trim().toLowerCase();
+  // "All N countries" grows the panel in place: every country, a search on top (PLAN_FIREWALL_PAGE.md §2.2 = C).
+  const panelShown = isAll
+    ? panelList.filter(
+        (each) =>
+          needle === '' ||
+          regionName(each.country).toLowerCase().includes(needle) ||
+          each.country.toLowerCase() === needle,
+      )
+    : panelList.slice(0, PANEL_ROWS);
+  const panelMax = Math.max(
+    1,
+    ...panelList.map((c) => (isQuiet ? c.out : c.letIn + c.stopped + c.out)),
+  );
+
+  /**
+   * Adds a country to the filter, or takes it out; the map comes back home when the last one goes.
+   *
+   * @param code - The country.
+   */
+  const togglePick = (code: string): void => {
+    const next = picked.includes(code) ? picked.filter((each) => each !== code) : [...picked, code];
+    if (next.length === 0) fly(start);
+    props.onPick(next);
+  };
   const hoveredTraffic = hovered === null ? undefined : byCode.get(hovered);
   const selectedTraffic = selected === null ? undefined : byCode.get(selected);
 
@@ -570,63 +586,14 @@ export function FirewallMap(props: {
   });
 
   return (
-    <FirewallCard
-      title={t('firewall.map.title', 'Where connections come from')}
-      sub={
-        isQuiet
-          ? t('firewall.map.quietSub', '{{period}} · only the connections this server opened', {
-              period: props.periodText,
-            })
-          : t(
-              'firewall.map.sub',
-              '{{period}} · countries come from the location data on this server, nothing is looked up outside',
-              {
-                period: props.periodText,
-              },
-            )
-      }
-      right={
-        <>
-          <LegendChip
-            label={t('firewall.legend.letIn', 'Let in')}
-            count={summary.totals.letIn.toLocaleString()}
-            tone="in"
-            isOn={effectiveShow.in}
-            onToggle={
-              isQuiet
-                ? undefined
-                : () => {
-                    setShow({ ...show, in: !show.in });
-                  }
-            }
-          />
-          <LegendChip
-            label={t('firewall.legend.stopped', 'Stopped')}
-            count={summary.totals.stopped.toLocaleString()}
-            tone="stop"
-            isOn={effectiveShow.stop}
-            onToggle={
-              isQuiet
-                ? undefined
-                : () => {
-                    setShow({ ...show, stop: !show.stop });
-                  }
-            }
-          />
-          <LegendChip
-            label={t('firewall.legend.out', 'Going out')}
-            count={summary.totals.out.toLocaleString()}
-            tone="out"
-            isOn={effectiveShow.out}
-            onToggle={() => {
-              setShow({ ...show, out: !show.out });
-            }}
-          />
-        </>
-      }
+    <Card
+      as="section"
+      edge="lit"
+      aria-label={t('firewall.map.region', 'Where connections come from')}
+      className="overflow-hidden"
     >
       <div
-        className="relative mx-3.5 mt-3.5 mb-3.5 aspect-[1000/434.8] overflow-hidden rounded-tile bg-(--fw-sea) [--fw-land:color-mix(in_srgb,var(--color-foreground)_9%,var(--color-well))] [--fw-sea:var(--color-well)]"
+        className="relative aspect-[1000/434.8] overflow-hidden bg-(--fw-sea) [--fw-land:color-mix(in_srgb,var(--color-foreground)_9%,var(--color-well))] [--fw-sea:var(--color-well)]"
         onMouseLeave={() => {
           setHovered(null);
         }}
@@ -665,7 +632,7 @@ export function FirewallMap(props: {
           <g>
             {MAP_COUNTRIES.map((country, index) => {
               const traffic = byCode.get(country.code);
-              const isDimmed = selected !== null && country.code !== selected;
+              const isDimmed = picked.length > 0 && !picked.includes(country.code);
               return (
                 <path
                   key={`${country.code}-${String(index)}`}
@@ -689,12 +656,7 @@ export function FirewallMap(props: {
                     // The end of a drag is not a pick.
                     if (didDrag()) return;
                     if (traffic === undefined) return;
-                    if (selected === country.code) {
-                      setSelected(null);
-                      fly(start);
-                    } else {
-                      setSelected(country.code);
-                    }
+                    togglePick(country.code);
                   }}
                 />
               );
@@ -779,7 +741,8 @@ export function FirewallMap(props: {
             {home === null ? null : <MapShots routes={visible} mark={mark} home={home} />}
             {summary.countries.map((each) => {
               const centre = centreOf(each.country);
-              if (centre === null || (selected !== null && selected !== each.country)) return null;
+              if (centre === null || (picked.length > 0 && !picked.includes(each.country)))
+                return null;
               const tone: TrafficTone | null =
                 effectiveShow.stop && each.stopped > 0
                   ? 'stop'
@@ -856,11 +819,14 @@ export function FirewallMap(props: {
             style={place(home)}
           >
             <span className="text-caption font-medium text-foreground">{overview.home.label}</span>
-            <span className={cn('font-mono text-micro', TONE_CLASS.lan.text)}>
-              {t('firewall.map.inside', '{{n}} inside your network', {
-                n: shortCount(summary.totals.lan),
-              })}
-            </span>
+            {/* A filter that leaves your network out leaves nothing to count under the house. */}
+            {summary.totals.lan === 0 ? null : (
+              <span className={cn('font-mono text-micro', TONE_CLASS.lan.text)}>
+                {t('firewall.map.inside', '{{n}} inside your network', {
+                  n: shortCount(summary.totals.lan),
+                })}
+              </span>
+            )}
           </span>
         )}
 
@@ -876,14 +842,14 @@ export function FirewallMap(props: {
           />
         )}
 
-        <div className="absolute top-3.5 right-3.5 z-4 flex max-h-[calc(100%-28px)] w-74 max-w-[calc(100%-28px)] flex-col overflow-y-auto rounded-card border border-border-strong bg-surface/85 shadow-popover backdrop-blur-md">
+        <div className="absolute top-3.5 right-3.5 z-4 flex max-h-[max(160px,calc(100%-180px))] w-74 max-w-[calc(100%-28px)] flex-col overflow-y-auto rounded-card border border-border-strong bg-surface/85 shadow-popover backdrop-blur-md">
           {selectedTraffic !== undefined && selected !== null ? (
             <CountryPanel
               country={selectedTraffic}
               period={summary.period}
               isAdmitted={admitted.has(selected)}
               onBack={() => {
-                setSelected(null);
+                props.onPick([]);
                 fly(start);
               }}
             />
@@ -921,43 +887,60 @@ export function FirewallMap(props: {
               </div>
               {isPanelOpen ? (
                 <>
+                  {isAll ? (
+                    <div className="px-3 pb-1.5">
+                      <SearchField
+                        label={t('firewall.map.findCountry', 'Find a country')}
+                        placeholder={t('firewall.map.findCountry', 'Find a country')}
+                        value={query}
+                        onChange={setQuery}
+                        className="w-full lg:w-full"
+                      />
+                    </div>
+                  ) : null}
                   <div className="flex flex-col gap-px px-1.5 pb-1">
-                    {panelList.length === 0 ? (
+                    {panelShown.length === 0 ? (
                       <span className="px-2.5 py-2 text-caption text-foreground-subtle">
-                        {t('firewall.map.noCountries', 'No country yet in this period.')}
+                        {isAll && needle !== ''
+                          ? t('firewall.map.noMatch', 'No country matches.')
+                          : t('firewall.map.noCountries', 'No country yet in this period.')}
                       </span>
                     ) : (
-                      panelList.slice(0, 6).map((each) => (
+                      panelShown.map((each) => (
                         <CountryLine
                           key={each.country}
                           country={each}
                           isQuiet={isQuiet}
-                          isOn={each.country === hovered}
-                          max={Math.max(
-                            1,
-                            ...panelList.map((c) =>
-                              isQuiet ? c.out : c.letIn + c.stopped + c.out,
-                            ),
-                          )}
+                          isOn={each.country === hovered || picked.includes(each.country)}
+                          max={panelMax}
                           onPick={() => {
-                            setSelected(each.country);
+                            togglePick(each.country);
                           }}
                         />
                       ))
                     )}
                   </div>
-                  {panelList.length === 0 ? null : (
+                  {panelList.length <= PANEL_ROWS ? null : (
                     <button
                       type="button"
-                      onClick={props.onAllCountries}
+                      aria-expanded={isAll}
+                      onClick={() => {
+                        setAll(!isAll);
+                        setQuery('');
+                      }}
                       className="mx-1.5 mt-0.5 mb-1.5 flex items-center gap-2 rounded-field bg-foreground/4 px-2.5 py-2 text-left text-caption text-foreground-muted hover:text-foreground"
                     >
                       <span className="grow">
-                        {t('firewall.map.allCountries', 'All {{n}} countries', {
-                          n: panelList.length,
-                        })}
+                        {isAll
+                          ? t('firewall.map.fewer', 'Fewer')
+                          : t('firewall.map.allCountries', 'All {{n}} countries', {
+                              n: panelList.length,
+                            })}
                       </span>
-                      <AppIcon id="chevron-right" className="size-3.5 text-foreground-subtle" />
+                      <AppIcon
+                        id={isAll ? 'chevron-up' : 'chevron-down'}
+                        className="size-3.5 text-foreground-subtle"
+                      />
                     </button>
                   )}
                 </>
@@ -966,51 +949,58 @@ export function FirewallMap(props: {
           )}
         </div>
 
-        <div className="absolute right-3.5 bottom-3.5 z-2 flex flex-col overflow-hidden rounded-tile border border-border-strong bg-surface/90">
-          <MapButton
-            icon="plus"
-            label={t('firewall.map.zoomIn', 'Zoom in')}
-            isDisabled={box[2] <= MIN_VIEW_WIDTH}
-            onClick={() => {
-              zoomBy(ZOOM_STEP);
-            }}
-          />
-          <span className="h-px bg-border" />
-          <MapButton
-            icon="minus"
-            label={t('firewall.map.zoomOut', 'Zoom out')}
-            isDisabled={box[2] >= MAP_WIDTH}
-            onClick={() => {
-              zoomBy(1 / ZOOM_STEP);
-            }}
-          />
-          <span className="h-px bg-border" />
-          {home === null ? null : (
-            <>
-              <span className="h-px bg-border" />
-              <MapButton
-                icon="house"
-                label={t('firewall.map.home', 'Back to the house')}
-                isDisabled={false}
-                onClick={() => {
-                  fly(start);
-                }}
-              />
-            </>
-          )}
-          <span className="h-px bg-border" />
-          <MapButton
-            icon="globe"
-            label={t('firewall.map.reset', 'Whole world, nothing picked')}
-            isDisabled={false}
-            onClick={() => {
-              setSelected(null);
-              fly(MAP_WORLD);
-            }}
-          />
+        <span className="pointer-events-none absolute bottom-3.5 left-3.5 z-2 inline-flex h-7.5 items-center gap-2 rounded-pill border border-border-strong bg-surface/85 px-3 text-caption text-foreground-muted backdrop-blur-md">
+          <AppIcon id="mouse-pointer-click" size={14} className="text-foreground-subtle" />
+          {t('firewall.map.hint', 'Click a country to filter the page')}
+        </span>
+
+        {/* Two groups: how close (+ −), and where to look (the house, the whole world). */}
+        <div className="absolute right-3.5 bottom-3.5 z-2 flex flex-col gap-2">
+          <div className="flex flex-col overflow-hidden rounded-tile border border-border-strong bg-surface/90">
+            <MapButton
+              icon="plus"
+              label={t('firewall.map.zoomIn', 'Zoom in')}
+              isDisabled={box[2] <= MIN_VIEW_WIDTH}
+              onClick={() => {
+                zoomBy(ZOOM_STEP);
+              }}
+            />
+            <span className="h-px bg-border" />
+            <MapButton
+              icon="minus"
+              label={t('firewall.map.zoomOut', 'Zoom out')}
+              isDisabled={box[2] >= MAP_WIDTH}
+              onClick={() => {
+                zoomBy(1 / ZOOM_STEP);
+              }}
+            />
+          </div>
+          <div className="flex flex-col overflow-hidden rounded-tile border border-border-strong bg-surface/90">
+            {home === null ? null : (
+              <>
+                <MapButton
+                  icon="house"
+                  label={t('firewall.map.home', 'Back to the house')}
+                  isDisabled={false}
+                  onClick={() => {
+                    fly(start);
+                  }}
+                />
+                <span className="h-px bg-border" />
+              </>
+            )}
+            <MapButton
+              icon="globe"
+              label={t('firewall.map.world', 'The whole world')}
+              isDisabled={false}
+              onClick={() => {
+                fly(MAP_WORLD);
+              }}
+            />
+          </div>
         </div>
       </div>
-    </FirewallCard>
+    </Card>
   );
 }
 
@@ -1106,7 +1096,7 @@ function CountryTip(props: {
         ) : null}
       </span>
       <span className="text-caption text-primary">
-        {t('firewall.map.clickFor', 'Click to come closer and see its addresses')}
+        {t('firewall.map.clickToFilter', 'Click to filter the page on it')}
       </span>
     </div>
   );
@@ -1317,6 +1307,9 @@ function CountryPanel(props: {
     </div>
   );
 }
+
+/** How many countries the panel lists before "All N countries". */
+const PANEL_ROWS = 5;
 
 /** How many of a country's addresses its panel lists. */
 const COUNTRY_ADDRESSES = 5;

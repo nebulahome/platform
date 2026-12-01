@@ -87,29 +87,6 @@ export function setPaused(state: ActivityState, isPaused: boolean): ActivityStat
   return { ...resumed, waiting: [], newWhilePaused: 0 };
 }
 
-/** Which rows a filter chip keeps. */
-export type ActivityFilter = 'all' | 'lan' | 'internet' | 'stopped';
-
-/**
- * Whether a row passes a filter.
- *
- * @param row - The row.
- * @param filter - The chip.
- * @returns True when shown.
- */
-export function passesFilter(row: FirewallLiveRow, filter: ActivityFilter): boolean {
-  switch (filter) {
-    case 'lan':
-      return row.outcome === 'lan';
-    case 'internet':
-      return row.outcome !== 'lan';
-    case 'stopped':
-      return row.outcome === 'stopped';
-    default:
-      return true;
-  }
-}
-
 /**
  * A row's bars as of a moment: they end with the 30 seconds of its last connection, and slide left as time
  * passes without one.
