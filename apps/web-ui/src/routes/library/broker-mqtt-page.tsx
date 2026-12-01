@@ -14,17 +14,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MqttStatus } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  Button,
-  DetailHero,
-  HeroFact,
-  Note,
-  Pill,
-  TabPanel,
-  Tabs,
-  toast,
-} from '@nebulahome/ui';
+import { AppIcon, Button, HeroFact, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -50,8 +40,7 @@ import { MapTopicDialog, MqttMappings } from '@/routes/library/broker-mqtt/mqtt-
 import { MqttOverview } from '@/routes/library/broker-mqtt/mqtt-overview';
 import { MqttSettingsDialog } from '@/routes/library/broker-mqtt/mqtt-settings-dialog';
 import { MqttTopics } from '@/routes/library/broker-mqtt/mqtt-topics';
-import { brokerStateOf, BrokerMark } from '@/routes/library/brokers-page';
-import { BackLink, DetailFrame } from '@/routes/library/detail-page';
+import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
 import { RestartBroker } from '@/routes/library/restart-broker';
 import { useVendorsById } from '@/routes/library/transport-marks';
 
@@ -170,105 +159,91 @@ export function MqttBrokerPage() {
   });
 
   const found = status.data;
-  const state = found === undefined ? null : brokerStateOf(found.state);
   const heard = devices.data ?? [];
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
 
   return (
-    <DetailFrame
+    <BrokerPage
+      broker="mqtt"
       isPending={status.isPending}
       error={status.error}
-      hero={
-        <DetailHero
-          back={<BackLink to="/brokers">{t('brokers.title', 'Brokers')}</BackLink>}
-          mark={<BrokerMark broker="mqtt" size={56} isLit />}
-          title={t('brokers.mqtt.title', 'MQTT')}
-          description={t(
-            'brokers.mqtt.description',
-            "The house's MQTT broker: every MQTT device and program of the house meets on it.",
-          )}
-          facts={
-            found === undefined || state === null ? undefined : (
-              <>
-                <Pill tone={state.tone}>{state.label}</Pill>
-                <HeroFact icon="network">
-                  {t('brokers.mqtt.tcpPort', 'TCP {{port}}', { port: found.port })}
-                </HeroFact>
-              </>
-            )
-          }
-          actions={
-            canConfigure && found !== undefined ? (
-              <>
-                {found.state === 'running' ? (
-                  <Button
-                    onClick={() => {
-                      setIsAddingClient(true);
-                    }}
-                  >
-                    <AppIcon id="plus" size={15} />
-                    {t('brokers.mqtt.addClientButton', 'Add client')}
-                  </Button>
-                ) : null}
-                <RestartBroker
-                  name={t('brokers.mqtt.title', 'MQTT')}
-                  line={t(
-                    'brokers.mqtt.restartLine',
-                    'Its clients are disconnected for a moment, and connect again.',
-                  )}
-                  restart={restartMqtt}
-                />
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setIsConfiguring(true);
-                  }}
-                >
-                  <AppIcon id="settings" size={15} />
-                  {t('brokers.mqtt.settings', 'Settings')}
-                </Button>
-              </>
-            ) : undefined
-          }
-          tabs={
-            <Tabs
-              label={t('brokers.mqtt.title', 'MQTT')}
-              idPrefix="mqtt"
-              value={tab}
-              onChange={setTab}
-              items={[
-                { id: 'overview', label: t('brokers.mqtt.overview', 'Overview') },
-                {
-                  id: 'devices',
-                  label: t('brokers.mqtt.devices', 'Devices'),
-                  count: heard.filter((device) => !device.isRemoved).length,
-                },
-                {
-                  id: 'clients',
-                  label: t('brokers.mqtt.clients', 'Clients'),
-                  count: clients.data?.items.length ?? 0,
-                },
-                {
-                  id: 'mappings',
-                  label: t('brokers.mqtt.mappings', 'Mappings'),
-                  count: mappings.data?.length ?? 0,
-                },
-                { id: 'topics', label: t('brokers.mqtt.topics', 'Topics') },
-              ]}
-            />
-          }
-        />
+      title={t('brokers.mqtt.title', 'MQTT')}
+      description={t(
+        'brokers.mqtt.description',
+        "The house's MQTT broker: every MQTT device and program of the house meets on it.",
+      )}
+      brokerState={found?.state}
+      facts={
+        found === undefined ? undefined : (
+          <HeroFact icon="network">
+            {t('brokers.mqtt.tcpPort', 'TCP {{port}}', { port: found.port })}
+          </HeroFact>
+        )
       }
+      actions={
+        canConfigure && found !== undefined ? (
+          <>
+            {found.state === 'running' ? (
+              <Button
+                onClick={() => {
+                  setIsAddingClient(true);
+                }}
+              >
+                <AppIcon id="plus" size={15} />
+                {t('brokers.mqtt.addClientButton', 'Add client')}
+              </Button>
+            ) : null}
+            <RestartBroker
+              name={t('brokers.mqtt.title', 'MQTT')}
+              line={t(
+                'brokers.mqtt.restartLine',
+                'Its clients are disconnected for a moment, and connect again.',
+              )}
+              restart={restartMqtt}
+            />
+            <BrokerSettingsButton
+              label={t('brokers.mqtt.settings', 'Settings')}
+              onOpen={() => {
+                setIsConfiguring(true);
+              }}
+            />
+          </>
+        ) : undefined
+      }
+      tabs={{
+        value: tab,
+        onChange: setTab,
+        items: [
+          { id: 'overview', label: t('brokers.mqtt.overview', 'Overview') },
+          {
+            id: 'devices',
+            label: t('brokers.mqtt.devices', 'Devices'),
+            count: heard.filter((device) => !device.isRemoved).length,
+          },
+          {
+            id: 'clients',
+            label: t('brokers.mqtt.clients', 'Clients'),
+            count: clients.data?.items.length ?? 0,
+          },
+          {
+            id: 'mappings',
+            label: t('brokers.mqtt.mappings', 'Mappings'),
+            count: mappings.data?.length ?? 0,
+          },
+          { id: 'topics', label: t('brokers.mqtt.topics', 'Topics') },
+        ],
+      }}
     >
       {found === undefined ? null : (
         <>
-          {found.state === 'failed' && found.error !== null ? (
-            <Note tone="danger">
-              {t('brokers.mqtt.failed', 'The MQTT broker is not listening: {{error}}', {
-                error: found.error,
-              })}
-            </Note>
-          ) : null}
+          <BrokerFailedNote
+            status={found}
+            message={(error) =>
+              t('brokers.mqtt.failed', 'The MQTT broker is not listening: {{error}}', {
+                error,
+              })
+            }
+          />
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="mqtt" id="overview">
@@ -397,6 +372,6 @@ export function MqttBrokerPage() {
           ) : null}
         </>
       )}
-    </DetailFrame>
+    </BrokerPage>
   );
 }

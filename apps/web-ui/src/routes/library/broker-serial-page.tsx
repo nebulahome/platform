@@ -13,18 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { IntegrationVendorView, SerialLine, SerialPort } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  Button,
-  ConfirmDialog,
-  DetailHero,
-  HeroFact,
-  Note,
-  Pill,
-  TabPanel,
-  Tabs,
-  type MenuItem,
-} from '@nebulahome/ui';
+import { AppIcon, Button, ConfirmDialog, HeroFact, TabPanel, type MenuItem } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toastFailure } from '@/lib/error-message';
@@ -41,6 +30,7 @@ import {
   releaseSerialPort,
   SERIAL_QUERY_KEYS,
 } from '@/library/serial-api';
+import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
 import {
   ConsoleDialog,
   NetworkPortDialog,
@@ -52,8 +42,6 @@ import {
   SerialOverview,
   SerialPorts,
 } from '@/routes/library/broker-serial/serial-tabs';
-import { brokerStateOf, BrokerMark } from '@/routes/library/brokers-page';
-import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { DeviceDialog } from '@/routes/library/device-dialog';
 import { useVendorsById } from '@/routes/library/transport-marks';
@@ -165,7 +153,6 @@ export function SerialBrokerPage() {
   });
 
   const current = status.data;
-  const state = current === undefined ? null : brokerStateOf(current.state);
   const portList = ports.data ?? [];
   const deviceList = devices.data ?? [];
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
@@ -229,94 +216,81 @@ export function SerialBrokerPage() {
   };
 
   return (
-    <DetailFrame
+    <BrokerPage
+      broker="serial"
       isPending={status.isPending}
       error={status.error}
-      hero={
-        <DetailHero
-          back={<BackLink to="/brokers">{t('brokers.title', 'Brokers')}</BackLink>}
-          mark={<BrokerMark broker="serial" size={56} isLit />}
-          title={t('brokers.serial.name', 'Serial')}
-          description={t(
-            'brokers.serial.description',
-            'The serial ports this server sees, and who uses each one.',
-          )}
-          facts={
-            current === undefined || state === null ? undefined : (
-              <>
-                <Pill tone={state.tone}>{state.label}</Pill>
-                <HeroFact icon="usb">
-                  {current.ports.seen === 0
-                    ? t('brokers.serial.zeroPorts', '0 ports')
-                    : t('brokers.serial.portsInUse', '{{seen}} ports · {{inUse}} in use', {
-                        seen: current.ports.seen,
-                        inUse: current.ports.inUse,
-                      })}
-                </HeroFact>
-              </>
-            )
-          }
-          actions={
-            current === undefined ? undefined : (
-              <>
-                {canConfigure ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setOpen({ kind: 'settings' });
-                    }}
-                  >
-                    <AppIcon id="settings" size={15} />
-                    {t('brokers.serial.openSettings', 'Settings')}
-                  </Button>
-                ) : null}
-                {canWrite ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setOpen({ kind: 'network' });
-                    }}
-                  >
-                    <AppIcon id="globe" size={15} />
-                    {t('brokers.serial.addNetworkPort', 'Add network port')}
-                  </Button>
-                ) : null}
-              </>
-            )
-          }
-          tabs={
-            <Tabs
-              label={t('brokers.serial.name', 'Serial')}
-              idPrefix="serial"
-              value={tab}
-              onChange={setTab}
-              items={[
-                { id: 'overview', label: t('brokers.serial.overview', 'Overview') },
-                {
-                  id: 'ports',
-                  label: t('brokers.serial.ports', 'Ports'),
-                  count: portList.length,
-                },
-                {
-                  id: 'devices',
-                  label: t('brokers.serial.devices', 'Devices'),
-                  count: deviceList.length,
-                },
-              ]}
-            />
-          }
-        />
+      title={t('brokers.serial.name', 'Serial')}
+      description={t(
+        'brokers.serial.description',
+        'The serial ports this server sees, and who uses each one.',
+      )}
+      brokerState={current?.state}
+      facts={
+        current === undefined ? undefined : (
+          <HeroFact icon="usb">
+            {current.ports.seen === 0
+              ? t('brokers.serial.zeroPorts', '0 ports')
+              : t('brokers.serial.portsInUse', '{{seen}} ports · {{inUse}} in use', {
+                  seen: current.ports.seen,
+                  inUse: current.ports.inUse,
+                })}
+          </HeroFact>
+        )
       }
+      actions={
+        current === undefined ? undefined : (
+          <>
+            {canConfigure ? (
+              <BrokerSettingsButton
+                label={t('brokers.serial.openSettings', 'Settings')}
+                onOpen={() => {
+                  setOpen({ kind: 'settings' });
+                }}
+              />
+            ) : null}
+            {canWrite ? (
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setOpen({ kind: 'network' });
+                }}
+              >
+                <AppIcon id="globe" size={15} />
+                {t('brokers.serial.addNetworkPort', 'Add network port')}
+              </Button>
+            ) : null}
+          </>
+        )
+      }
+      tabs={{
+        value: tab,
+        onChange: setTab,
+        items: [
+          { id: 'overview', label: t('brokers.serial.overview', 'Overview') },
+          {
+            id: 'ports',
+            label: t('brokers.serial.ports', 'Ports'),
+            count: portList.length,
+          },
+          {
+            id: 'devices',
+            label: t('brokers.serial.devices', 'Devices'),
+            count: deviceList.length,
+          },
+        ],
+      }}
     >
       {current === undefined ? null : (
         <>
-          {current.state === 'failed' && current.error !== null ? (
-            <Note tone="danger">
-              {t('brokers.serial.failed', 'The Serial broker is not running: {{error}}', {
-                error: current.error,
-              })}
-            </Note>
-          ) : null}
+          <BrokerFailedNote
+            status={current}
+            message={(error) =>
+              t('brokers.serial.failed', 'The Serial broker is not running: {{error}}', {
+                error,
+              })
+            }
+          />
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="serial" id="overview">
@@ -450,6 +424,6 @@ export function SerialBrokerPage() {
           />
         </>
       )}
-    </DetailFrame>
+    </BrokerPage>
   );
 }

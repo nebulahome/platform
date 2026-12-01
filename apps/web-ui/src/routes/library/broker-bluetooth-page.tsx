@@ -13,17 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { BluetoothScanMode, BluetoothScanner } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  Button,
-  DetailHero,
-  HeroFact,
-  Note,
-  Pill,
-  TabPanel,
-  Tabs,
-  toast,
-} from '@nebulahome/ui';
+import { AppIcon, Button, HeroFact, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toastFailure } from '@/lib/error-message';
@@ -56,8 +46,7 @@ import {
   BluetoothOverview,
   BluetoothScanners,
 } from '@/routes/library/broker-bluetooth/bluetooth-tabs';
-import { brokerStateOf, BrokerMark } from '@/routes/library/brokers-page';
-import { BackLink, DetailFrame } from '@/routes/library/detail-page';
+import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { useVendorsById } from '@/routes/library/transport-marks';
 import { useAreas } from '@/routes/library/use-areas';
@@ -248,7 +237,6 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
   });
 
   const current = status.data;
-  const state = current === undefined ? null : brokerStateOf(current.state);
   const deviceList = devices.data ?? [];
   const scannerList = scanners.data ?? [];
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
@@ -260,101 +248,88 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
     : undefined;
 
   return (
-    <DetailFrame
+    <BrokerPage
+      broker="bluetooth"
       isPending={status.isPending}
       error={status.error}
-      hero={
-        <DetailHero
-          back={<BackLink to="/brokers">{t('brokers.title', 'Brokers')}</BackLink>}
-          mark={<BrokerMark broker="bluetooth" size={56} isLit />}
-          title={t('brokers.bluetooth.name', 'Bluetooth')}
-          description={t(
-            'brokers.bluetooth.description',
-            'The house’s Bluetooth: this server’s adapter, the devices that listen for it, and what they hear.',
-          )}
-          facts={
-            current === undefined || state === null ? undefined : (
-              <>
-                <Pill tone={state.tone}>{state.label}</Pill>
-                <HeroFact icon="bluetooth">
-                  {t('brokers.bluetooth.adaptersProxies', '{{adapters}} · {{proxies}}', {
-                    adapters: t('brokers.bluetooth.adapterCount', {
-                      count: current.adapter === null ? 0 : 1,
-                      defaultValue_one: '{{count}} adapter',
-                      defaultValue_other: '{{count}} adapters',
-                    }),
-                    proxies: t('brokers.bluetooth.proxyCount', {
-                      count: current.proxies.total,
-                      defaultValue_one: '{{count}} proxy',
-                      defaultValue_other: '{{count}} proxies',
-                    }),
-                  })}
-                </HeroFact>
-              </>
-            )
-          }
-          actions={
-            current === undefined ? undefined : (
-              <>
-                {canConfigure ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setConfiguring(true);
-                    }}
-                  >
-                    <AppIcon id="settings" size={15} />
-                    {t('brokers.bluetooth.openSettings', 'Settings')}
-                  </Button>
-                ) : null}
-                {openAddProxy === undefined ? null : (
-                  <Button onClick={openAddProxy}>
-                    <AppIcon id="plus" size={15} />
-                    {t('brokers.bluetooth.addProxy', 'Add proxy')}
-                  </Button>
-                )}
-              </>
-            )
-          }
-          tabs={
-            <Tabs
-              label={t('brokers.bluetooth.name', 'Bluetooth')}
-              idPrefix="bluetooth"
-              value={tab}
-              onChange={setTab}
-              items={[
-                { id: 'overview', label: t('brokers.bluetooth.overview', 'Overview') },
-                {
-                  id: 'devices',
-                  label: t('brokers.bluetooth.devices', 'Devices'),
-                  count: deviceList.length,
-                },
-                { id: 'map', label: t('brokers.bluetooth.map.tab', 'Map') },
-                {
-                  id: 'nearby',
-                  label: t('brokers.bluetooth.nearby.tab', 'Nearby'),
-                  count: current?.heard.devices ?? 0,
-                },
-                {
-                  id: 'scanners',
-                  label: t('brokers.bluetooth.scanners', 'Scanners'),
-                  count: scannerList.length,
-                },
-              ]}
-            />
-          }
-        />
+      title={t('brokers.bluetooth.name', 'Bluetooth')}
+      description={t(
+        'brokers.bluetooth.description',
+        'The house’s Bluetooth: this server’s adapter, the devices that listen for it, and what they hear.',
+      )}
+      brokerState={current?.state}
+      facts={
+        current === undefined ? undefined : (
+          <HeroFact icon="bluetooth">
+            {t('brokers.bluetooth.adaptersProxies', '{{adapters}} · {{proxies}}', {
+              adapters: t('brokers.bluetooth.adapterCount', {
+                count: current.adapter === null ? 0 : 1,
+                defaultValue_one: '{{count}} adapter',
+                defaultValue_other: '{{count}} adapters',
+              }),
+              proxies: t('brokers.bluetooth.proxyCount', {
+                count: current.proxies.total,
+                defaultValue_one: '{{count}} proxy',
+                defaultValue_other: '{{count}} proxies',
+              }),
+            })}
+          </HeroFact>
+        )
       }
+      actions={
+        current === undefined ? undefined : (
+          <>
+            {canConfigure ? (
+              <BrokerSettingsButton
+                label={t('brokers.bluetooth.openSettings', 'Settings')}
+                onOpen={() => {
+                  setConfiguring(true);
+                }}
+              />
+            ) : null}
+            {openAddProxy === undefined ? null : (
+              <Button onClick={openAddProxy}>
+                <AppIcon id="plus" size={15} />
+                {t('brokers.bluetooth.addProxy', 'Add proxy')}
+              </Button>
+            )}
+          </>
+        )
+      }
+      tabs={{
+        value: tab,
+        onChange: setTab,
+        items: [
+          { id: 'overview', label: t('brokers.bluetooth.overview', 'Overview') },
+          {
+            id: 'devices',
+            label: t('brokers.bluetooth.devices', 'Devices'),
+            count: deviceList.length,
+          },
+          { id: 'map', label: t('brokers.bluetooth.map.tab', 'Map') },
+          {
+            id: 'nearby',
+            label: t('brokers.bluetooth.nearby.tab', 'Nearby'),
+            count: current?.heard.devices ?? 0,
+          },
+          {
+            id: 'scanners',
+            label: t('brokers.bluetooth.scanners', 'Scanners'),
+            count: scannerList.length,
+          },
+        ],
+      }}
     >
       {current === undefined ? null : (
         <>
-          {current.state === 'failed' && current.error !== null ? (
-            <Note tone="danger">
-              {t('brokers.bluetooth.failed', 'The Bluetooth broker is not running: {{error}}', {
-                error: current.error,
-              })}
-            </Note>
-          ) : null}
+          <BrokerFailedNote
+            status={current}
+            message={(error) =>
+              t('brokers.bluetooth.failed', 'The Bluetooth broker is not running: {{error}}', {
+                error,
+              })
+            }
+          />
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="bluetooth" id="overview">
@@ -511,7 +486,7 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
           />
         </>
       )}
-    </DetailFrame>
+    </BrokerPage>
   );
 }
 
