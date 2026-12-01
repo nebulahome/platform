@@ -12,11 +12,10 @@ import {
   AppIcon,
   Button,
   Modal,
+  ModalMark,
   SelectField,
   Switch,
-  TAG_TINT_CLASSES,
   TextField,
-  cn,
   toast,
 } from '@nebulahome/ui';
 
@@ -153,14 +152,9 @@ export function AddHolidayDialog(props: AddHolidayDialogProps) {
       size="small"
       layout="card"
       lead={
-        <span
-          className={cn(
-            'flex size-11 shrink-0 items-center justify-center rounded-tile border',
-            TAG_TINT_CLASSES.red,
-          )}
-        >
+        <ModalMark tagColor="red">
           <AppIcon id="flag" size={20} />
-        </span>
+        </ModalMark>
       }
       title={
         holiday === undefined

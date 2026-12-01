@@ -25,6 +25,7 @@ import {
   cn,
   DateField,
   Modal,
+  ModalMark,
   SelectField,
   Switch,
   TextArea,
@@ -325,9 +326,9 @@ export function EventDialog(props: EventDialogProps) {
       layout="card"
       onClose={onClose}
       lead={
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-tile border border-border-strong bg-surface-raised text-primary">
+        <ModalMark>
           <AppIcon id={occurrence === null ? 'calendar-plus' : 'pencil'} size={20} />
-        </span>
+        </ModalMark>
       }
       title={
         occurrence === null

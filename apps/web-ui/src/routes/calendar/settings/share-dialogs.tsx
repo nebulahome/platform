@@ -8,7 +8,16 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { CalendarFeed, CalendarView } from '@nebulahome/contracts';
-import { AppIcon, Button, Checkbox, Modal, QrCode, TextField, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Checkbox,
+  Modal,
+  ModalMark,
+  QrCode,
+  TextField,
+  toast,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { CalendarMark } from '@/routes/calendar/settings/calendar-mark';
@@ -22,13 +31,6 @@ import {
 import { CopyButton } from '@/routes/library/broker-parts';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 
-/** A dialog's round mark: a glyph on its colour's ground. */
-const MARKS = {
-  primary: 'border-primary/40 bg-primary/12 text-primary',
-  success: 'border-success/40 bg-success-soft text-success',
-  danger: 'border-danger/40 bg-danger/12 text-danger',
-} as const;
-
 /**
  * A dialog's mark.
  *
@@ -39,14 +41,12 @@ const MARKS = {
  */
 function DialogMark(props: {
   readonly icon: 'link' | 'circle-check' | 'ban';
-  readonly tone: keyof typeof MARKS;
+  readonly tone: 'primary' | 'success' | 'danger';
 }) {
   return (
-    <span
-      className={`flex size-11 shrink-0 items-center justify-center rounded-tile border ${MARKS[props.tone]}`}
-    >
+    <ModalMark tone={props.tone}>
       <AppIcon id={props.icon} size={20} />
-    </span>
+    </ModalMark>
   );
 }
 

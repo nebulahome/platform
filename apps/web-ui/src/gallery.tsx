@@ -43,6 +43,7 @@ import {
   ListRow,
   MenuButton,
   Modal,
+  ModalMark,
   Note,
   OverflowMenu,
   Panel,
@@ -1140,6 +1141,20 @@ function Gallery() {
           <IconWell size={44} look="framed">
             <AppIcon id="shield-check" size={20} />
           </IconWell>
+        </Section>
+
+        <Section
+          title="Dialog mark"
+          note="The square before a dialog's title, in the dialog's tone."
+        >
+          {(['neutral', 'primary', 'success', 'warning', 'danger'] as const).map((tone) => (
+            <ModalMark key={tone} tone={tone}>
+              <AppIcon id="calendar-plus" size={20} />
+            </ModalMark>
+          ))}
+          <ModalMark tagColor="red">
+            <AppIcon id="flag" size={20} />
+          </ModalMark>
         </Section>
 
         <Section

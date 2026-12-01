@@ -19,7 +19,16 @@ import {
   type AliasTypeGroup,
   type AliasTypeId,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal, Segmented, SelectField, TextField, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Modal,
+  ModalMark,
+  Segmented,
+  SelectField,
+  TextField,
+  toast,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -54,15 +63,9 @@ const NEW_DEVICE = 'new';
  */
 export function AliasMark(props: { readonly tone?: 'danger' }) {
   return (
-    <span
-      className={`flex size-11 shrink-0 items-center justify-center rounded-tile border ${
-        props.tone === 'danger'
-          ? 'border-danger/40 bg-danger/12 text-danger'
-          : 'border-primary/40 bg-primary/12 text-primary'
-      }`}
-    >
+    <ModalMark tone={props.tone ?? 'primary'}>
       <AppIcon id={props.tone === 'danger' ? 'trash-2' : 'sigma'} size={20} />
-    </span>
+    </ModalMark>
   );
 }
 

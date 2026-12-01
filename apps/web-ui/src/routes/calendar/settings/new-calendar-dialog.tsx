@@ -19,6 +19,7 @@ import {
   Button,
   ColorSwatches,
   Modal,
+  ModalMark,
   Note,
   RadioGroup,
   TextField,
@@ -161,9 +162,9 @@ export function NewCalendarDialog(props: NewCalendarDialogProps) {
       size="form"
       layout="card"
       lead={
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-tile border border-primary/40 bg-primary/12 text-primary">
+        <ModalMark tone="primary">
           <AppIcon id="calendar-plus" size={20} />
-        </span>
+        </ModalMark>
       }
       title={t('calendar.new.title', 'New calendar')}
       closeLabel={t('common.close', 'Close')}

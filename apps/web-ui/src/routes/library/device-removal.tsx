@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { DeviceRemoval } from '@nebulahome/contracts';
-import { AppIcon, Button, IconWell, Modal } from '@nebulahome/ui';
+import { AppIcon, Button, IconWell, Modal, ModalMark } from '@nebulahome/ui';
 
 import { listFormat } from '@/i18n/formatters';
 import { signalled } from '@/lib/signalled';
@@ -226,9 +226,9 @@ export function RemovalBlockers(props: {
  */
 function RemovalMark() {
   return (
-    <span className="flex size-11 shrink-0 items-center justify-center rounded-tile border border-danger/40 bg-danger/12 text-danger">
+    <ModalMark tone="danger">
       <AppIcon id="trash-2" size={20} />
-    </span>
+    </ModalMark>
   );
 }
 
@@ -239,9 +239,9 @@ function RemovalMark() {
  */
 function BlockedMark() {
   return (
-    <span className="flex size-11 shrink-0 items-center justify-center rounded-tile border border-warning/40 bg-warning/12 text-warning">
+    <ModalMark tone="warning">
       <AppIcon id="lock" size={20} />
-    </span>
+    </ModalMark>
   );
 }
 

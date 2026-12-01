@@ -149,6 +149,7 @@ export { WizardSteps, type WizardStepsProps } from './components/wizard-steps.js
 export { GroupLabel, type GroupLabelProps, type GroupLabelTone } from './components/group-label.js';
 export { Hint, type HintProps } from './components/hint.js';
 export { IconWell, type IconWellProps } from './components/icon-well.js';
+export { ModalMark, type ModalMarkProps, type ModalMarkTone } from './components/modal-mark.js';
 export type { HintSide } from './lib/hint-side.js';
 export { IconButton, type IconButtonProps } from './components/icon-button.js';
 export { Logo, type LogoProps } from './components/logo.js';
