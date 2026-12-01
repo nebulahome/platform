@@ -26,11 +26,7 @@ import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { deleteDevice, LIBRARY_QUERY_KEYS, signOutOfAccount } from '@/library/api';
 import { AccountDialog } from '@/routes/library/account-dialog';
-import {
-  RemovalBlockers,
-  RemovalSummary,
-  useRemovalPreview,
-} from '@/routes/library/device-removal';
+import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
 
 /** How each standing reads on its badge. */
 const STATUS: Readonly<
@@ -369,11 +365,7 @@ export function VendorAccounts(props: VendorAccountsProps) {
               </p>
             </div>
           )}
-          {removal === undefined ? null : isBlocked ? (
-            <RemovalBlockers removal={removal} asked={asked} />
-          ) : (
-            <RemovalSummary removal={removal} asked={asked} />
-          )}
+          <RemovalBody removal={removal} asked={asked} />
           {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
         </div>
       </Modal>

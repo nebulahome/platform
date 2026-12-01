@@ -220,6 +220,32 @@ export function RemovalBlockers(props: {
 }
 
 /**
+ * The body of a removal's confirmation: the aliases that block it, or else what goes with it and
+ * what stops working; nothing while the preview is read.
+ *
+ * @param props - What the removal would do, and what was asked.
+ * @param props.removal - What the removal would do; undefined while it is read.
+ * @param props.asked - The devices the owner asked to remove.
+ * @returns The body.
+ */
+export function RemovalBody(props: {
+  readonly removal: DeviceRemoval | undefined;
+  readonly asked: readonly string[];
+}) {
+  const { removal, asked } = props;
+
+  if (removal === undefined) {
+    return null;
+  }
+
+  return removal.blockedBy.aliases.length > 0 ? (
+    <RemovalBlockers removal={removal} asked={asked} />
+  ) : (
+    <RemovalSummary removal={removal} asked={asked} />
+  );
+}
+
+/**
  * A bin on red: a removal.
  *
  * @returns The mark.
