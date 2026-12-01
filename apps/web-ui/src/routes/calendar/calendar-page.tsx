@@ -14,7 +14,15 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
 import { addDays, type CalendarOccurrence, type CalendarSearchMatch } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, PageHeader, SearchField, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  iconButtonFace,
+  PageHeader,
+  SearchField,
+  toast,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { useMediaQuery } from '@/lib/use-media-query';
@@ -517,7 +525,7 @@ export function CalendarPage() {
                 to="/calendar/settings"
                 aria-label={t('calendar.page.settings', 'Calendar settings')}
                 title={t('calendar.page.settings', 'Calendar settings')}
-                className="press-scale inline-flex size-control shrink-0 items-center justify-center rounded-pill border border-border-strong bg-surface-raised text-foreground-muted hover:bg-surface-high hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+                className={iconButtonFace({ variant: 'raised', size: 'large' })}
               >
                 <AppIcon id="settings" size={16} />
               </Link>
