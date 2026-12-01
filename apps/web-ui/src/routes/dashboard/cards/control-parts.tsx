@@ -7,9 +7,8 @@
  * Everything else comes from `card-kit.tsx`; these are only the pieces it does not have.
  */
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, Modal, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, ConfirmDialog, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
@@ -217,28 +216,18 @@ export type AskFirstProps = {
  * @returns The dialog.
  */
 export function AskFirst(props: AskFirstProps) {
-  const { t } = useTranslation();
-
   const { isOpen, title, description, confirm, onClose, onConfirm } = props;
 
   return (
-    <Modal
+    <ConfirmDialog
       isOpen={isOpen}
       onClose={onClose}
-      size="small"
       title={title}
       description={description}
-      footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button onClick={onConfirm}>{confirm}</Button>
-        </>
-      }
-    >
-      {null}
-    </Modal>
+      confirmLabel={confirm}
+      onConfirm={onConfirm}
+      tone="primary"
+    />
   );
 }
 

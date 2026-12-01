@@ -153,6 +153,7 @@ export { ModalMark, type ModalMarkProps, type ModalMarkTone } from './components
 export type { HintSide } from './lib/hint-side.js';
 export { IconButton, type IconButtonProps } from './components/icon-button.js';
 export { Logo, type LogoProps } from './components/logo.js';
+export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.js';
 export {
   Modal,
   ModalActions,

@@ -16,9 +16,9 @@ import type { IntegrationVendorView, SerialLine, SerialPort } from '@nebulahome/
 import {
   AppIcon,
   Button,
+  ConfirmDialog,
   DetailHero,
   HeroFact,
-  Modal,
   Note,
   Pill,
   TabPanel,
@@ -427,12 +427,11 @@ export function SerialBrokerPage() {
               }}
             />
           ) : null}
-          <Modal
+          <ConfirmDialog
             isOpen={open?.kind === 'release'}
             onClose={() => {
               setOpen(null);
             }}
-            size="small"
             title={t('brokers.serial.releaseTitle', 'Release {{port}}?', {
               port: open?.kind === 'release' ? open.port.name : '',
             })}
@@ -441,32 +440,14 @@ export function SerialBrokerPage() {
               '{{holder}} stops using this port. Its device stays in the house but goes offline until it gets a port again.',
               { holder: open?.kind === 'release' ? (open.port.holder?.name ?? '') : '' },
             )}
-            footer={
-              <>
-                <Button
-                  variant="bare"
-                  onClick={() => {
-                    setOpen(null);
-                  }}
-                >
-                  {t('common.cancel', 'Cancel')}
-                </Button>
-                <Button
-                  variant="danger"
-                  isBusy={release.isPending}
-                  onClick={() => {
-                    if (open?.kind === 'release') {
-                      release.mutate(open.port);
-                    }
-                  }}
-                >
-                  {t('brokers.serial.release', 'Release')}
-                </Button>
-              </>
-            }
-          >
-            {null}
-          </Modal>
+            confirmLabel={t('brokers.serial.release', 'Release')}
+            onConfirm={() => {
+              if (open?.kind === 'release') {
+                release.mutate(open.port);
+              }
+            }}
+            isBusy={release.isPending}
+          />
         </>
       )}
     </DetailFrame>

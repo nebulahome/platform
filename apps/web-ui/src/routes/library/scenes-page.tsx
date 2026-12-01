@@ -20,8 +20,8 @@ import {
   AppIcon,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
-  Modal,
   OverflowMenu,
   SelectField,
   TableFooter,
@@ -586,44 +586,25 @@ export function ScenesPage() {
         </Card>
       )}
 
-      <Modal
+      <ConfirmDialog
         isOpen={deleting !== null}
-        size="small"
+        onClose={() => {
+          setDeleting(null);
+        }}
         title={
           deleting === null
             ? t('library.scenes.deleteThisScene', 'Delete this scene?')
             : t('library.scenes.deleteName', 'Delete {{name}}?', { name: deleting.name })
         }
         description={t('library.scenes.deleteNote', 'Applying it will no longer be possible.')}
-        onClose={() => {
-          setDeleting(null);
+        confirmLabel={t('common.delete', 'Delete')}
+        onConfirm={() => {
+          if (deleting !== null) {
+            remove.mutate(deleting);
+          }
         }}
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setDeleting(null);
-              }}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={remove.isPending}
-              onClick={() => {
-                if (deleting !== null) {
-                  remove.mutate(deleting);
-                }
-              }}
-            >
-              {t('common.delete', 'Delete')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </Modal>
+        isBusy={remove.isPending}
+      />
     </LibraryPage>
   );
 }

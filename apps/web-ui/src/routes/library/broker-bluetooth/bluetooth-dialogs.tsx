@@ -23,6 +23,7 @@ import type {
 import {
   AppIcon,
   Button,
+  ConfirmDialog,
   GroupLabel,
   Modal,
   ModalActions,
@@ -632,28 +633,18 @@ export function AdapterOffConfirm(props: {
   const { t } = useTranslation();
 
   return (
-    <Modal
+    <ConfirmDialog
       isOpen={props.isOpen}
       onClose={props.onClose}
-      size="small"
       title={t('brokers.bluetooth.adapterOff.title', 'Stop using this server’s adapter?')}
       description={t(
         'brokers.bluetooth.adapterOff.line',
         'Devices that need a connection lose it, and Matter cannot add new devices until it is back on: they pair through it.',
       )}
-      footer={
-        <>
-          <Button variant="bare" onClick={props.onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button variant="danger" isBusy={props.isBusy} onClick={props.onConfirm}>
-            {t('brokers.bluetooth.adapterOff.confirm', 'Turn it off')}
-          </Button>
-        </>
-      }
-    >
-      {null}
-    </Modal>
+      confirmLabel={t('brokers.bluetooth.adapterOff.confirm', 'Turn it off')}
+      onConfirm={props.onConfirm}
+      isBusy={props.isBusy}
+    />
   );
 }
 
@@ -676,10 +667,9 @@ export function StopProxyConfirm(props: {
   const { t } = useTranslation();
 
   return (
-    <Modal
+    <ConfirmDialog
       isOpen={props.name !== null}
       onClose={props.onClose}
-      size="small"
       title={t('brokers.bluetooth.stop.title', 'Stop {{name}} being a proxy?', {
         name: props.name ?? '',
       })}
@@ -687,18 +677,9 @@ export function StopProxyConfirm(props: {
         'brokers.bluetooth.stop.line',
         'The script is removed from the device. What only it heard is no longer heard.',
       )}
-      footer={
-        <>
-          <Button variant="bare" onClick={props.onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button variant="danger" isBusy={props.isBusy} onClick={props.onConfirm}>
-            {t('brokers.bluetooth.stop.confirm', 'Stop being a proxy')}
-          </Button>
-        </>
-      }
-    >
-      {null}
-    </Modal>
+      confirmLabel={t('brokers.bluetooth.stop.confirm', 'Stop being a proxy')}
+      onConfirm={props.onConfirm}
+      isBusy={props.isBusy}
+    />
   );
 }

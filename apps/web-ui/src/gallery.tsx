@@ -28,6 +28,7 @@ import {
   Card,
   CardHead,
   ColorSwatches,
+  ConfirmDialog,
   DetailHero,
   FactGrid,
   FilterChips,
@@ -616,6 +617,48 @@ function FirstRunSample() {
   );
 }
 
+/**
+ * The question before something that cannot be taken back, in its two tones.
+ *
+ * @returns The sample.
+ */
+function ConfirmSample() {
+  const [tone, setTone] = useState<'danger' | 'primary' | null>(null);
+
+  return (
+    <>
+      <Button
+        variant="danger"
+        onClick={() => {
+          setTone('danger');
+        }}
+      >
+        Delete…
+      </Button>
+      <Button
+        onClick={() => {
+          setTone('primary');
+        }}
+      >
+        Restart…
+      </Button>
+      <ConfirmDialog
+        isOpen={tone !== null}
+        onClose={() => {
+          setTone(null);
+        }}
+        title={tone === 'danger' ? 'Delete Evening lights?' : 'Restart the hub?'}
+        description="It stops running at once."
+        confirmLabel={tone === 'danger' ? 'Delete' : 'Restart'}
+        onConfirm={() => {
+          setTone(null);
+        }}
+        tone={tone ?? 'danger'}
+      />
+    </>
+  );
+}
+
 /** What a sample's choices do: nothing, they are shown rather than used. */
 function doNothing(): void {
   // A gallery choice changes nothing.
@@ -1141,6 +1184,13 @@ function Gallery() {
           <IconWell size={44} look="framed">
             <AppIcon id="shield-check" size={20} />
           </IconWell>
+        </Section>
+
+        <Section
+          title="Confirm dialog"
+          note="Cancel, always the quiet ghost, then the button that does it: danger or primary."
+        >
+          <ConfirmSample />
         </Section>
 
         <Section

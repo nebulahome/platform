@@ -19,8 +19,8 @@ import {
   AppIcon,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
-  Modal,
   OverflowMenu,
   TableFooter,
   toast,
@@ -433,9 +433,11 @@ export function AutomationsPage() {
         />
       </Card>
 
-      <Modal
+      <ConfirmDialog
         isOpen={deleting !== null}
-        size="small"
+        onClose={() => {
+          setDeleting(null);
+        }}
         title={
           deleting === null
             ? t('library.automations.deleteThisAutomation', 'Delete this automation?')
@@ -445,35 +447,14 @@ export function AutomationsPage() {
           'library.automations.itStopsRunningAt',
           'It stops running at once. Its past runs stay in the history until they expire.',
         )}
-        onClose={() => {
-          setDeleting(null);
+        confirmLabel={t('common.delete', 'Delete')}
+        onConfirm={() => {
+          if (deleting !== null) {
+            apply({ kind: 'delete', id: deleting.id });
+          }
         }}
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setDeleting(null);
-              }}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={write.isPending}
-              onClick={() => {
-                if (deleting !== null) {
-                  apply({ kind: 'delete', id: deleting.id });
-                }
-              }}
-            >
-              {t('common.delete', 'Delete')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </Modal>
+        isBusy={write.isPending}
+      />
     </LibraryPage>
   );
 }

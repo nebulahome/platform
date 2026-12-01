@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isUpdateOffered } from '@nebulahome/contracts';
-import { Button, Modal } from '@nebulahome/ui';
+import { Button, ConfirmDialog } from '@nebulahome/ui';
 
 import { paramsOf } from '@/library/entity-control';
 import {
@@ -108,12 +108,11 @@ export function UpdateControl(props: ControlProps) {
         </p>
       )}
 
-      <Modal
+      <ConfirmDialog
         isOpen={isAsking}
         onClose={() => {
           setAsking(false);
         }}
-        size="small"
         title={t(
           'entity.controls.updateControl.installTheFirmwareUpdate',
           'Install the firmware update?',
@@ -122,24 +121,10 @@ export function UpdateControl(props: ControlProps) {
           'entity.controls.updateControl.deviceDownloadsTheUpdate',
           'The device downloads the update and restarts to install it. It is offline for a minute or two, and whatever it switches may turn off meanwhile.',
         )}
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setAsking(false);
-              }}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button onClick={install}>
-              {t('entity.controls.updateControl.install', 'Install')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </Modal>
+        confirmLabel={t('entity.controls.updateControl.install', 'Install')}
+        onConfirm={install}
+        tone="primary"
+      />
     </ControlBlock>
   );
 }
