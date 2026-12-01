@@ -17,7 +17,11 @@ import { AppIcon, cn, useNow, type UiIconId } from '@nebulahome/ui';
 import { hasCapability, paramsOf } from '@/library/entity-control';
 import { CoverArt, TvScreen } from '@/routes/library/entity/sheet/illustrations/media-art';
 import { ListViewContext, OptionList } from '@/routes/library/entity/sheet/parts/option-list';
-import { SheetBlock, useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls';
+import {
+  RangeOverlay,
+  SheetBlock,
+  useSinceLine,
+} from '@/routes/library/entity/sheet/parts/sheet-controls';
 import { EndLabels, SendingSpinner } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
@@ -66,23 +70,14 @@ function LineSlider(props: LineSliderProps) {
         // eslint-disable-next-line react/forbid-dom-props -- the knob sits at the value
         style={{ left: `calc(${String(value)}% - 6px)` }}
       />
-      <input
-        type="range"
+      <RangeOverlay
+        label={label}
+        value={value}
         min={0}
         max={100}
-        value={value}
         disabled={disabled}
-        aria-label={label}
-        onChange={(event) => {
-          onChange(Number(event.target.value));
-        }}
-        onPointerUp={(event) => {
-          onCommit(Number(event.currentTarget.value));
-        }}
-        onKeyUp={(event) => {
-          onCommit(Number(event.currentTarget.value));
-        }}
-        className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
+        onChange={onChange}
+        onCommit={onCommit}
       />
     </div>
   );

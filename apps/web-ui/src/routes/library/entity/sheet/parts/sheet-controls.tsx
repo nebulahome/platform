@@ -208,6 +208,77 @@ export function RockerSwitch(props: PowerTargetProps) {
   );
 }
 
+/** What the invisible range over a drawn slider needs. */
+export type RangeOverlayProps = {
+  /** What it sets, to a screen reader. */
+  readonly label: string;
+
+  /** The value now. */
+  readonly value: number;
+
+  /** The lowest value. */
+  readonly min: number;
+
+  /** The highest value. */
+  readonly max: number;
+
+  /** The step between values; 1 when not given. */
+  readonly step?: number;
+
+  /** The value in words, to a screen reader: "40%". */
+  readonly valueText?: string;
+
+  /** Whether it cannot be used now. */
+  readonly disabled?: boolean;
+
+  /** Which way it runs: up the bar for a blind's position. */
+  readonly orientation?: 'horizontal' | 'vertical';
+
+  /** Called with a value as it is dragged. */
+  readonly onChange: (value: number) => void;
+
+  /** Called with the value let go at, by the pointer or the keyboard. */
+  readonly onCommit: (value: number) => void;
+};
+
+/**
+ * The native range laid unseen over a slider the sheet draws itself: it takes the pointer and the
+ * keyboard, and sends the value when it is let go - on the pointer's release or a key's.
+ *
+ * @param props - See {@link RangeOverlayProps}.
+ * @returns The input.
+ */
+export function RangeOverlay(props: RangeOverlayProps) {
+  const { onChange, onCommit, orientation = 'horizontal' } = props;
+
+  return (
+    <input
+      type="range"
+      min={props.min}
+      max={props.max}
+      step={props.step}
+      value={props.value}
+      disabled={props.disabled}
+      aria-label={props.label}
+      aria-valuetext={props.valueText}
+      aria-orientation={orientation === 'vertical' ? 'vertical' : undefined}
+      onChange={(event) => {
+        onChange(Number(event.target.value));
+      }}
+      onPointerUp={(event) => {
+        onCommit(Number(event.currentTarget.value));
+      }}
+      onKeyUp={(event) => {
+        onCommit(Number(event.currentTarget.value));
+      }}
+      className={cn(
+        'entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing disabled:cursor-not-allowed',
+        orientation === 'vertical' && '[direction:rtl] [writing-mode:vertical-lr]',
+      )}
+    />
+  );
+}
+
 /** What the level bar needs. */
 export type LevelBarProps = {
   /** What it sets, to a screen reader: "Brightness". */
@@ -291,24 +362,15 @@ export function LevelBar(props: LevelBarProps) {
         // eslint-disable-next-line react/forbid-dom-props -- the handle rides the edge of the level, under the pointer
         style={{ left: `clamp(8px, ${String(value)}%, calc(100% - 8px))` }}
       />
-      <input
-        type="range"
+      <RangeOverlay
+        label={label}
+        value={value}
         min={1}
         max={100}
-        value={value}
-        disabled={props.disabled}
-        aria-label={label}
-        aria-valuetext={t('entity.sheet.percent', '{{value}}%', { value })}
-        onChange={(event) => {
-          onChange(Number(event.target.value));
-        }}
-        onPointerUp={(event) => {
-          onCommit(Number(event.currentTarget.value));
-        }}
-        onKeyUp={(event) => {
-          onCommit(Number(event.currentTarget.value));
-        }}
-        className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing disabled:cursor-not-allowed"
+        valueText={t('entity.sheet.percent', '{{value}}%', { value })}
+        disabled={props.disabled ?? false}
+        onChange={onChange}
+        onCommit={onCommit}
       />
     </div>
   );
@@ -755,23 +817,14 @@ export function ThinSlider(props: ThinSliderProps) {
           // eslint-disable-next-line react/forbid-dom-props -- the knob sits at the level
           style={{ left: `calc(${String(value)}% - 11px)` }}
         />
-        <input
-          type="range"
+        <RangeOverlay
+          label={label}
+          value={value}
           min={0}
           max={100}
-          value={value}
           disabled={disabled}
-          aria-label={label}
-          onChange={(event) => {
-            onChange(Number(event.target.value));
-          }}
-          onPointerUp={(event) => {
-            onCommit(Number(event.currentTarget.value));
-          }}
-          onKeyUp={(event) => {
-            onCommit(Number(event.currentTarget.value));
-          }}
-          className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
+          onChange={onChange}
+          onCommit={onCommit}
         />
       </div>
       <EndLabels

@@ -18,6 +18,7 @@ import { paramsOf } from '@/library/entity-control';
 import { CoverPicture } from '@/routes/library/entity/sheet/illustrations/cover-picture';
 import {
   QuickPicks,
+  RangeOverlay,
   RoundAction,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
@@ -80,23 +81,14 @@ function SlatAngle(props: SlatsProps) {
             );
           })}
         </div>
-        <input
-          type="range"
+        <RangeOverlay
+          label={label}
+          value={degrees}
           min={0}
           max={range}
-          value={degrees}
           disabled={disabled}
-          aria-label={label}
-          onChange={(event) => {
-            onChange(Number(event.target.value));
-          }}
-          onPointerUp={(event) => {
-            onCommit(Number(event.currentTarget.value));
-          }}
-          onKeyUp={(event) => {
-            onCommit(Number(event.currentTarget.value));
-          }}
-          className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
+          onChange={onChange}
+          onCommit={onCommit}
         />
       </div>
       <EndLabels
@@ -278,24 +270,17 @@ export function CoverBody(props: SheetBodyProps) {
               // eslint-disable-next-line react/forbid-dom-props -- the handle at the foot of the blind
               style={{ top: `calc(${String(100 - shown)}% - 3px)` }}
             />
-            <input
-              type="range"
+            <RangeOverlay
+              label={t('entity.sheet.cover.position', 'Position')}
+              value={shown}
               min={0}
               max={100}
-              value={shown}
               disabled={disabled}
-              aria-label={t('entity.sheet.cover.position', 'Position')}
-              aria-orientation="vertical"
-              onChange={(event) => {
-                position.hold(Number(event.target.value));
+              orientation="vertical"
+              onChange={(next) => {
+                position.hold(next);
               }}
-              onPointerUp={(event) => {
-                moveTo(Number(event.currentTarget.value));
-              }}
-              onKeyUp={(event) => {
-                moveTo(Number(event.currentTarget.value));
-              }}
-              className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 [direction:rtl] [writing-mode:vertical-lr] active:cursor-grabbing"
+              onCommit={moveTo}
             />
           </div>
         ) : null}
@@ -346,23 +331,16 @@ export function CoverBody(props: SheetBodyProps) {
             // eslint-disable-next-line react/forbid-dom-props -- the handle at the curtain's edge
             style={{ left: `calc(${String(shown)}% - 3px)` }}
           />
-          <input
-            type="range"
+          <RangeOverlay
+            label={t('entity.sheet.cover.position', 'Position')}
+            value={shown}
             min={0}
             max={100}
-            value={shown}
             disabled={disabled}
-            aria-label={t('entity.sheet.cover.position', 'Position')}
-            onChange={(event) => {
-              position.hold(Number(event.target.value));
+            onChange={(next) => {
+              position.hold(next);
             }}
-            onPointerUp={(event) => {
-              moveTo(Number(event.currentTarget.value));
-            }}
-            onKeyUp={(event) => {
-              moveTo(Number(event.currentTarget.value));
-            }}
-            className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
+            onCommit={moveTo}
           />
         </div>
       ) : null}

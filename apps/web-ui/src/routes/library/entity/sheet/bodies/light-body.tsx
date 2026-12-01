@@ -33,6 +33,7 @@ import { OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import {
   LevelBar,
   QuickPicks,
+  RangeOverlay,
   SheetBlock,
   ThinSlider,
   useSinceLine,
@@ -424,24 +425,17 @@ export function LightBody(props: SheetBodyProps) {
                 background: whiteAt(warmth),
               }}
             />
-            <input
-              type="range"
+            <RangeOverlay
+              label={t('entity.sheet.light.colourTemperature', 'Colour temperature')}
+              value={kelvin}
               min={minKelvin}
               max={maxKelvin}
               step={50}
-              value={kelvin}
               disabled={disabled}
-              aria-label={t('entity.sheet.light.colourTemperature', 'Colour temperature')}
-              onChange={(event) => {
-                mireds.hold(kelvinToMireds(Number(event.target.value)));
+              onChange={(next) => {
+                mireds.hold(kelvinToMireds(next));
               }}
-              onPointerUp={(event) => {
-                sendKelvin(Number(event.currentTarget.value));
-              }}
-              onKeyUp={(event) => {
-                sendKelvin(Number(event.currentTarget.value));
-              }}
-              className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
+              onCommit={sendKelvin}
             />
           </div>
           <EndLabels
