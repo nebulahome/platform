@@ -24,6 +24,7 @@ import type {
 import {
   AppIcon,
   Button,
+  buttonFace,
   Card,
   Chip,
   cn,
@@ -954,7 +955,7 @@ function ScannerRow(
               {scanner.deviceId === null ? null : (
                 <Link
                   to={devicePath(scanner.deviceId)}
-                  className="press inline-flex h-8 items-center gap-1.5 rounded-pill border border-border-strong bg-surface-raised px-3 text-ui-sm font-medium text-foreground hover:bg-surface-high"
+                  className={buttonFace({ variant: 'ghost', size: 'compact' })}
                 >
                   <AppIcon id="external-link" size={14} />
                   {t('brokers.bluetooth.openDevice', 'Open device')}

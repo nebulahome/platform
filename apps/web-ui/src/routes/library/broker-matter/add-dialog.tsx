@@ -33,6 +33,7 @@ import type {
 import {
   AppIcon,
   Button,
+  buttonFace,
   cn,
   IconWell,
   Modal,
@@ -537,7 +538,7 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
             <Link
               to="/brokers/thread"
               onClick={close}
-              className="press inline-flex h-control items-center gap-2 rounded-pill bg-primary px-4 text-ui font-medium text-primary-foreground"
+              className={buttonFace({ variant: 'primary' })}
             >
               {t('brokers.matter.new.setUpThread', 'Set up Thread')}
             </Link>

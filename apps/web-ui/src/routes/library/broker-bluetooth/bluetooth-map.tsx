@@ -12,7 +12,16 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { BluetoothDevice, BluetoothMap } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, GroupLabel, IconButton, IconWell, Note } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  buttonFace,
+  cn,
+  GroupLabel,
+  IconButton,
+  IconWell,
+  Note,
+} from '@nebulahome/ui';
 
 import { BluetoothLogo } from '@/components/brand-logos';
 import { relativeTime } from '@/lib/format-time';
@@ -447,7 +456,7 @@ function DevicePanel(props: {
       <div className="flex flex-wrap items-center gap-2">
         <Link
           to={devicePath(device.deviceId)}
-          className="press inline-flex h-8 items-center gap-1.5 rounded-pill border border-border-strong bg-surface-raised px-3 text-ui-sm font-medium text-foreground hover:bg-surface-high"
+          className={buttonFace({ variant: 'ghost', size: 'compact' })}
         >
           <AppIcon id="external-link" size={14} />
           {t('brokers.bluetooth.openDevice', 'Open device')}

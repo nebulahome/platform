@@ -13,6 +13,7 @@ import { Link } from 'react-router';
 import type { InfraredBlaster, InfraredRemote, InfraredStatus } from '@nebulahome/contracts';
 import {
   AppIcon,
+  buttonFace,
   DataTable,
   HealthCard,
   HealthStrip,
@@ -104,10 +105,7 @@ export function NoBlaster() {
       mark={<InfraredLogo width={28} height={28} />}
       title={t('brokers.infrared.noBlasterTitle', 'No IR blaster yet')}
       action={
-        <Link
-          to="/integrations"
-          className="press inline-flex h-control items-center gap-2 rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui font-medium text-foreground transition-colors hover:bg-surface-high"
-        >
+        <Link to="/integrations" className={buttonFace({ variant: 'ghost' })}>
           <AppIcon id="external-link" size={15} />
           {t('brokers.infrared.openIntegrations', 'Open Integrations')}
         </Link>

@@ -36,6 +36,7 @@ import {
 import {
   AppIcon,
   Button,
+  buttonFace,
   DetailHero,
   EmptyNote,
   FactGrid,
@@ -766,7 +767,7 @@ export function DevicePage() {
                       href={webPage}
                       target="_blank"
                       rel="noreferrer"
-                      className="press inline-flex h-control items-center gap-2 rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui font-medium text-foreground transition-colors hover:bg-surface-high"
+                      className={buttonFace({ variant: 'ghost' })}
                     >
                       <AppIcon id="external-link" size={15} />
                       {t('device.device.openItsWebPage', 'Open its web page')}
@@ -775,7 +776,7 @@ export function DevicePage() {
                   {transportFacts.remoteId === null ? null : (
                     <Link
                       to={`/brokers/infrared/remotes/${transportFacts.remoteId}`}
-                      className="press inline-flex h-control items-center gap-2 rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui font-medium text-foreground transition-colors hover:bg-surface-high"
+                      className={buttonFace({ variant: 'ghost' })}
                     >
                       <AppIcon id="grip-vertical" size={15} />
                       {t('device.device.editButtons', 'Edit buttons')}

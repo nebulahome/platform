@@ -59,7 +59,7 @@ export {
   type ColorWheelProps,
   type WheelColor,
 } from './components/color-wheel.js';
-export { Button, type ButtonProps } from './components/button.js';
+export { Button, buttonFace, type ButtonProps } from './components/button.js';
 export {
   Calendar,
   dayKey,
