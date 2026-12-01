@@ -14,7 +14,16 @@ import {
   type AliasCustomField,
   type AliasFile,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Checkbox, Modal, Pill, TextField, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Checkbox,
+  Modal,
+  ModalActions,
+  Pill,
+  TextField,
+  toast,
+} from '@nebulahome/ui';
 
 import { FileDrop } from '@/components/file-drop';
 import { toMessage } from '@/lib/error-message';
@@ -90,24 +99,21 @@ export function RenameAliasDialog(props: {
       description={alias?.name}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              isBusy={rename.isPending}
-              disabled={name.trim() === ''}
-              onClick={() => {
-                rename.mutate();
-              }}
-            >
-              <AppIcon id="check" size={15} />
-              {t('common.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            isBusy={rename.isPending}
+            disabled={name.trim() === ''}
+            onClick={() => {
+              rename.mutate();
+            }}
+          >
+            <AppIcon id="check" size={15} />
+            {t('common.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <TextField
@@ -199,24 +205,21 @@ export function DeleteAliasDialog(props: {
       description={t('library.aliases.deleteNote', 'History included · no undo')}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={remove.isPending}
-              onClick={() => {
-                remove.mutate();
-              }}
-            >
-              <AppIcon id="trash-2" size={15} />
-              {t('common.delete', 'Delete')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            variant="danger"
+            isBusy={remove.isPending}
+            onClick={() => {
+              remove.mutate();
+            }}
+          >
+            <AppIcon id="trash-2" size={15} />
+            {t('common.delete', 'Delete')}
+          </Button>
+        </ModalActions>
       }
     >
       {usedBy === undefined || count === 0 ? (
@@ -387,28 +390,25 @@ export function ImportAliasesDialog(props: {
       closeLabel={t('common.close', 'Close')}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              isBusy={run.isPending}
-              disabled={picks.size === 0}
-              onClick={() => {
-                run.mutate();
-              }}
-            >
-              <AppIcon id="download" size={15} />
-              {t('library.aliases.importCount', {
-                count: picks.size,
-                defaultValue_one: 'Import {{count}} alias',
-                defaultValue_other: 'Import {{count}} aliases',
-              })}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            isBusy={run.isPending}
+            disabled={picks.size === 0}
+            onClick={() => {
+              run.mutate();
+            }}
+          >
+            <AppIcon id="download" size={15} />
+            {t('library.aliases.importCount', {
+              count: picks.size,
+              defaultValue_one: 'Import {{count}} alias',
+              defaultValue_other: 'Import {{count}} aliases',
+            })}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4 px-6 py-5">

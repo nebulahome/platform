@@ -22,6 +22,7 @@ import {
   Button,
   cn,
   Modal,
+  ModalActions,
   Note,
   SelectField,
   StatusDot,
@@ -160,42 +161,39 @@ export function AddRemoteDialog(props: AddRemoteDialogProps) {
       }
       closesOnBackdrop={step === 0}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
+        <ModalActions>
+          <Button
+            variant="bare"
+            onClick={() => {
+              if (step === 0) {
+                onClose();
+              } else {
+                setStep(step - 1);
+              }
+            }}
+          >
+            {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
+          </Button>
+          {step < 2 ? (
             <Button
-              variant="bare"
+              disabled={step === 0 ? blaster === undefined : name.trim() === ''}
               onClick={() => {
-                if (step === 0) {
-                  onClose();
-                } else {
-                  setStep(step - 1);
-                }
+                setStep(step + 1);
               }}
             >
-              {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
+              {t('common.next', 'Next')}
             </Button>
-            {step < 2 ? (
-              <Button
-                disabled={step === 0 ? blaster === undefined : name.trim() === ''}
-                onClick={() => {
-                  setStep(step + 1);
-                }}
-              >
-                {t('common.next', 'Next')}
-              </Button>
-            ) : (
-              <Button
-                isBusy={save.isPending}
-                onClick={() => {
-                  save.mutate();
-                }}
-              >
-                {t('brokers.infrared.add.submit', 'Add remote')}
-              </Button>
-            )}
-          </span>
-        </>
+          ) : (
+            <Button
+              isBusy={save.isPending}
+              onClick={() => {
+                save.mutate();
+              }}
+            >
+              {t('brokers.infrared.add.submit', 'Add remote')}
+            </Button>
+          )}
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-5">

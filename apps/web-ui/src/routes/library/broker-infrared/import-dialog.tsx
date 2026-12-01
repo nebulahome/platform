@@ -19,6 +19,7 @@ import {
   cn,
   Collapse,
   Modal,
+  ModalActions,
   Note,
   TextArea,
   TextField,
@@ -157,28 +158,25 @@ export function ImportDialog(props: ImportDialogProps) {
       closeLabel={t('common.close', 'Close')}
       closesOnBackdrop={text === ''}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              disabled={picked.length === 0 || picked.some((item) => item.name === '')}
-              isBusy={save.isPending}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              <AppIcon id="upload" size={15} />
-              {t('brokers.infrared.import.submit', {
-                count: picked.length,
-                defaultValue_one: 'Import {{count}} button',
-                defaultValue_other: 'Import {{count}} buttons',
-              })}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            disabled={picked.length === 0 || picked.some((item) => item.name === '')}
+            isBusy={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            <AppIcon id="upload" size={15} />
+            {t('brokers.infrared.import.submit', {
+              count: picked.length,
+              defaultValue_one: 'Import {{count}} button',
+              defaultValue_other: 'Import {{count}} buttons',
+            })}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4 px-6 py-5">

@@ -26,6 +26,7 @@ import {
   HealthStrip,
   IconButton,
   Modal,
+  ModalActions,
   Note,
   TextField,
   toast,
@@ -414,28 +415,25 @@ export function IcsSource(props: IcsSourceProps) {
         setRemoving(false);
       }}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button
-              variant="bare"
-              onClick={() => {
-                setRemoving(false);
-              }}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={attach.isPending}
-              onClick={() => {
-                attach.mutate(calendar.icsUrl === null ? { icsFileId: null } : { icsUrl: null });
-              }}
-            >
-              {t('common.remove', 'Remove')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button
+            variant="bare"
+            onClick={() => {
+              setRemoving(false);
+            }}
+          >
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            variant="danger"
+            isBusy={attach.isPending}
+            onClick={() => {
+              attach.mutate(calendar.icsUrl === null ? { icsFileId: null } : { icsUrl: null });
+            }}
+          >
+            {t('common.remove', 'Remove')}
+          </Button>
+        </ModalActions>
       }
     >
       <p className="text-ui text-foreground-muted">

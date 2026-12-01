@@ -153,7 +153,12 @@ export { ModalMark, type ModalMarkProps, type ModalMarkTone } from './components
 export type { HintSide } from './lib/hint-side.js';
 export { IconButton, type IconButtonProps } from './components/icon-button.js';
 export { Logo, type LogoProps } from './components/logo.js';
-export { Modal, type ModalProps } from './components/modal.js';
+export {
+  Modal,
+  ModalActions,
+  type ModalActionsProps,
+  type ModalProps,
+} from './components/modal.js';
 export { PageHeader, type PageHeaderProps } from './components/page-header.js';
 export { Panel, type PanelProps } from './components/panel.js';
 export { PanelNote, type PanelNoteProps } from './components/panel-note.js';

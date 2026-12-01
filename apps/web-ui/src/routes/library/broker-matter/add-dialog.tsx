@@ -30,7 +30,17 @@ import type {
   MatterCommissionMode,
   MatterStatus,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, IconWell, Modal, Note, TextField, WizardSteps } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  cn,
+  IconWell,
+  Modal,
+  ModalActions,
+  Note,
+  TextField,
+  WizardSteps,
+} from '@nebulahome/ui';
 
 import exampleQr from '@/assets/matter/example-qr.svg';
 import { MatterLogo } from '@/components/brand-logos';
@@ -225,21 +235,18 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
         title={t('brokers.matter.add.title', 'Add a Matter device')}
         description={t('brokers.matter.add.choiceLine', 'New, or already in another app?')}
         footer={
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={close}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                onClick={() => {
-                  setMode(choice);
-                }}
-              >
-                {t('common.next', 'Next')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button variant="bare" onClick={close}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              onClick={() => {
+                setMode(choice);
+              }}
+            >
+              {t('common.next', 'Next')}
+            </Button>
+          </ModalActions>
         }
       >
         <div role="radiogroup" className="flex flex-col gap-2.5">
@@ -323,28 +330,25 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
         description={t('brokers.matter.new.line', 'Its setup code, from the device or its box')}
         closesOnBackdrop={code === ''}
         footer={
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button
-                variant="bare"
-                onClick={() => {
-                  setMode(null);
-                }}
-              >
-                {t('common.back', 'Back')}
-              </Button>
-              <Button
-                disabled={!isWholeCode(code)}
-                isBusy={commission.isPending}
-                onClick={() => {
-                  commission.mutate(code);
-                }}
-              >
-                {t('common.next', 'Next')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button
+              variant="bare"
+              onClick={() => {
+                setMode(null);
+              }}
+            >
+              {t('common.back', 'Back')}
+            </Button>
+            <Button
+              disabled={!isWholeCode(code)}
+              isBusy={commission.isPending}
+              onClick={() => {
+                commission.mutate(code);
+              }}
+            >
+              {t('common.next', 'Next')}
+            </Button>
+          </ModalActions>
         }
       >
         <div className="flex flex-col gap-5">
@@ -520,51 +524,45 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
       }
       footer={
         question === 'needs-thread' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button
-                variant="bare"
-                isBusy={answer.isPending}
-                onClick={() => {
-                  answer.mutate(false);
-                }}
-              >
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Link
-                to="/brokers/thread"
-                onClick={close}
-                className="press inline-flex h-control items-center gap-2 rounded-pill bg-primary px-4 text-ui font-medium text-primary-foreground"
-              >
-                {t('brokers.matter.new.setUpThread', 'Set up Thread')}
-              </Link>
-            </span>
-          </>
+          <ModalActions>
+            <Button
+              variant="bare"
+              isBusy={answer.isPending}
+              onClick={() => {
+                answer.mutate(false);
+              }}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Link
+              to="/brokers/thread"
+              onClick={close}
+              className="press inline-flex h-control items-center gap-2 rounded-pill bg-primary px-4 text-ui font-medium text-primary-foreground"
+            >
+              {t('brokers.matter.new.setUpThread', 'Set up Thread')}
+            </Link>
+          </ModalActions>
         ) : question === 'needs-wifi' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button
-                variant="bare"
-                isBusy={answer.isPending && !answer.variables}
-                onClick={() => {
-                  answer.mutate(false);
-                }}
-              >
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                disabled={ssid.trim() === ''}
-                isBusy={answer.isPending && answer.variables}
-                onClick={() => {
-                  answer.mutate(true);
-                }}
-              >
-                {t('brokers.matter.new.continue', 'Continue')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button
+              variant="bare"
+              isBusy={answer.isPending && !answer.variables}
+              onClick={() => {
+                answer.mutate(false);
+              }}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              disabled={ssid.trim() === ''}
+              isBusy={answer.isPending && answer.variables}
+              onClick={() => {
+                answer.mutate(true);
+              }}
+            >
+              {t('brokers.matter.new.continue', 'Continue')}
+            </Button>
+          </ModalActions>
         ) : isAsking ? (
           <>
             <Button
@@ -587,21 +585,18 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
             </Button>
           </>
         ) : shown.state === 'failed' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={close}>
-                {t('common.close', 'Close')}
-              </Button>
-              <Button
-                onClick={() => {
-                  setFollowed(null);
-                }}
-              >
-                {t('brokers.matter.adding.tryAgain', 'Try again')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button variant="bare" onClick={close}>
+              {t('common.close', 'Close')}
+            </Button>
+            <Button
+              onClick={() => {
+                setFollowed(null);
+              }}
+            >
+              {t('brokers.matter.adding.tryAgain', 'Try again')}
+            </Button>
+          </ModalActions>
         ) : (
           <>
             <span className="text-caption text-foreground-subtle">

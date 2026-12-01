@@ -28,6 +28,7 @@ import {
   HeroFact,
   HeroMark,
   Modal,
+  ModalActions,
   Note,
   OverflowMenu,
   Pill,
@@ -700,27 +701,24 @@ function LoadedAliasPage(props: { readonly detail: AliasDetail; readonly isFetch
           setFailing(null);
         }}
         footer={
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button
-                variant="bare"
-                onClick={() => {
-                  setFailing(null);
-                }}
-              >
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                isBusy={save.isPending}
-                onClick={() => {
-                  save.mutate(draft);
-                }}
-              >
-                {t('library.aliasPage.saveAnyway', 'Save anyway')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button
+              variant="bare"
+              onClick={() => {
+                setFailing(null);
+              }}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              isBusy={save.isPending}
+              onClick={() => {
+                save.mutate(draft);
+              }}
+            >
+              {t('library.aliasPage.saveAnyway', 'Save anyway')}
+            </Button>
+          </ModalActions>
         }
       >
         <ul className="flex flex-col gap-1.5 text-ui-sm">

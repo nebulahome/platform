@@ -8,7 +8,15 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { CalendarView } from '@nebulahome/contracts';
-import { AppIcon, Button, IconWell, Modal, toast, type UiIconId } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  IconWell,
+  Modal,
+  ModalActions,
+  toast,
+  type UiIconId,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
@@ -133,24 +141,21 @@ export function DeleteCalendarDialog(props: DeleteCalendarDialogProps) {
       closeLabel={t('common.close', 'Close')}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={remove.isPending}
-              disabled={used === undefined}
-              onClick={() => {
-                remove.mutate();
-              }}
-            >
-              {t('calendar.deleteCalendar.submit', 'Delete calendar')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            variant="danger"
+            isBusy={remove.isPending}
+            disabled={used === undefined}
+            onClick={() => {
+              remove.mutate();
+            }}
+          >
+            {t('calendar.deleteCalendar.submit', 'Delete calendar')}
+          </Button>
+        </ModalActions>
       }
     >
       {used === undefined ? (

@@ -34,6 +34,7 @@ import {
   Collapse,
   GroupLabel,
   Modal,
+  ModalActions,
   Note,
   Segmented,
   SelectField,
@@ -194,37 +195,34 @@ export function UseWithDialog(props: UseWithDialogProps) {
             })
       }
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button
-              variant="bare"
-              onClick={() => {
-                if (step === 0) {
-                  onClose();
-                } else {
-                  setStep(0);
-                }
-              }}
-            >
-              {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
-            </Button>
-            <Button
-              disabled={choice === null}
-              onClick={() => {
-                if (choice?.kind === 'thread') {
-                  props.onThread();
-                } else if (choice !== null && step === 0) {
-                  setStep(1);
-                } else if (choice !== null) {
-                  props.onDevice(choice.vendor, choice.driverKind, line);
-                }
-              }}
-            >
-              {t('common.next', 'Next')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button
+            variant="bare"
+            onClick={() => {
+              if (step === 0) {
+                onClose();
+              } else {
+                setStep(0);
+              }
+            }}
+          >
+            {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
+          </Button>
+          <Button
+            disabled={choice === null}
+            onClick={() => {
+              if (choice?.kind === 'thread') {
+                props.onThread();
+              } else if (choice !== null && step === 0) {
+                setStep(1);
+              } else if (choice !== null) {
+                props.onDevice(choice.vendor, choice.driverKind, line);
+              }
+            }}
+          >
+            {t('common.next', 'Next')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -717,22 +715,19 @@ export function SerialSettingsDialog(props: SerialSettingsDialogProps) {
       lead={<BrokerMark broker="serial" size={44} isLit />}
       title={t('brokers.serial.settings.title', 'Serial settings')}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={props.onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              isBusy={save.isPending}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              {t('brokers.serial.settings.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={props.onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            isBusy={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {t('brokers.serial.settings.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-5">

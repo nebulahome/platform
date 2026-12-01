@@ -37,6 +37,7 @@ import {
   IconButton,
   Menu,
   Modal,
+  ModalActions,
   Note,
   OverflowMenu,
   Popover,
@@ -1059,23 +1060,20 @@ function EditRemoteDialog(props: {
       layout="card"
       title={t('brokers.infrared.remote.editTitle', 'Remote')}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              disabled={name.trim() === ''}
-              isBusy={save.isPending}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              {t('brokers.infrared.remote.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            disabled={name.trim() === ''}
+            isBusy={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {t('brokers.infrared.remote.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -1157,23 +1155,20 @@ function RenameButtonDialog(props: {
       layout="card"
       title={t('brokers.infrared.remote.renameTitle', 'Rename {{name}}', { name: button.name })}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              disabled={name.trim() === ''}
-              isBusy={save.isPending}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              {t('brokers.infrared.remote.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            disabled={name.trim() === ''}
+            isBusy={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {t('brokers.infrared.remote.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">

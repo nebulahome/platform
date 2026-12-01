@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { DeviceRemoval } from '@nebulahome/contracts';
-import { AppIcon, Button, IconWell, Modal, ModalMark } from '@nebulahome/ui';
+import { AppIcon, Button, IconWell, Modal, ModalActions, ModalMark } from '@nebulahome/ui';
 
 import { listFormat } from '@/i18n/formatters';
 import { signalled } from '@/lib/signalled';
@@ -295,24 +295,21 @@ export function DeviceRemovalDialog(props: DeviceRemovalDialogProps) {
         })}
         onClose={onCancel}
         footer={
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={onCancel}>
-                {t('common.close', 'Close')}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  onCancel();
-                  void navigate(`/aliases/${blocker.id}`);
-                }}
-              >
-                <AppIcon id="sigma" size={15} />
-                {t('library.deviceRemoval.openAlias', 'Open {{name}}', { name: blocker.name })}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button variant="bare" onClick={onCancel}>
+              {t('common.close', 'Close')}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                onCancel();
+                void navigate(`/aliases/${blocker.id}`);
+              }}
+            >
+              <AppIcon id="sigma" size={15} />
+              {t('library.deviceRemoval.openAlias', 'Open {{name}}', { name: blocker.name })}
+            </Button>
+          </ModalActions>
         }
       >
         <RemovalBlockers removal={removal} asked={asked} />
@@ -345,27 +342,19 @@ export function DeviceRemovalDialog(props: DeviceRemovalDialogProps) {
       }
       onClose={onCancel}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onCancel}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={isBusy}
-              disabled={preview.isPending}
-              onClick={onConfirm}
-            >
-              <AppIcon id="trash-2" size={15} />
-              {parts.length > 0
-                ? t('library.deviceRemoval.removeDevices', 'Remove {{count}} devices', {
-                    count: parts.length + 1,
-                  })
-                : t('common.remove', 'Remove')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onCancel}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button variant="danger" isBusy={isBusy} disabled={preview.isPending} onClick={onConfirm}>
+            <AppIcon id="trash-2" size={15} />
+            {parts.length > 0
+              ? t('library.deviceRemoval.removeDevices', 'Remove {{count}} devices', {
+                  count: parts.length + 1,
+                })
+              : t('common.remove', 'Remove')}
+          </Button>
+        </ModalActions>
       }
     >
       {removal === undefined ? (

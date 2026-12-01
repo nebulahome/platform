@@ -19,6 +19,7 @@ import {
   Button,
   ColorSwatches,
   Modal,
+  ModalActions,
   ModalMark,
   Note,
   RadioGroup,
@@ -171,23 +172,20 @@ export function NewCalendarDialog(props: NewCalendarDialogProps) {
       closesOnBackdrop={url === '' && file === null && name === ''}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              isBusy={create.isPending}
-              disabled={name.trim() === '' || source === null}
-              onClick={() => {
-                create.mutate();
-              }}
-            >
-              {t('calendar.new.create', 'Create calendar')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            isBusy={create.isPending}
+            disabled={name.trim() === '' || source === null}
+            onClick={() => {
+              create.mutate();
+            }}
+          >
+            {t('calendar.new.create', 'Create calendar')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">

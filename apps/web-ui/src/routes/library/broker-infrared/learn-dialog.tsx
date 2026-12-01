@@ -20,7 +20,16 @@ import type {
   InfraredRemote,
   InfraredSignal,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Modal, Note, ProgressBar, Segmented } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  cn,
+  Modal,
+  ModalActions,
+  Note,
+  ProgressBar,
+  Segmented,
+} from '@nebulahome/ui';
 
 import { InfraredLogo } from '@/components/brand-logos';
 import { toMessage } from '@/lib/error-message';
@@ -212,49 +221,43 @@ export function LearnDialog(props: LearnDialogProps) {
       closesOnBackdrop={phase === null}
       footer={
         phase === 'captured' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              {button === undefined ? (
-                <Button
-                  variant="ghost"
-                  disabled={name.trim() === ''}
-                  isBusy={save.isPending && save.variables}
-                  onClick={() => {
-                    save.mutate(true);
-                  }}
-                >
-                  {t('brokers.infrared.learn.saveNext', 'Save and learn next')}
-                </Button>
-              ) : null}
+          <ModalActions>
+            {button === undefined ? (
               <Button
+                variant="ghost"
                 disabled={name.trim() === ''}
-                isBusy={save.isPending && !save.variables}
+                isBusy={save.isPending && save.variables}
                 onClick={() => {
-                  save.mutate(false);
+                  save.mutate(true);
                 }}
               >
-                {t('brokers.infrared.learn.save', 'Save')}
+                {t('brokers.infrared.learn.saveNext', 'Save and learn next')}
               </Button>
-            </span>
-          </>
+            ) : null}
+            <Button
+              disabled={name.trim() === ''}
+              isBusy={save.isPending && !save.variables}
+              onClick={() => {
+                save.mutate(false);
+              }}
+            >
+              {t('brokers.infrared.learn.save', 'Save')}
+            </Button>
+          </ModalActions>
         ) : phase === 'failed' || phase === 'cancelled' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={close}>
-                {t('common.close', 'Close')}
-              </Button>
-              <Button
-                isBusy={start.isPending}
-                onClick={() => {
-                  start.mutate();
-                }}
-              >
-                {t('brokers.infrared.learn.tryAgain', 'Try again')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button variant="bare" onClick={close}>
+              {t('common.close', 'Close')}
+            </Button>
+            <Button
+              isBusy={start.isPending}
+              onClick={() => {
+                start.mutate();
+              }}
+            >
+              {t('brokers.infrared.learn.tryAgain', 'Try again')}
+            </Button>
+          </ModalActions>
         ) : phase === null ? (
           <>
             <span className="text-caption text-foreground-subtle">

@@ -23,6 +23,7 @@ import {
   GroupLabel,
   IconWell,
   Modal,
+  ModalActions,
   Note,
   Segmented,
   SelectField,
@@ -175,61 +176,58 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
       description={t('brokers.thread.setup.line', 'Radio, network, then it starts')}
       closesOnBackdrop={step === 0}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            {step === 2 ? (
-              <>
-                {job?.state === 'failed' && request !== null ? (
-                  <Button
-                    variant="ghost"
-                    isBusy={start.isPending}
-                    onClick={() => {
-                      start.mutate(request);
-                    }}
-                  >
-                    {t('brokers.thread.setup.tryAgain', 'Try again')}
-                  </Button>
-                ) : null}
-                <Button variant={job?.state === 'succeeded' ? 'primary' : 'bare'} onClick={onClose}>
-                  {job?.state === 'succeeded'
-                    ? t('brokers.thread.setup.done', 'Done')
-                    : t('common.close', 'Close')}
-                </Button>
-              </>
-            ) : (
-              <>
+        <ModalActions>
+          {step === 2 ? (
+            <>
+              {job?.state === 'failed' && request !== null ? (
                 <Button
-                  variant="bare"
-                  onClick={() => {
-                    if (step === 0) {
-                      onClose();
-                    } else {
-                      setStep(0);
-                    }
-                  }}
-                >
-                  {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
-                </Button>
-                <Button
-                  disabled={!canNext}
+                  variant="ghost"
                   isBusy={start.isPending}
                   onClick={() => {
-                    if (step === 0) {
-                      setStep(1);
-                    } else {
-                      submit();
-                    }
+                    start.mutate(request);
                   }}
                 >
-                  {step === 0
-                    ? t('common.next', 'Next')
-                    : t('brokers.thread.setup.submit', 'Set up network')}
+                  {t('brokers.thread.setup.tryAgain', 'Try again')}
                 </Button>
-              </>
-            )}
-          </span>
-        </>
+              ) : null}
+              <Button variant={job?.state === 'succeeded' ? 'primary' : 'bare'} onClick={onClose}>
+                {job?.state === 'succeeded'
+                  ? t('brokers.thread.setup.done', 'Done')
+                  : t('common.close', 'Close')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="bare"
+                onClick={() => {
+                  if (step === 0) {
+                    onClose();
+                  } else {
+                    setStep(0);
+                  }
+                }}
+              >
+                {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
+              </Button>
+              <Button
+                disabled={!canNext}
+                isBusy={start.isPending}
+                onClick={() => {
+                  if (step === 0) {
+                    setStep(1);
+                  } else {
+                    submit();
+                  }
+                }}
+              >
+                {step === 0
+                  ? t('common.next', 'Next')
+                  : t('brokers.thread.setup.submit', 'Set up network')}
+              </Button>
+            </>
+          )}
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -617,23 +615,20 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
         title={t('brokers.thread.settings.title', 'Thread settings')}
         description={status.network?.name}
         footer={
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={onClose}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                disabled={name.trim() === ''}
-                isBusy={save.isPending}
-                onClick={() => {
-                  save.mutate();
-                }}
-              >
-                {t('brokers.thread.settings.save', 'Save')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button variant="bare" onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              disabled={name.trim() === ''}
+              isBusy={save.isPending}
+              onClick={() => {
+                save.mutate();
+              }}
+            >
+              {t('brokers.thread.settings.save', 'Save')}
+            </Button>
+          </ModalActions>
         }
       >
         <div className="flex flex-col">
@@ -866,22 +861,19 @@ export function Ipv6FixDialog(props: {
       title={t('brokers.thread.ipv6.title', 'Let the server reach Thread devices')}
       description={t('brokers.thread.ipv6.line', 'Two host settings')}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={props.onClose}>
-              {t('common.close', 'Close')}
-            </Button>
-            <Button
-              onClick={() => {
-                void queryClient.invalidateQueries({ queryKey: THREAD_QUERY_KEYS.status });
-              }}
-            >
-              <AppIcon id="refresh-cw" size={15} />
-              {t('brokers.thread.ipv6.check', 'Check again')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={props.onClose}>
+            {t('common.close', 'Close')}
+          </Button>
+          <Button
+            onClick={() => {
+              void queryClient.invalidateQueries({ queryKey: THREAD_QUERY_KEYS.status });
+            }}
+          >
+            <AppIcon id="refresh-cw" size={15} />
+            {t('brokers.thread.ipv6.check', 'Check again')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">

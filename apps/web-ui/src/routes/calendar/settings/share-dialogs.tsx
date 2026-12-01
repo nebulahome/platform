@@ -13,6 +13,7 @@ import {
   Button,
   Checkbox,
   Modal,
+  ModalActions,
   ModalMark,
   QrCode,
   TextField,
@@ -141,25 +142,22 @@ export function LinkDialog(props: LinkDialogProps) {
       closesOnBackdrop={name === ''}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              isBusy={save.isPending}
-              disabled={name.trim() === '' || picked.length === 0}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              {feed === undefined
-                ? t('calendar.share.createLink', 'Create link')
-                : t('common.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            isBusy={save.isPending}
+            disabled={name.trim() === '' || picked.length === 0}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {feed === undefined
+              ? t('calendar.share.createLink', 'Create link')
+              : t('common.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -392,23 +390,20 @@ export function RevokeLinkDialog(props: RevokeLinkDialogProps) {
       closeLabel={t('common.close', 'Close')}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={revoke.isPending}
-              onClick={() => {
-                revoke.mutate();
-              }}
-            >
-              {t('calendar.share.revoke', 'Revoke')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            variant="danger"
+            isBusy={revoke.isPending}
+            onClick={() => {
+              revoke.mutate();
+            }}
+          >
+            {t('calendar.share.revoke', 'Revoke')}
+          </Button>
+        </ModalActions>
       }
     >
       <p className="text-ui text-foreground-muted">

@@ -25,6 +25,7 @@ import {
   Button,
   GroupLabel,
   Modal,
+  ModalActions,
   Note,
   Segmented,
   SelectField,
@@ -199,69 +200,66 @@ export function AddProxyDialog(props: AddProxyDialogProps) {
       )}
       closesOnBackdrop={step === 0}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            {step === 2 ? (
-              <>
-                {isFailed ? (
-                  <Button
-                    variant="ghost"
-                    isBusy={start.isPending}
-                    onClick={() => {
-                      start.mutate();
-                    }}
-                  >
-                    {t('brokers.bluetooth.proxy.tryAgain', 'Try again')}
-                  </Button>
-                ) : null}
+        <ModalActions>
+          {step === 2 ? (
+            <>
+              {isFailed ? (
                 <Button
-                  variant={isDone ? 'primary' : 'bare'}
+                  variant="ghost"
+                  isBusy={start.isPending}
                   onClick={() => {
-                    void queryClient.invalidateQueries({ queryKey: ['brokers', 'bluetooth'] });
+                    start.mutate();
+                  }}
+                >
+                  {t('brokers.bluetooth.proxy.tryAgain', 'Try again')}
+                </Button>
+              ) : null}
+              <Button
+                variant={isDone ? 'primary' : 'bare'}
+                onClick={() => {
+                  void queryClient.invalidateQueries({ queryKey: ['brokers', 'bluetooth'] });
+                  onClose();
+                }}
+              >
+                {isDone ? t('brokers.bluetooth.proxy.done', 'Done') : t('common.close', 'Close')}
+              </Button>
+            </>
+          ) : (
+            <>
+              <Button
+                variant="bare"
+                onClick={() => {
+                  if (step === 0) {
                     onClose();
-                  }}
-                >
-                  {isDone ? t('brokers.bluetooth.proxy.done', 'Done') : t('common.close', 'Close')}
-                </Button>
-              </>
-            ) : (
-              <>
+                  } else {
+                    setStep(0);
+                  }
+                }}
+              >
+                {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
+              </Button>
+              {step === 0 ? (
                 <Button
-                  variant="bare"
+                  disabled={device === undefined || reasonOf(device) !== null}
                   onClick={() => {
-                    if (step === 0) {
-                      onClose();
-                    } else {
-                      setStep(0);
-                    }
+                    setStep(1);
                   }}
                 >
-                  {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
+                  {t('common.next', 'Next')}
                 </Button>
-                {step === 0 ? (
-                  <Button
-                    disabled={device === undefined || reasonOf(device) !== null}
-                    onClick={() => {
-                      setStep(1);
-                    }}
-                  >
-                    {t('common.next', 'Next')}
-                  </Button>
-                ) : (
-                  <Button
-                    isBusy={start.isPending}
-                    onClick={() => {
-                      start.mutate();
-                    }}
-                  >
-                    {t('brokers.bluetooth.proxy.make', 'Make it a proxy')}
-                  </Button>
-                )}
-              </>
-            )}
-          </span>
-        </>
+              ) : (
+                <Button
+                  isBusy={start.isPending}
+                  onClick={() => {
+                    start.mutate();
+                  }}
+                >
+                  {t('brokers.bluetooth.proxy.make', 'Make it a proxy')}
+                </Button>
+              )}
+            </>
+          )}
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -471,26 +469,23 @@ export function BluetoothSettingsDialog(props: BluetoothSettingsDialogProps) {
         lead={<BrokerMark broker="bluetooth" size={44} isLit />}
         title={t('brokers.bluetooth.settings.title', 'Bluetooth settings')}
         footer={
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={props.onClose}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                isBusy={save.isPending}
-                onClick={() => {
-                  if (status.settings.localEnabled && !settings.localEnabled) {
-                    setConfirming(true);
-                  } else {
-                    save.mutate();
-                  }
-                }}
-              >
-                {t('brokers.bluetooth.settings.save', 'Save')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button variant="bare" onClick={props.onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              isBusy={save.isPending}
+              onClick={() => {
+                if (status.settings.localEnabled && !settings.localEnabled) {
+                  setConfirming(true);
+                } else {
+                  save.mutate();
+                }
+              }}
+            >
+              {t('brokers.bluetooth.settings.save', 'Save')}
+            </Button>
+          </ModalActions>
         }
       >
         <div className="flex flex-col">

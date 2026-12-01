@@ -22,6 +22,7 @@ import {
   GroupLabel,
   IconWell,
   Modal,
+  ModalActions,
   SelectField,
   TextField,
 } from '@nebulahome/ui';
@@ -193,20 +194,17 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
       }
       description={t('settings.roles.dialogNote', 'Custom roles can be edited and deleted.')}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" form="role-form" isBusy={save.isPending}>
-              <AppIcon id="check" size={16} />
-              {editing === undefined
-                ? t('settings.roles.create', 'Create role')
-                : t('common.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button type="submit" form="role-form" isBusy={save.isPending}>
+            <AppIcon id="check" size={16} />
+            {editing === undefined
+              ? t('settings.roles.create', 'Create role')
+              : t('common.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <form id="role-form" className="flex flex-col gap-5" onSubmit={onSubmit} noValidate>
