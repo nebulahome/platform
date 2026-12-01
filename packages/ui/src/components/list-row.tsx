@@ -15,6 +15,7 @@ import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
 import { Card } from './card.js';
+import { IconWell } from './icon-well.js';
 
 /** The classes of the line at the foot of a list that opens all of it: "All devices ›". */
 export const ROW_LIST_MORE =
@@ -91,11 +92,7 @@ export function ListRow(props: ListRowProps) {
     <>
       <span className="flex min-w-0 grow items-center gap-3.5">
         {lead}
-        {icon === undefined ? null : (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
-            {icon}
-          </span>
-        )}
+        {icon === undefined ? null : <IconWell>{icon}</IconWell>}
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-ui font-medium text-foreground">{title}</span>
           {subtitle === undefined ? null : (

@@ -19,6 +19,7 @@ import {
   HealthCard,
   HealthStrip,
   IconButton,
+  IconWell,
   RowList,
   Section,
 } from '@nebulahome/ui';
@@ -158,9 +159,9 @@ export function ModbusOverview(props: ModbusOverviewProps) {
                   key={`${server.host}:${String(server.port)}`}
                   className="flex flex-wrap items-center gap-3 px-5 py-3.5"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+                  <IconWell size={32}>
                     <AppIcon id="server" size={16} />
-                  </span>
+                  </IconWell>
                   <span className="flex min-w-0 grow flex-col gap-0.5">
                     <span className="font-mono text-mono-ui text-foreground">
                       {server.host}:{server.port}
@@ -259,9 +260,9 @@ function GatewayCard(props: {
   return (
     <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-cyan/14 text-cyan">
+        <IconWell size={32} tone="cyan">
           <AppIcon id="server" size={16} />
-        </span>
+        </IconWell>
         <span className="font-mono text-mono-ui text-foreground">
           {gateway.host}:{gateway.port}
         </span>

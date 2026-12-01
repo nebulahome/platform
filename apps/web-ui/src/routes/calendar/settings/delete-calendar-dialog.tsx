@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { CalendarView } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal, toast, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, IconWell, Modal, toast, type UiIconId } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
@@ -42,9 +42,9 @@ function GoneRow(props: {
 }) {
   return (
     <li className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised text-foreground-muted">
+      <IconWell size={28}>
         <AppIcon id={props.icon} size={13} />
-      </span>
+      </IconWell>
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-ui-sm">{props.title}</span>
         <span className="truncate text-caption text-foreground-subtle">{props.line}</span>

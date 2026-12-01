@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
-import { AppIcon, Card, cn, GroupLabel, Pill } from '@nebulahome/ui';
+import { AppIcon, Card, cn, GroupLabel, IconWell, Pill } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { settingsPageAt } from '@/routes/settings/settings-tree';
@@ -170,9 +170,9 @@ export function HeroCard(props: HeroCardProps) {
  */
 export function HeroIcon(props: { readonly icon: Parameters<typeof AppIcon>[0]['id'] }) {
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-primary/14 text-primary">
+    <IconWell size={40} tone="primary">
       <AppIcon id={props.icon} size={20} />
-    </span>
+    </IconWell>
   );
 }
 
@@ -374,9 +374,5 @@ export function SettingsNote(props: {
  * @returns The chip.
  */
 export function RowIcon(props: { readonly children: ReactNode }) {
-  return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-field border border-border-strong bg-surface-raised text-foreground-muted">
-      {props.children}
-    </span>
-  );
+  return <IconWell look="framed">{props.children}</IconWell>;
 }

@@ -10,7 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { DeviceRemoval } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal } from '@nebulahome/ui';
+import { AppIcon, Button, IconWell, Modal } from '@nebulahome/ui';
 
 import { listFormat } from '@/i18n/formatters';
 import { signalled } from '@/lib/signalled';
@@ -102,13 +102,13 @@ export function RemovalSummary(props: {
                   key={part.id}
                   className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
                 >
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised text-foreground-muted">
+                  <IconWell size={28}>
                     <DeviceIcon
                       icon={icons.get(device?.icon ?? '')}
                       {...(device === undefined ? {} : { device })}
                       size={14}
                     />
-                  </span>
+                  </IconWell>
                   <span className="flex min-w-0 flex-col">
                     <span className="truncate text-ui-sm">{part.name}</span>
                     <span className="truncate text-caption text-foreground-subtle">
@@ -182,9 +182,9 @@ export function RemovalBlockers(props: {
               key={blocker.id}
               className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
             >
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised text-foreground-muted">
+              <IconWell size={28}>
                 <AppIcon id="sigma" size={13} />
-              </span>
+              </IconWell>
               <span className="flex min-w-0 flex-col">
                 <span className="truncate text-ui-sm">{blocker.name}</span>
                 <span className="text-caption text-foreground-subtle">

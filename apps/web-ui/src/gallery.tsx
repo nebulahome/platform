@@ -39,6 +39,7 @@ import {
   HeroMark,
   HoldButton,
   IconButton,
+  IconWell,
   ListRow,
   MenuButton,
   Modal,
@@ -1107,6 +1108,38 @@ function Gallery() {
             />
             <div className="h-20" />
           </Card>
+        </Section>
+
+        <Section
+          title="Icon well"
+          note="An icon in a rounded square; the curve follows the size, the colour is the icon's at 14%."
+        >
+          {([28, 32, 36, 40, 44, 48] as const).map((size) => (
+            <IconWell key={size} size={size}>
+              <AppIcon id="lightbulb" size={size / 2} />
+            </IconWell>
+          ))}
+          {(
+            [
+              'primary',
+              'success',
+              'warning',
+              'danger',
+              'cyan',
+              'violet',
+              'thread',
+              'bluetooth',
+              'infrared',
+              'serial',
+            ] as const
+          ).map((tone) => (
+            <IconWell key={tone} tone={tone}>
+              <AppIcon id="radio" size={18} />
+            </IconWell>
+          ))}
+          <IconWell size={44} look="framed">
+            <AppIcon id="shield-check" size={20} />
+          </IconWell>
         </Section>
 
         <Section

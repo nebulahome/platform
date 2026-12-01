@@ -29,6 +29,7 @@ import {
   Collapse,
   GroupLabel,
   IconButton,
+  IconWell,
   Pill,
   Segmented,
   SelectField,
@@ -260,9 +261,9 @@ function WebhookRow(props: WebhookRowProps) {
         onClick={onToggle}
         className="-mx-4 flex w-[calc(100%+2rem)] items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-raised/40"
       >
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-primary/14 text-primary">
+        <IconWell size={32} tone="primary">
           <AppIcon id="zap" size={15} />
-        </span>
+        </IconWell>
         <span className="flex min-w-0 grow flex-col gap-0.5">
           <span className="truncate text-title text-foreground">{hook.automationName}</span>
           <span className="flex items-center gap-1.5 text-ui-sm text-foreground-subtle">

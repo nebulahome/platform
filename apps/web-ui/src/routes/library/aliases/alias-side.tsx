@@ -13,7 +13,7 @@ import {
   type AliasDetail,
   type AliasFallbackPolicy,
 } from '@nebulahome/contracts';
-import { AppIcon, Collapse, IconButton, SelectField, toast } from '@nebulahome/ui';
+import { AppIcon, Collapse, IconButton, IconWell, SelectField, toast } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { copyText } from '@/lib/clipboard';
@@ -238,9 +238,9 @@ export function UsedByBody(props: { readonly usedBy: AliasDetail['usedBy'] }) {
       {USED_BY_KINDS.filter(({ kind }) => props.usedBy[kind].length > 0).map(
         ({ kind, icon, label }) => (
           <div key={kind} className="flex items-start gap-3 py-0.5">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised text-foreground-muted">
+            <IconWell size={28}>
               <AppIcon id={icon} size={13} />
-            </span>
+            </IconWell>
             <span className="flex min-w-0 grow flex-col">
               <span className="text-ui-sm">
                 {text(label)} · {props.usedBy[kind].length}

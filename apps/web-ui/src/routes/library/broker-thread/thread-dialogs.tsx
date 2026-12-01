@@ -21,6 +21,7 @@ import {
   AppIcon,
   Button,
   GroupLabel,
+  IconWell,
   Modal,
   Note,
   Segmented,
@@ -284,9 +285,9 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
                 />
               }
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+              <IconWell>
                 <AppIcon id="globe" size={16} />
-              </span>
+              </IconWell>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-ui font-medium text-foreground">
                   {t('brokers.thread.setup.external', 'Use an external border router')}
@@ -383,9 +384,9 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
               }
               className="items-start"
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-thread/12 text-thread">
+              <IconWell tone="thread">
                 <AppIcon id="plus" size={16} />
-              </span>
+              </IconWell>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-ui font-medium text-foreground">
                   {t('brokers.thread.setup.create', 'Create a new network')}
@@ -421,9 +422,9 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
               }
               className="items-start"
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-thread/12 text-thread">
+              <IconWell tone="thread">
                 <AppIcon id="link-2" size={16} />
-              </span>
+              </IconWell>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-ui font-medium text-foreground">
                   {t('brokers.thread.setup.join', 'Join an existing network')}

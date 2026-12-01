@@ -3,7 +3,7 @@
  * Used by fold, and every device removal list them the same way.
  */
 import type { AliasUsedBy } from '@nebulahome/contracts';
-import { AppIcon, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, IconWell, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 
@@ -43,9 +43,9 @@ export function UsedByRows(props: { readonly usedBy: AliasUsedBy }) {
             key={kind}
             className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised text-foreground-muted">
+            <IconWell size={28}>
               <AppIcon id={icon} size={13} />
-            </span>
+            </IconWell>
             <span className="flex min-w-0 flex-col">
               <span className="text-ui-sm">
                 {text(label)} · {props.usedBy[kind].length}

@@ -11,7 +11,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { ModbusDevice, ModbusFound, ModbusStatus } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, Pill, RowList, Section } from '@nebulahome/ui';
+import { AppIcon, Button, Card, IconWell, Pill, RowList, Section } from '@nebulahome/ui';
 
 import { relativeTime, shortTime } from '@/lib/format-time';
 
@@ -139,9 +139,9 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
                   key={`${server.host}:${String(server.port)}`}
                   className="flex flex-wrap items-center gap-3 px-5 py-3.5"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+                  <IconWell size={32}>
                     <AppIcon id="server" size={16} />
-                  </span>
+                  </IconWell>
                   <span className="flex min-w-0 grow basis-60 flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-ui font-medium text-foreground">

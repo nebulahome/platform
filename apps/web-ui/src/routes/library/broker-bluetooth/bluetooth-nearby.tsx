@@ -30,6 +30,7 @@ import {
   FilterChips,
   GroupLabel,
   IconButton,
+  IconWell,
   Note,
   RadioGroup,
   RowList,
@@ -570,9 +571,9 @@ function NearbyRow(props: {
   return (
     <li className="border-t border-border first:border-t-0">
       <div className="flex flex-wrap items-center gap-3.5 py-3.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+        <IconWell>
           <AppIcon id="bluetooth" size={16} />
-        </span>
+        </IconWell>
         <span className="flex min-w-0 grow basis-60 flex-col gap-0.5">
           <span className="flex flex-wrap items-baseline gap-2">
             <span

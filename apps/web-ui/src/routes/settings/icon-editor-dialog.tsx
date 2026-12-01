@@ -29,6 +29,7 @@ import {
   cn,
   GroupLabel,
   IconButton,
+  IconWell,
   Modal,
   Segmented,
   Switch,
@@ -666,13 +667,13 @@ export function IconEditorDialog(props: IconEditorDialogProps) {
       layout="card"
       size="xlarge"
       lead={
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-primary/14 text-primary">
+        <IconWell size={40} tone="primary">
           {hasDrawing ? (
             <CatalogueIcon node={shownNode} frame={shownFrame} size={20} />
           ) : (
             <AppIcon id="image" size={20} />
           )}
-        </span>
+        </IconWell>
       }
       title={title}
       description={description}

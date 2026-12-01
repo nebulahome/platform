@@ -22,6 +22,7 @@ import {
   cn,
   Collapse,
   IconButton,
+  IconWell,
   RowList,
   Section,
   toast,
@@ -222,9 +223,9 @@ export function ModbusTemplates(props: ModbusTemplatesProps) {
                       to={`/brokers/modbus/templates/${template.id}`}
                       className="flex min-w-0 grow basis-60 items-center gap-3"
                     >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-cyan/14 text-cyan">
+                      <IconWell size={32} tone="cyan">
                         <AppIcon id="braces" size={15} />
-                      </span>
+                      </IconWell>
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="truncate text-ui font-medium text-foreground hover:text-primary">
                           {template.document.name}

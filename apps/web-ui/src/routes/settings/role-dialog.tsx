@@ -20,6 +20,7 @@ import {
   Card,
   CatalogueIcon,
   GroupLabel,
+  IconWell,
   Modal,
   SelectField,
   TextField,
@@ -179,9 +180,9 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
       layout="card"
       size="form"
       lead={
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-primary/14 text-primary">
+        <IconWell size={40} tone="primary">
           <AppIcon id={editing === undefined ? 'copy' : 'pencil'} size={18} />
-        </span>
+        </IconWell>
       }
       title={
         editing === undefined

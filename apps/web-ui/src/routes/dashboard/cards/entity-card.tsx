@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardEntityCard, EntityView, IconView } from '@nebulahome/contracts';
-import { AppIcon, toast } from '@nebulahome/ui';
+import { AppIcon, IconWell, toast } from '@nebulahome/ui';
 
 import { allowedSizes, cardKindOf, snapSize, type EntityCardKind } from '@/dashboard/card-sizes';
 import { toMessage } from '@/lib/error-message';
@@ -147,9 +147,9 @@ export function MissingCard(props: MissingCardProps) {
 
   const head = (
     <div className="flex h-8 min-w-0 shrink-0 items-center gap-2.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-warning/14 text-warning">
+      <IconWell size={32} tone="warning">
         <AppIcon id="triangle-alert" size={16} />
-      </span>
+      </IconWell>
       <div className="flex min-w-0 grow flex-col">
         <span className="truncate text-ui leading-4.5 font-medium">{removed}</span>
         <span className="truncate text-caption leading-4 text-foreground-subtle">

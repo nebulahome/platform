@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DeviceView, IconView } from '@nebulahome/contracts';
-import { Pill } from '@nebulahome/ui';
+import { IconWell, Pill } from '@nebulahome/ui';
 
 import { largestUnitText } from '@/lib/format-time';
 import type { DeviceStatus } from '@/library/device-status';
@@ -88,9 +88,9 @@ export function DeviceRow(props: DeviceRowProps) {
       className={`${DEVICE_COLUMNS} relative border-t border-border px-5 py-3 transition-colors first:border-t-0 hover:bg-surface-raised has-[[data-row-link]:focus-visible]:shadow-focus has-[[data-row-link]:focus-visible]:ring-inset`}
     >
       <span className="flex min-w-0 items-center gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+        <IconWell>
           <DeviceIcon icon={icon} device={device} />
-        </span>
+        </IconWell>
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-1">
             <Link

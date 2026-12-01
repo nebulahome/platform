@@ -30,7 +30,7 @@ import type {
   MatterCommissionMode,
   MatterStatus,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Modal, Note, TextField, WizardSteps } from '@nebulahome/ui';
+import { AppIcon, Button, cn, IconWell, Modal, Note, TextField, WizardSteps } from '@nebulahome/ui';
 
 import exampleQr from '@/assets/matter/example-qr.svg';
 import { MatterLogo } from '@/components/brand-logos';
@@ -969,9 +969,9 @@ function TwinCard(props: TwinCardProps) {
         isNew ? 'border-violet/45 bg-violet/7' : 'border-border bg-rail',
       )}
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-surface-raised text-foreground-muted">
+      <IconWell size={40}>
         <AppIcon id="plug" size={20} />
-      </span>
+      </IconWell>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="truncate text-ui font-medium text-foreground">{name}</span>
         <span className="inline-flex h-6 w-fit items-center gap-1.5 rounded-pill border border-border-strong bg-surface-raised pr-2.25 pl-1 text-label tracking-normal whitespace-nowrap text-foreground-muted">

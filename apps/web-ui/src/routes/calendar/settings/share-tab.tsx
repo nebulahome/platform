@@ -15,6 +15,7 @@ import {
   cn,
   GroupLabel,
   IconButton,
+  IconWell,
   OverflowMenu,
   TAG_FILL_CLASSES,
   toast,
@@ -168,9 +169,9 @@ export function ShareTab(props: ShareTabProps) {
                 className={cn(GRID, 'border-t border-border py-3.5 pr-4 pl-5 first:border-t-0')}
               >
                 <span className="flex min-w-0 items-center gap-3.5">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+                  <IconWell>
                     <AppIcon id={deviceIcon(feed.lastReadAgent)} size={17} />
-                  </span>
+                  </IconWell>
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-ui font-medium">{feed.name}</span>
                     <span
