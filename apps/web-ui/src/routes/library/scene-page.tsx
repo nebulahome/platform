@@ -10,11 +10,12 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
+import { DetailPlaceholder } from '@nebulahome/ui';
+
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { applyScene, fetchScenes, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
-import { DetailPlaceholder } from '@/routes/library/detail-page';
 import { SceneDialog } from '@/routes/library/scene-dialog';
 
 /**

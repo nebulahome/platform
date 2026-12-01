@@ -33,7 +33,9 @@ import {
   ConfirmDialog,
   DataTable,
   DetailHero,
+  DetailPlaceholder,
   EmptyNote,
+  Facet,
   FactGrid,
   FilterChips,
   FormMessage,
@@ -59,6 +61,7 @@ import {
   PanelRow,
   Pill,
   RadioGroup,
+  Refusal,
   ROW_LIST_MORE,
   RowList,
   SaveBar,
@@ -67,7 +70,10 @@ import {
   Segmented,
   SelectField,
   SetupSteps,
+  ShowOnly,
   Slider,
+  SortHeader,
+  StatusFacet,
   Stepper,
   Switch,
   TableFooter,
@@ -1306,6 +1312,58 @@ function Gallery() {
               </p>
             </Callout>
             <Callout tone="danger" icon="shield-x" title="The firewall stopped watching" />
+          </div>
+        </Section>
+
+        <Section
+          title="Facets"
+          note="The pieces of a filter sheet: the Status facet, a facet framing a control, one Show only switch."
+        >
+          <div className="w-85 rounded-card border border-border-strong bg-surface">
+            <StatusFacet
+              choices={[
+                { value: 'online', label: 'Online', dot: 'bg-success', count: 7 },
+                { value: 'offline', label: 'Offline', dot: 'bg-danger', count: 2 },
+                { value: 'never', label: 'Never seen', dot: 'bg-border-strong', count: 0 },
+              ]}
+              chosen={['offline']}
+              onToggle={doNothing}
+            />
+            <Facet title="Show only">
+              <ShowOnly
+                icon="triangle-alert"
+                label="Missing entities"
+                isOn={false}
+                onChange={doNothing}
+              />
+            </Facet>
+          </div>
+        </Section>
+
+        <Section
+          title="Sort header and placeholders"
+          note="A heading that sorts its column; the dashed line while a page reads; the panel when the read failed."
+        >
+          <div role="row" className="flex w-full gap-8">
+            <SortHeader
+              column="name"
+              label="Name"
+              paging={{ sort: 'name', direction: 'asc', toggleSort: doNothing }}
+            />
+            <SortHeader
+              column="area"
+              label="Area"
+              paging={{ sort: 'name', direction: 'asc', toggleSort: doNothing }}
+            />
+          </div>
+          <div className="w-full">
+            <DetailPlaceholder>Reading…</DetailPlaceholder>
+          </div>
+          <div className="w-full">
+            <DetailPlaceholder isProblem>The server did not answer.</DetailPlaceholder>
+          </div>
+          <div className="w-full">
+            <Refusal>The server did not answer.</Refusal>
           </div>
         </Section>
 

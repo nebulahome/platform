@@ -24,9 +24,17 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { isUpdateOffered, type DeviceView, type EntityView } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, NoMatches, SearchField, TableFooter, useNow } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  NoMatches,
+  SearchField,
+  SortHeader,
+  TableFooter,
+  useNow,
+} from '@nebulahome/ui';
 
-import { SortHeader } from '@/components/sort-header';
 import { areaFacetChoices, buildAreaTree } from '@/lib/area-tree';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';

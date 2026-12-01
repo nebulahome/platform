@@ -11,15 +11,13 @@
 import { useTranslation } from 'react-i18next';
 
 import {
-  AppIcon,
-  Checkbox,
-  cn,
+  Facet,
   RadioGroup,
   Segmented,
   SelectField,
-  Switch,
+  ShowOnly,
+  StatusFacet,
   type PillTone,
-  type UiIconId,
 } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
@@ -38,7 +36,7 @@ import {
   VENDOR_STATUS_TONES,
   type VendorStatusKind,
 } from '@/library/vendor-status';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 
 /** What each wire is called in the facet. */
 const WIRE_LABELS: Readonly<Record<Wire, string>> = {
@@ -145,42 +143,16 @@ export function IntegrationFilter(props: IntegrationFilterProps) {
         });
       }}
     >
-      <Facet
-        title={t('library.integrationFilter.status', 'Status')}
-        aside={
-          filter.statuses.length === 0
-            ? undefined
-            : t('library.integrationFilter.selected', {
-                count: filter.statuses.length,
-                defaultValue_one: '{{count}} selected',
-                defaultValue_other: '{{count}} selected',
-              })
-        }
-      >
-        <div className="flex flex-col gap-3">
-          {VENDOR_STATUS_KINDS.map((kind) => (
-            <Checkbox
-              key={kind}
-              // A standing no vendor has stays offered, quieter: the grid may yet have one.
-              className={cn(counts[kind] === 0 && 'opacity-45')}
-              label={
-                <span className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={cn('size-1.5 rounded-full', DOTS[VENDOR_STATUS_TONES[kind]])}
-                  />
-                  {text(VENDOR_STATUS_LABELS[kind])}
-                </span>
-              }
-              count={counts[kind]}
-              isChecked={filter.statuses.includes(kind)}
-              onChange={(isChecked) => {
-                toggleStatus(kind, isChecked);
-              }}
-            />
-          ))}
-        </div>
-      </Facet>
+      <StatusFacet
+        choices={VENDOR_STATUS_KINDS.map((kind) => ({
+          value: kind,
+          label: text(VENDOR_STATUS_LABELS[kind]),
+          dot: DOTS[VENDOR_STATUS_TONES[kind]],
+          count: counts[kind],
+        }))}
+        chosen={filter.statuses}
+        onToggle={toggleStatus}
+      />
 
       <Facet title={t('library.integrationFilter.connection', 'Connection')}>
         <Segmented
@@ -244,36 +216,5 @@ export function IntegrationFilter(props: IntegrationFilterProps) {
         />
       </Facet>
     </FilterSheet>
-  );
-}
-
-/** What one switch of Show only needs. */
-export type ShowOnlyProps = {
-  readonly icon: UiIconId;
-  readonly label: string;
-  readonly isOn: boolean;
-  readonly onChange: (isOn: boolean) => void;
-
-  /** The glyph's colour; the subtle grey of the sheet's other marks when not said. */
-  readonly iconClassName?: string;
-};
-
-/**
- * One switch of Show only: its glyph, its words, and the switch.
- *
- * @param props - See {@link ShowOnlyProps}.
- * @returns The row.
- */
-export function ShowOnly(props: ShowOnlyProps) {
-  const { icon, label, isOn, onChange, iconClassName = 'text-foreground-subtle' } = props;
-
-  return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="flex items-center gap-2 text-ui text-foreground">
-        <AppIcon id={icon} size={15} className={iconClassName} />
-        {label}
-      </span>
-      <Switch label={label} isOn={isOn} onChange={onChange} />
-    </div>
   );
 }

@@ -9,7 +9,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { Checkbox, cn, Segmented, SelectField } from '@nebulahome/ui';
+import { cn, Facet, Segmented, SelectField, ShowOnly, StatusFacet } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import {
@@ -21,8 +21,7 @@ import {
   type DeviceStanding,
   type VendorDeviceFilter,
 } from '@/library/vendor-device-filters';
-import { Facet, facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
-import { ShowOnly } from '@/routes/library/integration-filter';
+import { facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
 
 /** What each standing is called. */
 export const STANDING_LABELS: Readonly<Record<DeviceStanding, Message>> = {
@@ -119,42 +118,16 @@ export function VendorDeviceFilterSheet(props: VendorDeviceFilterProps) {
         onChange({ ...OPEN_VENDOR_DEVICE_FILTER, search: filter.search });
       }}
     >
-      <Facet
-        title={t('library.vendorDevicesTab.status', 'Status')}
-        aside={
-          filter.statuses.length === 0
-            ? undefined
-            : t('library.vendorDevicesTab.selected', {
-                count: filter.statuses.length,
-                defaultValue_one: '{{count}} selected',
-                defaultValue_other: '{{count}} selected',
-              })
-        }
-      >
-        <div className="flex flex-col gap-3">
-          {DEVICE_STANDINGS.map((standing) => (
-            <Checkbox
-              key={standing}
-              // A standing no device has stays offered, quieter: the list may yet have one.
-              className={cn(counts[standing] === 0 && 'opacity-45')}
-              label={
-                <span className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={cn('size-1.5 rounded-full', DOTS[standing])}
-                  />
-                  {text(STANDING_LABELS[standing])}
-                </span>
-              }
-              count={counts[standing]}
-              isChecked={filter.statuses.includes(standing)}
-              onChange={(isChecked) => {
-                toggleStanding(standing, isChecked);
-              }}
-            />
-          ))}
-        </div>
-      </Facet>
+      <StatusFacet
+        choices={DEVICE_STANDINGS.map((standing) => ({
+          value: standing,
+          label: text(STANDING_LABELS[standing]),
+          dot: DOTS[standing],
+          count: counts[standing],
+        }))}
+        chosen={filter.statuses}
+        onToggle={toggleStanding}
+      />
 
       {choices.areas.length < 2 && choices.models.length < 2 ? null : (
         // Area and Model side by side: two facets sharing one line, half a gutter between them.

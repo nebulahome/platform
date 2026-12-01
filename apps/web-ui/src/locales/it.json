@@ -4771,10 +4771,6 @@
       "rooms_many": "{{count}} stanze",
       "rooms_other": "{{count}} stanze",
       "fileAliases": "{{count}} alias",
-      "status": "Stato",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati",
       "ok": "OK"
     },
     "areaDialog": {
@@ -4900,7 +4896,6 @@
       "mode": "Modalità",
       "narrowTheAutomations": "Filtra le automazioni",
       "neverRun": "Mai eseguite",
-      "status": "Stato",
       "sun": "Sole",
       "time": "Orario",
       "trigger": "Attivazione",
@@ -4909,10 +4904,7 @@
       "lastRunFailed": "Ultima esecuzione fallita",
       "calendar": "Calendario",
       "missingEntities": "Entità mancanti",
-      "showOnly": "Mostra solo",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati"
+      "showOnly": "Mostra solo"
     },
     "automationRow": {
       "itsDefinitionIsNot": "La sua definizione non ha una forma che questa versione capisca.",
@@ -5367,12 +5359,8 @@
       "recentlyAdded": "Aggiunte di recente",
       "showOnly": "Mostra solo",
       "sortBy": "Ordina per",
-      "status": "Stato",
       "updateReady": "Aggiornamento pronto",
-      "wire": "Collegamento",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati"
+      "wire": "Collegamento"
     },
     "integrations": {
       "brandsProtocolsAndServices": "Marche, protocolli e servizi",
@@ -5795,9 +5783,6 @@
       "notAddedYet_other": "Non ancora aggiunti? {{count}} dispositivi sentiti in rete dall'hub aspettano in",
       "searchLooksAt": "La ricerca guarda nomi, modelli, stanze e indirizzi.",
       "searchVendorDevices": "Cerca tra i dispositivi {{name}}",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati",
       "show": "Mostra",
       "showEverything": "Tutto",
       "showMain": "Dispositivi principali",
@@ -7787,6 +7772,12 @@
     "setupSteps": {
       "optional": "facoltativo",
       "position": "Passo {{step}} di {{count}}"
+    },
+    "statusFacet": {
+      "status": "Stato",
+      "selected_one": "{{count}} selezionato",
+      "selected_many": "{{count}} selezionati",
+      "selected_other": "{{count}} selezionati"
     },
     "stepper": {
       "lower": "Diminuisci {{label}}",

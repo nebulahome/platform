@@ -31,10 +31,10 @@ import {
   NoMatches,
   Panel,
   SearchField,
+  SortHeader,
   type BadgeTone,
 } from '@nebulahome/ui';
 
-import { SortHeader } from '@/components/sort-header';
 import { collator } from '@/i18n/formatters';
 import { relativeTime } from '@/lib/format-time';
 import { markMatch } from '@/lib/mark-match';

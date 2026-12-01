@@ -16,15 +16,17 @@ import {
   AppIcon,
   Button,
   Card,
-  Checkbox,
   cn,
   EmptyState,
+  Facet,
   NoMatches,
   OverflowMenu,
   SearchField,
   Segmented,
   SelectField,
+  SortHeader,
   StatusDot,
+  StatusFacet,
   Switch,
   TableFooter,
   toast,
@@ -32,7 +34,6 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { SortHeader } from '@/components/sort-header';
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';
@@ -76,7 +77,7 @@ import {
 } from '@/routes/library/aliases/alias-dialogs';
 import { NewAliasDialog } from '@/routes/library/aliases/alias-new-dialog';
 import { devicePath } from '@/routes/library/device/device-path';
-import { Facet, facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
+import { facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
 import { LibraryPage } from '@/routes/library/library-page';
 import { useAreas } from '@/routes/library/use-areas';
 
@@ -523,46 +524,16 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
                 count={aliasFacetCount(filter)}
                 onClear={clearFacets}
               >
-                <Facet
-                  title={t('library.aliases.status', 'Status')}
-                  aside={
-                    filter.statuses.length === 0
-                      ? undefined
-                      : t('library.aliases.selected', {
-                          count: filter.statuses.length,
-                          defaultValue_one: '{{count}} selected',
-                          defaultValue_other: '{{count}} selected',
-                        })
-                  }
-                >
-                  <div className="flex flex-col gap-3">
-                    {ALIAS_HEALTHS.map((health) => {
-                      const count = items.filter((item) => item.health === health).length;
-
-                      return (
-                        <Checkbox
-                          key={health}
-                          // A health no alias has stays offered, quieter: the list may yet have one.
-                          className={cn(count === 0 && 'opacity-45')}
-                          label={
-                            <span className="flex items-center gap-2">
-                              <span
-                                aria-hidden="true"
-                                className={cn('size-1.5 rounded-full', HEALTH_DOTS[health])}
-                              />
-                              {text(HEALTH_LABELS[health])}
-                            </span>
-                          }
-                          count={count}
-                          isChecked={filter.statuses.includes(health)}
-                          onChange={(isChecked) => {
-                            toggleHealth(health, isChecked);
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                </Facet>
+                <StatusFacet
+                  choices={ALIAS_HEALTHS.map((health) => ({
+                    value: health,
+                    label: text(HEALTH_LABELS[health]),
+                    dot: HEALTH_DOTS[health],
+                    count: items.filter((item) => item.health === health).length,
+                  }))}
+                  chosen={filter.statuses}
+                  onToggle={toggleHealth}
+                />
 
                 {choices.types.length < 2 && choices.areas.length < 2 ? null : (
                   // Type and Area side by side: two facets sharing one line, half a gutter between.

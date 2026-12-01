@@ -24,12 +24,12 @@ import {
   NoMatches,
   OverflowMenu,
   SearchField,
+  SortHeader,
   TableFooter,
   toast,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { SortHeader } from '@/components/sort-header';
 import type { BlockNames } from '@/lib/block-summary';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';

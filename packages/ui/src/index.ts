@@ -172,6 +172,18 @@ export { FileDrop, type FileDropProps } from './components/file-drop.js';
 export { WeekdayPicker, type WeekdayPickerProps } from './components/weekday-picker.js';
 export { ChoiceChips, type ChipChoice, type ChoiceChipsProps } from './components/choice-chips.js';
 export { NoMatches, type NoMatchesProps } from './components/no-matches.js';
+export {
+  Facet,
+  ShowOnly,
+  StatusFacet,
+  type FacetProps,
+  type ShowOnlyProps,
+  type StatusChoice,
+  type StatusFacetProps,
+} from './components/facet.js';
+export { SortHeader, type SortHeaderProps, type SortState } from './components/sort-header.js';
+export { DetailPlaceholder, type DetailPlaceholderProps } from './components/detail-placeholder.js';
+export { Refusal, type RefusalProps } from './components/refusal.js';
 export { SearchField, type SearchFieldProps } from './components/search-field.js';
 export { SaveBar, type SaveBarProps } from './components/save-bar.js';
 export {

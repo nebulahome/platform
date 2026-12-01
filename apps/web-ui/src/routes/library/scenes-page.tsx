@@ -22,16 +22,18 @@ import {
   Card,
   ConfirmDialog,
   EmptyState,
+  Facet,
   NoMatches,
   OverflowMenu,
   SearchField,
   SelectField,
+  ShowOnly,
+  SortHeader,
   TableFooter,
   toast,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { SortHeader } from '@/components/sort-header';
 import { areaFacetChoices } from '@/lib/area-tree';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';
@@ -54,8 +56,7 @@ import {
 } from '@/library/list-filters';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
-import { Facet, facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
-import { ShowOnly } from '@/routes/library/integration-filter';
+import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
 import { useAreas } from '@/routes/library/use-areas';
