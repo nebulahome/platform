@@ -10,7 +10,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, Switch, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, Switch, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { powerCommand } from '@/library/entity-control';
@@ -518,13 +518,9 @@ export function NoAnswer(props: {
             : t('dashboard.cards.kit.whatDidNotAnswer', '{{what}} · did not answer', { what })}
         </span>
       </span>
-      <button
-        type="button"
-        className="press-scale relative z-10 inline-flex h-7.5 shrink-0 items-center rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui-sm font-medium text-foreground hover:bg-surface-high"
-        onClick={command.retry}
-      >
+      <Button variant="ghost" size="compact" className="relative z-10" onClick={command.retry}>
         {t('dashboard.cards.kit.tryAgain', 'Try again')}
-      </button>
+      </Button>
     </span>
   );
 }

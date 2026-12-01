@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardEntityCard, EntityView, IconView } from '@nebulahome/contracts';
-import { AppIcon, IconWell, toast } from '@nebulahome/ui';
+import { AppIcon, Button, IconWell, toast } from '@nebulahome/ui';
 
 import { allowedSizes, cardKindOf, snapSize, type EntityCardKind } from '@/dashboard/card-sizes';
 import { toMessage } from '@/lib/error-message';
@@ -233,16 +233,16 @@ function DisabledCard(props: {
     },
   });
   const action = canEnable ? (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="compact"
       disabled={enable.isPending}
-      className="press-scale inline-flex h-7.5 shrink-0 items-center rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui-sm font-medium text-foreground hover:enabled:bg-surface-high disabled:opacity-60"
       onClick={() => {
         enable.mutate();
       }}
     >
       {t('dashboard.cards.entityCard.enable', 'Enable')}
-    </button>
+    </Button>
   ) : (
     <Caption>{t('dashboard.cards.entityCard.askAnAdmin', 'Ask an admin')}</Caption>
   );

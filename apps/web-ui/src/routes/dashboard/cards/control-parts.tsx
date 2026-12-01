@@ -1,7 +1,7 @@
 /**
  * The parts the cards of what is told rather than switched share - a robot, a choice, a number, a
- * button, a firmware update - measure for measure as the boards draw them (`K-All`): the 30 px
- * pill buttons, the round icon buttons, the 24 px figure, the status line of a robot's tile, and
+ * button, a firmware update - measure for measure as the boards draw them (`K-All`): the round
+ * icon buttons, the 24 px figure, the status line of a robot's tile, and
  * the question a press that cannot be taken back asks first.
  *
  * Everything else comes from `card-kit.tsx`; these are only the pieces it does not have.
@@ -13,7 +13,7 @@ import { AppIcon, cn, ConfirmDialog, type UiIconId } from '@nebulahome/ui';
 import { translate } from '@/i18n/messages';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
 
-/** How a button of these cards is drawn: quiet on the raised face, or filled in the accent. */
+/** How a round button of these cards is drawn: quiet on the raised face, or filled in the accent. */
 export type ControlTone = 'plain' | 'primary';
 
 /** The face of each tone. */
@@ -22,53 +22,6 @@ const TONES: Readonly<Record<ControlTone, string>> = {
     'border border-border-strong bg-surface-raised text-foreground hover:enabled:bg-surface-high',
   primary: 'bg-primary text-primary-foreground hover:enabled:bg-primary/90',
 };
-
-/** What a pill button needs. */
-export type PillButtonProps = {
-  /** What it says. */
-  readonly label: string;
-
-  /** The glyph before the words. */
-  readonly icon?: UiIconId | undefined;
-
-  /** Quiet or filled. */
-  readonly tone?: ControlTone;
-
-  /** Whether it takes the whole width of its row. */
-  readonly isWide?: boolean;
-
-  readonly disabled?: boolean;
-
-  /** When pressed. */
-  readonly onPress: () => void;
-};
-
-/**
- * Renders the 30 px pill a card's actions are: Start, Install, Press.
- *
- * @param props - See {@link PillButtonProps}.
- * @returns The button.
- */
-export function PillButton(props: PillButtonProps) {
-  const { label, icon, tone = 'plain', isWide = false, disabled = false, onPress } = props;
-
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      className={cn(
-        'press-scale inline-flex h-7.5 shrink-0 items-center gap-2 rounded-pill px-3.5 text-ui-sm font-medium whitespace-nowrap',
-        'transition-colors duration-200 disabled:cursor-default disabled:opacity-40',
-        isWide && 'w-full min-w-0 shrink justify-center',
-        TONES[tone],
-      )}
-      onClick={onPress}
-    >
-      {icon === undefined ? null : <AppIcon id={icon} size={14} />}
-      {label}
-    </button>
-  );
-}
 
 /** The sizes a round button is drawn at, and its glyph in each. */
 const ROUND = {

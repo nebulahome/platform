@@ -12,7 +12,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isUpdateOffered } from '@nebulahome/contracts';
-import { AppIcon, ChipGroup, cn, ProgressBar } from '@nebulahome/ui';
+import { AppIcon, Button, ChipGroup, cn, ProgressBar } from '@nebulahome/ui';
 
 import { numberFormat } from '@/i18n/formatters';
 import { paramsOf } from '@/library/entity-control';
@@ -24,12 +24,7 @@ import {
   NoAnswer,
 } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
-import {
-  AskFirst,
-  MidValue,
-  PillButton,
-  RoundButton,
-} from '@/routes/dashboard/cards/control-parts';
+import { AskFirst, MidValue, RoundButton } from '@/routes/dashboard/cards/control-parts';
 import {
   canUse,
   cardTime,
@@ -402,17 +397,20 @@ export function ButtonCard(props: { readonly model: EntityCardModel }) {
           </Caption>
         </CommandNote>
         {model.canControl ? (
-          <PillButton
-            label={t('entity.controls.buttonControl.press', 'Press')}
+          <Button
+            variant="ghost"
+            size="compact"
             disabled={!canUse(model, 'button')}
-            onPress={() => {
+            onClick={() => {
               if (asksFirst) {
                 setAsking(true);
               } else {
                 press();
               }
             }}
-          />
+          >
+            {t('entity.controls.buttonControl.press', 'Press')}
+          </Button>
         ) : null}
       </div>
       {asksFirst ? (
@@ -488,14 +486,15 @@ export function UpdateCard(props: { readonly model: EntityCardModel }) {
   );
   const installButton =
     model.canControl && canInstall && isOffered && !isInstalling ? (
-      <PillButton
-        label={t('entity.controls.updateControl.install', 'Install')}
-        tone="primary"
+      <Button
+        size="compact"
         disabled={!canUse(model, 'update')}
-        onPress={() => {
+        onClick={() => {
           setAsking(true);
         }}
-      />
+      >
+        {t('entity.controls.updateControl.install', 'Install')}
+      </Button>
     ) : null;
   const percent = progress === null ? '…' : `${String(Math.round(progress))}%`;
   const bar = (

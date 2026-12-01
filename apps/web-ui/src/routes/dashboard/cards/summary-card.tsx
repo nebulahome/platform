@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DashboardSummaryCard, SummarySubject } from '@nebulahome/contracts';
-import { AppIcon, cn, Modal, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, buttonFace, cn, Modal, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { powerCommand } from '@/library/entity-control';
@@ -334,13 +334,11 @@ function CountFace(props: CountFaceProps) {
       ? lowestText
       : found.map((each) => each.entity.name).join(', ');
   const switchable = found.filter((each) => data.canControl(each.entity));
-  const button =
-    'press-scale inline-flex h-7.5 shrink-0 items-center gap-2 rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui-sm font-medium whitespace-nowrap text-foreground transition-colors duration-200 hover:enabled:bg-surface-high disabled:opacity-60';
   const action = isQuiet ? null : what === 'lights' && switchable.length > 0 ? (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="compact"
       disabled={group.sending !== null}
-      className={button}
       onClick={() => {
         group.send(
           'off',
@@ -356,9 +354,9 @@ function CountFace(props: CountFaceProps) {
         </span>
       )}
       {t('dashboard.cards.summaryCard.allOffAction', 'All off')}
-    </button>
+    </Button>
   ) : what === 'updates' ? (
-    <Link to={SOFTWARE_PAGE} className={button}>
+    <Link to={SOFTWARE_PAGE} className={buttonFace({ variant: 'ghost', size: 'compact' })}>
       {t('dashboard.cards.summaryCard.review', 'Review')}
     </Link>
   ) : null;
