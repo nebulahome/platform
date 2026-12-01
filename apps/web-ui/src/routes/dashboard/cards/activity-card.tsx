@@ -18,6 +18,7 @@ import { clockText } from '@/lib/format-time';
 import { activityLinesOf, type ActivityLine, type ActivityTone } from '@/library/device-activity';
 import { Caption } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
+import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
 import { useActivityEntries } from '@/routes/dashboard/cards/timeline-data';
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { entityPath } from '@/routes/library/entity/entity-path';
@@ -100,19 +101,13 @@ export function ActivityCard(props: ActivityCardProps) {
 
   return (
     <CardFrame label={title}>
-      <div className="flex h-8 shrink-0 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-field bg-primary/14 text-primary"
-        >
-          <AppIcon id="activity" size={16} />
-        </span>
-        <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
-          <span className="truncate text-caption leading-4 text-foreground-subtle">{where}</span>
-        </span>
-        <Caption>{t('dashboard.cards.activityCard.today', 'Today')}</Caption>
-      </div>
+      <OverviewHead
+        icon="activity"
+        chip="bg-primary/14 text-primary"
+        title={title}
+        subtitle={where}
+        tail={<Caption>{t('dashboard.cards.activityCard.today', 'Today')}</Caption>}
+      />
 
       {!canRead ? (
         <div className="flex grow items-center justify-center text-center text-caption text-foreground-subtle">

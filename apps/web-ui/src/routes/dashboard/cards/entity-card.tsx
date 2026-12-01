@@ -25,7 +25,7 @@ import { readingOf } from '@/library/entity-reading';
 import { BinaryCard } from '@/routes/dashboard/cards/binary-card';
 import { CalendarCard } from '@/routes/dashboard/cards/calendar-card';
 import { CameraCard } from '@/routes/dashboard/cards/camera-card';
-import { Caption } from '@/routes/dashboard/cards/card-kit';
+import { Caption, CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame, CardTapContext, type CardTap } from '@/routes/dashboard/cards/card-parts';
 import { MowerCard, VacuumCard } from '@/routes/dashboard/cards/control-card';
 import { CustomCard } from '@/routes/dashboard/cards/control-custom-card';
@@ -146,17 +146,15 @@ export function MissingCard(props: MissingCardProps) {
   }
 
   const head = (
-    <div className="flex h-8 min-w-0 shrink-0 items-center gap-2.5">
-      <IconWell size={32} tone="warning">
-        <AppIcon id="triangle-alert" size={16} />
-      </IconWell>
-      <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-4.5 font-medium">{removed}</span>
-        <span className="truncate text-caption leading-4 text-foreground-subtle">
-          {card.entityId}
-        </span>
-      </div>
-    </div>
+    <CardHeadFrame
+      mark={
+        <IconWell size={32} tone="warning">
+          <AppIcon id="triangle-alert" size={16} />
+        </IconWell>
+      }
+      title={removed}
+      subtitle={card.entityId}
+    />
   );
 
   return (
@@ -258,15 +256,7 @@ function DisabledCard(props: {
   if (isCompact) {
     return (
       <CardFrame label={title} tone="faint">
-        <div className="flex h-8 shrink-0 items-center gap-2.5">
-          {tile}
-          <div className="flex min-w-0 grow flex-col">
-            <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
-            <span className="truncate text-caption leading-4 text-foreground-subtle">
-              {entity.areaName}
-            </span>
-          </div>
-        </div>
+        <CardHeadFrame mark={tile} title={title} subtitle={entity.areaName} />
         <div className="grow" />
         <div className="flex items-center justify-between gap-2.5">
           <Caption>{t('dashboard.cards.entityCard.disabled', 'Disabled')}</Caption>

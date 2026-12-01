@@ -18,7 +18,7 @@ import { AppIcon, cn, IconButton, Pill } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
-import { Caption, CommandNote, NoAnswer } from '@/routes/dashboard/cards/card-kit';
+import { Caption, CommandNote, NoAnswer, OfflinePill } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { canUse, sizeKey, type EntityCardModel } from '@/routes/dashboard/cards/entity-model';
 
@@ -282,7 +282,7 @@ export function MediaCard(props: { readonly model: EntityCardModel }) {
   const hasVolume = params?.hasVolume !== false && player !== undefined && !hidden.has('volume');
   const isLoud = player !== undefined && !player.isMuted;
   const badge = model.isOffline ? (
-    <Pill className="bg-surface-raised text-foreground-muted *:bg-current">{offline}</Pill>
+    <OfflinePill />
   ) : playback === undefined ? null : (
     <Pill
       className={cn(

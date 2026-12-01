@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
 
 import type { EntityKind } from '@/library/entity-kind';
+import { CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { TONE_CLASSES } from '@/routes/library/entity-tile';
 
@@ -40,24 +41,22 @@ export function OverviewHead(props: OverviewHeadProps) {
   const { icon, chip, title, subtitle, tail } = props;
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className={cn(
-          'flex size-8 shrink-0 items-center justify-center rounded-field transition-colors duration-200',
-          chip,
-        )}
-      >
-        <AppIcon id={icon} size={16} />
-      </span>
-      <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-4.5 font-medium text-foreground">{title}</span>
-        <span className="truncate text-caption leading-4 text-foreground-subtle">{subtitle}</span>
-      </div>
-      {tail === undefined || tail === null ? null : (
-        <div className="flex shrink-0 items-center gap-2">{tail}</div>
-      )}
-    </div>
+    <CardHeadFrame
+      mark={
+        <span
+          aria-hidden="true"
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-field transition-colors duration-200',
+            chip,
+          )}
+        >
+          <AppIcon id={icon} size={16} />
+        </span>
+      }
+      title={title}
+      subtitle={subtitle}
+      tail={tail}
+    />
   );
 }
 

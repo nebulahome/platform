@@ -21,7 +21,7 @@ import { toMessage } from '@/lib/error-message';
 import { runMoment } from '@/lib/format-time';
 import { clockText, startOfDay } from '@/lib/format-time';
 import { LIBRARY_QUERY_KEYS, triggerAutomation, updateAutomation } from '@/library/api';
-import { Caption } from '@/routes/dashboard/cards/card-kit';
+import { Caption, CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { useCardSample } from '@/routes/dashboard/cards/card-sample';
 import {
@@ -185,17 +185,15 @@ export function AutomationCard(props: AutomationCardProps) {
   if (card.automationId === NO_AUTOMATION || automation === undefined) {
     return (
       <CardFrame label={title} tone="faint">
-        <div className="flex h-8 shrink-0 items-center gap-2.5">
-          <Chip tone="paused" />
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
-            <span className="truncate text-caption leading-4 text-foreground-subtle">
-              {card.automationId === NO_AUTOMATION
-                ? t('dashboard.cards.automationCard.noneYet', 'No automation yet')
-                : t('dashboard.cards.automationCard.gone', 'Not there any more')}
-            </span>
-          </span>
-        </div>
+        <CardHeadFrame
+          mark={<Chip tone="paused" />}
+          title={title}
+          subtitle={
+            card.automationId === NO_AUTOMATION
+              ? t('dashboard.cards.automationCard.noneYet', 'No automation yet')
+              : t('dashboard.cards.automationCard.gone', 'Not there any more')
+          }
+        />
       </CardFrame>
     );
   }
@@ -273,15 +271,7 @@ export function AutomationCard(props: AutomationCardProps) {
     </span>
   ) : null;
   const head = (
-    <div className="flex h-8 min-w-0 shrink-0 items-center gap-2.5">
-      <Chip tone={tone} />
-      <span className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
-        <span className="truncate text-caption leading-4 text-foreground-subtle">
-          {kindName('automation')}
-        </span>
-      </span>
-    </div>
+    <CardHeadFrame mark={<Chip tone={tone} />} title={title} subtitle={kindName('automation')} />
   );
 
   if (card.w === 1) {

@@ -101,6 +101,106 @@ export function Caption(props: { readonly children: ReactNode; readonly classNam
   );
 }
 
+/** What the frame of a card's head needs. */
+export type CardHeadFrameProps = {
+  /** The 32 px chip at the left: an entity's tile, a glyph on a ground, initials. */
+  readonly mark: ReactNode;
+
+  /** The card's name. */
+  readonly title: ReactNode;
+
+  /** The line under it; none when absent or empty. */
+  readonly subtitle?: ReactNode;
+
+  /** Whether the line under it is figures that should keep their width: "4 of 6 on". */
+  readonly isTabular?: boolean;
+
+  /** What sits at the right: a switch, a badge, Offline; none when absent. */
+  readonly tail?: ReactNode;
+};
+
+/**
+ * Renders the frame every card's head is drawn in: the chip, the name over a quieter line, and
+ * what sits at the right.
+ *
+ * @param props - See {@link CardHeadFrameProps}.
+ * @returns The head.
+ */
+export function CardHeadFrame(props: CardHeadFrameProps) {
+  const { mark, title, subtitle, isTabular = false, tail } = props;
+
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-2.5">
+      {mark}
+      <div className="flex min-w-0 grow flex-col">
+        <span className="truncate text-ui leading-4.5 font-medium text-foreground">{title}</span>
+        {subtitle === undefined || subtitle === null || subtitle === '' ? null : (
+          <span
+            className={cn(
+              'truncate text-caption leading-4 text-foreground-subtle',
+              isTabular && 'tabular-nums',
+            )}
+          >
+            {subtitle}
+          </span>
+        )}
+      </div>
+      {tail === undefined || tail === null ? null : (
+        <div className="flex shrink-0 items-center gap-2">{tail}</div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Renders the pill a card's head shows when the thing cannot be reached.
+ *
+ * @returns The pill.
+ */
+export function OfflinePill() {
+  const { t } = useTranslation();
+
+  return (
+    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-pill border border-border-strong px-2.5 text-caption font-medium text-foreground-muted">
+      <AppIcon id="wifi-off" size={12} />
+      {t('dashboard.cards.kit.offline', 'Offline')}
+    </span>
+  );
+}
+
+/**
+ * Works out what a card's head says first at its right: that the thing cannot be reached, its
+ * own tail, or - when the card may only be looked at - an eye in place of the tail.
+ *
+ * @param state - The card's state.
+ * @param state.isOffline - Whether the thing cannot be reached.
+ * @param state.canControl - Whether the card may command it.
+ * @param state.tail - What the card puts at the right: its switch, a badge.
+ * @returns What sits at the right.
+ */
+export function cardEnd(state: {
+  readonly isOffline: boolean;
+  readonly canControl: boolean;
+  readonly tail: ReactNode;
+}): ReactNode {
+  const { isOffline, canControl, tail } = state;
+
+  if (isOffline) {
+    return <OfflinePill />;
+  }
+
+  return canControl || tail === undefined ? (
+    tail
+  ) : (
+    <span
+      className="inline-flex text-foreground-subtle"
+      title={translate('dashboard.cards.kit.viewOnly', 'View only')}
+    >
+      <AppIcon id="eye" size={14} />
+    </span>
+  );
+}
+
 /** What a card's head needs. */
 export type CardHeadProps = {
   /** The card. */
@@ -125,55 +225,31 @@ export type CardHeadProps = {
  * @returns The head.
  */
 export function CardHead(props: CardHeadProps) {
-  const { t } = useTranslation();
-
   const { model, isActive, tail, tone } = props;
-  const { reading } = model;
-  const isOffline = !reading.isAvailable;
-  const end = isOffline ? (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-pill border border-border-strong px-2.5 text-caption font-medium text-foreground-muted">
-      <AppIcon id="wifi-off" size={12} />
-      {t('dashboard.cards.kit.offline', 'Offline')}
-    </span>
-  ) : model.canControl || tail === undefined ? (
-    tail
-  ) : (
-    <span
-      className="inline-flex text-foreground-subtle"
-      title={t('dashboard.cards.kit.viewOnly', 'View only')}
-    >
-      <AppIcon id="eye" size={14} />
-    </span>
-  );
+  const isOffline = !model.reading.isAvailable;
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2.5">
-      <EntityTile
-        icon={model.icon}
-        kind={model.kind}
-        isActive={isActive}
-        isAvailable={!isOffline}
-        className={
-          isOffline || tone === undefined
-            ? ''
-            : tone === 'warning'
-              ? 'bg-warning/14 text-warning'
-              : 'bg-danger/14 text-danger'
-        }
-        size="medium"
-      />
-      <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-4.5 font-medium text-foreground">
-          {model.title}
-        </span>
-        {model.subtitle === null || model.subtitle === '' ? null : (
-          <span className="truncate text-caption leading-4 text-foreground-subtle">
-            {model.subtitle}
-          </span>
-        )}
-      </div>
-      {end === undefined ? null : <div className="flex shrink-0 items-center gap-2">{end}</div>}
-    </div>
+    <CardHeadFrame
+      mark={
+        <EntityTile
+          icon={model.icon}
+          kind={model.kind}
+          isActive={isActive}
+          isAvailable={!isOffline}
+          className={
+            isOffline || tone === undefined
+              ? ''
+              : tone === 'warning'
+                ? 'bg-warning/14 text-warning'
+                : 'bg-danger/14 text-danger'
+          }
+          size="medium"
+        />
+      }
+      title={model.title}
+      subtitle={model.subtitle}
+      tail={cardEnd({ isOffline, canControl: model.canControl, tail })}
+    />
   );
 }
 

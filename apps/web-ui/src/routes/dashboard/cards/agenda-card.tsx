@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { CalendarOccurrence, DashboardAgendaCard } from '@nebulahome/contracts';
-import { AppIcon, cn, GroupLabel, TAG_FILL_CLASSES } from '@nebulahome/ui';
+import { cn, GroupLabel, TAG_FILL_CLASSES } from '@nebulahome/ui';
 
 import { kindName } from '@/dashboard/card-options';
 import { dateTimeFormat } from '@/i18n/formatters';
@@ -18,6 +18,7 @@ import { ModelToken } from '@/routes/calendar/model-token';
 import { useCardCalendars } from '@/routes/dashboard/cards/calendar-data';
 import { Caption } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
+import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 
 /** What the card needs. */
@@ -254,30 +255,26 @@ export function AgendaCard(props: AgendaCardProps) {
 
   return (
     <CardFrame label={title}>
-      <div className="flex h-8 shrink-0 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-field bg-primary/14 text-primary"
-        >
-          <AppIcon id="calendar" size={16} />
-        </span>
-        <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
-          <span className="truncate text-caption leading-4 text-foreground-subtle">{where}</span>
-        </span>
-        <Caption className="font-mono text-foreground-subtle">
-          {isWide
-            ? dateTimeFormat({
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                timeZone: 'UTC',
-              }).format(noon(today))
-            : dateTimeFormat({ weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
-                noon(today),
-              )}
-        </Caption>
-      </div>
+      <OverviewHead
+        icon="calendar"
+        chip="bg-primary/14 text-primary"
+        title={title}
+        subtitle={where}
+        tail={
+          <Caption className="font-mono text-foreground-subtle">
+            {isWide
+              ? dateTimeFormat({
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                  timeZone: 'UTC',
+                }).format(noon(today))
+              : dateTimeFormat({ weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+                  noon(today),
+                )}
+          </Caption>
+        }
+      />
 
       {occurrences === undefined ? (
         <div className="mt-3 flex flex-col gap-2.5" aria-hidden="true">
