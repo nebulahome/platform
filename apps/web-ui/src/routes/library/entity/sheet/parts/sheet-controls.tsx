@@ -12,6 +12,7 @@ import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 
 import { clockText } from '@/lib/format-time';
 import { usePicked } from '@/routes/library/entity/sheet/parts/option-list';
+import { EndLabels } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import {
   PLAIN_RING,
   TILE_LIT,
@@ -738,10 +739,12 @@ export function ThinSlider(props: ThinSliderProps) {
           className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
         />
       </div>
-      <div className="flex justify-between font-mono text-micro text-foreground-subtle">
-        <span>{props.ends?.[0] ?? t('entity.sheet.percent', '{{value}}%', { value: 0 })}</span>
-        <span>{props.ends?.[1] ?? t('entity.sheet.percent', '{{value}}%', { value: 100 })}</span>
-      </div>
+      <EndLabels
+        labels={[
+          props.ends?.[0] ?? t('entity.sheet.percent', '{{value}}%', { value: 0 }),
+          props.ends?.[1] ?? t('entity.sheet.percent', '{{value}}%', { value: 100 }),
+        ]}
+      />
     </div>
   );
 }

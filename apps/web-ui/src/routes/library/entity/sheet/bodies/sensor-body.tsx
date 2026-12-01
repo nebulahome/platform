@@ -27,7 +27,6 @@ import { BINARY_WORDS, describeState, ON_OFF_WORDS } from '@/library/entity-read
 import { stateSegments, type TimeWindow } from '@/library/history-series';
 import { durationText } from '@/library/history-stats';
 import {
-  AxisRow,
   BandChart,
   ChartLoading,
   LineChart,
@@ -38,6 +37,7 @@ import {
 import { axisLabels, timesText } from '@/routes/library/entity/sheet/history';
 import { useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import {
+  EndLabels,
   MonoLabel,
   RangePill,
   StatTiles,
@@ -344,7 +344,7 @@ export function SensorBody(props: SheetBodyProps) {
                 tone={isStale ? 'muted' : 'success'}
                 label={t('entity.sheet.sensor.perSlot', 'How much each slot added')}
               />
-              <AxisRow labels={axisLabels(history.window, history.range)} />
+              <EndLabels labels={axisLabels(history.window, history.range)} />
             </>
           ) : (
             <LineChart
@@ -457,7 +457,7 @@ export function SensorBody(props: SheetBodyProps) {
               label={t('entity.sheet.sensor.byValue', 'Its values over the window')}
             />
           )}
-          <AxisRow
+          <EndLabels
             labels={axisLabels(history.window, history.range).filter((label, index) => index !== 1)}
           />
           <div className={cn('flex flex-col', history.isLoading === true && 'hidden')}>
@@ -753,7 +753,7 @@ export function BinaryBody(props: SheetBodyProps) {
             })}
           />
         )}
-        <AxisRow labels={axisLabels(history.window, history.range)} />
+        <EndLabels labels={axisLabels(history.window, history.range)} />
         {history.isLoading === true ? <StatsLoading /> : <StatTiles stats={stats} />}
       </HistoryCard>
     </div>

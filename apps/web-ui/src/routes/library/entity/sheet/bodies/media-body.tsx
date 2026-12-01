@@ -18,7 +18,7 @@ import { hasCapability, paramsOf } from '@/library/entity-control';
 import { CoverArt, TvScreen } from '@/routes/library/entity/sheet/illustrations/media-art';
 import { ListViewContext, OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import { SheetBlock, useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls';
-import { SendingSpinner } from '@/routes/library/entity/sheet/parts/sheet-parts';
+import { EndLabels, SendingSpinner } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
 
@@ -610,10 +610,7 @@ export function MediaBody(props: SheetBodyProps) {
               send({ command: 'seek', positionSeconds: seconds });
             }}
           />
-          <div className="flex justify-between font-mono text-micro text-foreground-subtle">
-            <span>{clock(playedTo)}</span>
-            <span>{clock(duration)}</span>
-          </div>
+          <EndLabels labels={[clock(playedTo), clock(duration)]} />
         </div>
       ) : null}
 

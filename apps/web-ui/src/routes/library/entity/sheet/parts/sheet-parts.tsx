@@ -510,3 +510,28 @@ export type MonoLabelProps = {
 export function MonoLabel(props: MonoLabelProps) {
   return <GroupLabel>{props.children}</GroupLabel>;
 }
+
+/** What the labels under a bar or a chart need. */
+export type EndLabelsProps = {
+  /** The labels, left to right: a chart's times, a bar's ends. */
+  readonly labels: readonly ReactNode[];
+};
+
+/**
+ * The small labels spread under a bar or a chart: its ends ("Warm · Neutral · Cool", "0% · 100%")
+ * or its times.
+ *
+ * @param props - See {@link EndLabelsProps}.
+ * @returns The row.
+ */
+export function EndLabels(props: EndLabelsProps) {
+  return (
+    <div className="flex justify-between font-mono text-micro text-foreground-subtle">
+      {props.labels.map((label, index) => (
+        // Two labels may read the same on a short window, so the place keys them.
+        // eslint-disable-next-line react/no-array-index-key -- the labels are positions on the axis
+        <span key={index}>{label}</span>
+      ))}
+    </div>
+  );
+}

@@ -37,7 +37,7 @@ import {
   ThinSlider,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
-import { BigSwitch, ValueHead } from '@/routes/library/entity/sheet/parts/sheet-parts';
+import { BigSwitch, EndLabels, ValueHead } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
 
@@ -444,11 +444,13 @@ export function LightBody(props: SheetBodyProps) {
               className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
             />
           </div>
-          <div className="flex justify-between font-mono text-micro text-foreground-subtle">
-            <span>{t('entity.sheet.light.warm', 'Warm')}</span>
-            <span>{t('entity.sheet.light.neutral', 'Neutral')}</span>
-            <span>{t('entity.sheet.light.cool', 'Cool')}</span>
-          </div>
+          <EndLabels
+            labels={[
+              t('entity.sheet.light.warm', 'Warm'),
+              t('entity.sheet.light.neutral', 'Neutral'),
+              t('entity.sheet.light.cool', 'Cool'),
+            ]}
+          />
         </div>
       ) : null}
 

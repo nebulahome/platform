@@ -914,30 +914,6 @@ export function MarkChart(props: MarkChartProps) {
   );
 }
 
-/** What the row of times needs. */
-export type AxisRowProps = {
-  /** The four labels, left to right. */
-  readonly labels: readonly string[];
-};
-
-/**
- * The times along the bottom of a chart.
- *
- * @param props - See {@link AxisRowProps}.
- * @returns The row.
- */
-export function AxisRow(props: AxisRowProps) {
-  return (
-    <div className="flex justify-between font-mono text-micro text-foreground-subtle">
-      {props.labels.map((label, index) => (
-        // Two labels may read the same on a short window, so the place keys them.
-        // eslint-disable-next-line react/no-array-index-key -- the labels are positions on the axis
-        <span key={index}>{label}</span>
-      ))}
-    </div>
-  );
-}
-
 /** What the bars of a running total need. */
 export type TotalBarsProps = {
   /** One bar per slot, in the reading's unit; null for a slot not reached yet. */

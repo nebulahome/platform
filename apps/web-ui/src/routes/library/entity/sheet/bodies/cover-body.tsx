@@ -21,6 +21,7 @@ import {
   RoundAction,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
+import { EndLabels } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { TONE_CHOSEN } from '@/routes/library/entity/sheet/tones';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
@@ -98,11 +99,13 @@ function SlatAngle(props: SlatsProps) {
           className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
         />
       </div>
-      <div className="flex justify-between font-mono text-micro text-foreground-subtle">
-        <span>{t('entity.sheet.cover.closed', 'Closed')}</span>
-        <span>{t('entity.sheet.cover.open', 'Open')}</span>
-        {range === 180 ? <span>{t('entity.sheet.cover.closed', 'Closed')}</span> : null}
-      </div>
+      <EndLabels
+        labels={[
+          t('entity.sheet.cover.closed', 'Closed'),
+          t('entity.sheet.cover.open', 'Open'),
+          ...(range === 180 ? [t('entity.sheet.cover.closed', 'Closed')] : []),
+        ]}
+      />
     </div>
   );
 }
