@@ -225,8 +225,10 @@ export function MonthView(props: MonthViewProps) {
                         'pointer-events-auto inline-flex h-6.5 cursor-pointer items-center rounded-pill text-ui-sm tabular transition-colors',
                         'focus-visible:shadow-focus focus-visible:outline-none',
                         isToday
-                          ? 'w-6.5 justify-center bg-primary font-semibold text-primary-foreground hover:bg-primary-hover'
+                          ? 'justify-center bg-primary font-semibold text-primary-foreground hover:bg-primary-hover'
                           : 'px-1.5 hover:bg-surface-high',
+                        // A circle round the day; a pill when the 1st also carries the month ("1 Dec").
+                        isToday && (each.endsWith('-01') ? 'px-2.5 whitespace-nowrap' : 'w-6.5'),
                         !isToday &&
                           (!isInMonth
                             ? 'text-foreground-disabled'

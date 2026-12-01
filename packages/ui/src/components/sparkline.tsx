@@ -365,6 +365,7 @@ type ColumnProps = {
 function Column(props: ColumnProps) {
   const { point, index, count, isActive, span, value, onEnter } = props;
   const { side, top } = tipPlace(index, count, point.y);
+  // No fade: with one per column, a fade crossed between neighbours and the bubble flickered.
   const shown = isActive ? 'opacity-100' : 'opacity-0';
 
   return (
@@ -375,7 +376,7 @@ function Column(props: ColumnProps) {
     >
       <span
         className={cn(
-          'pointer-events-none absolute bottom-0 left-1/2 -ml-px w-px bg-linear-to-b from-(--spark) to-transparent transition-opacity duration-120',
+          'pointer-events-none absolute bottom-0 left-1/2 -ml-px w-px bg-linear-to-b from-(--spark) to-transparent',
           shown,
         )}
         // eslint-disable-next-line react/forbid-dom-props -- the guide starts at the point
@@ -383,7 +384,7 @@ function Column(props: ColumnProps) {
       />
       <span
         className={cn(
-          'pointer-events-none absolute left-1/2 size-2.25 -translate-1/2 rounded-full bg-(--spark) shadow-[0_0_0_2.5px_var(--color-surface),0_0_14px_var(--spark)] transition-opacity duration-120',
+          'pointer-events-none absolute left-1/2 size-2.25 -translate-1/2 rounded-full bg-(--spark) shadow-[0_0_0_2.5px_var(--color-surface),0_0_14px_var(--spark)]',
           shown,
         )}
         // eslint-disable-next-line react/forbid-dom-props -- the dot sits on the point
@@ -391,7 +392,7 @@ function Column(props: ColumnProps) {
       />
       <div
         className={cn(
-          'pointer-events-none absolute z-2 flex flex-col gap-0.75 rounded-field border border-border-strong bg-surface-raised px-2.5 py-1.75 shadow-float transition-opacity duration-120',
+          'pointer-events-none absolute z-2 flex flex-col gap-0.75 rounded-field border border-border-strong bg-surface-raised px-2.5 py-1.75 shadow-float',
           shown,
         )}
         // eslint-disable-next-line react/forbid-dom-props -- the bubble sits beside its point
