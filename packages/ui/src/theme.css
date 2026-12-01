@@ -333,6 +333,11 @@
   --text-mono-reading--line-height: 1;
   --text-mono-reading--letter-spacing: -0.04em;
 
+  /** A tile's big number: the firewall's connections, data, let in, stopped. Mono, set tight. */
+  --text-stat: 32px;
+  --text-stat--line-height: 1;
+  --text-stat--letter-spacing: -0.04em;
+
   /**
    * A code read one character at a time: the six digits of a second factor, one per box. Opened
    * right out, because a person is copying them across from a phone. With `font-mono`.

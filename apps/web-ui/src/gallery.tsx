@@ -87,7 +87,7 @@ import { Sidebar } from '@/components/sidebar';
 import { CONTAINER_QUERY_KEYS } from '@/containers/api';
 import { AppWindowsSample } from '@/gallery-app-windows';
 import { BrokerGallery } from '@/gallery-brokers';
-import { FirewallSample } from '@/gallery-firewall';
+import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { PACKAGE_QUERY_KEYS } from '@/packages/api';
@@ -1556,6 +1556,13 @@ function Gallery() {
               <PanelNote>A tier cannot keep data for less time than the one above it.</PanelNote>
             </Panel>
           </div>
+        </Section>
+
+        <Section
+          title="Firewall tiles"
+          note="The four tiles of System › Firewall: a full day, nothing from the internet, sizes not measured, nothing at all. Point at a chart, or tab to it and use the arrows."
+        >
+          <FirewallTilesSample />
         </Section>
 
         <Section

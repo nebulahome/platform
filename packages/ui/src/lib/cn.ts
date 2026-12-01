@@ -31,6 +31,7 @@ const twMerge = extendTailwindMerge({
         'mono-caption',
         'mono-ui',
         'mono-reading',
+        'stat',
         'code',
       ],
       radius: [

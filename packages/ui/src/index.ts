@@ -167,6 +167,17 @@ export {
 } from './components/modal.js';
 export { PageHeader, type PageHeaderProps } from './components/page-header.js';
 export { SaveBar, type SaveBarProps } from './components/save-bar.js';
+export {
+  SPARK_HEIGHT,
+  Sparkline,
+  sparkLine,
+  sparkPoints,
+  StatTile,
+  tipPlace,
+  type SparklineProps,
+  type SparkPoint,
+  type StatTileProps,
+} from './components/sparkline.js';
 export { ToggleChip, type ToggleChipProps } from './components/toggle-chip.js';
 export { Panel, type PanelProps } from './components/panel.js';
 export { PanelNote, type PanelNoteProps } from './components/panel-note.js';

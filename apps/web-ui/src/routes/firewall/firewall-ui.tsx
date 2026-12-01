@@ -102,56 +102,6 @@ export function LegendChip(props: {
 }
 
 /**
- * A small line of values, with a soft area under it.
- *
- * @param props - The line.
- * @param props.values - The values, oldest first.
- * @param props.tone - Its colour, a CSS value.
- * @param props.width - Its width in pixels.
- * @param props.height - Its height in pixels.
- * @returns The sparkline.
- */
-export function Sparkline(props: {
-  readonly values: readonly number[];
-  readonly tone: string;
-  readonly width?: number;
-  readonly height?: number;
-}) {
-  const { values, tone, width = 120, height = 34 } = props;
-  const max = Math.max(...values, 1);
-  const step = width / Math.max(1, values.length - 1);
-  const points = values
-    .map(
-      (value, index) =>
-        `${(index * step).toFixed(1)},${(height - 2 - (value / max) * (height - 6)).toFixed(1)}`,
-    )
-    .join(' ');
-  return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${String(width)} ${String(height)}`}
-      aria-hidden="true"
-      className="block shrink-0"
-    >
-      <polygon
-        points={`0,${String(height)} ${points} ${String(width)},${String(height)}`}
-        fill={tone}
-        fillOpacity={0.1}
-      />
-      <polyline
-        points={points}
-        fill="none"
-        stroke={tone}
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-/**
  * A country's code, as a small mono chip.
  *
  * @param props - The code.
@@ -190,22 +140,5 @@ export function ToneDot(props: { readonly tone: TrafficTone; readonly size?: 6 |
         TONE_CLASS[props.tone].bg,
       )}
     />
-  );
-}
-
-/**
- * Spreads a series into a few points for a sparkline, summing each stretch.
- *
- * @param values - The series, oldest first.
- * @param points - How many points.
- * @returns The sums.
- */
-export function sparkOf(values: readonly number[], points = 12): number[] {
-  if (values.length <= points) return [...values];
-  const size = values.length / points;
-  return [...Array<number>(points).keys()].map((index) =>
-    values
-      .slice(Math.floor(index * size), Math.floor((index + 1) * size))
-      .reduce((sum, value) => sum + value, 0),
   );
 }
