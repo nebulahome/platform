@@ -41,7 +41,7 @@ import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { OPEN_SEARCH_AND_FACET, searchAndFacetCodec } from '@/library/list-filters';
 import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
-import { SettingsRow, SettingsSection } from '@/routes/settings/settings-ui';
+import { SecretCode, SettingsRow, SettingsSection } from '@/routes/settings/settings-ui';
 import { TrustedSwitch } from '@/routes/settings/trusted-switch';
 import {
   SETTINGS_QUERY_KEYS,
@@ -409,9 +409,7 @@ export function TokensPanel() {
           </div>
         ) : (
           <div className="flex flex-col gap-3">
-            <code className="rounded-field border border-border bg-surface-high px-3 py-2.5 font-mono text-ui break-all text-foreground">
-              {secret}
-            </code>
+            <SecretCode>{secret}</SecretCode>
 
             <Button
               variant="ghost"

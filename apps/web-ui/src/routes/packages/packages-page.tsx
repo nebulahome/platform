@@ -17,17 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { PACKAGE_STATES, type PackageState } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  BrowseTile,
-  Button,
-  Checkbox,
-  cn,
-  EmptyState,
-  NoMatches,
-  SearchField,
-  TILE_GRID,
-} from '@nebulahome/ui';
+import { AppIcon, BrowseTile, Button, EmptyState, NoMatches, TILE_GRID } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { text, translate } from '@/i18n/messages';
@@ -38,8 +28,9 @@ import { useListState } from '@/lib/use-list-state';
 import { OPEN_PACKAGE_FILTER, packageFilterCodec } from '@/library/list-filters';
 import { fetchAvailablePackages, PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { useInstalledPackages } from '@/packages/use-packages';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryPage } from '@/routes/library/library-page';
+import { StateFacet, SearchWithInstall } from '@/routes/packages/catalogue-tools';
 import { InstallPackagesDialog } from '@/routes/packages/install-packages-dialog';
 import { PACKAGE_STATE_OF, PackageTile } from '@/routes/packages/package-tile';
 
@@ -147,49 +138,20 @@ export function PackagesPage() {
                 setFilter({ ...filter, states: [] });
               }}
             >
-              <Facet
+              <StateFacet
                 title={t('packages.packages.state', 'State')}
-                aside={
-                  filter.states.length === 0
-                    ? undefined
-                    : t('packages.packages.selected', {
-                        count: filter.states.length,
-                        defaultValue_one: '{{count}} selected',
-                        defaultValue_other: '{{count}} selected',
-                      })
-                }
-              >
-                <div className="flex flex-col gap-3">
-                  {PACKAGE_STATES.map((state) => (
-                    <Checkbox
-                      key={state}
-                      // A state no package is in stays offered, quieter: one may yet get there.
-                      className={cn(!counts.has(state) && 'opacity-45')}
-                      label={
-                        <span className="flex items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className={cn('size-1.5 rounded-full', DOTS[state])}
-                          />
-                          {text(PACKAGE_STATE_OF[state].label)}
-                        </span>
-                      }
-                      count={counts.get(state) ?? 0}
-                      isChecked={filter.states.includes(state)}
-                      onChange={(isChecked) => {
-                        toggleState(state, isChecked);
-                      }}
-                    />
-                  ))}
-                </div>
-              </Facet>
+                states={PACKAGE_STATES}
+                chosen={filter.states}
+                counts={counts}
+                label={(state) => text(PACKAGE_STATE_OF[state].label)}
+                dot={(state) => DOTS[state]}
+                onToggle={toggleState}
+              />
             </FilterSheet>
-            <SearchField
+            <SearchWithInstall
               placeholder={t('packages.packages.searchPackages', 'Search packages…')}
               value={filter.search}
-              // On a phone the pill takes what the page's margins and the Filter leave.
-              className={canInstall ? 'w-[min(24rem,calc(100vw-12rem))] lg:w-96' : ''}
-              action={
+              install={
                 canInstall ? (
                   <Button
                     size="compact"

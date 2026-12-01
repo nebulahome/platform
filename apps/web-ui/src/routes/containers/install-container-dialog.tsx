@@ -317,7 +317,7 @@ function ImageSearch(props: ImageSearchProps) {
  * @param props.children - Its rows.
  * @returns The section.
  */
-function SettingsSection(props: {
+function ContainerSection(props: {
   readonly id: string;
   readonly title: string;
   readonly note?: ReactNode;
@@ -725,7 +725,7 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
               submit();
             }}
           >
-            <SettingsSection
+            <ContainerSection
               id="install-general"
               title={t('containers.installContainerDialog.general', 'General')}
             >
@@ -802,9 +802,9 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
                   </span>
                 </p>
               )}
-            </SettingsSection>
+            </ContainerSection>
 
-            <SettingsSection
+            <ContainerSection
               id="install-ports"
               title={t('containers.installContainerDialog.ports', 'Ports')}
               note={
@@ -914,9 +914,9 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
                       />
                     </div>
                   ))}
-            </SettingsSection>
+            </ContainerSection>
 
-            <SettingsSection
+            <ContainerSection
               id="install-storage"
               title={t('containers.installContainerDialog.storage', 'Storage')}
               note={
@@ -1036,9 +1036,9 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
                   />
                 </div>
               ))}
-            </SettingsSection>
+            </ContainerSection>
 
-            <SettingsSection
+            <ContainerSection
               id="install-environment"
               title={t('containers.installContainerDialog.environment', 'Environment')}
               note={
@@ -1100,9 +1100,9 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
                   />
                 </div>
               ))}
-            </SettingsSection>
+            </ContainerSection>
 
-            <SettingsSection
+            <ContainerSection
               id="install-devices"
               title={t('containers.installContainerDialog.devices', 'Devices')}
               note={
@@ -1185,9 +1185,9 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
                   />
                 </div>
               ))}
-            </SettingsSection>
+            </ContainerSection>
 
-            <SettingsSection
+            <ContainerSection
               id="install-network"
               title={t('containers.installContainerDialog.network', 'Network')}
               note={
@@ -1217,7 +1217,7 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
                   edit({ network });
                 }}
               />
-            </SettingsSection>
+            </ContainerSection>
           </form>
         </div>
       )}

@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
+import { IconButton } from './icon-button.js';
 
 /** What a stepper needs. */
 export type StepperProps = {
@@ -76,12 +77,6 @@ export function stepValue(
   return Number(Math.min(bounds.max, Math.max(bounds.min, next)).toFixed(decimals));
 }
 
-/** The classes of the two round buttons. */
-const BUTTON =
-  'press-scale flex size-control shrink-0 items-center justify-center rounded-pill border ' +
-  'border-border-strong bg-surface-raised text-foreground hover:enabled:bg-surface-high ' +
-  'disabled:cursor-not-allowed disabled:opacity-45';
-
 /**
  * Renders a stepper.
  *
@@ -103,7 +98,8 @@ export function Stepper(props: StepperProps) {
     size = 'large',
   } = props;
   const isField = size === 'field';
-  const button = isField ? cn(BUTTON, 'size-7.5') : BUTTON;
+  // In a field the two buttons fit its 38px height.
+  const button = isField ? 'size-7.5' : undefined;
   const bounds = { min, max, step };
 
   /**
@@ -141,10 +137,10 @@ export function Stepper(props: StepperProps) {
         isField ? undefined : className,
       )}
     >
-      <button
-        type="button"
-        aria-label={t('ui.stepper.lower', 'Lower {{label}}', { label })}
-        title={t('ui.stepper.lower', 'Lower {{label}}', { label })}
+      <IconButton
+        variant="raised"
+        size="large"
+        label={t('ui.stepper.lower', 'Lower {{label}}', { label })}
         className={button}
         disabled={disabled || value <= min}
         onClick={() => {
@@ -152,7 +148,7 @@ export function Stepper(props: StepperProps) {
         }}
       >
         <AppIcon id="minus" size={16} />
-      </button>
+      </IconButton>
       <div
         role="spinbutton"
         tabIndex={disabled ? -1 : 0}
@@ -172,10 +168,10 @@ export function Stepper(props: StepperProps) {
       >
         {format(value)}
       </div>
-      <button
-        type="button"
-        aria-label={t('ui.stepper.raise', 'Raise {{label}}', { label })}
-        title={t('ui.stepper.raise', 'Raise {{label}}', { label })}
+      <IconButton
+        variant="raised"
+        size="large"
+        label={t('ui.stepper.raise', 'Raise {{label}}', { label })}
         className={button}
         disabled={disabled || value >= max}
         onClick={() => {
@@ -183,7 +179,7 @@ export function Stepper(props: StepperProps) {
         }}
       >
         <AppIcon id="plus" size={16} />
-      </button>
+      </IconButton>
     </div>
   );
 

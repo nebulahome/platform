@@ -337,6 +337,50 @@ export function SettingsRow(props: SettingsRowProps) {
   );
 }
 
+/** The well a secret is shown in, once: a key, a token, recovery codes. */
+const SECRET_WELL = 'rounded-field border border-border bg-surface-high';
+
+/**
+ * A secret shown once to be copied: a two-factor key, an API token.
+ *
+ * @param props - The secret.
+ * @param props.children - The secret.
+ * @param props.className - Layout only.
+ * @returns The secret, in mono.
+ */
+export function SecretCode(props: { readonly children: ReactNode; readonly className?: string }) {
+  return (
+    <code
+      className={cn(
+        SECRET_WELL,
+        'px-3 py-2.5 font-mono text-ui break-all text-foreground',
+        props.className,
+      )}
+    >
+      {props.children}
+    </code>
+  );
+}
+
+/**
+ * Recovery codes shown once, two to a line, in the same well as {@link SecretCode}.
+ *
+ * @param props - The codes.
+ * @param props.codes - The codes.
+ * @returns The list.
+ */
+export function SecretCodeList(props: { readonly codes: readonly string[] }) {
+  return (
+    <ul className={cn(SECRET_WELL, 'grid grid-cols-2 gap-1.5 p-3')}>
+      {props.codes.map((code) => (
+        <li key={code} className="font-mono text-ui text-foreground">
+          {code}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * A line at the foot of a card, under its rows: what the rows cannot say on their own.
  *

@@ -7,9 +7,8 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { cn } from '../lib/cn.js';
-
 import { AppIcon } from './app-icon.js';
+import { IconButton } from './icon-button.js';
 import { Menu, type MenuItem } from './menu.js';
 
 /** What the menu needs. */
@@ -44,21 +43,17 @@ export function OverflowMenu(props: OverflowMenuProps) {
       items={items}
       className={className}
       trigger={({ isOpen, toggle, buttonRef }) => (
-        <button
+        <IconButton
           ref={buttonRef}
-          type="button"
-          aria-label={label}
-          title={label}
+          variant="raised"
+          size="large"
+          label={label}
           aria-haspopup="menu"
           aria-expanded={isOpen}
           onClick={toggle}
-          className={cn(
-            'press inline-flex size-control shrink-0 items-center justify-center rounded-pill border border-border-strong',
-            'bg-surface-raised text-foreground-muted transition-colors hover:bg-surface-high hover:text-foreground',
-          )}
         >
           <AppIcon id="ellipsis-vertical" size={16} />
-        </button>
+        </IconButton>
       )}
     />
   );

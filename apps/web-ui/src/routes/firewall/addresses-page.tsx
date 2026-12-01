@@ -6,7 +6,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import { useSearchParams } from 'react-router';
 
 import {
   ADDRESS_STATES,
@@ -44,7 +44,7 @@ import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
 
 import { AddressDialogHost, useAddressParam } from './address-dialog';
 import { stateLabel, stateTextClass } from './address-parts';
-import { CountryCode } from './firewall-ui';
+import { CountryCode, Crumb, FirewallFrame } from './firewall-ui';
 
 /** Rows a page holds. */
 const PAGE_SIZE = 50;
@@ -80,7 +80,6 @@ function isState(value: string | null): value is AddressState {
  */
 export function AddressesPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const { open } = useAddressParam();
   const [params, setParams] = useSearchParams();
   const [search, setSearch] = useState(params.get('q') ?? '');
@@ -194,18 +193,9 @@ export function AddressesPage() {
   const to = Math.min(total, (page + 1) * PAGE_SIZE);
 
   return (
-    <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-4 pt-6 pb-10 *:shrink-0">
+    <FirewallFrame gap={4}>
       <PageHeader
-        crumb={
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 text-ui-sm text-foreground-subtle hover:text-foreground"
-            onClick={() => void navigate('/firewall')}
-          >
-            <AppIcon id="chevron-left" className="size-3.5" />
-            {t('nav.firewall', 'Firewall')}
-          </button>
-        }
+        crumb={<Crumb to="/firewall" label={t('nav.firewall', 'Firewall')} />}
         title={
           <span className="flex items-baseline gap-2.5">
             {t('firewall.addresses.title', 'Addresses')}
@@ -404,6 +394,6 @@ export function AddressesPage() {
       </Card>
 
       <AddressDialogHost />
-    </div>
+    </FirewallFrame>
   );
 }

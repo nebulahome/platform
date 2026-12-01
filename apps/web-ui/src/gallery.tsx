@@ -64,6 +64,7 @@ import {
   SaveBar,
   SearchField,
   Section as KitSection,
+  SegmentBar,
   Segmented,
   SelectField,
   SetupSteps,
@@ -1306,6 +1307,29 @@ function Gallery() {
               </p>
             </Callout>
             <Callout tone="danger" icon="shield-x" title="The firewall stopped watching" />
+          </div>
+        </Section>
+
+        <Section
+          title="Segment bar"
+          note="Shares of a whole as coloured segments: thin in a row, on the well; thick as a card's gauge."
+        >
+          <div className="flex w-full flex-col gap-4">
+            <SegmentBar
+              segments={[
+                { id: 'in', share: 0.62, fill: 'bg-primary' },
+                { id: 'stop', share: 0.21, fill: 'bg-tag-orange' },
+                { id: 'out', share: 0.004, fill: 'bg-tag-cyan' },
+              ]}
+            />
+            <SegmentBar
+              size="thick"
+              segments={[
+                { id: 'core', share: 0.18, fill: 'bg-primary' },
+                { id: 'media', share: 0.34, fill: 'bg-tag-violet' },
+                { id: 'free', share: 0.48, fill: 'bg-surface-raised' },
+              ]}
+            />
           </div>
         </Section>
 
