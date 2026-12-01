@@ -51,6 +51,7 @@ import {
   type SheetRange,
 } from '@/routes/library/entity/sheet/sheet-types';
 import {
+  BINARY_TILE,
   TILE_LIT,
   TILE_REST,
   TONE_TEXT,
@@ -640,19 +641,6 @@ const PLAIN_BINARY: BinaryLook = { tone: 'violet', on: 'circle-dot', off: 'circl
 export function binaryLookOf(deviceClass: string | null): BinaryLook {
   return BINARY_LOOKS[deviceClass ?? ''] ?? PLAIN_BINARY;
 }
-
-/** A binary sensor's tile while on: tinted in its colour, its glyph in the same colour. */
-const BINARY_TILE: Readonly<Record<SheetTone, string>> = {
-  lamp: 'border-lamp/40 bg-lamp/16 text-lamp',
-  primary: 'border-primary/40 bg-primary/16 text-primary',
-  success: 'border-success/40 bg-success/16 text-success',
-  heat: 'border-heat/40 bg-heat/16 text-heat',
-  cyan: 'border-cyan/40 bg-cyan/16 text-cyan',
-  media: 'border-media/40 bg-media/16 text-media',
-  violet: 'border-violet/40 bg-violet/16 text-violet',
-  danger: 'border-danger/40 bg-danger/16 text-danger',
-  muted: TILE_REST,
-};
 
 /**
  * The body of a binary sensor.

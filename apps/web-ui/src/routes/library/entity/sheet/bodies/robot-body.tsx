@@ -32,7 +32,7 @@ import {
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
-import { TONE_TEXT, type SheetTone } from '@/routes/library/entity/sheet/tones';
+import { MAIN_FILL, TONE_TEXT, type SheetTone } from '@/routes/library/entity/sheet/tones';
 
 /** The words of a robot's activities. */
 const ACTIVITIES: Readonly<Record<string, Message>> = {
@@ -50,13 +50,6 @@ const CLEAN_MODES: Readonly<Record<string, Message>> = {
   vacuum: defineMessage('entity.sheet.robot.vacuum', 'Vacuum'),
   mop: defineMessage('entity.sheet.robot.mop', 'Mop'),
   vacuum_and_mop: defineMessage('entity.sheet.robot.both', 'Both'),
-};
-
-/** The main button's look: filled in the robot's colour. */
-const MAIN_FILL: Readonly<Partial<Record<SheetTone, string>>> = {
-  cyan: 'bg-cyan text-canvas shadow-[0_10px_28px_-14px_color-mix(in_oklab,var(--color-cyan)_90%,transparent)]',
-  success:
-    'bg-success text-canvas shadow-[0_10px_28px_-14px_color-mix(in_oklab,var(--color-success)_90%,transparent)]',
 };
 
 /** One round button beside the main one. */

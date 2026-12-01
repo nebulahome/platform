@@ -13,6 +13,7 @@ import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 import { clockText } from '@/lib/format-time';
 import { usePicked } from '@/routes/library/entity/sheet/parts/option-list';
 import {
+  PLAIN_RING,
   TILE_LIT,
   TONE_BAR,
   TONE_CHOSEN,
@@ -312,10 +313,16 @@ export function LevelBar(props: LevelBarProps) {
   );
 }
 
+/** A quick level with words of its own: a cover's "Closed" at 0. */
+export type QuickPick = {
+  readonly value: number;
+  readonly label: string;
+};
+
 /** What the quick levels need. */
 export type QuickPicksProps = {
-  /** The levels, in percent. */
-  readonly values: readonly number[];
+  /** The levels, in percent; a bare number reads as its percentage. */
+  readonly values: readonly (number | QuickPick)[];
 
   /** The level now, when the thing is on. */
   readonly value: number | null;
@@ -342,25 +349,32 @@ export function QuickPicks(props: QuickPicksProps) {
 
   return (
     <div className="grid grid-cols-4 gap-2">
-      {values.map((each) => (
-        <button
-          key={each}
-          type="button"
-          disabled={disabled}
-          onClick={() => {
-            onPick(each);
-          }}
-          className={cn(
-            'press entity-tint h-9 cursor-pointer rounded-tile border text-ui-sm font-medium tabular',
-            'disabled:cursor-not-allowed',
-            value === each
-              ? cn('entity-pop', TONE_CHOSEN[tone])
-              : 'border-border-strong bg-surface-raised text-foreground',
-          )}
-        >
-          {t('entity.sheet.percent', '{{value}}%', { value: each })}
-        </button>
-      ))}
+      {values.map((each) => {
+        const pick =
+          typeof each === 'number'
+            ? { value: each, label: t('entity.sheet.percent', '{{value}}%', { value: each }) }
+            : each;
+
+        return (
+          <button
+            key={pick.value}
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              onPick(pick.value);
+            }}
+            className={cn(
+              'press entity-tint h-9 cursor-pointer rounded-tile border text-ui-sm font-medium tabular',
+              'disabled:cursor-not-allowed',
+              value === pick.value
+                ? cn('entity-pop', TONE_CHOSEN[tone])
+                : 'border-border-strong bg-surface-raised text-foreground',
+            )}
+          >
+            {pick.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -556,7 +570,7 @@ export function RoundAction(props: RoundActionProps) {
         'press-scale flex shrink-0 cursor-pointer items-center justify-center rounded-full border p-0',
         'transition-colors duration-300 hover:border-foreground-subtle disabled:cursor-not-allowed disabled:opacity-50',
         props.isLit === true
-          ? 'border-primary/50 bg-primary/12 text-primary'
+          ? TONE_CHOSEN.primary
           : 'border-border-strong bg-surface-raised text-foreground',
 
         size === 'large' ? 'size-13' : 'size-11',
@@ -577,19 +591,6 @@ export type BatteryRingProps = {
 
   /** The glyph inside the plain ring. */
   readonly icon: UiIconId;
-};
-
-/** The plain ring of a robot without a battery reading, in its colour. */
-const PLAIN_RING: Readonly<Record<SheetTone, string>> = {
-  lamp: 'border-lamp/45 bg-lamp/10 text-lamp',
-  primary: 'border-primary/45 bg-primary/10 text-primary',
-  success: 'border-success/45 bg-success/10 text-success',
-  heat: 'border-heat/45 bg-heat/10 text-heat',
-  cyan: 'border-cyan/45 bg-cyan/10 text-cyan',
-  media: 'border-media/45 bg-media/10 text-media',
-  violet: 'border-violet/45 bg-violet/10 text-violet',
-  danger: 'border-danger/45 bg-danger/10 text-danger',
-  muted: 'border-border-strong bg-surface-raised text-foreground-muted',
 };
 
 /**

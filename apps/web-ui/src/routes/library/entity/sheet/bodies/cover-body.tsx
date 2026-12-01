@@ -16,8 +16,13 @@ import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
 
 import { paramsOf } from '@/library/entity-control';
 import { CoverPicture } from '@/routes/library/entity/sheet/illustrations/cover-picture';
-import { RoundAction, useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls';
+import {
+  QuickPicks,
+  RoundAction,
+  useSinceLine,
+} from '@/routes/library/entity/sheet/parts/sheet-controls';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
+import { TONE_CHOSEN } from '@/routes/library/entity/sheet/tones';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
 
 /** What the slat row needs. */
@@ -233,7 +238,7 @@ export function CoverBody(props: SheetBodyProps) {
                     'press inline-flex h-12 cursor-pointer items-center gap-2.5 rounded-card border px-3.5 text-ui font-medium transition-colors duration-300 disabled:cursor-not-allowed',
                     // While it moves, Stop is lit: the way to halt it, where it always is.
                     isMoving && action.key === 'stop'
-                      ? 'border-primary/50 bg-primary/12 text-primary'
+                      ? TONE_CHOSEN.primary
                       : 'border-border-strong bg-surface-raised text-foreground',
                   )}
                 >
@@ -378,30 +383,18 @@ export function CoverBody(props: SheetBodyProps) {
       ) : null}
 
       {hasPosition && !hasTilt ? (
-        <div className="grid grid-cols-4 gap-2">
-          {[0, 25, 50, 100].map((each) => (
-            <button
-              key={each}
-              type="button"
-              disabled={disabled}
-              onClick={() => {
-                moveTo(each);
-              }}
-              className={cn(
-                'press h-9 cursor-pointer rounded-tile border px-3 text-ui-sm font-medium tabular transition-colors duration-200 disabled:cursor-not-allowed',
-                shown === each
-                  ? 'entity-pop border-primary/50 bg-primary/12 text-primary'
-                  : 'border-border-strong bg-surface-raised text-foreground hover:border-foreground-subtle',
-              )}
-            >
-              {each === 0
-                ? t('entity.sheet.cover.closed', 'Closed')
-                : each === 100
-                  ? t('entity.sheet.cover.open', 'Open')
-                  : t('entity.sheet.percent', '{{value}}%', { value: each })}
-            </button>
-          ))}
-        </div>
+        <QuickPicks
+          values={[
+            { value: 0, label: t('entity.sheet.cover.closed', 'Closed') },
+            25,
+            50,
+            { value: 100, label: t('entity.sheet.cover.open', 'Open') },
+          ]}
+          value={shown}
+          tone="primary"
+          disabled={disabled}
+          onPick={moveTo}
+        />
       ) : null}
     </div>
   );
