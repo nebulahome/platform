@@ -25,6 +25,7 @@ import {
   AppIcon,
   Badge,
   Button,
+  Callout,
   Card,
   CardHead,
   Chip,
@@ -1282,6 +1283,30 @@ function Gallery() {
           />
           <ToggleChip isOn dot="tag-teal" label="Your network" count="3.4k" />
           <ToggleChip isOn size="large" label="Internet" count={12} onToggle={doNothing} />
+        </Section>
+
+        <Section
+          title="Callout"
+          note="A notice in a page: what happens, then what still works and what to do."
+        >
+          <div className="flex w-full flex-col gap-3">
+            <Callout tone="info" icon="info" title="Watching only">
+              <p className="m-0 text-ui-sm text-foreground-muted">
+                Rules are kept and apply once blocking is back.
+              </p>
+            </Callout>
+            <Callout tone="success" icon="circle-check" title="Location data is up to date" />
+            <Callout
+              tone="warning"
+              icon="triangle-alert"
+              title="Sizes are not measured on this computer"
+            >
+              <p className="m-0 text-ui-sm text-foreground-muted">
+                Turn on connection accounting on the host.
+              </p>
+            </Callout>
+            <Callout tone="danger" icon="shield-x" title="The firewall stopped watching" />
+          </div>
         </Section>
 
         <Section

@@ -7,58 +7,10 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FirewallOverview } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { Callout } from '@nebulahome/ui';
 
 import { clockText } from '@/lib/format-time';
 import { Snippet } from '@/routes/library/broker-parts';
-
-/** A notice's colour: amber for what needs doing, cyan for what is only said, red for what stopped. */
-type NoticeTone = 'warning' | 'info' | 'danger';
-
-/** The classes of each colour: the card and the icon's chip. */
-const NOTICE_CLASS: Readonly<Record<NoticeTone, { card: string; chip: string }>> = {
-  warning: { card: 'border-warning-line bg-warning-soft', chip: 'bg-warning-soft text-warning' },
-  danger: { card: 'border-danger-line bg-danger-soft', chip: 'bg-danger-soft text-danger' },
-  info: { card: 'border-tag-cyan/40 bg-tag-cyan/6', chip: 'bg-tag-cyan/14 text-tag-cyan' },
-};
-
-/**
- * One notice.
- *
- * @param props - The notice.
- * @param props.tone - Its colour.
- * @param props.icon - Its icon.
- * @param props.title - What happens.
- * @param props.children - What still works, what to do.
- * @returns The notice.
- */
-function Notice(props: {
-  readonly tone: NoticeTone;
-  readonly icon: UiIconId;
-  readonly title: string;
-  readonly children: ReactNode;
-}) {
-  const look = NOTICE_CLASS[props.tone];
-  return (
-    <section
-      role={props.tone === 'info' ? 'note' : 'status'}
-      className={cn('flex items-start gap-3.5 rounded-card border px-4.5 py-4', look.card)}
-    >
-      <span
-        className={cn(
-          'inline-flex size-9 shrink-0 items-center justify-center rounded-field',
-          look.chip,
-        )}
-      >
-        <AppIcon id={props.icon} className="size-4.5" />
-      </span>
-      <div className="flex min-w-0 grow flex-col gap-2">
-        <span className="text-ui font-medium text-foreground">{props.title}</span>
-        {props.children}
-      </div>
-    </section>
-  );
-}
 
 /**
  * A notice's text.
@@ -86,7 +38,7 @@ export function FirewallNotices(props: { readonly overview: FirewallOverview }) 
 
   if (watch === null) {
     notices.push(
-      <Notice
+      <Callout
         key="silent"
         tone="warning"
         icon="shield-alert"
@@ -98,11 +50,11 @@ export function FirewallNotices(props: { readonly overview: FirewallOverview }) 
             'The part of Nebula that reads the connections hasn’t spoken since Nebula started. It is part of the image from this version on; if this stays after a restart, the log of the Nebula container says why.',
           )}
         </Text>
-      </Notice>,
+      </Callout>,
     );
   } else if (!watch.canAdmin) {
     notices.push(
-      <Notice
+      <Callout
         key="admin"
         tone="warning"
         icon="shield-alert"
@@ -116,11 +68,11 @@ export function FirewallNotices(props: { readonly overview: FirewallOverview }) 
         </Text>
         <Snippet code={'cap_add:\n  - NET_ADMIN'} />
         <Snippet code="docker compose up -d" />
-      </Notice>,
+      </Callout>,
     );
   } else if (!watch.canWatch) {
     notices.push(
-      <Notice
+      <Callout
         key="watch"
         tone="warning"
         icon="shield-alert"
@@ -131,11 +83,11 @@ export function FirewallNotices(props: { readonly overview: FirewallOverview }) 
             reason: watch.reason ?? t('firewall.notice.noReason', 'no reason given'),
           })}
         </Text>
-      </Notice>,
+      </Callout>,
     );
   } else if (overview.isStale) {
     notices.push(
-      <Notice
+      <Callout
         key="stale"
         tone="danger"
         icon="activity"
@@ -150,13 +102,13 @@ export function FirewallNotices(props: { readonly overview: FirewallOverview }) 
             { time: clockText(watch.at) },
           )}
         </Text>
-      </Notice>,
+      </Callout>,
     );
   }
 
   if (watch?.isPaused === true) {
     notices.push(
-      <Notice
+      <Callout
         key="paused"
         tone="warning"
         icon="pause"
@@ -168,13 +120,13 @@ export function FirewallNotices(props: { readonly overview: FirewallOverview }) 
             'Nebula started with FIREWALL_OFF=1, the way back in when you are locked out. Connections are still counted. Remove the variable from the compose file and restart Nebula to turn the rules back on.',
           )}
         </Text>
-      </Notice>,
+      </Callout>,
     );
   }
 
   if (overview.internet === 'countries' && overview.geoip === 'never') {
     notices.push(
-      <Notice
+      <Callout
         key="geoip"
         tone="warning"
         icon="globe"
@@ -186,13 +138,13 @@ export function FirewallNotices(props: { readonly overview: FirewallOverview }) 
             'The country rule needs the location data, and it isn’t on this server yet. Until it arrives the rule waits. Blocks and automatic blocking keep working.',
           )}
         </Text>
-      </Notice>,
+      </Callout>,
     );
   }
 
   if (watch?.canWatch === true && !watch.hasBytes) {
     notices.push(
-      <Notice
+      <Callout
         key="bytes"
         tone="info"
         icon="gauge"
@@ -206,13 +158,13 @@ export function FirewallNotices(props: { readonly overview: FirewallOverview }) 
         </Text>
         <Snippet code="sudo sysctl -w net.netfilter.nf_conntrack_acct=1" />
         <Snippet code="echo net.netfilter.nf_conntrack_acct=1 | sudo tee /etc/sysctl.d/90-nebula.conf" />
-      </Notice>,
+      </Callout>,
     );
   }
 
   if (watch?.network === 'bridge') {
     notices.push(
-      <Notice
+      <Callout
         key="bridge"
         tone="info"
         icon="container"
@@ -224,7 +176,7 @@ export function FirewallNotices(props: { readonly overview: FirewallOverview }) 
             'Nebula runs here in bridge mode, so the containers it installed have ports of their own that the firewall can’t see or stop. The web interface and MQTT are covered. Run Nebula with the host network to cover the containers too.',
           )}
         </Text>
-      </Notice>,
+      </Callout>,
     );
   }
 
