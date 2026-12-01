@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isUpdateOffered } from '@nebulahome/contracts';
-import { Button, ConfirmDialog } from '@nebulahome/ui';
+import { Button, ConfirmDialog, ProgressBar } from '@nebulahome/ui';
 
 import { paramsOf } from '@/library/entity-control';
 import {
@@ -70,25 +70,10 @@ export function UpdateControl(props: ControlProps) {
             {firmware.latestVersion === null ? '' : ` ${firmware.latestVersion}`}
             {progress === null ? '…' : ` · ${String(Math.round(progress))}%`}
           </p>
-          <div
-            role="progressbar"
-            aria-label={t('entity.controls.updateControl.firmwareUpdate', 'Firmware update')}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            {...(progress === null ? {} : { 'aria-valuenow': Math.round(progress) })}
-            className="h-1.5 overflow-hidden rounded-full bg-surface-raised"
-          >
-            <div
-              className={
-                progress === null
-                  ? 'h-full w-1/3 animate-pulse rounded-full bg-primary'
-                  : 'h-full rounded-full bg-primary transition-[width] duration-500'
-              }
-              /* eslint-disable-next-line react/forbid-dom-props -- how far the install got is
-                 a live value, not a token (RULES.md 15.3). */
-              style={progress === null ? undefined : { width: `${String(progress)}%` }}
-            />
-          </div>
+          <ProgressBar
+            percent={progress === null ? null : Math.round(progress)}
+            label={t('entity.controls.updateControl.firmwareUpdate', 'Firmware update')}
+          />
         </div>
       ) : isOffered ? (
         <p className="text-ui text-foreground-muted">

@@ -17,7 +17,7 @@ import { useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView } from '@nebulahome/contracts';
-import { AppIcon, CatalogueIcon, cn } from '@nebulahome/ui';
+import { AppIcon, CatalogueIcon, cn, Note } from '@nebulahome/ui';
 
 import { durationText } from '@/library/history-stats';
 import { drawerContentOf } from '@/routes/library/entity/sheet/history';
@@ -298,34 +298,33 @@ export function EntitySheet(props: EntitySheetProps) {
         </div>
 
         {isEnabled ? null : (
-          <div className="mx-5 flex animate-arrive items-center gap-2.5 rounded-tile border border-border-strong bg-foreground-muted/8 px-3 py-2.5 text-ui-sm text-foreground-muted">
-            <AppIcon id="eye-off" size={16} />
-            <span className="grow">
-              {t('entity.sheet.disabled', 'Disabled. Hidden from pickers, states not recorded.')}
-            </span>
-            <button
-              type="button"
-              onClick={onEnable}
-              className="press h-7 cursor-pointer rounded-pill border border-border-strong bg-surface-raised px-2.5 text-caption font-medium whitespace-nowrap text-foreground transition-colors duration-200 hover:border-foreground-subtle"
-            >
-              {t('entity.sheet.enable', 'Enable')}
-            </button>
-          </div>
+          <Note
+            tone="accent"
+            className="mx-5 animate-arrive"
+            action={
+              <button
+                type="button"
+                onClick={onEnable}
+                className="press h-7 cursor-pointer rounded-pill border border-border-strong bg-surface-raised px-2.5 text-caption font-medium whitespace-nowrap text-foreground transition-colors duration-200 hover:border-foreground-subtle"
+              >
+                {t('entity.sheet.enable', 'Enable')}
+              </button>
+            }
+          >
+            {t('entity.sheet.disabled', 'Disabled. Hidden from pickers, states not recorded.')}
+          </Note>
         )}
 
         {!isEnabled || entity.isAvailable ? null : (
-          <div className="mx-5 flex animate-arrive items-center gap-2.5 rounded-tile border border-danger/30 bg-danger/8 px-3 py-2.5 text-ui-sm text-danger">
-            <AppIcon id="wifi-off" size={16} />
-            <span>
-              {silentFor === null
-                ? t('entity.sheet.neverAnswered', 'Not answering yet.')
-                : t(
-                    'entity.sheet.notAnswering',
-                    'Not answering for {{duration}}. Showing the last value.',
-                    { duration: durationText(silentFor) },
-                  )}
-            </span>
-          </div>
+          <Note tone="danger" className="mx-5 animate-arrive">
+            {silentFor === null
+              ? t('entity.sheet.neverAnswered', 'Not answering yet.')
+              : t(
+                  'entity.sheet.notAnswering',
+                  'Not answering for {{duration}}. Showing the last value.',
+                  { duration: durationText(silentFor) },
+                )}
+          </Note>
         )}
 
         <div

@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { JsonObject, VacuumRoom } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Note, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { clockText } from '@/lib/format-time';
@@ -111,14 +111,11 @@ function RobotStatus(props: RobotFrameProps) {
   return (
     <>
       {activity === 'error' ? (
-        <div className="flex items-center gap-3 rounded-inner border border-danger/40 bg-danger/8 px-3.5 py-3 text-danger">
-          <AppIcon id="octagon-alert" size={18} />
-          <span className="text-ui-sm text-foreground-muted">
-            {t('entity.sheet.robot.errorAt', 'Error reported at {{time}}.', {
-              time: clockText(body.entity.lastChanged?.getTime() ?? body.now),
-            })}
-          </span>
-        </div>
+        <Note tone="danger">
+          {t('entity.sheet.robot.errorAt', 'Error reported at {{time}}.', {
+            time: clockText(body.entity.lastChanged?.getTime() ?? body.now),
+          })}
+        </Note>
       ) : null}
       <div className="flex items-center gap-4">
         <span className="relative flex shrink-0">
