@@ -33,7 +33,7 @@ import {
   type JsonValue,
   type SettingsResponse,
 } from '@nebulahome/contracts';
-import { Button, cn, FormMessage, Segmented, SelectField } from '@nebulahome/ui';
+import { Button, cn, FormMessage, SaveBar, Segmented, SelectField } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { defineMessage, text, type Message } from '@/i18n/messages';
@@ -477,31 +477,17 @@ export function DataAndRetention() {
       </SettingsSection>
 
       {canWrite && isDirty ? (
-        <div className="sticky bottom-4 flex animate-rise items-center gap-4 rounded-card border border-border-strong bg-surface-raised px-4 py-3 shadow-popover">
-          <span className="grow text-ui text-foreground-muted">
-            {t('settings.data.unsaved', {
-              count: Object.keys(draft).length,
-              defaultValue_one: '{{count}} unsaved change',
-              defaultValue_other: '{{count}} unsaved changes',
-            })}
-          </span>
-
-          {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
-
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setDraft({});
-              setError(undefined);
-            }}
-          >
-            {t('common.discard', 'Discard')}
-          </Button>
-
-          <Button isBusy={isBusy} disabled={problem !== null} onClick={save}>
-            {t('common.save', 'Save')}
-          </Button>
-        </div>
+        <SaveBar
+          count={Object.keys(draft).length}
+          error={error}
+          onDiscard={() => {
+            setDraft({});
+            setError(undefined);
+          }}
+          onSave={save}
+          isBusy={isBusy}
+          isSaveDisabled={problem !== null}
+        />
       ) : null}
     </SettingsPage>
   );

@@ -58,6 +58,7 @@ import {
   RadioGroup,
   ROW_LIST_MORE,
   RowList,
+  SaveBar,
   Section as KitSection,
   Segmented,
   SelectField,
@@ -1224,6 +1225,21 @@ function Gallery() {
           <Chip size="small" tone="primary" icon={<AppIcon id="check" size={12} />}>
             Paired
           </Chip>
+        </Section>
+
+        <Section title="Save bar" note="At the foot of a settings page once something is changed.">
+          <div className="w-full">
+            <SaveBar count={2} onDiscard={doNothing} onSave={doNothing} />
+          </div>
+          <div className="w-full">
+            <SaveBar
+              count={1}
+              error="The server did not answer."
+              onDiscard={doNothing}
+              onSave={doNothing}
+              isBusy
+            />
+          </div>
         </Section>
 
         <Section

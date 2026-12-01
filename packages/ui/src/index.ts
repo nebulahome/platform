@@ -165,6 +165,7 @@ export {
   type ModalProps,
 } from './components/modal.js';
 export { PageHeader, type PageHeaderProps } from './components/page-header.js';
+export { SaveBar, type SaveBarProps } from './components/save-bar.js';
 export { Panel, type PanelProps } from './components/panel.js';
 export { PanelNote, type PanelNoteProps } from './components/panel-note.js';
 export { PanelRow, type PanelRowProps } from './components/panel-row.js';

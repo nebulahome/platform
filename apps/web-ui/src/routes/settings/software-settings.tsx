@@ -36,6 +36,7 @@ import {
   IconButton,
   Logo,
   Modal,
+  SaveBar,
   Segmented,
   Switch,
   TextField,
@@ -1152,28 +1153,16 @@ export function SoftwareSettings() {
       </SettingsSection>
 
       {canWrite && isDirty ? (
-        <div className="sticky bottom-4 flex animate-rise items-center gap-4 rounded-card border border-border-strong bg-surface-raised px-4 py-3 shadow-popover">
-          <span className="grow text-ui text-foreground-muted">
-            {t('settings.data.unsaved', {
-              count: Object.keys(draft).length,
-              defaultValue_one: '{{count}} unsaved change',
-              defaultValue_other: '{{count}} unsaved changes',
-            })}
-          </span>
-          {saveError === undefined ? null : <FormMessage as="span">{saveError}</FormMessage>}
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setDraft({});
-              setSaveError(undefined);
-            }}
-          >
-            {t('common.discard', 'Discard')}
-          </Button>
-          <Button isBusy={isSaving} onClick={save}>
-            {t('common.save', 'Save')}
-          </Button>
-        </div>
+        <SaveBar
+          count={Object.keys(draft).length}
+          error={saveError}
+          onDiscard={() => {
+            setDraft({});
+            setSaveError(undefined);
+          }}
+          onSave={save}
+          isBusy={isSaving}
+        />
       ) : null}
 
       {dialog?.kind === 'notes' ? (
