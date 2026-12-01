@@ -244,6 +244,11 @@ export const firewallSummarySchema = z.object({
     /** The same period just before, for "6% more than yesterday". */
     previousConnections: z.int().min(0),
 
+    /** The same period just before, for the let in, stopped and data tiles' comparisons. */
+    previousLetIn: z.int().min(0),
+    previousStopped: z.int().min(0),
+    previousBytesIn: bytesSchema,
+
     /** Distinct addresses and countries let in, and stopped. */
     addressesIn: z.int().min(0),
     countriesIn: z.int().min(0),
