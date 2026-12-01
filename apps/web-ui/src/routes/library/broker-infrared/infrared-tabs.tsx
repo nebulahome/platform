@@ -14,7 +14,9 @@ import type { InfraredBlaster, InfraredRemote, InfraredStatus } from '@nebulahom
 import {
   AppIcon,
   buttonFace,
+  CountTag,
   DataTable,
+  DeviceTag,
   HealthCard,
   HealthStrip,
   ListRow,
@@ -28,7 +30,7 @@ import {
 import { InfraredLogo } from '@/components/brand-logos';
 import { relativeTime, shortTime } from '@/lib/format-time';
 import { foldForSearch } from '@/lib/search-text';
-import { BrokerEmpty, CountTag, DeviceTag, ViewAll } from '@/routes/library/broker-parts';
+import { BrokerEmpty, ViewAll } from '@/routes/library/broker-parts';
 
 import { BlasterChips, INFRARED_TEXT, KIND_ICONS, KindMark, kindName } from './infrared-parts';
 

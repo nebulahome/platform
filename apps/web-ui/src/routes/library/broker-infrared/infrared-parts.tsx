@@ -11,10 +11,9 @@ import type {
   InfraredRemoteKind,
   InfraredProtocol,
 } from '@nebulahome/contracts';
-import { AppIcon, Chip, cn, Pill, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, CapabilityChip, Chip, cn, Pill, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
-import { CapabilityChip } from '@/routes/library/broker-parts';
 
 /** The broker's colour, as text: the glyph's orange. */
 export const INFRARED_TEXT = 'text-infrared';

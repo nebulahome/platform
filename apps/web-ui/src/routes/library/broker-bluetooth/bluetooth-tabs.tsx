@@ -25,10 +25,13 @@ import {
   AppIcon,
   Button,
   buttonFace,
+  CapabilityChip,
   Card,
   Chip,
   cn,
+  CountTag,
   DataTable,
+  DeviceTag,
   HealthCard,
   HealthStrip,
   IconButton,
@@ -39,20 +42,15 @@ import {
   SearchField,
   Section,
   Segmented,
+  SignalBars,
+  Snippet,
   StatusDot,
   Switch,
 } from '@nebulahome/ui';
 
 import { relativeTime } from '@/lib/format-time';
 import { foldForSearch } from '@/lib/search-text';
-import {
-  CapabilityChip,
-  CountTag,
-  DeviceTag,
-  rssiBars,
-  SignalBars,
-  Snippet,
-} from '@/routes/library/broker-parts';
+import { rssiBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 
 /** The lines that give the container the host's Bluetooth: D-Bus mounted, and the policy. */

@@ -173,6 +173,22 @@ export { WeekdayPicker, type WeekdayPickerProps } from './components/weekday-pic
 export { ChoiceChips, type ChipChoice, type ChoiceChipsProps } from './components/choice-chips.js';
 export { NoMatches, type NoMatchesProps } from './components/no-matches.js';
 export { SearchField, type SearchFieldProps } from './components/search-field.js';
+export {
+  CopyButton,
+  Snippet,
+  type CopyButtonProps,
+  type SnippetProps,
+} from './components/copy-button.js';
+export { ChoiceCard, type ChoiceCardProps } from './components/choice-card.js';
+export { SignalBars, type SignalBarsProps } from './components/signal-bars.js';
+export { DeviceTag, type DeviceTagProps } from './components/device-tag.js';
+export {
+  CapabilityChip,
+  CountTag,
+  type CapabilityChipProps,
+  type CountTagProps,
+} from './components/count-tag.js';
+export { copyText, lastCopiedText } from './lib/clipboard.js';
 export { SaveBar, type SaveBarProps } from './components/save-bar.js';
 export {
   SPARK_HEIGHT,

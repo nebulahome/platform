@@ -38,6 +38,7 @@ import {
   AppIcon,
   BlockLaneConnector,
   Button,
+  CopyButton,
   DetailHero,
   Note,
   Panel,
@@ -80,7 +81,6 @@ import { DurationField } from '@/routes/library/automation/duration-field';
 import { EditorHouseProvider, useEditorHouse } from '@/routes/library/automation/editor-house';
 import { LastRuns } from '@/routes/library/automation/last-runs';
 import { TriggerLane } from '@/routes/library/automation/trigger-blocks';
-import { CopyButton } from '@/routes/library/broker-parts';
 import { BackLink } from '@/routes/library/detail-page';
 import { LibraryImportFlow } from '@/routes/library/library-import-flow';
 import { ResolveEntitiesDialog } from '@/routes/library/resolve-entities-dialog';

@@ -22,7 +22,10 @@ import {
   AppIcon,
   Button,
   cn,
+  CopyButton,
+  CountTag,
   DataTable,
+  DeviceTag,
   FactGrid,
   HealthCard,
   HealthStrip,
@@ -32,6 +35,7 @@ import {
   Note,
   RowList,
   Section,
+  Snippet,
   StatusDot,
   type MenuItem,
   type UiIconId,
@@ -39,15 +43,7 @@ import {
 
 import { SerialLogo, ThreadLogo } from '@/components/brand-logos';
 import { shortTime } from '@/lib/format-time';
-import {
-  BrokerEmpty,
-  CopyButton,
-  CountTag,
-  DeviceTag,
-  HEAD_CELL,
-  Snippet,
-  TABLE_FRAME,
-} from '@/routes/library/broker-parts';
+import { BrokerEmpty, HEAD_CELL, TABLE_FRAME } from '@/routes/library/broker-parts';
 
 /** The glyph of each kind of port. */
 const PORT_ICONS: Readonly<Record<SerialPort['kind'], UiIconId>> = {

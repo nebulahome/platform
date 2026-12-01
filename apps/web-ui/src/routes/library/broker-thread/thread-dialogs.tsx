@@ -21,6 +21,7 @@ import {
   AppIcon,
   Button,
   Chip,
+  ChoiceCard,
   GroupLabel,
   IconWell,
   Modal,
@@ -28,6 +29,7 @@ import {
   Note,
   Segmented,
   SelectField,
+  Snippet,
   Switch,
   TextArea,
   TextField,
@@ -49,7 +51,6 @@ import {
   THREAD_QUERY_KEYS,
 } from '@/library/thread-api';
 import { TickingSteps } from '@/routes/library/broker-matter/matter-steps';
-import { ChoiceCard, Snippet } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 
 /** The channels a Thread network can be on. */

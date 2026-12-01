@@ -30,6 +30,7 @@ import {
 import {
   AppIcon,
   Button,
+  ChoiceCard,
   cn,
   Collapse,
   GroupLabel,
@@ -56,7 +57,6 @@ import {
   testSerialNetworkPort,
   writeSerialConsole,
 } from '@/library/serial-api';
-import { ChoiceCard } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { isRecognisedBy } from '@/routes/library/serial-port-fields';
 

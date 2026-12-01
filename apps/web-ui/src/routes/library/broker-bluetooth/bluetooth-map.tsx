@@ -21,11 +21,12 @@ import {
   IconButton,
   IconWell,
   Note,
+  SignalBars,
 } from '@nebulahome/ui';
 
 import { BluetoothLogo } from '@/components/brand-logos';
 import { relativeTime } from '@/lib/format-time';
-import { rssiBars, SignalBars } from '@/routes/library/broker-parts';
+import { rssiBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { MapCanvas, MapLabel, type CanvasPoint } from '@/routes/library/network-map/map-canvas';
 import { radialLayout } from '@/routes/library/network-map/radial-layout';

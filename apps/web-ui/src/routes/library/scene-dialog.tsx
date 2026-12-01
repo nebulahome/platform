@@ -30,6 +30,7 @@ import {
   Card,
   cn,
   Collapse,
+  CopyButton,
   DetailHero,
   FormMessage,
   IconButton,
@@ -62,7 +63,6 @@ import {
   resolveTargetState,
   seedTargetState,
 } from '@/library/scene-target-state';
-import { CopyButton } from '@/routes/library/broker-parts';
 import { ConfirmRemoval } from '@/routes/library/confirm-removal';
 import { BackLink } from '@/routes/library/detail-page';
 import { EntityField } from '@/routes/library/entity-field';

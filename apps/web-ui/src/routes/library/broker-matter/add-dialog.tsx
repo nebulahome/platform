@@ -34,6 +34,7 @@ import {
   AppIcon,
   Button,
   buttonFace,
+  ChoiceCard,
   cn,
   IconWell,
   Modal,
@@ -70,7 +71,6 @@ import {
   stepsDone,
 } from '@/routes/library/broker-matter/matter-steps';
 import { ScanQrButton } from '@/routes/library/broker-matter/scan-qr';
-import { ChoiceCard } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { TransportMark, useVendorsById, wayName } from '@/routes/library/transport-marks';

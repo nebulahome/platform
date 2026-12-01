@@ -32,7 +32,9 @@ import {
   Card,
   CatalogueIcon,
   cn,
+  CopyButton,
   DetailHero,
+  DeviceTag,
   HeroFact,
   IconButton,
   Menu,
@@ -65,7 +67,7 @@ import {
   saveInfraredButton,
   saveInfraredRemote,
 } from '@/library/infrared-api';
-import { CopyButton, DeviceTag, PulseStrip } from '@/routes/library/broker-parts';
+import { PulseStrip } from '@/routes/library/broker-parts';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { useCatalogueIcons, type DeviceIcons } from '@/routes/library/device-icon';

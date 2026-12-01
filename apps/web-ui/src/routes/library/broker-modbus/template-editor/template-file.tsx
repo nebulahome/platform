@@ -10,9 +10,7 @@
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Card, cn } from '@nebulahome/ui';
-
-import { copyText } from '@/lib/clipboard';
+import { AppIcon, Button, Card, cn, copyText } from '@nebulahome/ui';
 
 /** The editor, loaded when a file is first shown. */
 const TemplateFileEditor = lazy(async () => import('./template-file-editor'));

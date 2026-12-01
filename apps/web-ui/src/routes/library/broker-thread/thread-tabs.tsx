@@ -21,6 +21,7 @@ import {
   Card,
   Chip,
   cn,
+  copyText,
   DataTable,
   FactGrid,
   HealthCard,
@@ -30,14 +31,13 @@ import {
   Note,
   RowList,
   Section,
+  SignalBars,
 } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
-import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { fetchThreadDataset, fetchThreadNetworkKey } from '@/library/thread-api';
-import { SignalBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { threadRoleName } from '@/routes/library/device/transport-facts';
 

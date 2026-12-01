@@ -23,6 +23,7 @@ import type {
 import {
   AppIcon,
   Button,
+  ChoiceCard,
   ConfirmDialog,
   GroupLabel,
   Modal,
@@ -48,7 +49,6 @@ import {
 } from '@/library/bluetooth-api';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
 import { TickingSteps } from '@/routes/library/broker-matter/matter-steps';
-import { ChoiceCard } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 
