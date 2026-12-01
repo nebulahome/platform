@@ -32,6 +32,7 @@ import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
 import { dayWords } from '@/routes/calendar/calendar-time';
+import { Caption } from '@/routes/calendar/caption';
 import { sizeWords } from '@/routes/calendar/settings/ics-source';
 import { createCalendar, testIcsUrl, uploadIcsFile } from '@/routes/calendar/settings/settings-api';
 
@@ -330,8 +331,7 @@ export function NewCalendarDialog(props: NewCalendarDialogProps) {
           value={color}
           onChange={setColor}
         />
-        <span className="flex items-center gap-2 text-caption text-foreground-subtle">
-          <AppIcon id={way === 'file' ? 'file' : 'users'} size={14} className="shrink-0" />
+        <Caption icon={way === 'file' ? 'file' : 'users'}>
           {way === 'file'
             ? t(
                 'calendar.new.fileNote',
@@ -341,7 +341,7 @@ export function NewCalendarDialog(props: NewCalendarDialogProps) {
                 'calendar.new.everyoneSees',
                 'Everyone sees it. The owner and admins edit it; tick others in its Editors.',
               )}
-        </span>
+        </Caption>
       </div>
     </Modal>
   );

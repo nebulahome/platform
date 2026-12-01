@@ -21,6 +21,7 @@ import {
 } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
+import { Caption } from '@/routes/calendar/caption';
 import { CalendarMark } from '@/routes/calendar/settings/calendar-mark';
 import {
   CALENDAR_SETTINGS_KEYS,
@@ -310,13 +311,12 @@ export function LinkReadyDialog(props: LinkReadyDialogProps) {
             <CopyButton value={address} />
           </span>
         </div>
-        <span className="flex items-center gap-2 text-caption text-foreground-subtle">
-          <AppIcon id="wifi" size={14} className="shrink-0" />
+        <Caption icon="wifi">
           {t(
             'calendar.share.homeWifi',
             'The phone has to be on the home Wi-Fi to subscribe and to update.',
           )}
-        </span>
+        </Caption>
       </div>
     </Modal>
   );

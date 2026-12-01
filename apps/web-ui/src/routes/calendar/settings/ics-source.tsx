@@ -39,6 +39,7 @@ import { toMessage } from '@/lib/error-message';
 import { clockText, shortTime } from '@/lib/format-time';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
 import { dayWords } from '@/routes/calendar/calendar-time';
+import { Caption } from '@/routes/calendar/caption';
 import {
   refreshCalendarIcs,
   testIcsUrl,
@@ -635,14 +636,13 @@ export function IcsSource(props: IcsSourceProps) {
               </Note>
             )}
             {own === 0 ? null : (
-              <span className="flex items-center gap-2 text-caption text-foreground-subtle">
-                <AppIcon id="info" size={14} className="shrink-0" />
+              <Caption icon="info">
                 {t(
                   'calendar.ics.ownStay',
                   'Your {{count}} events in {{calendar}} stay. Delete them if the file takes their place.',
                   { count: own, calendar: calendar.name },
                 )}
-              </span>
+              </Caption>
             )}
           </>
         ) : null}
