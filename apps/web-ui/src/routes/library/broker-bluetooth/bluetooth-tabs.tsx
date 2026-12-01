@@ -961,15 +961,15 @@ function ScannerRow(
                 </Link>
               )}
               {props.onStop === undefined ? null : (
-                <button
-                  type="button"
+                <Button
+                  variant="danger"
+                  size="compact"
                   onClick={() => {
                     props.onStop?.(scanner);
                   }}
-                  className="press inline-flex h-8 items-center rounded-pill border border-danger/50 px-3 text-ui-sm font-medium text-danger hover:bg-danger/10"
                 >
                   {t('brokers.bluetooth.stopProxy', 'Stop being a proxy')}
-                </button>
+                </Button>
               )}
             </div>
           )}

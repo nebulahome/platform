@@ -682,16 +682,16 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
                 setDataset(event.target.value);
               }}
             />
-            <button
-              type="button"
+            <Button
+              variant="danger"
+              size="compact"
               disabled={!isDatasetValid}
               onClick={() => {
                 setConfirming('join');
               }}
-              className="press inline-flex h-8 items-center rounded-pill border border-danger/50 px-3 text-ui-sm font-medium text-danger hover:bg-danger/10 disabled:opacity-50"
             >
               {t('brokers.thread.settings.join', 'Join')}
-            </button>
+            </Button>
           </div>
           <GroupLabel className="mt-2">{t('brokers.thread.settings.matter', 'Matter')}</GroupLabel>
           <div className={row}>
@@ -753,16 +753,16 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
                 )}
               </span>
             </span>
-            <button
-              type="button"
+            <Button
+              variant="danger"
+              size="compact"
               onClick={() => {
                 setConfirming('remove');
               }}
-              className="press inline-flex h-8 items-center gap-1.5 rounded-pill border border-danger/50 px-3 text-ui-sm font-medium text-danger hover:bg-danger/10"
             >
               <AppIcon id="trash-2" size={14} />
               {t('brokers.thread.settings.removeShort', 'Remove')}
-            </button>
+            </Button>
           </div>
           {[save.error, restart.error].map((error) =>
             error === null ? null : (

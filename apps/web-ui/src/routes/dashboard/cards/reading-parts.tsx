@@ -391,8 +391,6 @@ export function RangeSwitch(props: {
         options={ranges.map((range) => ({ value: range, label: rangeName(range) }))}
         value={value}
         onChange={onChange}
-        // The board's switch is the compact one with the medium one's words: 13 px, 14 px aside.
-        className="gap-1 p-0.75 [&_label]:px-3.5 [&_label]:text-ui-sm [&>span]:top-0.75 [&>span]:bottom-0.75"
       />
     </span>
   );
