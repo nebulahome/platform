@@ -4,9 +4,16 @@
  * that walk it.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { SPARK_HEIGHT, Sparkline, sparkLine, sparkPoints, tipPlace } from './sparkline.js';
+import {
+  SPARK_HEIGHT,
+  Sparkline,
+  StatTile,
+  sparkLine,
+  sparkPoints,
+  tipPlace,
+} from './sparkline.js';
 
 /** Where zero is drawn. */
 const BASE = SPARK_HEIGHT - 6;
@@ -107,5 +114,37 @@ describe('the keys', () => {
     );
 
     expect(screen.queryByRole('slider')).toBeNull();
+  });
+});
+
+describe('StatTile as a filter', () => {
+  it('is a pressed button when it is the filter in force, and says so', () => {
+    const onSelect = vi.fn();
+    render(
+      <StatTile
+        icon={null}
+        tone="#ff8a4c"
+        label="Stopped"
+        value="367"
+        line="54% more"
+        chart={null}
+        onSelect={onSelect}
+        isSelected
+      />,
+    );
+    const button = screen.getByRole('button', { pressed: true });
+
+    fireEvent.click(button);
+
+    expect(onSelect).toHaveBeenCalledOnce();
+    expect(screen.getByText('Only this')).toBeTruthy();
+  });
+
+  it('is no button without onSelect', () => {
+    render(
+      <StatTile icon={null} tone="#7c86ff" label="Let in" value="1,712" line="" chart={null} />,
+    );
+
+    expect(screen.queryByRole('button')).toBeNull();
   });
 });

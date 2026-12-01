@@ -16,10 +16,12 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { useTranslation } from 'react-i18next';
 
 import { cn } from '../lib/cn.js';
 import { useClickOutside } from '../lib/hooks.js';
 
+import { AppIcon } from './app-icon.js';
 import { Card } from './card.js';
 
 /** The drawing's width in its own units; it stretches to the tile. */
@@ -435,6 +437,18 @@ export type StatTileProps = {
 
   /** The chart at its foot: a `Sparkline`. */
   readonly chart: ReactNode;
+
+  /**
+   * Makes the tile a filter: its top (glyph, label, number, line) is a button. The chart at its foot keeps its
+   * own pointer, so a value can still be read there.
+   */
+  readonly onSelect?: (() => void) | undefined;
+
+  /** The tile is the filter in force: outlined in its colour, with "Only this ×". */
+  readonly isSelected?: boolean;
+
+  /** Another tile is the filter in force: this one fades. */
+  readonly isDimmed?: boolean;
 };
 
 /**
@@ -445,35 +459,76 @@ export type StatTileProps = {
  * @returns The tile.
  */
 export function StatTile(props: StatTileProps) {
-  const { icon, tone, label, value, unit, line, chart } = props;
+  const { t } = useTranslation();
+  const {
+    icon,
+    tone,
+    label,
+    value,
+    unit,
+    line,
+    chart,
+    onSelect,
+    isSelected = false,
+    isDimmed = false,
+  } = props;
   const tileStyle: CSSProperties & Record<`--${string}`, string> = { '--tile': tone };
 
-  return (
-    <Card edge="lit" className="flex min-w-0 flex-col overflow-hidden px-4.5 pt-4.5">
-      <div
-        // eslint-disable-next-line react/forbid-dom-props -- the tile's colour is a value
-        style={tileStyle}
-        className="contents"
-      >
-        <div className="flex flex-col gap-3.5">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-chip bg-(--tile)/12 text-(--tile)">
-              {icon}
-            </span>
-            <span className="truncate text-ui-sm text-foreground-muted">{label}</span>
-          </div>
-          <div className="flex min-w-0 flex-col gap-2">
-            <span className="inline-flex min-w-0 items-baseline gap-1.5">
-              <span className="font-mono text-stat text-foreground tabular-nums">{value}</span>
-              {unit === undefined ? null : (
-                <span className="font-mono text-ui text-foreground-subtle">{unit}</span>
-              )}
-            </span>
-            <span className="truncate text-caption text-foreground-subtle">{line}</span>
-          </div>
-        </div>
-        <div className="-mx-4.5 mt-auto pt-3">{chart}</div>
+  const top = (
+    <>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-chip bg-(--tile)/12 text-(--tile)">
+          {icon}
+        </span>
+        <span className="truncate text-ui-sm text-foreground-muted">{label}</span>
+        {isSelected ? (
+          <span className="ml-auto inline-flex h-6 shrink-0 items-center gap-1 rounded-pill bg-(--tile)/14 pr-1.5 pl-2.5 text-caption font-medium text-(--tile)">
+            {t('ui.statTile.only', 'Only this')}
+            <AppIcon id="x" size={12} />
+          </span>
+        ) : null}
       </div>
-    </Card>
+      <div className="flex min-w-0 flex-col gap-2">
+        <span className="inline-flex min-w-0 items-baseline gap-1.5">
+          <span className="font-mono text-stat text-foreground tabular-nums">{value}</span>
+          {unit === undefined ? null : (
+            <span className="font-mono text-ui text-foreground-subtle">{unit}</span>
+          )}
+        </span>
+        <span className="truncate text-caption text-foreground-subtle">{line}</span>
+      </div>
+    </>
+  );
+
+  return (
+    <div
+      // eslint-disable-next-line react/forbid-dom-props -- the tile's colour is a value
+      style={tileStyle}
+      className="contents"
+    >
+      <Card
+        edge="lit"
+        className={cn(
+          'flex min-w-0 flex-col overflow-hidden px-4.5 pt-4.5 transition-[opacity,box-shadow,border-color]',
+          isSelected &&
+            'border-(--tile)/70 shadow-[0_0_0_3px_color-mix(in_srgb,var(--tile)_14%,transparent)]',
+          isDimmed && 'opacity-50 hover:opacity-80',
+        )}
+      >
+        {onSelect === undefined ? (
+          <div className="flex flex-col gap-3.5">{top}</div>
+        ) : (
+          <button
+            type="button"
+            aria-pressed={isSelected}
+            onClick={onSelect}
+            className="flex flex-col gap-3.5 rounded-chip text-left"
+          >
+            {top}
+          </button>
+        )}
+        <div className="-mx-4.5 mt-auto pt-3">{chart}</div>
+      </Card>
+    </div>
   );
 }

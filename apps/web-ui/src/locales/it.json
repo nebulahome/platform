@@ -7768,9 +7768,16 @@
       "previous": "Pagina precedente",
       "range": "<0>{{from}}–{{to}}</0> di <1>{{total}}</1>"
     },
+    "pickFacet": {
+      "any": "Qualsiasi",
+      "matches": "{{n}} su {{total}} contengono “{{query}}”"
+    },
     "setupSteps": {
       "optional": "facoltativo",
       "position": "Passo {{step}} di {{count}}"
+    },
+    "statTile": {
+      "only": "Solo questo"
     },
     "statusFacet": {
       "status": "Stato",
