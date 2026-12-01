@@ -15,7 +15,15 @@ import {
   type IntegrationVendorView,
   type MatterStatus,
 } from '@nebulahome/contracts';
-import { AppIcon, FactGrid, HealthCard, HealthStrip, RowList, Section } from '@nebulahome/ui';
+import {
+  AppIcon,
+  FactGrid,
+  HealthCard,
+  HealthStrip,
+  ROW_LIST_MORE,
+  RowList,
+  Section,
+} from '@nebulahome/ui';
 
 import { dateTimeFormat } from '@/i18n/formatters';
 import { largestUnitText, relativeTime } from '@/lib/format-time';
@@ -197,11 +205,7 @@ export function MatterOverview(props: MatterOverviewProps) {
                     })}
               />
             ))}
-            <button
-              type="button"
-              className="flex items-center gap-1.5 border-t border-border pt-3 pb-3.5 text-ui-sm text-primary transition-colors hover:text-primary-hover"
-              onClick={onSeeDevices}
-            >
+            <button type="button" className={ROW_LIST_MORE} onClick={onSeeDevices}>
               {t('brokers.matter.allDevices', {
                 count: all.length,
                 defaultValue_one: 'The {{count}} device',
