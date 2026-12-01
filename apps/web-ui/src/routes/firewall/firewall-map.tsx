@@ -98,6 +98,19 @@ function fillOf(
   return land;
 }
 
+/** Each code's outline. */
+const PATH_OF = new Map(MAP_COUNTRIES.map((country) => [country.code, country.d]));
+
+/**
+ * A country's outline, for the outlines drawn over the borders.
+ *
+ * @param code - ISO 3166-1 alpha-2.
+ * @returns The path, empty for a country drawn as a dot.
+ */
+function pathOf(code: string): string {
+  return PATH_OF.get(code) ?? '';
+}
+
 /** A route on the map. */
 type Route = {
   readonly key: string;
@@ -118,19 +131,27 @@ const DRAG_PX = 4;
 /** How much one press of a zoom button, or of + and -, zooms. */
 const ZOOM_STEP = 1.6;
 
+/** How quickly the wheel's zoom catches up with the notches, in milliseconds (a time constant). */
+const GLIDE_MS = 90;
+
+/** How much of the world the view around the house shows across: about Europe for a European house. */
+const HOME_VIEW_WIDTH = 300;
+
 /**
- * The map's view: the wheel, the buttons, + and - and two fingers zoom; a drag and the arrow keys move it; a country
- * picked is flown to and letting it go flies back to the world. With reduced motion it jumps.
+ * The map's view: the wheel (gliding, never scrolling the page), the buttons, + and - and two fingers zoom; a drag
+ * and the arrow keys move it; a country picked is flown to. With reduced motion it jumps.
  *
  * @param selected - The country picked.
+ * @param start - Where it starts and 0 comes back to: around the house, or the world.
  * @returns The view, the drawing's handlers and what the buttons do.
  */
-function useMapView(selected: string | null) {
+function useMapView(selected: string | null, start: MapBox) {
   const isReduced = useReducedMotion();
-  const [view, setView] = useState<MapBox>(MAP_WORLD);
+  const [view, setView] = useState<MapBox>(start);
   const [isDragging, setDragging] = useState(false);
-  const current = useRef<MapBox>(MAP_WORLD);
+  const current = useRef<MapBox>(start);
   const flight = useRef(0);
+  const goal = useRef<MapBox | null>(null);
   const [svg, setSvg] = useState<SVGSVGElement | null>(null);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
   const wasDragged = useRef(false);
@@ -146,11 +167,64 @@ function useMapView(selected: string | null) {
     setView(next);
   }, []);
 
-  /** Stops a flight under way: the hand takes over. */
+  /** Stops a flight or a glide under way: the hand takes over. */
   const land = useCallback((): void => {
     cancelAnimationFrame(flight.current);
     flight.current = 0;
+    goal.current = null;
   }, []);
+
+  /**
+   * Glides towards a view, closing most of the gap each few frames: the wheel's notches read as one smooth zoom,
+   * and a notch during the glide moves the goal on.
+   *
+   * @param next - The goal.
+   */
+  const glide = useCallback(
+    (next: MapBox): void => {
+      const isGliding = goal.current !== null;
+      goal.current = next;
+      if (isReduced) {
+        land();
+        apply(next);
+        return;
+      }
+      if (isGliding) return;
+      let last = performance.now();
+      /**
+       * One frame of the glide.
+       *
+       * @param now - The frame's time.
+       */
+      const step = (now: number): void => {
+        const target = goal.current;
+        if (target === null) return;
+        const from = current.current;
+        // A frame's time can be a little before the glide began.
+        const k = 1 - Math.exp(-Math.max(0, now - last) / GLIDE_MS);
+        last = now;
+        if (from.every((value, index) => Math.abs(value - (target[index] ?? value)) < 0.02)) {
+          goal.current = null;
+          flight.current = 0;
+          apply(target);
+          return;
+        }
+        /**
+         * One side of the view, on its way.
+         *
+         * @param index - Which.
+         * @returns Its value now.
+         */
+        const at = (index: 0 | 1 | 2 | 3): number =>
+          from[index] + (target[index] - from[index]) * k;
+        apply([at(0), at(1), at(2), at(3)]);
+        flight.current = requestAnimationFrame(step);
+      };
+      cancelAnimationFrame(flight.current);
+      flight.current = requestAnimationFrame(step);
+    },
+    [apply, isReduced, land],
+  );
 
   /**
    * Flies to a view.
@@ -172,7 +246,7 @@ function useMapView(selected: string | null) {
        * @param now - The frame's time.
        */
       const step = (now: number): void => {
-        const t = Math.min(1, (now - start) / FLY_MS);
+        const t = Math.min(1, Math.max(0, now - start) / FLY_MS);
         const e = 1 - (1 - t) ** 3;
         /**
          * One side of the view, on its way.
@@ -193,10 +267,8 @@ function useMapView(selected: string | null) {
   useEffect(() => {
     if (selected === lastSelected.current) return;
     lastSelected.current = selected;
-    if (selected === null) {
-      fly(MAP_WORLD);
-      return;
-    }
+    // Letting a country go flies where the hand that let it go says (back: the house; the globe: the world).
+    if (selected === null) return;
     const box = boxOf(selected);
     const centre = centreOf(selected);
     if (box !== null) fly(fitView(box));
@@ -205,7 +277,7 @@ function useMapView(selected: string | null) {
 
   useEffect(() => land, [land]);
 
-  // The wheel zooms about the pointer; past the whole world it scrolls the page, so the map never traps it.
+  // The wheel over the map is the map's, at its limits too: it glides about the pointer and never scrolls the page.
   useEffect(() => {
     if (svg === null) return undefined;
     /**
@@ -214,19 +286,19 @@ function useMapView(selected: string | null) {
      * @param event - The wheel.
      */
     const onWheel = (event: WheelEvent): void => {
-      const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0015));
-      const now = current.current;
-      if ((factor < 1 && now[2] >= MAP_WIDTH) || (factor > 1 && now[2] <= MIN_VIEW_WIDTH)) return;
       event.preventDefault();
-      land();
       const rect = svg.getBoundingClientRect();
       if (rect.width === 0) return;
-      apply(
+      if (goal.current === null) land();
+      // From where the glide is going, so quick notches add up.
+      const base = goal.current ?? current.current;
+      const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.06 : 0.002));
+      glide(
         zoomAt(
-          now,
+          base,
           factor,
-          now[0] + ((event.clientX - rect.left) / rect.width) * now[2],
-          now[1] + ((event.clientY - rect.top) / rect.height) * now[3],
+          base[0] + ((event.clientX - rect.left) / rect.width) * base[2],
+          base[1] + ((event.clientY - rect.top) / rect.height) * base[3],
         ),
       );
     };
@@ -234,7 +306,7 @@ function useMapView(selected: string | null) {
     return () => {
       svg.removeEventListener('wheel', onWheel);
     };
-  }, [apply, land, svg]);
+  }, [glide, land, svg]);
 
   /**
    * A press: the start of a drag, or of a pinch with a second finger.
@@ -295,7 +367,7 @@ function useMapView(selected: string | null) {
   };
 
   /**
-   * The keys: the arrows move the map, + and - zoom, 0 shows the whole world.
+   * The keys: the arrows move the map, + and - zoom, 0 comes back to the house.
    *
    * @param event - The key.
    */
@@ -318,7 +390,7 @@ function useMapView(selected: string | null) {
                 : event.key === '-'
                   ? zoomAt(now, 1 / ZOOM_STEP, cx, cy)
                   : event.key === '0'
-                    ? MAP_WORLD
+                    ? start
                     : null;
     if (next === null) return;
     event.preventDefault();
@@ -384,7 +456,13 @@ export function FirewallMap(props: {
   const [hovered, setHovered] = useState<string | null>(null);
   const { selected, onSelect: setSelected } = props;
   const [isPanelOpen, setPanelOpen] = useState(true);
-  const { view, attach, isDragging, didDrag, fly, zoomBy, handlers } = useMapView(selected);
+  // The map starts around the house, and comes back there.
+  const start = useMemo<MapBox>(() => {
+    if (overview.home === null) return MAP_WORLD;
+    const [x, y] = project(overview.home.longitude, overview.home.latitude);
+    return viewAround(x, y, HOME_VIEW_WIDTH);
+  }, [overview.home]);
+  const { view, attach, isDragging, didDrag, fly, zoomBy, handlers } = useMapView(selected, start);
 
   const fromInternet = summary.totals.letIn + summary.totals.stopped;
   const isQuiet = fromInternet === 0;
@@ -565,7 +643,7 @@ export function FirewallMap(props: {
           tabIndex={0}
           aria-label={t(
             'firewall.map.label',
-            'World map of the connections: the arrow keys move it, + and - zoom, 0 shows the whole world',
+            'World map of the connections: the arrow keys move it, + and - zoom, 0 comes back to the house',
           )}
           {...handlers}
         >
@@ -587,20 +665,19 @@ export function FirewallMap(props: {
           <g>
             {MAP_COUNTRIES.map((country, index) => {
               const traffic = byCode.get(country.code);
-              const isOn =
-                country.code !== '' && (country.code === hovered || country.code === selected);
               const isDimmed = selected !== null && country.code !== selected;
               return (
                 <path
                   key={`${country.code}-${String(index)}`}
                   d={country.d}
+                  fillRule="evenodd"
                   fill={fillOf(
                     isQuiet && traffic ? { ...traffic, letIn: 0, stopped: 0 } : traffic,
                     admitted.has(country.code),
                     maxStopped,
                   )}
-                  stroke={isOn ? 'var(--color-foreground)' : 'var(--fw-sea)'}
-                  strokeWidth={isOn ? 1.3 : 0.7}
+                  stroke="var(--fw-sea)"
+                  strokeWidth={0.7}
                   vectorEffect="non-scaling-stroke"
                   strokeLinejoin="round"
                   opacity={isDimmed ? 0.45 : 1}
@@ -611,11 +688,50 @@ export function FirewallMap(props: {
                   onClick={() => {
                     // The end of a drag is not a pick.
                     if (didDrag()) return;
-                    if (traffic) setSelected(selected === country.code ? null : country.code);
+                    if (traffic === undefined) return;
+                    if (selected === country.code) {
+                      setSelected(null);
+                      fly(start);
+                    } else {
+                      setSelected(country.code);
+                    }
                   }}
                 />
               );
             })}
+          </g>
+          {/* The outlines over every border, so a neighbour drawn later never covers half of one. */}
+          <g className="pointer-events-none">
+            {hovered === null || hovered === selected ? null : (
+              <path
+                d={pathOf(hovered)}
+                fill="none"
+                stroke="var(--color-foreground)"
+                strokeOpacity={0.7}
+                strokeWidth={1.1}
+                strokeLinejoin="round"
+                vectorEffect="non-scaling-stroke"
+              />
+            )}
+            {selected === null ? null : (
+              <g key={selected}>
+                <path
+                  d={pathOf(selected)}
+                  fill="var(--color-foreground)"
+                  fillRule="evenodd"
+                  className="fw-pick-fill"
+                />
+                <path
+                  d={pathOf(selected)}
+                  fill="none"
+                  stroke="var(--color-foreground)"
+                  strokeWidth={1.5 * scale}
+                  strokeLinejoin="round"
+                  pathLength={1}
+                  className="fw-pick-line"
+                />
+              </g>
+            )}
           </g>
           <defs>
             {visible.map((route) => (
@@ -768,6 +884,7 @@ export function FirewallMap(props: {
               isAdmitted={admitted.has(selected)}
               onBack={() => {
                 setSelected(null);
+                fly(start);
               }}
             />
           ) : (
@@ -868,8 +985,22 @@ export function FirewallMap(props: {
             }}
           />
           <span className="h-px bg-border" />
+          {home === null ? null : (
+            <>
+              <span className="h-px bg-border" />
+              <MapButton
+                icon="house"
+                label={t('firewall.map.home', 'Back to the house')}
+                isDisabled={false}
+                onClick={() => {
+                  fly(start);
+                }}
+              />
+            </>
+          )}
+          <span className="h-px bg-border" />
           <MapButton
-            icon="maximize-2"
+            icon="globe"
             label={t('firewall.map.reset', 'Whole world, nothing picked')}
             isDisabled={false}
             onClick={() => {
@@ -878,31 +1009,6 @@ export function FirewallMap(props: {
             }}
           />
         </div>
-
-        {isQuiet ? (
-          <div className="absolute bottom-7 left-1/2 z-3 flex w-[min(560px,calc(100%-40px))] -translate-x-1/2 items-start gap-3.5 rounded-card border border-border-strong bg-surface/92 px-4.5 py-4 shadow-popover">
-            <span
-              className={cn(
-                'inline-flex size-9 shrink-0 items-center justify-center rounded-field',
-                TONE_CLASS.lan.soft,
-                TONE_CLASS.lan.text,
-              )}
-            >
-              <AppIcon id="house" className="size-4.5" />
-            </span>
-            <span className="flex flex-col gap-1">
-              <span className="text-ui font-medium text-foreground">
-                {t('firewall.map.nothingTitle', 'Nothing reaches this server from the internet')}
-              </span>
-              <span className="text-ui-sm text-foreground-muted">
-                {t(
-                  'firewall.map.nothingText',
-                  'Every connection in this period came from your network or was opened by the server. The map fills in once the server can be reached from outside, through remote access or a port on your router.',
-                )}
-              </span>
-            </span>
-          </div>
-        ) : null}
       </div>
     </FirewallCard>
   );
@@ -919,7 +1025,7 @@ export function FirewallMap(props: {
  * @returns The button.
  */
 function MapButton(props: {
-  readonly icon: 'plus' | 'minus' | 'maximize-2';
+  readonly icon: 'plus' | 'minus' | 'house' | 'globe';
   readonly label: string;
   readonly isDisabled: boolean;
   readonly onClick: () => void;
@@ -1280,6 +1386,9 @@ const SHOT_GAP_MS = 250;
 /** How long a shot takes to reach the house, or the halo. */
 const SHOT_MS = 1000;
 
+/** How long a stopped shot's burst at the halo lasts (globals.css `.fw-burst`). */
+const BURST_MS = 650;
+
 /** The arc a live row travels along, by its outcome. */
 const KIND_OF_OUTCOME: Readonly<Record<string, Route['kind']>> = {
   let_in: 'in',
@@ -1316,23 +1425,37 @@ function MapShots(props: {
 
   useLiveTopic('firewall', (message) => {
     if (isReduced || message.type !== 'firewall_live' || message.live.isFull) return;
+    // A message carries a second of rows: each with an arc sends a shot, spaced out over that second.
+    let at = Math.max(Date.now(), lastShot.current + SHOT_GAP_MS);
     for (const row of message.live.rows) {
-      const now = Date.now();
-      if (now - lastShot.current < SHOT_GAP_MS) return;
       const kind = KIND_OF_OUTCOME[row.outcome];
       const route =
         row.country === null || kind === undefined
           ? undefined
           : byKey.get(`${row.country}-${kind}`);
       if (route === undefined) continue;
-      lastShot.current = now;
+      if (at - Date.now() >= 1000) break;
+      lastShot.current = at;
       nextId.current += 1;
       const id = nextId.current;
-      setShots((list) => [...list.slice(1 - MAX_SHOTS), { id, route }]);
+      const delay = at - Date.now();
+      const isStopped = route.kind === 'stop';
       window.setTimeout(() => {
-        setShots((list) => list.filter((shot) => shot.id !== id));
-        if (route.kind === 'stop') setFlash((count) => count + 1);
-      }, SHOT_MS);
+        setShots((list) => [...list.slice(1 - MAX_SHOTS), { id, route }]);
+      }, delay);
+      if (isStopped) {
+        window.setTimeout(() => {
+          setFlash((count) => count + 1);
+        }, delay + SHOT_MS);
+      }
+      // A stopped shot stays for its burst at the halo, which outlives the shot.
+      window.setTimeout(
+        () => {
+          setShots((list) => list.filter((shot) => shot.id !== id));
+        },
+        delay + (isStopped ? SHOT_MS + BURST_MS : SHOT_MS),
+      );
+      at += SHOT_GAP_MS;
     }
   });
 

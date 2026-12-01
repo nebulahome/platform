@@ -8758,11 +8758,9 @@
       "countries": "Paesi",
       "fold": "Chiudi l’elenco",
       "inside": "{{n}} nella tua rete",
-      "label": "Mappa del mondo delle connessioni: le frecce la spostano, + e - la avvicinano e la allontanano, 0 mostra tutto il mondo",
+      "label": "Mappa del mondo delle connessioni: le frecce la spostano, + e - la avvicinano e la allontanano, 0 torna alla casa",
       "letIn": "entrati",
       "noCountries": "Ancora nessun paese in questo periodo.",
-      "nothingText": "Ogni connessione di questo periodo è arrivata dalla tua rete o è stata aperta dal server. La mappa si riempie quando il server è raggiungibile da fuori, con l’accesso remoto o una porta sul router.",
-      "nothingTitle": "Niente raggiunge questo server da internet",
       "out": "in uscita",
       "periodOnly": "Nel periodo scelto a destra del titolo",
       "quietSub": "{{period}} · solo le connessioni aperte da questo server",
@@ -8775,7 +8773,8 @@
       "unfold": "Mostra l’elenco",
       "zoomIn": "Avvicina",
       "zoomOut": "Allontana",
-      "allAddresses": "Tutti i {{n}} indirizzi"
+      "allAddresses": "Tutti i {{n}} indirizzi",
+      "home": "Torna alla casa"
     },
     "notice": {
       "adminText": "Questo server è stato installato prima del firewall e al suo container manca il permesso NET_ADMIN. Aggiungilo nel file compose, accanto agli altri, poi riavvia Nebula dalla cartella del file compose. Accessi e richieste vengono registrati nel frattempo.",

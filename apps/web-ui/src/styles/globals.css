@@ -360,8 +360,9 @@
 
 /*
  * The firewall map's life (board FW-Motion, routes/firewall/firewall-map.tsx): a shot runs along an arc in a
- * second, a stopped one bursts at the halo and the halo flashes; the house's glow breathes. Still with reduced
- * motion, where the shots are not even drawn.
+ * second, a stopped one bursts at the halo and the halo flashes; the house's glow breathes; a country picked has
+ * its outline drawn round it and flashes once. Still with reduced motion (the app's choice first, then the
+ * system's), where the shots are not even drawn and a picked country's outline is simply there.
  */
 .fw-shot {
   fill: none;
@@ -446,11 +447,46 @@
   }
 }
 
+.fw-pick-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: fw-pick-line 900ms cubic-bezier(0.65, 0, 0.35, 1) both;
+}
+
+@keyframes fw-pick-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.fw-pick-fill {
+  opacity: 0;
+  fill-opacity: 0.16;
+  animation: fw-pick-fill 1100ms ease-out;
+}
+
+@keyframes fw-pick-fill {
+  0% {
+    opacity: 0;
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+[data-motion='reduced']
+  :is(.fw-shot, .fw-burst, .fw-halo-flash, .fw-glow, .fw-pick-line, .fw-pick-fill) {
+  animation: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .fw-shot,
-  .fw-burst,
-  .fw-halo-flash,
-  .fw-glow {
+  :root:not([data-motion='full'])
+    :is(.fw-shot, .fw-burst, .fw-halo-flash, .fw-glow, .fw-pick-line, .fw-pick-fill) {
     animation: none;
   }
 }
