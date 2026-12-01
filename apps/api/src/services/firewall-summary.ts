@@ -117,7 +117,7 @@ export async function readFirewallSummary(
         sum(connections) FILTER (WHERE outcome = 'let_in') AS let_in,
         sum(connections) FILTER (WHERE outcome = 'stopped') AS stopped,
         sum(connections) FILTER (WHERE outcome = 'out') AS out,
-        count(DISTINCT remote) FILTER (WHERE direction = 'in') AS addresses
+        count(DISTINCT remote) AS addresses
       FROM history.firewall_traffic
       WHERE ${range} AND country IS NOT NULL AND outcome IN ('let_in', 'stopped', 'out')
       GROUP BY country`),
