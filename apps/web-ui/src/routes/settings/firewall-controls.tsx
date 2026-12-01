@@ -20,6 +20,7 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   Checkbox,
   cn,
   Modal,
@@ -178,7 +179,7 @@ export function FirewallStatusCard(props: { readonly rules: number }) {
             );
 
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-surface shadow-edge">
+    <Card edge="lit" className="overflow-hidden">
       <div className="flex items-center gap-3.5 px-4 py-4">
         <span
           className={cn(
@@ -231,7 +232,7 @@ export function FirewallStatusCard(props: { readonly rules: number }) {
           onOff={flip}
         />
       ) : null}
-    </div>
+    </Card>
   );
 }
 

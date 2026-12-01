@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ContainerDetail } from '@nebulahome/contracts';
-import { Section, Segmented } from '@nebulahome/ui';
+import { Card, Section, Segmented } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { LiveAreaChart } from '@/components/live-area-chart';
@@ -208,7 +208,7 @@ export function ContainerUsage(props: ContainerUsageProps) {
         )
       }
     >
-      <div className="grid gap-8 rounded-card border border-border bg-surface p-5.5 lg:grid-cols-2">
+      <Card padding="large" className="grid gap-8 lg:grid-cols-2">
         <UsageChart
           title={t('containers.containerUsage.processor', 'Processor')}
           value={formatPercent(latest?.cpuPercent ?? null)}
@@ -229,7 +229,7 @@ export function ContainerUsage(props: ContainerUsageProps) {
           color="var(--color-violet)"
           dotClass="bg-violet"
         />
-      </div>
+      </Card>
     </Section>
   );
 }

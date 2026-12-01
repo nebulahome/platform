@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import type { BackupPhase, MaintenanceState } from '@nebulahome/contracts';
-import { Button, ProgressBar } from '@nebulahome/ui';
+import { Button, Card, ProgressBar } from '@nebulahome/ui';
 
 import { useMaintenance } from '@/auth/maintenance-store';
 import { useSession } from '@/auth/session-store';
@@ -159,7 +159,7 @@ export function MaintenanceOverlay() {
       aria-labelledby="maintenance-title"
       className="fixed inset-0 z-[100] grid place-items-center bg-canvas/92 px-4 backdrop-blur-sm"
     >
-      <div className="flex w-full max-w-md flex-col gap-4 rounded-panel border border-border bg-surface p-6">
+      <Card radius="panel" className="flex w-full max-w-md flex-col gap-4 p-6">
         <h2 id="maintenance-title" className="text-subhead font-medium text-foreground">
           {ended === null
             ? t('maintenance.title.restoring', 'Restoring from a backup')
@@ -244,7 +244,7 @@ export function MaintenanceOverlay() {
             </Button>
           </>
         )}
-      </div>
+      </Card>
     </div>
   );
 }

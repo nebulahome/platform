@@ -29,6 +29,7 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   CatalogueIcon,
   cn,
   DetailHero,
@@ -436,7 +437,7 @@ export function InfraredRemotePage() {
                 }}
               />
               <div className="flex w-full min-w-0 grow flex-col gap-4">
-                <div className="grid grid-cols-1 gap-x-6 gap-y-5 rounded-card border border-border bg-surface px-5 py-4.5 sm:grid-cols-3">
+                <Card className="grid grid-cols-1 gap-x-6 gap-y-5 px-5 py-4.5 sm:grid-cols-3">
                   <Fact label={t('brokers.infrared.remote.device', 'Device')}>
                     {current.deviceId === null ? (
                       t('brokers.infrared.remote.notInHouse', 'Not in the house yet')
@@ -474,7 +475,7 @@ export function InfraredRemotePage() {
                       ? t('brokers.infrared.neverPressed', 'Not pressed yet')
                       : `${pressed.name} · ${relativeTime(pressed.lastPressedAt)}`}
                   </Fact>
-                </div>
+                </Card>
                 <p className="flex gap-3 rounded-card border border-border bg-surface px-5 py-4 text-ui-sm leading-normal text-foreground-muted">
                   <AppIcon id="info" size={16} className="mt-0.5 shrink-0 text-foreground-subtle" />
                   {t(
@@ -714,7 +715,7 @@ function Keypad(props: KeypadProps) {
   };
 
   return (
-    <div className="flex w-full shrink-0 flex-col gap-3.5 rounded-panel border border-border bg-surface p-5 lg:w-105">
+    <Card radius="panel" className="flex w-full shrink-0 flex-col gap-3.5 p-5 lg:w-105">
       <span className="flex items-center gap-2 text-caption text-foreground-muted">
         <AppIcon id="grip-vertical" size={13} className="text-foreground-subtle" />
         {dragging !== null
@@ -808,7 +809,7 @@ function Keypad(props: KeypadProps) {
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 }
 

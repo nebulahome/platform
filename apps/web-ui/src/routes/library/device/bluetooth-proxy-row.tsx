@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { Switch, toast } from '@nebulahome/ui';
+import { Card, Switch, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -120,7 +120,7 @@ export function BluetoothProxyRow(props: BluetoothProxyRowProps) {
   const isEligible = found.proxy?.eligible === true;
 
   return (
-    <div className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-surface px-5 py-4">
+    <Card className="flex flex-wrap items-center gap-4 px-5 py-4">
       <span className="flex min-w-0 grow flex-col gap-0.5">
         <span className="text-ui font-medium text-foreground">
           {t('device.bluetoothProxy.title', 'Bluetooth proxy')}
@@ -181,6 +181,6 @@ export function BluetoothProxyRow(props: BluetoothProxyRowProps) {
           stop.mutate();
         }}
       />
-    </div>
+    </Card>
   );
 }

@@ -14,6 +14,7 @@ import type { ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
+import { Card } from './card.js';
 
 /** The classes of the line at the foot of a list that opens all of it: "All devices ›". */
 export const ROW_LIST_MORE =
@@ -38,16 +39,7 @@ export type RowListProps = {
 export function RowList(props: RowListProps) {
   const { children, className } = props;
 
-  return (
-    <div
-      className={cn(
-        'flex flex-col rounded-card border border-border bg-surface px-5 py-0.5',
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
+  return <Card className={cn('flex flex-col px-5 py-0.5', className)}>{children}</Card>;
 }
 
 /** What a row needs. */

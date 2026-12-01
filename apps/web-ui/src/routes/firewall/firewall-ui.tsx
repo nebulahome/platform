@@ -5,7 +5,7 @@
  */
 import type { ReactNode } from 'react';
 
-import { cn } from '@nebulahome/ui';
+import { Card, CardHead, cn } from '@nebulahome/ui';
 
 /** The colour of each kind of traffic, as a CSS value of the theme. */
 export const TRAFFIC_TONE = {
@@ -63,25 +63,10 @@ export function FirewallCard(props: {
   readonly className?: string;
 }) {
   return (
-    <section
-      className={cn(
-        'overflow-hidden rounded-card border border-border bg-surface shadow-edge',
-        props.className,
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 pt-4.5">
-        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-          <h3 className="m-0 text-subhead font-medium text-foreground">{props.title}</h3>
-          {props.sub === undefined ? null : (
-            <span className="text-ui-sm text-foreground-subtle">{props.sub}</span>
-          )}
-        </div>
-        {props.right === undefined ? null : (
-          <div className="flex flex-wrap items-center gap-2">{props.right}</div>
-        )}
-      </div>
+    <Card as="section" edge="lit" className={cn('overflow-hidden', props.className)}>
+      <CardHead title={props.title} sub={props.sub} action={props.right} />
       {props.children}
-    </section>
+    </Card>
   );
 }
 

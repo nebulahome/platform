@@ -10,7 +10,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { sunTimes } from '@nebulahome/contracts';
-import { AppIcon } from '@nebulahome/ui';
+import { AppIcon, Card } from '@nebulahome/ui';
 
 import { dateTimeFormat } from '@/i18n/formatters';
 import type { HousePosition } from '@/lib/house-position';
@@ -75,7 +75,7 @@ export function HomeLocationPreview(props: HomeLocationPreviewProps) {
   const times = position === null ? null : sunTimes(day, position);
 
   return (
-    <div className="relative h-38 overflow-hidden rounded-inner border border-border bg-surface">
+    <Card radius="inner" className="relative h-38 overflow-hidden">
       <svg
         aria-hidden="true"
         className="absolute inset-0 size-full text-border"
@@ -129,6 +129,6 @@ export function HomeLocationPreview(props: HomeLocationPreviewProps) {
           </span>
         </>
       )}
-    </div>
+    </Card>
   );
 }

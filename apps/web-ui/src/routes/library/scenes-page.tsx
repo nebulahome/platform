@@ -19,6 +19,7 @@ import type { EntityId, EntityView, SceneApplyResult, SceneView } from '@nebulah
 import {
   AppIcon,
   Button,
+  Card,
   EmptyState,
   Modal,
   OverflowMenu,
@@ -462,7 +463,7 @@ export function ScenesPage() {
         />
       ) : null}
       {shown.length === 0 ? null : (
-        <div className="rounded-card border border-border bg-surface">
+        <Card>
           <div
             role="row"
             className={`${SCENE_COLUMNS} border-b border-border px-5 py-3 font-mono text-label text-foreground-subtle uppercase`}
@@ -582,7 +583,7 @@ export function ScenesPage() {
             onPage={paging.setPage}
             onSize={paging.setSize}
           />
-        </div>
+        </Card>
       )}
 
       <Modal

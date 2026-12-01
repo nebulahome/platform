@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DeviceView, EntityView } from '@nebulahome/contracts';
-import { AppIcon, Button, EmptyState } from '@nebulahome/ui';
+import { AppIcon, Button, Card, EmptyState } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { DOCS_LINKS } from '@/lib/docs-links';
@@ -184,7 +184,7 @@ export function TagsPage() {
           />
         }
       >
-        <div className="overflow-hidden rounded-panel border border-border bg-surface">
+        <Card radius="panel" className="overflow-hidden">
           <div
             className={`${TAG_COLUMNS} border-b border-border px-5.5 py-3 font-mono text-label text-foreground-subtle uppercase`}
             aria-hidden="true"
@@ -231,7 +231,7 @@ export function TagsPage() {
               ))}
             </ul>
           )}
-        </div>
+        </Card>
       </LibraryPage>
 
       {/*

@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
 import { addDays, type CalendarOccurrence, type CalendarSearchMatch } from '@nebulahome/contracts';
-import { AppIcon, Button, PageHeader, toast } from '@nebulahome/ui';
+import { AppIcon, Button, Card, PageHeader, toast } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { useMediaQuery } from '@/lib/use-media-query';
@@ -371,7 +371,7 @@ export function CalendarPage() {
             go({ date: each });
           }}
         />
-        <section className="overflow-hidden rounded-panel border border-border bg-surface pb-1">
+        <Card as="section" radius="panel" className="overflow-hidden pb-1">
           <div className="flex items-baseline justify-between px-3.5 pt-3 pb-2.5">
             <span className="text-title font-medium first-letter:uppercase">
               {day === book.today
@@ -382,7 +382,7 @@ export function CalendarPage() {
           <div className="border-t border-border">
             <AgendaDay {...shared} isBare isCompact />
           </div>
-        </section>
+        </Card>
       </div>
     );
   } else if (view === 'week') {
@@ -555,7 +555,7 @@ export function CalendarPage() {
         )}
 
         {allOff ? (
-          <div className="flex items-center justify-between gap-3 rounded-card border border-border bg-surface px-4 py-3.5">
+          <Card className="flex items-center justify-between gap-3 px-4 py-3.5">
             <span className="flex items-center gap-2.5 text-ui-sm text-foreground-muted">
               <AppIcon id="eye-off" size={16} className="text-foreground-subtle" />
               {t('calendar.page.allOff', {
@@ -573,7 +573,7 @@ export function CalendarPage() {
             >
               {t('calendar.list.showAll', 'Show all')}
             </Button>
-          </div>
+          </Card>
         ) : null}
 
         <div className="flex min-w-0 items-start gap-5">

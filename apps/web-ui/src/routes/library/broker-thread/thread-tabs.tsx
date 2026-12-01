@@ -18,6 +18,7 @@ import type { ThreadBorderRouter, ThreadDevice, ThreadStatus } from '@nebulahome
 import {
   AppIcon,
   Button,
+  Card,
   cn,
   FactGrid,
   HealthCard,
@@ -379,7 +380,7 @@ export function ThreadOverview(props: ThreadOverviewProps) {
               ]}
             />
             {canConfigure ? (
-              <div className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-surface px-5 py-3.5">
+              <Card className="flex flex-wrap items-center gap-4 px-5 py-3.5">
                 <Button
                   variant="ghost"
                   isBusy={copy.isPending}
@@ -403,7 +404,7 @@ export function ThreadOverview(props: ThreadOverviewProps) {
                     {dataset}
                   </span>
                 )}
-              </div>
+              </Card>
             ) : null}
             {[reveal.error, copy.error].map((error) =>
               error === null ? null : (

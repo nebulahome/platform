@@ -23,7 +23,7 @@ import {
   type AliasTypeDef,
   type AliasView,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, GroupLabel, TabPanel, Tabs, toast } from '@nebulahome/ui';
+import { AppIcon, Button, Card, GroupLabel, TabPanel, Tabs, toast } from '@nebulahome/ui';
 
 import { copyText } from '@/lib/clipboard';
 import { relativeTime } from '@/lib/format-time';
@@ -247,7 +247,7 @@ export function AliasFileTab(props: AliasFileTabProps) {
   };
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-panel border border-border bg-surface">
+    <Card radius="panel" className="flex flex-col overflow-hidden">
       <div className="flex items-center gap-2.5 border-b border-border bg-canvas px-4 py-2">
         <AppIcon id="braces" size={14} className="text-tag-amber" />
         <span className="font-mono text-ui-sm text-foreground">
@@ -479,7 +479,7 @@ export function AliasFileTab(props: AliasFileTabProps) {
               })}
         </span>
       </div>
-    </div>
+    </Card>
   );
 }
 

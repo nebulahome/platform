@@ -28,6 +28,7 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   CatalogueIcon,
   cn,
   Popover,
@@ -459,9 +460,11 @@ export function WeekView(props: WeekViewProps) {
         };
 
   return (
-    <section
+    <Card
+      as="section"
+      radius="panel"
+      className="flex min-w-0 grow flex-col overflow-hidden"
       aria-label={t('calendar.views.week', 'Week')}
-      className="flex min-w-0 grow flex-col overflow-hidden rounded-panel border border-border bg-surface"
     >
       <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-border">
         <span />
@@ -850,7 +853,7 @@ export function WeekView(props: WeekViewProps) {
           )}
         </div>
       </div>
-    </section>
+    </Card>
   );
 }
 

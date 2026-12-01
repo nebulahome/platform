@@ -18,6 +18,7 @@ import type { AutomationView } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
+  Card,
   EmptyState,
   Modal,
   OverflowMenu,
@@ -375,7 +376,7 @@ export function AutomationsPage() {
         />
       }
     >
-      <div className="rounded-panel border border-border bg-surface">
+      <Card radius="panel">
         <div
           role="row"
           className={`${AUTOMATION_COLUMNS} border-b border-border px-5 py-3 font-mono text-label text-foreground-subtle uppercase`}
@@ -430,7 +431,7 @@ export function AutomationsPage() {
           onPage={paging.setPage}
           onSize={paging.setSize}
         />
-      </div>
+      </Card>
 
       <Modal
         isOpen={deleting !== null}

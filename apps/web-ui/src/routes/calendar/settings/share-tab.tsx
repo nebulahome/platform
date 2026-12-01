@@ -11,6 +11,7 @@ import type { CalendarFeed, CalendarView } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
+  Card,
   cn,
   GroupLabel,
   IconButton,
@@ -146,7 +147,7 @@ export function ShareTab(props: ShareTabProps) {
           )}
         </BrokerEmpty>
       ) : (
-        <section className="rounded-card border border-border bg-surface shadow-edge">
+        <Card as="section" edge="lit">
           <div className={cn(GRID, 'border-b border-border py-3 pr-4 pl-5')} aria-hidden="true">
             <GroupLabel>{t('calendar.share.columnLink', 'Link')}</GroupLabel>
             <GroupLabel className="max-md:hidden">
@@ -266,7 +267,7 @@ export function ShareTab(props: ShareTabProps) {
               </div>
             );
           })}
-        </section>
+        </Card>
       )}
 
       <span className="mt-1 flex items-center gap-2 px-1 text-caption text-foreground-subtle">

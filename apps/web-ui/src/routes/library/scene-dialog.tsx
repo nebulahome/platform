@@ -27,6 +27,7 @@ import type {
 import {
   AppIcon,
   Button,
+  Card,
   cn,
   Collapse,
   DetailHero,
@@ -501,7 +502,7 @@ export function SceneDialog(props: SceneDialogProps) {
             const isOpen = !closed.has(member.entityId);
 
             return (
-              <li key={member.entityId} className="rounded-inner border border-border bg-surface">
+              <Card as="li" radius="inner" key={member.entityId}>
                 <div className="flex items-center gap-3 px-3.5 py-3">
                   {entity === undefined ? (
                     <span className="size-8 shrink-0 rounded-field bg-surface-raised" />
@@ -584,7 +585,7 @@ export function SceneDialog(props: SceneDialogProps) {
                     }}
                   />
                 </Collapse>
-              </li>
+              </Card>
             );
           })}
         </ul>

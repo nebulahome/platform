@@ -9,7 +9,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { AreaView, TileCacheStatus } from '@nebulahome/contracts';
-import { Badge, Button } from '@nebulahome/ui';
+import { Badge, Button, Card } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import type { DeviceIcons } from '@/routes/library/device-icon';
@@ -97,9 +97,11 @@ export function HousePanel(props: HousePanelProps) {
   const mapTag = isPlaced ? mapTagOf(tiles, isCaching) : null;
 
   return (
-    <section
+    <Card
+      as="section"
+      radius="panel"
+      className="flex flex-col gap-4 p-5"
       aria-labelledby="house-name"
-      className="flex flex-col gap-4 rounded-panel border border-border bg-surface p-5"
     >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -135,6 +137,6 @@ export function HousePanel(props: HousePanelProps) {
           </Button>
         ) : null}
       </div>
-    </section>
+    </Card>
   );
 }

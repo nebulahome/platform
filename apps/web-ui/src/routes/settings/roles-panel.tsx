@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView, RoleView, UserView } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Collapse, GroupLabel, IconButton, toast } from '@nebulahome/ui';
+import { AppIcon, Button, Card, cn, Collapse, GroupLabel, IconButton, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { Avatar } from '@/components/avatar';
@@ -557,7 +557,7 @@ export function RolesPanel() {
           ) : undefined
         }
       >
-        <div className="overflow-hidden rounded-card border border-border bg-surface shadow-edge">
+        <Card edge="lit" className="overflow-hidden">
           {roles.isPending ? (
             <p className="px-4.5 py-4 text-ui text-foreground-subtle">
               {t('settings.roles.reading', 'Reading the roles…')}
@@ -595,7 +595,7 @@ export function RolesPanel() {
               onEditPerson={setEditingPerson}
             />
           ))}
-        </div>
+        </Card>
       </SettingsSection>
 
       <RoleDialog

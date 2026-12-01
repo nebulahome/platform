@@ -18,7 +18,7 @@ import {
   type StateHistoryPoint,
   type TraceStep,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal, Segmented, SelectField } from '@nebulahome/ui';
+import { AppIcon, Button, Card, Modal, Segmented, SelectField } from '@nebulahome/ui';
 
 import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
@@ -348,7 +348,7 @@ export function AliasHistoryTab(props: {
           />
         </span>
       </div>
-      <div className="rounded-panel border border-border bg-surface">
+      <Card radius="panel">
         <div
           className={`${COLUMNS} border-b border-border py-3 font-mono text-label text-foreground-subtle uppercase`}
         >
@@ -436,7 +436,7 @@ export function AliasHistoryTab(props: {
             </div>
           ))
         )}
-      </div>
+      </Card>
       <Modal
         isOpen={diff !== null}
         size="large"

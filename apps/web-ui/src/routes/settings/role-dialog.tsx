@@ -17,6 +17,7 @@ import type { IconView, RoleView } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
+  Card,
   CatalogueIcon,
   GroupLabel,
   Modal,
@@ -268,7 +269,7 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
           }}
         />
 
-        <div className="flex items-center gap-3 rounded-card border border-border bg-surface px-4 py-3.5 shadow-edge">
+        <Card edge="lit" className="flex items-center gap-3 px-4 py-3.5">
           <RoleChip icon={shown} isLit />
           <span className="flex min-w-0 grow flex-col gap-0.75">
             <span className="flex flex-wrap items-center gap-2 text-title font-medium text-foreground">
@@ -284,7 +285,7 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
             </span>
           </span>
           <GroupLabel>{t('settings.roles.preview', 'Preview')}</GroupLabel>
-        </div>
+        </Card>
 
         {error === undefined ? null : (
           <span role="alert" className="text-ui text-danger">

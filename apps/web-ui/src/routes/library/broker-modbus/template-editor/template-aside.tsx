@@ -18,6 +18,7 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   cn,
   GroupLabel,
   Popover,
@@ -121,7 +122,7 @@ export function TemplateAside(props: TemplateAsideProps) {
 
   return (
     <aside className="flex flex-col gap-3.5 lg:sticky lg:top-6 lg:self-start">
-      <Card title={t('brokers.modbus.templateCard', 'Template')}>
+      <AsideCard title={t('brokers.modbus.templateCard', 'Template')}>
         <fieldset disabled={isLocked} className="flex flex-col gap-3">
           <TextField
             label={t('brokers.modbus.templateName', 'Name')}
@@ -182,11 +183,11 @@ export function TemplateAside(props: TemplateAsideProps) {
             }}
           />
         </fieldset>
-      </Card>
+      </AsideCard>
 
       <TestDeviceCard {...props} />
 
-      <Card title={t('brokers.modbus.functionCodes', 'Function codes')}>
+      <AsideCard title={t('brokers.modbus.functionCodes', 'Function codes')}>
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5">
           {([1, 2, 3, 4, 5, 6, 15, 16] as const).map((fn) => (
             <div key={fn} className="contents">
@@ -195,7 +196,7 @@ export function TemplateAside(props: TemplateAsideProps) {
             </div>
           ))}
         </dl>
-      </Card>
+      </AsideCard>
     </aside>
   );
 }
@@ -208,12 +209,12 @@ export function TemplateAside(props: TemplateAsideProps) {
  * @param props.children - The content.
  * @returns The card.
  */
-function Card(props: { readonly title: string; readonly children: ReactNode }) {
+function AsideCard(props: { readonly title: string; readonly children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 rounded-card border border-border bg-surface px-4 py-3.5">
+    <Card as="section" className="flex flex-col gap-3 px-4 py-3.5">
       <GroupLabel as="h2">{props.title}</GroupLabel>
       {props.children}
-    </section>
+    </Card>
   );
 }
 
@@ -246,7 +247,7 @@ function TestDeviceCard(props: TemplateAsideProps) {
   ] as const;
 
   return (
-    <Card title={t('brokers.modbus.testDevice', 'Test device')}>
+    <AsideCard title={t('brokers.modbus.testDevice', 'Test device')}>
       <button
         ref={anchor}
         type="button"
@@ -427,6 +428,6 @@ function TestDeviceCard(props: TemplateAsideProps) {
           {t('brokers.modbus.readAll', 'Read all')}
         </Button>
       </div>
-    </Card>
+    </AsideCard>
   );
 }

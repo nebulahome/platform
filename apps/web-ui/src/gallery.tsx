@@ -25,6 +25,8 @@ import {
   AppIcon,
   Badge,
   Button,
+  Card,
+  CardHead,
   ColorSwatches,
   DetailHero,
   FactGrid,
@@ -1081,6 +1083,30 @@ function Gallery() {
           <GroupLabel>Account</GroupLabel>
           <GroupLabel tone="muted">Step 3 of 7</GroupLabel>
           <GroupLabel tone="success">Today</GroupLabel>
+        </Section>
+
+        <Section
+          title="Card"
+          note="One surface: three curves, a lit edge where it stands on the page, five paddings, and the warning border."
+        >
+          <Card padding="compact">Compact · card</Card>
+          <Card radius="panel" edge="lit" padding="medium">
+            Medium · panel · lit
+          </Card>
+          <Card radius="inner" padding="large">
+            Large · inner
+          </Card>
+          <Card tone="warning" padding="medium">
+            Warning
+          </Card>
+          <Card edge="lit" className="w-full overflow-hidden">
+            <CardHead
+              title="Traffic"
+              sub="Every connection in the last 24 hours"
+              action={<Button size="compact">Filter</Button>}
+            />
+            <div className="h-20" />
+          </Card>
         </Section>
 
         <Section

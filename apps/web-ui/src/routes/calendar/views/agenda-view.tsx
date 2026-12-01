@@ -15,7 +15,7 @@ import {
   weekdayOf,
   type CalendarOccurrence,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, CatalogueIcon, cn, GroupLabel } from '@nebulahome/ui';
+import { AppIcon, Button, Card, CatalogueIcon, cn, GroupLabel } from '@nebulahome/ui';
 
 import {
   clockText,
@@ -422,9 +422,11 @@ export function AgendaView(props: AgendaViewProps) {
   const isEmpty = !occurrences.some((occurrence) => occurrence.kind !== 'holiday');
 
   return (
-    <section
+    <Card
+      as="section"
+      radius="panel"
+      className="min-w-0 grow px-6 pb-2"
       aria-label={t('calendar.views.agenda', 'Agenda')}
-      className="min-w-0 grow rounded-panel border border-border bg-surface px-6 pb-2"
     >
       {isEmpty ? (
         <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
@@ -462,6 +464,6 @@ export function AgendaView(props: AgendaViewProps) {
       ) : (
         days.map((each) => <AgendaDay key={each} {...props} day={each} />)
       )}
-    </section>
+    </Card>
   );
 }

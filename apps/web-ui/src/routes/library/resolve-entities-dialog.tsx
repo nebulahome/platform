@@ -10,7 +10,7 @@
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, Collapse, Modal, Note } from '@nebulahome/ui';
+import { AppIcon, Button, Card, cn, Collapse, Modal, Note } from '@nebulahome/ui';
 
 import { hasCapability } from '@/library/entity-control';
 import type { ImportNote } from '@/library/ha-import';
@@ -93,9 +93,11 @@ export function ResolveEntitiesDialog(props: ResolveEntitiesDialogProps) {
         {missing.length === 0 ? null : (
           <ul className="flex flex-col gap-3">
             {missing.map((entry) => (
-              <li
+              <Card
+                as="li"
+                radius="inner"
+                className="grid gap-3 px-3.5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center"
                 key={entry.entityId}
-                className="grid gap-3 rounded-inner border border-border bg-surface px-3.5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center"
               >
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 font-mono text-ui break-all text-foreground">
@@ -142,7 +144,7 @@ export function ResolveEntitiesDialog(props: ResolveEntitiesDialogProps) {
                     setPicked(next);
                   }}
                 />
-              </li>
+              </Card>
             ))}
           </ul>
         )}
@@ -159,7 +161,7 @@ export function ResolveEntitiesDialog(props: ResolveEntitiesDialogProps) {
         ) : null}
 
         {notes.length === 0 ? null : (
-          <div className="rounded-inner border border-border bg-surface">
+          <Card radius="inner">
             <button
               type="button"
               aria-expanded={isNotesOpen}
@@ -195,7 +197,7 @@ export function ResolveEntitiesDialog(props: ResolveEntitiesDialogProps) {
                 ))}
               </ul>
             </Collapse>
-          </div>
+          </Card>
         )}
       </div>
     </Modal>

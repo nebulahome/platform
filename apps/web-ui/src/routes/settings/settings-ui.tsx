@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
-import { AppIcon, cn, GroupLabel, Pill } from '@nebulahome/ui';
+import { AppIcon, Card, cn, GroupLabel, Pill } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { settingsPageAt } from '@/routes/settings/settings-tree';
@@ -234,14 +234,9 @@ export function SettingsCard(props: {
   readonly className?: string | undefined;
 }) {
   return (
-    <div
-      className={cn(
-        'rounded-card border border-border bg-surface px-4 shadow-edge',
-        props.className,
-      )}
-    >
+    <Card edge="lit" padding="row" className={props.className}>
       {props.children}
-    </div>
+    </Card>
   );
 }
 

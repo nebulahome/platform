@@ -11,7 +11,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { ModbusDevice, ModbusFound, ModbusStatus } from '@nebulahome/contracts';
-import { AppIcon, Button, Pill, RowList, Section } from '@nebulahome/ui';
+import { AppIcon, Button, Card, Pill, RowList, Section } from '@nebulahome/ui';
 
 import { relativeTime, shortTime } from '@/lib/format-time';
 
@@ -56,7 +56,7 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-surface px-5 py-4.5">
+      <Card className="flex flex-wrap items-center gap-4 px-5 py-4.5">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-cyan/14 text-cyan">
           <AppIcon id="radio-tower" size={18} />
         </span>
@@ -121,7 +121,7 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
             {t('brokers.modbus.searchNow', 'Search now')}
           </Button>
         )}
-      </div>
+      </Card>
 
       <Section title={t('brokers.modbus.new', 'New')}>
         {found.length === 0 ? (

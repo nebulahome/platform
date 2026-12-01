@@ -10,7 +10,7 @@
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn } from '@nebulahome/ui';
+import { AppIcon, Button, Card, cn } from '@nebulahome/ui';
 
 import { copyText } from '@/lib/clipboard';
 
@@ -57,7 +57,7 @@ export function TemplateFile(props: TemplateFileProps) {
   const line = lineOf(props.text, error);
 
   return (
-    <div className="flex flex-col overflow-hidden rounded-card border border-border bg-surface">
+    <Card className="flex flex-col overflow-hidden">
       <div className="flex flex-wrap items-center gap-2.5 border-b border-border px-4 py-2.5">
         <AppIcon id="file" size={14} className="text-foreground-subtle" />
         <span className="font-mono text-mono-ui text-foreground">{props.fileName}</span>
@@ -128,6 +128,6 @@ export function TemplateFile(props: TemplateFileProps) {
               error,
             })}
       </div>
-    </div>
+    </Card>
   );
 }

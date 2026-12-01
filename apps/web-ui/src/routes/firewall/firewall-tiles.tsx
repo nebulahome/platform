@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FirewallSummary } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Card, cn, type UiIconId } from '@nebulahome/ui';
 
 import { formatBytes } from '@/lib/format-bytes';
 import { shortCount } from '@/lib/format-count';
@@ -37,7 +37,7 @@ function Tile(props: {
   readonly sub: ReactNode;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-3.5 rounded-card border border-border bg-surface px-4.5 pt-4.5 pb-4 shadow-edge">
+    <Card edge="lit" className="flex min-w-0 flex-col gap-3.5 px-4.5 pt-4.5 pb-4">
       <div className="flex items-center gap-2.5">
         <span
           className={cn(
@@ -62,7 +62,7 @@ function Tile(props: {
         <Sparkline values={props.values} tone={TRAFFIC_TONE[props.tone]} />
       </div>
       <span className="text-caption text-foreground-subtle">{props.sub}</span>
-    </div>
+    </Card>
   );
 }
 

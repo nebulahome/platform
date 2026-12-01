@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { ModbusDevice } from '@nebulahome/contracts';
-import { AppIcon, IconButton, Segmented } from '@nebulahome/ui';
+import { AppIcon, Card, IconButton, Segmented } from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
 import { NoMatches } from '@/routes/library/no-matches';
@@ -132,7 +132,7 @@ export function ModbusDevices(props: ModbusDevicesProps) {
           }}
         />
       ) : (
-        <div className="overflow-x-auto rounded-card border border-border bg-surface">
+        <Card className="overflow-x-auto">
           <table className="w-full min-w-200 border-collapse text-left">
             <thead>
               <tr className="border-b border-border">
@@ -223,7 +223,7 @@ export function ModbusDevices(props: ModbusDevicesProps) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
     </div>
   );

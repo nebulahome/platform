@@ -15,7 +15,17 @@ import {
   type ModbusTemplate,
   type ModbusTemplateRecord,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Collapse, IconButton, RowList, Section, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  cn,
+  Collapse,
+  IconButton,
+  RowList,
+  Section,
+  toast,
+} from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
 import { saveJsonFile } from '@/library/library-file';
@@ -290,10 +300,7 @@ export function ModbusTemplates(props: ModbusTemplatesProps) {
               <div className="flex flex-col gap-3">
                 {groups.map((group, index) =>
                   needle !== '' && group.kept.length === 0 ? null : (
-                    <div
-                      key={group.vendorId}
-                      className="overflow-hidden rounded-card border border-border bg-surface"
-                    >
+                    <Card className="overflow-hidden" key={group.vendorId}>
                       <button
                         type="button"
                         aria-expanded={isOpen(group.vendorId, index)}
@@ -374,7 +381,7 @@ export function ModbusTemplates(props: ModbusTemplatesProps) {
                           ))}
                         </ul>
                       </Collapse>
-                    </div>
+                    </Card>
                   ),
                 )}
               </div>

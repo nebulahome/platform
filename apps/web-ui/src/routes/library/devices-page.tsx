@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { isUpdateOffered, type DeviceView, type EntityView } from '@nebulahome/contracts';
-import { AppIcon, Button, TableFooter, useNow } from '@nebulahome/ui';
+import { AppIcon, Button, Card, TableFooter, useNow } from '@nebulahome/ui';
 
 import { SortHeader } from '@/components/sort-header';
 import { areaFacetChoices, buildAreaTree } from '@/lib/area-tree';
@@ -438,7 +438,7 @@ export function DevicesPage() {
         'Nothing yet. Add a device from Integrations and it appears here as soon as the hub has heard from it.',
       )}
     >
-      <div className="rounded-card border border-border bg-surface">
+      <Card>
         <div
           role="row"
           className={`${DEVICE_COLUMNS} border-b border-border px-5 py-3 font-mono text-label text-foreground-subtle uppercase`}
@@ -492,7 +492,7 @@ export function DevicesPage() {
           onPage={paging.setPage}
           onSize={paging.setSize}
         />
-      </div>
+      </Card>
     </LibraryPage>
   );
 }

@@ -14,6 +14,7 @@ import type { ModbusDevice, ModbusFound, ModbusStatus } from '@nebulahome/contra
 import {
   AppIcon,
   Button,
+  Card,
   FactGrid,
   HealthCard,
   HealthStrip,
@@ -256,7 +257,7 @@ function GatewayCard(props: {
   const { gateway, areaOf, vendorNames } = props;
 
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-surface">
+    <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3.5">
         <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-cyan/14 text-cyan">
           <AppIcon id="server" size={16} />
@@ -324,6 +325,6 @@ function GatewayCard(props: {
           );
         })}
       </ul>
-    </div>
+    </Card>
   );
 }

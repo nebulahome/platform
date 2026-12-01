@@ -13,7 +13,7 @@ import {
   weekdayOf,
   type CalendarOccurrence,
 } from '@nebulahome/contracts';
-import { AppIcon, Calendar, cn, type CalendarDayLook } from '@nebulahome/ui';
+import { AppIcon, Calendar, Card, cn, type CalendarDayLook } from '@nebulahome/ui';
 
 import { dateTimeFormat, listFormat } from '@/i18n/formatters';
 
@@ -132,10 +132,7 @@ export function YearView(props: YearViewProps) {
           { length: 12 },
           (unused, index) => `${year}-${String(index + 1).padStart(2, '0')}`,
         ).map((month) => (
-          <div
-            key={month}
-            className="rounded-card border border-border bg-surface px-3 pt-3.5 pb-2.5"
-          >
+          <Card className="px-3 pt-3.5 pb-2.5" key={month}>
             <Calendar
               key={month}
               size="mini"
@@ -149,13 +146,13 @@ export function YearView(props: YearViewProps) {
               }}
               onDayPress={onShowWeek}
             />
-          </div>
+          </Card>
         ))}
       </div>
 
       <PanelSlot isOpen={isPanelOpen}>
         <aside className="flex w-70 flex-col gap-4">
-          <section className="flex flex-col gap-3 rounded-panel border border-border bg-surface p-4.5">
+          <Card as="section" radius="panel" padding="medium" className="flex flex-col gap-3">
             <div className="flex flex-col gap-1">
               <span className="text-title font-medium">
                 {t('calendar.year.longWeekends', 'Long weekends')}
@@ -234,9 +231,9 @@ export function YearView(props: YearViewProps) {
                 </div>
               </div>
             )}
-          </section>
+          </Card>
 
-          <section className="flex flex-col gap-2.5 rounded-panel border border-border bg-surface px-4.5 py-4">
+          <Card as="section" radius="panel" className="flex flex-col gap-2.5 px-4.5 py-4">
             <span className="flex items-center gap-2.5 text-caption text-foreground-muted">
               <span className="inline-flex size-5.5 items-center justify-center rounded-full bg-tag-red/18 text-label font-semibold text-tag-red">
                 7
@@ -259,7 +256,7 @@ export function YearView(props: YearViewProps) {
               </span>
               {t('calendar.year.legendDot', 'Something on that day')}
             </span>
-          </section>
+          </Card>
         </aside>
       </PanelSlot>
     </div>

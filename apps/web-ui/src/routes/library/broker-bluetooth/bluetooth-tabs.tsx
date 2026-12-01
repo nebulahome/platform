@@ -24,6 +24,7 @@ import type {
 import {
   AppIcon,
   Button,
+  Card,
   cn,
   HealthCard,
   HealthStrip,
@@ -450,7 +451,7 @@ export function NoAdapter(props: {
               )}
         </span>
       </Note>
-      <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5">
+      <Card className="flex flex-col gap-3 p-5">
         <span className="flex size-10 items-center justify-center rounded-field bg-bluetooth/12 text-bluetooth">
           <AppIcon id="cpu" size={18} />
         </span>
@@ -464,7 +465,7 @@ export function NoAdapter(props: {
           )}
         </span>
         <Snippet code={DBUS_SNIPPET} />
-      </div>
+      </Card>
     </div>
   );
 }

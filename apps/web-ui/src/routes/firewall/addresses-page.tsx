@@ -18,6 +18,7 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   Checkbox,
   cn,
   FilterChips,
@@ -285,7 +286,7 @@ export function AddressesPage() {
         />
       )}
 
-      <div className="overflow-x-auto rounded-card border border-border bg-surface shadow-edge">
+      <Card edge="lit" className="overflow-x-auto">
         <div className="min-w-215">
           <div
             className={cn(
@@ -400,7 +401,7 @@ export function AddressesPage() {
             </span>
           </div>
         </div>
-      </div>
+      </Card>
 
       <AddressDialogHost />
     </div>

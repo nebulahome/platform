@@ -27,6 +27,7 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   Checkbox,
   cn,
   Collapse,
@@ -743,11 +744,13 @@ export function SoftwareSettings() {
                     .parse(shown(each.window));
 
             return (
-              <section
+              <Card
+                as="section"
+                edge="lit"
+                className="scroll-mt-24 overflow-hidden"
                 key={each.kind}
                 id={each.anchor}
                 aria-label={name}
-                className="scroll-mt-24 overflow-hidden rounded-card border border-border bg-surface shadow-edge"
               >
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 pt-5 pb-4.5">
                   <span
@@ -1059,7 +1062,7 @@ export function SoftwareSettings() {
                     <div>{inKind.map(updateRow)}</div>
                   </div>
                 )}
-              </section>
+              </Card>
             );
           })}
         </div>

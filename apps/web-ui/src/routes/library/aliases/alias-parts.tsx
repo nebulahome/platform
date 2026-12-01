@@ -36,6 +36,7 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   IconButton,
   Menu,
   Segmented,
@@ -275,7 +276,7 @@ export function AliasParts(props: AliasPartsProps) {
   };
 
   return (
-    <div className="rounded-panel border border-border bg-surface">
+    <Card radius="panel">
       <div className="relative">
         <div>
           <div
@@ -380,7 +381,7 @@ export function AliasParts(props: AliasPartsProps) {
           </span>
         </div>
       )}
-    </div>
+    </Card>
   );
 }
 

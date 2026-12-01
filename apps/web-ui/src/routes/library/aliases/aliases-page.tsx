@@ -15,6 +15,7 @@ import { ALIAS_HEALTHS, type AliasHealth, type AliasListItem } from '@nebulahome
 import {
   AppIcon,
   Button,
+  Card,
   Checkbox,
   cn,
   EmptyState,
@@ -719,7 +720,7 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
           />
         ) : (
           <>
-            <div className="hidden rounded-panel border border-border bg-surface md:block">
+            <Card radius="panel" className="hidden md:block">
               <div
                 className={`${COLUMNS} border-b border-border px-5 py-3 font-mono text-label text-foreground-subtle uppercase`}
               >
@@ -788,7 +789,7 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
                 onPage={paging.setPage}
                 onSize={paging.setSize}
               />
-            </div>
+            </Card>
 
             <div className="flex flex-col gap-3 md:hidden">
               {groups.map(({ type, items: rows }) => (
@@ -800,7 +801,7 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
                     </span>
                     <span className="text-caption text-foreground-subtle">{rows.length}</span>
                   </span>
-                  <div className="overflow-hidden rounded-panel border border-border bg-surface">
+                  <Card radius="panel" className="overflow-hidden">
                     {rows.map((line) => (
                       <Link
                         key={line.item.id}
@@ -826,7 +827,7 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
                         />
                       </Link>
                     ))}
-                  </div>
+                  </Card>
                 </div>
               ))}
             </div>

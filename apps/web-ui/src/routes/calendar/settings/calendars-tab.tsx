@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { CalendarView } from '@nebulahome/contracts';
-import { cn, GroupLabel } from '@nebulahome/ui';
+import { Card, cn, GroupLabel } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { signalled } from '@/lib/signalled';
@@ -44,7 +44,7 @@ export function CalendarsTab(props: CalendarsTabProps) {
   });
 
   return (
-    <section className="overflow-hidden rounded-card border border-border bg-surface shadow-edge">
+    <Card as="section" edge="lit" className="overflow-hidden">
       <div className={cn(CALENDAR_ROW_GRID, 'px-5 py-3')} aria-hidden="true">
         <GroupLabel>{t('calendar.settings.columnCalendar', 'Calendar')}</GroupLabel>
         <GroupLabel className="max-md:hidden">
@@ -83,6 +83,6 @@ export function CalendarsTab(props: CalendarsTabProps) {
           }}
         />
       ))}
-    </section>
+    </Card>
   );
 }

@@ -14,7 +14,7 @@ import type {
   FirewallRequestItem,
   FirewallRequests,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, PageHeader, Switch, toast } from '@nebulahome/ui';
+import { AppIcon, Button, Card, cn, PageHeader, Switch, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import {
@@ -99,7 +99,7 @@ function Tile(props: {
   readonly dot?: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-border bg-surface px-4 py-3.5 shadow-edge">
+    <Card edge="lit" className="flex min-w-0 flex-col gap-1.5 px-4 py-3.5">
       <span className="flex items-center gap-1.5 text-ui-sm text-foreground-muted">
         {props.dot === undefined ? null : (
           <span aria-hidden="true" className={cn('size-1.5 rounded-full', props.dot)} />
@@ -110,7 +110,7 @@ function Tile(props: {
         {props.value.toLocaleString()}
       </span>
       <span className="text-caption text-foreground-subtle">{props.sub}</span>
-    </div>
+    </Card>
   );
 }
 
