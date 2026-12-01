@@ -32,6 +32,8 @@ import { saveJsonFile } from '@/library/library-file';
 import { useInstalledPackages } from '@/packages/use-packages';
 import type { AliasDraft } from '@/routes/library/aliases/alias-page';
 import { Ent } from '@/routes/library/aliases/alias-text';
+import { ChangeLine } from '@/routes/library/aliases/change-line';
+import { EditorFoot, EditorHead } from '@/routes/library/aliases/editor-frame';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
 
 /** What `device` may be in a file: code, never translated. */
@@ -248,7 +250,7 @@ export function AliasFileTab(props: AliasFileTabProps) {
 
   return (
     <Card radius="panel" className="flex flex-col overflow-hidden">
-      <div className="flex items-center gap-2.5 border-b border-border bg-canvas px-4 py-2">
+      <EditorHead>
         <AppIcon id="braces" size={14} className="text-tag-amber" />
         <span className="font-mono text-ui-sm text-foreground">
           {t('library.aliasPage.fileName', '{{key}}.json', { key: alias.key })}
@@ -313,7 +315,7 @@ export function AliasFileTab(props: AliasFileTabProps) {
         >
           {t('library.aliasPage.copy', 'Copy')}
         </Button>
-      </div>
+      </EditorHead>
       <div className="p-3">
         <Suspense fallback={<div className="h-80" />}>
           <JsonEditor
@@ -388,22 +390,12 @@ export function AliasFileTab(props: AliasFileTabProps) {
               (setting === 'entity' || setting === 'entities') && ids.some((id) => missing.has(id));
 
             return (
-              <div
+              <ChangeLine
                 key={`${change.sign}${change.path}`}
+                sign={change.sign}
+                path={change.path}
                 className="grid grid-cols-[16px_200px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-1.5 font-mono text-mono-caption"
               >
-                <span
-                  className={
-                    change.sign === '+'
-                      ? 'text-success'
-                      : change.sign === '-'
-                        ? 'text-danger'
-                        : 'text-warning'
-                  }
-                >
-                  {change.sign}
-                </span>
-                <span className="truncate text-foreground-muted">{change.path}</span>
                 <span className="flex min-w-0 items-center gap-2 truncate">
                   {change.before === undefined ? null : (
                     <span className="truncate text-foreground-subtle line-through">
@@ -446,12 +438,12 @@ export function AliasFileTab(props: AliasFileTabProps) {
                 ) : (
                   <span />
                 )}
-              </div>
+              </ChangeLine>
             );
           })
         )}
       </TabPanel>
-      <div className="flex items-center gap-4 border-t border-border bg-canvas px-3 py-1.5 font-mono text-label text-foreground-subtle">
+      <EditorFoot>
         {problems.length === 0 ? (
           <span className="flex items-center gap-1.5 text-success">
             <AppIcon id="check" size={12} />
@@ -478,7 +470,7 @@ export function AliasFileTab(props: AliasFileTabProps) {
                 defaultValue_other: '{{count}} changes',
               })}
         </span>
-      </div>
+      </EditorFoot>
     </Card>
   );
 }
