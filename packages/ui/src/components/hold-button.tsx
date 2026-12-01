@@ -3,15 +3,17 @@
  *
  * Some actions are worth a second of somebody's time: a lock opened by a tap in a pocket, or by
  * a child at the dashboard, is a door open. Held, the button fills from the left over the hold;
- * let go early and it empties and nothing happens. The keyboard holds it with Space or Enter.
+ * let go early and it empties and nothing happens. The keyboard holds it with Space or Enter
+ * (`useHold`).
  * What it says while held tells the person to keep holding, so the wait reads as on purpose.
  *
  * The fill is the one inline style: how far it has got is a number the frame computes.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '../lib/cn.js';
+import { useHold } from '../lib/use-hold.js';
 
 /** What the button needs. */
 export type HoldButtonProps = {
@@ -54,50 +56,7 @@ export function HoldButton(props: HoldButtonProps) {
     variant = 'ghost',
     className,
   } = props;
-  const [progress, setProgress] = useState(0);
-  const started = useRef<number | null>(null);
-  const frame = useRef<number | null>(null);
-
-  /** Stops the hold, without acting. */
-  const release = (): void => {
-    started.current = null;
-    if (frame.current !== null) {
-      cancelAnimationFrame(frame.current);
-      frame.current = null;
-    }
-    setProgress(0);
-  };
-
-  useEffect(() => release, []);
-
-  /** Starts the hold, unless one is under way. */
-  const press = (): void => {
-    if (disabled || started.current !== null) {
-      return;
-    }
-
-    started.current = performance.now();
-
-    /** Moves the fill on, and acts once it is full. */
-    const tick = (): void => {
-      if (started.current === null) {
-        return;
-      }
-
-      const done = Math.min(1, (performance.now() - started.current) / durationMs);
-      setProgress(done);
-
-      if (done >= 1) {
-        release();
-        onConfirm();
-        return;
-      }
-
-      frame.current = requestAnimationFrame(tick);
-    };
-
-    frame.current = requestAnimationFrame(tick);
-  };
+  const { progress, handlers } = useHold(durationMs, disabled, onConfirm);
 
   const isHolding = progress > 0;
 
@@ -105,22 +64,7 @@ export function HoldButton(props: HoldButtonProps) {
     <button
       type="button"
       disabled={disabled}
-      onPointerDown={press}
-      onPointerUp={release}
-      onPointerLeave={release}
-      onPointerCancel={release}
-      onKeyDown={(event) => {
-        if ((event.key === ' ' || event.key === 'Enter') && !event.repeat) {
-          event.preventDefault();
-          press();
-        }
-      }}
-      onKeyUp={(event) => {
-        if (event.key === ' ' || event.key === 'Enter') {
-          release();
-        }
-      }}
-      onBlur={release}
+      {...handlers}
       className={cn(
         'press relative inline-flex h-control shrink-0 items-center justify-center overflow-hidden rounded-pill border px-4',
         'text-ui font-medium whitespace-nowrap select-none disabled:cursor-not-allowed disabled:opacity-50',
