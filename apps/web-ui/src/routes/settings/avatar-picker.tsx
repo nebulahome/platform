@@ -105,7 +105,7 @@ export function AvatarPicker(props: AvatarPickerProps) {
         <div className="flex items-center gap-2">
           <Button
             variant="ghost"
-            className="h-8 px-3 text-ui"
+            size="compact"
             isBusy={isBusy}
             onClick={() => {
               input.current?.click();
@@ -117,7 +117,7 @@ export function AvatarPicker(props: AvatarPickerProps) {
           </Button>
 
           {avatarUrl === null ? null : (
-            <Button variant="danger" className="h-8 px-3 text-ui" disabled={isBusy} onClick={clear}>
+            <Button variant="danger" size="compact" disabled={isBusy} onClick={clear}>
               {t('common.remove', 'Remove')}
             </Button>
           )}
