@@ -522,40 +522,40 @@ function LoadedAliasPage(props: { readonly detail: AliasDetail; readonly isFetch
         </span>
       }
       tabs={
-        <div className="relative">
-          <Tabs
-            label={t('library.aliasPage.alias', 'Alias')}
-            idPrefix="alias"
-            items={[
-              {
-                id: 'parts' as const,
-                label: t('library.aliasPage.parts', 'Parts'),
-                count: Object.keys(draft.parts).length,
-              },
-              ...(hasCode
-                ? [{ id: 'code' as const, label: t('library.aliasPage.code', 'Code') }]
-                : []),
-              { id: 'file' as const, label: t('library.aliasPage.file', 'File') },
-              { id: 'history' as const, label: t('library.aliasPage.history', 'History') },
-            ]}
-            value={shown}
-            onChange={setTab}
-          />
-          <span className="absolute right-0 bottom-1.5 hidden lg:block">
-            <Button
-              variant="bare"
-              size="compact"
-              onClick={() => {
-                setPanel(!isPanel);
-              }}
-            >
-              <AppIcon id="columns-2" size={14} />
-              {isPanel
-                ? t('library.aliasPage.hidePanel', 'Hide panel')
-                : t('library.aliasPage.showPanel', 'Show panel')}
-            </Button>
-          </span>
-        </div>
+        <Tabs
+          label={t('library.aliasPage.alias', 'Alias')}
+          idPrefix="alias"
+          items={[
+            {
+              id: 'parts' as const,
+              label: t('library.aliasPage.parts', 'Parts'),
+              count: Object.keys(draft.parts).length,
+            },
+            ...(hasCode
+              ? [{ id: 'code' as const, label: t('library.aliasPage.code', 'Code') }]
+              : []),
+            { id: 'file' as const, label: t('library.aliasPage.file', 'File') },
+            { id: 'history' as const, label: t('library.aliasPage.history', 'History') },
+          ]}
+          value={shown}
+          onChange={setTab}
+          aside={
+            <span className="hidden lg:block">
+              <Button
+                variant="bare"
+                size="compact"
+                onClick={() => {
+                  setPanel(!isPanel);
+                }}
+              >
+                <AppIcon id="columns-2" size={14} />
+                {isPanel
+                  ? t('library.aliasPage.hidePanel', 'Hide panel')
+                  : t('library.aliasPage.showPanel', 'Show panel')}
+              </Button>
+            </span>
+          }
+        />
       }
     />
   );
