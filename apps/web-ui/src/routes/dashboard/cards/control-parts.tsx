@@ -26,6 +26,7 @@ const TONES: Readonly<Record<ControlTone, string>> = {
 /** The sizes a round button is drawn at, and its glyph in each. */
 const ROUND = {
   24: { box: 'size-6', glyph: 12 },
+  26: { box: 'size-6.5', glyph: 13 },
   30: { box: 'size-7.5', glyph: 14 },
   32: { box: 'size-8', glyph: 15 },
 } as const;
@@ -45,6 +46,9 @@ export type RoundButtonProps = {
 
   readonly disabled?: boolean;
 
+  /** Whether what it started is still running: a spinner in place of its glyph, and no press. */
+  readonly isBusy?: boolean;
+
   /** When pressed. */
   readonly onPress: () => void;
 };
@@ -56,14 +60,22 @@ export type RoundButtonProps = {
  * @returns The button.
  */
 export function RoundButton(props: RoundButtonProps) {
-  const { label, icon, size = 30, tone = 'plain', disabled = false, onPress } = props;
+  const {
+    label,
+    icon,
+    size = 30,
+    tone = 'plain',
+    disabled = false,
+    isBusy = false,
+    onPress,
+  } = props;
 
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      disabled={disabled}
+      disabled={disabled || isBusy}
       className={cn(
         'press-scale inline-flex shrink-0 items-center justify-center rounded-pill',
         'transition-colors duration-200 disabled:cursor-default disabled:opacity-40',
@@ -72,7 +84,13 @@ export function RoundButton(props: RoundButtonProps) {
       )}
       onClick={onPress}
     >
-      <AppIcon id={icon} size={ROUND[size].glyph} />
+      {isBusy ? (
+        <span className="inline-flex animate-spin">
+          <AppIcon id="loader-circle" size={ROUND[size].glyph} />
+        </span>
+      ) : (
+        <AppIcon id={icon} size={ROUND[size].glyph} />
+      )}
     </button>
   );
 }

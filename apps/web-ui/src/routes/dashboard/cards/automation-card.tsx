@@ -24,6 +24,7 @@ import { LIBRARY_QUERY_KEYS, triggerAutomation, updateAutomation } from '@/libra
 import { Caption, CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { useCardSample } from '@/routes/dashboard/cards/card-sample';
+import { RoundButton } from '@/routes/dashboard/cards/control-parts';
 import {
   nextRunOf,
   useAutomationList,
@@ -234,28 +235,17 @@ export function AutomationCard(props: AutomationCardProps) {
     </Caption>
   );
   const runButton = canRun ? (
-    <button
-      type="button"
-      aria-label={t('dashboard.cards.automationCard.runNow', 'Run now')}
-      title={t('dashboard.cards.automationCard.runNow', 'Run now')}
-      disabled={run.isPending}
-      className={cn(
-        'press-scale relative z-10 flex shrink-0 items-center justify-center rounded-pill border border-border-strong bg-surface-raised text-foreground',
-        'transition-colors duration-150 hover:enabled:bg-surface-high disabled:opacity-60',
-        card.w === 1 ? 'size-7.5' : 'size-8',
-      )}
-      onClick={() => {
-        run.mutate();
-      }}
-    >
-      {run.isPending ? (
-        <span className="inline-flex animate-spin">
-          <AppIcon id="loader-circle" size={15} />
-        </span>
-      ) : (
-        <AppIcon id="play" size={15} />
-      )}
-    </button>
+    <span className="relative z-10 inline-flex">
+      <RoundButton
+        label={t('dashboard.cards.automationCard.runNow', 'Run now')}
+        icon="play"
+        size={card.w === 1 ? 30 : 32}
+        isBusy={run.isPending}
+        onPress={() => {
+          run.mutate();
+        }}
+      />
+    </span>
   ) : null;
   const toggleSwitch = canSwitch ? (
     <span className="relative z-10 inline-flex">

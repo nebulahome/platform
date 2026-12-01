@@ -21,6 +21,7 @@ import { entityKindOf } from '@/library/entity-kind';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
 import { Caption, CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
+import { RoundButton } from '@/routes/dashboard/cards/control-parts';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { DeviceIcon } from '@/routes/library/device-icon';
@@ -311,18 +312,14 @@ export function SceneCard(props: SceneCardProps) {
         subtitle={scene === undefined ? null : membersText(scene)}
         tail={
           canApply ? (
-            <button
-              type="button"
-              aria-label={t('dashboard.cards.sceneCard.applyName', 'Apply {{name}}', {
-                name: title,
-              })}
-              title={t('dashboard.cards.sceneCard.applyName', 'Apply {{name}}', { name: title })}
+            <RoundButton
+              label={t('dashboard.cards.sceneCard.applyName', 'Apply {{name}}', { name: title })}
+              icon="play"
+              size={32}
+              tone="primary"
               disabled={apply.isPending}
-              className="press-scale inline-flex size-8 shrink-0 items-center justify-center rounded-pill bg-primary text-primary-foreground transition-colors duration-200 hover:enabled:bg-primary/90 disabled:opacity-60"
-              onClick={onApply}
-            >
-              <AppIcon id="play" size={15} />
-            </button>
+              onPress={onApply}
+            />
           ) : (
             lookOnly
           )

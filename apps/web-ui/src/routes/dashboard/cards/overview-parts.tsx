@@ -1,7 +1,7 @@
 /**
  * The parts the cards that sum up share (`K-Overview`): their head, which stands for a place or a
- * list rather than one entity; the small round buttons of their rows; the face of a card still
- * waiting for what it shows; and the colour of an entity's glyph.
+ * list rather than one entity; the face of a card still waiting for what it shows; and the colour
+ * of an entity's glyph.
  */
 import type { ReactNode } from 'react';
 
@@ -57,38 +57,6 @@ export function OverviewHead(props: OverviewHeadProps) {
       subtitle={subtitle}
       tail={tail}
     />
-  );
-}
-
-/**
- * Renders a 26 px round button of a row: up and down for blinds, minus and plus for heating.
- *
- * @param props - What it does.
- * @param props.label - What it does, for a screen reader.
- * @param props.icon - Its glyph.
- * @param props.disabled - Whether it can be pressed.
- * @param props.onPress - When pressed.
- * @returns The button.
- */
-export function OverviewRoundButton(props: {
-  readonly label: string;
-  readonly icon: UiIconId;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
-}) {
-  const { label, icon, disabled = false, onPress } = props;
-
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      className="press-scale inline-flex size-6.5 shrink-0 items-center justify-center rounded-pill border border-border-strong bg-surface-raised text-foreground transition-colors duration-200 hover:enabled:bg-surface-high disabled:opacity-40"
-      onClick={onPress}
-    >
-      <AppIcon id={icon} size={13} />
-    </button>
   );
 }
 
