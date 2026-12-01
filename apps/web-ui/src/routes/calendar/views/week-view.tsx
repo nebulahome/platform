@@ -70,6 +70,9 @@ const FIRST_HOUR = 7;
 /** A day's minutes. */
 const DAY_MINUTES = 24 * 60;
 
+/** The columns of the head, the all-day row and the hours: the hours' gutter, then the seven days. */
+const WEEK_COLUMNS = 'grid-cols-[58px_repeat(7,minmax(0,1fr))]';
+
 /** A new event drawn, or an event being moved: its day in the week and its minutes. */
 export type WeekSlot = {
   readonly dayIndex: number;
@@ -466,7 +469,7 @@ export function WeekView(props: WeekViewProps) {
       className="flex min-w-0 grow flex-col overflow-hidden"
       aria-label={t('calendar.views.week', 'Week')}
     >
-      <div className="grid grid-cols-[58px_repeat(7,minmax(0,1fr))] border-b border-border">
+      <div className={cn('grid border-b border-border', WEEK_COLUMNS)}>
         <span />
         {days.map((each) => {
           const isToday = each === today;
@@ -514,7 +517,7 @@ export function WeekView(props: WeekViewProps) {
         })}
       </div>
 
-      <div className="relative grid grid-cols-[58px_repeat(7,minmax(0,1fr))] gap-y-1.25 border-b border-border py-2">
+      <div className={cn('relative grid gap-y-1.25 border-b border-border py-2', WEEK_COLUMNS)}>
         <span className="row-span-2 pt-1 pl-2.5 font-mono text-label leading-tight text-foreground-disabled uppercase">
           {t('calendar.week.allDay', 'All day')}
         </span>
@@ -604,7 +607,7 @@ export function WeekView(props: WeekViewProps) {
       </div>
 
       <div ref={scroller} className="relative h-176 overflow-y-auto">
-        <div className="relative grid h-264 grid-cols-[58px_repeat(7,minmax(0,1fr))]">
+        <div className={cn('relative grid h-264', WEEK_COLUMNS)}>
           <div aria-hidden="true" className="relative">
             {Array.from({ length: 24 }, (unused, hour) =>
               hour === 0 || (todayIndex >= 0 && Math.abs(hour * 60 - nowMinute) < 22) ? null : (
