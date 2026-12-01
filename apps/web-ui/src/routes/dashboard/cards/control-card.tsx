@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { JsonObject, LawnMowerActivity, VacuumActivity } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { durationText } from '@/lib/format-time';
@@ -31,7 +31,6 @@ import {
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import {
   MidValue,
-  PillButton,
   RoundButton,
   StatusLine,
   whenText,
@@ -287,14 +286,17 @@ function RobotTileRow(props: {
         />
       </CommandNote>
       {!model.canControl ? null : robot.isHome && start !== null ? (
-        <PillButton
-          label={start.label}
-          icon={start.icon}
+        <Button
+          variant="ghost"
+          size="compact"
           disabled={start.disabled}
-          onPress={() => {
+          onClick={() => {
             command.send(capability, start.command);
           }}
-        />
+        >
+          <AppIcon id={start.icon} size={14} />
+          {start.label}
+        </Button>
       ) : (
         <div className="flex shrink-0 gap-1.5">
           {actions.map((action) => (
@@ -420,15 +422,16 @@ export function VacuumCard(props: { readonly model: EntityCardModel }) {
           {model.canControl ? (
             <div className="mt-auto flex gap-1.5">
               {main === null ? null : (
-                <PillButton
-                  label={main.label}
-                  icon={main.icon}
-                  tone="primary"
+                <Button
+                  size="compact"
                   disabled={main.disabled}
-                  onPress={() => {
+                  onClick={() => {
                     send(main);
                   }}
-                />
+                >
+                  <AppIcon id={main.icon} size={14} />
+                  {main.label}
+                </Button>
               )}
               {[robot.isHome ? null : robot.dock, robot.locate]
                 .filter((each) => each !== null)
@@ -497,24 +500,25 @@ export function VacuumCard(props: { readonly model: EntityCardModel }) {
                 {command.hasFailed ? (
                   <NoAnswer command={command} />
                 ) : (
-                  <PillButton
-                    label={
-                      chosen.length === 0
-                        ? t('dashboard.cards.robot.cleanRooms', 'Clean rooms')
-                        : t('dashboard.cards.robot.cleanCountRooms', {
-                            count: chosen.length,
-                            defaultValue_one: 'Clean {{count}} room',
-                            defaultValue_other: 'Clean {{count}} rooms',
-                          })
-                    }
-                    icon="sparkles"
-                    isWide
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    className="w-full min-w-0 shrink"
                     disabled={chosen.length === 0 || !canUse(model, 'vacuum')}
-                    onPress={() => {
+                    onClick={() => {
                       command.send('vacuum', { command: 'clean_rooms', rooms: [...chosen] });
                       setPicked([]);
                     }}
-                  />
+                  >
+                    <AppIcon id="sparkles" size={14} />
+                    {chosen.length === 0
+                      ? t('dashboard.cards.robot.cleanRooms', 'Clean rooms')
+                      : t('dashboard.cards.robot.cleanCountRooms', {
+                          count: chosen.length,
+                          defaultValue_one: 'Clean {{count}} room',
+                          defaultValue_other: 'Clean {{count}} rooms',
+                        })}
+                  </Button>
                 )}
               </div>
             </>
@@ -608,16 +612,19 @@ export function MowerCard(props: { readonly model: EntityCardModel }) {
       ) : model.canControl ? (
         <div className="flex gap-1.5">
           {buttons.map((action) => (
-            <PillButton
+            <Button
               key={action.label}
-              label={action.label}
-              icon={action.icon}
-              isWide
+              variant="ghost"
+              size="compact"
+              className="w-full min-w-0 shrink"
               disabled={action.disabled}
-              onPress={() => {
+              onClick={() => {
                 command.send('lawn_mower', action.command);
               }}
-            />
+            >
+              <AppIcon id={action.icon} size={14} />
+              {action.label}
+            </Button>
           ))}
         </div>
       ) : null}

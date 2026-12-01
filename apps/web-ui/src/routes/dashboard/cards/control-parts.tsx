@@ -1,7 +1,7 @@
 /**
  * The parts the cards of what is told rather than switched share - a robot, a choice, a number, a
- * button, a firmware update - measure for measure as the boards draw them (`K-All`): the 30 px
- * pill buttons, the round icon buttons, the 24 px figure, the status line of a robot's tile, and
+ * button, a firmware update - measure for measure as the boards draw them (`K-All`): the round
+ * icon buttons, the 24 px figure, the status line of a robot's tile, and
  * the question a press that cannot be taken back asks first.
  *
  * Everything else comes from `card-kit.tsx`; these are only the pieces it does not have.
@@ -13,7 +13,7 @@ import { AppIcon, cn, ConfirmDialog, type UiIconId } from '@nebulahome/ui';
 import { translate } from '@/i18n/messages';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
 
-/** How a button of these cards is drawn: quiet on the raised face, or filled in the accent. */
+/** How a round button of these cards is drawn: quiet on the raised face, or filled in the accent. */
 export type ControlTone = 'plain' | 'primary';
 
 /** The face of each tone. */
@@ -23,56 +23,10 @@ const TONES: Readonly<Record<ControlTone, string>> = {
   primary: 'bg-primary text-primary-foreground hover:enabled:bg-primary/90',
 };
 
-/** What a pill button needs. */
-export type PillButtonProps = {
-  /** What it says. */
-  readonly label: string;
-
-  /** The glyph before the words. */
-  readonly icon?: UiIconId | undefined;
-
-  /** Quiet or filled. */
-  readonly tone?: ControlTone;
-
-  /** Whether it takes the whole width of its row. */
-  readonly isWide?: boolean;
-
-  readonly disabled?: boolean;
-
-  /** When pressed. */
-  readonly onPress: () => void;
-};
-
-/**
- * Renders the 30 px pill a card's actions are: Start, Install, Press.
- *
- * @param props - See {@link PillButtonProps}.
- * @returns The button.
- */
-export function PillButton(props: PillButtonProps) {
-  const { label, icon, tone = 'plain', isWide = false, disabled = false, onPress } = props;
-
-  return (
-    <button
-      type="button"
-      disabled={disabled}
-      className={cn(
-        'press-scale inline-flex h-7.5 shrink-0 items-center gap-2 rounded-pill px-3.5 text-ui-sm font-medium whitespace-nowrap',
-        'transition-colors duration-200 disabled:cursor-default disabled:opacity-40',
-        isWide && 'w-full min-w-0 shrink justify-center',
-        TONES[tone],
-      )}
-      onClick={onPress}
-    >
-      {icon === undefined ? null : <AppIcon id={icon} size={14} />}
-      {label}
-    </button>
-  );
-}
-
 /** The sizes a round button is drawn at, and its glyph in each. */
 const ROUND = {
   24: { box: 'size-6', glyph: 12 },
+  26: { box: 'size-6.5', glyph: 13 },
   30: { box: 'size-7.5', glyph: 14 },
   32: { box: 'size-8', glyph: 15 },
 } as const;
@@ -92,6 +46,9 @@ export type RoundButtonProps = {
 
   readonly disabled?: boolean;
 
+  /** Whether what it started is still running: a spinner in place of its glyph, and no press. */
+  readonly isBusy?: boolean;
+
   /** When pressed. */
   readonly onPress: () => void;
 };
@@ -103,14 +60,22 @@ export type RoundButtonProps = {
  * @returns The button.
  */
 export function RoundButton(props: RoundButtonProps) {
-  const { label, icon, size = 30, tone = 'plain', disabled = false, onPress } = props;
+  const {
+    label,
+    icon,
+    size = 30,
+    tone = 'plain',
+    disabled = false,
+    isBusy = false,
+    onPress,
+  } = props;
 
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
-      disabled={disabled}
+      disabled={disabled || isBusy}
       className={cn(
         'press-scale inline-flex shrink-0 items-center justify-center rounded-pill',
         'transition-colors duration-200 disabled:cursor-default disabled:opacity-40',
@@ -119,7 +84,13 @@ export function RoundButton(props: RoundButtonProps) {
       )}
       onClick={onPress}
     >
-      <AppIcon id={icon} size={ROUND[size].glyph} />
+      {isBusy ? (
+        <span className="inline-flex animate-spin">
+          <AppIcon id="loader-circle" size={ROUND[size].glyph} />
+        </span>
+      ) : (
+        <AppIcon id={icon} size={ROUND[size].glyph} />
+      )}
     </button>
   );
 }
@@ -249,18 +220,26 @@ export function whenText(when: Date): string {
  *
  * @param props - The cell.
  * @param props.label - What it is.
+ * @param props.className - The value's colour class, when not the plain one: a run that failed.
  * @param props.children - Its value.
  * @returns The cell.
  */
-export function StatCell(props: { readonly label: string; readonly children: ReactNode }) {
-  const { label, children } = props;
+export function StatCell(props: {
+  readonly label: string;
+  readonly className?: string | undefined;
+  readonly children: ReactNode;
+}) {
+  const { label, className, children } = props;
 
   return (
     <div className="flex min-w-0 flex-col gap-0.75">
-      <span className="truncate text-label tracking-normal whitespace-nowrap text-foreground-subtle">
-        {label}
-      </span>
-      <span className="truncate text-title font-medium tracking-normal text-foreground tabular-nums">
+      <span className="truncate text-label whitespace-nowrap text-foreground-subtle">{label}</span>
+      <span
+        className={cn(
+          'truncate text-title font-medium tabular-nums transition-colors duration-200',
+          className ?? 'text-foreground',
+        )}
+      >
         {children}
       </span>
     </div>

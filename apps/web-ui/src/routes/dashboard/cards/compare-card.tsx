@@ -7,12 +7,13 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardCompareCard, EntityView, TelemetryPoint } from '@nebulahome/contracts';
-import { AppIcon } from '@nebulahome/ui';
 
 import { kindName } from '@/dashboard/card-options';
 import { capabilityStateOf } from '@/library/entity-control';
 import type { TimeWindow } from '@/library/history-series';
+import { CardEmpty } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
+import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
 import {
   formatReading,
   RangeSwitch,
@@ -211,36 +212,30 @@ export function CompareCard(props: CompareCardProps) {
       : `${formatReading(row.value, row.entity)}${unit.startsWith('°') ? '°' : ` ${unit}`}`;
 
   const head = (
-    <div className="flex h-8 shrink-0 items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className="flex size-8 shrink-0 items-center justify-center rounded-field bg-cyan/14 text-cyan"
-      >
-        <AppIcon id="chart-line" size={16} />
-      </span>
-      <span className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
-        <span className="truncate text-caption leading-4 text-foreground-subtle">
-          {t('dashboard.cards.compareCard.sensors', {
-            count: entities.length,
-            defaultValue_one: '{{count}} sensor',
-            defaultValue_other: '{{count}} sensors',
-          })}
+    <OverviewHead
+      icon="chart-line"
+      chip="bg-cyan/14 text-cyan"
+      title={title}
+      subtitle={t('dashboard.cards.compareCard.sensors', {
+        count: entities.length,
+        defaultValue_one: '{{count}} sensor',
+        defaultValue_other: '{{count}} sensors',
+      })}
+      tail={
+        <span className="relative z-10 shrink-0">
+          <RangeSwitch value={range} onChange={setRange} />
         </span>
-      </span>
-      <span className="relative z-10 shrink-0">
-        <RangeSwitch value={range} onChange={setRange} />
-      </span>
-    </div>
+      }
+    />
   );
 
   if (entities.length === 0) {
     return (
       <CardFrame label={title} tone="faint">
         {head}
-        <div className="flex grow items-center justify-center text-caption text-foreground-subtle">
+        <CardEmpty>
           {t('dashboard.cards.compareCard.noneYet', 'No sensor to compare yet')}
-        </div>
+        </CardEmpty>
       </CardFrame>
     );
   }

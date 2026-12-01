@@ -13,14 +13,15 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DashboardSummaryCard, SummarySubject } from '@nebulahome/contracts';
-import { AppIcon, cn, Modal, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, buttonFace, cn, Modal, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { powerCommand } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
-import { BigValue, Caption, forHowLong } from '@/routes/dashboard/cards/card-kit';
+import { BigValue, Caption, forHowLong, StateWord } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame, type CardTap } from '@/routes/dashboard/cards/card-parts';
+import { StatCell } from '@/routes/dashboard/cards/control-parts';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
 import { useGroupCommand } from '@/routes/dashboard/cards/overview-command';
 import {
@@ -334,13 +335,11 @@ function CountFace(props: CountFaceProps) {
       ? lowestText
       : found.map((each) => each.entity.name).join(', ');
   const switchable = found.filter((each) => data.canControl(each.entity));
-  const button =
-    'press-scale inline-flex h-7.5 shrink-0 items-center gap-2 rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui-sm font-medium whitespace-nowrap text-foreground transition-colors duration-200 hover:enabled:bg-surface-high disabled:opacity-60';
   const action = isQuiet ? null : what === 'lights' && switchable.length > 0 ? (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="compact"
       disabled={group.sending !== null}
-      className={button}
       onClick={() => {
         group.send(
           'off',
@@ -356,9 +355,9 @@ function CountFace(props: CountFaceProps) {
         </span>
       )}
       {t('dashboard.cards.summaryCard.allOffAction', 'All off')}
-    </button>
+    </Button>
   ) : what === 'updates' ? (
-    <Link to={SOFTWARE_PAGE} className={button}>
+    <Link to={SOFTWARE_PAGE} className={buttonFace({ variant: 'ghost', size: 'compact' })}>
       {t('dashboard.cards.summaryCard.review', 'Review')}
     </Link>
   ) : null;
@@ -377,15 +376,11 @@ function CountFace(props: CountFaceProps) {
         {head}
         <div className="grow" />
         <div className="flex min-w-0 items-center justify-between gap-2.5">
-          <span
-            className={cn(
-              'flex items-center gap-2 text-[20px] font-medium whitespace-nowrap transition-colors duration-200',
-              isQuiet ? 'text-foreground' : look.figure,
-            )}
-          >
-            <span className={cn('size-2 shrink-0 rounded-full', isQuiet ? QUIET.dot : look.dot)} />
-            {figure}
-          </span>
+          <StateWord
+            word={figure}
+            dot={isQuiet ? QUIET.dot : look.dot}
+            className={isQuiet ? 'text-foreground' : look.figure}
+          />
           {action ?? <Caption>{note}</Caption>}
         </div>
       </CardFrame>
@@ -589,19 +584,9 @@ function GlanceFace(props: GlanceFaceProps) {
           {/* Columns as wide as their words, so a longer language still fits five. */}
           <div className="flex min-w-0 grow justify-between gap-2.5">
             {columns.map((column) => (
-              <div key={column.subject} className="flex min-w-0 flex-col gap-0.75">
-                <span className="text-label tracking-normal whitespace-nowrap text-foreground-subtle">
-                  {column.label}
-                </span>
-                <span
-                  className={cn(
-                    'truncate text-title font-medium tabular-nums transition-colors duration-200',
-                    column.color,
-                  )}
-                >
-                  {column.value}
-                </span>
-              </div>
+              <StatCell key={column.subject} label={column.label} className={column.color}>
+                {column.value}
+              </StatCell>
             ))}
           </div>
         </div>

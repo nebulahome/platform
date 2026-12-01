@@ -24,6 +24,7 @@ import { AppIcon, cn } from '@nebulahome/ui';
 
 import { kindIcon, kindName } from '@/dashboard/card-options';
 import type { GridItem, GridPoint } from '@/dashboard/grid-engine';
+import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
 
 /**
  * The cells of a grid no card covers, reading row by row.
@@ -347,17 +348,12 @@ export function PendingCard(props: { readonly kind: string }) {
 
   return (
     <article className="flex h-full min-w-0 flex-col rounded-card border border-dashed border-border-strong bg-surface p-4">
-      <div className="flex h-8 shrink-0 items-center gap-2.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-subtle">
-          <AppIcon id={kindIcon(kind)} size={16} />
-        </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-ui leading-4.5 font-medium">{kindName(kind)}</span>
-          <span className="truncate text-caption leading-4 text-foreground-subtle">
-            {t('dashboard.editChrome.noEntityYet', 'No entity yet')}
-          </span>
-        </span>
-      </div>
+      <OverviewHead
+        icon={kindIcon(kind)}
+        chip="bg-surface-raised text-foreground-subtle"
+        title={kindName(kind)}
+        subtitle={t('dashboard.editChrome.noEntityYet', 'No entity yet')}
+      />
       <div className="grow" />
       <span className="truncate text-caption text-primary-hover">
         {t('dashboard.editChrome.chooseItInSettings', 'Choose it in the settings')}
