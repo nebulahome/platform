@@ -589,7 +589,7 @@ function GlanceFace(props: GlanceFaceProps) {
           {/* Columns as wide as their words, so a longer language still fits five. */}
           <div className="flex min-w-0 grow justify-between gap-2.5">
             {columns.map((column) => (
-              <div key={column.subject} className="flex min-w-0 flex-col gap-[3px]">
+              <div key={column.subject} className="flex min-w-0 flex-col gap-0.75">
                 <span className="text-label tracking-normal whitespace-nowrap text-foreground-subtle">
                   {column.label}
                 </span>

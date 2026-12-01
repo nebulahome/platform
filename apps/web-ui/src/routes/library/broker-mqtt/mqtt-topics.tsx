@@ -74,7 +74,7 @@ export function MqttTopics() {
               : t('brokers.mqtt.noTopicsUnder', 'Nothing under {{prefix}}.', { prefix })}
         </PanelNote>
       ) : (
-        <ul className="flex max-h-[32rem] flex-col divide-y divide-border overflow-y-auto">
+        <ul className="flex max-h-128 flex-col divide-y divide-border overflow-y-auto">
           {items.map((entry) => (
             <li key={entry.topic} className="flex min-w-0 flex-col gap-1 px-4 py-2.5">
               <span className="flex min-w-0 items-center gap-2">

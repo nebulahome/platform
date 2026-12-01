@@ -565,7 +565,7 @@ export function LastValues(props: {
                 >
                   {row.value}
                 </span>
-                <span className="font-mono text-[11px] text-foreground-subtle select-text">
+                <span className="font-mono text-micro text-foreground-subtle select-text">
                   {props.now - row.at < 86_400_000
                     ? clockText(row.at)
                     : shortTime(new Date(row.at), new Date(props.now))}
@@ -740,7 +740,7 @@ export function BinaryBody(props: SheetBodyProps) {
           >
             {text(isOn ? onWord : offWord)}
           </span>
-          <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+          <span className="text-ui-sm text-foreground-subtle">
             {opens
               ? t('entity.sheet.binary.sinceOpened', '{{since}} · opened {{times}}', {
                   since,

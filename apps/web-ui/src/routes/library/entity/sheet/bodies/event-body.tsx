@@ -130,7 +130,7 @@ export function EventBody(props: SheetBodyProps) {
               ? t('entity.sheet.event.nothingYet', 'Nothing yet')
               : humanise(type)}
           </span>
-          <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+          <span className="text-ui-sm text-foreground-subtle">
             {ago === null
               ? t('entity.sheet.event.noneSinceAdded', 'No event since it was added')
               : isNew

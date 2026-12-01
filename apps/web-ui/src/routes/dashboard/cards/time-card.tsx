@@ -199,7 +199,7 @@ function written(capability: TimeCapability, value: string, now: number, zone: s
 function PartStepper(props: {
   readonly value: string;
   readonly name: string;
-  readonly width: 'w-[104px]' | 'w-[112px]' | 'w-[120px]' | 'w-[136px]';
+  readonly width: 'w-26' | 'w-28' | 'w-30' | 'w-34';
   readonly disabled: boolean;
   readonly onStep: (direction: 1 | -1) => void;
 }) {
@@ -293,7 +293,7 @@ function TimeSetter(props: {
   const part = (
     value: string,
     name: string,
-    width: 'w-[104px]' | 'w-[112px]' | 'w-[120px]' | 'w-[136px]',
+    width: 'w-26' | 'w-28' | 'w-30' | 'w-34',
     onStep: (direction: 1 | -1) => void,
   ) => <PartStepper value={value} name={name} width={width} disabled={!canSend} onStep={onStep} />;
 
@@ -331,7 +331,7 @@ function TimeSetter(props: {
         {part(
           seconds === null ? '--' : String(Math.floor(seconds / 3600)).padStart(2, '0'),
           t('dashboard.cards.timeCard.hours', 'Hours'),
-          'w-[104px]',
+          'w-26',
           move(3600),
         )}
         <span aria-hidden="true" className="text-[17px] text-foreground-subtle">
@@ -340,7 +340,7 @@ function TimeSetter(props: {
         {part(
           seconds === null ? '--' : String(Math.floor(seconds / 60) % 60).padStart(2, '0'),
           t('dashboard.cards.timeCard.minutes', 'Minutes'),
-          'w-[104px]',
+          'w-26',
           move(60),
         )}
       </>
@@ -355,7 +355,7 @@ function TimeSetter(props: {
             Date.parse(shown),
           ),
       t('dashboard.cards.timeCard.day', 'Day'),
-      'w-[136px]',
+      'w-34',
       (direction) => {
         const next = shown === null ? wallOf(now, zone).day : addDays(shown, direction);
         const first = params?.min ?? next;
@@ -403,7 +403,7 @@ function TimeSetter(props: {
             ? '--'
             : dateTimeFormat({ day: 'numeric', month: 'short', timeZone: zone }).format(at),
           t('dashboard.cards.timeCard.day', 'Day'),
-          'w-[120px]',
+          'w-30',
           move(DAY_MS),
         )}
         {part(
@@ -416,7 +416,7 @@ function TimeSetter(props: {
                 timeZone: zone,
               }).format(at),
           t('dashboard.cards.timeCard.time', 'Time'),
-          'w-[112px]',
+          'w-28',
           move(nudge * 1000),
         )}
       </>
@@ -481,7 +481,7 @@ export function TimeCard(props: { readonly model: EntityCardModel }) {
     return (
       <CardFrame label={title}>
         <div className={cn('flex h-full min-w-0 items-center', isSetting ? 'gap-4' : 'gap-5')}>
-          <div className="w-[200px] shrink-0">
+          <div className="w-50 shrink-0">
             <CardHead model={model} isActive={null} tail={canSet ? null : undefined} />
           </div>
           {isSetting ? (

@@ -428,7 +428,7 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
                   isPrice={isPrice}
                   color={color}
                   className="h-15"
-                  gap={isDays ? 'gap-2' : 'gap-[3px]'}
+                  gap={isDays ? 'gap-2' : 'gap-0.75'}
                   label={barsLabel}
                 />
               )}
@@ -491,7 +491,7 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
               isPrice={isPrice}
               color={color}
               className="h-14"
-              gap={isDays ? 'gap-1.5' : 'gap-[3px]'}
+              gap={isDays ? 'gap-1.5' : 'gap-0.75'}
               labels={isDays ? bars.map((bar) => barName(bar.from, 'narrow')) : undefined}
               label={barsLabel}
             />
@@ -596,7 +596,7 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
               <div
                 key={row.label}
                 className={cn(
-                  'flex min-w-0 items-center justify-between gap-2.5 py-[7px]',
+                  'flex min-w-0 items-center justify-between gap-2.5 py-1.75',
                   index > 0 && 'border-t border-border',
                 )}
               >
@@ -628,7 +628,7 @@ function NumberCard(props: { readonly model: EntityCardModel }) {
                   isPrice={isPrice}
                   color={color}
                   className="h-26"
-                  gap={isDays ? 'gap-2' : 'gap-[3px]'}
+                  gap={isDays ? 'gap-2' : 'gap-0.75'}
                   labels={isDays ? bars.map((bar) => barName(bar.from, 'narrow')) : undefined}
                   label={barsLabel}
                 />

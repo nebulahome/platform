@@ -87,7 +87,7 @@ function CoverPicture(props: PictureProps) {
           className="relative h-58 w-42 overflow-hidden rounded-card border-3 border-[#2d3352] bg-linear-to-b from-[#151a30] to-[#10142a] shadow-[0_18px_40px_-18px_rgb(0_0_0/0.8)]"
         >
           <span className="absolute inset-x-3.5 top-6.5 bottom-0 bg-linear-to-b from-[#0a0c16] via-[#2a2210] via-78% to-[#4a3814]" />
-          <span className="absolute inset-x-8.5 bottom-2.5 h-6.5 rounded-t-[10px] rounded-b-[4px] bg-[#1b2038]" />
+          <span className="absolute inset-x-8.5 bottom-2.5 h-6.5 rounded-t-field rounded-b-[4px] bg-[#1b2038]" />
           <span
             className="entity-track absolute inset-x-3.5 top-6.5 bg-[repeating-linear-gradient(180deg,#4a5287_0_2px,#3a4170_2px_22px,#262b45_22px_24px)] shadow-[0_8px_16px_rgb(0_0_0/0.5)]"
             // eslint-disable-next-line react/forbid-dom-props -- the door comes down as far as it is closed
@@ -250,7 +250,7 @@ function SlatAngle(props: SlatsProps) {
           className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
         />
       </div>
-      <div className="flex justify-between font-mono text-[10px] text-foreground-subtle">
+      <div className="flex justify-between font-mono text-micro text-foreground-subtle">
         <span>{t('entity.sheet.cover.closed', 'Closed')}</span>
         <span>{t('entity.sheet.cover.open', 'Open')}</span>
         {range === 180 ? <span>{t('entity.sheet.cover.closed', 'Closed')}</span> : null}
@@ -374,7 +374,7 @@ export function CoverBody(props: SheetBodyProps) {
           <div className="flex min-w-0 grow flex-col justify-between gap-3">
             <div className="flex flex-col gap-1">
               <span className="text-[28px] font-medium tracking-[-0.02em] select-text">{word}</span>
-              <span className="text-ui-sm leading-[1.45] text-foreground-subtle">{since}</span>
+              <span className="text-ui-sm text-foreground-subtle">{since}</span>
             </div>
             <div className="flex flex-col gap-2">
               {actions.map((action) => (
@@ -401,7 +401,7 @@ export function CoverBody(props: SheetBodyProps) {
             </div>
           </div>
         </div>
-        <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+        <span className="text-ui-sm text-foreground-subtle">
           {t(
             'entity.sheet.cover.onlyOpenClosed',
             'This cover only knows open and closed, not how far.',
@@ -454,7 +454,7 @@ export function CoverBody(props: SheetBodyProps) {
                   ? t('entity.sheet.percent', '{{value}}%', { value: shown })
                   : word}
             </span>
-            <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+            <span className="text-ui-sm text-foreground-subtle">
               {isTiltOnly || (isMoving && !hasPosition)
                 ? since
                 : [word, isCurtain ? t('entity.sheet.cover.curtain', 'curtain') : null]

@@ -92,7 +92,7 @@ function FactRow(props: {
   return (
     <div
       className={cn(
-        'flex min-w-0 items-center justify-between gap-2.5 py-[5px]',
+        'flex min-w-0 items-center justify-between gap-2.5 py-1.25',
         !isFirst && 'border-t border-border',
       )}
     >
@@ -195,7 +195,7 @@ export function PersonCard(props: { readonly model: EntityCardModel }) {
         {initialsOf(title)}
       </span>
       <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium text-foreground">{title}</span>
+        <span className="truncate text-ui leading-4.5 font-medium text-foreground">{title}</span>
         <span className="truncate text-caption leading-4 text-foreground-subtle">
           {model.reading.isUpdating
             ? model.subtitle
@@ -277,7 +277,7 @@ export function PersonCard(props: { readonly model: EntityCardModel }) {
               </div>
             )}
           </div>
-          <div className="relative w-[250px] shrink-0 overflow-hidden rounded-tile border border-border bg-sheet">
+          <div className="relative w-62.5 shrink-0 overflow-hidden rounded-tile border border-border bg-sheet">
             {hasPosition ? (
               // Without tiles - no network, a preview - the map is its plain dark ground.
               <Suspense fallback={null}>

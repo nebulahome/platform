@@ -306,7 +306,7 @@ export function DeviceTag(props: {
         props.className,
       )}
     >
-      <span className="flex size-4.5 shrink-0 items-center justify-center rounded-chip bg-primary/16 font-mono text-[10px] text-primary">
+      <span className="flex size-4.5 shrink-0 items-center justify-center rounded-chip bg-primary/16 font-mono text-micro text-primary">
         {letter}
       </span>
       <span className="truncate">{props.name}</span>

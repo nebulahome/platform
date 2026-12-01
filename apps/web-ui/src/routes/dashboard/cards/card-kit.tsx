@@ -67,7 +67,7 @@ export function BigValue(props: BigValueProps) {
       {unit === undefined || unit === '' ? null : (
         <span
           className={cn(
-            'ml-[3px] font-normal tracking-normal text-foreground-subtle',
+            'ml-0.75 font-normal tracking-normal text-foreground-subtle',
             BIG[size].unit,
           )}
         >
@@ -163,7 +163,7 @@ export function CardHead(props: CardHeadProps) {
         size="medium"
       />
       <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium text-foreground">
+        <span className="truncate text-ui leading-4.5 font-medium text-foreground">
           {model.title}
         </span>
         {model.subtitle === null || model.subtitle === '' ? null : (
@@ -275,7 +275,7 @@ export function BarSlider(props: BarSliderProps) {
           />
           <span
             aria-hidden="true"
-            className="absolute inset-y-2 w-[3px] rounded-[2px] bg-knob opacity-90 transition-[left] duration-150 ease-out"
+            className="absolute inset-y-2 w-0.75 rounded-[2px] bg-knob opacity-90 transition-[left] duration-150 ease-out"
             /* eslint-disable-next-line react/forbid-dom-props -- the tick sits at the value. */
             style={{ left: `calc(${String(percent)}% - 6px)` }}
           />
@@ -387,7 +387,7 @@ export function DayBlocks(props: {
   const { hours, color, label } = props;
 
   return (
-    <div role="img" aria-label={label} className="flex gap-[3px]">
+    <div role="img" aria-label={label} className="flex gap-0.75">
       {hours.map((isOn, index) => (
         <span
           // The hours keep their place: the index is the hour.

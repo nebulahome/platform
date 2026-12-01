@@ -286,7 +286,7 @@ export function AddressesPage() {
       )}
 
       <div className="overflow-x-auto rounded-card border border-border bg-surface shadow-edge">
-        <div className="min-w-[860px]">
+        <div className="min-w-215">
           <div
             className={cn(
               'grid items-center gap-3 px-5 py-3 font-mono text-label text-foreground-subtle uppercase',

@@ -150,7 +150,7 @@ export function MidValue(props: {
     >
       {value}
       {unit === undefined || unit === null || unit === '' ? null : (
-        <span className="ml-[3px] text-ui-sm font-normal tracking-normal text-foreground-subtle">
+        <span className="ml-0.75 text-ui-sm font-normal tracking-normal text-foreground-subtle">
           {unit}
         </span>
       )}
@@ -267,7 +267,7 @@ export function StatCell(props: { readonly label: string; readonly children: Rea
   const { label, children } = props;
 
   return (
-    <div className="flex min-w-0 flex-col gap-[3px]">
+    <div className="flex min-w-0 flex-col gap-0.75">
       <span className="truncate text-label tracking-normal whitespace-nowrap text-foreground-subtle">
         {label}
       </span>

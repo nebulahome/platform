@@ -273,7 +273,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3.5">
               <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.75">
                 <span className="text-ui">{t('entity.sheet.settings.enabled', 'Enabled')}</span>
-                <span className="text-caption leading-[1.45] text-foreground-subtle">
+                <span className="text-caption text-foreground-subtle">
                   {isEnabled
                     ? t(
                         'entity.sheet.settings.enabledHint',
@@ -298,7 +298,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
                     <span className="text-ui">
                       {t('entity.sheet.settings.showInCalendar', 'Show in calendar')}
                     </span>
-                    <span className="text-caption leading-[1.45] text-foreground-subtle">
+                    <span className="text-caption text-foreground-subtle">
                       {t(
                         'entity.sheet.settings.showInCalendarHint',
                         'The value becomes an event to look at, not to edit.',

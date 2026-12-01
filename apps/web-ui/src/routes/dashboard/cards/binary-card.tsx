@@ -170,7 +170,7 @@ export function BinaryCard(props: { readonly model: EntityCardModel }) {
               change.at === undefined ? null : (
                 <div
                   key={change.label}
-                  className="flex min-w-0 items-center justify-between gap-2.5 border-t border-border py-[5px]"
+                  className="flex min-w-0 items-center justify-between gap-2.5 border-t border-border py-1.25"
                 >
                   <Caption className="leading-4 text-foreground-muted">{change.label}</Caption>
                   <Caption className="leading-4 text-foreground-subtle">

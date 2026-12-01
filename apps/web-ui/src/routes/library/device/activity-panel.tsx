@@ -96,7 +96,7 @@ export function ActivityPanel(props: ActivityPanelProps) {
       ) : (
         // About eight changes tall, then it scrolls: a busy device must not push everything
         // under it off the page.
-        <div className="flex max-h-[30rem] flex-col overflow-y-auto pb-1.5">
+        <div className="flex max-h-120 flex-col overflow-y-auto pb-1.5">
           {byDay(lines).map((group) => (
             <section key={group.day} aria-label={group.day}>
               <h3 className="px-4 pt-3 pb-1 font-mono text-label text-foreground-subtle uppercase">

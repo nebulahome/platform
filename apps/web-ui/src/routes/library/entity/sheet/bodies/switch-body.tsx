@@ -128,7 +128,7 @@ export function OnOffBody(props: OnOffBodyProps) {
         >
           {word}
         </span>
-        <span className="text-ui-sm leading-[1.45] text-foreground-subtle">{since}</span>
+        <span className="text-ui-sm text-foreground-subtle">{since}</span>
       </div>
     </div>
   );

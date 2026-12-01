@@ -127,7 +127,7 @@ export function CustomCard(props: { readonly model: EntityCardModel }) {
     return (
       <CardFrame label={title}>
         <div className="flex h-full min-w-0 items-center gap-5">
-          <div className="w-[190px] shrink-0">{head}</div>
+          <div className="w-47.5 shrink-0">{head}</div>
           <div className="grid min-w-0 grow grid-cols-4 gap-3">{cells(rows.slice(0, 4))}</div>
         </div>
       </CardFrame>

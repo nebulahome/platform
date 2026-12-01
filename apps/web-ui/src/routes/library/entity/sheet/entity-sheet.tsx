@@ -200,10 +200,10 @@ export function EntitySheet(props: EntitySheetProps) {
   return (
     <div
       className={cn(
-        'entity-card entity-arrive relative flex w-[400px] max-w-full flex-col overflow-hidden rounded-[24px] border',
+        'entity-card entity-arrive relative flex w-100 max-w-full flex-col overflow-hidden rounded-dialog border',
         'border-border-strong bg-surface shadow-dialog select-none',
         'transition-[min-height]',
-        isRaised ? cn('min-h-[640px]', RAISE) : cn('min-h-0', LOWER),
+        isRaised ? cn('min-h-160', RAISE) : cn('min-h-0', LOWER),
       )}
     >
       {list === null ? null : (
@@ -221,9 +221,7 @@ export function EntitySheet(props: EntitySheetProps) {
         aria-hidden={isRaised}
         className={cn(
           'flex origin-top flex-col transition-[scale,translate,opacity]',
-          isRaised
-            ? cn('pointer-events-none -translate-y-1.5 scale-[0.94] opacity-45', RAISE)
-            : LOWER,
+          isRaised ? cn('pointer-events-none -translate-y-1.5 scale-94 opacity-45', RAISE) : LOWER,
           pulled !== null && 'duration-0',
           list !== null && 'hidden',
         )}
@@ -241,7 +239,7 @@ export function EntitySheet(props: EntitySheetProps) {
         <div className="flex items-center gap-3 pt-5 pr-3.5 pb-4 pl-5">
           <span
             className={cn(
-              'relative flex size-11 shrink-0 items-center justify-center rounded-[13px] border',
+              'relative flex size-11 shrink-0 items-center justify-center rounded-inner border',
               'entity-tint',
               isLit
                 ? cn(
@@ -332,7 +330,7 @@ export function EntitySheet(props: EntitySheetProps) {
 
         <div
           className={cn(
-            'entity-stagger-deep flex min-h-[300px] flex-col px-6 pt-2 pb-6 transition-opacity duration-240',
+            'entity-stagger-deep flex min-h-75 flex-col px-6 pt-2 pb-6 transition-opacity duration-240',
             !isEnabled && 'pointer-events-none opacity-35',
           )}
         >
@@ -361,7 +359,7 @@ export function EntitySheet(props: EntitySheetProps) {
         onPointerUp={endPull}
         onPointerCancel={endPull}
         className={cn(
-          'absolute inset-x-0 top-3.5 bottom-0 flex flex-col rounded-t-[22px] border-t',
+          'absolute inset-x-0 top-3.5 bottom-0 flex flex-col rounded-t-dialog border-t',
           'border-border-strong bg-sheet shadow-[0_-24px_60px_rgb(0_0_0/0.55)]',
           'transition-transform',
           isRaised

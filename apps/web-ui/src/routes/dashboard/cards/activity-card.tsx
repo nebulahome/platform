@@ -108,7 +108,7 @@ export function ActivityCard(props: ActivityCardProps) {
           <AppIcon id="activity" size={16} />
         </span>
         <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+          <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
           <span className="truncate text-caption leading-4 text-foreground-subtle">{where}</span>
         </span>
         <Caption>{t('dashboard.cards.activityCard.today', 'Today')}</Caption>
@@ -146,8 +146,8 @@ export function ActivityCard(props: ActivityCardProps) {
                 <Link
                   to={entityId === undefined ? '' : entityPath(entityId)}
                   className={cn(
-                    'flex min-w-0 items-center gap-2.5 rounded-chip transition-colors duration-150 hover:bg-foreground/[0.03]',
-                    isLarge ? 'h-[42px] border-t border-border' : 'h-[26px]',
+                    'flex min-w-0 items-center gap-2.5 rounded-chip transition-colors duration-150 hover:bg-foreground/3',
+                    isLarge ? 'h-10.5 border-t border-border' : 'h-6.5',
                   )}
                 >
                   {isLarge ? (

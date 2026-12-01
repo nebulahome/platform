@@ -188,7 +188,7 @@ export function AutomationCard(props: AutomationCardProps) {
         <div className="flex h-8 shrink-0 items-center gap-2.5">
           <Chip tone="paused" />
           <span className="flex min-w-0 flex-col">
-            <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+            <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
             <span className="truncate text-caption leading-4 text-foreground-subtle">
               {card.automationId === NO_AUTOMATION
                 ? t('dashboard.cards.automationCard.noneYet', 'No automation yet')
@@ -276,7 +276,7 @@ export function AutomationCard(props: AutomationCardProps) {
     <div className="flex h-8 min-w-0 shrink-0 items-center gap-2.5">
       <Chip tone={tone} />
       <span className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+        <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
         <span className="truncate text-caption leading-4 text-foreground-subtle">
           {kindName('automation')}
         </span>
@@ -305,7 +305,7 @@ export function AutomationCard(props: AutomationCardProps) {
       <div className="flex h-full items-center gap-5">
         <div className="w-40 shrink-0">{head}</div>
         <div className="grid min-w-0 grow grid-cols-2 gap-3">
-          <span className="flex min-w-0 flex-col gap-[3px]">
+          <span className="flex min-w-0 flex-col gap-0.75">
             <span className="text-label text-foreground-subtle">
               {t('dashboard.cards.automationCard.lastRun', 'Last run')}
             </span>
@@ -318,7 +318,7 @@ export function AutomationCard(props: AutomationCardProps) {
               {lastWords}
             </span>
           </span>
-          <span className="flex min-w-0 flex-col gap-[3px]">
+          <span className="flex min-w-0 flex-col gap-0.75">
             <span className="text-label text-foreground-subtle">
               {t('dashboard.cards.automationCard.next', 'Next')}
             </span>

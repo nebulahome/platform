@@ -172,7 +172,7 @@ export function EntityFormulaInput(props: EntityFormulaInputProps) {
           <div
             role="listbox"
             aria-label={t('library.aliasPage.entities', 'Entities')}
-            className="absolute top-full left-0 z-30 mt-1.5 flex w-[340px] flex-col rounded-tile border border-border-strong bg-surface p-1 shadow-float"
+            className="absolute top-full left-0 z-30 mt-1.5 flex w-85 flex-col rounded-tile border border-border-strong bg-surface p-1 shadow-float"
           >
             <span className="px-3 pt-1.5 pb-1 font-mono text-label text-foreground-subtle uppercase">
               {t('library.aliasPage.entitiesCountHead', 'Entities · {{count}}', {
@@ -193,7 +193,7 @@ export function EntityFormulaInput(props: EntityFormulaInputProps) {
               >
                 <span className="flex min-w-0 grow flex-col">
                   <span
-                    className={`truncate font-mono text-[12px] ${match.isExtra ? 'text-violet' : 'text-cyan'}`}
+                    className={`truncate font-mono text-mono-caption ${match.isExtra ? 'text-violet' : 'text-cyan'}`}
                   >
                     {match.name}
                   </span>

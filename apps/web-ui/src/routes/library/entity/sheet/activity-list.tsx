@@ -79,7 +79,7 @@ export function ActivityList(props: ActivityListProps) {
             <time
               dateTime={point.time.toISOString()}
               title={absoluteTime(point.time)}
-              className="shrink-0 font-mono text-[11px] text-foreground-subtle tabular select-text"
+              className="shrink-0 font-mono text-micro text-foreground-subtle tabular select-text"
             >
               {momentText(point.time.getTime(), window)}
             </time>

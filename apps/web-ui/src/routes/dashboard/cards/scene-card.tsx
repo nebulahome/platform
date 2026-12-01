@@ -308,7 +308,7 @@ export function SceneCard(props: SceneCardProps) {
       <div className="flex h-8 min-w-0 shrink-0 items-center gap-2.5">
         {chip}
         <div className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+          <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
           {scene === undefined ? null : (
             <span className="truncate text-caption leading-4 text-foreground-subtle">
               {membersText(scene)}

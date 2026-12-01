@@ -346,7 +346,7 @@ export function TogetherCovers(props: { readonly view: TogetherView }) {
       <CardFrame label={view.title}>
         {head}
         <MembersBeside
-          width="w-[190px]"
+          width="w-47.5"
           left={
             <>
               {figure(36)}
@@ -629,7 +629,7 @@ export function TogetherLocks(props: { readonly view: TogetherView }) {
       <CardFrame label={view.title} glow={glow}>
         {head}
         <MembersBeside
-          width="w-[190px]"
+          width="w-47.5"
           left={
             <>
               <BigValue value={word} size={26} className={color} />
@@ -970,7 +970,7 @@ export function TogetherClimate(props: { readonly view: TogetherView }) {
       <CardFrame label={view.title} glow={glow}>
         {head()}
         <MembersBeside
-          width="w-[190px]"
+          width="w-47.5"
           left={
             <>
               {figure(36)}

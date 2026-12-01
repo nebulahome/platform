@@ -88,7 +88,7 @@ const COLUMNS_WITH_PARTS =
 const LINE = 'pointer-events-none absolute left-10 border-border-strong';
 
 /** Where the search matched in a name. */
-const MARK = 'rounded-xs bg-primary/25 text-inherit';
+const MARK = 'rounded-check bg-primary/25 text-inherit';
 
 /**
  * The ground of a row: washed red while failing, lifted under the pointer.
@@ -567,7 +567,7 @@ export function VendorDevicesTab(props: VendorDevicesTabProps) {
                                   aria-hidden="true"
                                   className={cn(
                                     LINE,
-                                    'top-0 h-1/2 w-4.5 rounded-bl-[8px] border-b border-l',
+                                    'top-0 h-1/2 w-4.5 rounded-bl-chip border-b border-l',
                                   )}
                                 />
                               ) : (

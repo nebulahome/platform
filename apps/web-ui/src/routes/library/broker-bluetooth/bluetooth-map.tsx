@@ -392,7 +392,7 @@ function DevicePanel(props: {
   const isWeak = rssiBars(best?.rssi ?? null) <= 1;
 
   return (
-    <div className="flex flex-col gap-3.5 rounded-card border border-border-strong bg-surface-high p-4 shadow-[0_24px_50px_-16px_rgb(0_0_0/0.95)]">
+    <div className="flex flex-col gap-3.5 rounded-card border border-border-strong bg-surface-high p-4 shadow-popover">
       <div className="flex items-start gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
           <AppIcon id="bluetooth" size={16} />

@@ -106,7 +106,7 @@ export function ShortcutCard(props: ShortcutCardProps) {
           <AppIcon id={icon} size={16} />
         </span>
         <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{name}</span>
+          <span className="truncate text-ui leading-4.5 font-medium">{name}</span>
           <span className="truncate text-caption leading-4 text-foreground-subtle">{kind}</span>
         </span>
         <span

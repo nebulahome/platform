@@ -204,7 +204,7 @@ export function UpdateBody(props: SheetBodyProps) {
                 <span className="text-[18px] font-medium">
                   {t('entity.sheet.update.installing', 'Installing')}
                 </span>
-                <span className="font-mono text-[11px] text-foreground-subtle">
+                <span className="font-mono text-micro text-foreground-subtle">
                   {t('entity.sheet.update.noPercent', 'no %')}
                 </span>
               </div>
@@ -224,7 +224,7 @@ export function UpdateBody(props: SheetBodyProps) {
           ) : (
             <span
               className={cn(
-                'flex size-17 items-center justify-center rounded-[20px] border',
+                'flex size-17 items-center justify-center rounded-panel border',
                 isUpToDate
                   ? 'border-success/35 bg-success/14 text-success'
                   : canInstall
@@ -262,7 +262,7 @@ export function UpdateBody(props: SheetBodyProps) {
       {isUpToDate ? null : versions}
       {install}
       {isInstalling ? (
-        <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+        <span className="text-ui-sm text-foreground-subtle">
           {t('entity.sheet.update.keepPowered', 'Keep the device powered until it restarts.')}
         </span>
       ) : (

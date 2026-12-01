@@ -63,7 +63,7 @@ function StripRow(props: {
 
   return (
     <div className={cn('flex h-full min-w-0 items-center', gap)}>
-      <div className="w-[200px] shrink-0">{head}</div>
+      <div className="w-50 shrink-0">{head}</div>
       {children}
     </div>
   );
@@ -347,7 +347,7 @@ export function NumberCard(props: { readonly model: EntityCardModel }) {
   return (
     <CardFrame label={title}>
       <div className="flex h-full min-w-0 gap-5">
-        <div className="flex w-[200px] shrink-0 flex-col justify-between">
+        <div className="flex w-50 shrink-0 flex-col justify-between">
           {head}
           <MidValue
             value={reported === null ? '—' : figure(value.shown)}

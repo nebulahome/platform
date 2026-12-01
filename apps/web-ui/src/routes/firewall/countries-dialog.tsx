@@ -171,7 +171,7 @@ export function CountriesDialog(props: {
                   <CountryCode code={each.country} />
                   <span className="truncate text-ui text-foreground">{each.name}</span>
                   {admitted.has(each.country) ? (
-                    <span className="inline-flex h-5 items-center rounded-pill bg-primary/14 px-2 text-[11.5px] font-medium text-primary">
+                    <span className="inline-flex h-5 items-center rounded-pill bg-primary/14 px-2 text-micro font-medium text-primary">
                       {t('firewall.countries.allowed', 'Allowed')}
                     </span>
                   ) : null}

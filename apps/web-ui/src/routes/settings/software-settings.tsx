@@ -473,7 +473,7 @@ export function SoftwareSettings() {
               <AppIcon id="arrow-right" size={12} />
               <span className="text-foreground">{row.latestVersion}</span>
               {prerelease === null ? null : (
-                <span className="rounded-md bg-violet/12 px-1.5 text-label text-violet uppercase">
+                <span className="rounded-chip bg-violet/12 px-1.5 text-label text-violet uppercase">
                   {prerelease}
                 </span>
               )}

@@ -244,7 +244,7 @@ function RoomFace(props: RoomCardProps) {
    */
   const humidityLine = (extra: string | null): ReactNode =>
     humidity === undefined && extra === null ? null : (
-      <span className="inline-flex items-center gap-[5px] text-caption whitespace-nowrap text-foreground-subtle tabular-nums">
+      <span className="inline-flex items-center gap-1.25 text-caption whitespace-nowrap text-foreground-subtle tabular-nums">
         {humidity === undefined ? null : <AppIcon id="droplet" size={12} />}
         {[humidity === undefined ? null : `${String(Math.round(humidity))}%`, extra]
           .filter((part) => part !== null)
@@ -319,7 +319,7 @@ function RoomFace(props: RoomCardProps) {
     <CardFrame label={title} glow={isLit ? 'var(--color-primary)' : undefined}>
       {head}
       <div className="mt-3.5 flex min-h-0 grow">
-        <div className="box-border flex w-[170px] shrink-0 flex-col gap-1.5 pr-5">
+        <div className="box-border flex w-42.5 shrink-0 flex-col gap-1.5 pr-5">
           {figure(36) ?? <span className="text-ui-sm text-foreground-muted">{whatIsOn(room)}</span>}
           {humidityLine(trend)}
           {history === undefined || points.length < 2 ? null : (
@@ -546,7 +546,7 @@ function RoomRow(props: RoomRowProps) {
     <div
       className={cn(
         'box-border flex min-w-0 items-center gap-2.5',
-        isTall ? 'h-[38px]' : 'h-[34px]',
+        isTall ? 'h-9.5' : 'h-8.5',
         !isFirst && 'border-t border-border',
       )}
     >

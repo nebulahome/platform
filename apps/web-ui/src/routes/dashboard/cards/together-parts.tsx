@@ -230,7 +230,7 @@ export function TogetherHead(props: TogetherHeadProps) {
         size="medium"
       />
       <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium text-foreground">
+        <span className="truncate text-ui leading-4.5 font-medium text-foreground">
           {view.title}
         </span>
         <span className="truncate text-caption leading-4 text-foreground-subtle tabular-nums">
@@ -280,7 +280,7 @@ export function MemberMarks(props: { readonly marks: readonly Mark[]; readonly l
         </span>
       ))}
       {more === 0 ? null : (
-        <span className={cn(ring, 'w-auto px-1.5 text-[10px] text-foreground-muted tabular-nums')}>
+        <span className={cn(ring, 'w-auto px-1.5 text-micro text-foreground-muted tabular-nums')}>
           +{more}
         </span>
       )}
@@ -445,7 +445,7 @@ export function MemberList<TMember>(props: MemberListProps<TMember>) {
  * @returns The body.
  */
 export function MembersBeside(props: {
-  readonly width: 'w-[170px]' | 'w-[190px]';
+  readonly width: 'w-42.5' | 'w-47.5';
   readonly left: ReactNode;
   readonly children: ReactNode;
 }) {

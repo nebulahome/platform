@@ -550,7 +550,7 @@ export function ClimateBody(props: SheetBodyProps) {
               <span className="mt-2 ml-1 text-subhead text-foreground-subtle">{unit}</span>
             </span>
           )}
-          <span className="font-mono text-[10px] tracking-[0.08em] text-foreground-subtle uppercase">
+          <span className="font-mono text-micro tracking-[0.08em] text-foreground-subtle uppercase">
             {isRange
               ? t('entity.sheet.climate.keepBetween', 'Keep between')
               : t('entity.sheet.climate.target', 'Target')}

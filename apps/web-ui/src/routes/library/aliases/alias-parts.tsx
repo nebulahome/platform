@@ -313,7 +313,7 @@ export function AliasParts(props: AliasPartsProps) {
           ))}
           <div className={`${COLUMNS} py-2 max-md:hidden`}>
             <span className="flex items-center gap-1.5 text-caption text-foreground-subtle">
-              <span className="size-[6px] rotate-45 rounded-[1px] bg-foreground" />
+              <span className="size-1.5 rotate-45 rounded-[1px] bg-foreground" />
               {t('library.aliasPage.command', 'Command')}
             </span>
             <span className="relative h-4 font-mono text-label text-foreground-subtle">
@@ -443,7 +443,7 @@ function PartRow(props: PartRowProps) {
       {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- the IconButton below is the keyboard path */}
       <div
         className={`${COLUMNS} group cursor-pointer border-b border-border py-2.5 transition-colors duration-200 ${
-          isOpen ? 'bg-primary/[0.05]' : 'hover:bg-surface-raised/40'
+          isOpen ? 'bg-primary/5' : 'hover:bg-surface-raised/40'
         }`}
         onClick={(event) => {
           if ((event.target as Element).closest('button, a') === null) {
@@ -453,7 +453,7 @@ function PartRow(props: PartRowProps) {
       >
         <span className="flex min-w-0 items-center gap-2.5">
           <span
-            className={`flex size-8 shrink-0 items-center justify-center rounded-[10px] transition-colors duration-200 ${
+            className={`flex size-8 shrink-0 items-center justify-center rounded-field transition-colors duration-200 ${
               isOpen
                 ? 'bg-primary/15 text-primary'
                 : 'bg-surface-raised text-foreground-muted group-hover:text-foreground'
@@ -506,7 +506,7 @@ function PartRow(props: PartRowProps) {
           )}
         </div>
         <span className="flex min-w-0 flex-col items-end">
-          <span className="max-w-full truncate text-ui font-semibold text-foreground tabular">
+          <span className="max-w-full truncate text-ui font-medium text-foreground tabular">
             {formatPartValue(def, now, unit)}
           </span>
           {isEdited && !isNew ? (
@@ -667,7 +667,7 @@ function PartEditor(props: PartEditorProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <fieldset disabled={!canEdit} className="flex max-w-[560px] flex-col gap-3.5">
+      <fieldset disabled={!canEdit} className="flex max-w-140 flex-col gap-3.5">
         <Field label={t('library.aliasPage.source', 'Source')}>
           {sources.length > 1 ? (
             <>
@@ -1571,7 +1571,7 @@ export function DisplaySection(props: {
 
   return (
     <section className="flex flex-col gap-2.5">
-      <h2 className="text-title font-semibold text-foreground">
+      <h2 className="text-title font-medium text-foreground">
         {t('library.aliasPage.display', 'Display')}
       </h2>
       <fieldset

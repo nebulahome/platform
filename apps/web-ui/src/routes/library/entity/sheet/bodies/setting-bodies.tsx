@@ -154,7 +154,7 @@ export function SelectBody(props: SheetBodyProps) {
             />
           ))}
         </div>
-        <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+        <span className="text-ui-sm text-foreground-subtle">
           {t('entity.sheet.select.oneOf', 'One of the options the device offers.')}
         </span>
       </div>
@@ -399,7 +399,7 @@ export function ButtonBody(props: SheetBodyProps) {
           </span>
         </button>
       )}
-      <span className="text-center text-ui-sm leading-[1.45] text-foreground-muted">{note}</span>
+      <span className="text-center text-ui-sm text-foreground-muted">{note}</span>
     </div>
   );
 }
@@ -504,7 +504,7 @@ export function CameraBody(props: SheetBodyProps) {
             />
             <span
               aria-hidden="true"
-              className="absolute bottom-[18%] left-[22%] h-[24%] w-[34%] rounded-t-[10px] rounded-b-[4px] bg-border-strong"
+              className="absolute bottom-[18%] left-[22%] h-[24%] w-[34%] rounded-t-field rounded-b-[4px] bg-border-strong"
             />
             <span
               aria-hidden="true"
@@ -529,7 +529,7 @@ export function CameraBody(props: SheetBodyProps) {
             className={cn('absolute inset-0 size-full bg-transparent', !isPlaying && 'hidden')}
           />
         ) : null}
-        <span className="absolute top-3 left-3 inline-flex h-6 items-center gap-1.5 rounded-pill bg-canvas/70 px-2.25 text-[11px] text-foreground-muted">
+        <span className="absolute top-3 left-3 inline-flex h-6 items-center gap-1.5 rounded-pill bg-canvas/70 px-2.25 text-micro text-foreground-muted">
           {isOff ? (
             <>
               <AppIcon id="video-off" size={12} />
@@ -581,7 +581,7 @@ export function CameraBody(props: SheetBodyProps) {
           </button>
         ) : null}
         {camera.isRecording ? (
-          <span className="absolute top-3 right-3 inline-flex h-6 items-center gap-1.5 rounded-pill bg-canvas/70 px-2.25 text-[11px] font-semibold text-danger">
+          <span className="absolute top-3 right-3 inline-flex h-6 items-center gap-1.5 rounded-pill bg-canvas/70 px-2.25 text-micro font-semibold text-danger">
             <span className="entity-blink size-1.75 rounded-full bg-danger" />
             {t('entity.sheet.camera.recording', 'Recording')}
           </span>
@@ -620,7 +620,7 @@ export function CameraBody(props: SheetBodyProps) {
           />
         </div>
       ) : null}
-      <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+      <span className="text-ui-sm text-foreground-subtle">
         {isOff
           ? t('entity.sheet.camera.off', 'Off')
           : camera.isRecording

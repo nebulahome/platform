@@ -392,7 +392,7 @@ export function RangeSwitch(props: {
         value={value}
         onChange={onChange}
         // The board's switch is the compact one with the medium one's words: 13 px, 14 px aside.
-        className="gap-1 p-[3px] [&_label]:px-3.5 [&_label]:text-ui-sm [&>span]:top-[3px] [&>span]:bottom-[3px]"
+        className="gap-1 p-0.75 [&_label]:px-3.5 [&_label]:text-ui-sm [&>span]:top-0.75 [&>span]:bottom-0.75"
       />
     </span>
   );
@@ -507,7 +507,7 @@ export function BatteryGlyph(props: { readonly percent: number }) {
         /* eslint-disable-next-line react/forbid-dom-props -- filled as far as the battery is. */
         style={{ width: `${String(Math.min(100, Math.max(0, percent)))}%` }}
       />
-      <span className="absolute top-1 -right-1 h-[5px] w-0.5 rounded-[1px] bg-foreground-muted" />
+      <span className="absolute top-1 -right-1 h-1.25 w-0.5 rounded-[1px] bg-foreground-muted" />
     </span>
   );
 }

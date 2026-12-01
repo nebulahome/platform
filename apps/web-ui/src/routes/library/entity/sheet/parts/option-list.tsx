@@ -370,7 +370,7 @@ export function ListViewPanel(props: ListViewPanelProps) {
         </button>
         <span
           className={cn(
-            'flex size-11 shrink-0 items-center justify-center rounded-[13px] border',
+            'flex size-11 shrink-0 items-center justify-center rounded-inner border',
             TILE_LIT[tone],
           )}
         >

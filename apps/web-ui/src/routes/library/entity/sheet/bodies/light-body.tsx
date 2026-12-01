@@ -389,7 +389,7 @@ export function LightBody(props: SheetBodyProps) {
           <div className="entity-slider group relative h-12">
             <span
               aria-hidden="true"
-              className="absolute inset-0 rounded-[16px] bg-linear-to-r from-[#ff9f43] via-[#fff1dc] to-[#c9dcff] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),inset_0_0_0_1px_rgb(0_0_0/0.18)] transition-[filter] duration-200 group-hover:brightness-105"
+              className="absolute inset-0 rounded-card bg-linear-to-r from-[#ff9f43] via-[#fff1dc] to-[#c9dcff] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),inset_0_0_0_1px_rgb(0_0_0/0.18)] transition-[filter] duration-200 group-hover:brightness-105"
             />
             {(['left-1/4', 'left-1/2', 'left-3/4'] as const).map((place) => (
               <span
@@ -432,7 +432,7 @@ export function LightBody(props: SheetBodyProps) {
               className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
             />
           </div>
-          <div className="flex justify-between font-mono text-[10px] text-foreground-subtle">
+          <div className="flex justify-between font-mono text-micro text-foreground-subtle">
             <span>{t('entity.sheet.light.warm', 'Warm')}</span>
             <span>{t('entity.sheet.light.neutral', 'Neutral')}</span>
             <span>{t('entity.sheet.light.cool', 'Cool')}</span>

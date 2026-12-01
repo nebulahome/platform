@@ -51,7 +51,7 @@ export function OverviewHead(props: OverviewHeadProps) {
         <AppIcon id={icon} size={16} />
       </span>
       <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium text-foreground">{title}</span>
+        <span className="truncate text-ui leading-4.5 font-medium text-foreground">{title}</span>
         <span className="truncate text-caption leading-4 text-foreground-subtle">{subtitle}</span>
       </div>
       {tail === undefined || tail === null ? null : (
@@ -122,7 +122,7 @@ export function WaitingFace(props: {
           <AppIcon id={icon} size={16} />
         </span>
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+          <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
           <span className="truncate text-caption leading-4 text-foreground-subtle">{note}</span>
         </div>
       </div>

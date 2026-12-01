@@ -133,7 +133,7 @@ export function MissingCard(props: MissingCardProps) {
             <span className="text-ui font-medium">{removed}</span>
             <Caption>{card.entityId}</Caption>
           </div>
-          <span className="max-w-[220px] text-ui-sm text-foreground-muted">
+          <span className="max-w-55 text-ui-sm text-foreground-muted">
             {t(
               'dashboard.cards.entityCard.keepsItsPlace',
               'The card keeps its place until you pick another entity or remove it.',
@@ -151,7 +151,7 @@ export function MissingCard(props: MissingCardProps) {
         <AppIcon id="triangle-alert" size={16} />
       </span>
       <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium">{removed}</span>
+        <span className="truncate text-ui leading-4.5 font-medium">{removed}</span>
         <span className="truncate text-caption leading-4 text-foreground-subtle">
           {card.entityId}
         </span>
@@ -261,7 +261,7 @@ function DisabledCard(props: {
         <div className="flex h-8 shrink-0 items-center gap-2.5">
           {tile}
           <div className="flex min-w-0 grow flex-col">
-            <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+            <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
             <span className="truncate text-caption leading-4 text-foreground-subtle">
               {entity.areaName}
             </span>

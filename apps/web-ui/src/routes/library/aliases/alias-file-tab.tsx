@@ -508,7 +508,7 @@ function Empty(props: { readonly children: ReactNode }) {
  */
 function Chip(props: { readonly children: ReactNode }) {
   return (
-    <span className="rounded-[5px] border border-border bg-canvas px-1.5 font-mono text-mono-caption text-foreground-muted">
+    <span className="rounded-check border border-border bg-canvas px-1.5 font-mono text-mono-caption text-foreground-muted">
       {props.children}
     </span>
   );

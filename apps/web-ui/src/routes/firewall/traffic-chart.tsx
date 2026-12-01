@@ -281,14 +281,14 @@ export function TrafficChart(props: {
         )}
         {isEmpty ? null : (
           <>
-            <span className="pointer-events-none absolute top-0 left-0 bg-surface pr-1.5 font-mono text-[11px] text-foreground-subtle">
+            <span className="pointer-events-none absolute top-0 left-0 bg-surface pr-1.5 font-mono text-micro text-foreground-subtle">
               {mode === 'connections'
                 ? t('firewall.traffic.perBar', '{{n}} per bar', { n: shortCount(maxUp) })
                 : formatBytes(maxUp)}
             </span>
             <span
               className={cn(
-                'pointer-events-none absolute top-39.5 left-0 bg-surface pr-1.5 font-mono text-[11px]',
+                'pointer-events-none absolute top-39.5 left-0 bg-surface pr-1.5 font-mono text-micro',
                 mode === 'connections' ? TONE_CLASS.stop.text : TONE_CLASS.out.text,
               )}
             >
@@ -304,7 +304,7 @@ export function TrafficChart(props: {
             Math.floor(Math.max(1, Math.round(count / LABELS)) / 2) ? (
               <span
                 key={bar.at.getTime()}
-                className="absolute -translate-x-1/2 font-mono text-[11px] whitespace-nowrap text-foreground-subtle"
+                className="absolute -translate-x-1/2 font-mono text-micro whitespace-nowrap text-foreground-subtle"
                 /* eslint-disable-next-line react/forbid-dom-props -- the label sits under its bar. */
                 style={{ left: `${(((index * step + step / 2) / W) * 100).toFixed(2)}%` }}
               >
@@ -316,7 +316,7 @@ export function TrafficChart(props: {
         {hovered === undefined || isEmpty ? null : (
           <div
             role="tooltip"
-            className="pointer-events-none absolute top-1.5 z-2 flex w-50 flex-col gap-1.75 rounded-tile border border-border-strong bg-surface-raised px-3.25 py-2.75 shadow-xl"
+            className="pointer-events-none absolute top-1.5 z-2 flex w-50 flex-col gap-1.75 rounded-tile border border-border-strong bg-surface-raised px-3.25 py-2.75 shadow-popover"
             /* eslint-disable-next-line react/forbid-dom-props -- the tooltip follows the bar under the pointer. */
             style={
               hoverX / W > 0.7

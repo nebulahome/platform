@@ -227,7 +227,7 @@ export function ActivityCard(props: {
         </button>
       ) : null}
       <div className="overflow-x-auto">
-        <div className="min-w-[760px]">
+        <div className="min-w-190">
           <div className={cn('grid items-center gap-3.5 pt-3 pr-3 pb-2 pl-5', COLUMNS)}>
             <span />
             <Caps>{t('firewall.activity.address', 'Address')}</Caps>
@@ -336,14 +336,14 @@ function ActivityRow(props: {
             {short}
           </span>
           {row.person === null ? null : (
-            <span className="inline-flex h-5 items-center rounded-pill bg-surface-raised px-2 text-[11.5px] whitespace-nowrap text-foreground-muted">
+            <span className="inline-flex h-5 items-center rounded-pill bg-surface-raised px-2 text-micro whitespace-nowrap text-foreground-muted">
               {row.person}
             </span>
           )}
           {row.outcome === 'stopped' ? (
             <span
               className={cn(
-                'inline-flex h-5 items-center rounded-pill px-2 text-[11.5px] font-medium',
+                'inline-flex h-5 items-center rounded-pill px-2 text-micro font-medium',
                 TONE_CLASS.stop.text,
                 TONE_CLASS.stop.soft,
               )}
@@ -383,7 +383,7 @@ function ActivityRow(props: {
           {serviceName(row.service)}
           {isContainer(row.service) ? ` · ${t('firewall.activity.container', 'container')}` : ''}
         </span>
-        <span className="font-mono text-[11.5px] text-foreground-subtle">
+        <span className="font-mono text-micro text-foreground-subtle">
           {row.direction === 'out'
             ? t('firewall.activity.toPort', 'to {{port}}', { port: row.port })
             : t('firewall.activity.onPort', 'on {{port}}', { port: row.port })}

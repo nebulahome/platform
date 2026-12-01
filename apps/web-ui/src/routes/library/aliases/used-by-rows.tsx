@@ -43,7 +43,7 @@ export function UsedByRows(props: { readonly usedBy: AliasUsedBy }) {
             key={kind}
             className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-surface-raised text-foreground-muted">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised text-foreground-muted">
               <AppIcon id={icon} size={13} />
             </span>
             <span className="flex min-w-0 flex-col">

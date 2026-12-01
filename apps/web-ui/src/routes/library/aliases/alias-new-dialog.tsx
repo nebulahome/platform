@@ -157,7 +157,7 @@ export function TypePicker(props: TypePickerProps) {
       )}
       <div
         className={`relative overflow-y-auto rounded-inner border border-border bg-surface p-1.5 ${
-          isSearching ? 'max-h-80' : 'h-[146px]'
+          isSearching ? 'max-h-80' : 'h-36.5'
         }`}
       >
         <div

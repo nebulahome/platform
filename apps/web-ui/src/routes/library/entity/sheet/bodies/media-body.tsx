@@ -468,7 +468,7 @@ export function MediaBody(props: SheetBodyProps) {
         </div>
         {transport}
         {volumeRow}
-        <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+        <span className="text-ui-sm text-foreground-subtle">
           {t(
             'entity.sheet.media.onlyPlay',
             'Only play, pause and volume: no source, power or progress.',
@@ -500,7 +500,7 @@ export function MediaBody(props: SheetBodyProps) {
             <AppIcon id={sourceIcon} size={15} />
             {player.source ?? t('entity.sheet.media.noSource', 'No source')}
             {sources.length > 4 ? (
-              <span className="ml-0.5 font-mono text-[10px] text-foreground-subtle">
+              <span className="ml-0.5 font-mono text-micro text-foreground-subtle">
                 {sources.length}
               </span>
             ) : null}
@@ -601,7 +601,7 @@ export function MediaBody(props: SheetBodyProps) {
 
       {isLive ? (
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6.5 items-center gap-1.75 rounded-pill border border-danger/35 bg-danger/12 px-2.5 text-[11px] font-semibold tracking-[0.08em] text-danger">
+          <span className="inline-flex h-6.5 items-center gap-1.75 rounded-pill border border-danger/35 bg-danger/12 px-2.5 text-micro font-semibold tracking-[0.08em] text-danger">
             <span className="entity-blink size-1.75 rounded-full bg-danger" />
             {t('entity.sheet.media.live', 'LIVE')}
           </span>
@@ -626,7 +626,7 @@ export function MediaBody(props: SheetBodyProps) {
               send({ command: 'seek', positionSeconds: seconds });
             }}
           />
-          <div className="flex justify-between font-mono text-[10px] text-foreground-subtle">
+          <div className="flex justify-between font-mono text-micro text-foreground-subtle">
             <span>{clock(playedTo)}</span>
             <span>{clock(duration)}</span>
           </div>

@@ -201,7 +201,7 @@ export function ValueHead(props: ValueHeadProps) {
         {trail}
       </div>
       {line === undefined ? null : (
-        <span className="text-ui-sm leading-[1.45] text-foreground-subtle select-text">{line}</span>
+        <span className="text-ui-sm text-foreground-subtle select-text">{line}</span>
       )}
     </div>
   );

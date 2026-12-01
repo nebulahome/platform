@@ -122,7 +122,7 @@ function LocationMap(props: MapProps) {
         <AppIcon id="house" size={14} />
       </span>
       <span
-        className="absolute h-4.5 rounded-[5px] bg-canvas/70 px-1.5 text-[11px] leading-4.5 text-foreground-muted"
+        className="absolute h-4.5 rounded-check bg-canvas/70 px-1.5 text-micro leading-4.5 text-foreground-muted"
         // eslint-disable-next-line react/forbid-dom-props -- beside home
         style={{ left: home.x + 18, top: home.y - 9 }}
       >
@@ -149,7 +149,7 @@ function LocationMap(props: MapProps) {
       )}
       {label === null || isHome ? null : (
         <span
-          className="absolute h-4.5 rounded-[5px] bg-canvas/75 px-1.5 text-[11px] leading-4.5 text-foreground"
+          className="absolute h-4.5 rounded-check bg-canvas/75 px-1.5 text-micro leading-4.5 text-foreground"
           // eslint-disable-next-line react/forbid-dom-props -- beside the dot
           style={{ left: dot.x + 14, top: dot.y - 9 }}
         >

@@ -113,7 +113,7 @@ function RobotStatus(props: RobotFrameProps) {
       {activity === 'error' ? (
         <div className="flex items-center gap-3 rounded-inner border border-danger/40 bg-danger/8 px-3.5 py-3 text-danger">
           <AppIcon id="octagon-alert" size={18} />
-          <span className="text-ui-sm leading-[1.45] text-foreground-muted">
+          <span className="text-ui-sm text-foreground-muted">
             {t('entity.sheet.robot.errorAt', 'Error reported at {{time}}.', {
               time: clockText(body.entity.lastChanged?.getTime() ?? body.now),
             })}
@@ -291,14 +291,14 @@ function RoomMap(props: RoomMapProps) {
             >
               <span
                 className={cn(
-                  'absolute top-1.5 left-2 max-w-[calc(100%-16px)] truncate text-[11px]',
+                  'absolute top-1.5 left-2 max-w-[calc(100%-16px)] truncate text-micro',
                   isPicked ? 'text-foreground' : 'text-foreground-subtle',
                 )}
               >
                 {room.name}
               </span>
               {isPicked ? (
-                <span className="absolute right-1.5 bottom-1.5 flex size-4.5 items-center justify-center rounded-full bg-cyan font-mono text-[10px] font-semibold text-canvas">
+                <span className="absolute right-1.5 bottom-1.5 flex size-4.5 items-center justify-center rounded-full bg-cyan font-mono text-micro font-semibold text-canvas">
                   {order + 1}
                 </span>
               ) : null}
@@ -681,12 +681,12 @@ export function MowerBody(props: SheetBodyProps) {
         <span className="absolute top-0 right-0 h-13.5 w-21 rounded-bl-card bg-[#2a2f55]" />
         <span className="absolute top-5.5 left-5.5 size-10 rounded-full bg-[radial-gradient(circle_at_35%_35%,#3fa06a,#1f5e3b)]" />
         <span className="absolute right-9 bottom-6.5 size-7.5 rounded-full bg-[radial-gradient(circle_at_35%_35%,#3fa06a,#1f5e3b)]" />
-        <span className="absolute bottom-3 left-3.5 h-5 rounded-[6px] bg-canvas/60 pr-2 pl-7.5 text-[11px] leading-5 text-foreground-muted">
+        <span className="absolute bottom-3 left-3.5 h-5 rounded-[6px] bg-canvas/60 pr-2 pl-7.5 text-micro leading-5 text-foreground-muted">
           {t('entity.sheet.robot.dock', 'Dock')}
         </span>
         <span
           className={cn(
-            'absolute size-5.5 rounded-[7px] border-3 bg-[#f2f3ff] transition-[top,left] duration-700',
+            'absolute size-5.5 rounded-chip border-3 bg-[#f2f3ff] transition-[top,left] duration-700',
             activity === 'error'
               ? 'border-danger shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-danger)_30%,transparent)]'
               : 'border-success shadow-[0_0_0_4px_color-mix(in_oklab,var(--color-success)_30%,transparent)]',

@@ -676,7 +676,7 @@ function LoadedAliasPage(props: { readonly detail: AliasDetail; readonly isFetch
             isPanel ? '' : 'overflow-hidden opacity-0 max-lg:hidden'
           }`}
         >
-          <div className="lg:w-[340px]">{side}</div>
+          <div className="lg:w-85">{side}</div>
         </div>
       </div>
 

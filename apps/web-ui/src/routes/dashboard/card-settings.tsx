@@ -210,7 +210,7 @@ function SizeChoice(props: {
               role="radio"
               aria-checked={isOn}
               className={cn(
-                'flex h-7.5 flex-1 items-center justify-center gap-[7px] rounded-pill text-ui-sm whitespace-nowrap tabular',
+                'flex h-7.5 flex-1 items-center justify-center gap-1.75 rounded-pill text-ui-sm whitespace-nowrap tabular',
                 'transition-[background-color,color] duration-150 ease-out',
                 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
                 isOn
@@ -366,7 +366,7 @@ function EntityChooser(props: EntityChooserProps) {
                   <button
                     type="button"
                     className={cn(
-                      'flex h-10 w-full items-center gap-2.5 rounded-[9px] px-2.5 text-left transition-colors duration-100',
+                      'flex h-10 w-full items-center gap-2.5 rounded-field px-2.5 text-left transition-colors duration-100',
                       'hover:bg-primary/12 focus-visible:bg-primary/12 focus-visible:outline-none',
                       entity.entityId === value ? 'bg-primary/12' : undefined,
                       isHere ? 'opacity-55' : undefined,
@@ -558,9 +558,9 @@ export function CardSettings(props: CardSettingsProps) {
     <aside
       aria-label={t('dashboard.cardSettings.settingsOf', 'Settings of {{title}}', { title })}
       className={cn(
-        'pointer-events-auto absolute top-0 z-30 flex max-h-full w-80 animate-rise flex-col overflow-hidden rounded-[20px] border border-border-strong bg-surface',
+        'pointer-events-auto absolute top-0 z-30 flex max-h-full w-80 animate-rise flex-col overflow-hidden rounded-panel border border-border-strong bg-surface',
         'shadow-[0_40px_90px_-24px_rgb(0_0_0/0.95),0_0_0_1px_rgb(124_134_255/0.10)]',
-        'transition-[left,right] duration-[240ms] ease-[cubic-bezier(0.16,1,0.3,1)]',
+        'transition-[left,right] duration-240 ease-[cubic-bezier(0.16,1,0.3,1)]',
         side === 'right' ? 'right-0' : 'right-[calc(100%-20rem)]',
         'max-sm:fixed max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[50vh] max-sm:w-full max-sm:rounded-b-none',
       )}
@@ -587,7 +587,7 @@ export function CardSettings(props: CardSettingsProps) {
           />
         )}
         <div className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+          <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
           <span className="truncate text-caption leading-4 text-foreground-subtle">{subtitle}</span>
         </div>
         <button

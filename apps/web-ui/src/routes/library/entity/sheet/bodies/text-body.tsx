@@ -196,7 +196,7 @@ export function TextBody(props: SheetBodyProps) {
             <>
               <AppIcon id="circle-alert" size={15} />
               {t('entity.sheet.text.noMatch', 'Doesn’t match')}
-              <code className="truncate rounded-md bg-danger/10 px-1.5 py-px font-mono text-[12px]">
+              <code className="truncate rounded-chip bg-danger/10 px-1.5 py-px font-mono text-mono-caption">
                 {params?.pattern}
               </code>
             </>
@@ -223,7 +223,7 @@ export function TextBody(props: SheetBodyProps) {
         {maxLength === undefined || value === null ? null : (
           <span
             className={cn(
-              'font-mono text-[11px] tabular',
+              'font-mono text-micro tabular',
               problem === undefined
                 ? draft.isChanged
                   ? 'text-violet'

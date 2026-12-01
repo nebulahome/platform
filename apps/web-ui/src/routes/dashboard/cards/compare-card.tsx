@@ -219,7 +219,7 @@ export function CompareCard(props: CompareCardProps) {
         <AppIcon id="chart-line" size={16} />
       </span>
       <span className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+        <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
         <span className="truncate text-caption leading-4 text-foreground-subtle">
           {t('dashboard.cards.compareCard.sensors', {
             count: entities.length,
@@ -276,7 +276,7 @@ export function CompareCard(props: CompareCardProps) {
     <CardFrame label={title}>
       {head}
       <div className="mt-4 flex min-h-0 grow gap-6">
-        <ul className="flex w-[170px] shrink-0 flex-col justify-end">
+        <ul className="flex w-42.5 shrink-0 flex-col justify-end">
           {rows.map((row, index) => (
             <li
               key={row.entity.entityId}

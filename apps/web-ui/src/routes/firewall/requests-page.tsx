@@ -351,7 +351,7 @@ export function RequestsPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <div className="min-w-[820px]">
+          <div className="min-w-205">
             <div
               className={cn(
                 'grid items-center gap-3 border-t border-border px-5 py-2.5 font-mono text-label text-foreground-subtle uppercase',
@@ -499,7 +499,7 @@ function LineRow(props: {
       <span className="flex min-w-0 items-center gap-2">
         {item.kind === 'request' ? (
           <>
-            <span className="rounded-[5px] bg-surface-raised px-1.5 font-mono text-caption text-foreground-muted">
+            <span className="rounded-check bg-surface-raised px-1.5 font-mono text-caption text-foreground-muted">
               {item.method}
             </span>
             <span
@@ -531,7 +531,7 @@ function LineRow(props: {
           <>
             <span
               className={cn(
-                'rounded-[5px] px-1.5 font-mono text-caption',
+                'rounded-check px-1.5 font-mono text-caption',
                 statusClass(item.status),
               )}
             >
@@ -614,7 +614,7 @@ function GroupRuns(props: {
           </span>
           <span>
             <span
-              className={cn('rounded-[5px] px-1.5 font-mono text-caption', statusClass(run.status))}
+              className={cn('rounded-check px-1.5 font-mono text-caption', statusClass(run.status))}
             >
               {run.status}
             </span>

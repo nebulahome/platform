@@ -200,8 +200,8 @@ export function CountryCode(props: { readonly code: string; readonly isSmall?: b
   return (
     <span
       className={cn(
-        'inline-flex h-4.5 min-w-6 shrink-0 items-center justify-center rounded-[5px] border border-border-strong bg-surface-raised px-1 font-mono tracking-[0.04em] text-foreground-muted',
-        props.isSmall === true ? 'text-[10px]' : 'text-[11px]',
+        'inline-flex h-4.5 min-w-6 shrink-0 items-center justify-center rounded-check border border-border-strong bg-surface-raised px-1 font-mono tracking-[0.04em] text-foreground-muted',
+        props.isSmall === true ? 'text-micro' : 'text-micro',
       )}
     >
       {props.code}

@@ -461,12 +461,12 @@ export function FirewallMap(props: {
 
         {home === null || overview.home === null ? null : (
           <span
-            className="pointer-events-none absolute z-2 flex -translate-x-3 translate-y-4 flex-col gap-px rounded-field border border-border-strong bg-surface/90 px-2.5 py-1.5 whitespace-nowrap shadow-lg"
+            className="pointer-events-none absolute z-2 flex -translate-x-3 translate-y-4 flex-col gap-px rounded-field border border-border-strong bg-surface/90 px-2.5 py-1.5 whitespace-nowrap shadow-popover"
             /* eslint-disable-next-line react/forbid-dom-props -- the label sits under the house on the map. */
             style={place(home)}
           >
             <span className="text-caption font-medium text-foreground">{overview.home.label}</span>
-            <span className={cn('font-mono text-[11px]', TONE_CLASS.lan.text)}>
+            <span className={cn('font-mono text-micro', TONE_CLASS.lan.text)}>
               {t('firewall.map.inside', '{{n}} inside your network', {
                 n: shortCount(summary.totals.lan),
               })}
@@ -483,7 +483,7 @@ export function FirewallMap(props: {
           />
         )}
 
-        <div className="absolute top-3.5 right-3.5 z-4 flex w-74 max-w-[calc(100%-28px)] flex-col overflow-hidden rounded-card border border-border-strong bg-surface/85 shadow-xl backdrop-blur-md">
+        <div className="absolute top-3.5 right-3.5 z-4 flex w-74 max-w-[calc(100%-28px)] flex-col overflow-hidden rounded-card border border-border-strong bg-surface/85 shadow-popover backdrop-blur-md">
           {selectedTraffic !== undefined && selected !== null ? (
             <CountryPanel
               country={selectedTraffic}
@@ -602,7 +602,7 @@ export function FirewallMap(props: {
         </div>
 
         {isQuiet ? (
-          <div className="absolute bottom-7 left-1/2 z-3 flex w-[min(560px,calc(100%-40px))] -translate-x-1/2 items-start gap-3.5 rounded-card border border-border-strong bg-surface/92 px-4.5 py-4 shadow-xl">
+          <div className="absolute bottom-7 left-1/2 z-3 flex w-[min(560px,calc(100%-40px))] -translate-x-1/2 items-start gap-3.5 rounded-card border border-border-strong bg-surface/92 px-4.5 py-4 shadow-popover">
             <span
               className={cn(
                 'inline-flex size-9 shrink-0 items-center justify-center rounded-field',
@@ -687,7 +687,7 @@ function CountryTip(props: {
     <div
       role="tooltip"
       className={cn(
-        'pointer-events-none absolute z-5 flex w-61 -translate-x-1/2 flex-col gap-2.5 rounded-inner border border-border-strong bg-surface-raised px-4 py-3.5 shadow-xl',
+        'pointer-events-none absolute z-5 flex w-61 -translate-x-1/2 flex-col gap-2.5 rounded-inner border border-border-strong bg-surface-raised px-4 py-3.5 shadow-popover',
         props.isBelow ? 'translate-y-3.5' : '-translate-y-[calc(100%+14px)]',
       )}
       /* eslint-disable-next-line react/forbid-dom-props -- the tooltip sits over its country. */
@@ -810,7 +810,7 @@ function CountryLine(props: {
       <CountryCode code={country.country} isSmall />
       <span className="flex min-w-0 flex-col gap-1.5">
         <span className="truncate text-ui-sm text-foreground">{regionName(country.country)}</span>
-        <span className="flex h-0.75 gap-px overflow-hidden rounded-xs bg-foreground/5">
+        <span className="flex h-0.75 gap-px overflow-hidden rounded-check bg-foreground/5">
           {isQuiet ? (
             segment(country.out, 'out')
           ) : (
@@ -826,7 +826,7 @@ function CountryLine(props: {
         <span className={cn('font-mono text-ui-sm', TONE_CLASS[main[1]].text)}>
           {main[0].toLocaleString()}
         </span>
-        <span className="text-[10.5px] text-foreground-subtle">{main[2]}</span>
+        <span className="text-micro text-foreground-subtle">{main[2]}</span>
       </span>
     </button>
   );
@@ -909,7 +909,7 @@ function CountryPanel(props: {
       >
         {stats.map(([label, value, tone]) => (
           <span key={label} className="flex min-w-0 flex-col gap-1">
-            <span className="flex items-center gap-1.5 text-[11px] text-foreground-subtle">
+            <span className="flex items-center gap-1.5 text-micro text-foreground-subtle">
               {tone === null ? null : <ToneDot tone={tone} size={6} />}
               {label}
             </span>

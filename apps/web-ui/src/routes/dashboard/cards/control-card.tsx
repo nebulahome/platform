@@ -412,7 +412,7 @@ export function VacuumCard(props: { readonly model: EntityCardModel }) {
     <CardFrame label={title}>
       {head}
       <div className="mt-3.5 flex min-h-0 grow">
-        <div className="flex w-[170px] shrink-0 flex-col gap-1.5">
+        <div className="flex w-42.5 shrink-0 flex-col gap-1.5">
           {stateFigure(model, robot, 26)}
           <CommandNote command={command} sending={sending}>
             <Caption>{caption}</Caption>
@@ -529,7 +529,7 @@ export function VacuumCard(props: { readonly model: EntityCardModel }) {
                 {command.hasFailed ? (
                   <NoAnswer command={command} />
                 ) : (
-                  <div className="flex min-w-0 items-center justify-between gap-2.5 py-[7px]">
+                  <div className="flex min-w-0 items-center justify-between gap-2.5 py-1.75">
                     <Caption className="text-foreground-muted">
                       {robot.isWorking
                         ? t('dashboard.cards.robot.started', 'Started')
@@ -590,11 +590,11 @@ export function MowerCard(props: { readonly model: EntityCardModel }) {
         {/* The lawn, with the mower on it - out on the grass, or at its station at the left. */}
         <div
           aria-hidden="true"
-          className="relative h-[58px] overflow-hidden rounded-field bg-[repeating-linear-gradient(90deg,color-mix(in_srgb,var(--color-success)_18%,var(--color-surface))_0_18px,color-mix(in_srgb,var(--color-success)_23%,var(--color-surface))_18px_36px)]"
+          className="relative h-14.5 overflow-hidden rounded-field bg-[repeating-linear-gradient(90deg,color-mix(in_srgb,var(--color-success)_18%,var(--color-surface))_0_18px,color-mix(in_srgb,var(--color-success)_23%,var(--color-surface))_18px_36px)]"
         >
           <span
             className={cn(
-              'absolute top-[18px] flex size-[22px] items-center justify-center rounded-[6px] bg-foreground text-surface transition-[left] duration-300 ease-out',
+              'absolute top-4.5 flex size-5.5 items-center justify-center rounded-[6px] bg-foreground text-surface transition-[left] duration-300 ease-out',
               robot.isHome || robot.activity === 'returning' ? 'left-1.5' : 'left-[calc(50%-11px)]',
             )}
           >

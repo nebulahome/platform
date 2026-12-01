@@ -628,7 +628,7 @@ export function LogViewer(props: LogViewerProps) {
             aria-live="off"
             className={cn(
               'overflow-auto bg-rail py-1.5 font-mono text-caption leading-relaxed',
-              isFilled ? 'min-h-80 grow basis-0' : 'max-h-[32rem] min-h-40',
+              isFilled ? 'min-h-80 grow basis-0' : 'max-h-128 min-h-40',
             )}
             onScroll={(event) => {
               const element = event.currentTarget;

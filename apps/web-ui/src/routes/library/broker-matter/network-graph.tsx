@@ -301,7 +301,7 @@ function PointShape(props: {
         size={20}
       />
       {isThreadRouter(point) ? (
-        <span className="absolute -right-1.5 -bottom-1 flex size-5 items-center justify-center rounded-[7px] border-[1.5px] border-thread/80 bg-surface text-thread">
+        <span className="absolute -right-1.5 -bottom-1 flex size-5 items-center justify-center rounded-chip border-[1.5px] border-thread/80 bg-surface text-thread">
           <AppIcon id="router" size={11} />
         </span>
       ) : null}

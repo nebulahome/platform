@@ -176,7 +176,7 @@ export function RockerSwitch(props: PowerTargetProps) {
         className={cn(
           'relative flex h-1/2 w-full items-center justify-center rounded-[30px]',
           KNOB_MOTION,
-          'group-active:scale-[0.96]',
+          'group-active:scale-96',
           isOn
             ? cn(
                 TONE_FILL[tone],
@@ -250,7 +250,7 @@ export function LevelBar(props: LevelBarProps) {
   return (
     <div
       className={cn(
-        'entity-slider group relative h-18 overflow-hidden rounded-[22px] border border-border-strong bg-surface-raised',
+        'entity-slider group relative h-18 overflow-hidden rounded-dialog border border-border-strong bg-surface-raised',
       )}
     >
       <div
@@ -715,7 +715,7 @@ export function ThinSlider(props: ThinSliderProps) {
           className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
         />
       </div>
-      <div className="flex justify-between font-mono text-[10px] text-foreground-subtle">
+      <div className="flex justify-between font-mono text-micro text-foreground-subtle">
         <span>{props.ends?.[0] ?? t('entity.sheet.percent', '{{value}}%', { value: 0 })}</span>
         <span>{props.ends?.[1] ?? t('entity.sheet.percent', '{{value}}%', { value: 100 })}</span>
       </div>

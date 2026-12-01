@@ -644,7 +644,7 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
         </Note>
       ) : null}
       {/* Not overflow-hidden: the menu of a case opens past the bottom edge. */}
-      <div className="flex flex-col rounded-panel border border-border bg-[color-mix(in_oklab,var(--color-canvas)_74%,black)]">
+      <div className="flex flex-col rounded-panel border border-border bg-canvas">
         <div className="flex items-center gap-2.5 rounded-t-panel border-b border-border bg-canvas px-4 py-2">
           <AppIcon id="braces" size={14} className="text-foreground-subtle" />
           <span className="text-ui-sm font-medium text-foreground">
@@ -691,7 +691,7 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
               <span
                 key={input.key}
                 className={`flex items-center gap-2 rounded-pill border py-0.5 pr-1 pl-2.5 ${
-                  isChanged ? 'border-warning/50 bg-warning/[0.06]' : 'border-border bg-surface'
+                  isChanged ? 'border-warning/50 bg-warning/6' : 'border-border bg-surface'
                 }`}
               >
                 <span className="font-mono text-mono-caption">
@@ -751,15 +751,13 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
           {result === null ? null : (
             <span
               className={`flex items-center gap-2 rounded-pill border px-3 py-1 text-ui-sm ${
-                isFailing
-                  ? 'border-danger/40 bg-danger/[0.08]'
-                  : 'border-success/40 bg-success/[0.08]'
+                isFailing ? 'border-danger/40 bg-danger/8' : 'border-success/40 bg-success/8'
               }`}
             >
               <span className="text-foreground-subtle">
                 {t('library.aliasCode.result', 'Result')}
               </span>
-              <span className="font-mono font-semibold text-foreground">
+              <span className="font-mono font-medium text-foreground">
                 {result.kind === 'value' ? pythonOf(result.value) : result.kind}
               </span>
             </span>
@@ -834,7 +832,7 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
                 </span>
               )}
               {variable === undefined ? null : (
-                <span className="mt-1 self-start rounded-[8px] border border-border bg-surface px-2.5 py-1.5 font-mono text-[12px]">
+                <span className="mt-1 self-start rounded-chip border border-border bg-surface px-2.5 py-1.5 font-mono text-mono-caption">
                   <PyLine text={`if ${variable} is None:`} /> <PyLine text="return None" />
                 </span>
               )}
@@ -931,7 +929,7 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
                     onClick={toggle}
                     className={`flex items-center gap-1.5 rounded-pill border px-2.5 py-0.5 text-caption ${
                       ran !== undefined && !ran.isPassing
-                        ? 'border-danger/40 bg-danger/[0.06] text-danger'
+                        ? 'border-danger/40 bg-danger/6 text-danger'
                         : 'border-border text-foreground-muted'
                     }`}
                   >
@@ -1042,7 +1040,7 @@ function DocsHead(props: { readonly children: ReactNode }) {
  */
 function DocsValue(props: { readonly name: ReactNode; readonly value: string }) {
   return (
-    <div className="flex items-center justify-between gap-3 py-1 font-mono text-[12px]">
+    <div className="flex items-center justify-between gap-3 py-1 font-mono text-mono-caption">
       <span className="min-w-0 truncate">{props.name}</span>
       <span className="shrink-0 text-foreground-muted">{props.value}</span>
     </div>
@@ -1155,7 +1153,7 @@ export function CodeSideFolds(props: CodeSideFoldsProps) {
                     {fn.literalReturns.map((value) => (
                       <span
                         key={String(value)}
-                        className="rounded-[5px] border border-border bg-canvas px-1.5 font-mono text-mono-caption text-success"
+                        className="rounded-check border border-border bg-canvas px-1.5 font-mono text-mono-caption text-success"
                       >
                         {pythonOf(value)}
                       </span>
@@ -1177,7 +1175,7 @@ export function CodeSideFolds(props: CodeSideFoldsProps) {
               )}
               <div className="flex flex-col gap-1.5">
                 <DocsHead>{t('library.aliasCode.entityAccess', 'Entity access')}</DocsHead>
-                <pre className="m-0 rounded-[8px] border border-border bg-canvas px-2.5 py-2 font-mono text-[12px] leading-[19px] whitespace-pre">
+                <pre className="m-0 rounded-chip border border-border bg-canvas px-2.5 py-2 font-mono text-mono-caption leading-4.75 whitespace-pre">
                   <PyLine text="room = sensor.office_temperature" />
                   {'\n'}
                   <PyLine text="if room is None:" />
@@ -1244,7 +1242,7 @@ function BuiltinList(props: {
       {props.entries.map((entry) => (
         <div key={entry.name} className="flex flex-col gap-0.5">
           <span className="flex items-center justify-between gap-2">
-            <span className="truncate font-mono text-[12px] text-primary-hover">
+            <span className="truncate font-mono text-mono-caption text-primary-hover">
               {entry.signature}
             </span>
             {props.canEdit ? (

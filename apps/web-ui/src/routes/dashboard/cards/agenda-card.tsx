@@ -161,7 +161,7 @@ export function AgendaCard(props: AgendaCardProps) {
       <li key={row.key}>
         <Link
           to="/calendar"
-          className="flex h-6.5 min-w-0 items-center gap-2.5 rounded-chip transition-colors duration-150 hover:bg-foreground/[0.03]"
+          className="flex h-6.5 min-w-0 items-center gap-2.5 rounded-chip transition-colors duration-150 hover:bg-foreground/3"
         >
           <span
             className={cn(
@@ -262,7 +262,7 @@ export function AgendaCard(props: AgendaCardProps) {
           <AppIcon id="calendar" size={16} />
         </span>
         <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+          <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
           <span className="truncate text-caption leading-4 text-foreground-subtle">{where}</span>
         </span>
         <Caption className="font-mono text-foreground-subtle">

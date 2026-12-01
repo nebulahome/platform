@@ -511,7 +511,7 @@ export function RequestItemLine(props: { readonly item: FirewallRequestItem }) {
     <div className="flex items-center gap-3 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="rounded-[5px] bg-surface-raised px-1.5 font-mono text-caption text-foreground-muted">
+          <span className="rounded-check bg-surface-raised px-1.5 font-mono text-caption text-foreground-muted">
             {item.method}
           </span>
           <span className="min-w-0 truncate font-mono text-ui-sm text-foreground" title={item.path}>
@@ -524,7 +524,7 @@ export function RequestItemLine(props: { readonly item: FirewallRequestItem }) {
           ) : null}
         </span>
         <span className="flex items-center gap-2 text-caption text-foreground-muted">
-          <span className={cn('rounded-[5px] px-1.5 font-mono', statusClass(item.status))}>
+          <span className={cn('rounded-check px-1.5 font-mono', statusClass(item.status))}>
             {item.status}
           </span>
           {requestResultText(item.status, item.path)}

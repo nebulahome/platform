@@ -436,7 +436,7 @@ export function BlockGroup(props: BlockGroupProps) {
           <button
             type="button"
             className={cn(
-              'grow cursor-pointer text-left text-label font-medium tracking-[0.08em] text-[var(--lane)] uppercase focus-visible:outline-none',
+              'grow cursor-pointer text-left text-label font-medium text-[var(--lane)] uppercase focus-visible:outline-none',
               isDisabled ? 'opacity-55' : undefined,
             )}
             onClick={onSelect}
@@ -955,9 +955,7 @@ export function BlockBranch(props: BlockBranchProps) {
   return (
     <div className="flex flex-col gap-2 border-l-2 border-[color-mix(in_srgb,var(--lane)_50%,transparent)] py-1 pl-3.5">
       <div className="flex min-h-6 items-center gap-2">
-        <span className="text-label font-medium tracking-[0.08em] text-[var(--lane)] uppercase">
-          {label}
-        </span>
+        <span className="text-label font-medium text-[var(--lane)] uppercase">{label}</span>
         {aside}
       </div>
       <div className="flex flex-col gap-2">{children}</div>

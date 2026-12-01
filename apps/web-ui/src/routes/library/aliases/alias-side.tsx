@@ -34,7 +34,7 @@ import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-di
  */
 export function Side(props: { readonly children: ReactNode }) {
   return (
-    <aside className="flex flex-col self-start rounded-panel border border-border bg-surface shadow-[0_24px_60px_-28px_rgba(0,0,0,0.8)]">
+    <aside className="flex flex-col self-start rounded-panel border border-border bg-surface shadow-float">
       {props.children}
     </aside>
   );
@@ -81,7 +81,7 @@ export function Fold(props: FoldProps) {
               : 'text-foreground-subtle group-hover:text-foreground-muted'
           }`}
         />
-        <span className="text-ui-sm font-semibold text-foreground">{props.title}</span>
+        <span className="text-ui-sm font-medium text-foreground">{props.title}</span>
         <span className="grow" />
         {props.meta === undefined ? null : (
           <span className="min-w-0 truncate text-caption text-foreground-subtle">{props.meta}</span>
@@ -238,7 +238,7 @@ export function UsedByBody(props: { readonly usedBy: AliasDetail['usedBy'] }) {
       {USED_BY_KINDS.filter(({ kind }) => props.usedBy[kind].length > 0).map(
         ({ kind, icon, label }) => (
           <div key={kind} className="flex items-start gap-3 py-0.5">
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-[8px] bg-surface-raised text-foreground-muted">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised text-foreground-muted">
               <AppIcon id={icon} size={13} />
             </span>
             <span className="flex min-w-0 grow flex-col">

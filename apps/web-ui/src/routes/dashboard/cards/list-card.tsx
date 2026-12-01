@@ -270,7 +270,7 @@ function ListRow(props: {
     <div
       className={cn(
         'relative box-border flex min-w-0 items-center gap-2.5 border-t border-border',
-        isLarge ? 'h-[42px]' : 'h-[34px]',
+        isLarge ? 'h-10.5' : 'h-8.5',
       )}
     >
       <Link
