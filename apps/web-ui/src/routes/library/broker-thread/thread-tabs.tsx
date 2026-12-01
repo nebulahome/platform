@@ -38,6 +38,7 @@ import { ThreadLogo } from '@/components/brand-logos';
 import { relativeTime } from '@/lib/format-time';
 import { fetchThreadDataset, fetchThreadNetworkKey } from '@/library/thread-api';
 import { EmptyLine, MutationErrors } from '@/routes/library/broker-parts';
+import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { threadRoleName } from '@/routes/library/device/transport-facts';
 
@@ -103,9 +104,7 @@ export function BeforeSetup(props: BeforeSetupProps) {
         </Note>
       )}
       <div className="flex w-full max-w-160 flex-col items-center gap-4 rounded-panel border border-border bg-surface bg-[radial-gradient(circle_at_50%_0%,color-mix(in_srgb,var(--color-thread)_8%,transparent),transparent_60%)] px-8 pt-12 pb-7 text-center">
-        <span className="flex size-18 items-center justify-center rounded-inner border border-border-strong bg-surface-raised thread-glow">
-          <ThreadLogo width={34} height={34} />
-        </span>
+        <BrokerMark broker="thread" size={72} isLit />
         <span className="text-title font-medium text-foreground">
           {t('brokers.thread.before.title', 'Thread needs a radio')}
         </span>
