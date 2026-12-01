@@ -61,6 +61,7 @@ import { SettingsField } from '@/routes/dashboard/settings/settings-parts';
 import { ShortcutSettings } from '@/routes/dashboard/settings/shortcut-settings';
 import { SummarySettings } from '@/routes/dashboard/settings/summary-settings';
 import { TogetherSettings } from '@/routes/dashboard/settings/together-settings';
+import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { EntityTile } from '@/routes/library/entity-tile';
 import { NameIconField } from '@/routes/library/name-icon-field';
@@ -206,6 +207,39 @@ function SizeChoice(props: {
       )}
     </SettingsField>
   );
+}
+
+/**
+ * Renders the settings of a card's own type, for the types that have some: one line a type.
+ *
+ * @param props - See {@link TypeSettingsProps}.
+ * @returns The settings, or nothing.
+ */
+function TypeSettings(props: TypeSettingsProps<DashboardCard>) {
+  const { card } = props;
+
+  switch (card.type) {
+    case 'together':
+      return <TogetherSettings {...props} card={card} />;
+    case 'summary':
+      return <SummarySettings {...props} card={card} />;
+    case 'room':
+      return <RoomSettings {...props} card={card} />;
+    case 'list':
+      return <ListSettings {...props} card={card} />;
+    case 'actions':
+      return <ActionsSettings {...props} card={card} />;
+    case 'compare':
+      return <CompareSettings {...props} card={card} />;
+    case 'activity':
+      return <ActivitySettings {...props} card={card} />;
+    case 'automation':
+      return <AutomationSettings {...props} card={card} />;
+    case 'shortcut':
+      return <ShortcutSettings {...props} card={card} />;
+    default:
+      return null;
+  }
 }
 
 /** What the entity chooser needs. */
@@ -590,96 +624,14 @@ export function CardSettings(props: CardSettingsProps) {
           />
         ) : null}
 
-        {card.type === 'together' ? (
-          <TogetherSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'summary' ? (
-          <SummarySettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'room' ? (
-          <RoomSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'list' ? (
-          <ListSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'actions' ? (
-          <ActionsSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'compare' ? (
-          <CompareSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'activity' ? (
-          <ActivitySettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'automation' ? (
-          <AutomationSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'shortcut' ? (
-          <ShortcutSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
+        <TypeSettings
+          card={card}
+          layout={layout}
+          data={data}
+          isPending={pendingKind !== null}
+          onChange={change}
+          onSettled={settle}
+        />
 
         {card.type === 'package' ? (
           <div className="flex flex-col gap-3 rounded-tile border border-border bg-surface-raised/50 p-3">
