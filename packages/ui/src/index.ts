@@ -146,9 +146,11 @@ export {
   type TabsProps,
 } from './components/tabs.js';
 export { WizardSteps, type WizardStepsProps } from './components/wizard-steps.js';
+export { EmptyNote, type EmptyNoteProps } from './components/empty-note.js';
 export { FormMessage, type FormMessageProps } from './components/form-message.js';
 export { GroupLabel, type GroupLabelProps, type GroupLabelTone } from './components/group-label.js';
 export { Hint, type HintProps } from './components/hint.js';
+export { Kbd, type KbdProps } from './components/kbd.js';
 export { IconWell, type IconWellProps } from './components/icon-well.js';
 export { ModalMark, type ModalMarkProps, type ModalMarkTone } from './components/modal-mark.js';
 export type { HintSide } from './lib/hint-side.js';

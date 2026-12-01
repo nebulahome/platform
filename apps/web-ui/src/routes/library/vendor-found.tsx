@@ -26,6 +26,7 @@ import {
   Card,
   Checkbox,
   cn,
+  EmptyNote,
   TableFooter,
   toast,
   type UiIconId,
@@ -343,13 +344,13 @@ export function VendorFound(props: VendorFoundProps) {
           {t('library.vendorFound.reading', 'Reading…')}
         </p>
       ) : rows.length === 0 ? (
-        <p className="rounded-card border border-dashed border-border-strong px-5.5 py-4 text-ui text-foreground-muted">
+        <EmptyNote>
           {t(
             'library.vendorFound.nothingFound',
             'Nothing of {{name}} found that the house does not have.',
             { name: vendor.name },
           )}
-        </p>
+        </EmptyNote>
       ) : (
         <Card className="overflow-x-auto">
           <table className="w-full min-w-200 border-collapse text-left">

@@ -30,6 +30,7 @@ import {
   ColorSwatches,
   ConfirmDialog,
   DetailHero,
+  EmptyNote,
   FactGrid,
   FilterChips,
   FormMessage,
@@ -42,6 +43,7 @@ import {
   HoldButton,
   IconButton,
   IconWell,
+  Kbd,
   ListRow,
   MenuButton,
   Modal,
@@ -1185,6 +1187,15 @@ function Gallery() {
           <IconWell size={44} look="framed">
             <AppIcon id="shield-check" size={20} />
           </IconWell>
+        </Section>
+
+        <Section
+          title="Key and empty note"
+          note="A key where it does something; a dashed line where nothing is yet."
+        >
+          <Kbd>/</Kbd>
+          <Kbd>Esc</Kbd>
+          <EmptyNote>No devices found on this network.</EmptyNote>
         </Section>
 
         <Section

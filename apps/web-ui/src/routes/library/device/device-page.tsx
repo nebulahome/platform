@@ -37,6 +37,7 @@ import {
   AppIcon,
   Button,
   DetailHero,
+  EmptyNote,
   FactGrid,
   HealthCard,
   HealthStrip,
@@ -920,12 +921,12 @@ export function DevicePage() {
                     is why there are no entities. */}
             {view.lines.length === 0 ? (
               view.device.lastError !== null ? null : (
-                <p className="rounded-card border border-dashed border-border-strong px-5.5 py-4 text-ui text-foreground-muted">
+                <EmptyNote>
                   {t(
                     'device.device.noEntitiesYetThey',
                     'No entities yet. They appear as soon as the hub hears from the device.',
                   )}
-                </p>
+                </EmptyNote>
               )
             ) : (
               <EntityGroups

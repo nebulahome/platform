@@ -16,7 +16,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { AppIcon, cn, GroupLabel, Popover, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, Kbd, Popover, type UiIconId } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { markMatch } from '@/lib/mark-match';
@@ -241,9 +241,7 @@ export function SettingsSearch(props: SettingsSearchProps) {
           className="min-w-0 grow bg-transparent text-ui text-foreground placeholder:text-foreground-subtle focus-visible:outline-none [&::-webkit-search-cancel-button]:hidden"
         />
         {query === '' ? (
-          <kbd className="rounded-check border border-border-strong px-1.5 font-mono text-label text-foreground-subtle">
-            /
-          </kbd>
+          <Kbd>/</Kbd>
         ) : (
           <button
             type="button"

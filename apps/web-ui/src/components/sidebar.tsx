@@ -51,7 +51,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, NavLink, useLocation } from 'react-router';
 
 import { LOCALE_NAMES, type ApiPackage } from '@nebulahome/contracts';
-import { AppIcon, CatalogueIcon, cn, Logo, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, CatalogueIcon, cn, Kbd, Logo, type UiIconId } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { Avatar } from '@/components/avatar';
@@ -441,9 +441,7 @@ function SearchRow() {
       <AppIcon id="search" size={20} className="shrink-0" />
       <Fading className="grow truncate text-left">{label}</Fading>
       <Fading className="flex shrink-0">
-        <kbd className="rounded-check border border-border-strong px-1.5 font-mono text-label text-foreground-subtle">
-          {keys}
-        </kbd>
+        <Kbd>{keys}</Kbd>
       </Fading>
     </button>
   );
