@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon, cn, useNow, type UiIconId } from '@nebulahome/ui';
 
 import { hasCapability, paramsOf } from '@/library/entity-control';
+import { CoverArt, TvScreen } from '@/routes/library/entity/sheet/illustrations/media-art';
 import { ListViewContext, OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import { BlockHead, useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import { SendingSpinner } from '@/routes/library/entity/sheet/parts/sheet-parts';
@@ -249,18 +250,7 @@ export function MediaBody(props: SheetBodyProps) {
    */
   const art = (size: 'large' | 'small'): ReactNode =>
     player.mediaImagePath === undefined || player.mediaImagePath === brokenArt ? (
-      <span
-        aria-hidden="true"
-        className={cn(
-          'relative block shrink-0 overflow-hidden rounded-inner bg-[radial-gradient(circle_at_30%_30%,#ffb35c_0%,#ff5c9d_35%,#5b3fd1_70%,#1b1f35_100%)]',
-          size === 'large'
-            ? 'size-47 shadow-[0_30px_70px_-20px_color-mix(in_oklab,var(--color-media)_60%,transparent),0_0_0_1px_rgb(255_255_255/0.08)]'
-            : 'size-24 shadow-[0_18px_40px_-14px_rgb(91_63_209/0.7)]',
-        )}
-      >
-        <span className="absolute inset-0 bg-[repeating-radial-gradient(circle_at_70%_75%,rgb(255_255_255/0.06)_0_2px,transparent_2px_8px)]" />
-        <span className="absolute inset-0 bg-linear-135 from-white/16 to-white/0 to-45%" />
-      </span>
+      <CoverArt size={size} />
     ) : (
       <img
         src={player.mediaImagePath}
@@ -531,23 +521,14 @@ export function MediaBody(props: SheetBodyProps) {
       </div>
 
       {isTv && player.mediaImagePath === undefined && player.mediaTitle === undefined ? (
-        <div className="relative h-42.5 overflow-hidden rounded-card border border-border-strong bg-[radial-gradient(80%_90%_at_30%_20%,rgb(167_139_250/0.35),transparent_60%),linear-gradient(160deg,#1b1f3a,#0e1020)]">
-          <div className="absolute bottom-4 left-4.5 flex flex-col gap-1">
-            <span className="text-[22px] font-medium tracking-[-0.02em]">
-              {player.source ?? entity.name}
-            </span>
-            <span className="text-caption text-foreground-muted">
-              {t('entity.sheet.media.noPicture', '{{since}} · no picture from the source', {
-                since,
-              })}
-            </span>
-          </div>
-          <span className="absolute top-3.5 right-4 flex text-foreground-subtle">
-            <AppIcon id="tv" size={26} />
-          </span>
-        </div>
+        <TvScreen
+          title={player.source ?? entity.name}
+          line={t('entity.sheet.media.noPicture', '{{since}} · no picture from the source', {
+            since,
+          })}
+        />
       ) : isLive ? (
-        <div className="relative flex size-47 items-center justify-center self-center overflow-hidden rounded-inner bg-linear-145 from-[#3a1d5c] to-danger text-white shadow-[0_30px_70px_-20px_color-mix(in_oklab,var(--color-danger)_55%,transparent)]">
+        <div className="relative flex size-47 items-center justify-center self-center overflow-hidden rounded-inner bg-linear-145 from-art-radio to-danger text-white shadow-[0_30px_70px_-20px_color-mix(in_oklab,var(--color-danger)_55%,transparent)]">
           {[90, 140, 190].map((ring, index) => (
             <span
               key={ring}

@@ -12,6 +12,10 @@ import { CameraView } from '@/components/camera-view';
 import { clockText } from '@/lib/format-time';
 import { hasCapability, paramsOf } from '@/library/entity-control';
 import { useCameraStill } from '@/routes/dashboard/cards/use-camera-still';
+import {
+  CAMERA_GROUND,
+  CameraPlaceholder,
+} from '@/routes/library/entity/sheet/illustrations/camera-placeholder';
 import { HoldAction } from '@/routes/library/entity/sheet/parts/hold-action';
 import { OptionList, usePicked } from '@/routes/library/entity/sheet/parts/option-list';
 import {
@@ -492,25 +496,13 @@ export function CameraBody(props: SheetBodyProps) {
         role="img"
         aria-label={entity.name}
         className={cn(
-          'relative h-49.5 overflow-hidden rounded-card border border-border-strong bg-linear-to-b from-[#1e2438] via-[#161a2c] via-55% to-[#10131f]',
+          'relative h-49.5 overflow-hidden rounded-card border border-border-strong',
+          CAMERA_GROUND,
           isOff && '[filter:grayscale(0.7)_brightness(0.65)]',
         )}
       >
         {still === null ? (
-          <>
-            <span
-              aria-hidden="true"
-              className="absolute inset-x-[-10%] -bottom-[30%] h-[70%] rounded-t-[50%] bg-[#191d30]"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute bottom-[18%] left-[22%] h-[24%] w-[34%] rounded-t-field rounded-b-[4px] bg-border-strong"
-            />
-            <span
-              aria-hidden="true"
-              className="absolute right-[12%] bottom-[30%] h-[44%] w-[16%] rounded-[4px] border-2 border-b-0 border-foreground-muted/18"
-            />
-          </>
+          <CameraPlaceholder />
         ) : (
           <img
             key={still}

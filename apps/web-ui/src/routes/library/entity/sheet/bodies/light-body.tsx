@@ -401,7 +401,7 @@ export function LightBody(props: SheetBodyProps) {
           <div className="entity-slider group relative h-12">
             <span
               aria-hidden="true"
-              className="absolute inset-0 rounded-card bg-linear-to-r from-[#ff9f43] via-[#fff1dc] to-[#c9dcff] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),inset_0_0_0_1px_rgb(0_0_0/0.18)] transition-[filter] duration-200 group-hover:brightness-105"
+              className="absolute inset-0 rounded-card bg-linear-to-r from-art-kelvin-warm via-art-kelvin-mid to-art-kelvin-cool shadow-[inset_0_1px_0_rgb(255_255_255/0.35),inset_0_0_0_1px_rgb(0_0_0/0.18)] transition-[filter] duration-200 group-hover:brightness-105"
             />
             {(['left-1/4', 'left-1/2', 'left-3/4'] as const).map((place) => (
               <span
@@ -527,7 +527,7 @@ export function LightBody(props: SheetBodyProps) {
             }}
             className={cn(
               'press-scale flex size-11 cursor-pointer items-center justify-center rounded-full p-0 text-canvas transition-shadow duration-300',
-              'bg-[conic-gradient(#f75d59,#ffc247,#52cd86,#4fd0ee,#7c86ff,#a78bfa,#ff5c9d,#f75d59)]',
+              'bg-[conic-gradient(var(--color-art-hue-red),var(--color-art-hue-amber),var(--color-art-hue-green),var(--color-art-hue-cyan),var(--color-art-hue-indigo),var(--color-art-hue-violet),var(--color-art-hue-rose),var(--color-art-hue-red))]',
               swatch === undefined
                 ? 'shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-foreground)]'
                 : 'hover:shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-border-strong)]',
