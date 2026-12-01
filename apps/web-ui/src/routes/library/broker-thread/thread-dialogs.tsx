@@ -37,7 +37,6 @@ import {
 } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
-import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
 import {
@@ -51,6 +50,7 @@ import {
   THREAD_QUERY_KEYS,
 } from '@/library/thread-api';
 import { TickingSteps } from '@/routes/library/broker-matter/matter-steps';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 
 /** The channels a Thread network can be on. */
@@ -461,7 +461,7 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
           </div>
         ) : null}
 
-        {start.error === null ? null : <Note tone="danger">{toMessage(start.error)}</Note>}
+        <MutationErrors errors={[start.error]} />
       </div>
     </Modal>
   );
@@ -765,13 +765,7 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
               {t('brokers.thread.settings.removeShort', 'Remove')}
             </Button>
           </div>
-          {[save.error, restart.error].map((error) =>
-            error === null ? null : (
-              <Note key={toMessage(error)} tone="danger">
-                {toMessage(error)}
-              </Note>
-            ),
-          )}
+          <MutationErrors errors={[save.error, restart.error]} />
         </div>
       </Modal>
       <Modal
@@ -824,13 +818,7 @@ export function ThreadSettingsDialog(props: ThreadSettingsDialogProps) {
           </>
         }
       >
-        {[join.error, remove.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[join.error, remove.error]} />
       </Modal>
     </>
   );

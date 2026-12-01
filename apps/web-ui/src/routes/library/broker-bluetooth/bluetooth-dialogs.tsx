@@ -39,7 +39,6 @@ import {
 } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
 import {
   addBluetoothProxy,
   BLUETOOTH_QUERY_KEYS,
@@ -49,6 +48,7 @@ import {
 } from '@/library/bluetooth-api';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
 import { TickingSteps } from '@/routes/library/broker-matter/matter-steps';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 
@@ -420,7 +420,7 @@ export function AddProxyDialog(props: AddProxyDialogProps) {
           </div>
         ) : null}
 
-        {start.error === null ? null : <Note tone="danger">{toMessage(start.error)}</Note>}
+        <MutationErrors errors={[start.error]} />
       </div>
     </Modal>
   );
@@ -597,7 +597,7 @@ export function BluetoothSettingsDialog(props: BluetoothSettingsDialogProps) {
               }}
             />
           </div>
-          {save.error === null ? null : <Note tone="danger">{toMessage(save.error)}</Note>}
+          <MutationErrors errors={[save.error]} />
         </div>
       </Modal>
       <AdapterOffConfirm

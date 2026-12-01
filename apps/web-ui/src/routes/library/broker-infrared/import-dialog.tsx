@@ -21,17 +21,16 @@ import {
   FileDrop,
   Modal,
   ModalActions,
-  Note,
   TextArea,
   TextField,
 } from '@nebulahome/ui';
 
-import { toMessage } from '@/lib/error-message';
 import {
   importInfraredButtons,
   parseInfraredImport,
   testInfraredCode,
 } from '@/library/infrared-api';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 
 import { ProtocolPill } from './infrared-parts';
@@ -327,13 +326,7 @@ export function ImportDialog(props: ImportDialogProps) {
           </div>
         )}
 
-        {[parsed.error, test.error, save.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[parsed.error, test.error, save.error]} />
       </div>
     </Modal>
   );

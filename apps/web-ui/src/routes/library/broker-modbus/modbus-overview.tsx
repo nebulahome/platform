@@ -25,6 +25,7 @@ import {
 } from '@nebulahome/ui';
 
 import { relativeTime, shortTime } from '@/lib/format-time';
+import { EmptyLine } from '@/routes/library/broker-parts';
 import { brokerStateOf } from '@/routes/library/brokers-page';
 
 import {
@@ -127,12 +128,12 @@ export function ModbusOverview(props: ModbusOverviewProps) {
 
       <Section title={t('brokers.modbus.gatewaysTitle', 'Gateways')}>
         {devices.length === 0 ? (
-          <p className="text-ui text-foreground-subtle">
+          <EmptyLine>
             {t(
               'brokers.modbus.noDevices',
               'No Modbus device yet. Add one by its address, or turn the network search on.',
             )}
-          </p>
+          </EmptyLine>
         ) : (
           <div className="flex flex-col gap-3.5">
             {gatewaysOf(devices).map((gateway) => (

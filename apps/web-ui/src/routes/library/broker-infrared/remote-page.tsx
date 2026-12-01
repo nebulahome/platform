@@ -50,7 +50,7 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { toastFailure, toMessage } from '@/lib/error-message';
+import { toastFailure } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { signalled } from '@/lib/signalled';
 import { fetchAreas, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -67,7 +67,7 @@ import {
   saveInfraredButton,
   saveInfraredRemote,
 } from '@/library/infrared-api';
-import { PulseStrip } from '@/routes/library/broker-parts';
+import { MutationErrors, PulseStrip } from '@/routes/library/broker-parts';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { useCatalogueIcons, type DeviceIcons } from '@/routes/library/device-icon';
@@ -1103,7 +1103,7 @@ function EditRemoteDialog(props: {
             ...rooms.map((room) => ({ value: room.id, label: room.name })),
           ]}
         />
-        {save.error === null ? null : <Note tone="danger">{toMessage(save.error)}</Note>}
+        <MutationErrors errors={[save.error]} />
       </div>
     </Modal>
   );
@@ -1184,7 +1184,7 @@ function RenameButtonDialog(props: {
           }}
           required
         />
-        {save.error === null ? null : <Note tone="danger">{toMessage(save.error)}</Note>}
+        <MutationErrors errors={[save.error]} />
       </div>
     </Modal>
   );

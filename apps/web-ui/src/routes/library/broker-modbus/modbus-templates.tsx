@@ -32,6 +32,7 @@ import {
 
 import { foldForSearch } from '@/lib/search-text';
 import { saveJsonFile } from '@/library/library-file';
+import { EmptyLine } from '@/routes/library/broker-parts';
 
 import { parseFile, documentOf, fileNameOf } from './template-editor/template-model';
 
@@ -209,12 +210,12 @@ export function ModbusTemplates(props: ModbusTemplatesProps) {
         <>
           <Section title={t('brokers.modbus.yours', 'Yours')}>
             {own.length === 0 ? (
-              <p className="text-ui text-foreground-subtle">
+              <EmptyLine>
                 {t(
                   'brokers.modbus.noTemplates',
                   'No template of yours yet. Start one, import a file, or duplicate an integration’s.',
                 )}
-              </p>
+              </EmptyLine>
             ) : keptOwn.length === 0 ? null : (
               <RowList>
                 {keptOwn.map((template) => (

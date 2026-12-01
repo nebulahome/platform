@@ -50,7 +50,7 @@ import {
 
 import { relativeTime } from '@/lib/format-time';
 import { foldForSearch } from '@/lib/search-text';
-import { rssiBars } from '@/routes/library/broker-parts';
+import { EmptyLine, rssiBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 
 /** The lines that give the container the host's Bluetooth: D-Bus mounted, and the policy. */
@@ -518,12 +518,12 @@ export function BluetoothDevices(props: BluetoothDevicesProps) {
         onChange={setSearch}
       />
       {devices.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t(
             'brokers.bluetooth.noDevices',
             'No Bluetooth device in the house yet. Add one from Found or Nearby.',
           )}
-        </p>
+        </EmptyLine>
       ) : kept.length === 0 ? (
         <NoMatches
           query={search}
@@ -642,9 +642,7 @@ export function BluetoothScanners(props: BluetoothScannersProps) {
       )}
     >
       {scanners.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
-          {t('brokers.bluetooth.noScanners', 'No adapter and no proxy yet.')}
-        </p>
+        <EmptyLine>{t('brokers.bluetooth.noScanners', 'No adapter and no proxy yet.')}</EmptyLine>
       ) : (
         <RowList>
           <ul className="flex flex-col">

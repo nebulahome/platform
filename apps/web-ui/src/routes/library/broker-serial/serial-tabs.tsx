@@ -43,7 +43,7 @@ import {
 
 import { SerialLogo, ThreadLogo } from '@/components/brand-logos';
 import { shortTime } from '@/lib/format-time';
-import { BrokerEmpty, HEAD_CELL, TABLE_FRAME } from '@/routes/library/broker-parts';
+import { BrokerEmpty, EmptyLine, HEAD_CELL, TABLE_FRAME } from '@/routes/library/broker-parts';
 
 /** The glyph of each kind of port. */
 const PORT_ICONS: Readonly<Record<SerialPort['kind'], UiIconId>> = {
@@ -413,9 +413,7 @@ export function SerialPorts(props: SerialPortsProps) {
 
   if (ports.length === 0) {
     return status.access === 'ok' ? (
-      <p className="text-ui text-foreground-subtle">
-        {t('brokers.serial.noPorts', 'No port plugged in yet.')}
-      </p>
+      <EmptyLine>{t('brokers.serial.noPorts', 'No port plugged in yet.')}</EmptyLine>
     ) : (
       <NoAccess isDesktop={status.access === 'desktop'} onNetworkPort={props.onNetworkPort} />
     );
@@ -578,12 +576,12 @@ export function SerialDevices(props: SerialDevicesProps) {
 
   if (devices.length === 0) {
     return (
-      <p className="text-ui text-foreground-subtle">
+      <EmptyLine>
         {t(
           'brokers.serial.noDevices',
           'No device on a port yet. Use a free port with an integration from Ports.',
         )}
-      </p>
+      </EmptyLine>
     );
   }
 

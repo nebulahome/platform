@@ -1,13 +1,14 @@
 /**
- * Pieces the newer brokers' pages share: the signal bars Bluetooth draws a device's signal with
- * and Thread a link's quality, the pulse strip an infrared code is drawn as, a choice card with
- * its radio on the left, a line or a snippet to copy, the tag of a device and the integration
- * it comes from, the mono table head and a section's View all.
+ * Pieces the newer brokers' pages share: the bars a signal in dBm fills, the pulse strip an
+ * infrared code is drawn as, the mono table head, a section's View all, a broker's small empty
+ * state, a dialog's failed requests, and the line an empty list says.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn } from '@nebulahome/ui';
+import { AppIcon, Button, cn, Note } from '@nebulahome/ui';
+
+import { toMessage } from '@/lib/error-message';
 
 /**
  * How many of four bars a signal fills: -60 dBm or better is all four.
@@ -118,4 +119,33 @@ export function BrokerEmpty(props: {
       {props.action === undefined ? null : <span className="mt-1">{props.action}</span>}
     </div>
   );
+}
+
+/**
+ * What a dialog's requests said when they failed: one danger note each, nothing for those that
+ * did not fail.
+ *
+ * @param props - The errors.
+ * @param props.errors - Each request's error, null while it has none.
+ * @returns The notes.
+ */
+export function MutationErrors(props: { readonly errors: readonly unknown[] }) {
+  return props.errors.map((error) =>
+    error === null ? null : (
+      <Note key={toMessage(error)} tone="danger">
+        {toMessage(error)}
+      </Note>
+    ),
+  );
+}
+
+/**
+ * The line a list says instead of its rows when it has none yet.
+ *
+ * @param props - What it says.
+ * @param props.children - It.
+ * @returns The line.
+ */
+export function EmptyLine(props: { readonly children: ReactNode }) {
+  return <p className="text-ui text-foreground-subtle">{props.children}</p>;
 }

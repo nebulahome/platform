@@ -35,9 +35,9 @@ import {
 } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
-import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { fetchThreadDataset, fetchThreadNetworkKey } from '@/library/thread-api';
+import { EmptyLine, MutationErrors } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { threadRoleName } from '@/routes/library/device/transport-facts';
 
@@ -408,13 +408,7 @@ export function ThreadOverview(props: ThreadOverviewProps) {
                 )}
               </Card>
             ) : null}
-            {[reveal.error, copy.error].map((error) =>
-              error === null ? null : (
-                <Note key={toMessage(error)} tone="danger">
-                  {toMessage(error)}
-                </Note>
-              ),
-            )}
+            <MutationErrors errors={[reveal.error, copy.error]} />
           </div>
         </Section>
       )}
@@ -478,12 +472,12 @@ export function ThreadDevices(props: ThreadDevicesProps) {
       )}
     >
       {devices.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t(
             'brokers.thread.noDevices',
             'No device on the network yet. Add one on the Matter page.',
           )}
-        </p>
+        </EmptyLine>
       ) : (
         <DataTable headings={headings}>
           {devices.map((device) => (
@@ -579,9 +573,7 @@ export function ThreadBorderRouters(props: ThreadBorderRoutersProps) {
       )}
     >
       {props.borderRouters.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
-          {t('brokers.thread.noBorderRouters', 'No border router heard yet.')}
-        </p>
+        <EmptyLine>{t('brokers.thread.noBorderRouters', 'No border router heard yet.')}</EmptyLine>
       ) : (
         <RowList>
           {props.borderRouters.map((router) => (

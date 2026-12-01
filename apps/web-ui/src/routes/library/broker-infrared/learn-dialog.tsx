@@ -32,7 +32,6 @@ import {
 } from '@nebulahome/ui';
 
 import { InfraredLogo } from '@/components/brand-logos';
-import { toMessage } from '@/lib/error-message';
 import {
   cancelInfraredLearn,
   fetchInfraredLearnJob,
@@ -41,7 +40,7 @@ import {
   saveInfraredButton,
   testInfraredCode,
 } from '@/library/infrared-api';
-import { PulseStrip } from '@/routes/library/broker-parts';
+import { MutationErrors, PulseStrip } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { NameIconField } from '@/routes/library/name-icon-field';
 
@@ -421,13 +420,7 @@ export function LearnDialog(props: LearnDialogProps) {
           </div>
         )}
 
-        {[start.error, test.error, save.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[start.error, test.error, save.error]} />
       </div>
     </Modal>
   );

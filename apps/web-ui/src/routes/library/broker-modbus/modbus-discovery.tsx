@@ -15,6 +15,7 @@ import { AppIcon, Button, Card, IconWell, Pill, RowList, Section } from '@nebula
 
 import { relativeTime, shortTime } from '@/lib/format-time';
 import { BrokerSettingsButton } from '@/routes/library/broker-page';
+import { EmptyLine } from '@/routes/library/broker-parts';
 
 import { gatewaysOf, UnitTag } from './modbus-parts';
 
@@ -126,9 +127,7 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
 
       <Section title={t('brokers.modbus.new', 'New')}>
         {found.length === 0 ? (
-          <p className="text-ui text-foreground-subtle">
-            {t('brokers.modbus.nothingNew', 'Nothing new on the network.')}
-          </p>
+          <EmptyLine>{t('brokers.modbus.nothingNew', 'Nothing new on the network.')}</EmptyLine>
         ) : (
           <RowList>
             {found.map((server) => {
