@@ -75,7 +75,8 @@ export function FirewallView(props: {
         <PageHeader
           title={t('firewall.page.title', 'Firewall')}
           meta={
-            <span className="font-sans">
+            // The header lines its meta up on the title's baseline; the pill is a box, centred on the title.
+            <span className="inline-flex -translate-y-1 font-sans">
               <FirewallStatus overview={overview} isInitiallyOpen={props.isStatusOpen === true} />
             </span>
           }
@@ -97,7 +98,6 @@ export function FirewallView(props: {
               />
               <Segmented
                 label={t('firewall.period.label', 'Period')}
-                size="compact"
                 value={filters.period}
                 options={PERIODS.map((each) => ({ value: each, label: periodLabel(each) }))}
                 onChange={(period) => {

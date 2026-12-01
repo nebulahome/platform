@@ -175,88 +175,93 @@ export function FirewallStatus(props: {
         label={t('firewall.status.label', 'Firewall status')}
         width={480}
       >
-        <div className="flex flex-col">
-          <div className="flex items-center gap-3 px-4 pt-4 pb-3.5">
-            <span
-              className={cn(
-                'inline-flex size-9.5 shrink-0 items-center justify-center rounded-field',
-                isOn ? 'bg-success/12 text-success' : 'bg-warning/12 text-warning',
-              )}
-            >
-              <AppIcon id={isOn ? 'shield-check' : 'shield-alert'} size={18} />
-            </span>
-            <span className="flex flex-col gap-0.5">
-              <span className="text-title font-medium text-foreground">
-                {isOn
-                  ? t('firewall.status.on', 'The firewall is on')
-                  : t('firewall.status.notOn', 'The firewall: {{state}}', { state: standing.text })}
-              </span>
-              <span className="text-caption text-foreground-subtle">
-                {t('firewall.status.sub', 'Every Nebula port follows these rules')}
-              </span>
-            </span>
-          </div>
-
-          <div className="mx-3 flex flex-col divide-y divide-border rounded-card border border-border bg-well">
-            <RuleRow
-              icon="globe"
-              label={t('firewall.status.internet', 'From the internet')}
-              note={
-                internet.kind === 'countries'
-                  ? internet.isWaiting
-                    ? t('firewall.status.waiting', 'Waiting for the location data')
-                    : t('firewall.status.onlyThese', 'Only these countries can connect')
-                  : undefined
-              }
-            >
-              {internet.kind === 'countries'
-                ? internet.codes.map((code) => <CountryCode key={code} code={code} isSmall />)
-                : internet.text}
-            </RuleRow>
-            <RuleRow icon="house" label={t('firewall.status.network', 'Your network')}>
-              {t('firewall.status.always', 'Always')}
-            </RuleRow>
-            <RuleRow
-              icon="bot"
-              label={t('firewall.status.auto', 'Automatic blocking')}
-              note={autos.length === 0 ? undefined : autos.join(', ')}
-            >
+        {/* The popover has a ceiling: what is over it scrolls, the way to the settings stays at the foot. */}
+        <div className="flex min-h-0 flex-col">
+          <div className="min-h-0 overflow-y-auto overscroll-contain pb-2.5">
+            <div className="flex items-center gap-3 px-4 pt-4 pb-3.5">
               <span
-                aria-hidden="true"
                 className={cn(
-                  'size-1.5 rounded-full',
-                  autos.length > 0 ? 'bg-success' : 'bg-foreground-subtle',
+                  'inline-flex size-9.5 shrink-0 items-center justify-center rounded-field',
+                  isOn ? 'bg-success/12 text-success' : 'bg-warning/12 text-warning',
                 )}
-              />
-              {autos.length > 0
-                ? t('firewall.status.autoOn', 'On')
-                : t('firewall.status.autoOff', 'Off')}
-            </RuleRow>
-          </div>
-
-          {notices.length > 0 ? (
-            <div className="flex flex-col gap-2 px-3 pt-4">
-              <GroupLabel className="px-1">
-                {t('firewall.status.toKnow', {
-                  count: notices.length,
-                  defaultValue_one: '{{count}} thing to know',
-                  defaultValue_other: '{{count}} things to know',
-                })}
-              </GroupLabel>
-              {notices.map((notice, index) => (
-                <NoticeItem key={notice.key} notice={notice} isFirst={index === 0} />
-              ))}
+              >
+                <AppIcon id={isOn ? 'shield-check' : 'shield-alert'} size={18} />
+              </span>
+              <span className="flex flex-col gap-0.5">
+                <span className="text-title font-medium text-foreground">
+                  {isOn
+                    ? t('firewall.status.on', 'The firewall is on')
+                    : t('firewall.status.notOn', 'The firewall: {{state}}', {
+                        state: standing.text,
+                      })}
+                </span>
+                <span className="text-caption text-foreground-subtle">
+                  {t('firewall.status.sub', 'Every Nebula port follows these rules')}
+                </span>
+              </span>
             </div>
-          ) : (
-            <span className="flex items-center gap-2 px-4 pt-3.5 text-caption text-foreground-subtle">
-              <AppIcon id="circle-check" size={14} className="text-success" />
-              {t('firewall.status.nothing', 'Nothing needs your attention')}
-            </span>
-          )}
+
+            <div className="mx-3 flex flex-col divide-y divide-border rounded-card border border-border bg-well">
+              <RuleRow
+                icon="globe"
+                label={t('firewall.status.internet', 'From the internet')}
+                note={
+                  internet.kind === 'countries'
+                    ? internet.isWaiting
+                      ? t('firewall.status.waiting', 'Waiting for the location data')
+                      : t('firewall.status.onlyThese', 'Only these countries can connect')
+                    : undefined
+                }
+              >
+                {internet.kind === 'countries'
+                  ? internet.codes.map((code) => <CountryCode key={code} code={code} isSmall />)
+                  : internet.text}
+              </RuleRow>
+              <RuleRow icon="house" label={t('firewall.status.network', 'Your network')}>
+                {t('firewall.status.always', 'Always')}
+              </RuleRow>
+              <RuleRow
+                icon="bot"
+                label={t('firewall.status.auto', 'Automatic blocking')}
+                note={autos.length === 0 ? undefined : autos.join(', ')}
+              >
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-1.5 rounded-full',
+                    autos.length > 0 ? 'bg-success' : 'bg-foreground-subtle',
+                  )}
+                />
+                {autos.length > 0
+                  ? t('firewall.status.autoOn', 'On')
+                  : t('firewall.status.autoOff', 'Off')}
+              </RuleRow>
+            </div>
+
+            {notices.length > 0 ? (
+              <div className="flex flex-col gap-2 px-3 pt-4">
+                <GroupLabel className="px-1">
+                  {t('firewall.status.toKnow', {
+                    count: notices.length,
+                    defaultValue_one: '{{count}} thing to know',
+                    defaultValue_other: '{{count}} things to know',
+                  })}
+                </GroupLabel>
+                {notices.map((notice, index) => (
+                  <NoticeItem key={notice.key} notice={notice} isFirst={index === 0} />
+                ))}
+              </div>
+            ) : (
+              <span className="flex items-center gap-2 px-4 pt-3.5 text-caption text-foreground-subtle">
+                <AppIcon id="circle-check" size={14} className="text-success" />
+                {t('firewall.status.nothing', 'Nothing needs your attention')}
+              </span>
+            )}
+          </div>
 
           <Link
             to="/settings/network/firewall"
-            className="m-2 mt-2.5 flex items-center gap-2.5 rounded-field bg-surface-raised/60 px-3 py-2.5 text-ui-sm text-foreground transition-colors hover:bg-surface-raised"
+            className="m-2 flex shrink-0 items-center gap-2.5 rounded-field bg-surface-raised/60 px-3 py-2.5 text-ui-sm text-foreground transition-colors hover:bg-surface-raised"
           >
             <AppIcon id="sliders-horizontal" size={15} className="text-foreground-subtle" />
             <span className="grow">{t('firewall.status.settings', 'Firewall settings')}</span>
