@@ -11,7 +11,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, ChipGroup, cn, type UiIconId } from '@nebulahome/ui';
 
 import { fanOnlySwitches } from '@/dashboard/card-sizes';
 import { translate } from '@/i18n/messages';
@@ -97,42 +97,14 @@ function ChoiceRow(props: {
 
   // shortcut: every choice in one row, cramped past four or five; a dropdown when fans need more.
   return (
-    <div
-      role="radiogroup"
-      aria-label={label}
-      className={cn(
-        'flex shrink-0 gap-1 rounded-pill border border-border-strong bg-surface p-1 transition-opacity duration-200',
-        disabled && 'opacity-40',
-      )}
-    >
-      {choices.map((choice) => {
-        const isChosen = choice.value === chosen;
-
-        return (
-          <button
-            key={choice.value}
-            type="button"
-            role="radio"
-            aria-checked={isChosen}
-            disabled={disabled}
-            className={cn(
-              'flex h-7 min-w-0 flex-1 items-center justify-center truncate rounded-pill px-1.5 text-ui-sm whitespace-nowrap',
-              'transition-colors duration-200 disabled:cursor-default',
-              isChosen
-                ? 'bg-surface-high font-medium text-foreground'
-                : 'text-foreground-muted hover:enabled:text-foreground',
-            )}
-            onClick={() => {
-              if (!isChosen) {
-                onChoose(choice.value);
-              }
-            }}
-          >
-            {choice.label}
-          </button>
-        );
-      })}
-    </div>
+    <ChipGroup
+      label={label}
+      options={choices}
+      value={chosen}
+      onChange={onChoose}
+      disabled={disabled}
+      className="shrink-0"
+    />
   );
 }
 

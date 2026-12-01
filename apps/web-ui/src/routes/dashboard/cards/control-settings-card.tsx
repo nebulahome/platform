@@ -12,7 +12,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isUpdateOffered } from '@nebulahome/contracts';
-import { AppIcon, cn, ProgressBar } from '@nebulahome/ui';
+import { AppIcon, ChipGroup, cn, ProgressBar } from '@nebulahome/ui';
 
 import { numberFormat } from '@/i18n/formatters';
 import { paramsOf } from '@/library/entity-control';
@@ -176,42 +176,14 @@ export function SelectCard(props: { readonly model: EntityCardModel }) {
           ) : isRow ? (
             // Buttons rather than `Segmented`: a radio group takes an arrow key as a choice, and
             // each choice here is a command sent to the device - arrowing across would send them all.
-            <div
-              role="radiogroup"
-              aria-label={title}
-              className={cn(
-                'flex grow gap-1 rounded-pill border border-border-strong bg-surface p-1 transition-opacity duration-200',
-                !canPick && 'opacity-40',
-              )}
-            >
-              {options.map((each) => {
-                const isChosen = each.value === option.shown;
-
-                return (
-                  <button
-                    key={each.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={isChosen}
-                    disabled={!canPick}
-                    className={cn(
-                      'flex h-7 min-w-0 flex-1 items-center justify-center rounded-pill px-1.5 text-ui-sm whitespace-nowrap',
-                      'transition-colors duration-200 disabled:cursor-default',
-                      isChosen
-                        ? 'bg-surface-high font-medium text-foreground'
-                        : 'text-foreground-muted hover:enabled:text-foreground',
-                    )}
-                    onClick={() => {
-                      if (!isChosen) {
-                        pick(each.value);
-                      }
-                    }}
-                  >
-                    {each.label}
-                  </button>
-                );
-              })}
-            </div>
+            <ChipGroup
+              label={title}
+              options={options}
+              value={option.shown}
+              onChange={pick}
+              disabled={!canPick}
+              className="grow"
+            />
           ) : (
             dropdown
           )}
