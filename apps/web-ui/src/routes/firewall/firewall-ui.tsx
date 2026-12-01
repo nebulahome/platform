@@ -8,6 +8,8 @@ import { Link } from 'react-router';
 
 import { AppIcon, Card, CardHead, cn, ToggleChip, type ToggleChipProps } from '@nebulahome/ui';
 
+import { regionName } from '@/lib/region-names';
+
 /** The colour of each kind of traffic, as a CSS value of the theme. */
 export const TRAFFIC_TONE = {
   in: 'var(--color-primary)',
@@ -155,15 +157,42 @@ export function LegendChip(props: {
   return <ToggleChip label={label} count={count} dot={DOT[tone]} isOn={isOn} onToggle={onToggle} />;
 }
 
+/** Where the flags are, from this file. */
+const FLAG_DIR = '../../../node_modules/flag-icons/flags/4x3/';
+
 /**
- * A country's code, as a small mono chip.
+ * Every flag, by its file: each its own file in the build (never inlined), fetched only where one is shown. Windows
+ * draws no flag emoji, hence pictures.
+ */
+const FLAGS = import.meta.glob<string>('../../../node_modules/flag-icons/flags/4x3/*.svg', {
+  query: '?no-inline',
+  import: 'default',
+  eager: true,
+});
+
+/**
+ * A country's flag, or its code as a small mono chip when there is no flag for it.
  *
  * @param props - The code.
  * @param props.code - ISO 3166-1 alpha-2.
  * @param props.isSmall - The smaller size, for rows.
- * @returns The chip.
+ * @returns The flag.
  */
 export function CountryCode(props: { readonly code: string; readonly isSmall?: boolean }) {
+  const flag = FLAGS[`${FLAG_DIR}${props.code.toLowerCase()}.svg`];
+
+  if (flag !== undefined) {
+    return (
+      <img
+        src={flag}
+        alt={props.code}
+        title={regionName(props.code)}
+        loading="lazy"
+        className="h-4.5 w-6 shrink-0 rounded-check border border-border-strong object-cover"
+      />
+    );
+  }
+
   return (
     <span
       className={cn(

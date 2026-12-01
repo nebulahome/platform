@@ -35,6 +35,7 @@
     "@xyflow/react": "^12.12.0",
     "croner": "^10.0.1",
     "cronstrue": "^3.32.0",
+    "flag-icons": "^7.6.0",
     "i18next": "^26.4.1",
     "leaflet": "^1.9.4",
     "react": "^19.2.8",

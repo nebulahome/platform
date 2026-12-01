@@ -572,6 +572,9 @@ importers:
       cronstrue:
         specifier: ^3.32.0
         version: 3.32.0
+      flag-icons:
+        specifier: ^7.6.0
+        version: 7.6.0
       i18next:
         specifier: ^26.4.1
         version: 26.4.1(typescript@6.0.3)
@@ -4867,6 +4870,9 @@ packages:
 
   find-yarn-workspace-root@2.0.0:
     resolution: {integrity: sha512-1IMnbjt4KzsQfnhnzNd8wUEgXZ44IzZaZmnLYx7D5FZlaHt2gW20Cri8Q+E/t5tIj4+epTBub+2Zxu/vNILzqQ==}
+
+  flag-icons@7.6.0:
+    resolution: {integrity: sha512-hir/PsXwr0EESyizKrXJzmkzpLIMf+1vlNKLqAfvdh+bsU94a7LYWTiubkHKqptGoCPzOUGcm6c4PfC9/BaGSQ==}
 
   flat-cache@4.0.1:
     resolution: {integrity: sha512-f7ccFPK3SXFHpx15UIGyRJ/FJQctuKZ0zVuN3frBo4HnK3cay9VEW0R6yPYFHC0AgqhukPzKjq22t5DmAyqGyw==}
@@ -10936,6 +10942,8 @@ snapshots:
     dependencies:
       micromatch: 4.0.8
     optional: true
+
+  flag-icons@7.6.0: {}
 
   flat-cache@4.0.1:
     dependencies:
