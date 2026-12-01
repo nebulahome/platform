@@ -666,7 +666,7 @@ export function AppWindowFrame(props: AppWindowProps) {
       data-app-window={name}
       className={cn(
         'app-window pointer-events-auto flex flex-col overflow-hidden bg-surface',
-        isSheet ? 'fixed inset-0 z-40' : 'absolute rounded-dialog border',
+        isSheet ? 'fixed inset-0 z-40' : 'reveal absolute rounded-dialog border',
         !isSheet && (isFront ? 'border-border-strong' : 'border-border'),
         mode === 'hidden' && 'invisible',
       )}

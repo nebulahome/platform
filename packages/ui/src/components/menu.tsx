@@ -28,7 +28,8 @@ import { AppIcon } from './app-icon.js';
  * The surface every list that opens over the page sits on: a menu, a select's options, the
  * formula field's suggestions. Where it opens and how high it stacks are the caller's.
  */
-export const MENU_SURFACE = 'rounded-tile border border-border-strong bg-surface p-1 shadow-float';
+export const MENU_SURFACE =
+  'reveal rounded-tile border border-border-strong bg-surface p-1 shadow-float';
 /** One choice of a menu. */
 export type MenuItem = {
   /** What it does, in words. */

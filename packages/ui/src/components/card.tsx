@@ -29,7 +29,8 @@ const card = cva('border bg-surface', {
     },
 
     /** What it says by its border. */
-    tone: { default: 'border-border', warning: 'warning-glow border-warning-line' },
+    // The pointer's light (`reveal`) on a plain card only: a warning's border says something.
+    tone: { default: 'reveal border-border', warning: 'warning-glow border-warning-line' },
   },
   defaultVariants: { radius: 'card', edge: 'none', padding: 'none', tone: 'default' },
 });

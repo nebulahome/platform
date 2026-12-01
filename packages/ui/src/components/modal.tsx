@@ -72,7 +72,8 @@ import { IconButton } from './icon-button.js';
  * closes it has emptied it (`Closing`).
  */
 /** What a card of a dialog is drawn as: the dialog's own, and the one beside it. */
-const CARD = 'rounded-dialog border border-border-strong bg-surface text-foreground shadow-dialog';
+const CARD =
+  'reveal rounded-dialog border border-border-strong bg-surface text-foreground shadow-dialog';
 
 /** What every dialog is: centred over a backdrop, both arriving. */
 const DIALOG = 'm-auto p-0 backdrop:bg-scrim backdrop:animate-backdrop-in';

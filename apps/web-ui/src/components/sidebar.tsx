@@ -1340,7 +1340,7 @@ export function Sidebar() {
         <nav
           aria-label={t('nav.main', 'Main')}
           className={cn(
-            'flex flex-col gap-0.5 rounded-dialog border border-border-strong bg-surface px-2.25 py-2.5 shadow-rail',
+            'reveal flex flex-col gap-0.5 rounded-dialog border border-border-strong bg-surface px-2.25 py-2.5 shadow-rail',
             isReduced ? undefined : `transition-[width] ${MOTION}`,
             isCollapsed ? 'w-16' : 'w-70',
           )}

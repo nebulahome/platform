@@ -9,6 +9,7 @@ import { Outlet } from 'react-router';
 import { AppWindowsLayer } from '@/app-windows/app-windows-layer';
 import { Sidebar } from '@/components/sidebar';
 import { useBackTrail } from '@/lib/back-trail';
+import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { useLiveChannel } from '@/live/use-live-channel';
 import { FloatingLayer } from '@/packages/floating/floating-layer';
 import { PackageBackgrounds } from '@/packages/package-backgrounds';
@@ -76,6 +77,7 @@ export function PagePlaceholder() {
  */
 export function Shell() {
   useLiveChannel();
+  useRevealHighlight();
   usePaletteShortcut();
   useBackTrail();
 

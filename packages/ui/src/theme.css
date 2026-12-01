@@ -105,6 +105,16 @@
   --color-primary-ring: rgb(124 134 255 / 0.25);
 
   /**
+   * The pointer's light on a surface's border (RULES.md 15.3, "The one light is the pointer's"):
+   * a soft periwinkle in the dark theme, the primary in the light one. The peak and the middle of
+   * its glow, and how far from the pointer a border catches it.
+   */
+  --color-reveal: #ced4ff;
+  --reveal-peak: 22%;
+  --reveal-mid: 5%;
+  --reveal-radius: 170px;
+
+  /**
    * The handle of a switch that is on, and of a slider: the lightest thing on a control in both
    * themes, so the part a finger moves never sinks into its track. Off, a switch's knob is
    * `foreground-muted`.

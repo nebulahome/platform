@@ -41,7 +41,7 @@ export function SaveBar(props: SaveBarProps) {
   const { count, error, onDiscard, onSave, isBusy = false, isSaveDisabled = false } = props;
 
   return (
-    <div className="sticky bottom-4 flex animate-rise items-center gap-4 rounded-card border border-border-strong bg-surface-raised px-4 py-3 shadow-popover">
+    <div className="reveal sticky bottom-4 flex animate-rise items-center gap-4 rounded-card border border-border-strong bg-surface-raised px-4 py-3 shadow-popover">
       <span className="grow text-ui text-foreground-muted">
         {t('settings.data.unsaved', {
           count,

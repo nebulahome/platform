@@ -42,7 +42,10 @@ export function FactGrid(props: FactGridProps) {
 
   return (
     <div
-      className={cn('overflow-hidden rounded-card border border-border bg-surface px-5', className)}
+      className={cn(
+        'reveal overflow-hidden rounded-card border border-border bg-surface px-5',
+        className,
+      )}
     >
       <dl className="-mt-px grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
         {facts.map((fact) => (

@@ -27,6 +27,7 @@ import type { ReactNode } from 'react';
 import { Logo } from '@nebulahome/ui';
 
 import { Sky } from '@/components/sky';
+import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 
 /** How much larger the lockup is while the mark is turning. */
 const INTRO_SCALE = 'scale-210';
@@ -91,6 +92,8 @@ export function AuthLayout(props: AuthLayoutProps) {
     isWide = false,
     loadingNote,
   } = props;
+
+  useRevealHighlight();
 
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden bg-canvas px-4 py-10">

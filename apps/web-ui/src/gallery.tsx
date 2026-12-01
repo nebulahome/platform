@@ -89,6 +89,7 @@ import { AppWindowsSample } from '@/gallery-app-windows';
 import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
+import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -868,6 +869,7 @@ function ListPartsSample() {
  * @returns The page.
  */
 function Gallery() {
+  useRevealHighlight();
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [select, setSelect] = useState('member');
   const [segment, setSegment] = useState('system');

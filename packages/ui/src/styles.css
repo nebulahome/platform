@@ -110,6 +110,7 @@
     --color-primary-foreground: #ffffff;
     --color-primary-soft: rgb(79 85 223 / 0.08);
     --color-primary-ring: rgb(79 85 223 / 0.25);
+    --color-reveal: #4f55df;
     --color-knob: #ffffff;
 
     --color-lamp: #c98500;
@@ -206,6 +207,7 @@
       --color-primary-foreground: #ffffff;
       --color-primary-soft: rgb(79 85 223 / 0.08);
       --color-primary-ring: rgb(79 85 223 / 0.25);
+      --color-reveal: #4f55df;
       --color-knob: #ffffff;
 
       --color-lamp: #c98500;
@@ -305,6 +307,7 @@
     --color-primary-foreground: #05060c;
     --color-primary-soft: rgb(124 134 255 / 0.1);
     --color-primary-ring: rgb(124 134 255 / 0.25);
+    --color-reveal: #ced4ff;
     --color-knob: #ffffff;
     --color-lamp: #ffc247;
     --color-lamp-soft: rgb(255 194 71 / 0.1);
@@ -579,6 +582,63 @@
 
 .press:active:not(:disabled) {
   transform: translateY(1px);
+}
+
+/*
+ * The pointer's light (RULES.md 15.3): near the mouse, the 1px border of a kit surface brightens a
+ * little. A ring just inside the border - `inset: 0`, because cards that clip their overflow would
+ * cut a ring drawn outside - painted with a radial gradient centred on the pointer, which
+ * `useRevealHighlight` writes into --reveal-x and --reveal-y and switches on with --reveal-on. At
+ * rest it is off; it is never on under reduced motion or without a hovering pointer.
+ *
+ * In the components layer, so a surface's own `absolute`, `fixed` or `sticky` still wins over the
+ * `relative` the ring needs elsewhere.
+ */
+@layer components {
+  .reveal {
+    position: relative;
+  }
+
+  .reveal::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      var(--reveal-radius) circle at var(--reveal-x, -999px) var(--reveal-y, -999px),
+      color-mix(in srgb, var(--color-reveal) var(--reveal-peak), transparent),
+      color-mix(in srgb, var(--color-reveal) var(--reveal-mid), transparent) 45%,
+      transparent 72%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    opacity: var(--reveal-on, 0);
+    transition: opacity 0.4s ease;
+  }
+
+  [data-motion='reduced'] .reveal::before {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion='full']) .reveal::before {
+      display: none;
+    }
+  }
+
+  @media (hover: none) {
+    .reveal::before {
+      display: none;
+    }
+  }
 }
 
 /*
