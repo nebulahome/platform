@@ -27,7 +27,6 @@ import { isUpdateOffered, type DeviceView, type EntityView } from '@nebulahome/c
 import {
   AppIcon,
   Button,
-  Card,
   NoMatches,
   SearchField,
   SortHeader,
@@ -62,6 +61,7 @@ import { DeviceFilterButton, type DeviceChoices } from '@/routes/library/device-
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { DEVICE_COLUMNS, DeviceRow } from '@/routes/library/device-row';
 import { LibraryPage } from '@/routes/library/library-page';
+import { TablePanel } from '@/routes/library/table-panel';
 import { useAreas } from '@/routes/library/use-areas';
 import { useTags } from '@/routes/library/use-tags';
 
@@ -444,25 +444,24 @@ export function DevicesPage() {
         'Nothing yet. Add a device from Integrations and it appears here as soon as the hub has heard from it.',
       )}
     >
-      <Card>
-        <div
-          role="row"
-          className={`${DEVICE_COLUMNS} border-b border-border px-5 py-3 font-mono text-label text-foreground-subtle uppercase`}
-        >
-          {sortCell('device', t('library.devices.device', 'Device'))}
-          {sortCell(
-            'integration',
-            t('library.devices.integration', 'Integration'),
-            'hidden md:block',
-          )}
-          {sortCell('room', t('library.devices.room', 'Room'), 'hidden lg:block')}
-          {sortCell('entities', t('library.devices.entities', 'Entities'), 'hidden md:block')}
-          {sortCell('status', t('library.devices.status', 'Status'))}
-          {sortCell('seen', t('library.devices.seen', 'Seen'), 'hidden md:block')}
-        </div>
-
-        {shown.length === 0 ? (
-          <div className="p-4">
+      <TablePanel
+        columns={DEVICE_COLUMNS}
+        head={
+          <>
+            {sortCell('device', t('library.devices.device', 'Device'))}
+            {sortCell(
+              'integration',
+              t('library.devices.integration', 'Integration'),
+              'hidden md:block',
+            )}
+            {sortCell('room', t('library.devices.room', 'Room'), 'hidden lg:block')}
+            {sortCell('entities', t('library.devices.entities', 'Entities'), 'hidden md:block')}
+            {sortCell('status', t('library.devices.status', 'Status'))}
+            {sortCell('seen', t('library.devices.seen', 'Seen'), 'hidden md:block')}
+          </>
+        }
+        noMatches={
+          shown.length === 0 ? (
             <NoMatches
               query={filter.search}
               onClear={
@@ -473,32 +472,33 @@ export function DevicesPage() {
                   : undefined
               }
             />
-          </div>
-        ) : (
-          <ul>
-            {rows.map((line) => (
-              <DeviceRow
-                key={line.device.id}
-                device={line.device}
-                vendorName={vendorNames.get(line.device.vendorId) ?? line.device.vendorId}
-                icon={icons.get(line.device.icon ?? '')}
-                entityCount={line.entities.length}
-                standing={line.standing}
-                status={line.status}
-                now={now}
-              />
-            ))}
-          </ul>
-        )}
-
-        <TableFooter
-          page={paging.page}
-          size={paging.size}
-          total={shown.length}
-          onPage={paging.setPage}
-          onSize={paging.setSize}
-        />
-      </Card>
+          ) : undefined
+        }
+        footer={
+          <TableFooter
+            page={paging.page}
+            size={paging.size}
+            total={shown.length}
+            onPage={paging.setPage}
+            onSize={paging.setSize}
+          />
+        }
+      >
+        <ul>
+          {rows.map((line) => (
+            <DeviceRow
+              key={line.device.id}
+              device={line.device}
+              vendorName={vendorNames.get(line.device.vendorId) ?? line.device.vendorId}
+              icon={icons.get(line.device.icon ?? '')}
+              entityCount={line.entities.length}
+              standing={line.standing}
+              status={line.status}
+              now={now}
+            />
+          ))}
+        </ul>
+      </TablePanel>
     </LibraryPage>
   );
 }
