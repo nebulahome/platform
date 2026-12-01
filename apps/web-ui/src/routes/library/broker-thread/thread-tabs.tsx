@@ -21,6 +21,7 @@ import {
   Card,
   Chip,
   cn,
+  DataTable,
   FactGrid,
   HealthCard,
   HealthStrip,
@@ -36,7 +37,7 @@ import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { fetchThreadDataset, fetchThreadNetworkKey } from '@/library/thread-api';
-import { HEAD_CELL, SignalBars, TABLE_FRAME } from '@/routes/library/broker-parts';
+import { SignalBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { threadRoleName } from '@/routes/library/device/transport-facts';
 
@@ -484,89 +485,69 @@ export function ThreadDevices(props: ThreadDevicesProps) {
           )}
         </p>
       ) : (
-        <div className={TABLE_FRAME}>
-          <table className="w-full min-w-200 border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border">
-                {headings.map((heading, index) => (
-                  <th
-                    key={heading}
-                    scope="col"
-                    className={index === 0 ? `${HEAD_CELL} pl-5` : HEAD_CELL}
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {devices.map((device) => (
-                <tr key={device.extAddress} className="border-t border-border first:border-t-0">
-                  <td className="py-3 pr-4 pl-5">
-                    <span className="flex items-center gap-3">
-                      <span
-                        className={cn(
-                          'flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised',
-                          device.deviceId === null ? 'text-warning' : 'text-foreground-muted',
-                        )}
-                      >
-                        <AppIcon
-                          id={device.deviceId === null ? 'circle-dot' : 'waypoints'}
-                          size={15}
-                        />
-                      </span>
-                      {device.deviceId === null ? (
-                        <span className="flex flex-col gap-0.5">
-                          <span className="text-ui font-medium text-foreground">
-                            {t('brokers.thread.unknownNode', 'Unknown Thread node')}
-                          </span>
-                          <span className="font-mono text-mono-caption text-foreground-muted">
-                            {device.extAddress}
-                          </span>
-                        </span>
-                      ) : (
-                        <Link
-                          to={devicePath(device.deviceId)}
-                          className="flex flex-col gap-0.5 hover:text-primary"
-                        >
-                          <span className="text-ui font-medium text-foreground">{device.name}</span>
-                          <span className="text-ui-sm text-foreground-muted">
-                            {roomOf(device.areaId) ?? t('brokers.thread.noRoom', 'No room')}
-                          </span>
-                        </Link>
-                      )}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4">
-                    <RoleChip role={device.role} />
-                  </td>
-                  <td className="py-3 pr-4 text-ui text-foreground">{device.parentName ?? '—'}</td>
-                  <td className="py-3 pr-4">
-                    {device.linkQuality === null ? (
-                      '—'
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 font-mono text-mono-caption text-foreground-muted">
-                        <SignalBars
-                          lit={device.linkQuality}
-                          of={3}
-                          label={t('brokers.thread.linkOf', '{{quality}} of 3', {
-                            quality: device.linkQuality,
-                          })}
-                        />
-                        {t('brokers.thread.linkOf', '{{quality}} of 3', {
-                          quality: device.linkQuality,
-                        })}
-                      </span>
+        <DataTable headings={headings}>
+          {devices.map((device) => (
+            <tr key={device.extAddress} className="border-t border-border first:border-t-0">
+              <td className="py-3 pr-4 pl-5">
+                <span className="flex items-center gap-3">
+                  <span
+                    className={cn(
+                      'flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised',
+                      device.deviceId === null ? 'text-warning' : 'text-foreground-muted',
                     )}
-                  </td>
-                  <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
-                    {device.lastSeenAt === null ? '—' : relativeTime(device.lastSeenAt)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  >
+                    <AppIcon id={device.deviceId === null ? 'circle-dot' : 'waypoints'} size={15} />
+                  </span>
+                  {device.deviceId === null ? (
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-ui font-medium text-foreground">
+                        {t('brokers.thread.unknownNode', 'Unknown Thread node')}
+                      </span>
+                      <span className="font-mono text-mono-caption text-foreground-muted">
+                        {device.extAddress}
+                      </span>
+                    </span>
+                  ) : (
+                    <Link
+                      to={devicePath(device.deviceId)}
+                      className="flex flex-col gap-0.5 hover:text-primary"
+                    >
+                      <span className="text-ui font-medium text-foreground">{device.name}</span>
+                      <span className="text-ui-sm text-foreground-muted">
+                        {roomOf(device.areaId) ?? t('brokers.thread.noRoom', 'No room')}
+                      </span>
+                    </Link>
+                  )}
+                </span>
+              </td>
+              <td className="py-3 pr-4">
+                <RoleChip role={device.role} />
+              </td>
+              <td className="py-3 pr-4 text-ui text-foreground">{device.parentName ?? '—'}</td>
+              <td className="py-3 pr-4">
+                {device.linkQuality === null ? (
+                  '—'
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 font-mono text-mono-caption text-foreground-muted">
+                    <SignalBars
+                      lit={device.linkQuality}
+                      of={3}
+                      label={t('brokers.thread.linkOf', '{{quality}} of 3', {
+                        quality: device.linkQuality,
+                      })}
+                    />
+                    {t('brokers.thread.linkOf', '{{quality}} of 3', {
+                      quality: device.linkQuality,
+                    })}
+                  </span>
+                )}
+              </td>
+              <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
+                {device.lastSeenAt === null ? '—' : relativeTime(device.lastSeenAt)}
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
     </Section>
   );

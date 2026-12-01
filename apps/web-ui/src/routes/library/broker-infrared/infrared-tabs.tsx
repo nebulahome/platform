@@ -13,6 +13,7 @@ import { Link } from 'react-router';
 import type { InfraredBlaster, InfraredRemote, InfraredStatus } from '@nebulahome/contracts';
 import {
   AppIcon,
+  DataTable,
   HealthCard,
   HealthStrip,
   ListRow,
@@ -24,14 +25,7 @@ import {
 import { InfraredLogo } from '@/components/brand-logos';
 import { relativeTime, shortTime } from '@/lib/format-time';
 import { foldForSearch } from '@/lib/search-text';
-import {
-  BrokerEmpty,
-  CountTag,
-  DeviceTag,
-  HEAD_CELL,
-  TABLE_FRAME,
-  ViewAll,
-} from '@/routes/library/broker-parts';
+import { BrokerEmpty, CountTag, DeviceTag, ViewAll } from '@/routes/library/broker-parts';
 import { NoMatches } from '@/routes/library/no-matches';
 import { SearchField } from '@/routes/library/search-field';
 
@@ -387,64 +381,46 @@ export function InfraredRemotes(props: InfraredRemotesProps) {
           }}
         />
       ) : (
-        <div className={TABLE_FRAME}>
-          <table className="w-full min-w-200 border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border">
-                {headings.map((heading, index) => (
-                  <th
-                    key={heading}
-                    scope="col"
-                    className={index === 0 ? `${HEAD_CELL} pl-5` : HEAD_CELL}
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {kept.map((remote) => (
-                <tr key={remote.id} className="border-t border-border first:border-t-0">
-                  <td className="py-3 pr-4 pl-5">
-                    <Link
-                      to={remotePath(remote)}
-                      className="flex items-center gap-3 text-ui font-medium text-foreground hover:text-primary"
-                    >
-                      <KindMark kind={remote.kind} size="size-8" />
-                      {remote.name}
-                    </Link>
-                  </td>
-                  <td className="py-3 pr-4 text-ui text-foreground">{kindName(remote.kind)}</td>
-                  <td className="py-3 pr-4 text-ui text-foreground">
-                    {roomOf(remote.areaId) ?? t('brokers.infrared.noRoom', 'No room')}
-                  </td>
-                  <td className="py-3 pr-4">
-                    {remote.blasterId === null || remote.blasterName === null ? (
-                      <span className="inline-flex items-center gap-1.5 text-ui-sm text-warning">
-                        <AppIcon id="triangle-alert" size={14} />
-                        {t('brokers.infrared.none', 'None yet')}
-                      </span>
-                    ) : (
-                      <DeviceTag
-                        name={remote.blasterName}
-                        vendorName={
-                          blasters.find((blaster) => blaster.deviceId === remote.blasterId)
-                            ?.vendorName
-                        }
-                      />
-                    )}
-                  </td>
-                  <td className="py-3 pr-4 font-mono text-mono-ui text-foreground">
-                    {remote.buttonCount}
-                  </td>
-                  <td className="py-3 pr-4">
-                    <LastPressed remote={remote} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable headings={headings}>
+          {kept.map((remote) => (
+            <tr key={remote.id} className="border-t border-border first:border-t-0">
+              <td className="py-3 pr-4 pl-5">
+                <Link
+                  to={remotePath(remote)}
+                  className="flex items-center gap-3 text-ui font-medium text-foreground hover:text-primary"
+                >
+                  <KindMark kind={remote.kind} size="size-8" />
+                  {remote.name}
+                </Link>
+              </td>
+              <td className="py-3 pr-4 text-ui text-foreground">{kindName(remote.kind)}</td>
+              <td className="py-3 pr-4 text-ui text-foreground">
+                {roomOf(remote.areaId) ?? t('brokers.infrared.noRoom', 'No room')}
+              </td>
+              <td className="py-3 pr-4">
+                {remote.blasterId === null || remote.blasterName === null ? (
+                  <span className="inline-flex items-center gap-1.5 text-ui-sm text-warning">
+                    <AppIcon id="triangle-alert" size={14} />
+                    {t('brokers.infrared.none', 'None yet')}
+                  </span>
+                ) : (
+                  <DeviceTag
+                    name={remote.blasterName}
+                    vendorName={
+                      blasters.find((blaster) => blaster.deviceId === remote.blasterId)?.vendorName
+                    }
+                  />
+                )}
+              </td>
+              <td className="py-3 pr-4 font-mono text-mono-ui text-foreground">
+                {remote.buttonCount}
+              </td>
+              <td className="py-3 pr-4">
+                <LastPressed remote={remote} />
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
     </div>
   );

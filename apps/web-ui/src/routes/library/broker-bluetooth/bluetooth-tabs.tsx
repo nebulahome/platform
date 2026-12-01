@@ -27,6 +27,7 @@ import {
   Card,
   Chip,
   cn,
+  DataTable,
   HealthCard,
   HealthStrip,
   IconButton,
@@ -45,11 +46,9 @@ import {
   CapabilityChip,
   CountTag,
   DeviceTag,
-  HEAD_CELL,
   rssiBars,
   SignalBars,
   Snippet,
-  TABLE_FRAME,
 } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { NoMatches } from '@/routes/library/no-matches';
@@ -534,87 +533,70 @@ export function BluetoothDevices(props: BluetoothDevicesProps) {
           }}
         />
       ) : (
-        <div className={TABLE_FRAME}>
-          <table className="w-full min-w-220 border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border">
-                {headings.map((heading, index) => (
-                  <th
-                    key={heading}
-                    scope="col"
-                    className={index === 0 ? `${HEAD_CELL} pl-5` : HEAD_CELL}
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {kept.map((device) => {
-                const [best, ...others] = device.heardBy;
+        <DataTable headings={headings} minWidth={220}>
+          {kept.map((device) => {
+            const [best, ...others] = device.heardBy;
 
-                return (
-                  <tr key={device.deviceId} className="border-t border-border first:border-t-0">
-                    <td className="py-3 pr-4 pl-5">
-                      <Link
-                        to={devicePath(device.deviceId)}
-                        className="flex flex-col gap-0.5 hover:text-primary"
-                      >
-                        <span className="text-ui font-medium text-foreground">{device.name}</span>
-                        <span className="text-ui-sm text-foreground-muted">
-                          {roomOf(device.areaId) ?? t('brokers.bluetooth.noRoom', 'No room')}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <DeviceTag name={vendorNames.get(device.vendorId) ?? device.vendorId} />
-                    </td>
-                    <td className="py-3 pr-4 font-mono text-mono-caption text-foreground">
-                      {device.address}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <Signal rssi={device.rssi} />
-                    </td>
-                    <td className="py-3 pr-4">
-                      {best === undefined ? (
-                        '—'
-                      ) : (
-                        <span
-                          className="inline-flex items-center gap-1.5 text-ui-sm whitespace-nowrap text-foreground"
-                          title={device.heardBy
-                            .map((each) =>
-                              t('brokers.bluetooth.heardLineOne', '{{scanner}} · {{rssi}} dBm', {
-                                scanner: each.scannerName,
-                                rssi: each.rssi,
-                              }),
-                            )
-                            .join('\n')}
-                        >
-                          {best.scannerName}
-                          {others.length === 0 ? null : <CountTag>+{others.length}</CountTag>}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
-                      {device.lastHeardAt === null
-                        ? t('brokers.bluetooth.notHeard', 'Not heard')
-                        : relativeTime(device.lastHeardAt)}
-                    </td>
-                    <td className="py-3 pr-4 text-ui-sm">
-                      {device.link === 'connected' ? (
-                        <Chip tone="primary">{t('brokers.bluetooth.connected', 'Connected')}</Chip>
-                      ) : (
-                        <span className="text-foreground-muted">
-                          {t('brokers.bluetooth.listening', 'Listening')}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+            return (
+              <tr key={device.deviceId} className="border-t border-border first:border-t-0">
+                <td className="py-3 pr-4 pl-5">
+                  <Link
+                    to={devicePath(device.deviceId)}
+                    className="flex flex-col gap-0.5 hover:text-primary"
+                  >
+                    <span className="text-ui font-medium text-foreground">{device.name}</span>
+                    <span className="text-ui-sm text-foreground-muted">
+                      {roomOf(device.areaId) ?? t('brokers.bluetooth.noRoom', 'No room')}
+                    </span>
+                  </Link>
+                </td>
+                <td className="py-3 pr-4">
+                  <DeviceTag name={vendorNames.get(device.vendorId) ?? device.vendorId} />
+                </td>
+                <td className="py-3 pr-4 font-mono text-mono-caption text-foreground">
+                  {device.address}
+                </td>
+                <td className="py-3 pr-4">
+                  <Signal rssi={device.rssi} />
+                </td>
+                <td className="py-3 pr-4">
+                  {best === undefined ? (
+                    '—'
+                  ) : (
+                    <span
+                      className="inline-flex items-center gap-1.5 text-ui-sm whitespace-nowrap text-foreground"
+                      title={device.heardBy
+                        .map((each) =>
+                          t('brokers.bluetooth.heardLineOne', '{{scanner}} · {{rssi}} dBm', {
+                            scanner: each.scannerName,
+                            rssi: each.rssi,
+                          }),
+                        )
+                        .join('\n')}
+                    >
+                      {best.scannerName}
+                      {others.length === 0 ? null : <CountTag>+{others.length}</CountTag>}
+                    </span>
+                  )}
+                </td>
+                <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
+                  {device.lastHeardAt === null
+                    ? t('brokers.bluetooth.notHeard', 'Not heard')
+                    : relativeTime(device.lastHeardAt)}
+                </td>
+                <td className="py-3 pr-4 text-ui-sm">
+                  {device.link === 'connected' ? (
+                    <Chip tone="primary">{t('brokers.bluetooth.connected', 'Connected')}</Chip>
+                  ) : (
+                    <span className="text-foreground-muted">
+                      {t('brokers.bluetooth.listening', 'Listening')}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
       )}
     </div>
   );

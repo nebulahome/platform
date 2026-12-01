@@ -22,6 +22,7 @@ import {
   AppIcon,
   Button,
   cn,
+  DataTable,
   FactGrid,
   HealthCard,
   HealthStrip,
@@ -591,64 +592,45 @@ export function SerialDevices(props: SerialDevicesProps) {
   }
 
   return (
-    <div className={TABLE_FRAME}>
-      <table className="w-full min-w-200 border-collapse text-left">
-        <thead>
-          <tr className="border-b border-border">
-            {headings.map((heading, index) => (
-              <th
-                key={heading}
-                scope="col"
-                className={index === 0 ? `${HEAD_CELL} pl-5` : HEAD_CELL}
-              >
-                {heading}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {devices.map((device) => (
-            <tr key={device.deviceId} className="border-t border-border first:border-t-0">
-              <td className="py-3 pr-4 pl-5">
-                <Link
-                  to={`/devices/${device.deviceId}`}
-                  className="text-ui font-medium text-foreground hover:text-primary"
-                >
-                  {device.name}
-                </Link>
-              </td>
-              <td className="py-3 pr-4">
-                <DeviceTag name={vendorNames.get(device.vendorId) ?? device.vendorId} />
-              </td>
-              <td className="py-3 pr-4 text-ui text-foreground">
-                {roomOf(device.areaId) ?? t('brokers.serial.noRoom', 'No room')}
-              </td>
-              <td className="py-3 pr-4 font-mono text-mono-ui text-foreground">
-                {device.portName}
-              </td>
-              <td className="py-3 pr-4 font-mono text-mono-ui text-foreground-muted">
-                {serialLineText(device.line)}
-              </td>
-              <td className="py-3 pr-4">
-                <span className="flex items-center gap-1.5 text-ui-sm">
-                  <StatusDot
-                    isBare
-                    tone={device.isOnline ? 'success' : 'warning'}
-                    title={
-                      device.isOnline
-                        ? t('brokers.serial.online', 'Online')
-                        : t('brokers.serial.offline', 'Offline')
-                    }
-                  />
-                  {device.isOnline
+    <DataTable headings={headings}>
+      {devices.map((device) => (
+        <tr key={device.deviceId} className="border-t border-border first:border-t-0">
+          <td className="py-3 pr-4 pl-5">
+            <Link
+              to={`/devices/${device.deviceId}`}
+              className="text-ui font-medium text-foreground hover:text-primary"
+            >
+              {device.name}
+            </Link>
+          </td>
+          <td className="py-3 pr-4">
+            <DeviceTag name={vendorNames.get(device.vendorId) ?? device.vendorId} />
+          </td>
+          <td className="py-3 pr-4 text-ui text-foreground">
+            {roomOf(device.areaId) ?? t('brokers.serial.noRoom', 'No room')}
+          </td>
+          <td className="py-3 pr-4 font-mono text-mono-ui text-foreground">{device.portName}</td>
+          <td className="py-3 pr-4 font-mono text-mono-ui text-foreground-muted">
+            {serialLineText(device.line)}
+          </td>
+          <td className="py-3 pr-4">
+            <span className="flex items-center gap-1.5 text-ui-sm">
+              <StatusDot
+                isBare
+                tone={device.isOnline ? 'success' : 'warning'}
+                title={
+                  device.isOnline
                     ? t('brokers.serial.online', 'Online')
-                    : t('brokers.serial.offline', 'Offline')}
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                    : t('brokers.serial.offline', 'Offline')
+                }
+              />
+              {device.isOnline
+                ? t('brokers.serial.online', 'Online')
+                : t('brokers.serial.offline', 'Offline')}
+            </span>
+          </td>
+        </tr>
+      ))}
+    </DataTable>
   );
 }

@@ -78,6 +78,7 @@ export { Tooltip, type TooltipProps } from './components/tooltip.js';
 export { useClickOutside, useEscape, useNow, type OutsideTarget } from './lib/hooks.js';
 export { useHold, type Hold, type HoldHandlers } from './lib/use-hold.js';
 export { Chip, type ChipProps } from './components/chip.js';
+export { DataTable, type DataTableProps } from './components/data-table.js';
 export { Card, CardHead, type CardHeadProps, type CardProps } from './components/card.js';
 export { CardHeading, type CardHeadingProps } from './components/card-heading.js';
 export { CatalogueIcon, type CatalogueIconProps } from './components/catalogue-icon.js';

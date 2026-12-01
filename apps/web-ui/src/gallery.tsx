@@ -30,6 +30,7 @@ import {
   Chip,
   ColorSwatches,
   ConfirmDialog,
+  DataTable,
   DetailHero,
   EmptyNote,
   FactGrid,
@@ -1239,6 +1240,26 @@ function Gallery() {
               onSave={doNothing}
               isBusy
             />
+          </div>
+        </Section>
+
+        <Section
+          title="Data table"
+          note="Mono capitals over the columns, rows split by lines, scrolled sideways when narrow."
+        >
+          <div className="w-full">
+            <DataTable headings={['Device', 'Address', 'Heard by']}>
+              <tr className="border-t border-border first:border-t-0">
+                <td className="py-3 pr-4 pl-5 text-ui">Desk lamp</td>
+                <td className="py-3 pr-4 font-mono text-mono-caption">A4:C1:38:0F:22:91</td>
+                <td className="py-3 pr-4 text-ui-sm text-foreground-muted">Kitchen proxy</td>
+              </tr>
+              <tr className="border-t border-border first:border-t-0">
+                <td className="py-3 pr-4 pl-5 text-ui">Thermometer</td>
+                <td className="py-3 pr-4 font-mono text-mono-caption">C8:47:8C:00:11:7A</td>
+                <td className="py-3 pr-4 text-ui-sm text-foreground-muted">This server</td>
+              </tr>
+            </DataTable>
           </div>
         </Section>
 
