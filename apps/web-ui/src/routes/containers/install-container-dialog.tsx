@@ -256,7 +256,6 @@ function ImageSearch(props: ImageSearchProps) {
                 }}
                 className={cn(
                   'flex w-full items-center gap-3.5 rounded-tile border px-3.5 py-3 text-left transition-colors',
-                  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
                   isPicked
                     ? 'border-primary bg-primary-soft'
                     : 'border-transparent hover:bg-surface-raised',

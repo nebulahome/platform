@@ -820,7 +820,7 @@ export function BlockAdd(props: BlockAddProps) {
       onClick={onClick}
       className={cn(
         'press flex h-9.5 items-center gap-2 rounded-tile border border-dashed border-border-strong px-3.5 text-ui-sm text-foreground-muted transition-colors',
-        'hover:border-foreground-subtle hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+        'hover:border-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none',
         isWide ? 'w-full' : 'self-start',
       )}
     >
@@ -999,7 +999,7 @@ export function BlockGrip(props: BlockGripProps) {
       )}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
-      className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-field text-border-strong transition-colors hover:text-foreground-subtle focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none active:cursor-grabbing"
+      className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-field text-border-strong transition-colors hover:text-foreground-subtle focus-visible:shadow-focus focus-visible:outline-none active:cursor-grabbing"
     >
       <AppIcon id="grip-vertical" size={15} />
     </button>

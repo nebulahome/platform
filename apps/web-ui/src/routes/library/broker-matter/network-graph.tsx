@@ -411,7 +411,7 @@ function DeviceCard(props: { readonly point: MapPoint; readonly icons: DeviceIco
       ) : (
         <Link
           to={devicePath(view.id)}
-          className="flex items-center gap-2.5 rounded-field focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none"
+          className="flex items-center gap-2.5 rounded-field focus-visible:shadow-focus focus-visible:outline-none"
         >
           {head}
         </Link>

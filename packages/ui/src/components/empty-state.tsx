@@ -187,7 +187,7 @@ export function EmptyState(props: EmptyStateProps) {
                   href={learnMoreHref}
                   target="_blank"
                   rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-field text-ui font-medium text-primary transition-colors hover:text-primary-hover focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none"
+                  className="inline-flex items-center gap-1.5 rounded-field text-ui font-medium text-primary transition-colors hover:text-primary-hover focus-visible:shadow-focus focus-visible:outline-none"
                 >
                   {learnMoreLabel}
                   <AppIcon id="external-link" size={14} />

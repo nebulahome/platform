@@ -23,8 +23,7 @@ import { AppIcon } from './app-icon.js';
 /** The classes of the element a tile sits in: the link, or the card itself. */
 export const TILE_FRAME =
   'flex h-full min-h-41 flex-col gap-3.5 rounded-panel border border-border bg-surface p-4.5 ' +
-  'transition-colors hover:border-border-strong focus-visible:outline-2 ' +
-  'focus-visible:outline-offset-2 focus-visible:outline-primary';
+  'transition-colors hover:border-border-strong';
 
 /** The grid tiles are laid out on. */
 export const TILE_GRID = 'grid grid-tiles gap-3.5';

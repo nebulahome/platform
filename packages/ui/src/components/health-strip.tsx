@@ -165,7 +165,7 @@ export function HealthCard(props: HealthCardProps) {
           disabled={action.isBusy === true}
           onClick={action.onSelect}
           className={cn(
-            'absolute top-2.5 right-2.5 flex size-7.5 items-center justify-center rounded-pill border transition-colors focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none disabled:opacity-60',
+            'absolute top-2.5 right-2.5 flex size-7.5 items-center justify-center rounded-pill border transition-colors focus-visible:shadow-focus focus-visible:outline-none disabled:opacity-60',
             action.isPrimary === true
               ? 'border-primary/45 bg-primary/14 text-primary hover:bg-primary/25'
               : 'border-border-strong bg-surface-raised text-foreground-muted hover:bg-surface-high hover:text-foreground',

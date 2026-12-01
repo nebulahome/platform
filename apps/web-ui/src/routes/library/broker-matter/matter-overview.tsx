@@ -198,7 +198,7 @@ export function MatterOverview(props: MatterOverviewProps) {
             ))}
             <button
               type="button"
-              className="flex items-center gap-1.5 border-t border-border pt-3 pb-3.5 text-ui-sm text-primary transition-colors hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              className="flex items-center gap-1.5 border-t border-border pt-3 pb-3.5 text-ui-sm text-primary transition-colors hover:text-primary-hover"
               onClick={onSeeDevices}
             >
               {t('brokers.matter.allDevices', {

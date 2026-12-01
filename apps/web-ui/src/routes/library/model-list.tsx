@@ -291,7 +291,7 @@ export function ModelList(props: ModelListProps) {
                   }}
                   className={cn(
                     'flex h-9 cursor-pointer items-center justify-between gap-2 rounded-chip px-2.5 text-ui',
-                    'focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+                    'focus-visible:shadow-focus focus-visible:outline-none',
                     isPicked
                       ? 'bg-primary/13 font-medium text-foreground'
                       : 'text-foreground-muted hover:bg-surface-raised/70 hover:text-foreground',

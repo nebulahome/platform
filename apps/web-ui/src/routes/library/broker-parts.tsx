@@ -148,7 +148,7 @@ export function ChoiceCard(props: {
   return (
     <div
       className={cn(
-        'flex flex-col rounded-inner border focus-within:ring-3 focus-within:ring-primary/25',
+        'flex flex-col rounded-inner border focus-within:shadow-focus',
         isChosen
           ? 'border-primary/70 bg-primary/8 ring-1 ring-primary/30'
           : 'border-border bg-surface hover:border-border-strong',

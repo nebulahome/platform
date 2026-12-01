@@ -157,7 +157,7 @@ export function CardHandles(props: CardHandlesProps) {
           title={t('dashboard.editChrome.dragToMove', 'Drag to move')}
           className={cn(
             'absolute -top-2.5 left-1/2 z-20 flex h-5 w-10 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-pill border bg-surface-high',
-            'focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+            'focus-visible:opacity-100',
             line,
             reveal,
             isLifted ? 'cursor-grabbing' : undefined,
@@ -175,7 +175,7 @@ export function CardHandles(props: CardHandlesProps) {
         title={t('dashboard.editChrome.removeCard', 'Remove card')}
         className={cn(
           'absolute -top-2.25 -right-2.25 z-20 flex size-5.5 items-center justify-center rounded-pill border bg-surface-high',
-          'hover:border-danger hover:text-danger focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+          'hover:border-danger hover:text-danger focus-visible:opacity-100',
           line,
           reveal,
         )}

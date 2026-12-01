@@ -21,8 +21,7 @@ import { AppIcon } from './app-icon.js';
 /** The classes of the way back: 13px, `foreground-subtle`, a chevron before it. */
 export const HERO_BACK =
   'inline-flex items-center gap-1.5 self-start rounded-chip text-ui-sm text-foreground-subtle ' +
-  'transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 ' +
-  'focus-visible:outline-primary';
+  'transition-colors hover:text-foreground';
 
 /** What the hero needs. */
 export type DetailHeroProps = {

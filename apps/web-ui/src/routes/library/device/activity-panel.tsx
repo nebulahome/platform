@@ -113,7 +113,7 @@ export function ActivityPanel(props: ActivityPanelProps) {
                         onClick={() => {
                           setOpened(line);
                         }}
-                        className="press grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-field px-2.5 py-2 text-left transition-colors hover:bg-surface-raised/60 focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none"
+                        className="press grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-field px-2.5 py-2 text-left transition-colors hover:bg-surface-raised/60 focus-visible:shadow-focus focus-visible:outline-none"
                       >
                         <span
                           aria-hidden="true"

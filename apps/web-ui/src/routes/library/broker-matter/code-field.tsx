@@ -213,7 +213,7 @@ export function PairingCodeField(props: PairingCodeFieldProps) {
                   'This browser does not share the clipboard here: it needs HTTPS or localhost. Type the code instead.',
                 )
           }
-          className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border-strong bg-surface-raised px-3 text-ui-sm text-foreground transition-colors hover:bg-surface-high focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface-raised"
+          className="relative inline-flex h-9 shrink-0 items-center gap-1.5 rounded-pill border border-border-strong bg-surface-raised px-3 text-ui-sm text-foreground transition-colors hover:bg-surface-high focus-visible:shadow-focus focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-surface-raised"
           onClick={() => {
             void clipboard
               ?.readText()

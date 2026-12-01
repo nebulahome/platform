@@ -178,7 +178,7 @@ function PickerBody(props: PickerBodyProps) {
               }}
               className={cn(
                 'press h-7 rounded-full border px-3 text-caption transition-colors',
-                'focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+                'focus-visible:shadow-focus focus-visible:outline-none',
                 family === candidate
                   ? 'border-border-strong bg-surface-high font-medium text-foreground'
                   : 'border-border text-foreground-muted hover:text-foreground',

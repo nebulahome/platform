@@ -76,7 +76,7 @@ function ContainerRow(props: { readonly container: ContainerSummary }) {
 
   return (
     <li
-      className={`${ROW_COLUMNS} relative border-b border-border px-5.5 py-3.5 transition-colors last:border-b-0 hover:bg-surface-raised has-[[data-row-link]:focus-visible]:ring-3 has-[[data-row-link]:focus-visible]:ring-primary/25 has-[[data-row-link]:focus-visible]:ring-inset`}
+      className={`${ROW_COLUMNS} relative border-b border-border px-5.5 py-3.5 transition-colors last:border-b-0 hover:bg-surface-raised has-[[data-row-link]:focus-visible]:shadow-focus has-[[data-row-link]:focus-visible]:ring-inset`}
     >
       <span className="flex min-w-0 items-center gap-3">
         <StatusDot tone={dot.tone} title={dot.title} isBusy={dot.isBusy} />

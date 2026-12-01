@@ -85,7 +85,7 @@ export function DeviceRow(props: DeviceRowProps) {
 
   return (
     <li
-      className={`${DEVICE_COLUMNS} relative border-t border-border px-5 py-3 transition-colors first:border-t-0 hover:bg-surface-raised has-[[data-row-link]:focus-visible]:ring-3 has-[[data-row-link]:focus-visible]:ring-primary/25 has-[[data-row-link]:focus-visible]:ring-inset`}
+      className={`${DEVICE_COLUMNS} relative border-t border-border px-5 py-3 transition-colors first:border-t-0 hover:bg-surface-raised has-[[data-row-link]:focus-visible]:shadow-focus has-[[data-row-link]:focus-visible]:ring-inset`}
     >
       <span className="flex min-w-0 items-center gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">

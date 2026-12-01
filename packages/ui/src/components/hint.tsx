@@ -118,7 +118,6 @@ export function Hint(props: HintProps) {
         className={cn(
           'inline-flex size-4 items-center justify-center rounded-full text-foreground-subtle',
           'transition-colors hover:text-foreground-muted',
-          'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
           className,
         )}
       >

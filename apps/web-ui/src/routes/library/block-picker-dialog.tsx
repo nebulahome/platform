@@ -234,7 +234,7 @@ export function BlockPickerDialog(props: BlockPickerDialogProps) {
                         }}
                         className={cn(
                           'flex items-center gap-3 rounded-inner border px-3 py-2.5 text-left transition-colors',
-                          'focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+                          'focus-visible:shadow-focus focus-visible:outline-none',
                           isActive
                             ? 'border-primary bg-primary/10'
                             : 'border-transparent hover:bg-surface-raised',

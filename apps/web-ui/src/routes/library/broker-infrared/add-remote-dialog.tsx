@@ -283,7 +283,7 @@ export function AddRemoteDialog(props: AddRemoteDialogProps) {
                       setKind(each);
                     }}
                     className={cn(
-                      'flex h-19 flex-col items-center justify-center gap-2 rounded-inner border text-caption focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+                      'flex h-19 flex-col items-center justify-center gap-2 rounded-inner border text-caption focus-visible:shadow-focus focus-visible:outline-none',
                       each === kind
                         ? 'border-primary/70 bg-primary/8 font-medium text-foreground'
                         : 'border-border text-foreground-muted hover:border-border-strong',

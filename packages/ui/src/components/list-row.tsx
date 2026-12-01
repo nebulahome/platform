@@ -18,8 +18,7 @@ import { AppIcon } from './app-icon.js';
 /** The classes of the line at the foot of a list that opens all of it: "All devices ›". */
 export const ROW_LIST_MORE =
   'flex items-center gap-1.5 border-t border-border py-3 text-ui-sm text-primary ' +
-  'transition-colors hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 ' +
-  'focus-visible:outline-primary';
+  'transition-colors hover:text-primary-hover';
 
 /** What the list needs. */
 export type RowListProps = {
@@ -85,9 +84,7 @@ export type ListRowProps = {
 };
 
 /** The classes every row shares, whether it is a link or not. */
-const ROW =
-  'flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 first:border-t-0 ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+const ROW = 'flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 first:border-t-0';
 
 /**
  * Renders one row.

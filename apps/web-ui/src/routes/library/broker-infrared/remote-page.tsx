@@ -856,7 +856,7 @@ function KeypadTile(props: KeypadTileProps) {
         onDragEnd={props.onDragEnd}
         onClick={props.onPress}
         className={cn(
-          'flex aspect-[1.42] w-full flex-col items-center justify-center gap-2 rounded-inner border bg-surface-raised/40 px-2 text-ui-sm text-foreground transition-[border-color,box-shadow] focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+          'flex aspect-[1.42] w-full flex-col items-center justify-center gap-2 rounded-inner border bg-surface-raised/40 px-2 text-ui-sm text-foreground transition-[border-color,box-shadow] focus-visible:shadow-focus focus-visible:outline-none',
           props.isFlashing
             ? 'border-primary bg-primary/12 shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_25%,transparent)]'
             : props.isShowing

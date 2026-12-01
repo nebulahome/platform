@@ -226,7 +226,7 @@ export function LibraryImportFlow(props: LibraryImportFlowProps) {
               <li key={item.key}>
                 <button
                   type="button"
-                  className="press flex w-full flex-col items-start rounded-tile border border-transparent px-3 py-2.5 text-left hover:border-border-strong hover:bg-surface-raised focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none"
+                  className="press flex w-full flex-col items-start rounded-tile border border-transparent px-3 py-2.5 text-left hover:border-border-strong hover:bg-surface-raised focus-visible:shadow-focus focus-visible:outline-none"
                   onClick={() => {
                     const file = step.file;
 
