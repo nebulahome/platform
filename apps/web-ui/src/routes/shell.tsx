@@ -6,6 +6,8 @@ import { Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet } from 'react-router';
 
+import { PageHeader } from '@nebulahome/ui';
+
 import { AppWindowsLayer } from '@/app-windows/app-windows-layer';
 import { Sidebar } from '@/components/sidebar';
 import { useBackTrail } from '@/lib/back-trail';
@@ -28,9 +30,10 @@ export function PagePlaceholder() {
 
   return (
     <div className="flex grow flex-col">
-      <header className="shrink-0 px-8 pt-7">
-        <h1 className="text-display font-medium">{t('shell.notFound.title', 'Nothing here')}</h1>
-      </header>
+      <PageHeader
+        className="shrink-0 px-8 pt-7"
+        title={t('shell.notFound.title', 'Nothing here')}
+      />
 
       <div className="flex grow items-center justify-center p-6">
         <div className="flex max-w-md flex-col gap-3 rounded-panel border border-dashed border-border-strong p-8 text-center">
