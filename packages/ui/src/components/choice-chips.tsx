@@ -9,7 +9,9 @@
  */
 import type { ReactNode } from 'react';
 
-import { AppIcon, cn } from '@nebulahome/ui';
+import { cn } from '../lib/cn.js';
+
+import { AppIcon } from './app-icon.js';
 
 /** One chip. */
 export type ChipChoice = {

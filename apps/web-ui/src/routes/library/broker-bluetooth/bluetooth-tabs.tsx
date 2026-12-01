@@ -32,8 +32,10 @@ import {
   HealthStrip,
   IconButton,
   ListRow,
+  NoMatches,
   Note,
   RowList,
+  SearchField,
   Section,
   Segmented,
   StatusDot,
@@ -51,8 +53,6 @@ import {
   Snippet,
 } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 
 /** The lines that give the container the host's Bluetooth: D-Bus mounted, and the policy. */
 const DBUS_SNIPPET = [

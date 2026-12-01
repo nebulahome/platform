@@ -14,13 +14,12 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
 import { addDays, type CalendarOccurrence, type CalendarSearchMatch } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, PageHeader, toast } from '@nebulahome/ui';
+import { AppIcon, Button, Card, PageHeader, SearchField, toast } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { momentOf } from '@/library/time-values';
-import { SearchField } from '@/routes/library/search-field';
 import { usePreferences } from '@/settings/preferences';
 
 import { CALENDAR_QUERY_KEYS, createEvent, fetchEvent, updateEvent } from './api';

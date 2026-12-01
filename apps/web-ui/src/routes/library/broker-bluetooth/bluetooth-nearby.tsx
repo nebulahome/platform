@@ -34,6 +34,7 @@ import {
   Note,
   RadioGroup,
   RowList,
+  SearchField,
   Segmented,
   Switch,
   type ActiveFilter,
@@ -44,7 +45,6 @@ import { leaseBluetoothNearby } from '@/library/bluetooth-api';
 import { CopyButton, CountTag, rssiBars, SignalBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
-import { SearchField } from '@/routes/library/search-field';
 
 /** How long before the lease runs out it is renewed. */
 const RENEW_MS = BLUETOOTH_NEARBY_LEASE_MS - 10_000;

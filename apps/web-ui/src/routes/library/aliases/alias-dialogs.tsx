@@ -18,6 +18,7 @@ import {
   AppIcon,
   Button,
   Checkbox,
+  FileDrop,
   Modal,
   ModalActions,
   Pill,
@@ -25,7 +26,6 @@ import {
   toast,
 } from '@nebulahome/ui';
 
-import { FileDrop } from '@/components/file-drop';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { codeEntityReads, typeLabel, typeOf } from '@/library/alias-model';

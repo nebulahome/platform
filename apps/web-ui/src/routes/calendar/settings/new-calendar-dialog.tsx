@@ -18,6 +18,7 @@ import {
   AppIcon,
   Button,
   ColorSwatches,
+  FileDrop,
   Modal,
   ModalActions,
   ModalMark,
@@ -27,7 +28,6 @@ import {
   toast,
 } from '@nebulahome/ui';
 
-import { FileDrop } from '@/components/file-drop';
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';

@@ -18,9 +18,9 @@ import {
   SelectField,
   Switch,
   TextField,
+  WeekdayPicker,
 } from '@nebulahome/ui';
 
-import { WeekdayPicker } from '@/components/weekday-picker';
 import { signalled } from '@/lib/signalled';
 
 import { CALENDAR_QUERY_KEYS, fetchHolidays } from '../api';

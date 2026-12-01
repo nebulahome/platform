@@ -21,7 +21,9 @@ import {
   Card,
   ConfirmDialog,
   EmptyState,
+  NoMatches,
   OverflowMenu,
+  SearchField,
   TableFooter,
   toast,
 } from '@nebulahome/ui';
@@ -60,8 +62,6 @@ import { AUTOMATION_COLUMNS, AutomationRow } from '@/routes/library/automation-r
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 
 /**
  * Renders the automations page.

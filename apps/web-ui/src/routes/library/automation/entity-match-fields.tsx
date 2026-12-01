@@ -16,9 +16,8 @@ import {
   type ConditionNode,
   type EntityView,
 } from '@nebulahome/contracts';
-import { SelectField, TextField } from '@nebulahome/ui';
+import { ChoiceChips, SelectField, TextField } from '@nebulahome/ui';
 
-import { ChoiceChips } from '@/components/choice-chips';
 import { translate } from '@/i18n/messages';
 import { WEEK_MS } from '@/lib/duration';
 import { partialEntityId } from '@/library/automation-draft';

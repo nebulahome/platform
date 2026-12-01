@@ -51,6 +51,7 @@ import {
   MenuButton,
   Modal,
   ModalMark,
+  NoMatches,
   Note,
   OverflowMenu,
   Panel,
@@ -61,6 +62,7 @@ import {
   ROW_LIST_MORE,
   RowList,
   SaveBar,
+  SearchField,
   Section as KitSection,
   Segmented,
   SelectField,
@@ -112,8 +114,6 @@ import { ModbusBrokerPage } from '@/routes/library/broker-modbus-page';
 import { DeviceDialog } from '@/routes/library/device-dialog';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { EntityField } from '@/routes/library/entity-field';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { WaysTag } from '@/routes/library/transport-marks';
 import { ListenerCallout, PassedOverPanel } from '@/routes/library/vendor-hearing';
 import { PairingButton, PairingPanel, type PairingState } from '@/routes/library/vendor-pairing';

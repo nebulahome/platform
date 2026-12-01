@@ -22,7 +22,9 @@ import {
   Card,
   ConfirmDialog,
   EmptyState,
+  NoMatches,
   OverflowMenu,
+  SearchField,
   SelectField,
   TableFooter,
   toast,
@@ -56,8 +58,6 @@ import { Facet, facetChoices, FilterSheet } from '@/routes/library/filter-sheet'
 import { ShowOnly } from '@/routes/library/integration-filter';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { useAreas } from '@/routes/library/use-areas';
 
 /**

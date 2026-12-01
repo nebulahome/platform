@@ -43,6 +43,7 @@ import {
   Segmented,
   Switch,
   TextField,
+  WeekdayPicker,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -60,7 +61,6 @@ import {
 import { expectedArchiveBytes, retentionSummary } from '@/backup/estimates';
 import { useBackupProgress } from '@/backup/use-backup-progress';
 import { PasswordField } from '@/components/password-field';
-import { WeekdayPicker } from '@/components/weekday-picker';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';

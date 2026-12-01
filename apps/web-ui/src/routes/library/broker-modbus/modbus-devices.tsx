@@ -11,11 +11,9 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { ModbusDevice } from '@nebulahome/contracts';
-import { AppIcon, Card, IconButton, Segmented } from '@nebulahome/ui';
+import { AppIcon, Card, IconButton, NoMatches, SearchField, Segmented } from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 
 import { DeviceState, LastRead, SourceChip, UnitTag } from './modbus-parts';
 

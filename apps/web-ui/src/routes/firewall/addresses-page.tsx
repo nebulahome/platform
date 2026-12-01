@@ -23,6 +23,7 @@ import {
   cn,
   FilterChips,
   PageHeader,
+  SearchField,
   Segmented,
   toast,
 } from '@nebulahome/ui';
@@ -40,7 +41,6 @@ import { relativeTime } from '@/lib/format-time';
 import { regionName } from '@/lib/region-names';
 import { useDebounced } from '@/lib/use-debounced';
 import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
-import { SearchField } from '@/routes/library/search-field';
 
 import { AddressDialogHost, useAddressParam } from './address-dialog';
 import { stateLabel, stateTextClass } from './address-parts';

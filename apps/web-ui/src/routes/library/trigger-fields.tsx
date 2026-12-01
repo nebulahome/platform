@@ -26,6 +26,7 @@ import {
 } from '@nebulahome/contracts';
 import {
   CatalogueIcon,
+  ChoiceChips,
   cn,
   Note,
   Segmented,
@@ -33,10 +34,9 @@ import {
   TAG_FILL_CLASSES,
   TAG_TINT_CLASSES,
   TextField,
+  WeekdayPicker,
 } from '@nebulahome/ui';
 
-import { ChoiceChips } from '@/components/choice-chips';
-import { WeekdayPicker } from '@/components/weekday-picker';
 import { sunEventWord } from '@/lib/block-summary';
 import { humanise } from '@/lib/command-choices';
 import { cronWords, nextCronRuns, shortMoment } from '@/lib/cron-words';

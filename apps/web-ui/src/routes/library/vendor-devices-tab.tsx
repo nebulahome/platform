@@ -22,7 +22,17 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DeviceView, IntegrationState, IntegrationVendorView } from '@nebulahome/contracts';
-import { AppIcon, Badge, cn, Collapse, IconButton, Panel, type BadgeTone } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Badge,
+  cn,
+  Collapse,
+  IconButton,
+  NoMatches,
+  Panel,
+  SearchField,
+  type BadgeTone,
+} from '@nebulahome/ui';
 
 import { SortHeader } from '@/components/sort-header';
 import { collator } from '@/i18n/formatters';
@@ -47,8 +57,6 @@ import { CountTag } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { DeviceIcon, useDeviceIcons } from '@/routes/library/device-icon';
 import { MatterTag } from '@/routes/library/matter-tag';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import {
   VendorDeviceFilterSheet,
   type VendorDeviceChoices,

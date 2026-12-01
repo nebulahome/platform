@@ -32,10 +32,10 @@ import {
   TAG_TINT_CLASSES,
   TextField,
   toast,
+  WeekdayPicker,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { WeekdayPicker } from '@/components/weekday-picker';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';

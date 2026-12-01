@@ -22,7 +22,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useTranslation } from 'react-i18next';
 
 import type { ContainerLogLine, ContainerLogsReply } from '@nebulahome/contracts';
-import { AppIcon, IconButton, Segmented, SelectField, cn } from '@nebulahome/ui';
+import { AppIcon, cn, IconButton, SearchField, Segmented, SelectField } from '@nebulahome/ui';
 
 import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
@@ -30,7 +30,6 @@ import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { readLine, type LogLevel, type LogTone, type ReadLine } from '@/lib/log-lines';
 import { saveTextFile } from '@/lib/save-text-file';
-import { SearchField } from '@/routes/library/search-field';
 
 /** How often the log is read again, in seconds; 0 is never. */
 const INTERVALS = [0, 2, 5, 10, 30] as const;

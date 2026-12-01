@@ -19,7 +19,9 @@ import {
   Checkbox,
   cn,
   EmptyState,
+  NoMatches,
   OverflowMenu,
+  SearchField,
   Segmented,
   SelectField,
   StatusDot,
@@ -76,8 +78,6 @@ import { NewAliasDialog } from '@/routes/library/aliases/alias-new-dialog';
 import { devicePath } from '@/routes/library/device/device-path';
 import { Facet, facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { useAreas } from '@/routes/library/use-areas';
 
 /** The columns, shared by the header and every row. */

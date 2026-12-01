@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MatterIdentity } from '@nebulahome/contracts';
-import { RowList, Segmented } from '@nebulahome/ui';
+import { NoMatches, RowList, SearchField, Segmented } from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
 import {
@@ -19,8 +19,6 @@ import {
   type MatterRow,
 } from '@/routes/library/broker-matter/matter-rows';
 import type { DeviceIcons } from '@/routes/library/device-icon';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 
 /** Which devices show. */
 type Shown = 'all' | 'online' | 'linked';

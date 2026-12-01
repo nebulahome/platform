@@ -10,10 +10,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ContainerDetail } from '@nebulahome/contracts';
-import { Badge, Card, Section } from '@nebulahome/ui';
+import { Badge, Card, SearchField, Section } from '@nebulahome/ui';
 
 import { matchesQuery } from '@/lib/search-text';
-import { SearchField } from '@/routes/library/search-field';
 
 /** What the tab needs. */
 export type ContainerEnvironmentProps = {

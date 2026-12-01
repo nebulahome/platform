@@ -22,6 +22,7 @@ import {
 import {
   AppIcon,
   Button,
+  FileDrop,
   HealthCard,
   HealthStrip,
   IconButton,
@@ -32,7 +33,6 @@ import {
   toast,
 } from '@nebulahome/ui';
 
-import { FileDrop } from '@/components/file-drop';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';

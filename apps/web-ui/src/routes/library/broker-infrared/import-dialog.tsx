@@ -18,6 +18,7 @@ import {
   Checkbox,
   cn,
   Collapse,
+  FileDrop,
   Modal,
   ModalActions,
   Note,
@@ -25,7 +26,6 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
-import { FileDrop } from '@/components/file-drop';
 import { toMessage } from '@/lib/error-message';
 import {
   importInfraredButtons,

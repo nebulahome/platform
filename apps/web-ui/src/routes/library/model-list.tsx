@@ -18,11 +18,10 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IntegrationVendorView, ModelChoice } from '@nebulahome/contracts';
-import { cn, GroupLabel } from '@nebulahome/ui';
+import { cn, GroupLabel, SearchField } from '@nebulahome/ui';
 
 import { collator } from '@/i18n/formatters';
 import { matchesQuery } from '@/lib/search-text';
-import { SearchField } from '@/routes/library/search-field';
 
 /** From how many models the list offers a search: below it, the list is read at a glance. */
 export const MODEL_SEARCH_FROM = 6;

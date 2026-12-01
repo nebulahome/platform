@@ -14,7 +14,17 @@ import type {
   FirewallRequestItem,
   FirewallRequests,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, cn, PageHeader, Switch, toast, ToggleChip } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  cn,
+  PageHeader,
+  SearchField,
+  Switch,
+  toast,
+  ToggleChip,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import {
@@ -29,7 +39,6 @@ import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
 import { clockText } from '@/lib/format-time';
 import { useDebounced } from '@/lib/use-debounced';
-import { SearchField } from '@/routes/library/search-field';
 
 import { addressFacts, copyAddress } from './address-dialog';
 import { AddressBars, AddressStatusCard, statusClass } from './address-parts';

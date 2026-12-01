@@ -14,7 +14,15 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { DashboardAssignee, DashboardView } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, EmptyState, IconButton } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  EmptyState,
+  IconButton,
+  NoMatches,
+  SearchField,
+} from '@nebulahome/ui';
 
 import { Avatar } from '@/components/avatar';
 import { SortHeader } from '@/components/sort-header';
@@ -33,8 +41,6 @@ import { DASHBOARDS_CONFIGURATION_PATH } from '@/routes/dashboard/dashboard-page
 import { useDashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 
 /** The column widths, shared by the header and every row so they line up. */
 const COLUMNS =

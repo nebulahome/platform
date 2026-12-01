@@ -28,9 +28,9 @@ import {
   Segmented,
   SelectField,
   TextField,
+  WeekdayPicker,
 } from '@nebulahome/ui';
 
-import { WeekdayPicker } from '@/components/weekday-picker';
 import { translate } from '@/i18n/messages';
 import { useRowIds } from '@/lib/block-ids';
 import { crossesMidnight, sunPhaseWord } from '@/lib/block-summary';

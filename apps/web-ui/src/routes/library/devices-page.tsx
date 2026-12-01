@@ -24,7 +24,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { isUpdateOffered, type DeviceView, type EntityView } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, TableFooter, useNow } from '@nebulahome/ui';
+import { AppIcon, Button, Card, NoMatches, SearchField, TableFooter, useNow } from '@nebulahome/ui';
 
 import { SortHeader } from '@/components/sort-header';
 import { areaFacetChoices, buildAreaTree } from '@/lib/area-tree';
@@ -54,8 +54,6 @@ import { DeviceFilterButton, type DeviceChoices } from '@/routes/library/device-
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { DEVICE_COLUMNS, DeviceRow } from '@/routes/library/device-row';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { useAreas } from '@/routes/library/use-areas';
 import { useTags } from '@/routes/library/use-tags';
 

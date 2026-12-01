@@ -25,6 +25,7 @@ import type {
 import { CAPABILITIES, commandSchemaFor, isParamFormula } from '@nebulahome/contracts';
 import {
   AppIcon,
+  ChoiceChips,
   Note,
   Segmented,
   SelectField,
@@ -34,7 +35,6 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
-import { ChoiceChips } from '@/components/choice-chips';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import {
   choiceOf,

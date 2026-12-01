@@ -28,6 +28,7 @@ import {
   Modal,
   ModalActions,
   Note,
+  SearchField,
   Segmented,
   SelectField,
   StatusDot,
@@ -50,7 +51,6 @@ import { TickingSteps } from '@/routes/library/broker-matter/matter-steps';
 import { ChoiceCard } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
-import { SearchField } from '@/routes/library/search-field';
 
 /** How often a proxy job is read while it runs. */
 const JOB_POLL_MS = 1000;

@@ -168,6 +168,11 @@ export {
   type ModalProps,
 } from './components/modal.js';
 export { PageHeader, type PageHeaderProps } from './components/page-header.js';
+export { FileDrop, type FileDropProps } from './components/file-drop.js';
+export { WeekdayPicker, type WeekdayPickerProps } from './components/weekday-picker.js';
+export { ChoiceChips, type ChipChoice, type ChoiceChipsProps } from './components/choice-chips.js';
+export { NoMatches, type NoMatchesProps } from './components/no-matches.js';
+export { SearchField, type SearchFieldProps } from './components/search-field.js';
 export { SaveBar, type SaveBarProps } from './components/save-bar.js';
 export {
   SPARK_HEIGHT,

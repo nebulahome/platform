@@ -24,6 +24,7 @@ import {
   Button,
   Modal,
   ModalMark,
+  SearchField,
   Segmented,
   SelectField,
   TextField,
@@ -46,7 +47,6 @@ import { useInstalledPackages } from '@/packages/use-packages';
 import { AreaKeyField } from '@/routes/library/area-key-field';
 import { EntityField } from '@/routes/library/entity-field';
 import { NameIconField } from '@/routes/library/name-icon-field';
-import { SearchField } from '@/routes/library/search-field';
 
 /** The query key of the virtual devices an alias can go on. */
 export const ALIAS_DEVICES_KEY = [...LIBRARY_QUERY_KEYS.aliases, 'devices'] as const;

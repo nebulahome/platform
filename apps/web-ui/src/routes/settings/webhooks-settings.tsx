@@ -25,6 +25,7 @@ import {
 import {
   AppIcon,
   Button,
+  ChoiceChips,
   cn,
   Collapse,
   GroupLabel,
@@ -38,7 +39,6 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { ChoiceChips } from '@/components/choice-chips';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { copyText } from '@/lib/clipboard';

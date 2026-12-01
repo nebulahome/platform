@@ -23,6 +23,8 @@ import {
   Button,
   CatalogueIcon,
   FormMessage,
+  NoMatches,
+  SearchField,
   Segmented,
   UI_ICON_IDS,
 } from '@nebulahome/ui';
@@ -31,8 +33,6 @@ import { useSession } from '@/auth/session-store';
 import { iconName } from '@/lib/icon-names';
 import { useDebounced } from '@/lib/use-debounced';
 import { fetchIcons, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { IconEditorDialog, type IconEditorTarget } from '@/routes/settings/icon-editor-dialog';
 import { SettingsPage } from '@/routes/settings/settings-ui';
 

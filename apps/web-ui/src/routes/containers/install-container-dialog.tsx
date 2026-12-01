@@ -33,6 +33,7 @@ import {
   cn,
   IconButton,
   Modal,
+  SearchField,
   Segmented,
   SelectField,
   Switch,
@@ -61,7 +62,6 @@ import { defineMessage, type Message, text, translate, withLabels } from '@/i18n
 import { toMessage } from '@/lib/error-message';
 import { shortCount } from '@/lib/format-count';
 import { useDebounced } from '@/lib/use-debounced';
-import { SearchField } from '@/routes/library/search-field';
 
 /**
  * How the networks read.

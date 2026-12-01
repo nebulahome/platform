@@ -22,6 +22,7 @@ import {
 import {
   AppIcon,
   Button,
+  ChoiceChips,
   cn,
   DateField,
   Modal,
@@ -33,7 +34,6 @@ import {
   toast,
 } from '@nebulahome/ui';
 
-import { ChoiceChips } from '@/components/choice-chips';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { clockOf, momentOf, uses12Hours } from '@/library/time-values';

@@ -17,7 +17,17 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import { PACKAGE_STATES, type PackageState } from '@nebulahome/contracts';
-import { AppIcon, BrowseTile, Button, Checkbox, cn, EmptyState, TILE_GRID } from '@nebulahome/ui';
+import {
+  AppIcon,
+  BrowseTile,
+  Button,
+  Checkbox,
+  cn,
+  EmptyState,
+  NoMatches,
+  SearchField,
+  TILE_GRID,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { text, translate } from '@/i18n/messages';
@@ -30,8 +40,6 @@ import { fetchAvailablePackages, PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { useInstalledPackages } from '@/packages/use-packages';
 import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { InstallPackagesDialog } from '@/routes/packages/install-packages-dialog';
 import { PACKAGE_STATE_OF, PackageTile } from '@/routes/packages/package-tile';
 
