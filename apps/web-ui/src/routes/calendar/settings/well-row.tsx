@@ -4,6 +4,8 @@
  */
 import type { ReactNode } from 'react';
 
+import { Card } from '@nebulahome/ui';
+
 /** What a row of a well needs. */
 export type WellRowProps = {
   readonly title: string;
@@ -22,12 +24,16 @@ export type WellRowProps = {
  */
 export function WellRow(props: WellRowProps) {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-inner border border-border bg-well px-4 py-3.5">
+    <Card
+      radius="inner"
+      padding="row"
+      className="flex flex-wrap items-center gap-x-4 gap-y-2.5 py-3.5"
+    >
       <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.75">
         <span className="text-ui">{props.title}</span>
         <span className="text-caption text-foreground-subtle">{props.line}</span>
       </div>
       {props.children}
-    </div>
+    </Card>
   );
 }

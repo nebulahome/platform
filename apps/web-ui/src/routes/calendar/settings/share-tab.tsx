@@ -24,6 +24,7 @@ import {
 
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
+import { Caption } from '@/routes/calendar/caption';
 import {
   CALENDAR_SETTINGS_KEYS,
   feedAddress,
@@ -271,13 +272,12 @@ export function ShareTab(props: ShareTabProps) {
         </Card>
       )}
 
-      <span className="mt-1 flex items-center gap-2 px-1 text-caption text-foreground-subtle">
-        <AppIcon id="lock" size={14} className="shrink-0" />
+      <Caption icon="lock" className="mt-1 px-1">
         {t(
           'calendar.share.likePassword',
           'Whoever has a link reads those calendars: keep it like a password. Revoke it from the row’s menu; a new link doesn’t change the old ones.',
         )}
-      </span>
+      </Caption>
 
       {isLinking ? (
         <LinkDialog

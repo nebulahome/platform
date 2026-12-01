@@ -34,6 +34,7 @@ import { toMessage } from '@/lib/error-message';
 import { clockText } from '@/lib/format-time';
 import { signalled } from '@/lib/signalled';
 import { CALENDAR_QUERY_KEYS, fetchHolidays } from '@/routes/calendar/api';
+import { Caption } from '@/routes/calendar/caption';
 import { CalendarMark } from '@/routes/calendar/settings/calendar-mark';
 import { DeleteCalendarDialog } from '@/routes/calendar/settings/delete-calendar-dialog';
 import { IcsSource } from '@/routes/calendar/settings/ics-source';
@@ -431,14 +432,13 @@ export function CalendarRow(props: CalendarRowProps) {
                 </span>
               )}
               {calendar.icsUrl === null || (calendar.icsState?.eventCount ?? 0) === 0 ? null : (
-                <span className="flex items-center gap-2 text-caption text-foreground-subtle">
-                  <AppIcon id="link" size={13} className="shrink-0" />
+                <Caption icon="link">
                   {t(
                     'calendar.settings.urlEventsReadOnly',
                     'The {{count}} events from the URL stay read only for everyone.',
                     { count: calendar.icsState?.eventCount ?? 0 },
                   )}
-                </span>
+                </Caption>
               )}
             </div>
           </>
@@ -465,14 +465,13 @@ export function CalendarRow(props: CalendarRowProps) {
               {t('calendar.settings.alwaysThere', 'Always there: it can’t be deleted')}
             </span>
           ) : isPersonal ? (
-            <span className="flex items-center gap-2 text-caption text-foreground-subtle">
-              <AppIcon id="user-round" size={14} />
+            <Caption icon="user-round">
               {t(
                 'calendar.settings.goesWithAccount',
                 'Goes away with {{name}}’s account, with its entity',
                 { name: owner?.username ?? calendar.name },
               )}
-            </span>
+            </Caption>
           ) : (
             <span className="flex items-center gap-3">
               <span className="text-caption text-foreground-subtle">

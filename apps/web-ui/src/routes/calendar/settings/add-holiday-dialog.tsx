@@ -12,6 +12,7 @@ import {
   AppIcon,
   Button,
   Modal,
+  ModalActions,
   ModalMark,
   SelectField,
   Switch,
@@ -181,35 +182,34 @@ export function AddHolidayDialog(props: AddHolidayDialogProps) {
             }}
           />
         ) : (
-          <>
-            {holiday === undefined ? (
-              <span />
-            ) : (
-              <Button
-                variant="bare"
-                className="text-danger"
-                onClick={() => {
-                  setConfirming(true);
-                }}
-              >
-                {t('common.delete', 'Delete')}
-              </Button>
-            )}
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={onClose}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                isBusy={save.isPending}
-                disabled={name.trim() === '' || !isDay}
-                onClick={() => {
-                  save.mutate();
-                }}
-              >
-                {holiday === undefined ? t('common.add', 'Add') : t('common.save', 'Save')}
-              </Button>
-            </span>
-          </>
+          <ModalActions
+            start={
+              holiday === undefined ? undefined : (
+                <Button
+                  variant="bare"
+                  className="text-danger"
+                  onClick={() => {
+                    setConfirming(true);
+                  }}
+                >
+                  {t('common.delete', 'Delete')}
+                </Button>
+              )
+            }
+          >
+            <Button variant="bare" onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              isBusy={save.isPending}
+              disabled={name.trim() === '' || !isDay}
+              onClick={() => {
+                save.mutate();
+              }}
+            >
+              {holiday === undefined ? t('common.add', 'Add') : t('common.save', 'Save')}
+            </Button>
+          </ModalActions>
         )
       }
     >

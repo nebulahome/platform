@@ -26,6 +26,7 @@ import {
   cn,
   DateField,
   Modal,
+  ModalActions,
   ModalMark,
   SelectField,
   Switch,
@@ -341,10 +342,13 @@ export function EventDialog(props: EventDialogProps) {
           : dayWords(draft.startDay)
       }
       footer={
-        <>
-          <Button variant="ghost" disabled={save.isPending} onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
+        <ModalActions
+          start={
+            <Button variant="ghost" disabled={save.isPending} onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+          }
+        >
           <Button
             isBusy={save.isPending}
             disabled={!canSave}
@@ -358,7 +362,7 @@ export function EventDialog(props: EventDialogProps) {
           >
             {t('common.save', 'Save')}
           </Button>
-        </>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4.5">
