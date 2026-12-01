@@ -110,6 +110,10 @@ programs. Your network always gets in.
   countries cannot tell them apart, and the page suggests it when it sees one.
 - On a bridge the firewall sees only the platform's container: the containers integrations run stay
   outside it.
+- A host NAT rule with no interface, like `iptables -t nat -A POSTROUTING -j MASQUERADE` (some VPN
+  servers add one), rewrites even the machine's own loopback connections to its main address. The
+  platform copes, but the other programs on the machine see those rewritten addresses too:
+  `iptables -t nat -I POSTROUTING -o lo -j RETURN` keeps loopback as it is.
 
 ## Zigbee
 

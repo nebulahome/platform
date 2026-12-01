@@ -1,8 +1,8 @@
 /**
  * Proxies and tunnels in front of the server (HANDOFF_FIREWALL.md §6.7, PLAN_FIREWALL.md F7.2): who `api` believes
  * about who is really connecting. Nebula's own proxy appends the address on its socket to `X-Forwarded-For`; the
- * list is read from the end and believed only while each hop is trusted - Nebula's proxy on loopback, and the
- * machines the owner added. A tunnel that writes `Forwarded` or `CF-Connecting-IP` instead is read the same way,
+ * list is read from the end and believed only while each hop is trusted - Nebula's proxy on loopback (or from one
+ * of the machine's own addresses, where a host rule rewrote it), and the machines the owner added. A tunnel that writes `Forwarded` or `CF-Connecting-IP` instead is read the same way,
  * and only when the call comes through it: whatever a caller writes in those headers itself is ignored.
  *
  * It also counts, for the suggestion (F7.3), the calls from one machine of your network that carry forwarding
@@ -10,6 +10,7 @@
  */
 import type { IncomingMessage } from 'node:http';
 import type { BlockList } from 'node:net';
+import { networkInterfaces } from 'node:os';
 
 import type { TrustedProxy } from '@nebulahome/contracts';
 import { FIXED_HOME, inRanges, normalizeIp, rangeSet } from '@nebulahome/geoip';
@@ -38,6 +39,20 @@ const SUGGEST_SHARE = 0.8;
 /** Loopback: Nebula's own proxy, which is the only thing that reaches `api` directly. */
 const LOOPBACK = new Set(['127.0.0.1', '::1']);
 
+/** How long the machine's own addresses are kept before they are read again (a DHCP lease can change them). */
+const OWN_TTL_MS = 30_000;
+
+/**
+ * The addresses of this machine's interfaces.
+ *
+ * @returns Them, as Node lists them.
+ */
+function interfaceAddresses(): string[] {
+  return Object.values(networkInterfaces()).flatMap((list) =>
+    (list ?? []).map((each) => each.address),
+  );
+}
+
 /**
  * The last `for=` of a `Forwarded` header: the one the trusted proxy added.
  *
@@ -65,6 +80,37 @@ export class TrustedProxies {
   #entries: readonly { readonly proxy: TrustedProxy; readonly range: BlockList }[] = [];
   readonly #home = rangeSet(FIXED_HOME);
   readonly #seen = new Map<string, Seen>();
+  readonly #readOwn: () => readonly string[];
+  #own: ReadonlySet<string> = new Set();
+  #ownAt = Number.NEGATIVE_INFINITY;
+
+  /**
+   * Builds it.
+   *
+   * @param readOwn - This machine's addresses; the interfaces' by default.
+   */
+  constructor(readOwn: () => readonly string[] = interfaceAddresses) {
+    this.#readOwn = readOwn;
+  }
+
+  /**
+   * Whether an address is this machine: loopback, or one of its own. `api` listens on loopback only, so a call from
+   * one of the machine's own addresses is Nebula's proxy too: a host rule like a bare `POSTROUTING -j MASQUERADE`
+   * rewrites even loopback connections to the machine's main address. Nobody else can call from there: the kernel
+   * drops a packet from outside that claims one of the machine's addresses.
+   *
+   * @param ip - The address, canonical.
+   * @returns True for this machine.
+   */
+  #isThisMachine(ip: string): boolean {
+    if (LOOPBACK.has(ip)) return true;
+    const now = Date.now();
+    if (now - this.#ownAt > OWN_TTL_MS) {
+      this.#own = new Set(this.#readOwn().map((each) => normalizeIp(each) ?? each));
+      this.#ownAt = now;
+    }
+    return this.#own.has(ip);
+  }
 
   /**
    * Uses a new list.
@@ -98,7 +144,7 @@ export class TrustedProxies {
   trusts(address: string, hop: number): boolean {
     const ip = normalizeIp(address);
     if (ip === null) return false;
-    if (hop === 0 && LOOPBACK.has(ip)) return true;
+    if (hop === 0 && this.#isThisMachine(ip)) return true;
     return this.#proxyAt(ip) !== undefined;
   }
 
@@ -110,7 +156,8 @@ export class TrustedProxies {
    * @param raw - The call.
    */
   prepare(raw: IncomingMessage): void {
-    if (!LOOPBACK.has(normalizeIp(raw.socket.remoteAddress) ?? '')) return;
+    const socket = normalizeIp(raw.socket.remoteAddress);
+    if (socket === null || !this.#isThisMachine(socket)) return;
     const list = textOf(raw.headers['x-forwarded-for'])
       .split(',')
       .map((part) => part.trim())

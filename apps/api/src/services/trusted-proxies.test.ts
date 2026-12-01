@@ -27,6 +27,25 @@ describe('TrustedProxies', () => {
     expect(proxies.trusts('192.168.1.5', 1)).toBe(false);
   });
 
+  it('trusts the proxy when a host rule makes it come from one of the machine’s own addresses', () => {
+    // A bare `POSTROUTING -j MASQUERADE` on the host rewrites loopback to the machine's main address.
+    const proxies = new TrustedProxies(() => ['127.0.0.1', '192.168.178.79', 'fe80::1']);
+    expect(proxies.trusts('192.168.178.79', 0)).toBe(true);
+    expect(proxies.trusts('::ffff:192.168.178.79', 0)).toBe(true);
+    // Only as the socket, and never another machine of the network.
+    expect(proxies.trusts('192.168.178.79', 1)).toBe(false);
+    expect(proxies.trusts('192.168.178.83', 0)).toBe(false);
+
+    const counted = new TrustedProxies(() => ['192.168.178.79']);
+    for (let i = 0; i < 30; i += 1) {
+      counted.prepare(
+        call('192.168.178.79', { 'x-forwarded-for': '192.168.178.80, 192.168.178.83' }),
+      );
+    }
+    // The proxy's list was read: the machine behind it is counted for the suggestion, not the host.
+    expect(counted.suggestion()?.address).toBe('192.168.178.83');
+  });
+
   it('trusts the machines the owner added, an address or a range', () => {
     const proxies = new TrustedProxies();
     proxies.set([
