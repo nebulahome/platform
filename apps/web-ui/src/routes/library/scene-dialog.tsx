@@ -71,6 +71,7 @@ import { EntityPicker } from '@/routes/library/entity-picker/entity-picker';
 import { EntityTile } from '@/routes/library/entity-tile';
 import { FilePanel, PanelBody } from '@/routes/library/file-panel';
 import type { ImportResult } from '@/routes/library/library-import-flow';
+import { PageScroll } from '@/routes/library/library-page';
 import { NameIconField } from '@/routes/library/name-icon-field';
 import { SceneMemberFields } from '@/routes/library/scene-member-fields';
 import { useAreas } from '@/routes/library/use-areas';
@@ -699,7 +700,7 @@ export function SceneDialog(props: SceneDialogProps) {
 
   if (presentation === 'page') {
     return (
-      <div className="page-scroll min-h-0 grow pt-6 pb-10">
+      <PageScroll>
         <div className="flex flex-col gap-5">
           <DetailHero
             back={<BackLink to="/scenes">{t('library.sceneDialog.scenes', 'Scenes')}</BackLink>}
@@ -804,7 +805,7 @@ export function SceneDialog(props: SceneDialogProps) {
             </div>
           </div>
         </div>
-      </div>
+      </PageScroll>
     );
   }
 

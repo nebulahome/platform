@@ -16,6 +16,7 @@ import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { applyScene, fetchScenes, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
+import { PageScroll } from '@/routes/library/library-page';
 import { SceneDialog } from '@/routes/library/scene-dialog';
 
 /**
@@ -74,7 +75,7 @@ export function ScenePage() {
 
   if (!isNew && scene === undefined) {
     return (
-      <div className="page-scroll min-h-0 grow pt-6 pb-10">
+      <PageScroll>
         <DetailPlaceholder isProblem={!scenes.isPending}>
           {scenes.isPending
             ? t('library.scene.reading', 'Reading…')
@@ -82,7 +83,7 @@ export function ScenePage() {
               ? t('library.scene.thereIsNoScene', 'There is no scene with that id.')
               : toMessage(scenes.error)}
         </DetailPlaceholder>
-      </div>
+      </PageScroll>
     );
   }
 

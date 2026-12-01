@@ -18,7 +18,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { AppIcon, cn, DetailPlaceholder, PageHeader, Refusal } from '@nebulahome/ui';
+import { AppIcon, cn, DetailPlaceholder, PAGE_CRUMB, PageHeader, Refusal } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 
@@ -129,18 +129,15 @@ export function LibraryPage(props: LibraryPageProps) {
   const isShowingEmpty = empty !== undefined && !isPending && !hasError && isEmpty;
 
   return (
-    <div className="page-scroll min-h-0 min-w-0 grow py-7">
+    <PageScroll>
       <div className={cn('flex flex-col gap-5', empty === undefined ? undefined : 'min-h-full')}>
         <PageHeader
           title={title}
           crumb={
             parent === undefined ? undefined : (
-              <Link
-                to={parent.to}
-                className="flex items-center gap-1 rounded-chip normal-case transition-colors hover:text-foreground"
-              >
+              <Link to={parent.to} className={cn('flex items-center gap-1', PAGE_CRUMB)}>
                 <AppIcon id="chevron-left" size={14} />
-                <span className="font-sans text-ui-sm tracking-normal">{parent.label}</span>
+                <span>{parent.label}</span>
               </Link>
             )
           }
@@ -185,8 +182,19 @@ export function LibraryPage(props: LibraryPageProps) {
 
         {isPending || isEmpty ? null : children}
       </div>
-    </div>
+    </PageScroll>
   );
+}
+
+/**
+ * The column a library page scrolls in, from under its header to the foot of the window.
+ *
+ * @param props - What it holds.
+ * @param props.children - The page.
+ * @returns The column.
+ */
+export function PageScroll(props: { readonly children: ReactNode }) {
+  return <div className="page-scroll min-h-0 grow pt-6 pb-10">{props.children}</div>;
 }
 
 // Refusal moved to the kit; the package page still imports it from here.

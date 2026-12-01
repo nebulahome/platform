@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { AppIcon, cn, DetailPlaceholder, HERO_BACK, PageHeader } from '@nebulahome/ui';
+import { AppIcon, cn, DetailPlaceholder, HERO_BACK, PAGE_CRUMB, PageHeader } from '@nebulahome/ui';
 
 import { BACK_STATE } from '@/lib/back-trail';
 import { toMessage } from '@/lib/error-message';
@@ -62,10 +62,7 @@ export function DetailHeader(props: DetailHeaderProps) {
                       /
                     </span>
                   )}
-                  <Link
-                    to={crumb.to}
-                    className="max-w-48 truncate rounded-chip font-sans text-ui-sm tracking-normal normal-case transition-colors hover:text-foreground"
-                  >
+                  <Link to={crumb.to} className={cn('max-w-48 truncate', PAGE_CRUMB)}>
                     {crumb.label}
                   </Link>
                 </span>
