@@ -1,32 +1,56 @@
 /**
  * "Where connections come from" (boards FW-Page, FW-Country, FW-Local): the world in Equal Earth, each country
  * tinted by what came from it, arcs towards the house - let in, stopped short of its halo, going out - and the
- * house itself. Over it, the countries in a glass panel, the country under the pointer, and the zoom.
+ * house itself. Over it, the countries in a glass panel, the country under the pointer, and the zoom. The wheel,
+ * the buttons and two fingers zoom, a drag moves it; a country picked is flown to and its addresses listed.
  *
  * The countries come from the location data on the server: nothing is looked up outside.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import type { FirewallOverview, FirewallSummary } from '@nebulahome/contracts';
+import type {
+  FirewallAddresses,
+  FirewallOverview,
+  FirewallPeriod,
+  FirewallSummary,
+} from '@nebulahome/contracts';
 import { AppIcon, cn } from '@nebulahome/ui';
 
+import { fetchFirewallAddresses, FIREWALL_QUERY_KEYS } from '@/firewall/api';
+import { shortAddress } from '@/firewall/firewall-text';
 import {
   arcBetween,
+  boxOf,
   centreOf,
+  fitView,
   graticulePath,
   MAP_COUNTRIES,
-  MAP_VIEWS,
   MAP_WIDTH,
+  MAP_WORLD,
+  MIN_VIEW_WIDTH,
   project,
   spherePath,
+  viewAround,
+  zoomAt,
+  type MapBox,
 } from '@/firewall/world-map';
 import { shortCount } from '@/lib/format-count';
 import { regionName } from '@/lib/region-names';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { useLiveTopic } from '@/live/use-live-topic';
 
+import { useAddressParam } from './address-dialog';
 import {
   CountryCode,
   FirewallCard,
@@ -85,6 +109,255 @@ type Route = {
   readonly width: number;
 };
 
+/** How long the map takes to fly to a country, or back. */
+const FLY_MS = 480;
+
+/** How far a pointer moves before a press is a drag, in pixels. */
+const DRAG_PX = 4;
+
+/** How much one press of a zoom button, or of + and -, zooms. */
+const ZOOM_STEP = 1.6;
+
+/**
+ * The map's view: the wheel, the buttons, + and - and two fingers zoom; a drag and the arrow keys move it; a country
+ * picked is flown to and letting it go flies back to the world. With reduced motion it jumps.
+ *
+ * @param selected - The country picked.
+ * @returns The view, the drawing's handlers and what the buttons do.
+ */
+function useMapView(selected: string | null) {
+  const isReduced = useReducedMotion();
+  const [view, setView] = useState<MapBox>(MAP_WORLD);
+  const [isDragging, setDragging] = useState(false);
+  const current = useRef<MapBox>(MAP_WORLD);
+  const flight = useRef(0);
+  const [svg, setSvg] = useState<SVGSVGElement | null>(null);
+  const pointers = useRef(new Map<number, { x: number; y: number }>());
+  const wasDragged = useRef(false);
+  const lastSelected = useRef<string | null>(null);
+
+  /**
+   * Shows a view.
+   *
+   * @param next - The view.
+   */
+  const apply = useCallback((next: MapBox): void => {
+    current.current = next;
+    setView(next);
+  }, []);
+
+  /** Stops a flight under way: the hand takes over. */
+  const land = useCallback((): void => {
+    cancelAnimationFrame(flight.current);
+    flight.current = 0;
+  }, []);
+
+  /**
+   * Flies to a view.
+   *
+   * @param target - Where to.
+   */
+  const fly = useCallback(
+    (target: MapBox): void => {
+      land();
+      const from = current.current;
+      if (isReduced || from.every((value, index) => value === target[index])) {
+        apply(target);
+        return;
+      }
+      const start = performance.now();
+      /**
+       * One frame of the flight, easing out.
+       *
+       * @param now - The frame's time.
+       */
+      const step = (now: number): void => {
+        const t = Math.min(1, (now - start) / FLY_MS);
+        const e = 1 - (1 - t) ** 3;
+        /**
+         * One side of the view, on its way.
+         *
+         * @param index - Which.
+         * @returns Its value now.
+         */
+        const at = (index: 0 | 1 | 2 | 3): number =>
+          from[index] + (target[index] - from[index]) * e;
+        apply([at(0), at(1), at(2), at(3)]);
+        flight.current = t < 1 ? requestAnimationFrame(step) : 0;
+      };
+      flight.current = requestAnimationFrame(step);
+    },
+    [apply, isReduced, land],
+  );
+
+  useEffect(() => {
+    if (selected === lastSelected.current) return;
+    lastSelected.current = selected;
+    if (selected === null) {
+      fly(MAP_WORLD);
+      return;
+    }
+    const box = boxOf(selected);
+    const centre = centreOf(selected);
+    if (box !== null) fly(fitView(box));
+    else if (centre !== null) fly(viewAround(centre[0], centre[1], MIN_VIEW_WIDTH * 2));
+  }, [selected, fly]);
+
+  useEffect(() => land, [land]);
+
+  // The wheel zooms about the pointer; past the whole world it scrolls the page, so the map never traps it.
+  useEffect(() => {
+    if (svg === null) return undefined;
+    /**
+     * Zooms with the wheel.
+     *
+     * @param event - The wheel.
+     */
+    const onWheel = (event: WheelEvent): void => {
+      const factor = Math.exp(-event.deltaY * (event.deltaMode === 1 ? 0.05 : 0.0015));
+      const now = current.current;
+      if ((factor < 1 && now[2] >= MAP_WIDTH) || (factor > 1 && now[2] <= MIN_VIEW_WIDTH)) return;
+      event.preventDefault();
+      land();
+      const rect = svg.getBoundingClientRect();
+      if (rect.width === 0) return;
+      apply(
+        zoomAt(
+          now,
+          factor,
+          now[0] + ((event.clientX - rect.left) / rect.width) * now[2],
+          now[1] + ((event.clientY - rect.top) / rect.height) * now[3],
+        ),
+      );
+    };
+    svg.addEventListener('wheel', onWheel, { passive: false });
+    return () => {
+      svg.removeEventListener('wheel', onWheel);
+    };
+  }, [apply, land, svg]);
+
+  /**
+   * A press: the start of a drag, or of a pinch with a second finger.
+   *
+   * @param event - The press.
+   */
+  const onPointerDown = (event: PointerEvent<SVGSVGElement>): void => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    land();
+    if (pointers.current.size === 0) wasDragged.current = false;
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  };
+
+  /**
+   * A move: past a few pixels one pointer drags the map, two pinch it.
+   *
+   * @param event - The move.
+   */
+  const onPointerMove = (event: PointerEvent<SVGSVGElement>): void => {
+    const before = pointers.current.get(event.pointerId);
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (before === undefined || rect.width === 0) return;
+    const now = current.current;
+    const unit = now[2] / rect.width;
+    const other = [...pointers.current].find(([id]) => id !== event.pointerId)?.[1];
+    if (other === undefined) {
+      const dx = event.clientX - before.x;
+      const dy = event.clientY - before.y;
+      // Until the pointer has really moved, the press is still a click on a country.
+      if (!wasDragged.current && Math.hypot(dx, dy) < DRAG_PX) return;
+      if (!wasDragged.current) {
+        wasDragged.current = true;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDragging(true);
+      }
+      apply(viewAround(now[0] + now[2] / 2 - dx * unit, now[1] + now[3] / 2 - dy * unit, now[2]));
+    } else {
+      const was = Math.hypot(before.x - other.x, before.y - other.y);
+      const is = Math.hypot(event.clientX - other.x, event.clientY - other.y);
+      wasDragged.current = true;
+      if (was > 0) {
+        const midX = (event.clientX + other.x) / 2 - rect.left;
+        const midY = (event.clientY + other.y) / 2 - rect.top;
+        apply(zoomAt(now, is / was, now[0] + midX * unit, now[1] + midY * unit));
+      }
+    }
+    pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  };
+
+  /**
+   * A pointer lifted, or taken away.
+   *
+   * @param event - The end.
+   */
+  const onPointerEnd = (event: PointerEvent<SVGSVGElement>): void => {
+    pointers.current.delete(event.pointerId);
+    if (pointers.current.size === 0) setDragging(false);
+  };
+
+  /**
+   * The keys: the arrows move the map, + and - zoom, 0 shows the whole world.
+   *
+   * @param event - The key.
+   */
+  const onKeyDown = (event: KeyboardEvent<SVGSVGElement>): void => {
+    const now = current.current;
+    const cx = now[0] + now[2] / 2;
+    const cy = now[1] + now[3] / 2;
+    const step = now[2] * 0.12;
+    const next =
+      event.key === 'ArrowLeft'
+        ? viewAround(cx - step, cy, now[2])
+        : event.key === 'ArrowRight'
+          ? viewAround(cx + step, cy, now[2])
+          : event.key === 'ArrowUp'
+            ? viewAround(cx, cy - step, now[2])
+            : event.key === 'ArrowDown'
+              ? viewAround(cx, cy + step, now[2])
+              : event.key === '+' || event.key === '='
+                ? zoomAt(now, ZOOM_STEP, cx, cy)
+                : event.key === '-'
+                  ? zoomAt(now, 1 / ZOOM_STEP, cx, cy)
+                  : event.key === '0'
+                    ? MAP_WORLD
+                    : null;
+    if (next === null) return;
+    event.preventDefault();
+    land();
+    apply(next);
+  };
+
+  /**
+   * Zooms about the middle of the view, flying.
+   *
+   * @param factor - Above 1 closer.
+   */
+  const zoomBy = (factor: number): void => {
+    const now = current.current;
+    fly(zoomAt(now, factor, now[0] + now[2] / 2, now[1] + now[3] / 2));
+  };
+
+  return {
+    view,
+    attach: setSvg,
+    isDragging,
+    /**
+     * Whether the last press was a drag, not a pick.
+     *
+     * @returns True after a drag.
+     */
+    didDrag: (): boolean => wasDragged.current,
+    fly,
+    zoomBy,
+    handlers: {
+      onPointerDown,
+      onPointerMove,
+      onPointerUp: onPointerEnd,
+      onPointerCancel: onPointerEnd,
+      onKeyDown,
+    },
+  };
+}
+
 /**
  * Renders the map card.
  *
@@ -108,10 +381,10 @@ export function FirewallMap(props: {
   const { t } = useTranslation();
   const { summary, overview } = props;
   const [show, setShow] = useState<MapShow>({ in: true, stop: true, out: true });
-  const [view, setView] = useState<'world' | 'europe'>('world');
   const [hovered, setHovered] = useState<string | null>(null);
   const { selected, onSelect: setSelected } = props;
   const [isPanelOpen, setPanelOpen] = useState(true);
+  const { view, attach, isDragging, didDrag, fly, zoomBy, handlers } = useMapView(selected);
 
   const fromInternet = summary.totals.letIn + summary.totals.stopped;
   const isQuiet = fromInternet === 0;
@@ -124,18 +397,10 @@ export function FirewallMap(props: {
   const maxStopped = Math.max(1, ...summary.countries.map((each) => each.stopped));
   const home =
     overview.home === null ? null : project(overview.home.longitude, overview.home.latitude);
-  // A country picked in Europe brings Europe close, as the house most likely is there too.
-  const picked = selected === null ? null : centreOf(selected);
-  const europe = MAP_VIEWS.europe;
-  const isPickedInEurope =
-    picked !== null &&
-    picked[0] >= europe[0] &&
-    picked[0] <= europe[0] + europe[2] &&
-    picked[1] >= europe[1] &&
-    picked[1] <= europe[1] + europe[3];
-  const shown = isPickedInEurope ? 'europe' : view;
-  const box = MAP_VIEWS[shown];
+  const box = view;
   const scale = box[2] / MAP_WIDTH;
+  // The marks (arcs, dots, the house) grow a little as the map comes closer, much less than the land.
+  const mark = scale ** 0.8;
 
   const routes = useMemo<Route[]>(() => {
     if (home === null) return [];
@@ -154,10 +419,13 @@ export function FirewallMap(props: {
     for (const each of summary.countries) {
       const centre = centreOf(each.country);
       // Too close to draw an arc: the house glows instead.
-      if (centre === null || Math.hypot(centre[0] - home[0], centre[1] - home[1]) < HALO * 1.6)
+      if (
+        centre === null ||
+        Math.hypot(centre[0] - home[0], centre[1] - home[1]) < HALO * 1.6 * mark
+      )
         continue;
       if (each.stopped > 0) {
-        const arc = arcBetween(centre, home, { stopAt: HALO });
+        const arc = arcBetween(centre, home, { stopAt: HALO * mark });
         list.push({
           key: `${each.country}-stop`,
           kind: 'stop',
@@ -194,7 +462,7 @@ export function FirewallMap(props: {
       }
     }
     return list;
-  }, [home, summary.countries]);
+  }, [home, summary.countries, mark]);
 
   const visible = routes.filter(
     (route) =>
@@ -280,33 +548,41 @@ export function FirewallMap(props: {
       }
     >
       <div
-        className={cn(
-          'relative mx-3.5 mt-3.5 mb-3.5 overflow-hidden rounded-tile bg-(--fw-sea) [--fw-land:color-mix(in_srgb,var(--color-foreground)_9%,var(--color-well))] [--fw-sea:var(--color-well)]',
-          shown === 'world' ? 'aspect-[1000/434.8]' : 'aspect-[300/130]',
-        )}
+        className="relative mx-3.5 mt-3.5 mb-3.5 aspect-[1000/434.8] overflow-hidden rounded-tile bg-(--fw-sea) [--fw-land:color-mix(in_srgb,var(--color-foreground)_9%,var(--color-well))] [--fw-sea:var(--color-well)]"
         onMouseLeave={() => {
           setHovered(null);
         }}
       >
         <svg
+          ref={attach}
           viewBox={box.join(' ')}
-          className="absolute inset-0 block size-full overflow-visible"
+          className={cn(
+            'absolute inset-0 block size-full touch-none outline-none select-none focus-visible:ring-3 focus-visible:ring-primary/40 focus-visible:ring-inset',
+            isDragging ? 'cursor-grabbing' : 'cursor-grab',
+          )}
           preserveAspectRatio="xMidYMid meet"
           role="img"
-          aria-label={t('firewall.map.label', 'World map of the connections')}
+          tabIndex={0}
+          aria-label={t(
+            'firewall.map.label',
+            'World map of the connections: the arrow keys move it, + and - zoom, 0 shows the whole world',
+          )}
+          {...handlers}
         >
           <path
             d={SPHERE}
             fill="var(--fw-sea)"
             stroke="var(--color-border)"
-            strokeWidth={0.8 * scale}
+            strokeWidth={0.8}
+            vectorEffect="non-scaling-stroke"
           />
           <path
             d={GRATICULE}
             fill="none"
             stroke="var(--color-border)"
             strokeOpacity={0.5}
-            strokeWidth={0.5 * scale}
+            strokeWidth={0.5}
+            vectorEffect="non-scaling-stroke"
           />
           <g>
             {MAP_COUNTRIES.map((country, index) => {
@@ -324,14 +600,17 @@ export function FirewallMap(props: {
                     maxStopped,
                   )}
                   stroke={isOn ? 'var(--color-foreground)' : 'var(--fw-sea)'}
-                  strokeWidth={(isOn ? 1.1 : 0.6) * Math.max(scale, 0.4)}
+                  strokeWidth={isOn ? 1.3 : 0.7}
+                  vectorEffect="non-scaling-stroke"
                   strokeLinejoin="round"
                   opacity={isDimmed ? 0.45 : 1}
-                  className={cn(traffic && 'cursor-pointer')}
+                  className={cn(traffic && !isDragging && 'cursor-pointer')}
                   onMouseEnter={() => {
                     setHovered(traffic ? country.code : null);
                   }}
                   onClick={() => {
+                    // The end of a drag is not a pick.
+                    if (didDrag()) return;
                     if (traffic) setSelected(selected === country.code ? null : country.code);
                   }}
                 />
@@ -374,14 +653,14 @@ export function FirewallMap(props: {
                 d={route.d}
                 fill="none"
                 stroke={`url(#fw-arc-${route.key})`}
-                strokeWidth={route.width * Math.max(scale, 0.45)}
+                strokeWidth={route.width * mark}
                 strokeLinecap="round"
                 strokeDasharray={
-                  route.kind === 'stop' ? `${String(2 * scale)} ${String(2.5 * scale)}` : undefined
+                  route.kind === 'stop' ? `${String(2 * mark)} ${String(2.5 * mark)}` : undefined
                 }
               />
             ))}
-            {home === null ? null : <MapShots routes={visible} scale={scale} home={home} />}
+            {home === null ? null : <MapShots routes={visible} mark={mark} home={home} />}
             {summary.countries.map((each) => {
               const centre = centreOf(each.country);
               if (centre === null || (selected !== null && selected !== each.country)) return null;
@@ -405,17 +684,17 @@ export function FirewallMap(props: {
                           summary.totals.letIn + summary.totals.stopped + summary.totals.out,
                         ),
                     )) *
-                Math.max(scale, 0.45);
+                mark;
               return (
                 <g key={each.country}>
                   <circle
                     cx={centre[0]}
                     cy={centre[1]}
-                    r={radius + 3 * scale}
+                    r={radius + 3 * mark}
                     fill="none"
                     stroke={TRAFFIC_TONE[tone]}
                     strokeOpacity={0.35}
-                    strokeWidth={0.6 * scale}
+                    strokeWidth={0.6 * mark}
                   />
                   <circle cx={centre[0]} cy={centre[1]} r={radius} fill={TRAFFIC_TONE[tone]} />
                 </g>
@@ -426,34 +705,29 @@ export function FirewallMap(props: {
                 <circle
                   cx={home[0]}
                   cy={home[1]}
-                  r={34 * Math.max(scale, 0.35)}
+                  r={34 * mark}
                   fill="url(#fw-home-glow)"
                   className="fw-glow"
                 />
                 <circle
                   cx={home[0]}
                   cy={home[1]}
-                  r={HALO * Math.max(scale, 0.35)}
+                  r={HALO * mark}
                   fill="none"
                   stroke="var(--color-primary)"
                   strokeOpacity={0.55}
-                  strokeWidth={0.8 * Math.max(scale, 0.35)}
-                  strokeDasharray={`${String(1.2 * Math.max(scale, 0.35))} ${String(1.6 * Math.max(scale, 0.35))}`}
+                  strokeWidth={0.8 * mark}
+                  strokeDasharray={`${String(1.2 * mark)} ${String(1.6 * mark)}`}
                 />
                 <circle
                   cx={home[0]}
                   cy={home[1]}
-                  r={5.2 * Math.max(scale, 0.35)}
+                  r={5.2 * mark}
                   fill="var(--fw-sea)"
                   stroke="var(--color-primary)"
-                  strokeWidth={1.2 * Math.max(scale, 0.35)}
+                  strokeWidth={1.2 * mark}
                 />
-                <circle
-                  cx={home[0]}
-                  cy={home[1]}
-                  r={2.4 * Math.max(scale, 0.35)}
-                  fill="var(--color-foreground)"
-                />
+                <circle cx={home[0]} cy={home[1]} r={2.4 * mark} fill="var(--color-foreground)" />
               </g>
             )}
           </g>
@@ -474,7 +748,10 @@ export function FirewallMap(props: {
           </span>
         )}
 
-        {hoveredTraffic === undefined || hovered === null || centreOf(hovered) === null ? null : (
+        {isDragging ||
+        hoveredTraffic === undefined ||
+        hovered === null ||
+        centreOf(hovered) === null ? null : (
           <CountryTip
             country={hoveredTraffic}
             style={place(centreOf(hovered) ?? [0, 0])}
@@ -483,10 +760,11 @@ export function FirewallMap(props: {
           />
         )}
 
-        <div className="absolute top-3.5 right-3.5 z-4 flex w-74 max-w-[calc(100%-28px)] flex-col overflow-hidden rounded-card border border-border-strong bg-surface/85 shadow-popover backdrop-blur-md">
+        <div className="absolute top-3.5 right-3.5 z-4 flex max-h-[calc(100%-28px)] w-74 max-w-[calc(100%-28px)] flex-col overflow-y-auto rounded-card border border-border-strong bg-surface/85 shadow-popover backdrop-blur-md">
           {selectedTraffic !== undefined && selected !== null ? (
             <CountryPanel
               country={selectedTraffic}
+              period={summary.period}
               isAdmitted={admitted.has(selected)}
               onBack={() => {
                 setSelected(null);
@@ -574,29 +852,29 @@ export function FirewallMap(props: {
         <div className="absolute right-3.5 bottom-3.5 z-2 flex flex-col overflow-hidden rounded-tile border border-border-strong bg-surface/90">
           <MapButton
             icon="plus"
-            label={t('firewall.map.zoomIn', 'Europe')}
-            isOn={shown === 'europe'}
+            label={t('firewall.map.zoomIn', 'Zoom in')}
+            isDisabled={box[2] <= MIN_VIEW_WIDTH}
             onClick={() => {
-              setView('europe');
+              zoomBy(ZOOM_STEP);
             }}
           />
           <span className="h-px bg-border" />
           <MapButton
             icon="minus"
-            label={t('firewall.map.zoomOut', 'Whole world')}
-            isOn={shown === 'world'}
+            label={t('firewall.map.zoomOut', 'Zoom out')}
+            isDisabled={box[2] >= MAP_WIDTH}
             onClick={() => {
-              setView('world');
+              zoomBy(1 / ZOOM_STEP);
             }}
           />
           <span className="h-px bg-border" />
           <MapButton
             icon="maximize-2"
             label={t('firewall.map.reset', 'Whole world, nothing picked')}
-            isOn={false}
+            isDisabled={false}
             onClick={() => {
-              setView('world');
               setSelected(null);
+              fly(MAP_WORLD);
             }}
           />
         </div>
@@ -636,14 +914,14 @@ export function FirewallMap(props: {
  * @param props - The button.
  * @param props.icon - Its icon.
  * @param props.label - What it does.
- * @param props.isOn - Whether its view is the one shown.
+ * @param props.isDisabled - Whether the map cannot go further that way.
  * @param props.onClick - Does it.
  * @returns The button.
  */
 function MapButton(props: {
   readonly icon: 'plus' | 'minus' | 'maximize-2';
   readonly label: string;
-  readonly isOn: boolean;
+  readonly isDisabled: boolean;
   readonly onClick: () => void;
 }) {
   return (
@@ -651,12 +929,9 @@ function MapButton(props: {
       type="button"
       aria-label={props.label}
       title={props.label}
-      aria-pressed={props.isOn}
+      disabled={props.isDisabled}
       onClick={props.onClick}
-      className={cn(
-        'inline-flex size-8.5 items-center justify-center text-foreground-muted hover:text-foreground',
-        props.isOn && 'text-foreground',
-      )}
+      className="inline-flex size-8.5 items-center justify-center text-foreground-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
     >
       <AppIcon id={props.icon} className="size-4" />
     </button>
@@ -725,7 +1000,7 @@ function CountryTip(props: {
         ) : null}
       </span>
       <span className="text-caption text-primary">
-        {t('firewall.map.clickFor', 'Click to keep only its routes')}
+        {t('firewall.map.clickFor', 'Click to come closer and see its addresses')}
       </span>
     </div>
   );
@@ -833,17 +1108,18 @@ function CountryLine(props: {
 }
 
 /**
- * A picked country in the panel: back to the list, and its numbers. Its addresses come with the address pages
- * (PLAN_FIREWALL.md F4).
+ * A picked country in the panel: back to the list, its numbers, its busiest addresses and the way to all of them.
  *
  * @param props - The country.
  * @param props.country - Its traffic.
+ * @param props.period - The period shown.
  * @param props.isAdmitted - Whether the country rule admits it.
  * @param props.onBack - Back to the list.
  * @returns The panel.
  */
 function CountryPanel(props: {
   readonly country: CountryTraffic;
+  readonly period: FirewallPeriod;
   readonly isAdmitted: boolean;
   readonly onBack: () => void;
 }) {
@@ -918,6 +1194,9 @@ function CountryPanel(props: {
         ))}
       </div>
       {country.addresses > 0 ? (
+        <CountryAddresses country={country.country} period={props.period} />
+      ) : null}
+      {country.addresses > 0 ? (
         <button
           type="button"
           onClick={() => {
@@ -929,6 +1208,65 @@ function CountryPanel(props: {
           <AppIcon id="chevron-right" className="size-4" />
         </button>
       ) : null}
+    </div>
+  );
+}
+
+/** How many of a country's addresses its panel lists. */
+const COUNTRY_ADDRESSES = 5;
+
+/**
+ * A country's busiest addresses in the period, each opening its dialog.
+ *
+ * @param props - The country.
+ * @param props.country - ISO 3166-1 alpha-2.
+ * @param props.period - The period shown.
+ * @returns The rows, or nothing while they load.
+ */
+function CountryAddresses(props: { readonly country: string; readonly period: FirewallPeriod }) {
+  const { open } = useAddressParam();
+  const query = useQuery<FirewallAddresses>({
+    queryKey: [...FIREWALL_QUERY_KEYS.addresses, 'country', props.period, props.country],
+    /**
+     * Reads them.
+     *
+     * @param context - What TanStack Query provides.
+     * @param context.signal - Cancels the request.
+     * @returns What it read.
+     */
+    queryFn: async ({ signal }) =>
+      fetchFirewallAddresses(
+        { period: props.period, country: props.country, limit: COUNTRY_ADDRESSES },
+        signal,
+      ),
+    refetchInterval: 30_000,
+  });
+  const items = query.data?.items ?? [];
+  if (items.length === 0) return null;
+  return (
+    <div className="mx-1.5 mt-2 flex flex-col gap-px">
+      {items.map((row) => (
+        <button
+          key={row.remote}
+          type="button"
+          onClick={() => {
+            open(row.remote);
+          }}
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 rounded-field px-2.5 py-1.75 text-left hover:bg-foreground/4"
+        >
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="truncate font-mono text-ui-sm text-foreground" title={row.remote}>
+              {shortAddress(row.remote)}
+            </span>
+            <span className="truncate text-micro text-foreground-subtle">
+              {row.person ?? row.org ?? ''}
+            </span>
+          </span>
+          <span className="font-mono text-caption text-foreground-muted">
+            {row.connections.toLocaleString()}
+          </span>
+        </button>
+      ))}
     </div>
   );
 }
@@ -954,15 +1292,15 @@ const KIND_OF_OUTCOME: Readonly<Record<string, Route['kind']>> = {
  * shot along its country's arc; a stopped one bursts at the halo and the halo flashes. Nothing moves with reduced
  * motion.
  *
- * @param props - The arcs drawn, the scale and the house.
+ * @param props - The arcs drawn, the size of the marks and the house.
  * @param props.routes - The arcs drawn now.
- * @param props.scale - The map's zoom, for the widths.
+ * @param props.mark - The size of the map's marks at its zoom, for the widths.
  * @param props.home - Where the house is.
  * @returns The shots.
  */
 function MapShots(props: {
   readonly routes: readonly Route[];
-  readonly scale: number;
+  readonly mark: number;
   readonly home: readonly [number, number];
 }) {
   const isReduced = useReducedMotion();
@@ -974,7 +1312,7 @@ function MapShots(props: {
     () => new Map(props.routes.map((route) => [route.key, route])),
     [props.routes],
   );
-  const width = Math.max(props.scale, 0.45);
+  const width = props.mark;
 
   useLiveTopic('firewall', (message) => {
     if (isReduced || message.type !== 'firewall_live' || message.live.isFull) return;
@@ -1028,11 +1366,11 @@ function MapShots(props: {
           key={`halo-${String(flash)}`}
           cx={props.home[0]}
           cy={props.home[1]}
-          r={HALO * Math.max(props.scale, 0.35)}
+          r={HALO * props.mark}
           className="fw-halo-flash"
           fill="none"
           stroke={TRAFFIC_TONE.stop}
-          strokeWidth={1.6 * Math.max(props.scale, 0.35)}
+          strokeWidth={1.6 * props.mark}
         />
       )}
     </g>
