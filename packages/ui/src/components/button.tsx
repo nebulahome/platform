@@ -67,7 +67,7 @@ const button = cva(
  * @returns The classes.
  */
 export function buttonFace(look: VariantProps<typeof button>): string {
-  return button(look).replaceAll('hover:enabled:', 'hover:');
+  return cn(button(look)).replaceAll('hover:enabled:', 'hover:');
 }
 
 /** What a button accepts, on top of the native attributes. */
