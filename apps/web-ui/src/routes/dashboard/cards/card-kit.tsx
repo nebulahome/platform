@@ -10,7 +10,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, Switch, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, Switch, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { powerCommand } from '@/library/entity-control';
@@ -67,7 +67,7 @@ export function BigValue(props: BigValueProps) {
       {unit === undefined || unit === '' ? null : (
         <span
           className={cn(
-            'ml-[3px] font-normal tracking-normal text-foreground-subtle',
+            'ml-0.75 font-normal tracking-normal text-foreground-subtle',
             BIG[size].unit,
           )}
         >
@@ -101,6 +101,106 @@ export function Caption(props: { readonly children: ReactNode; readonly classNam
   );
 }
 
+/** What the frame of a card's head needs. */
+export type CardHeadFrameProps = {
+  /** The 32 px chip at the left: an entity's tile, a glyph on a ground, initials. */
+  readonly mark: ReactNode;
+
+  /** The card's name. */
+  readonly title: ReactNode;
+
+  /** The line under it; none when absent or empty. */
+  readonly subtitle?: ReactNode;
+
+  /** Whether the line under it is figures that should keep their width: "4 of 6 on". */
+  readonly isTabular?: boolean;
+
+  /** What sits at the right: a switch, a badge, Offline; none when absent. */
+  readonly tail?: ReactNode;
+};
+
+/**
+ * Renders the frame every card's head is drawn in: the chip, the name over a quieter line, and
+ * what sits at the right.
+ *
+ * @param props - See {@link CardHeadFrameProps}.
+ * @returns The head.
+ */
+export function CardHeadFrame(props: CardHeadFrameProps) {
+  const { mark, title, subtitle, isTabular = false, tail } = props;
+
+  return (
+    <div className="flex h-8 shrink-0 items-center gap-2.5">
+      {mark}
+      <div className="flex min-w-0 grow flex-col">
+        <span className="truncate text-ui leading-4.5 font-medium text-foreground">{title}</span>
+        {subtitle === undefined || subtitle === null || subtitle === '' ? null : (
+          <span
+            className={cn(
+              'truncate text-caption leading-4 text-foreground-subtle',
+              isTabular && 'tabular-nums',
+            )}
+          >
+            {subtitle}
+          </span>
+        )}
+      </div>
+      {tail === undefined || tail === null ? null : (
+        <div className="flex shrink-0 items-center gap-2">{tail}</div>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Renders the pill a card's head shows when the thing cannot be reached.
+ *
+ * @returns The pill.
+ */
+export function OfflinePill() {
+  const { t } = useTranslation();
+
+  return (
+    <span className="inline-flex h-6 shrink-0 items-center gap-1.5 rounded-pill border border-border-strong px-2.5 text-caption font-medium text-foreground-muted">
+      <AppIcon id="wifi-off" size={12} />
+      {t('dashboard.cards.kit.offline', 'Offline')}
+    </span>
+  );
+}
+
+/**
+ * Works out what a card's head says first at its right: that the thing cannot be reached, its
+ * own tail, or - when the card may only be looked at - an eye in place of the tail.
+ *
+ * @param state - The card's state.
+ * @param state.isOffline - Whether the thing cannot be reached.
+ * @param state.canControl - Whether the card may command it.
+ * @param state.tail - What the card puts at the right: its switch, a badge.
+ * @returns What sits at the right.
+ */
+export function cardEnd(state: {
+  readonly isOffline: boolean;
+  readonly canControl: boolean;
+  readonly tail: ReactNode;
+}): ReactNode {
+  const { isOffline, canControl, tail } = state;
+
+  if (isOffline) {
+    return <OfflinePill />;
+  }
+
+  return canControl || tail === undefined ? (
+    tail
+  ) : (
+    <span
+      className="inline-flex text-foreground-subtle"
+      title={translate('dashboard.cards.kit.viewOnly', 'View only')}
+    >
+      <AppIcon id="eye" size={14} />
+    </span>
+  );
+}
+
 /** What a card's head needs. */
 export type CardHeadProps = {
   /** The card. */
@@ -125,54 +225,81 @@ export type CardHeadProps = {
  * @returns The head.
  */
 export function CardHead(props: CardHeadProps) {
-  const { t } = useTranslation();
-
   const { model, isActive, tail, tone } = props;
-  const { reading } = model;
-  const isOffline = !reading.isAvailable;
-  const end = isOffline ? (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-pill border border-border-strong px-2.5 text-caption font-medium text-foreground-muted">
-      <AppIcon id="wifi-off" size={12} />
-      {t('dashboard.cards.kit.offline', 'Offline')}
-    </span>
-  ) : model.canControl || tail === undefined ? (
-    tail
-  ) : (
-    <span
-      className="inline-flex text-foreground-subtle"
-      title={t('dashboard.cards.kit.viewOnly', 'View only')}
-    >
-      <AppIcon id="eye" size={14} />
-    </span>
-  );
+  const isOffline = !model.reading.isAvailable;
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2.5">
-      <EntityTile
-        icon={model.icon}
-        kind={model.kind}
-        isActive={isActive}
-        isAvailable={!isOffline}
-        className={
-          isOffline || tone === undefined
-            ? ''
-            : tone === 'warning'
-              ? 'bg-warning/14 text-warning'
-              : 'bg-danger/14 text-danger'
-        }
-        size="medium"
-      />
-      <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium text-foreground">
-          {model.title}
-        </span>
-        {model.subtitle === null || model.subtitle === '' ? null : (
-          <span className="truncate text-caption leading-4 text-foreground-subtle">
-            {model.subtitle}
-          </span>
-        )}
-      </div>
-      {end === undefined ? null : <div className="flex shrink-0 items-center gap-2">{end}</div>}
+    <CardHeadFrame
+      mark={
+        <EntityTile
+          icon={model.icon}
+          kind={model.kind}
+          isActive={isActive}
+          isAvailable={!isOffline}
+          className={
+            isOffline || tone === undefined
+              ? ''
+              : tone === 'warning'
+                ? 'bg-warning/14 text-warning'
+                : 'bg-danger/14 text-danger'
+          }
+          size="medium"
+        />
+      }
+      title={model.title}
+      subtitle={model.subtitle}
+      tail={cardEnd({ isOffline, canControl: model.canControl, tail })}
+    />
+  );
+}
+
+/**
+ * Renders the state a small card ends on, in a large word after a dot: Locked, Home, 3 open.
+ *
+ * @param props - The state.
+ * @param props.word - What it is.
+ * @param props.dot - The dot's colour class, `bg-current` (the word's colour) unless said; null
+ *   for none.
+ * @param props.className - The word's colour class.
+ * @returns The word.
+ */
+export function StateWord(props: {
+  readonly word: string;
+  readonly dot?: string | null;
+  readonly className?: string | undefined;
+}) {
+  const { word, dot = 'bg-current', className } = props;
+
+  return (
+    <span
+      className={cn(
+        'flex min-w-0 items-center gap-2 text-[20px] font-medium whitespace-nowrap transition-colors duration-200',
+        className,
+      )}
+    >
+      {dot === null ? null : (
+        <span
+          aria-hidden="true"
+          className={cn('size-2 shrink-0 rounded-full transition-colors duration-200', dot)}
+        />
+      )}
+      <span className="truncate">{word}</span>
+    </span>
+  );
+}
+
+/**
+ * Renders what a card says, centred in its room, when it has nothing to show: nothing happened,
+ * nothing planned, no sensor yet.
+ *
+ * @param props - The words.
+ * @param props.children - What it says.
+ * @returns The message.
+ */
+export function CardEmpty(props: { readonly children: ReactNode }) {
+  return (
+    <div className="flex grow items-center justify-center text-center text-caption text-foreground-subtle">
+      {props.children}
     </div>
   );
 }
@@ -275,7 +402,7 @@ export function BarSlider(props: BarSliderProps) {
           />
           <span
             aria-hidden="true"
-            className="absolute inset-y-2 w-[3px] rounded-[2px] bg-knob opacity-90 transition-[left] duration-150 ease-out"
+            className="absolute inset-y-2 w-0.75 rounded-[2px] bg-knob opacity-90 transition-[left] duration-150 ease-out"
             /* eslint-disable-next-line react/forbid-dom-props -- the tick sits at the value. */
             style={{ left: `calc(${String(percent)}% - 6px)` }}
           />
@@ -387,7 +514,7 @@ export function DayBlocks(props: {
   const { hours, color, label } = props;
 
   return (
-    <div role="img" aria-label={label} className="flex gap-[3px]">
+    <div role="img" aria-label={label} className="flex gap-0.75">
       {hours.map((isOn, index) => (
         <span
           // The hours keep their place: the index is the hour.
@@ -518,13 +645,9 @@ export function NoAnswer(props: {
             : t('dashboard.cards.kit.whatDidNotAnswer', '{{what}} · did not answer', { what })}
         </span>
       </span>
-      <button
-        type="button"
-        className="press-scale relative z-10 inline-flex h-7.5 shrink-0 items-center rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui-sm font-medium text-foreground hover:bg-surface-high"
-        onClick={command.retry}
-      >
+      <Button variant="ghost" size="compact" className="relative z-10" onClick={command.retry}>
         {t('dashboard.cards.kit.tryAgain', 'Try again')}
-      </button>
+      </Button>
     </span>
   );
 }

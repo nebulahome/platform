@@ -15,7 +15,18 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router';
 
 import type { ComposeOperation, ContainerSummary } from '@nebulahome/contracts';
-import { Badge, Button, Modal, Panel, PanelNote, Switch, StatusDot, toast } from '@nebulahome/ui';
+import {
+  Badge,
+  Button,
+  DetailPlaceholder,
+  FormMessage,
+  Modal,
+  Panel,
+  PanelNote,
+  StatusDot,
+  Switch,
+  toast,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import {
@@ -37,7 +48,6 @@ import {
   ContainerTile,
   dotOf,
 } from '@/routes/containers/container-parts';
-import { DetailPlaceholder } from '@/routes/library/detail-page';
 import { Fact } from '@/routes/library/entity/fact';
 import { LibraryPage } from '@/routes/library/library-page';
 import { MetaLine, Stat } from '@/routes/library/meta-line';
@@ -76,7 +86,7 @@ function ContainerRow(props: { readonly container: ContainerSummary }) {
 
   return (
     <li
-      className={`${ROW_COLUMNS} relative border-b border-border px-5.5 py-3.5 transition-colors last:border-b-0 hover:bg-surface-raised has-[[data-row-link]:focus-visible]:ring-3 has-[[data-row-link]:focus-visible]:ring-primary/25 has-[[data-row-link]:focus-visible]:ring-inset`}
+      className={`${ROW_COLUMNS} relative border-b border-border px-5.5 py-3.5 transition-colors last:border-b-0 hover:bg-surface-raised has-[[data-row-link]:focus-visible]:shadow-focus has-[[data-row-link]:focus-visible]:ring-inset`}
     >
       <span className="flex min-w-0 items-center gap-3">
         <StatusDot tone={dot.tone} title={dot.title} isBusy={dot.isBusy} />
@@ -217,9 +227,7 @@ function RemoveDialog(props: {
       footer={
         <>
           {removal.error === null ? null : (
-            <p role="alert" className="mr-auto text-ui text-danger">
-              {toMessage(removal.error)}
-            </p>
+            <FormMessage className="mr-auto">{toMessage(removal.error)}</FormMessage>
           )}
           <Button variant="ghost" disabled={removal.isPending} onClick={props.onClose}>
             {t('common.cancel', 'Cancel')}

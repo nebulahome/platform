@@ -22,9 +22,20 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DeviceView, IntegrationState, IntegrationVendorView } from '@nebulahome/contracts';
-import { AppIcon, Badge, cn, Collapse, IconButton, Panel, type BadgeTone } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Badge,
+  cn,
+  Collapse,
+  CountTag,
+  IconButton,
+  NoMatches,
+  Panel,
+  SearchField,
+  SortHeader,
+  type BadgeTone,
+} from '@nebulahome/ui';
 
-import { SortHeader } from '@/components/sort-header';
 import { collator } from '@/i18n/formatters';
 import { relativeTime } from '@/lib/format-time';
 import { markMatch } from '@/lib/mark-match';
@@ -43,12 +54,9 @@ import {
   VENDOR_DEVICE_FILTER_CODEC,
   type DeviceSort,
 } from '@/library/vendor-device-filters';
-import { CountTag } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { DeviceIcon, useDeviceIcons } from '@/routes/library/device-icon';
 import { MatterTag } from '@/routes/library/matter-tag';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import {
   VendorDeviceFilterSheet,
   type VendorDeviceChoices,
@@ -88,7 +96,7 @@ const COLUMNS_WITH_PARTS =
 const LINE = 'pointer-events-none absolute left-10 border-border-strong';
 
 /** Where the search matched in a name. */
-const MARK = 'rounded-xs bg-primary/25 text-inherit';
+const MARK = 'rounded-check bg-primary/25 text-inherit';
 
 /**
  * The ground of a row: washed red while failing, lifted under the pointer.
@@ -567,7 +575,7 @@ export function VendorDevicesTab(props: VendorDevicesTabProps) {
                                   aria-hidden="true"
                                   className={cn(
                                     LINE,
-                                    'top-0 h-1/2 w-4.5 rounded-bl-[8px] border-b border-l',
+                                    'top-0 h-1/2 w-4.5 rounded-bl-chip border-b border-l',
                                   )}
                                 />
                               ) : (

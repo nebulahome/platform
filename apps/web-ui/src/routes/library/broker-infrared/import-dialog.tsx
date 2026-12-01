@@ -18,19 +18,19 @@ import {
   Checkbox,
   cn,
   Collapse,
+  FileDrop,
   Modal,
-  Note,
+  ModalActions,
   TextArea,
   TextField,
 } from '@nebulahome/ui';
 
-import { FileDrop } from '@/components/file-drop';
-import { toMessage } from '@/lib/error-message';
 import {
   importInfraredButtons,
   parseInfraredImport,
   testInfraredCode,
 } from '@/library/infrared-api';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 
 import { ProtocolPill } from './infrared-parts';
@@ -157,28 +157,25 @@ export function ImportDialog(props: ImportDialogProps) {
       closeLabel={t('common.close', 'Close')}
       closesOnBackdrop={text === ''}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              disabled={picked.length === 0 || picked.some((item) => item.name === '')}
-              isBusy={save.isPending}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              <AppIcon id="upload" size={15} />
-              {t('brokers.infrared.import.submit', {
-                count: picked.length,
-                defaultValue_one: 'Import {{count}} button',
-                defaultValue_other: 'Import {{count}} buttons',
-              })}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            disabled={picked.length === 0 || picked.some((item) => item.name === '')}
+            isBusy={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            <AppIcon id="upload" size={15} />
+            {t('brokers.infrared.import.submit', {
+              count: picked.length,
+              defaultValue_one: 'Import {{count}} button',
+              defaultValue_other: 'Import {{count}} buttons',
+            })}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4 px-6 py-5">
@@ -329,13 +326,7 @@ export function ImportDialog(props: ImportDialogProps) {
           </div>
         )}
 
-        {[parsed.error, test.error, save.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[parsed.error, test.error, save.error]} />
       </div>
     </Modal>
   );

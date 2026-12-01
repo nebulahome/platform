@@ -14,13 +14,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { TAG_COLORS, type TagColor, type TagUpdate, type TagView } from '@nebulahome/contracts';
-import { Button, ColorSwatches, Modal } from '@nebulahome/ui';
+import { ColorSwatches, FormMessage, Modal } from '@nebulahome/ui';
 
 import { listFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { createTag, deleteTag, LIBRARY_QUERY_KEYS, updateTag } from '@/library/api';
 import { ConfirmRemoval } from '@/routes/library/confirm-removal';
+import { EditFooter } from '@/routes/library/edit-footer';
 import { NameIconField } from '@/routes/library/name-icon-field';
 
 /** What the dialog is for: a new tag, or one that exists. */
@@ -223,27 +224,19 @@ export function TagDialog(props: TagDialogProps) {
             }}
           />
         ) : (
-          <>
-            {existing === undefined ? null : (
-              <Button
-                variant="danger"
-                disabled={isBusy}
-                className="mr-auto"
-                onClick={() => {
-                  setProblem(null);
-                  setConfirming(true);
-                }}
-              >
-                {t('common.delete', 'Delete')}
-              </Button>
-            )}
-            <Button variant="ghost" disabled={isBusy} onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button isBusy={save.isPending} disabled={removal.isPending} onClick={submit}>
-              {existing === undefined ? t('common.create', 'Create') : t('common.save', 'Save')}
-            </Button>
-          </>
+          <EditFooter
+            isNew={existing === undefined}
+            removeLabel={t('common.delete', 'Delete')}
+            isBusy={isBusy}
+            isSaving={save.isPending}
+            isRemoving={removal.isPending}
+            onRemove={() => {
+              setProblem(null);
+              setConfirming(true);
+            }}
+            onCancel={onClose}
+            onSave={submit}
+          />
         )
       }
     >
@@ -265,11 +258,7 @@ export function TagDialog(props: TagDialogProps) {
           onChange={setColor}
           disabled={isBusy}
         />
-        {problem === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {problem}
-          </p>
-        )}
+        {problem === null ? null : <FormMessage>{problem}</FormMessage>}
       </div>
     </Modal>
   );

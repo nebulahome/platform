@@ -25,7 +25,7 @@ export function WellRow(props: WellRowProps) {
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 rounded-inner border border-border bg-well px-4 py-3.5">
       <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.75">
         <span className="text-ui">{props.title}</span>
-        <span className="text-caption leading-[1.45] text-foreground-subtle">{props.line}</span>
+        <span className="text-caption text-foreground-subtle">{props.line}</span>
       </div>
       {props.children}
     </div>

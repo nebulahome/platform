@@ -2098,7 +2098,12 @@
     "stars_one": "{{count}} stella",
     "stars_other": "{{count}} stelle",
     "whatInstallingDoes": "Cosa fa l'installazione",
-    "worksWith": "Funziona con"
+    "worksWith": "Funziona con",
+    "stateFacet": {
+      "selected_one": "{{count}} selezionato",
+      "selected_many": "{{count}} selezionati",
+      "selected_other": "{{count}} selezionati"
+    }
   },
   "colours": {
     "amber": "Ambra",
@@ -2461,10 +2466,7 @@
       "severalContainersFromA": "Più container da un file compose",
       "stopped": "Fermi",
       "you": "Tu",
-      "status": "Stato",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati"
+      "status": "Stato"
     },
     "count_many": "{{count}} container",
     "count_one": "{{count}} container",
@@ -4771,10 +4773,6 @@
       "rooms_many": "{{count}} stanze",
       "rooms_other": "{{count}} stanze",
       "fileAliases": "{{count}} alias",
-      "status": "Stato",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati",
       "ok": "OK"
     },
     "areaDialog": {
@@ -4900,7 +4898,6 @@
       "mode": "Modalità",
       "narrowTheAutomations": "Filtra le automazioni",
       "neverRun": "Mai eseguite",
-      "status": "Stato",
       "sun": "Sole",
       "time": "Orario",
       "trigger": "Attivazione",
@@ -4909,10 +4906,7 @@
       "lastRunFailed": "Ultima esecuzione fallita",
       "calendar": "Calendario",
       "missingEntities": "Entità mancanti",
-      "showOnly": "Mostra solo",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati"
+      "showOnly": "Mostra solo"
     },
     "automationRow": {
       "itsDefinitionIsNot": "La sua definizione non ha una forma che questa versione capisca.",
@@ -5367,12 +5361,8 @@
       "recentlyAdded": "Aggiunte di recente",
       "showOnly": "Mostra solo",
       "sortBy": "Ordina per",
-      "status": "Stato",
       "updateReady": "Aggiornamento pronto",
-      "wire": "Collegamento",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati"
+      "wire": "Collegamento"
     },
     "integrations": {
       "brandsProtocolsAndServices": "Marche, protocolli e servizi",
@@ -5795,9 +5785,6 @@
       "notAddedYet_other": "Non ancora aggiunti? {{count}} dispositivi sentiti in rete dall'hub aspettano in",
       "searchLooksAt": "La ricerca guarda nomi, modelli, stanze e indirizzi.",
       "searchVendorDevices": "Cerca tra i dispositivi {{name}}",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati",
       "show": "Mostra",
       "showEverything": "Tutto",
       "showMain": "Dispositivi principali",
@@ -6859,10 +6846,7 @@
       "state": "Stato",
       "updatesOut_many": "{{count}} aggiornamenti usciti",
       "updatesOut_one": "{{count}} aggiornamento uscito",
-      "updatesOut_other": "{{count}} aggiornamenti usciti",
-      "selected_one": "{{count}} selezionato",
-      "selected_many": "{{count}} selezionati",
-      "selected_other": "{{count}} selezionati"
+      "updatesOut_other": "{{count}} aggiornamenti usciti"
     },
     "sdkUi": {
       "packageHookWasCalled": "Un hook di un pacchetto è stato chiamato fuori da un componente del pacchetto"
@@ -7787,6 +7771,12 @@
     "setupSteps": {
       "optional": "facoltativo",
       "position": "Passo {{step}} di {{count}}"
+    },
+    "statusFacet": {
+      "status": "Stato",
+      "selected_one": "{{count}} selezionato",
+      "selected_many": "{{count}} selezionati",
+      "selected_other": "{{count}} selezionati"
     },
     "stepper": {
       "lower": "Diminuisci {{label}}",
@@ -8846,21 +8836,38 @@
       "stale": "Attivo · non sorveglia dalle {{time}}"
     },
     "tiles": {
+      "chart1h": "{{what}} ogni 2 minuti, ultima ora",
+      "chart24h": "{{what}} ogni 30 minuti, ultime 24 ore",
+      "chart30d": "{{what}} ogni giorno, ultimi 30 giorni",
+      "chart7d": "{{what}} ogni 6 ore, ultimi 7 giorni",
       "connections": "Connessioni",
       "data": "Dati",
       "fewer": "{{n}}% in meno",
-      "inside": "{{n}} nella tua rete",
+      "less": "{{n}}% in meno",
       "letIn": "Entrati da internet",
-      "letInFrom": "Da {{addresses}} indirizzi in {{countries}} paesi",
       "more": "{{n}}% in più",
+      "noBeforeConnections": "Nessuna connessione nel periodo prima",
+      "noBeforeData": "Niente ricevuto nel periodo prima",
+      "noBeforeLetIn": "Nessuno da fuori nel periodo prima",
+      "noBeforeStopped": "Niente fermato nel periodo prima",
       "nobodyTried": "Nessuno da fuori si è connesso",
       "notMeasured": "Non misurati su questo computer",
-      "received": "Ricevuti",
+      "now": "adesso",
       "rulesReady": "Le regole sono pronte per quando succede",
-      "sent": "inviati",
+      "same": "Uguale al periodo prima",
       "stopped": "Fermati",
-      "stoppedFrom": "Da {{addresses}} indirizzi in {{countries}} paesi",
-      "thanBefore": "del periodo prima"
+      "thanBefore": "del periodo prima",
+      "unitConnections_many": "connessioni",
+      "unitConnections_one": "connessione",
+      "unitConnections_other": "connessioni",
+      "unitLetIn_many": "entrati",
+      "unitLetIn_one": "entrato",
+      "unitLetIn_other": "entrati",
+      "unitStopped_many": "fermati",
+      "unitStopped_one": "fermato",
+      "unitStopped_other": "fermati",
+      "zeroConnections": "Ancora nessuna connessione",
+      "zeroData": "Ancora niente ricevuto"
     },
     "traffic": {
       "connections": "Connessioni",

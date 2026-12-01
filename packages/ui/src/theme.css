@@ -105,6 +105,16 @@
   --color-primary-ring: rgb(124 134 255 / 0.25);
 
   /**
+   * The pointer's light on a surface's border (RULES.md 15.3, "The one light is the pointer's"):
+   * a soft periwinkle in the dark theme, the primary in the light one. The peak and the middle of
+   * its glow, and how far from the pointer a border catches it.
+   */
+  --color-reveal: #ced4ff;
+  --reveal-peak: 22%;
+  --reveal-mid: 5%;
+  --reveal-radius: 170px;
+
+  /**
    * The handle of a switch that is on, and of a slider: the lightest thing on a control in both
    * themes, so the part a finger moves never sinks into its track. Off, a switch's knob is
    * `foreground-muted`.
@@ -131,6 +141,15 @@
 
   /** Thread, on a network map: its links, its routers. */
   --color-thread: #e879f9;
+
+  /** Bluetooth: its broker's mark, its scanners, the links of its map. The same in both themes. */
+  --color-bluetooth: #5b9dff;
+
+  /** Infrared: the remotes, the blasters, a signal being learned. The same in both themes. */
+  --color-infrared: #f7895c;
+
+  /** A serial port and what hangs off it. The same in both themes. */
+  --color-serial: #f0c27b;
 
   /* --- states ------------------------------------------------------------------------------ */
 
@@ -207,6 +226,92 @@
   --color-house-panel-cell: #090c1c;
   --color-house-panel-glare: #8fa3dc;
 
+  /*
+   * --- art ---------------------------------------------------------------------------------
+   * The colours of the entity sheet's drawings (`routes/library/entity/sheet/illustrations/`):
+   * a window at dusk, a garage door, a fan, a garden, a street map, a record's cover. A drawing
+   * is a picture, not the interface, so these are the same in both themes and never a ground of
+   * the theme's own (`surface-high` is not the shade of a blind, even where the values meet).
+   */
+
+  /* Shared by several drawings: frames, shades, metal, the deep night behind them. */
+  --color-art-frame: #2d3352;
+  --color-art-shade: #1b1f35;
+  --color-art-steel: #3a4170;
+  --color-art-deep: #10142a;
+  --color-art-slate: #1f2440;
+  --color-art-block: #151a30;
+
+  /* A window at dusk, its blind, its slats, its curtains. */
+  --color-art-sky: #24306b;
+  --color-art-dusk: #5a4aa8;
+  --color-art-sunset: #ffb36b;
+  --color-art-hill: #1a1d3a;
+  --color-art-slat-edge: #4a5287;
+  --color-art-slat: #343b6a;
+  --color-art-slat-face: #5a63a0;
+  --color-art-slat-back: #2c3260;
+  --color-art-slat-groove: #262b45;
+  --color-art-rail: #6b74b0;
+  --color-art-curtain: #6b4a8f;
+  --color-art-curtain-fold: #563a78;
+
+  /* A garage behind its door, and the car in it. */
+  --color-art-garage: #0a0c16;
+  --color-art-garage-glow: #2a2210;
+  --color-art-garage-floor: #4a3814;
+  --color-art-car: #1b2038;
+
+  /* A fan on its stand. */
+  --color-art-fan-floor: #0b0e1c;
+  --color-art-fan-stand: #343b62;
+  --color-art-fan-head: #121733;
+  --color-art-fan-head-edge: #0b0e1d;
+  --color-art-fan-hub: #161a2e;
+
+  /* A vacuum's map of rooms, and a mower's garden. */
+  --color-art-map-floor: #0a0c17;
+  --color-art-room: #121528;
+  --color-art-room-edge: #20243c;
+  --color-art-grass: #2f8a55;
+  --color-art-grass-stripe: #297a4b;
+  --color-art-grass-mown: #36985f;
+  --color-art-grass-mown-stripe: #2e8653;
+  --color-art-patio: #2a2f55;
+  --color-art-bush: #3fa06a;
+  --color-art-bush-shade: #1f5e3b;
+  --color-art-mower: #f2f3ff;
+
+  /* A camera's room before its first picture. */
+  --color-art-camera-sky: #1e2438;
+  --color-art-camera-wall: #161a2c;
+  --color-art-camera-floor: #10131f;
+  --color-art-camera-ground: #191d30;
+
+  /* A street map. */
+  --color-art-street-ground: #0f1324;
+  --color-art-street: #232947;
+  --color-art-river: #1a2a4a;
+
+  /* A record's cover, a television with nothing on, live radio. */
+  --color-art-record-gold: #ffb35c;
+  --color-art-record-violet: #5b3fd1;
+  --color-art-tv-top: #1b1f3a;
+  --color-art-tv-bottom: #0e1020;
+  --color-art-radio: #3a1d5c;
+
+  /* The hues round a lamp's "any colour" ring, and a white light's warm-to-cool strip. */
+  --color-art-hue-red: #f75d59;
+  --color-art-hue-amber: #ffc247;
+  --color-art-hue-green: #52cd86;
+  --color-art-hue-cyan: #4fd0ee;
+  --color-art-hue-indigo: #7c86ff;
+  --color-art-hue-violet: #a78bfa;
+  --color-art-hue-rose: #ff5c9d;
+  --color-art-kelvin-warm: #ff9f43;
+  --color-art-kelvin-mid: #fff1dc;
+  --color-art-kelvin-cool: #c9dcff;
+
   /* --- shape ---------------------------------------------------------------------------- */
   /*
    * A pill is a control; a rounded rectangle holds things. A control inside a card takes the step
@@ -240,6 +345,13 @@
   --text-label--line-height: 1.3;
   --text-label--letter-spacing: 0.08em;
   --text-label--font-weight: 400;
+
+  /**
+   * The smallest text, in either family: an axis tick, a map's label, a count on a chip. Never a
+   * sentence, and without the label's tracking or capitals.
+   */
+  --text-micro: 11px;
+  --text-micro--line-height: 1.3;
 
   /** Hints, counts and timestamps; a field's label at weight 500. */
   --text-caption: 12px;
@@ -316,6 +428,11 @@
   --text-mono-reading: 40px;
   --text-mono-reading--line-height: 1;
   --text-mono-reading--letter-spacing: -0.04em;
+
+  /** A tile's big number: the firewall's connections, data, let in, stopped. Mono, set tight. */
+  --text-stat: 32px;
+  --text-stat--line-height: 1;
+  --text-stat--letter-spacing: -0.04em;
 
   /**
    * A code read one character at a time: the six digits of a second factor, one per box. Opened
@@ -841,7 +958,7 @@
 @utility bluetooth-glow {
   background-image: radial-gradient(
     120% 120% at 0% 0%,
-    color-mix(in srgb, #5b9dff 20%, transparent),
+    color-mix(in srgb, var(--color-bluetooth) 20%, transparent),
     transparent 60%
   );
 }
@@ -849,7 +966,7 @@
 @utility serial-glow {
   background-image: radial-gradient(
     120% 120% at 0% 0%,
-    color-mix(in srgb, #f0c27b 18%, transparent),
+    color-mix(in srgb, var(--color-serial) 18%, transparent),
     transparent 60%
   );
 }
@@ -857,7 +974,7 @@
 @utility infrared-glow {
   background-image: radial-gradient(
     120% 120% at 0% 0%,
-    color-mix(in srgb, #f7895c 18%, transparent),
+    color-mix(in srgb, var(--color-infrared) 18%, transparent),
     transparent 60%
   );
 }

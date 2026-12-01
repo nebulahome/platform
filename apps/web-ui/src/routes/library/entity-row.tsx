@@ -136,7 +136,7 @@ export function EntityRow(props: EntityRowProps) {
       {...handle}
       data-link-row={entity.entityId}
       className={cn(
-        'relative flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 transition-[opacity,background-color] first:border-t-0 has-[[data-row-link]:focus-visible]:ring-3 has-[[data-row-link]:focus-visible]:ring-primary/25',
+        'relative flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 transition-[opacity,background-color] first:border-t-0 has-[[data-row-link]:focus-visible]:shadow-focus',
         look === 'dimmed' && 'opacity-35',
         look === 'rest' && !isEnabled && 'opacity-50',
         look === 'target' &&
@@ -248,7 +248,7 @@ export function EntityRow(props: EntityRowProps) {
             onClick={() => {
               onConfigure(entity);
             }}
-            className="relative z-10 flex size-7 items-center justify-center rounded-chip text-foreground-subtle transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none"
+            className="relative z-10 flex size-7 items-center justify-center rounded-chip text-foreground-subtle transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
           >
             <AppIcon id="wrench" size={15} />
           </button>

@@ -20,7 +20,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { AreaView } from '@nebulahome/contracts';
-import { AppIcon, Button } from '@nebulahome/ui';
+import { AppIcon, Button, NoMatches, SearchField } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { removalImpact } from '@/lib/area-tree';
@@ -33,8 +33,6 @@ import { FloorSection } from '@/routes/library/floor-section';
 import { HouseDialog, type HouseDialogTarget } from '@/routes/library/house-dialog';
 import { HOUSE_ICON, HousePanel } from '@/routes/library/house-panel';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { useAreas } from '@/routes/library/use-areas';
 
 /** What is in it when nothing is. */

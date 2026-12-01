@@ -30,7 +30,7 @@ import {
   type JsonObject,
   type SetupGroup,
 } from '@nebulahome/contracts';
-import { Button, Modal, SelectField } from '@nebulahome/ui';
+import { Button, FormMessage, Modal, SelectField } from '@nebulahome/ui';
 
 import { roomChoices } from '@/lib/area-tree';
 import { toMessage } from '@/lib/error-message';
@@ -388,11 +388,7 @@ export function AdoptDialog(props: AdoptDialogProps) {
           </div>
         ) : null}
 
-        {errors.general === undefined ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {errors.general}
-          </p>
-        )}
+        {errors.general === undefined ? null : <FormMessage>{errors.general}</FormMessage>}
       </div>
     </Modal>
   );

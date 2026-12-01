@@ -27,9 +27,10 @@ import type { ReactNode } from 'react';
 import { Logo } from '@nebulahome/ui';
 
 import { Sky } from '@/components/sky';
+import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 
 /** How much larger the lockup is while the mark is turning. */
-const INTRO_SCALE = 'scale-[2.1]';
+const INTRO_SCALE = 'scale-210';
 
 /** The curve every part of the settle shares. A firm deceleration, nothing springy. */
 const SETTLE = 'ease-[cubic-bezier(0.22,1,0.36,1)]';
@@ -92,12 +93,14 @@ export function AuthLayout(props: AuthLayoutProps) {
     loadingNote,
   } = props;
 
+  useRevealHighlight();
+
   return (
     <main className="relative grid min-h-screen place-items-center overflow-hidden bg-canvas px-4 py-10">
       <Sky />
 
       <div
-        className={`relative flex w-full flex-col items-center transition-[max-width] duration-[600ms] ${SETTLE} ${
+        className={`relative flex w-full flex-col items-center transition-[max-width] duration-600 ${SETTLE} ${
           isWide ? 'max-w-160' : 'max-w-100'
         }`}
       >
@@ -107,7 +110,7 @@ export function AuthLayout(props: AuthLayoutProps) {
          * instead of to the brand.
          */}
         <div
-          className={`flex items-center gap-3.5 transition-transform duration-[900ms] ${SETTLE} ${
+          className={`flex items-center gap-3.5 transition-transform duration-900 ${SETTLE} ${
             isLoading ? INTRO_SCALE : 'scale-100'
           }`}
         >
@@ -132,14 +135,14 @@ export function AuthLayout(props: AuthLayoutProps) {
         </p>
 
         <div
-          className={`grid w-full transition-[grid-template-rows] duration-[900ms] ${SETTLE} ${
+          className={`grid w-full transition-[grid-template-rows] duration-900 ${SETTLE} ${
             isLoading ? 'grid-rows-[0fr]' : 'mt-8 grid-rows-[1fr]'
           }`}
         >
           <div className="overflow-hidden">
             <div
-              className={`transition-[opacity,transform] duration-[600ms] ${SETTLE} ${
-                isLoading ? 'scale-x-[0.86] opacity-0' : 'scale-x-100 opacity-100 delay-300'
+              className={`transition-[opacity,transform] duration-600 ${SETTLE} ${
+                isLoading ? 'scale-x-86 opacity-0' : 'scale-x-100 opacity-100 delay-300'
               }`}
             >
               {steps === undefined ? null : <div className="mb-7">{steps}</div>}

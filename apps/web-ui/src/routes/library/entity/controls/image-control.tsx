@@ -59,7 +59,7 @@ export function ImageControl(props: ControlProps) {
         <img
           src={address}
           alt={entity.name}
-          className="max-h-[28rem] w-full rounded-field border border-border bg-canvas object-contain"
+          className="max-h-112 w-full rounded-field border border-border bg-canvas object-contain"
         />
       )}
 

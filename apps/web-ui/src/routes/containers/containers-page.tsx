@@ -20,7 +20,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Checkbox, cn, Menu, SelectField, TILE_GRID } from '@nebulahome/ui';
+import { AppIcon, Button, Facet, Menu, NoMatches, SelectField, TILE_GRID } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { CONTAINER_QUERY_KEYS, dismissInstall, fetchContainers } from '@/containers/api';
@@ -40,10 +40,9 @@ import { ComposeEditorDialog } from '@/routes/containers/compose-editor-dialog';
 import { ComposeCard, ContainerCard, InstallCard } from '@/routes/containers/container-card';
 import { DockerUnavailable } from '@/routes/containers/container-parts';
 import { InstallContainerDialog } from '@/routes/containers/install-container-dialog';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
+import { SearchWithInstall, StateFacet } from '@/routes/packages/catalogue-tools';
 
 /** What each run state is called, and its dot in the tone the card gives it. */
 const RUN_STATES: Readonly<
@@ -177,42 +176,15 @@ export function ContainersPage() {
                 setFilter({ ...OPEN_CONTAINER_FILTER, search: filter.search });
               }}
             >
-              <Facet
+              <StateFacet
                 title={t('containers.containers.status', 'Status')}
-                aside={
-                  filter.runs.length === 0
-                    ? undefined
-                    : t('containers.containers.selected', {
-                        count: filter.runs.length,
-                        defaultValue_one: '{{count}} selected',
-                        defaultValue_other: '{{count}} selected',
-                      })
-                }
-              >
-                <div className="flex flex-col gap-3">
-                  {CONTAINER_RUN_STATES.map((state) => (
-                    <Checkbox
-                      key={state}
-                      // A state no container is in stays offered, quieter: one may yet get there.
-                      className={cn(!runCounts.has(state) && 'opacity-45')}
-                      label={
-                        <span className="flex items-center gap-2">
-                          <span
-                            aria-hidden="true"
-                            className={cn('size-1.5 rounded-full', RUN_STATES[state].dot)}
-                          />
-                          {text(RUN_STATES[state].label)}
-                        </span>
-                      }
-                      count={runCounts.get(state) ?? 0}
-                      isChecked={filter.runs.includes(state)}
-                      onChange={(isChecked) => {
-                        toggleRun(state, isChecked);
-                      }}
-                    />
-                  ))}
-                </div>
-              </Facet>
+                states={CONTAINER_RUN_STATES}
+                chosen={filter.runs}
+                counts={runCounts}
+                label={(state) => text(RUN_STATES[state].label)}
+                dot={(state) => RUN_STATES[state].dot}
+                onToggle={toggleRun}
+              />
               <Facet title={t('containers.containers.belongsTo', 'Belongs to')}>
                 <SelectField
                   label={t('containers.containers.belongsTo', 'Belongs to')}
@@ -229,12 +201,10 @@ export function ContainersPage() {
                 />
               </Facet>
             </FilterSheet>
-            <SearchField
+            <SearchWithInstall
               placeholder={t('containers.containers.searchContainers', 'Search containers…')}
               value={filter.search}
-              // On a phone the pill takes what the page's margins and the Filter leave.
-              className={canAdd ? 'w-[min(24rem,calc(100vw-12rem))] lg:w-96' : ''}
-              action={
+              install={
                 canAdd ? (
                   <Menu
                     width="wide"

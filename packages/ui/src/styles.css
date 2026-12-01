@@ -110,6 +110,7 @@
     --color-primary-foreground: #ffffff;
     --color-primary-soft: rgb(79 85 223 / 0.08);
     --color-primary-ring: rgb(79 85 223 / 0.25);
+    --color-reveal: #4f55df;
     --color-knob: #ffffff;
 
     --color-lamp: #c98500;
@@ -206,6 +207,7 @@
       --color-primary-foreground: #ffffff;
       --color-primary-soft: rgb(79 85 223 / 0.08);
       --color-primary-ring: rgb(79 85 223 / 0.25);
+      --color-reveal: #4f55df;
       --color-knob: #ffffff;
 
       --color-lamp: #c98500;
@@ -305,6 +307,7 @@
     --color-primary-foreground: #05060c;
     --color-primary-soft: rgb(124 134 255 / 0.1);
     --color-primary-ring: rgb(124 134 255 / 0.25);
+    --color-reveal: #ced4ff;
     --color-knob: #ffffff;
     --color-lamp: #ffc247;
     --color-lamp-soft: rgb(255 194 71 / 0.1);
@@ -570,7 +573,8 @@
  * Tailwind's own `active:` utilities, which sit in the utilities layer: unlayered rules outrank
  * every layer, which is exactly the priority the reduced-motion override below needs.
  */
-.press {
+.press,
+.press-scale {
   transition-property: transform, background-color, border-color, color, opacity;
   transition-duration: 120ms;
   transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
@@ -580,10 +584,104 @@
   transform: translateY(1px);
 }
 
-.press-scale {
-  transition-property: transform, background-color, border-color, color, opacity;
-  transition-duration: 120ms;
-  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+/*
+ * The pointer's light (RULES.md 15.3): near the mouse, the 1px border of a kit surface brightens a
+ * little. A ring just inside the border - `inset: 0`, because cards that clip their overflow would
+ * cut a ring drawn outside - painted with a radial gradient centred on the pointer, which
+ * `useRevealHighlight` writes into --reveal-x and --reveal-y and switches on with --reveal-on. At
+ * rest it is off; it is never on under reduced motion or without a hovering pointer.
+ *
+ * In the components layer, so a surface's own `absolute`, `fixed` or `sticky` still wins over the
+ * `relative` the ring needs elsewhere.
+ */
+@layer components {
+  .reveal {
+    position: relative;
+  }
+
+  .reveal::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    padding: 1px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      var(--reveal-radius) circle at var(--reveal-x, -999px) var(--reveal-y, -999px),
+      color-mix(in srgb, var(--color-reveal) var(--reveal-peak), transparent),
+      color-mix(in srgb, var(--color-reveal) var(--reveal-mid), transparent) 45%,
+      transparent 72%
+    );
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    opacity: var(--reveal-on, 0);
+    transition: opacity 0.4s ease;
+  }
+
+  [data-motion='reduced'] .reveal::before {
+    display: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion='full']) .reveal::before {
+      display: none;
+    }
+  }
+
+  @media (hover: none) {
+    .reveal::before {
+      display: none;
+    }
+  }
+}
+
+/*
+ * A sparkline arriving: its line drawn from the left, then the soft area under it. Unlayered,
+ * like the other entrances, so reduced motion below can take it away.
+ */
+.spark-line {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: spark-draw 1200ms cubic-bezier(0.16, 1, 0.3, 1) 500ms forwards;
+}
+
+.spark-fill {
+  opacity: 0;
+  animation: spark-fade 400ms ease-out 1700ms forwards;
+}
+
+@keyframes spark-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes spark-fade {
+  to {
+    opacity: 1;
+  }
+}
+
+[data-motion='reduced'] .spark-line,
+[data-motion='reduced'] .spark-fill {
+  animation: none;
+  stroke-dashoffset: 0;
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .spark-line,
+  :root:not([data-motion='full']) .spark-fill {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
 }
 
 .press-scale:active:not(:disabled) {

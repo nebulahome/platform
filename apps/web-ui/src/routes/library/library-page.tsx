@@ -18,10 +18,9 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { AppIcon, cn, PageHeader, Panel } from '@nebulahome/ui';
+import { AppIcon, cn, DetailPlaceholder, PAGE_CRUMB, PageHeader, Refusal } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
-import { DetailPlaceholder } from '@/routes/library/detail-page';
 
 /** What the frame needs. */
 export type LibraryPageProps = {
@@ -130,18 +129,15 @@ export function LibraryPage(props: LibraryPageProps) {
   const isShowingEmpty = empty !== undefined && !isPending && !hasError && isEmpty;
 
   return (
-    <div className="page-scroll min-h-0 min-w-0 grow py-7">
+    <PageScroll>
       <div className={cn('flex flex-col gap-5', empty === undefined ? undefined : 'min-h-full')}>
         <PageHeader
           title={title}
           crumb={
             parent === undefined ? undefined : (
-              <Link
-                to={parent.to}
-                className="flex items-center gap-1 rounded-chip normal-case transition-colors hover:text-foreground"
-              >
+              <Link to={parent.to} className={cn('flex items-center gap-1', PAGE_CRUMB)}>
                 <AppIcon id="chevron-left" size={14} />
-                <span className="font-sans text-ui-sm tracking-normal">{parent.label}</span>
+                <span>{parent.label}</span>
               </Link>
             )
           }
@@ -186,35 +182,19 @@ export function LibraryPage(props: LibraryPageProps) {
 
         {isPending || isEmpty ? null : children}
       </div>
-    </div>
+    </PageScroll>
   );
 }
-
-/** What a one-line message needs. */
-type MessageProps = {
-  /** What to say. */
-  readonly children: ReactNode;
-};
 
 /**
- * The panel a page shows when the read failed.
+ * The column a library page scrolls in, from under its header to the foot of the window.
  *
- * A failure is a fact with a heading, unlike an empty room: it names what went wrong, and a
- * person reading it should be able to tell at a glance that it is not the page's normal state.
- *
- * @param props - See {@link MessageProps}.
- * @returns The notice.
+ * @param props - What it holds.
+ * @param props.children - The page.
+ * @returns The column.
  */
-export function Refusal(props: MessageProps) {
-  const { t } = useTranslation();
-
-  const { children } = props;
-
-  return (
-    <Panel title={t('library.library.couldNotRead', 'Could not read')}>
-      <p role="alert" className="border-t border-border px-5.5 py-3.5 text-ui text-danger">
-        {children}
-      </p>
-    </Panel>
-  );
+export function PageScroll(props: { readonly children: ReactNode }) {
+  return <div className="page-scroll min-h-0 grow pt-6 pb-10">{props.children}</div>;
 }
+
+// Refusal moved to the kit; the package page still imports it from here.

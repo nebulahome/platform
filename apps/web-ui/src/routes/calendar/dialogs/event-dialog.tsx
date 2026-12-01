@@ -22,9 +22,12 @@ import {
 import {
   AppIcon,
   Button,
+  ChoiceChips,
   cn,
   DateField,
   Modal,
+  ModalActions,
+  ModalMark,
   SelectField,
   Switch,
   TextArea,
@@ -32,7 +35,6 @@ import {
   toast,
 } from '@nebulahome/ui';
 
-import { ChoiceChips } from '@/components/choice-chips';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { clockOf, momentOf, uses12Hours } from '@/library/time-values';
@@ -325,9 +327,9 @@ export function EventDialog(props: EventDialogProps) {
       layout="card"
       onClose={onClose}
       lead={
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-tile border border-border-strong bg-surface-raised text-primary">
+        <ModalMark>
           <AppIcon id={occurrence === null ? 'calendar-plus' : 'pencil'} size={20} />
-        </span>
+        </ModalMark>
       }
       title={
         occurrence === null
@@ -340,10 +342,13 @@ export function EventDialog(props: EventDialogProps) {
           : dayWords(draft.startDay)
       }
       footer={
-        <>
-          <Button variant="ghost" disabled={save.isPending} onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
+        <ModalActions
+          start={
+            <Button variant="ghost" disabled={save.isPending} onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+          }
+        >
           <Button
             isBusy={save.isPending}
             disabled={!canSave}
@@ -357,7 +362,7 @@ export function EventDialog(props: EventDialogProps) {
           >
             {t('common.save', 'Save')}
           </Button>
-        </>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4.5">

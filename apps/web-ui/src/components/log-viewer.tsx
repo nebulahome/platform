@@ -22,15 +22,22 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { useTranslation } from 'react-i18next';
 
 import type { ContainerLogLine, ContainerLogsReply } from '@nebulahome/contracts';
-import { AppIcon, IconButton, Segmented, SelectField, cn } from '@nebulahome/ui';
+import {
+  AppIcon,
+  cn,
+  copyText,
+  IconButton,
+  Panel,
+  SearchField,
+  Segmented,
+  SelectField,
+} from '@nebulahome/ui';
 
 import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
-import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { readLine, type LogLevel, type LogTone, type ReadLine } from '@/lib/log-lines';
 import { saveTextFile } from '@/lib/save-text-file';
-import { SearchField } from '@/routes/library/search-field';
 
 /** How often the log is read again, in seconds; 0 is never. */
 const INTERVALS = [0, 2, 5, 10, 30] as const;
@@ -480,35 +487,28 @@ export function LogViewer(props: LogViewerProps) {
       .join('\n');
 
   return (
-    <section
-      className={cn(
-        'flex flex-col overflow-hidden rounded-panel border border-border bg-surface',
-        isFilled ? 'min-h-0 grow' : undefined,
-      )}
-    >
-      <header className="flex min-h-12 items-center justify-between gap-3 px-5.5 pt-4 pb-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <h2 className="text-subhead font-medium text-foreground">
-            {props.title ?? t('logs.title', 'Logs')}
-          </h2>
-          {/* What the viewer is doing, said once and left alone: it does not blink with every read
-              it makes in the background, which is what made the corner flash. */}
-          <span className="flex items-center gap-1.5 font-mono text-mono-caption text-foreground-subtle">
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-1.5 rounded-full',
-                isStreaming ? 'bg-success ring-3 ring-success/15' : 'bg-foreground-subtle',
-              )}
-            />
-            {isStreaming
-              ? t('logs.live', 'Live · every {{seconds}} s', {
-                  seconds: preferences.intervalSeconds,
-                })
-              : t('logs.manual', 'Manual')}
-          </span>
-        </div>
-
+    <Panel
+      className={cn('flex flex-col overflow-hidden', isFilled ? 'min-h-0 grow' : undefined)}
+      title={props.title ?? t('logs.title', 'Logs')}
+      meta={
+        // What the viewer is doing, said once and left alone: it does not blink with every read
+        // it makes in the background, which is what made the corner flash.
+        <span className="flex items-center gap-1.5 font-mono text-mono-caption text-foreground-subtle">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'size-1.5 rounded-full',
+              isStreaming ? 'bg-success ring-3 ring-success/15' : 'bg-foreground-subtle',
+            )}
+          />
+          {isStreaming
+            ? t('logs.live', 'Live · every {{seconds}} s', {
+                seconds: preferences.intervalSeconds,
+              })
+            : t('logs.manual', 'Manual')}
+        </span>
+      }
+      action={
         <span className="flex items-center gap-1">
           <IconButton
             label={t('logs.copy', 'Copy the lines shown')}
@@ -538,8 +538,8 @@ export function LogViewer(props: LogViewerProps) {
             />
           </IconButton>
         </span>
-      </header>
-
+      }
+    >
       <div className="flex flex-wrap items-center gap-2 border-y border-border px-4 py-2.5">
         <SearchField
           placeholder={t('logs.search', 'Search the log…')}
@@ -628,7 +628,7 @@ export function LogViewer(props: LogViewerProps) {
             aria-live="off"
             className={cn(
               'overflow-auto bg-rail py-1.5 font-mono text-caption leading-relaxed',
-              isFilled ? 'min-h-80 grow basis-0' : 'max-h-[32rem] min-h-40',
+              isFilled ? 'min-h-80 grow basis-0' : 'max-h-128 min-h-40',
             )}
             onScroll={(event) => {
               const element = event.currentTarget;
@@ -738,6 +738,6 @@ export function LogViewer(props: LogViewerProps) {
               : t('logs.paused', 'Paused where you scrolled; new lines are still read')}
         </span>
       </p>
-    </section>
+    </Panel>
   );
 }

@@ -80,7 +80,7 @@ export function CardFrame(props: CardFrameProps) {
         'relative flex h-full min-w-0 flex-col overflow-hidden rounded-card border p-4',
         'transition-[border-color,opacity] duration-200',
         tone === 'plain'
-          ? 'border-border bg-surface entity-wash'
+          ? 'reveal border-border bg-surface entity-wash'
           : 'border-dashed border-border-strong bg-surface-raised/60',
         className,
       )}

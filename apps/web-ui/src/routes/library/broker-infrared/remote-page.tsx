@@ -29,13 +29,17 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   CatalogueIcon,
   cn,
+  CopyButton,
   DetailHero,
+  DeviceTag,
   HeroFact,
   IconButton,
   Menu,
   Modal,
+  ModalActions,
   Note,
   OverflowMenu,
   Popover,
@@ -46,7 +50,7 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { toastFailure, toMessage } from '@/lib/error-message';
+import { toastFailure } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { signalled } from '@/lib/signalled';
 import { fetchAreas, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -63,7 +67,7 @@ import {
   saveInfraredButton,
   saveInfraredRemote,
 } from '@/library/infrared-api';
-import { CopyButton, DeviceTag, PulseStrip } from '@/routes/library/broker-parts';
+import { MutationErrors, PulseStrip } from '@/routes/library/broker-parts';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { useCatalogueIcons, type DeviceIcons } from '@/routes/library/device-icon';
@@ -436,7 +440,7 @@ export function InfraredRemotePage() {
                 }}
               />
               <div className="flex w-full min-w-0 grow flex-col gap-4">
-                <div className="grid grid-cols-1 gap-x-6 gap-y-5 rounded-card border border-border bg-surface px-5 py-4.5 sm:grid-cols-3">
+                <Card className="grid grid-cols-1 gap-x-6 gap-y-5 px-5 py-4.5 sm:grid-cols-3">
                   <Fact label={t('brokers.infrared.remote.device', 'Device')}>
                     {current.deviceId === null ? (
                       t('brokers.infrared.remote.notInHouse', 'Not in the house yet')
@@ -474,7 +478,7 @@ export function InfraredRemotePage() {
                       ? t('brokers.infrared.neverPressed', 'Not pressed yet')
                       : `${pressed.name} · ${relativeTime(pressed.lastPressedAt)}`}
                   </Fact>
-                </div>
+                </Card>
                 <p className="flex gap-3 rounded-card border border-border bg-surface px-5 py-4 text-ui-sm leading-normal text-foreground-muted">
                   <AppIcon id="info" size={16} className="mt-0.5 shrink-0 text-foreground-subtle" />
                   {t(
@@ -714,7 +718,7 @@ function Keypad(props: KeypadProps) {
   };
 
   return (
-    <div className="flex w-full shrink-0 flex-col gap-3.5 rounded-panel border border-border bg-surface p-5 lg:w-105">
+    <Card radius="panel" className="flex w-full shrink-0 flex-col gap-3.5 p-5 lg:w-105">
       <span className="flex items-center gap-2 text-caption text-foreground-muted">
         <AppIcon id="grip-vertical" size={13} className="text-foreground-subtle" />
         {dragging !== null
@@ -808,7 +812,7 @@ function Keypad(props: KeypadProps) {
           );
         })}
       </div>
-    </div>
+    </Card>
   );
 }
 
@@ -856,7 +860,7 @@ function KeypadTile(props: KeypadTileProps) {
         onDragEnd={props.onDragEnd}
         onClick={props.onPress}
         className={cn(
-          'flex aspect-[1.42] w-full flex-col items-center justify-center gap-2 rounded-inner border bg-surface-raised/40 px-2 text-ui-sm text-foreground transition-[border-color,box-shadow] focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+          'flex aspect-[1.42] w-full flex-col items-center justify-center gap-2 rounded-inner border bg-surface-raised/40 px-2 text-ui-sm text-foreground transition-[border-color,box-shadow] focus-visible:shadow-focus focus-visible:outline-none',
           props.isFlashing
             ? 'border-primary bg-primary/12 shadow-[0_0_0_3px_color-mix(in_oklab,var(--color-primary)_25%,transparent)]'
             : props.isShowing
@@ -1058,23 +1062,20 @@ function EditRemoteDialog(props: {
       layout="card"
       title={t('brokers.infrared.remote.editTitle', 'Remote')}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              disabled={name.trim() === ''}
-              isBusy={save.isPending}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              {t('brokers.infrared.remote.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            disabled={name.trim() === ''}
+            isBusy={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {t('brokers.infrared.remote.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -1102,7 +1103,7 @@ function EditRemoteDialog(props: {
             ...rooms.map((room) => ({ value: room.id, label: room.name })),
           ]}
         />
-        {save.error === null ? null : <Note tone="danger">{toMessage(save.error)}</Note>}
+        <MutationErrors errors={[save.error]} />
       </div>
     </Modal>
   );
@@ -1156,23 +1157,20 @@ function RenameButtonDialog(props: {
       layout="card"
       title={t('brokers.infrared.remote.renameTitle', 'Rename {{name}}', { name: button.name })}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              disabled={name.trim() === ''}
-              isBusy={save.isPending}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              {t('brokers.infrared.remote.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            disabled={name.trim() === ''}
+            isBusy={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {t('brokers.infrared.remote.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -1186,7 +1184,7 @@ function RenameButtonDialog(props: {
           }}
           required
         />
-        {save.error === null ? null : <Note tone="danger">{toMessage(save.error)}</Note>}
+        <MutationErrors errors={[save.error]} />
       </div>
     </Modal>
   );

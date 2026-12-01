@@ -7,12 +7,19 @@
 import { useTranslation } from 'react-i18next';
 
 import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
-import { cn, SelectField, Segmented, TAG_FILL_CLASSES, type SelectOption } from '@nebulahome/ui';
+import {
+  cn,
+  Facet,
+  Segmented,
+  SelectField,
+  TAG_FILL_CLASSES,
+  type SelectOption,
+} from '@nebulahome/ui';
 
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
 import { tagColorName } from '@/lib/tag-color-names';
 import { OPEN_TAG_FILTER, type TagFilter, type TagUsage } from '@/library/tag-filters';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 
 /**
  * The colours, with any first, each shown as well as named.

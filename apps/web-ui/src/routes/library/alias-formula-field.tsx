@@ -293,7 +293,7 @@ export function AliasFormulaField(props: AliasFormulaFieldProps) {
         <div
           className={cn(
             'overflow-hidden rounded-field border bg-surface-raised transition-[border-color,box-shadow]',
-            'focus-within:border-primary focus-within:ring-3 focus-within:ring-primary/25',
+            'focus-within:border-primary focus-within:shadow-focus',
             ids.isInvalid ? 'border-danger' : 'border-border',
           )}
         >

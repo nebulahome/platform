@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MatterIdentity } from '@nebulahome/contracts';
-import { RowList, Segmented } from '@nebulahome/ui';
+import { NoMatches, RowList, SearchField, Segmented } from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
 import {
@@ -18,9 +18,8 @@ import {
   MatterDeviceRow,
   type MatterRow,
 } from '@/routes/library/broker-matter/matter-rows';
+import { EmptyLine } from '@/routes/library/broker-parts';
 import type { DeviceIcons } from '@/routes/library/device-icon';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 
 /** Which devices show. */
 type Shown = 'all' | 'online' | 'linked';
@@ -120,12 +119,12 @@ export function MatterDevices(props: MatterDevicesProps) {
         />
       </div>
       {rows.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t(
             'brokers.matter.noNodes',
             'No Matter device yet. Add one with the code its app shares.',
           )}
-        </p>
+        </EmptyLine>
       ) : kept.length === 0 ? (
         <NoMatches
           query={search}

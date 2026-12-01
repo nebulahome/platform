@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { CalendarOccurrence, DashboardAgendaCard } from '@nebulahome/contracts';
-import { AppIcon, cn, TAG_FILL_CLASSES } from '@nebulahome/ui';
+import { cn, GroupLabel, TAG_FILL_CLASSES } from '@nebulahome/ui';
 
 import { kindName } from '@/dashboard/card-options';
 import { dateTimeFormat } from '@/i18n/formatters';
@@ -16,8 +16,9 @@ import { daysOf, startOf, endOf, timesOf, untilStart } from '@/library/calendar-
 import { clockOf, formatClock, wallOf } from '@/library/time-values';
 import { ModelToken } from '@/routes/calendar/model-token';
 import { useCardCalendars } from '@/routes/dashboard/cards/calendar-data';
-import { Caption } from '@/routes/dashboard/cards/card-kit';
+import { Caption, CardEmpty } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
+import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 
 /** What the card needs. */
@@ -161,7 +162,7 @@ export function AgendaCard(props: AgendaCardProps) {
       <li key={row.key}>
         <Link
           to="/calendar"
-          className="flex h-6.5 min-w-0 items-center gap-2.5 rounded-chip transition-colors duration-150 hover:bg-foreground/[0.03]"
+          className="flex h-6.5 min-w-0 items-center gap-2.5 rounded-chip transition-colors duration-150 hover:bg-foreground/3"
         >
           <span
             className={cn(
@@ -254,30 +255,26 @@ export function AgendaCard(props: AgendaCardProps) {
 
   return (
     <CardFrame label={title}>
-      <div className="flex h-8 shrink-0 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className="flex size-8 shrink-0 items-center justify-center rounded-field bg-primary/14 text-primary"
-        >
-          <AppIcon id="calendar" size={16} />
-        </span>
-        <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
-          <span className="truncate text-caption leading-4 text-foreground-subtle">{where}</span>
-        </span>
-        <Caption className="font-mono text-foreground-subtle">
-          {isWide
-            ? dateTimeFormat({
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                timeZone: 'UTC',
-              }).format(noon(today))
-            : dateTimeFormat({ weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
-                noon(today),
-              )}
-        </Caption>
-      </div>
+      <OverviewHead
+        icon="calendar"
+        chip="bg-primary/14 text-primary"
+        title={title}
+        subtitle={where}
+        tail={
+          <Caption className="font-mono text-foreground-subtle">
+            {isWide
+              ? dateTimeFormat({
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                  timeZone: 'UTC',
+                }).format(noon(today))
+              : dateTimeFormat({ weekday: 'short', day: 'numeric', timeZone: 'UTC' }).format(
+                  noon(today),
+                )}
+          </Caption>
+        }
+      />
 
       {occurrences === undefined ? (
         <div className="mt-3 flex flex-col gap-2.5" aria-hidden="true">
@@ -286,18 +283,16 @@ export function AgendaCard(props: AgendaCardProps) {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <div className="flex grow items-center justify-center text-caption text-foreground-subtle">
-          {t('dashboard.cards.agendaCard.nothing', 'Nothing planned')}
-        </div>
+        <CardEmpty>{t('dashboard.cards.agendaCard.nothing', 'Nothing planned')}</CardEmpty>
       ) : isWide && !isLarge ? (
         <div className="mt-3 grid min-h-0 grid-cols-2 gap-5">
           {[today, tomorrow].map((day) => (
             <div key={day} className="flex min-w-0 flex-col gap-0.5">
-              <span className="font-mono text-label text-foreground-subtle uppercase">
+              <GroupLabel>
                 {day === today
                   ? t('dashboard.cards.agendaCard.today', 'Today')
                   : t('dashboard.cards.agendaCard.tomorrow', 'Tomorrow')}
-              </span>
+              </GroupLabel>
               <ul className="flex flex-col">
                 {rows
                   .filter((row) => row.day === day)
@@ -311,9 +306,7 @@ export function AgendaCard(props: AgendaCardProps) {
         <div className="mt-3 flex min-h-0 flex-col gap-2 overflow-hidden">
           {days.slice(0, 4).map((day) => (
             <div key={day} className="flex flex-col gap-0.5">
-              <span className="font-mono text-label text-foreground-subtle uppercase">
-                {heading(day)}
-              </span>
+              <GroupLabel>{heading(day)}</GroupLabel>
               <ul className="flex flex-col">
                 {rows
                   .filter((row) => row.day === day)

@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
-import { AppIcon, cn, Pill } from '@nebulahome/ui';
+import { AppIcon, Card, cn, GroupLabel, IconWell, Pill } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { settingsPageAt } from '@/routes/settings/settings-tree';
@@ -170,9 +170,9 @@ export function HeroCard(props: HeroCardProps) {
  */
 export function HeroIcon(props: { readonly icon: Parameters<typeof AppIcon>[0]['id'] }) {
   return (
-    <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-primary/14 text-primary">
+    <IconWell size={40} tone="primary">
       <AppIcon id={props.icon} size={20} />
-    </span>
+    </IconWell>
   );
 }
 
@@ -211,9 +211,9 @@ export function SettingsSection(props: SettingsSectionProps) {
           action === undefined ? 'min-h-4.5' : 'min-h-9',
         )}
       >
-        <h3 className="font-mono text-label whitespace-nowrap text-foreground-subtle uppercase">
+        <GroupLabel as="h3" className="whitespace-nowrap">
           {label}
-        </h3>
+        </GroupLabel>
         {action}
       </div>
       {isBare ? children : <SettingsCard className={className}>{children}</SettingsCard>}
@@ -234,14 +234,9 @@ export function SettingsCard(props: {
   readonly className?: string | undefined;
 }) {
   return (
-    <div
-      className={cn(
-        'rounded-card border border-border bg-surface px-4 shadow-edge',
-        props.className,
-      )}
-    >
+    <Card edge="lit" padding="row" className={props.className}>
       {props.children}
-    </div>
+    </Card>
   );
 }
 
@@ -342,6 +337,50 @@ export function SettingsRow(props: SettingsRowProps) {
   );
 }
 
+/** The well a secret is shown in, once: a key, a token, recovery codes. */
+const SECRET_WELL = 'rounded-field border border-border bg-surface-high';
+
+/**
+ * A secret shown once to be copied: a two-factor key, an API token.
+ *
+ * @param props - The secret.
+ * @param props.children - The secret.
+ * @param props.className - Layout only.
+ * @returns The secret, in mono.
+ */
+export function SecretCode(props: { readonly children: ReactNode; readonly className?: string }) {
+  return (
+    <code
+      className={cn(
+        SECRET_WELL,
+        'px-3 py-2.5 font-mono text-ui break-all text-foreground',
+        props.className,
+      )}
+    >
+      {props.children}
+    </code>
+  );
+}
+
+/**
+ * Recovery codes shown once, two to a line, in the same well as {@link SecretCode}.
+ *
+ * @param props - The codes.
+ * @param props.codes - The codes.
+ * @returns The list.
+ */
+export function SecretCodeList(props: { readonly codes: readonly string[] }) {
+  return (
+    <ul className={cn(SECRET_WELL, 'grid grid-cols-2 gap-1.5 p-3')}>
+      {props.codes.map((code) => (
+        <li key={code} className="font-mono text-ui text-foreground">
+          {code}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * A line at the foot of a card, under its rows: what the rows cannot say on their own.
  *
@@ -379,9 +418,5 @@ export function SettingsNote(props: {
  * @returns The chip.
  */
 export function RowIcon(props: { readonly children: ReactNode }) {
-  return (
-    <span className="flex size-9 shrink-0 items-center justify-center rounded-field border border-border-strong bg-surface-raised text-foreground-muted">
-      {props.children}
-    </span>
-  );
+  return <IconWell look="framed">{props.children}</IconWell>;
 }

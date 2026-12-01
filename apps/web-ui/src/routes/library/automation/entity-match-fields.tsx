@@ -16,10 +16,10 @@ import {
   type ConditionNode,
   type EntityView,
 } from '@nebulahome/contracts';
-import { SelectField, TextField } from '@nebulahome/ui';
+import { ChoiceChips, SelectField, TextField } from '@nebulahome/ui';
 
-import { ChoiceChips } from '@/components/choice-chips';
 import { translate } from '@/i18n/messages';
+import { WEEK_MS } from '@/lib/duration';
 import { partialEntityId } from '@/library/automation-draft';
 import { DurationField } from '@/routes/library/automation/duration-field';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
@@ -44,9 +44,6 @@ export function operatorOptions() {
     }[value],
   }));
 }
-
-/** The longest a hold may be: the format's week. */
-const WEEK_MS = 604_800_000;
 
 /** An entity's number: what it is called, and its unit. */
 export type EntityReading = {

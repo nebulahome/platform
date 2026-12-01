@@ -20,12 +20,11 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Modal, Pill, TextField } from '@nebulahome/ui';
+import { Button, copyText, FormMessage, Modal, Pill, TextField } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
-import { SettingsRow } from '@/routes/settings/settings-ui';
+import { SecretCode, SecretCodeList, SettingsRow } from '@/routes/settings/settings-ui';
 import {
   beginTwoFactorEnrolment,
   confirmTwoFactorEnrolment,
@@ -176,9 +175,7 @@ export function TwoFactorRow() {
         }
       >
         {stage.step === 'idle' && error !== undefined ? (
-          <span role="alert" className="text-ui text-danger">
-            {error}
-          </span>
+          <FormMessage as="span">{error}</FormMessage>
         ) : null}
       </SettingsRow>
 
@@ -210,12 +207,10 @@ export function TwoFactorRow() {
                 {t('settings.twoFactor.secret', 'Secret')}
               </span>
               <div className="flex items-center gap-2">
-                <code className="grow rounded-field border border-border bg-surface-high px-3 py-2.5 font-mono text-ui break-all text-foreground">
-                  {stage.secret}
-                </code>
+                <SecretCode className="grow">{stage.secret}</SecretCode>
                 <Button
                   variant="ghost"
-                  className="h-9 shrink-0 px-3 text-ui"
+                  className="shrink-0"
                   onClick={() => {
                     void copyText(stage.secret).then(setCopied);
                   }}
@@ -256,13 +251,7 @@ export function TwoFactorRow() {
       >
         {stage.step === 'codes' ? (
           <div className="flex flex-col gap-3">
-            <ul className="grid grid-cols-2 gap-1.5 rounded-field border border-border bg-surface-high p-3">
-              {stage.codes.map((recovery) => (
-                <li key={recovery} className="font-mono text-ui text-foreground">
-                  {recovery}
-                </li>
-              ))}
-            </ul>
+            <SecretCodeList codes={stage.codes} />
 
             <Button
               variant="ghost"
@@ -298,9 +287,7 @@ export function TwoFactorRow() {
         {error === undefined ? (
           <span className="sr-only">{t('common.nothingWrong', 'Nothing has gone wrong.')}</span>
         ) : (
-          <span role="alert" className="text-ui text-danger">
-            {error}
-          </span>
+          <FormMessage as="span">{error}</FormMessage>
         )}
       </Modal>
     </>

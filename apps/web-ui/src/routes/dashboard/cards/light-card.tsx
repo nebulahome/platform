@@ -499,7 +499,7 @@ export function LightCard(props: { readonly model: EntityCardModel }) {
       <CardFrame label={title} glow={glow}>
         {head}
         <div className="mt-4 flex min-h-0 grow gap-5">
-          <div className="flex w-[190px] shrink-0 flex-col gap-1.5">
+          <div className="flex w-47.5 shrink-0 flex-col gap-1.5">
             {figure(40)}
             <CommandNote command={command} sending={sending}>
               <Caption>{caption('square')}</Caption>

@@ -632,7 +632,7 @@ export function FloatingWindow(props: FloatingWindowProps) {
       tabIndex={0}
       inert={isLeaving}
       className={cn(
-        'floating-frame pointer-events-auto absolute isolate max-w-100 touch-none rounded-[18px] border border-border',
+        'reveal floating-frame pointer-events-auto absolute isolate max-w-100 touch-none rounded-panel border border-border',
         'focus-visible:outline-3 focus-visible:outline-primary/25',
         (isTucked ? TUCKED_CLASSES[drawn.corner] : undefined) ?? CORNER_CLASSES[drawn.corner],
         !isReduced && (isLeaving ? 'floating-leave' : 'floating-enter'),

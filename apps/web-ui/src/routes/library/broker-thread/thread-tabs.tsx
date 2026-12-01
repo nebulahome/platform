@@ -18,7 +18,11 @@ import type { ThreadBorderRouter, ThreadDevice, ThreadStatus } from '@nebulahome
 import {
   AppIcon,
   Button,
+  Card,
+  Chip,
   cn,
+  copyText,
+  DataTable,
   FactGrid,
   HealthCard,
   HealthStrip,
@@ -27,14 +31,14 @@ import {
   Note,
   RowList,
   Section,
+  SignalBars,
 } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
-import { copyText } from '@/lib/clipboard';
-import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { fetchThreadDataset, fetchThreadNetworkKey } from '@/library/thread-api';
-import { HEAD_CELL, SignalBars, TABLE_FRAME } from '@/routes/library/broker-parts';
+import { EmptyLine, MutationErrors } from '@/routes/library/broker-parts';
+import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { threadRoleName } from '@/routes/library/device/transport-facts';
 
@@ -100,9 +104,7 @@ export function BeforeSetup(props: BeforeSetupProps) {
         </Note>
       )}
       <div className="flex w-full max-w-160 flex-col items-center gap-4 rounded-panel border border-border bg-surface bg-[radial-gradient(circle_at_50%_0%,color-mix(in_srgb,var(--color-thread)_8%,transparent),transparent_60%)] px-8 pt-12 pb-7 text-center">
-        <span className="flex size-18 items-center justify-center rounded-inner border border-border-strong bg-surface-raised thread-glow">
-          <ThreadLogo width={34} height={34} />
-        </span>
+        <BrokerMark broker="thread" size={72} isLit />
         <span className="text-title font-medium text-foreground">
           {t('brokers.thread.before.title', 'Thread needs a radio')}
         </span>
@@ -379,7 +381,7 @@ export function ThreadOverview(props: ThreadOverviewProps) {
               ]}
             />
             {canConfigure ? (
-              <div className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-surface px-5 py-3.5">
+              <Card className="flex flex-wrap items-center gap-4 px-5 py-3.5">
                 <Button
                   variant="ghost"
                   isBusy={copy.isPending}
@@ -403,15 +405,9 @@ export function ThreadOverview(props: ThreadOverviewProps) {
                     {dataset}
                   </span>
                 )}
-              </div>
+              </Card>
             ) : null}
-            {[reveal.error, copy.error].map((error) =>
-              error === null ? null : (
-                <Note key={toMessage(error)} tone="danger">
-                  {toMessage(error)}
-                </Note>
-              ),
-            )}
+            <MutationErrors errors={[reveal.error, copy.error]} />
           </div>
         </Section>
       )}
@@ -475,96 +471,76 @@ export function ThreadDevices(props: ThreadDevicesProps) {
       )}
     >
       {devices.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t(
             'brokers.thread.noDevices',
             'No device on the network yet. Add one on the Matter page.',
           )}
-        </p>
+        </EmptyLine>
       ) : (
-        <div className={TABLE_FRAME}>
-          <table className="w-full min-w-200 border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border">
-                {headings.map((heading, index) => (
-                  <th
-                    key={heading}
-                    scope="col"
-                    className={index === 0 ? `${HEAD_CELL} pl-5` : HEAD_CELL}
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {devices.map((device) => (
-                <tr key={device.extAddress} className="border-t border-border first:border-t-0">
-                  <td className="py-3 pr-4 pl-5">
-                    <span className="flex items-center gap-3">
-                      <span
-                        className={cn(
-                          'flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised',
-                          device.deviceId === null ? 'text-warning' : 'text-foreground-muted',
-                        )}
-                      >
-                        <AppIcon
-                          id={device.deviceId === null ? 'circle-dot' : 'waypoints'}
-                          size={15}
-                        />
-                      </span>
-                      {device.deviceId === null ? (
-                        <span className="flex flex-col gap-0.5">
-                          <span className="text-ui font-medium text-foreground">
-                            {t('brokers.thread.unknownNode', 'Unknown Thread node')}
-                          </span>
-                          <span className="font-mono text-mono-caption text-foreground-muted">
-                            {device.extAddress}
-                          </span>
-                        </span>
-                      ) : (
-                        <Link
-                          to={devicePath(device.deviceId)}
-                          className="flex flex-col gap-0.5 hover:text-primary"
-                        >
-                          <span className="text-ui font-medium text-foreground">{device.name}</span>
-                          <span className="text-ui-sm text-foreground-muted">
-                            {roomOf(device.areaId) ?? t('brokers.thread.noRoom', 'No room')}
-                          </span>
-                        </Link>
-                      )}
-                    </span>
-                  </td>
-                  <td className="py-3 pr-4">
-                    <RoleChip role={device.role} />
-                  </td>
-                  <td className="py-3 pr-4 text-ui text-foreground">{device.parentName ?? '—'}</td>
-                  <td className="py-3 pr-4">
-                    {device.linkQuality === null ? (
-                      '—'
-                    ) : (
-                      <span className="inline-flex items-center gap-1.5 font-mono text-mono-caption text-foreground-muted">
-                        <SignalBars
-                          lit={device.linkQuality}
-                          of={3}
-                          label={t('brokers.thread.linkOf', '{{quality}} of 3', {
-                            quality: device.linkQuality,
-                          })}
-                        />
-                        {t('brokers.thread.linkOf', '{{quality}} of 3', {
-                          quality: device.linkQuality,
-                        })}
-                      </span>
+        <DataTable headings={headings}>
+          {devices.map((device) => (
+            <tr key={device.extAddress} className="border-t border-border first:border-t-0">
+              <td className="py-3 pr-4 pl-5">
+                <span className="flex items-center gap-3">
+                  <span
+                    className={cn(
+                      'flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised',
+                      device.deviceId === null ? 'text-warning' : 'text-foreground-muted',
                     )}
-                  </td>
-                  <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
-                    {device.lastSeenAt === null ? '—' : relativeTime(device.lastSeenAt)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  >
+                    <AppIcon id={device.deviceId === null ? 'circle-dot' : 'waypoints'} size={15} />
+                  </span>
+                  {device.deviceId === null ? (
+                    <span className="flex flex-col gap-0.5">
+                      <span className="text-ui font-medium text-foreground">
+                        {t('brokers.thread.unknownNode', 'Unknown Thread node')}
+                      </span>
+                      <span className="font-mono text-mono-caption text-foreground-muted">
+                        {device.extAddress}
+                      </span>
+                    </span>
+                  ) : (
+                    <Link
+                      to={devicePath(device.deviceId)}
+                      className="flex flex-col gap-0.5 hover:text-primary"
+                    >
+                      <span className="text-ui font-medium text-foreground">{device.name}</span>
+                      <span className="text-ui-sm text-foreground-muted">
+                        {roomOf(device.areaId) ?? t('brokers.thread.noRoom', 'No room')}
+                      </span>
+                    </Link>
+                  )}
+                </span>
+              </td>
+              <td className="py-3 pr-4">
+                <RoleChip role={device.role} />
+              </td>
+              <td className="py-3 pr-4 text-ui text-foreground">{device.parentName ?? '—'}</td>
+              <td className="py-3 pr-4">
+                {device.linkQuality === null ? (
+                  '—'
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 font-mono text-mono-caption text-foreground-muted">
+                    <SignalBars
+                      lit={device.linkQuality}
+                      of={3}
+                      label={t('brokers.thread.linkOf', '{{quality}} of 3', {
+                        quality: device.linkQuality,
+                      })}
+                    />
+                    {t('brokers.thread.linkOf', '{{quality}} of 3', {
+                      quality: device.linkQuality,
+                    })}
+                  </span>
+                )}
+              </td>
+              <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
+                {device.lastSeenAt === null ? '—' : relativeTime(device.lastSeenAt)}
+              </td>
+            </tr>
+          ))}
+        </DataTable>
       )}
     </Section>
   );
@@ -596,9 +572,7 @@ export function ThreadBorderRouters(props: ThreadBorderRoutersProps) {
       )}
     >
       {props.borderRouters.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
-          {t('brokers.thread.noBorderRouters', 'No border router heard yet.')}
-        </p>
+        <EmptyLine>{t('brokers.thread.noBorderRouters', 'No border router heard yet.')}</EmptyLine>
       ) : (
         <RowList>
           {props.borderRouters.map((router) => (
@@ -615,9 +589,7 @@ export function ThreadBorderRouters(props: ThreadBorderRoutersProps) {
                 <span className="flex items-center gap-2">
                   {router.name}
                   {router.isThisServer ? (
-                    <span className="inline-flex h-5.5 items-center rounded-pill border border-thread/50 bg-thread/10 px-2 text-caption font-normal text-thread">
-                      {t('brokers.thread.thisServer', 'This server')}
-                    </span>
+                    <Chip tone="thread">{t('brokers.thread.thisServer', 'This server')}</Chip>
                   ) : null}
                 </span>
               }

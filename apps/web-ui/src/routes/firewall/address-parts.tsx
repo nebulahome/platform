@@ -432,10 +432,80 @@ export function AddressBars(props: { readonly bars: FirewallAddressDetail['bars'
  * @param status - The code.
  * @returns Its classes.
  */
-export function statusClass(status: number): string {
+function statusClass(status: number): string {
   if (status < 300) return 'bg-success-soft text-success';
   if (status < 500) return 'bg-warning-soft text-warning';
   return 'bg-danger-soft text-danger';
+}
+
+/**
+ * A request's HTTP method, as a small mono box.
+ *
+ * @param props - The method.
+ * @param props.method - GET, POST and so on.
+ * @returns The box.
+ */
+export function RequestMethod(props: { readonly method: string }) {
+  return (
+    <span className="rounded-check bg-surface-raised px-1.5 font-mono text-caption text-foreground-muted">
+      {props.method}
+    </span>
+  );
+}
+
+/**
+ * How many times the same thing happened in a row, as "×12".
+ *
+ * @param props - The count.
+ * @param props.count - The times, more than one.
+ * @returns The count.
+ */
+export function RepeatCount(props: { readonly count: number }) {
+  return (
+    <span className="rounded-pill bg-primary/12 px-1.5 font-mono text-caption text-foreground">
+      ×{props.count.toLocaleString()}
+    </span>
+  );
+}
+
+/**
+ * A response's status code, in the colour of its class (2xx, 4xx, 5xx).
+ *
+ * @param props - The code.
+ * @param props.status - The code.
+ * @returns The code.
+ */
+export function StatusCode(props: { readonly status: number }) {
+  return (
+    <span className={cn('rounded-check px-1.5 font-mono text-caption', statusClass(props.status))}>
+      {props.status}
+    </span>
+  );
+}
+
+/**
+ * A line of the firewall's own among an address's requests: its mark, what it says, its time.
+ *
+ * @param props - The line.
+ * @param props.time - When it happened.
+ * @param props.className - Its padding and border, which each list sets.
+ * @param props.children - What it says.
+ * @returns The line.
+ */
+export function FirewallEventLine(props: {
+  readonly time: Date;
+  readonly className: string;
+  readonly children: ReactNode;
+}) {
+  return (
+    <div className={cn('flex items-center gap-3 bg-warning/5', props.className)}>
+      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-tile bg-warning-soft text-warning">
+        <AppIcon id="bot" className="size-3.5" />
+      </span>
+      {props.children}
+      <span className="font-mono text-caption text-foreground-subtle">{clockText(props.time)}</span>
+    </div>
+  );
 }
 
 /**
@@ -452,20 +522,14 @@ export function RequestItemLine(props: { readonly item: FirewallRequestItem }) {
   if (item.kind === 'event') {
     const text = eventText(item.event, item.details);
     return (
-      <div className="flex items-center gap-3 bg-warning/5 px-4 py-3">
-        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-tile bg-warning-soft text-warning">
-          <AppIcon id="bot" className="size-3.5" />
-        </span>
+      <FirewallEventLine time={item.time} className="px-4 py-3">
         <div className="flex min-w-0 flex-1 flex-col">
           <span className="text-ui-sm font-medium text-warning">{text.title}</span>
           {text.text === '' ? null : (
             <span className="text-caption text-foreground-muted">{text.text}</span>
           )}
         </div>
-        <span className="font-mono text-caption text-foreground-subtle">
-          {clockText(item.time)}
-        </span>
-      </div>
+      </FirewallEventLine>
     );
   }
   if (item.kind === 'connection') {
@@ -480,11 +544,7 @@ export function RequestItemLine(props: { readonly item: FirewallRequestItem }) {
             <span className="text-caption text-foreground-subtle">
               {t('firewall.requests.noRequest', 'no request reached the server')}
             </span>
-            {item.connections > 1 ? (
-              <span className="rounded-pill bg-primary/12 px-1.5 font-mono text-caption text-foreground">
-                ×{item.connections}
-              </span>
-            ) : null}
+            {item.connections > 1 ? <RepeatCount count={item.connections} /> : null}
           </span>
           <span
             className={cn(
@@ -511,22 +571,14 @@ export function RequestItemLine(props: { readonly item: FirewallRequestItem }) {
     <div className="flex items-center gap-3 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="flex min-w-0 flex-wrap items-center gap-2">
-          <span className="rounded-[5px] bg-surface-raised px-1.5 font-mono text-caption text-foreground-muted">
-            {item.method}
-          </span>
+          <RequestMethod method={item.method} />
           <span className="min-w-0 truncate font-mono text-ui-sm text-foreground" title={item.path}>
             {item.path}
           </span>
-          {item.repeats > 1 ? (
-            <span className="rounded-pill bg-primary/12 px-1.5 font-mono text-caption text-foreground">
-              ×{item.repeats}
-            </span>
-          ) : null}
+          {item.repeats > 1 ? <RepeatCount count={item.repeats} /> : null}
         </span>
         <span className="flex items-center gap-2 text-caption text-foreground-muted">
-          <span className={cn('rounded-[5px] px-1.5 font-mono', statusClass(item.status))}>
-            {item.status}
-          </span>
+          <StatusCode status={item.status} />
           {requestResultText(item.status, item.path)}
         </span>
       </div>

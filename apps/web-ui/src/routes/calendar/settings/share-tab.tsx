@@ -11,8 +11,12 @@ import type { CalendarFeed, CalendarView } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
+  Card,
   cn,
+  CopyButton,
+  GroupLabel,
   IconButton,
+  IconWell,
   OverflowMenu,
   TAG_FILL_CLASSES,
   toast,
@@ -21,6 +25,7 @@ import {
 
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
+import { Caption } from '@/routes/calendar/caption';
 import {
   CALENDAR_SETTINGS_KEYS,
   feedAddress,
@@ -31,7 +36,7 @@ import {
   LinkReadyDialog,
   RevokeLinkDialog,
 } from '@/routes/calendar/settings/share-dialogs';
-import { BrokerEmpty, CopyButton } from '@/routes/library/broker-parts';
+import { BrokerEmpty } from '@/routes/library/broker-parts';
 
 /** What the tab needs. */
 export type ShareTabProps = {
@@ -50,9 +55,6 @@ type Dialog =
   | { readonly at: 'ready'; readonly feed: CalendarFeed; readonly isNew: boolean }
   | { readonly at: 'edit'; readonly feed: CalendarFeed }
   | { readonly at: 'revoke'; readonly feed: CalendarFeed };
-
-/** A column's heading. */
-const HEAD = 'font-mono text-label text-foreground-subtle uppercase';
 
 /** The columns of the table. */
 const GRID =
@@ -148,15 +150,15 @@ export function ShareTab(props: ShareTabProps) {
           )}
         </BrokerEmpty>
       ) : (
-        <section className="rounded-card border border-border bg-surface shadow-edge">
+        <Card as="section" edge="lit">
           <div className={cn(GRID, 'border-b border-border py-3 pr-4 pl-5')} aria-hidden="true">
-            <span className={HEAD}>{t('calendar.share.columnLink', 'Link')}</span>
-            <span className={cn(HEAD, 'max-md:hidden')}>
+            <GroupLabel>{t('calendar.share.columnLink', 'Link')}</GroupLabel>
+            <GroupLabel className="max-md:hidden">
               {t('calendar.share.columnCalendars', 'Calendars')}
-            </span>
-            <span className={cn(HEAD, 'max-md:hidden')}>
+            </GroupLabel>
+            <GroupLabel className="max-md:hidden">
               {t('calendar.share.columnRead', 'Last read')}
-            </span>
+            </GroupLabel>
             <span />
           </div>
           {feeds.map((feed) => {
@@ -169,9 +171,9 @@ export function ShareTab(props: ShareTabProps) {
                 className={cn(GRID, 'border-t border-border py-3.5 pr-4 pl-5 first:border-t-0')}
               >
                 <span className="flex min-w-0 items-center gap-3.5">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+                  <IconWell>
                     <AppIcon id={deviceIcon(feed.lastReadAgent)} size={17} />
-                  </span>
+                  </IconWell>
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-ui font-medium">{feed.name}</span>
                     <span
@@ -268,16 +270,15 @@ export function ShareTab(props: ShareTabProps) {
               </div>
             );
           })}
-        </section>
+        </Card>
       )}
 
-      <span className="mt-1 flex items-center gap-2 px-1 text-caption text-foreground-subtle">
-        <AppIcon id="lock" size={14} className="shrink-0" />
+      <Caption icon="lock" className="mt-1 px-1">
         {t(
           'calendar.share.likePassword',
           'Whoever has a link reads those calendars: keep it like a password. Revoke it from the row’s menu; a new link doesn’t change the old ones.',
         )}
-      </span>
+      </Caption>
 
       {isLinking ? (
         <LinkDialog

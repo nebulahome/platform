@@ -21,7 +21,15 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { AppIcon, BrowseTile, Button, EmptyState, TILE_GRID } from '@nebulahome/ui';
+import {
+  AppIcon,
+  BrowseTile,
+  Button,
+  EmptyState,
+  NoMatches,
+  SearchField,
+  TILE_GRID,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { DOCS_LINKS } from '@/lib/docs-links';
@@ -42,8 +50,6 @@ import {
 import { InstallIntegrationsDialog } from '@/routes/library/install-integrations-dialog';
 import { IntegrationFilter } from '@/routes/library/integration-filter';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { VendorCard } from '@/routes/library/vendor-card';
 
 /**

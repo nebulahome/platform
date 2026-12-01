@@ -12,6 +12,7 @@ import { Segmented } from '@nebulahome/ui';
 import { FIREWALL_QUERY_KEYS } from '@/firewall/api';
 import { AddressesPage } from '@/routes/firewall/addresses-page';
 import { FirewallView } from '@/routes/firewall/firewall-page';
+import { FirewallTiles } from '@/routes/firewall/firewall-tiles';
 import { RequestsPage } from '@/routes/firewall/requests-page';
 import {
   FirewallAuto,
@@ -185,5 +186,49 @@ export function FirewallSample() {
         </div>
       </MemoryRouter>
     </QueryClientProvider>
+  );
+}
+
+/** A period in which nothing happened at all, before or now. */
+const EMPTY_SUMMARY: FirewallSummary = {
+  ...SAMPLE_SUMMARY,
+  totals: {
+    ...SAMPLE_SUMMARY.totals,
+    lan: 0,
+    letIn: 0,
+    stopped: 0,
+    out: 0,
+    bytesIn: 0,
+    bytesOut: 0,
+    previousConnections: 0,
+    previousLetIn: 0,
+    previousStopped: 0,
+    previousBytesIn: 0,
+  },
+  series: SAMPLE_SUMMARY.series.map((bar) => ({
+    ...bar,
+    lan: 0,
+    letIn: 0,
+    stopped: 0,
+    out: 0,
+    bytesIn: 0,
+    bytesOut: 0,
+  })),
+};
+
+/**
+ * The four tiles in their four states: a full day, nothing from the internet, sizes not measured,
+ * and nothing at all.
+ *
+ * @returns The sample.
+ */
+export function FirewallTilesSample() {
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <FirewallTiles summary={SAMPLE_SUMMARY} hasBytes />
+      <FirewallTiles summary={SAMPLE_LOCAL_SUMMARY} hasBytes />
+      <FirewallTiles summary={SAMPLE_SUMMARY} hasBytes={false} />
+      <FirewallTiles summary={EMPTY_SUMMARY} hasBytes />
+    </div>
   );
 }

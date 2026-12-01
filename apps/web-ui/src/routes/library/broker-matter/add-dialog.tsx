@@ -30,12 +30,23 @@ import type {
   MatterCommissionMode,
   MatterStatus,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Modal, Note, TextField, WizardSteps } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  buttonFace,
+  ChoiceCard,
+  cn,
+  IconWell,
+  Modal,
+  ModalActions,
+  Note,
+  TextField,
+  WizardSteps,
+} from '@nebulahome/ui';
 
 import exampleQr from '@/assets/matter/example-qr.svg';
 import { MatterLogo } from '@/components/brand-logos';
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
 import {
   answerMatter,
   BROKER_QUERY_KEYS,
@@ -59,7 +70,7 @@ import {
   stepsDone,
 } from '@/routes/library/broker-matter/matter-steps';
 import { ScanQrButton } from '@/routes/library/broker-matter/scan-qr';
-import { ChoiceCard } from '@/routes/library/broker-parts';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { TransportMark, useVendorsById, wayName } from '@/routes/library/transport-marks';
@@ -225,21 +236,18 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
         title={t('brokers.matter.add.title', 'Add a Matter device')}
         description={t('brokers.matter.add.choiceLine', 'New, or already in another app?')}
         footer={
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={close}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                onClick={() => {
-                  setMode(choice);
-                }}
-              >
-                {t('common.next', 'Next')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button variant="bare" onClick={close}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              onClick={() => {
+                setMode(choice);
+              }}
+            >
+              {t('common.next', 'Next')}
+            </Button>
+          </ModalActions>
         }
       >
         <div role="radiogroup" className="flex flex-col gap-2.5">
@@ -251,7 +259,7 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
             }}
             className="items-start py-3.5"
           >
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-[#5b9dff]/12 text-[#5b9dff]">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-bluetooth/12 text-bluetooth">
               <AppIcon id="bluetooth" size={18} />
             </span>
             <span className="flex min-w-0 flex-col gap-0.5">
@@ -323,28 +331,25 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
         description={t('brokers.matter.new.line', 'Its setup code, from the device or its box')}
         closesOnBackdrop={code === ''}
         footer={
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button
-                variant="bare"
-                onClick={() => {
-                  setMode(null);
-                }}
-              >
-                {t('common.back', 'Back')}
-              </Button>
-              <Button
-                disabled={!isWholeCode(code)}
-                isBusy={commission.isPending}
-                onClick={() => {
-                  commission.mutate(code);
-                }}
-              >
-                {t('common.next', 'Next')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button
+              variant="bare"
+              onClick={() => {
+                setMode(null);
+              }}
+            >
+              {t('common.back', 'Back')}
+            </Button>
+            <Button
+              disabled={!isWholeCode(code)}
+              isBusy={commission.isPending}
+              onClick={() => {
+                commission.mutate(code);
+              }}
+            >
+              {t('common.next', 'Next')}
+            </Button>
+          </ModalActions>
         }
       >
         <div className="flex flex-col gap-5">
@@ -369,9 +374,7 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
               setCode(cleanCode(scanned));
             }}
           />
-          {commission.error === null ? null : (
-            <Note tone="danger">{toMessage(commission.error)}</Note>
-          )}
+          <MutationErrors errors={[commission.error]} />
         </div>
       </Modal>
     );
@@ -462,9 +465,7 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
               </span>
             </span>
           </div>
-          {commission.error === null ? null : (
-            <Note tone="danger">{toMessage(commission.error)}</Note>
-          )}
+          <MutationErrors errors={[commission.error]} />
         </div>
       </Modal>
     );
@@ -520,51 +521,45 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
       }
       footer={
         question === 'needs-thread' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button
-                variant="bare"
-                isBusy={answer.isPending}
-                onClick={() => {
-                  answer.mutate(false);
-                }}
-              >
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Link
-                to="/brokers/thread"
-                onClick={close}
-                className="press inline-flex h-control items-center gap-2 rounded-pill bg-primary px-4 text-ui font-medium text-primary-foreground"
-              >
-                {t('brokers.matter.new.setUpThread', 'Set up Thread')}
-              </Link>
-            </span>
-          </>
+          <ModalActions>
+            <Button
+              variant="bare"
+              isBusy={answer.isPending}
+              onClick={() => {
+                answer.mutate(false);
+              }}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Link
+              to="/brokers/thread"
+              onClick={close}
+              className={buttonFace({ variant: 'primary' })}
+            >
+              {t('brokers.matter.new.setUpThread', 'Set up Thread')}
+            </Link>
+          </ModalActions>
         ) : question === 'needs-wifi' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button
-                variant="bare"
-                isBusy={answer.isPending && !answer.variables}
-                onClick={() => {
-                  answer.mutate(false);
-                }}
-              >
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                disabled={ssid.trim() === ''}
-                isBusy={answer.isPending && answer.variables}
-                onClick={() => {
-                  answer.mutate(true);
-                }}
-              >
-                {t('brokers.matter.new.continue', 'Continue')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button
+              variant="bare"
+              isBusy={answer.isPending && !answer.variables}
+              onClick={() => {
+                answer.mutate(false);
+              }}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              disabled={ssid.trim() === ''}
+              isBusy={answer.isPending && answer.variables}
+              onClick={() => {
+                answer.mutate(true);
+              }}
+            >
+              {t('brokers.matter.new.continue', 'Continue')}
+            </Button>
+          </ModalActions>
         ) : isAsking ? (
           <>
             <Button
@@ -587,21 +582,18 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
             </Button>
           </>
         ) : shown.state === 'failed' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={close}>
-                {t('common.close', 'Close')}
-              </Button>
-              <Button
-                onClick={() => {
-                  setFollowed(null);
-                }}
-              >
-                {t('brokers.matter.adding.tryAgain', 'Try again')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button variant="bare" onClick={close}>
+              {t('common.close', 'Close')}
+            </Button>
+            <Button
+              onClick={() => {
+                setFollowed(null);
+              }}
+            >
+              {t('brokers.matter.adding.tryAgain', 'Try again')}
+            </Button>
+          </ModalActions>
         ) : (
           <>
             <span className="text-caption text-foreground-subtle">
@@ -701,7 +693,7 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
           <Note tone="danger">{shown.error}</Note>
         ) : null}
 
-        {answer.error === null ? null : <Note tone="danger">{toMessage(answer.error)}</Note>}
+        <MutationErrors errors={[answer.error]} />
       </div>
     </Modal>
   );
@@ -969,9 +961,9 @@ function TwinCard(props: TwinCardProps) {
         isNew ? 'border-violet/45 bg-violet/7' : 'border-border bg-rail',
       )}
     >
-      <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-surface-raised text-foreground-muted">
+      <IconWell size={40}>
         <AppIcon id="plug" size={20} />
-      </span>
+      </IconWell>
       <span className="flex min-w-0 flex-col gap-1">
         <span className="truncate text-ui font-medium text-foreground">{name}</span>
         <span className="inline-flex h-6 w-fit items-center gap-1.5 rounded-pill border border-border-strong bg-surface-raised pr-2.25 pl-1 text-label tracking-normal whitespace-nowrap text-foreground-muted">

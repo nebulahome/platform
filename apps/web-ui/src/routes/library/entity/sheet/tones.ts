@@ -158,3 +158,49 @@ export const TONE_BAND: Readonly<Record<SheetTone, string>> = {
   danger: 'bg-linear-to-b from-danger/90 to-danger/55',
   muted: 'bg-foreground-subtle/60',
 };
+
+/** The tile of a mode chosen, in its colour. */
+export const MODE_CHOSEN: Readonly<Record<SheetTone, string>> = {
+  lamp: 'border-lamp/55 bg-lamp/14 text-lamp',
+  primary: 'border-primary/55 bg-primary/14 text-primary',
+  success: 'border-success/55 bg-success/14 text-success',
+  heat: 'border-heat/55 bg-heat/14 text-heat',
+  cyan: 'border-cyan/55 bg-cyan/14 text-cyan',
+  media: 'border-media/55 bg-media/14 text-media',
+  violet: 'border-violet/55 bg-violet/14 text-violet',
+  danger: 'border-danger/55 bg-danger/14 text-danger',
+  muted: 'border-border-strong bg-surface-high text-foreground-muted',
+};
+
+/** The plain ring of a robot without a battery reading, in its colour. */
+export const PLAIN_RING: Readonly<Record<SheetTone, string>> = {
+  lamp: 'border-lamp/45 bg-lamp/10 text-lamp',
+  primary: 'border-primary/45 bg-primary/10 text-primary',
+  success: 'border-success/45 bg-success/10 text-success',
+  heat: 'border-heat/45 bg-heat/10 text-heat',
+  cyan: 'border-cyan/45 bg-cyan/10 text-cyan',
+  media: 'border-media/45 bg-media/10 text-media',
+  violet: 'border-violet/45 bg-violet/10 text-violet',
+  danger: 'border-danger/45 bg-danger/10 text-danger',
+  muted: 'border-border-strong bg-surface-raised text-foreground-muted',
+};
+
+/** A binary sensor's tile while on: tinted in its colour, its glyph in the same colour. */
+export const BINARY_TILE: Readonly<Record<SheetTone, string>> = {
+  lamp: 'border-lamp/40 bg-lamp/16 text-lamp',
+  primary: 'border-primary/40 bg-primary/16 text-primary',
+  success: 'border-success/40 bg-success/16 text-success',
+  heat: 'border-heat/40 bg-heat/16 text-heat',
+  cyan: 'border-cyan/40 bg-cyan/16 text-cyan',
+  media: 'border-media/40 bg-media/16 text-media',
+  violet: 'border-violet/40 bg-violet/16 text-violet',
+  danger: 'border-danger/40 bg-danger/16 text-danger',
+  muted: TILE_REST,
+};
+
+/** The main button's look: filled in the robot's colour. */
+export const MAIN_FILL: Readonly<Partial<Record<SheetTone, string>>> = {
+  cyan: 'bg-cyan text-canvas shadow-[0_10px_28px_-14px_color-mix(in_oklab,var(--color-cyan)_90%,transparent)]',
+  success:
+    'bg-success text-canvas shadow-[0_10px_28px_-14px_color-mix(in_oklab,var(--color-success)_90%,transparent)]',
+};

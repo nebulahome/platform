@@ -1,13 +1,14 @@
 /**
  * The parts the cards that sum up share (`K-Overview`): their head, which stands for a place or a
- * list rather than one entity; the small round buttons of their rows; the face of a card still
- * waiting for what it shows; and the colour of an entity's glyph.
+ * list rather than one entity; the face of a card still waiting for what it shows; and the colour
+ * of an entity's glyph.
  */
 import type { ReactNode } from 'react';
 
 import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
 
 import type { EntityKind } from '@/library/entity-kind';
+import { CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { TONE_CLASSES } from '@/routes/library/entity-tile';
 
@@ -40,56 +41,22 @@ export function OverviewHead(props: OverviewHeadProps) {
   const { icon, chip, title, subtitle, tail } = props;
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className={cn(
-          'flex size-8 shrink-0 items-center justify-center rounded-field transition-colors duration-200',
-          chip,
-        )}
-      >
-        <AppIcon id={icon} size={16} />
-      </span>
-      <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium text-foreground">{title}</span>
-        <span className="truncate text-caption leading-4 text-foreground-subtle">{subtitle}</span>
-      </div>
-      {tail === undefined || tail === null ? null : (
-        <div className="flex shrink-0 items-center gap-2">{tail}</div>
-      )}
-    </div>
-  );
-}
-
-/**
- * Renders a 26 px round button of a row: up and down for blinds, minus and plus for heating.
- *
- * @param props - What it does.
- * @param props.label - What it does, for a screen reader.
- * @param props.icon - Its glyph.
- * @param props.disabled - Whether it can be pressed.
- * @param props.onPress - When pressed.
- * @returns The button.
- */
-export function OverviewRoundButton(props: {
-  readonly label: string;
-  readonly icon: UiIconId;
-  readonly disabled?: boolean;
-  readonly onPress: () => void;
-}) {
-  const { label, icon, disabled = false, onPress } = props;
-
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      className="press-scale inline-flex size-6.5 shrink-0 items-center justify-center rounded-pill border border-border-strong bg-surface-raised text-foreground transition-colors duration-200 hover:enabled:bg-surface-high disabled:opacity-40"
-      onClick={onPress}
-    >
-      <AppIcon id={icon} size={13} />
-    </button>
+    <CardHeadFrame
+      mark={
+        <span
+          aria-hidden="true"
+          className={cn(
+            'flex size-8 shrink-0 items-center justify-center rounded-field transition-colors duration-200',
+            chip,
+          )}
+        >
+          <AppIcon id={icon} size={16} />
+        </span>
+      }
+      title={title}
+      subtitle={subtitle}
+      tail={tail}
+    />
   );
 }
 
@@ -122,7 +89,7 @@ export function WaitingFace(props: {
           <AppIcon id={icon} size={16} />
         </span>
         <div className="flex min-w-0 flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+          <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
           <span className="truncate text-caption leading-4 text-foreground-subtle">{note}</span>
         </div>
       </div>

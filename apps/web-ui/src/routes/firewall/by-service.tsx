@@ -97,7 +97,7 @@ export function ByService(props: { readonly summary: FirewallSummary }) {
               <span className="flex min-w-0 items-center gap-3">
                 <span
                   className={cn(
-                    'inline-flex size-8 shrink-0 items-center justify-center rounded-[9px]',
+                    'inline-flex size-8 shrink-0 items-center justify-center rounded-field',
                     look.chip,
                   )}
                 >
@@ -112,7 +112,7 @@ export function ByService(props: { readonly summary: FirewallSummary }) {
                   >
                     {serviceName(each.service)}
                   </span>
-                  <span className="font-mono text-[11.5px] text-foreground-subtle">{where}</span>
+                  <span className="font-mono text-micro text-foreground-subtle">{where}</span>
                 </span>
               </span>
               <span className="flex h-2 overflow-hidden rounded-[3px] bg-well">

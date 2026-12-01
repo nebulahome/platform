@@ -11,9 +11,11 @@
 import { useTranslation } from 'react-i18next';
 
 import type { ModbusDevice, ModbusFound, ModbusStatus } from '@nebulahome/contracts';
-import { AppIcon, Button, Pill, RowList, Section } from '@nebulahome/ui';
+import { AppIcon, Button, Card, IconWell, Pill, RowList, Section } from '@nebulahome/ui';
 
 import { relativeTime, shortTime } from '@/lib/format-time';
+import { BrokerSettingsButton } from '@/routes/library/broker-page';
+import { EmptyLine } from '@/routes/library/broker-parts';
 
 import { gatewaysOf, UnitTag } from './modbus-parts';
 
@@ -56,7 +58,7 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
 
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-center gap-4 rounded-card border border-border bg-surface px-5 py-4.5">
+      <Card className="flex flex-wrap items-center gap-4 px-5 py-4.5">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-field bg-cyan/14 text-cyan">
           <AppIcon id="radio-tower" size={18} />
         </span>
@@ -110,10 +112,10 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
             : t('brokers.modbus.searchOff', 'Off')}
         </Pill>
         {onSettings === undefined ? null : (
-          <Button variant="ghost" onClick={onSettings}>
-            <AppIcon id="settings" size={15} />
-            {t('brokers.modbus.settings', 'Settings')}
-          </Button>
+          <BrokerSettingsButton
+            label={t('brokers.modbus.settings', 'Settings')}
+            onOpen={onSettings}
+          />
         )}
         {onSearch === undefined ? null : (
           <Button isBusy={isRunning} disabled={isRunning} onClick={onSearch}>
@@ -121,13 +123,11 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
             {t('brokers.modbus.searchNow', 'Search now')}
           </Button>
         )}
-      </div>
+      </Card>
 
       <Section title={t('brokers.modbus.new', 'New')}>
         {found.length === 0 ? (
-          <p className="text-ui text-foreground-subtle">
-            {t('brokers.modbus.nothingNew', 'Nothing new on the network.')}
-          </p>
+          <EmptyLine>{t('brokers.modbus.nothingNew', 'Nothing new on the network.')}</EmptyLine>
         ) : (
           <RowList>
             {found.map((server) => {
@@ -139,9 +139,9 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
                   key={`${server.host}:${String(server.port)}`}
                   className="flex flex-wrap items-center gap-3 px-5 py-3.5"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+                  <IconWell size={32}>
                     <AppIcon id="server" size={16} />
-                  </span>
+                  </IconWell>
                   <span className="flex min-w-0 grow basis-60 flex-col gap-0.5">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-ui font-medium text-foreground">

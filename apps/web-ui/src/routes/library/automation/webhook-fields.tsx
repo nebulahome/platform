@@ -11,9 +11,8 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { AutomationTrigger } from '@nebulahome/contracts';
-import { AppIcon, Button, FieldShell, IconButton, Segmented } from '@nebulahome/ui';
+import { AppIcon, Button, copyText, FieldShell, IconButton, Segmented } from '@nebulahome/ui';
 
-import { copyText } from '@/lib/clipboard';
 import { relativeTime } from '@/lib/format-time';
 import { fetchWebhooks, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { newHookId } from '@/library/automation-draft';

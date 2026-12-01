@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { CalendarView } from '@nebulahome/contracts';
-import { cn } from '@nebulahome/ui';
+import { Card, cn, GroupLabel } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { signalled } from '@/lib/signalled';
@@ -23,9 +23,6 @@ export type CalendarsTabProps = {
   /** Every calendar, in its order. */
   readonly calendars: readonly CalendarView[];
 };
-
-/** A column's heading. */
-const HEAD = 'font-mono text-label text-foreground-subtle uppercase';
 
 /**
  * Renders the tab.
@@ -47,18 +44,18 @@ export function CalendarsTab(props: CalendarsTabProps) {
   });
 
   return (
-    <section className="overflow-hidden rounded-card border border-border bg-surface shadow-edge">
+    <Card as="section" edge="lit" className="overflow-hidden">
       <div className={cn(CALENDAR_ROW_GRID, 'px-5 py-3')} aria-hidden="true">
-        <span className={HEAD}>{t('calendar.settings.columnCalendar', 'Calendar')}</span>
-        <span className={cn(HEAD, 'max-md:hidden')}>
+        <GroupLabel>{t('calendar.settings.columnCalendar', 'Calendar')}</GroupLabel>
+        <GroupLabel className="max-md:hidden">
           {t('calendar.settings.columnEditors', 'Editors')}
-        </span>
-        <span className={cn(HEAD, 'max-md:hidden')}>
+        </GroupLabel>
+        <GroupLabel className="max-md:hidden">
           {t('calendar.settings.columnKind', 'Kind')}
-        </span>
-        <span className={cn(HEAD, 'max-md:hidden')}>
+        </GroupLabel>
+        <GroupLabel className="max-md:hidden">
           {t('calendar.settings.columnEvents', 'Events')}
-        </span>
+        </GroupLabel>
         <span />
       </div>
       {calendars.map((calendar) => (
@@ -86,6 +83,6 @@ export function CalendarsTab(props: CalendarsTabProps) {
           }}
         />
       ))}
-    </section>
+    </Card>
   );
 }

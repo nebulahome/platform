@@ -14,6 +14,8 @@ import type { MqttPrincipal, MqttSession } from '@nebulahome/contracts';
 import {
   Badge,
   Button,
+  copyText,
+  FormMessage,
   Modal,
   Panel,
   PanelNote,
@@ -23,7 +25,6 @@ import {
   type BadgeTone,
 } from '@nebulahome/ui';
 
-import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { addMqttClient } from '@/library/brokers-api';
@@ -160,11 +161,7 @@ export function AddClientDialog(props: AddClientDialogProps) {
             value={access}
             onChange={setAccess}
           />
-          {add.error === null ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {toMessage(add.error)}
-            </p>
-          )}
+          {add.error === null ? null : <FormMessage>{toMessage(add.error)}</FormMessage>}
         </div>
       ) : (
         <div className="flex flex-col gap-3 text-ui">

@@ -556,7 +556,7 @@ function Editor(props: { readonly dashboard: DashboardView }) {
       {isEditing && selectedId !== null ? (
         <div
           ref={overlayRef}
-          className="pointer-events-none absolute inset-x-8 top-[72px] bottom-6 z-30"
+          className="pointer-events-none absolute inset-x-8 top-18 bottom-6 z-30"
         >
           <CardSettings
             layout={layout}

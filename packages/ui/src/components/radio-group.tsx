@@ -15,6 +15,8 @@ import { useId, type ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
 
+import { GroupLabel } from './group-label.js';
+
 /** One choice. */
 export type RadioOption<TValue extends string> = {
   /** What choosing it stores. */
@@ -67,14 +69,9 @@ export function RadioGroup<TValue extends string>(props: RadioGroupProps<TValue>
 
   return (
     <fieldset className={cn('flex flex-col', isCards ? 'gap-2.5' : 'gap-1', props.className)}>
-      <legend
-        className={cn(
-          'mb-1.5 font-mono text-label text-foreground-subtle uppercase',
-          isLabelHidden ? 'sr-only' : undefined,
-        )}
-      >
+      <GroupLabel as="legend" className={cn('mb-1.5', isLabelHidden ? 'sr-only' : undefined)}>
         {label}
-      </legend>
+      </GroupLabel>
       {options.map((option) => {
         const isChosen = option.value === value;
         const row = (

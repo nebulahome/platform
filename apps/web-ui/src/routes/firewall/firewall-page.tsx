@@ -26,6 +26,7 @@ import { CountriesDialog } from './countries-dialog';
 import { FirewallMap } from './firewall-map';
 import { FirewallNotices } from './firewall-notices';
 import { FirewallTiles } from './firewall-tiles';
+import { FirewallFrame } from './firewall-ui';
 import { TrafficChart } from './traffic-chart';
 
 /** The periods, in order. */
@@ -63,44 +64,45 @@ export function FirewallView(props: {
   });
 
   return (
-    <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-5 pt-6 pb-10 *:shrink-0">
-      <PageHeader
-        title={t('firewall.page.title', 'Firewall')}
-        meta={
-          <span
-            className={
-              standing.tone === 'success'
-                ? 'inline-flex h-7 items-center gap-2 rounded-pill bg-success-soft px-3 font-sans text-caption font-medium text-success'
-                : 'inline-flex h-7 items-center gap-2 rounded-pill bg-warning-soft px-3 font-sans text-caption font-medium text-warning'
-            }
-          >
-            <span className="size-2 rounded-full bg-current" />
-            {standing.text}
-          </span>
-        }
-        actions={
-          <>
-            <Segmented
-              label={t('firewall.period.label', 'Period')}
-              size="compact"
-              value={props.period}
-              options={PERIODS.map((each) => ({ value: each, label: periodLabel(each) }))}
-              onChange={props.onPeriod}
-            />
-            <Button variant="ghost" onClick={() => void navigate('/settings/network/firewall')}>
-              <AppIcon id="sliders-horizontal" className="size-4" />
-              {t('firewall.page.rules', 'Rules')}
-            </Button>
-          </>
-        }
-      />
-      <p className="-mt-3 text-ui text-foreground-muted">
-        {t(
-          'firewall.page.lead',
-          'Every connection to and from Nebula: its ports, the containers it installed and what it opens.',
-        )}
-      </p>
-
+    <FirewallFrame
+      gap={5}
+      header={
+        <PageHeader
+          title={t('firewall.page.title', 'Firewall')}
+          meta={
+            <span
+              className={
+                standing.tone === 'success'
+                  ? 'inline-flex h-7 items-center gap-2 rounded-pill bg-success-soft px-3 font-sans text-caption font-medium text-success'
+                  : 'inline-flex h-7 items-center gap-2 rounded-pill bg-warning-soft px-3 font-sans text-caption font-medium text-warning'
+              }
+            >
+              <span className="size-2 rounded-full bg-current" />
+              {standing.text}
+            </span>
+          }
+          actions={
+            <>
+              <Segmented
+                label={t('firewall.period.label', 'Period')}
+                size="compact"
+                value={props.period}
+                options={PERIODS.map((each) => ({ value: each, label: periodLabel(each) }))}
+                onChange={props.onPeriod}
+              />
+              <Button variant="ghost" onClick={() => void navigate('/settings/network/firewall')}>
+                <AppIcon id="sliders-horizontal" className="size-4" />
+                {t('firewall.page.rules', 'Rules')}
+              </Button>
+            </>
+          }
+        />
+      }
+      lead={t(
+        'firewall.page.lead',
+        'Every connection to and from Nebula: its ports, the containers it installed and what it opens.',
+      )}
+    >
       <FirewallNotices overview={overview} />
 
       {summary === undefined ? null : (
@@ -142,7 +144,7 @@ export function FirewallView(props: {
           }}
         />
       ) : null}
-    </div>
+    </FirewallFrame>
   );
 }
 
@@ -173,9 +175,7 @@ export function FirewallPage() {
   });
 
   if (status.data === undefined) {
-    return (
-      <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-5 pt-6 pb-10 *:shrink-0" />
-    );
+    return <FirewallFrame gap={5} />;
   }
 
   return (

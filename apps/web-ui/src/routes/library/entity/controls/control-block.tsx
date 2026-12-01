@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react';
 
 import type { CapabilityName, CapabilityState, EntityView } from '@nebulahome/contracts';
-import { cn } from '@nebulahome/ui';
+import { cn, GroupLabel } from '@nebulahome/ui';
 
 import type { EntityCommander } from '@/routes/library/entity/use-entity-command';
 import type { PendingValue } from '@/routes/library/entity/use-pending-value';
@@ -91,7 +91,7 @@ export function ControlBlock(props: ControlBlockProps) {
     >
       <div className="flex min-h-7 items-center justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-3">
-          <h3 className="font-mono text-label text-foreground-subtle uppercase">{title}</h3>
+          <GroupLabel as="h3">{title}</GroupLabel>
           {value === undefined ? null : (
             <span className="truncate text-ui font-medium text-foreground tabular">{value}</span>
           )}

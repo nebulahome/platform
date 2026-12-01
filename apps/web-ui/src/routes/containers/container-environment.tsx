@@ -10,10 +10,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ContainerDetail } from '@nebulahome/contracts';
-import { Badge, Section } from '@nebulahome/ui';
+import { Badge, Card, SearchField, Section } from '@nebulahome/ui';
 
 import { matchesQuery } from '@/lib/search-text';
-import { SearchField } from '@/routes/library/search-field';
 
 /** What the tab needs. */
 export type ContainerEnvironmentProps = {
@@ -53,7 +52,7 @@ export function ContainerEnvironment(props: ContainerEnvironmentProps) {
         )
       }
     >
-      <div className="overflow-hidden rounded-card border border-border bg-surface">
+      <Card className="overflow-hidden">
         <div
           aria-hidden="true"
           className="grid grid-cols-5 gap-4 border-b border-border px-5 py-2.5 font-mono text-label text-foreground-subtle uppercase"
@@ -99,7 +98,7 @@ export function ContainerEnvironment(props: ContainerEnvironmentProps) {
             ))}
           </ul>
         )}
-      </div>
+      </Card>
     </Section>
   );
 }

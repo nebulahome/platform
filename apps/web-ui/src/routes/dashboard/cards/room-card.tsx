@@ -21,6 +21,7 @@ import { paramsOf, powerCommand } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
 import { BigValue } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
+import { RoundButton } from '@/routes/dashboard/cards/control-parts';
 import { useGroupCommand, type GroupCommand } from '@/routes/dashboard/cards/overview-command';
 import {
   averagePosition,
@@ -29,12 +30,7 @@ import {
   type Room,
   type Seen,
 } from '@/routes/dashboard/cards/overview-counts';
-import {
-  OverviewHead,
-  OverviewRoundButton,
-  toneText,
-  WaitingFace,
-} from '@/routes/dashboard/cards/overview-parts';
+import { OverviewHead, toneText, WaitingFace } from '@/routes/dashboard/cards/overview-parts';
 import { AreaLine } from '@/routes/dashboard/cards/reading-parts';
 import { changeInLastHour } from '@/routes/dashboard/cards/reading-series';
 import { useTelemetry } from '@/routes/dashboard/cards/use-card-history';
@@ -244,7 +240,7 @@ function RoomFace(props: RoomCardProps) {
    */
   const humidityLine = (extra: string | null): ReactNode =>
     humidity === undefined && extra === null ? null : (
-      <span className="inline-flex items-center gap-[5px] text-caption whitespace-nowrap text-foreground-subtle tabular-nums">
+      <span className="inline-flex items-center gap-1.25 text-caption whitespace-nowrap text-foreground-subtle tabular-nums">
         {humidity === undefined ? null : <AppIcon id="droplet" size={12} />}
         {[humidity === undefined ? null : `${String(Math.round(humidity))}%`, extra]
           .filter((part) => part !== null)
@@ -319,7 +315,7 @@ function RoomFace(props: RoomCardProps) {
     <CardFrame label={title} glow={isLit ? 'var(--color-primary)' : undefined}>
       {head}
       <div className="mt-3.5 flex min-h-0 grow">
-        <div className="box-border flex w-[170px] shrink-0 flex-col gap-1.5 pr-5">
+        <div className="box-border flex w-42.5 shrink-0 flex-col gap-1.5 pr-5">
           {figure(36) ?? <span className="text-ui-sm text-foreground-muted">{whatIsOn(room)}</span>}
           {humidityLine(trend)}
           {history === undefined || points.length < 2 ? null : (
@@ -479,7 +475,8 @@ function RoomRow(props: RoomRowProps) {
           : `${String(position)}%`,
       control: (
         <div className="flex shrink-0 gap-1.5">
-          <OverviewRoundButton
+          <RoundButton
+            size={26}
             label={t('dashboard.cards.roomCard.open', 'Open')}
             icon="chevron-up"
             disabled={disabled}
@@ -487,7 +484,8 @@ function RoomRow(props: RoomRowProps) {
               group.send(kind, ids, 'cover', { command: 'open' });
             }}
           />
-          <OverviewRoundButton
+          <RoundButton
+            size={26}
             label={t('dashboard.cards.roomCard.close', 'Close')}
             icon="chevron-down"
             disabled={disabled}
@@ -502,7 +500,8 @@ function RoomRow(props: RoomRowProps) {
       label: t('dashboard.cards.roomCard.speaker', 'Speaker'),
       value: player?.mediaTitle ?? t('dashboard.cards.roomCard.nothingPlaying', 'Nothing playing'),
       control: (
-        <OverviewRoundButton
+        <RoundButton
+          size={26}
           label={
             isPlaying
               ? t('dashboard.cards.roomCard.pause', 'Pause')
@@ -521,7 +520,8 @@ function RoomRow(props: RoomRowProps) {
       value: thermostat === undefined ? '' : `${degrees(target.shown)}°`,
       control: (
         <div className="flex shrink-0 gap-1.5">
-          <OverviewRoundButton
+          <RoundButton
+            size={26}
             label={t('dashboard.cards.roomCard.lower', 'Lower')}
             icon="minus"
             disabled={disabled}
@@ -529,7 +529,8 @@ function RoomRow(props: RoomRowProps) {
               nudge(-1);
             }}
           />
-          <OverviewRoundButton
+          <RoundButton
+            size={26}
             label={t('dashboard.cards.roomCard.raise', 'Raise')}
             icon="plus"
             disabled={disabled}
@@ -546,7 +547,7 @@ function RoomRow(props: RoomRowProps) {
     <div
       className={cn(
         'box-border flex min-w-0 items-center gap-2.5',
-        isTall ? 'h-[38px]' : 'h-[34px]',
+        isTall ? 'h-9.5' : 'h-8.5',
         !isFirst && 'border-t border-border',
       )}
     >

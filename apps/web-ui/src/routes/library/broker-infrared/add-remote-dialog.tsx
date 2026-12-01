@@ -20,9 +20,11 @@ import {
 import {
   AppIcon,
   Button,
+  ChoiceCard,
   cn,
+  DeviceTag,
   Modal,
-  Note,
+  ModalActions,
   SelectField,
   StatusDot,
   TextField,
@@ -30,10 +32,9 @@ import {
   type UiIconId,
 } from '@nebulahome/ui';
 
-import { toMessage } from '@/lib/error-message';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
 import { saveInfraredRemote } from '@/library/infrared-api';
-import { ChoiceCard, DeviceTag } from '@/routes/library/broker-parts';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 
 import { INFRARED_TEXT, KIND_ICONS, kindName } from './infrared-parts';
@@ -160,42 +161,39 @@ export function AddRemoteDialog(props: AddRemoteDialogProps) {
       }
       closesOnBackdrop={step === 0}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
+        <ModalActions>
+          <Button
+            variant="bare"
+            onClick={() => {
+              if (step === 0) {
+                onClose();
+              } else {
+                setStep(step - 1);
+              }
+            }}
+          >
+            {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
+          </Button>
+          {step < 2 ? (
             <Button
-              variant="bare"
+              disabled={step === 0 ? blaster === undefined : name.trim() === ''}
               onClick={() => {
-                if (step === 0) {
-                  onClose();
-                } else {
-                  setStep(step - 1);
-                }
+                setStep(step + 1);
               }}
             >
-              {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
+              {t('common.next', 'Next')}
             </Button>
-            {step < 2 ? (
-              <Button
-                disabled={step === 0 ? blaster === undefined : name.trim() === ''}
-                onClick={() => {
-                  setStep(step + 1);
-                }}
-              >
-                {t('common.next', 'Next')}
-              </Button>
-            ) : (
-              <Button
-                isBusy={save.isPending}
-                onClick={() => {
-                  save.mutate();
-                }}
-              >
-                {t('brokers.infrared.add.submit', 'Add remote')}
-              </Button>
-            )}
-          </span>
-        </>
+          ) : (
+            <Button
+              isBusy={save.isPending}
+              onClick={() => {
+                save.mutate();
+              }}
+            >
+              {t('brokers.infrared.add.submit', 'Add remote')}
+            </Button>
+          )}
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-5">
@@ -283,7 +281,7 @@ export function AddRemoteDialog(props: AddRemoteDialogProps) {
                       setKind(each);
                     }}
                     className={cn(
-                      'flex h-19 flex-col items-center justify-center gap-2 rounded-inner border text-caption focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+                      'flex h-19 flex-col items-center justify-center gap-2 rounded-inner border text-caption focus-visible:shadow-focus focus-visible:outline-none',
                       each === kind
                         ? 'border-primary/70 bg-primary/8 font-medium text-foreground'
                         : 'border-border text-foreground-muted hover:border-border-strong',
@@ -315,7 +313,7 @@ export function AddRemoteDialog(props: AddRemoteDialogProps) {
               >
                 <span
                   className={cn(
-                    'flex size-11 shrink-0 items-center justify-center rounded-field bg-[#f7895c]/12',
+                    'flex size-11 shrink-0 items-center justify-center rounded-field bg-infrared/12',
                     INFRARED_TEXT,
                   )}
                 >
@@ -332,7 +330,7 @@ export function AddRemoteDialog(props: AddRemoteDialogProps) {
           </div>
         ) : null}
 
-        {save.error === null ? null : <Note tone="danger">{toMessage(save.error)}</Note>}
+        <MutationErrors errors={[save.error]} />
       </div>
     </Modal>
   );

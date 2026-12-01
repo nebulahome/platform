@@ -123,7 +123,7 @@ function ChartTip(props: TipProps) {
           />
           {title}
         </span>
-        <span className="font-mono text-[10px] text-foreground-subtle">{sub}</span>
+        <span className="font-mono text-micro text-foreground-subtle">{sub}</span>
       </div>
     </div>
   );
@@ -265,7 +265,7 @@ export function BandChart(props: BandChartProps) {
             <span
               key={each.from}
               className={cn(
-                'entity-grow-x absolute inset-y-1.5 rounded-[7px] transition-opacity duration-200',
+                'entity-grow-x absolute inset-y-1.5 rounded-chip transition-opacity duration-200',
                 TONE_BAND[tone],
                 run !== undefined && run !== each && 'opacity-55',
               )}
@@ -876,7 +876,7 @@ export function MarkChart(props: MarkChartProps) {
         className="relative h-10 cursor-crosshair overflow-hidden rounded-tile bg-surface-raised"
       >
         {marks.length === 0 ? (
-          <span className="absolute inset-0 flex items-center justify-center text-[12px] text-foreground-subtle">
+          <span className="absolute inset-0 flex items-center justify-center text-caption text-foreground-subtle">
             {props.empty}
           </span>
         ) : (
@@ -910,30 +910,6 @@ export function MarkChart(props: MarkChartProps) {
           sub={momentText(hovered.at, window)}
         />
       )}
-    </div>
-  );
-}
-
-/** What the row of times needs. */
-export type AxisRowProps = {
-  /** The four labels, left to right. */
-  readonly labels: readonly string[];
-};
-
-/**
- * The times along the bottom of a chart.
- *
- * @param props - See {@link AxisRowProps}.
- * @returns The row.
- */
-export function AxisRow(props: AxisRowProps) {
-  return (
-    <div className="flex justify-between font-mono text-[10px] text-foreground-subtle">
-      {props.labels.map((label, index) => (
-        // Two labels may read the same on a short window, so the place keys them.
-        // eslint-disable-next-line react/no-array-index-key -- the labels are positions on the axis
-        <span key={index}>{label}</span>
-      ))}
     </div>
   );
 }

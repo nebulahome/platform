@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FirewallOverview, FirewallSummary } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Modal, Segmented, TextField } from '@nebulahome/ui';
+import { AppIcon, Button, cn, Modal, SegmentBar, Segmented, TextField } from '@nebulahome/ui';
 
 import { collator } from '@/i18n/formatters';
 import { regionName } from '@/lib/region-names';
@@ -171,25 +171,20 @@ export function CountriesDialog(props: {
                   <CountryCode code={each.country} />
                   <span className="truncate text-ui text-foreground">{each.name}</span>
                   {admitted.has(each.country) ? (
-                    <span className="inline-flex h-5 items-center rounded-pill bg-primary/14 px-2 text-[11.5px] font-medium text-primary">
+                    <span className="inline-flex h-5 items-center rounded-pill bg-primary/14 px-2 text-micro font-medium text-primary">
                       {t('firewall.countries.allowed', 'Allowed')}
                     </span>
                   ) : null}
                 </span>
-                <span className="flex h-1.5 gap-px overflow-hidden rounded-[3px] bg-well">
-                  {(['in', 'stop', 'out'] as const).map((tone) => {
+                <SegmentBar
+                  segments={(['in', 'stop', 'out'] as const).flatMap((tone) => {
                     const value =
                       tone === 'in' ? each.letIn : tone === 'stop' ? each.stopped : each.out;
-                    return value > 0 ? (
-                      <span
-                        key={tone}
-                        className={cn('min-w-0.75', TONE_CLASS[tone].bg)}
-                        /* eslint-disable-next-line react/forbid-dom-props -- a segment's length is its count. */
-                        style={{ width: `${((value / max) * 100).toFixed(1)}%` }}
-                      />
-                    ) : null;
+                    return value > 0
+                      ? [{ id: tone, share: value / max, fill: TONE_CLASS[tone].bg }]
+                      : [];
                   })}
-                </span>
+                />
                 {cell(each.letIn, 'in')}
                 {cell(each.stopped, 'stop')}
                 {cell(each.out, 'out')}

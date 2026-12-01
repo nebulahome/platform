@@ -22,6 +22,7 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   cn,
   DateField,
   EmptyState,
@@ -32,10 +33,10 @@ import {
   TAG_TINT_CLASSES,
   TextField,
   toast,
+  WeekdayPicker,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { WeekdayPicker } from '@/components/weekday-picker';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -58,9 +59,6 @@ export type HolidaysTabProps = {
   /** Opens the Calendars tab, where Day off is set. */
   readonly onOpenCalendars: () => void;
 };
-
-/** A card of the tab. */
-const CARD = 'flex flex-col rounded-card border border-border bg-surface shadow-edge';
 
 /** A day of the year, as a patron is kept: month and day of a leap year, so 29 February fits. */
 const PATRON_YEAR = 2024;
@@ -362,7 +360,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
     <div className="grid items-start gap-5 lg:grid-cols-[27.5rem_minmax(0,1fr)]">
       {place.canRead ? (
         <div className="flex flex-col gap-5">
-          <section className={cn(CARD, 'gap-4.5 p-5')}>
+          <Card as="section" edge="lit" className="flex flex-col gap-4.5 p-5">
             <span className="flex flex-col gap-1">
               <span className="text-subhead font-medium">
                 {t('calendar.holidays.where', 'Where')}
@@ -457,9 +455,9 @@ export function HolidaysTab(props: HolidaysTabProps) {
               />
             )}
             {patronCard}
-          </section>
+          </Card>
 
-          <section className={cn(CARD, 'gap-3.5 p-5')}>
+          <Card as="section" edge="lit" className="flex flex-col gap-3.5 p-5">
             <span className="flex flex-col gap-1">
               <span className="text-subhead font-medium">
                 {t('calendar.holidays.daysOff', 'Days off')}
@@ -503,11 +501,11 @@ export function HolidaysTab(props: HolidaysTabProps) {
                 {t('calendar.holidays.changeInCalendars', 'change in the calendars')}
               </button>
             </span>
-          </section>
+          </Card>
         </div>
       ) : null}
 
-      <section className={cn(CARD, 'overflow-hidden')}>
+      <Card as="section" edge="lit" className="flex flex-col overflow-hidden">
         <div className="flex items-center justify-between gap-3 py-3 pr-3 pl-5">
           <span className="flex items-baseline gap-2.5">
             <span className="text-subhead font-medium">
@@ -659,7 +657,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
             {t('calendar.holidays.hiddenLine', 'A hidden holiday is a working day again')}
           </span>
         </div>
-      </section>
+      </Card>
 
       {editing === null || holidaysCalendar === undefined ? null : (
         <AddHolidayDialog

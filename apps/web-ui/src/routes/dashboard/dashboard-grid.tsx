@@ -800,7 +800,7 @@ export function DashboardGrid(props: DashboardGridProps) {
             height: moving.size.height,
           }}
         >
-          <div className="h-full origin-center scale-[1.02] -rotate-[1.6deg] rounded-card shadow-dialog ring-2 ring-primary/70">
+          <div className="h-full origin-center scale-102 -rotate-[1.6deg] rounded-card shadow-dialog ring-2 ring-primary/70">
             {carried.type === 'container' ? (
               <ContainerView
                 container={carried}
@@ -889,7 +889,7 @@ function ContainerView(props: ContainerViewProps) {
     <section
       aria-label={container.title}
       className={cn(
-        'relative h-full rounded-[20px] border bg-rail transition-[border-color] duration-200',
+        'relative h-full rounded-panel border bg-rail transition-[border-color] duration-200',
         isEditing && !isSelected ? 'border-dashed border-border-strong' : 'border-border',
       )}
     >
@@ -928,7 +928,7 @@ function ContainerView(props: ContainerViewProps) {
               title: container.title,
             })}
             aria-pressed={isSelected}
-            className="absolute inset-0 cursor-pointer rounded-t-[20px] focus-visible:outline-none"
+            className="absolute inset-0 cursor-pointer rounded-t-panel focus-visible:outline-none"
             onClick={onSelect}
           />
         ) : null}

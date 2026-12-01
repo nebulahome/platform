@@ -13,7 +13,7 @@ import {
   weekdayOf,
   type CalendarOccurrence,
 } from '@nebulahome/contracts';
-import { AppIcon, cn } from '@nebulahome/ui';
+import { AppIcon, Card, cn, GroupLabel } from '@nebulahome/ui';
 
 import { dateTimeFormat } from '@/i18n/formatters';
 
@@ -141,9 +141,12 @@ export function TodayCard(props: TodayCardProps) {
   const isWorkingTomorrow = isWorking(tomorrow);
 
   return (
-    <section
+    <Card
+      as="section"
+      radius="panel"
+      edge="lit"
+      className="flex flex-col gap-3.5 px-4.5 pt-4.5 pb-4"
       aria-label={t('calendar.today.label', 'Today')}
-      className="flex flex-col gap-3.5 rounded-panel border border-border bg-surface px-4.5 pt-4.5 pb-4 shadow-edge"
     >
       <div className="flex items-center justify-between">
         <span className="font-mono text-label text-primary uppercase">
@@ -192,9 +195,7 @@ export function TodayCard(props: TodayCardProps) {
       {timed.length === 0 ? null : (
         <div className="flex flex-col gap-0.5 border-t border-border pt-1">
           <div className="flex h-7.5 items-center justify-between">
-            <span className="font-mono text-label text-foreground-subtle uppercase">
-              {t('calendar.today.stillToday', 'Still today')}
-            </span>
+            <GroupLabel>{t('calendar.today.stillToday', 'Still today')}</GroupLabel>
             <span className="font-mono text-label text-foreground-subtle">
               {t('calendar.today.left', {
                 count: left,
@@ -309,6 +310,6 @@ export function TodayCard(props: TodayCardProps) {
           <AppIcon id="chevron-right" size={14} className="shrink-0 text-foreground-subtle" />
         </button>
       )}
-    </section>
+    </Card>
   );
 }

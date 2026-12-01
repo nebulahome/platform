@@ -20,6 +20,7 @@ import {
 import {
   AppIcon,
   Button,
+  FormMessage,
   IconButton,
   Modal,
   PanelRow,
@@ -298,9 +299,7 @@ export function ModbusSettingsDialog(props: ModbusSettingsDialogProps) {
           </>
         ) : null}
         {save.error === null ? null : (
-          <p role="alert" className="mt-3.5 text-ui text-danger">
-            {toMessage(save.error)}
-          </p>
+          <FormMessage className="mt-3.5">{toMessage(save.error)}</FormMessage>
         )}
       </div>
     </Modal>

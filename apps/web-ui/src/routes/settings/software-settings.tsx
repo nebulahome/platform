@@ -27,12 +27,16 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   Checkbox,
   cn,
   Collapse,
+  FormMessage,
+  GroupLabel,
   IconButton,
   Logo,
   Modal,
+  SaveBar,
   Segmented,
   Switch,
   TextField,
@@ -473,7 +477,7 @@ export function SoftwareSettings() {
               <AppIcon id="arrow-right" size={12} />
               <span className="text-foreground">{row.latestVersion}</span>
               {prerelease === null ? null : (
-                <span className="rounded-md bg-violet/12 px-1.5 text-label text-violet uppercase">
+                <span className="rounded-chip bg-violet/12 px-1.5 text-label text-violet uppercase">
                   {prerelease}
                 </span>
               )}
@@ -742,11 +746,13 @@ export function SoftwareSettings() {
                     .parse(shown(each.window));
 
             return (
-              <section
+              <Card
+                as="section"
+                edge="lit"
+                className="scroll-mt-24 overflow-hidden"
                 key={each.kind}
                 id={each.anchor}
                 aria-label={name}
-                className="scroll-mt-24 overflow-hidden rounded-card border border-border bg-surface shadow-edge"
               >
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 pt-5 pb-4.5">
                   <span
@@ -1058,7 +1064,7 @@ export function SoftwareSettings() {
                     <div>{inKind.map(updateRow)}</div>
                   </div>
                 )}
-              </section>
+              </Card>
             );
           })}
         </div>
@@ -1147,32 +1153,16 @@ export function SoftwareSettings() {
       </SettingsSection>
 
       {canWrite && isDirty ? (
-        <div className="sticky bottom-4 flex animate-rise items-center gap-4 rounded-card border border-border-strong bg-surface-raised px-4 py-3 shadow-popover">
-          <span className="grow text-ui text-foreground-muted">
-            {t('settings.data.unsaved', {
-              count: Object.keys(draft).length,
-              defaultValue_one: '{{count}} unsaved change',
-              defaultValue_other: '{{count}} unsaved changes',
-            })}
-          </span>
-          {saveError === undefined ? null : (
-            <span role="alert" className="text-ui text-danger">
-              {saveError}
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setDraft({});
-              setSaveError(undefined);
-            }}
-          >
-            {t('common.discard', 'Discard')}
-          </Button>
-          <Button isBusy={isSaving} onClick={save}>
-            {t('common.save', 'Save')}
-          </Button>
-        </div>
+        <SaveBar
+          count={Object.keys(draft).length}
+          error={saveError}
+          onDiscard={() => {
+            setDraft({});
+            setSaveError(undefined);
+          }}
+          onSave={save}
+          isBusy={isSaving}
+        />
       ) : null}
 
       {dialog?.kind === 'notes' ? (
@@ -1216,9 +1206,9 @@ export function SoftwareSettings() {
           footer={
             <>
               {restart.isError ? (
-                <span role="alert" className="grow text-ui text-danger">
+                <FormMessage as="span" className="grow">
                   {toMessage(restart.error)}
-                </span>
+                </FormMessage>
               ) : null}
               <Button
                 variant="bare"
@@ -1285,9 +1275,7 @@ export function SoftwareSettings() {
         >
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-2.5 rounded-inner border border-border bg-canvas/40 px-4 py-3.5">
-              <span className="font-mono text-label text-foreground-subtle uppercase">
-                {t('settingsMaintenance.developerTurnsOn', 'It turns on')}
-              </span>
+              <GroupLabel>{t('settingsMaintenance.developerTurnsOn', 'It turns on')}</GroupLabel>
               <span className="flex items-center gap-2.5 text-ui text-foreground">
                 <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />
                 {t(

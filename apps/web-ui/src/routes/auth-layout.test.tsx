@@ -98,7 +98,7 @@ describe('AuthLayout', () => {
       </AuthLayout>,
     );
 
-    expect(container.querySelector('[class*="scale-x-[0.86]"]')).not.toBeNull();
+    expect(container.querySelector('[class*="scale-x-86"]')).not.toBeNull();
   });
 
   it('puts the sky behind everything, and hides it from a reader', () => {

@@ -237,4 +237,26 @@ describe('the entity dialog', () => {
 
     expect(screen.getByRole('button', { name: 'Rose' })).toBeTruthy();
   });
+
+  it('sends the colour temperature a keyboard left the slider at', () => {
+    const send = vi.fn();
+    const lamp = anEntity({
+      entityId: 'light.desk',
+      name: 'Desk lamp',
+      capabilities: [
+        { capability: 'on_off', params: {} },
+        { capability: 'color_temp', params: { minMireds: 153, maxMireds: 370 } },
+      ],
+      state: { on_off: { isOn: true }, color_temp: { mireds: 370 } },
+    });
+
+    show(lamp, [], { commander: { send, busy: new Set(), problem: null } });
+
+    const slider = screen.getByRole('slider', { name: 'Colour temperature' });
+
+    fireEvent.change(slider, { target: { value: '4000' } });
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.keyUp(slider, { key: 'ArrowRight' });
+    expect(send).toHaveBeenCalledWith('color_temp', { command: 'set_color_temp', mireds: 250 });
+  });
 });

@@ -22,6 +22,7 @@ import {
 import {
   AppIcon,
   Button,
+  FormMessage,
   Modal,
   RadioGroup,
   Segmented,
@@ -372,11 +373,7 @@ export function ModbusAddDialog(props: ModbusAddDialogProps) {
           </div>
         ) : null}
 
-        {add.error === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {toMessage(add.error)}
-          </p>
-        )}
+        {add.error === null ? null : <FormMessage>{toMessage(add.error)}</FormMessage>}
       </div>
     </Modal>
   );

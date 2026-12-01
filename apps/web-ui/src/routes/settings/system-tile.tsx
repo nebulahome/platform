@@ -9,7 +9,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { cn } from '@nebulahome/ui';
+import { Card, cn } from '@nebulahome/ui';
 
 import { formatPercent } from '@/lib/format-bytes';
 
@@ -69,9 +69,12 @@ export function SystemTile(props: SystemTileProps) {
   const isHigh = percent !== null && percent >= 90;
 
   return (
-    <section
+    <Card
+      as="section"
+      edge="lit"
+      padding="medium"
+      className="flex min-w-0 flex-col gap-3"
       aria-label={title}
-      className="flex min-w-0 flex-col gap-3 rounded-card border border-border bg-surface p-4.5 shadow-edge"
     >
       <div className="flex items-baseline justify-between gap-3">
         <span className="text-ui-sm text-foreground-muted">{title}</span>
@@ -108,6 +111,6 @@ export function SystemTile(props: SystemTileProps) {
       {isHigh ? (
         <span className="text-caption text-warning">{t('system.nearlyFull', 'Nearly full')}</span>
       ) : null}
-    </section>
+    </Card>
   );
 }

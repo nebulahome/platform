@@ -24,6 +24,7 @@ import { AppIcon, cn } from '@nebulahome/ui';
 
 import { kindIcon, kindName } from '@/dashboard/card-options';
 import type { GridItem, GridPoint } from '@/dashboard/grid-engine';
+import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
 
 /**
  * The cells of a grid no card covers, reading row by row.
@@ -69,7 +70,7 @@ export function CardOutline(props: { readonly isSelected: boolean }) {
   return isSelected ? (
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute -inset-[3px] z-[1] animate-fade-in rounded-[19px] border-2 border-primary shadow-[0_0_0_4px_rgb(124_134_255/0.16)]"
+      className="pointer-events-none absolute -inset-0.75 z-[1] animate-fade-in rounded-[19px] border-2 border-primary shadow-[0_0_0_4px_rgb(124_134_255/0.16)]"
     />
   ) : (
     <span
@@ -157,7 +158,7 @@ export function CardHandles(props: CardHandlesProps) {
           title={t('dashboard.editChrome.dragToMove', 'Drag to move')}
           className={cn(
             'absolute -top-2.5 left-1/2 z-20 flex h-5 w-10 -translate-x-1/2 cursor-grab touch-none items-center justify-center rounded-pill border bg-surface-high',
-            'focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+            'focus-visible:opacity-100',
             line,
             reveal,
             isLifted ? 'cursor-grabbing' : undefined,
@@ -174,8 +175,8 @@ export function CardHandles(props: CardHandlesProps) {
         aria-label={t('dashboard.dashboardGrid.removeTitle', 'Remove {{title}}', { title })}
         title={t('dashboard.editChrome.removeCard', 'Remove card')}
         className={cn(
-          'absolute -top-[9px] -right-[9px] z-20 flex size-[22px] items-center justify-center rounded-pill border bg-surface-high',
-          'hover:border-danger hover:text-danger focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+          'absolute -top-2.25 -right-2.25 z-20 flex size-5.5 items-center justify-center rounded-pill border bg-surface-high',
+          'hover:border-danger hover:text-danger focus-visible:opacity-100',
           line,
           reveal,
         )}
@@ -232,7 +233,7 @@ export function EmptySpace(props: EmptySpaceProps) {
 
   const { style, clipboardName, onAdd, onPaste } = props;
   const pill =
-    'inline-flex h-8 items-center gap-[7px] rounded-pill border pr-3.5 pl-2.5 text-ui-sm font-medium whitespace-nowrap text-foreground transition-colors duration-150';
+    'inline-flex h-8 items-center gap-1.75 rounded-pill border pr-3.5 pl-2.5 text-ui-sm font-medium whitespace-nowrap text-foreground transition-colors duration-150';
   const strong = 'border-primary/60 bg-primary/14';
 
   return (
@@ -347,17 +348,12 @@ export function PendingCard(props: { readonly kind: string }) {
 
   return (
     <article className="flex h-full min-w-0 flex-col rounded-card border border-dashed border-border-strong bg-surface p-4">
-      <div className="flex h-8 shrink-0 items-center gap-2.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-subtle">
-          <AppIcon id={kindIcon(kind)} size={16} />
-        </span>
-        <span className="flex min-w-0 flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{kindName(kind)}</span>
-          <span className="truncate text-caption leading-4 text-foreground-subtle">
-            {t('dashboard.editChrome.noEntityYet', 'No entity yet')}
-          </span>
-        </span>
-      </div>
+      <OverviewHead
+        icon={kindIcon(kind)}
+        chip="bg-surface-raised text-foreground-subtle"
+        title={kindName(kind)}
+        subtitle={t('dashboard.editChrome.noEntityYet', 'No entity yet')}
+      />
       <div className="grow" />
       <span className="truncate text-caption text-primary-hover">
         {t('dashboard.editChrome.chooseItInSettings', 'Choose it in the settings')}

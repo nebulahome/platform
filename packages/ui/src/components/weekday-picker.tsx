@@ -6,7 +6,8 @@
  * keyboard and a screen reader get the control they expect.
  */
 import { DAYS_OF_WEEK, type DayOfWeek } from '@nebulahome/contracts';
-import { cn } from '@nebulahome/ui';
+
+import { cn } from '../lib/cn.js';
 
 /** What the picker needs. */
 export type WeekdayPickerProps = {

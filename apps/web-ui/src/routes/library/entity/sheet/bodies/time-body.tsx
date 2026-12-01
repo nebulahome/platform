@@ -723,7 +723,7 @@ function DateTimeEditor(props: SheetBodyProps) {
     <div className="flex min-w-0 flex-1 flex-col gap-1.5">
       <span
         className={cn(
-          'font-mono text-[10px] tracking-[0.08em] uppercase',
+          'font-mono text-micro tracking-[0.08em] uppercase',
           inUse === field ? 'text-primary' : 'text-foreground-subtle',
         )}
       >

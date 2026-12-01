@@ -69,8 +69,7 @@ export type PaginationProps = {
 /** The classes of one round button of the pager. */
 const SLOT =
   'press inline-flex size-8.5 shrink-0 items-center justify-center rounded-full border font-mono text-mono-ui tabular ' +
-  'transition-colors disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 ' +
-  'focus-visible:outline-offset-2 focus-visible:outline-primary';
+  'transition-colors disabled:cursor-not-allowed disabled:opacity-40';
 
 /**
  * Renders the pager.

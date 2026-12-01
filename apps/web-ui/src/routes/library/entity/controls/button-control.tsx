@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
-import { Button, Modal } from '@nebulahome/ui';
+import { Button, ConfirmDialog } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import {
@@ -85,32 +85,19 @@ export function ButtonControl(props: ControlProps) {
       }
     >
       {shouldAskFirst ? (
-        <Modal
+        <ConfirmDialog
           isOpen={isAsking}
           onClose={() => {
             setAsking(false);
           }}
-          size="small"
           title={t('entity.controls.buttonControl.pressName', 'Press {{name}}?', {
             name: entity.name,
           })}
           description={question}
-          footer={
-            <>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setAsking(false);
-                }}
-              >
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button onClick={press}>{t('entity.controls.buttonControl.press', 'Press')}</Button>
-            </>
-          }
-        >
-          {null}
-        </Modal>
+          confirmLabel={t('entity.controls.buttonControl.press', 'Press')}
+          onConfirm={press}
+          tone="primary"
+        />
       ) : null}
     </ControlBlock>
   );

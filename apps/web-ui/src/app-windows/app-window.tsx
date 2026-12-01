@@ -666,7 +666,7 @@ export function AppWindowFrame(props: AppWindowProps) {
       data-app-window={name}
       className={cn(
         'app-window pointer-events-auto flex flex-col overflow-hidden bg-surface',
-        isSheet ? 'fixed inset-0 z-40' : 'absolute rounded-dialog border',
+        isSheet ? 'fixed inset-0 z-40' : 'reveal absolute rounded-dialog border',
         !isSheet && (isFront ? 'border-border-strong' : 'border-border'),
         mode === 'hidden' && 'invisible',
       )}
@@ -685,7 +685,7 @@ export function AppWindowFrame(props: AppWindowProps) {
       {}
       <header
         className={cn(
-          'flex shrink-0 items-center gap-2.5 border-b border-border pr-2.5 pl-[11px] select-none',
+          'flex shrink-0 items-center gap-2.5 border-b border-border pr-2.5 pl-2.75 select-none',
           isSheet ? 'h-14' : 'h-13 cursor-grab',
           gesture === 'drag' && 'cursor-grabbing',
           isFront || isSheet ? 'bg-surface' : 'bg-well',

@@ -49,6 +49,18 @@ const iconButton = cva(
   },
 );
 
+/**
+ * An icon button's look for something that is not a button: a link that navigates. The same faces
+ * as `IconButton`; hover is plain `hover:`, since a link is never `:enabled`.
+ *
+ * @param look - The variant and the size.
+ * @returns The classes.
+ */
+export function iconButtonFace(look: VariantProps<typeof iconButton>): string {
+  // Merged as IconButton merges them, so a variant's border beats the base's transparent one.
+  return cn(iconButton(look)).replaceAll('hover:enabled:', 'hover:');
+}
+
 /** What an icon button accepts, on top of the native attributes. */
 export type IconButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> &
   VariantProps<typeof iconButton> & {

@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DashboardCard, EntityView, SceneView, TogetherDomain } from '@nebulahome/contracts';
-import { AppIcon, cn, Modal } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, Modal } from '@nebulahome/ui';
 
 import { kindDescription, kindName } from '@/dashboard/card-options';
 import {
@@ -521,9 +521,9 @@ function CatalogueTile(props: {
       ref={box}
       type="button"
       className={cn(
-        'group/tile relative flex animate-rise flex-col overflow-hidden rounded-[18px] border border-border bg-surface text-left',
+        'group/tile relative flex animate-rise flex-col overflow-hidden rounded-panel border border-border bg-surface text-left',
         'transition-[border-color,box-shadow,transform] duration-150 ease-out',
-        'hover:border-primary hover:shadow-[0_0_0_3px_rgb(124_134_255/0.16)] active:scale-[0.99]',
+        'hover:border-primary hover:shadow-[0_0_0_3px_rgb(124_134_255/0.16)] active:scale-99',
         'focus-visible:border-primary focus-visible:shadow-[0_0_0_3px_rgb(124_134_255/0.16)] focus-visible:outline-none',
       )}
       /* eslint-disable-next-line react/forbid-dom-props -- the tiles arrive one after another. */
@@ -532,7 +532,7 @@ function CatalogueTile(props: {
     >
       <span className="flex h-32 items-center justify-center border-b border-border bg-well bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] bg-size-[16px_16px]">
         {tile.preview === null || !isSeen ? (
-          <span className="flex h-[100px] w-59 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-border-strong text-caption text-foreground-subtle">
+          <span className="flex h-25 w-59 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-border-strong text-caption text-foreground-subtle">
             <AppIcon
               id={tile.packageName === undefined ? 'layout-dashboard' : 'package'}
               size={18}
@@ -545,24 +545,24 @@ function CatalogueTile(props: {
           <CardPreview card={tile.preview} data={SAMPLES} fit={{ width: 236, height: 104 }} />
         )}
       </span>
-      <span className="flex flex-col gap-[5px] px-3.5 pt-3 pb-3.5">
+      <span className="flex flex-col gap-1.25 px-3.5 pt-3 pb-3.5">
         <span className="flex items-center justify-between gap-2">
-          <span className="truncate text-[14.5px] font-semibold">{tile.name}</span>
-          <span className="inline-flex shrink-0 items-center gap-[5px] text-ui-sm font-medium text-primary-hover opacity-0 transition-opacity duration-150 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">
+          <span className="truncate text-ui font-semibold">{tile.name}</span>
+          <span className="inline-flex shrink-0 items-center gap-1.25 text-ui-sm font-medium text-primary-hover opacity-0 transition-opacity duration-150 group-hover/tile:opacity-100 group-focus-visible/tile:opacity-100">
             <AppIcon id="plus" size={14} />
             {t('dashboard.addCardDialog.add', 'Add')}
           </span>
           {tile.packageName === undefined ? null : (
-            <span className="inline-flex shrink-0 items-center gap-[5px] text-caption text-foreground-subtle group-hover/tile:hidden">
+            <span className="inline-flex shrink-0 items-center gap-1.25 text-caption text-foreground-subtle group-hover/tile:hidden">
               <AppIcon id="package" size={12} />
               {tile.packageName}
             </span>
           )}
         </span>
-        <span className="truncate text-[12.5px] text-foreground-muted">{tile.description}</span>
-        <span className="font-mono text-label tracking-[0.08em] text-foreground-subtle uppercase tabular">
+        <span className="truncate text-caption text-foreground-muted">{tile.description}</span>
+        <GroupLabel className="tabular">
           {tile.sizes === '' ? t('dashboard.addCardDialog.fullWidth', 'Full width') : tile.sizes}
-        </span>
+        </GroupLabel>
       </span>
     </button>
   );
@@ -586,7 +586,7 @@ function TileGroup(props: {
 
   return (
     <section className="flex flex-col">
-      <div className="flex h-7.5 items-center justify-between font-mono text-label tracking-[0.08em] text-foreground-subtle uppercase">
+      <div className="flex h-7.5 items-center justify-between font-mono text-label text-foreground-subtle uppercase">
         <span>{label}</span>
         <span>{count}</span>
       </div>
@@ -754,15 +754,15 @@ export function AddCardDialog(props: AddCardDialogProps) {
   return (
     <Modal isOpen={isOpen} onClose={onClose} title={title} layout="bare">
       {hasOpened ? (
-        <div className="relative isolate m-auto flex h-full max-h-[860px] w-[1120px] max-w-full animate-dialog-in flex-col overflow-hidden rounded-[26px] border border-border-strong bg-well shadow-[0_50px_140px_-30px_rgb(0_0_0/0.95)]">
+        <div className="relative isolate m-auto flex h-full max-h-215 w-280 max-w-full animate-dialog-in flex-col overflow-hidden rounded-palette border border-border-strong bg-well shadow-[0_50px_140px_-30px_rgb(0_0_0/0.95)]">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-65 bg-[radial-gradient(60%_100%_at_10%_0%,rgb(124_134_255/0.20),transparent_70%),radial-gradient(50%_90%_at_90%_0%,rgb(167_139_250/0.12),transparent_70%)]"
           />
           <div className="flex shrink-0 items-center gap-3.5 pt-5.5 pr-5.5 pl-7">
-            <span className="flex min-w-0 grow flex-col gap-[3px]">
+            <span className="flex min-w-0 grow flex-col gap-0.75">
               <h2 className="text-headline font-semibold tracking-[-0.02em]">{title}</h2>
-              <span className="text-[13.5px] text-foreground-muted">
+              <span className="text-ui-sm text-foreground-muted">
                 {t('dashboard.addCardDialog.toTarget', 'to {{name}}, in the space you clicked', {
                   name: targetName,
                 })}
@@ -791,7 +791,7 @@ export function AddCardDialog(props: AddCardDialogProps) {
                 )}
                 ref={searchRef}
                 autoComplete="off"
-                className="min-w-0 grow bg-transparent text-[14.5px] text-foreground outline-none placeholder:text-foreground-subtle [&::-webkit-search-cancel-button]:appearance-none"
+                className="min-w-0 grow bg-transparent text-ui text-foreground outline-none placeholder:text-foreground-subtle [&::-webkit-search-cancel-button]:appearance-none"
                 onChange={(event) => {
                   setQuery(event.target.value);
                 }}
@@ -803,7 +803,7 @@ export function AddCardDialog(props: AddCardDialogProps) {
             <div className="flex min-h-0 grow gap-5 pl-7">
               <nav
                 aria-label={t('dashboard.addCardDialog.kinds', 'Kinds of card')}
-                className="flex w-[190px] shrink-0 flex-col gap-0.5 pt-0.5 max-md:hidden"
+                className="flex w-47.5 shrink-0 flex-col gap-0.5 pt-0.5 max-md:hidden"
               >
                 {categories
                   .filter((each) => each.id === 'all' || countOf(each.id) > 0)
@@ -881,7 +881,7 @@ export function AddCardDialog(props: AddCardDialogProps) {
               ) : null}
               {found.length === 0 ? null : (
                 <section>
-                  <div className="flex h-7.5 items-center justify-between px-3.5 font-mono text-label tracking-[0.08em] text-foreground-subtle uppercase">
+                  <div className="flex h-7.5 items-center justify-between px-3.5 font-mono text-label text-foreground-subtle uppercase">
                     <span>{t('dashboard.addCardDialog.entities', 'Entities')}</span>
                     <span>
                       {t('dashboard.addCardDialog.found', '{{count}} found', {
@@ -896,7 +896,7 @@ export function AddCardDialog(props: AddCardDialogProps) {
                       return (
                         <li
                           key={entity.entityId}
-                          className="grid min-h-15.5 grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-[14px] border border-transparent px-3.5 transition-colors duration-150 hover:border-primary/60 hover:bg-primary/8"
+                          className="grid min-h-15.5 grid-cols-[40px_minmax(0,1fr)_auto] items-center gap-3.5 rounded-inner border border-transparent px-3.5 transition-colors duration-150 hover:border-primary/60 hover:bg-primary/8"
                         >
                           <EntityTile
                             icon={undefined}
@@ -905,23 +905,21 @@ export function AddCardDialog(props: AddCardDialogProps) {
                             size="well"
                             className="size-10 rounded-tile"
                           />
-                          <span className="flex min-w-0 flex-col gap-[3px]">
-                            <span className="truncate text-[14.5px] font-semibold">
-                              {entity.name}
-                            </span>
-                            <span className="truncate text-[12.5px] text-foreground-muted">
+                          <span className="flex min-w-0 flex-col gap-0.75">
+                            <span className="truncate text-ui font-semibold">{entity.name}</span>
+                            <span className="truncate text-caption text-foreground-muted">
                               {entity.areaName === null
                                 ? entity.entityId
                                 : `${entity.areaName} · ${entity.entityId}`}
                             </span>
                           </span>
                           <span className="flex items-center gap-3.5">
-                            <span className="text-[12.5px] whitespace-nowrap text-foreground-subtle max-sm:hidden">
+                            <span className="text-caption whitespace-nowrap text-foreground-subtle max-sm:hidden">
                               {readingOf(entity, data.readings[entity.entityId]).text}
                             </span>
                             <button
                               type="button"
-                              className="press-scale inline-flex h-7.5 items-center gap-1.5 rounded-pill border border-border-strong pr-3 pl-2 text-[12.5px] font-medium whitespace-nowrap text-foreground hover:border-primary/60 hover:bg-primary/10"
+                              className="press-scale inline-flex h-7.5 items-center gap-1.5 rounded-pill border border-border-strong pr-3 pl-2 text-caption font-medium whitespace-nowrap text-foreground hover:border-primary/60 hover:bg-primary/10"
                               onClick={() => {
                                 choose({ card: entityCardFor(entity), pendingKind: null });
                               }}

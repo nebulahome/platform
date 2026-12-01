@@ -27,7 +27,10 @@ import {
   Button,
   CatalogueIcon,
   cn,
+  FormMessage,
+  GroupLabel,
   IconButton,
+  IconWell,
   Modal,
   Segmented,
   Switch,
@@ -203,7 +206,7 @@ function keywordsOf(text: string): string[] {
 function Block(props: { readonly label: string; readonly children: ReactNode }) {
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="font-mono text-label text-foreground-subtle uppercase">{props.label}</h3>
+      <GroupLabel as="h3">{props.label}</GroupLabel>
       {props.children}
     </section>
   );
@@ -665,13 +668,13 @@ export function IconEditorDialog(props: IconEditorDialogProps) {
       layout="card"
       size="xlarge"
       lead={
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-primary/14 text-primary">
+        <IconWell size={40} tone="primary">
           {hasDrawing ? (
             <CatalogueIcon node={shownNode} frame={shownFrame} size={20} />
           ) : (
             <AppIcon id="image" size={20} />
           )}
-        </span>
+        </IconWell>
       }
       title={title}
       description={description}
@@ -958,11 +961,7 @@ export function IconEditorDialog(props: IconEditorDialogProps) {
             </div>
           </Block>
 
-          {error === undefined ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {error}
-            </p>
-          )}
+          {error === undefined ? null : <FormMessage>{error}</FormMessage>}
         </div>
       </div>
     </Modal>

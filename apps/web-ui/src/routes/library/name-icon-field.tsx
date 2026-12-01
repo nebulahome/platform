@@ -15,7 +15,7 @@ import { useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView } from '@nebulahome/contracts';
-import { AppIcon, CatalogueIcon, cn, FieldShell, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, CatalogueIcon, cn, controlFace, FieldShell, type UiIconId } from '@nebulahome/ui';
 
 import { fetchIcons, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { IconPicker } from '@/routes/library/icon-picker';
@@ -198,13 +198,7 @@ export function NameIconField(props: NameIconFieldProps) {
             onChange={(event) => {
               onChange(event.target.value);
             }}
-            className={cn(
-              'h-control-lg min-w-0 grow rounded-tile border bg-veil px-3.5 text-title text-foreground transition duration-150',
-              'placeholder:text-foreground-subtle focus-visible:shadow-focus focus-visible:outline-none',
-              ids.isInvalid
-                ? 'border-danger focus-visible:border-danger'
-                : 'border-border-strong focus-visible:border-primary',
-            )}
+            className={cn(controlFace({ size: 'large', isInvalid: ids.isInvalid }), 'min-w-0 grow')}
           />
         </div>
       )}

@@ -12,7 +12,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DeviceView, EntityView } from '@nebulahome/contracts';
-import { AppIcon, Button, EmptyState } from '@nebulahome/ui';
+import { AppIcon, Button, Card, EmptyState, NoMatches, SearchField } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { DOCS_LINKS } from '@/lib/docs-links';
@@ -27,8 +27,6 @@ import {
 } from '@/library/tag-filters';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { TagDialog, type TagDialogTarget } from '@/routes/library/tag-dialog';
 import { TagFilterButton } from '@/routes/library/tag-filter';
 import { TAG_COLUMNS, TagRow } from '@/routes/library/tag-row';
@@ -184,7 +182,7 @@ export function TagsPage() {
           />
         }
       >
-        <div className="overflow-hidden rounded-panel border border-border bg-surface">
+        <Card radius="panel" className="overflow-hidden">
           <div
             className={`${TAG_COLUMNS} border-b border-border px-5.5 py-3 font-mono text-label text-foreground-subtle uppercase`}
             aria-hidden="true"
@@ -231,7 +229,7 @@ export function TagsPage() {
               ))}
             </ul>
           )}
-        </div>
+        </Card>
       </LibraryPage>
 
       {/*

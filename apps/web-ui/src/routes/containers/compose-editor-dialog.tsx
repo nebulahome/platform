@@ -27,7 +27,7 @@ import {
   PLATFORM_COMPOSE_PROJECT,
   type ComposeProblem,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal, Segmented, TextField } from '@nebulahome/ui';
+import { AppIcon, Button, GroupLabel, Modal, Segmented, TextField } from '@nebulahome/ui';
 
 import {
   CONTAINER_QUERY_KEYS,
@@ -455,9 +455,9 @@ function ComposeForm(props: ComposeFormProps) {
           aria-label={t('containers.composeEditorDialog.servicesFound', 'Services found')}
           className="flex flex-col gap-3 border-t border-border px-6 py-5 lg:border-t-0 lg:border-l"
         >
-          <h3 className="font-mono text-label text-foreground-subtle uppercase">
+          <GroupLabel as="h3">
             {t('containers.composeEditorDialog.servicesFound', 'Services found')}
-          </h3>
+          </GroupLabel>
           {checked === null ? (
             <p className="text-ui-sm text-foreground-subtle">
               {t(

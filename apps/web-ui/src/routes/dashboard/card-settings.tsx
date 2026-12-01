@@ -13,7 +13,7 @@
  * options), its size - the only place a size is chosen, each one drawn as its cells - and then
  * its name and icon, the parts it shows, and what a tap does. At the foot, Remove and Copy.
  */
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -57,9 +57,11 @@ import { AutomationSettings } from '@/routes/dashboard/settings/automation-setti
 import { CompareSettings } from '@/routes/dashboard/settings/compare-settings';
 import { ListSettings } from '@/routes/dashboard/settings/list-settings';
 import { RoomSettings } from '@/routes/dashboard/settings/room-settings';
+import { SettingsField } from '@/routes/dashboard/settings/settings-parts';
 import { ShortcutSettings } from '@/routes/dashboard/settings/shortcut-settings';
 import { SummarySettings } from '@/routes/dashboard/settings/summary-settings';
 import { TogetherSettings } from '@/routes/dashboard/settings/together-settings';
+import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { EntityTile } from '@/routes/library/entity-tile';
 import { NameIconField } from '@/routes/library/name-icon-field';
@@ -112,33 +114,6 @@ const TYPE_NAMES = {
   package: defineMessage('dashboard.cardInspector.packageCard', 'Package card'),
   container: defineMessage('dashboard.cardInspector.group', 'Group'),
 } as const;
-
-/**
- * Renders one field of the panel: its label, a quiet note at the right, and the control.
- *
- * @param props - The field.
- * @param props.label - What it sets.
- * @param props.note - A quiet word at the right of the label.
- * @param props.children - The control.
- * @returns The field.
- */
-function Field(props: {
-  readonly label: string;
-  readonly note?: string | undefined;
-  readonly children: ReactNode;
-}) {
-  const { label, note, children } = props;
-
-  return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex h-4.5 items-center justify-between gap-2 text-caption text-foreground-subtle">
-        <span>{label}</span>
-        {note === undefined ? null : <span>{note}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
 
 /**
  * Renders a size as the small blocks of its cells.
@@ -194,7 +169,7 @@ function SizeChoice(props: {
   const { label, sizes, value, missing, onChange } = props;
 
   return (
-    <Field label={label}>
+    <SettingsField label={label}>
       <div
         role="radiogroup"
         aria-label={label}
@@ -210,7 +185,7 @@ function SizeChoice(props: {
               role="radio"
               aria-checked={isOn}
               className={cn(
-                'flex h-7.5 flex-1 items-center justify-center gap-[7px] rounded-pill text-ui-sm whitespace-nowrap tabular',
+                'flex h-7.5 flex-1 items-center justify-center gap-1.75 rounded-pill text-ui-sm whitespace-nowrap tabular',
                 'transition-[background-color,color] duration-150 ease-out',
                 'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
                 isOn
@@ -230,8 +205,41 @@ function SizeChoice(props: {
       {missing === undefined ? null : (
         <span className="text-caption text-foreground-subtle">{missing}</span>
       )}
-    </Field>
+    </SettingsField>
   );
+}
+
+/**
+ * Renders the settings of a card's own type, for the types that have some: one line a type.
+ *
+ * @param props - See {@link TypeSettingsProps}.
+ * @returns The settings, or nothing.
+ */
+function TypeSettings(props: TypeSettingsProps<DashboardCard>) {
+  const { card } = props;
+
+  switch (card.type) {
+    case 'together':
+      return <TogetherSettings {...props} card={card} />;
+    case 'summary':
+      return <SummarySettings {...props} card={card} />;
+    case 'room':
+      return <RoomSettings {...props} card={card} />;
+    case 'list':
+      return <ListSettings {...props} card={card} />;
+    case 'actions':
+      return <ActionsSettings {...props} card={card} />;
+    case 'compare':
+      return <CompareSettings {...props} card={card} />;
+    case 'activity':
+      return <ActivitySettings {...props} card={card} />;
+    case 'automation':
+      return <AutomationSettings {...props} card={card} />;
+    case 'shortcut':
+      return <ShortcutSettings {...props} card={card} />;
+    default:
+      return null;
+  }
 }
 
 /** What the entity chooser needs. */
@@ -293,7 +301,7 @@ function EntityChooser(props: EntityChooserProps) {
 
   if (!isOpen) {
     return (
-      <Field label={t('dashboard.cardSettings.entity', 'Entity')}>
+      <SettingsField label={t('dashboard.cardSettings.entity', 'Entity')}>
         <button
           type="button"
           className="flex h-10 items-center gap-2 rounded-tile border border-border-strong bg-surface-raised px-3 text-left text-ui-sm transition-colors duration-150 hover:border-foreground-disabled"
@@ -318,12 +326,12 @@ function EntityChooser(props: EntityChooserProps) {
           </span>
           <AppIcon id="chevron-down" size={14} />
         </button>
-      </Field>
+      </SettingsField>
     );
   }
 
   return (
-    <Field
+    <SettingsField
       label={t('dashboard.cardSettings.entity', 'Entity')}
       note={t('dashboard.cardSettings.countOfKind', '{{count}} {{noun}}', {
         count: offered.length,
@@ -366,7 +374,7 @@ function EntityChooser(props: EntityChooserProps) {
                   <button
                     type="button"
                     className={cn(
-                      'flex h-10 w-full items-center gap-2.5 rounded-[9px] px-2.5 text-left transition-colors duration-100',
+                      'flex h-10 w-full items-center gap-2.5 rounded-field px-2.5 text-left transition-colors duration-100',
                       'hover:bg-primary/12 focus-visible:bg-primary/12 focus-visible:outline-none',
                       entity.entityId === value ? 'bg-primary/12' : undefined,
                       isHere ? 'opacity-55' : undefined,
@@ -404,7 +412,7 @@ function EntityChooser(props: EntityChooserProps) {
           )}
         </ul>
       </div>
-    </Field>
+    </SettingsField>
   );
 }
 
@@ -558,9 +566,9 @@ export function CardSettings(props: CardSettingsProps) {
     <aside
       aria-label={t('dashboard.cardSettings.settingsOf', 'Settings of {{title}}', { title })}
       className={cn(
-        'pointer-events-auto absolute top-0 z-30 flex max-h-full w-80 animate-rise flex-col overflow-hidden rounded-[20px] border border-border-strong bg-surface',
+        'pointer-events-auto absolute top-0 z-30 flex max-h-full w-80 animate-rise flex-col overflow-hidden rounded-panel border border-border-strong bg-surface',
         'shadow-[0_40px_90px_-24px_rgb(0_0_0/0.95),0_0_0_1px_rgb(124_134_255/0.10)]',
-        'transition-[left,right] duration-[240ms] ease-[cubic-bezier(0.16,1,0.3,1)]',
+        'transition-[left,right] duration-240 ease-[cubic-bezier(0.16,1,0.3,1)]',
         side === 'right' ? 'right-0' : 'right-[calc(100%-20rem)]',
         'max-sm:fixed max-sm:inset-x-0 max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[50vh] max-sm:w-full max-sm:rounded-b-none',
       )}
@@ -587,7 +595,7 @@ export function CardSettings(props: CardSettingsProps) {
           />
         )}
         <div className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
+          <span className="truncate text-ui leading-4.5 font-medium">{title}</span>
           <span className="truncate text-caption leading-4 text-foreground-subtle">{subtitle}</span>
         </div>
         <button
@@ -616,96 +624,14 @@ export function CardSettings(props: CardSettingsProps) {
           />
         ) : null}
 
-        {card.type === 'together' ? (
-          <TogetherSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'summary' ? (
-          <SummarySettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'room' ? (
-          <RoomSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'list' ? (
-          <ListSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'actions' ? (
-          <ActionsSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'compare' ? (
-          <CompareSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'activity' ? (
-          <ActivitySettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'automation' ? (
-          <AutomationSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
-        {card.type === 'shortcut' ? (
-          <ShortcutSettings
-            card={card}
-            layout={layout}
-            data={data}
-            isPending={pendingKind !== null}
-            onChange={change}
-            onSettled={settle}
-          />
-        ) : null}
+        <TypeSettings
+          card={card}
+          layout={layout}
+          data={data}
+          isPending={pendingKind !== null}
+          onChange={change}
+          onSettled={settle}
+        />
 
         {card.type === 'package' ? (
           <div className="flex flex-col gap-3 rounded-tile border border-border bg-surface-raised/50 p-3">
@@ -790,7 +716,7 @@ export function CardSettings(props: CardSettingsProps) {
         ) : null}
 
         {card.type === 'clock' ? (
-          <Field label={t('dashboard.cardSettings.show', 'Show')}>
+          <SettingsField label={t('dashboard.cardSettings.show', 'Show')}>
             <div className="flex flex-col">
               <PartSwitch
                 label={t('dashboard.cardInspector.seconds', 'Seconds')}
@@ -812,7 +738,7 @@ export function CardSettings(props: CardSettingsProps) {
                 }}
               />
             </div>
-          </Field>
+          </SettingsField>
         ) : null}
 
         {card.type === 'energy' ? <EnergySettings card={card} onChange={change} /> : null}
@@ -910,7 +836,7 @@ function EntityOptions(props: {
   return (
     <>
       {parts.length === 0 ? null : (
-        <Field label={t('dashboard.cardSettings.show', 'Show')}>
+        <SettingsField label={t('dashboard.cardSettings.show', 'Show')}>
           <div className="flex flex-col">
             {parts.map((part, index) => (
               <PartSwitch
@@ -932,7 +858,7 @@ function EntityOptions(props: {
               />
             ))}
           </div>
-        </Field>
+        </SettingsField>
       )}
       <SelectField
         label={t('dashboard.cardSettings.whenTapped', 'When tapped')}

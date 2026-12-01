@@ -20,7 +20,7 @@ import {
   type DashboardDocument,
   type DashboardView,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, Modal } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { PeopleField } from '@/components/people-field';
@@ -443,11 +443,7 @@ export function DashboardDialog(props: DashboardDialogProps) {
           </div>
         )}
 
-        {problem === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {problem}
-          </p>
-        )}
+        {problem === null ? null : <FormMessage>{problem}</FormMessage>}
       </div>
     </Modal>
   );

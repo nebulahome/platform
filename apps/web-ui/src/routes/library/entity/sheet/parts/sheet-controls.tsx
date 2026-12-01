@@ -1,18 +1,21 @@
 /**
  * The controls the bodies of the entity dialog share, as the Nebula canvas draws them: the round
- * power target, the wide level bar with its quick levels, the levels bar of speeds and suctions,
- * the head of a block, the thin slider of a second level, the round buttons of an action, the
- * battery ring, and the line saying since when and because of whom.
+ * power target, the wide level bar with its quick levels, the unseen range every drawn slider
+ * takes its input from, the levels bar of speeds and suctions, a block with its head, a row with
+ * a small switch, the thin slider of a second level, the round buttons of an action, the battery
+ * ring, and the line saying since when and because of whom.
  */
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 
 import { clockText } from '@/lib/format-time';
 import { usePicked } from '@/routes/library/entity/sheet/parts/option-list';
+import { EndLabels } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import {
+  PLAIN_RING,
   TILE_LIT,
   TONE_BAR,
   TONE_CHOSEN,
@@ -176,7 +179,7 @@ export function RockerSwitch(props: PowerTargetProps) {
         className={cn(
           'relative flex h-1/2 w-full items-center justify-center rounded-[30px]',
           KNOB_MOTION,
-          'group-active:scale-[0.96]',
+          'group-active:scale-96',
           isOn
             ? cn(
                 TONE_FILL[tone],
@@ -203,6 +206,77 @@ export function RockerSwitch(props: PowerTargetProps) {
         )}
       </span>
     </button>
+  );
+}
+
+/** What the invisible range over a drawn slider needs. */
+export type RangeOverlayProps = {
+  /** What it sets, to a screen reader. */
+  readonly label: string;
+
+  /** The value now. */
+  readonly value: number;
+
+  /** The lowest value. */
+  readonly min: number;
+
+  /** The highest value. */
+  readonly max: number;
+
+  /** The step between values; 1 when not given. */
+  readonly step?: number;
+
+  /** The value in words, to a screen reader: "40%". */
+  readonly valueText?: string;
+
+  /** Whether it cannot be used now. */
+  readonly disabled?: boolean;
+
+  /** Which way it runs: up the bar for a blind's position. */
+  readonly orientation?: 'horizontal' | 'vertical';
+
+  /** Called with a value as it is dragged. */
+  readonly onChange: (value: number) => void;
+
+  /** Called with the value let go at, by the pointer or the keyboard. */
+  readonly onCommit: (value: number) => void;
+};
+
+/**
+ * The native range laid unseen over a slider the sheet draws itself: it takes the pointer and the
+ * keyboard, and sends the value when it is let go - on the pointer's release or a key's.
+ *
+ * @param props - See {@link RangeOverlayProps}.
+ * @returns The input.
+ */
+export function RangeOverlay(props: RangeOverlayProps) {
+  const { onChange, onCommit, orientation = 'horizontal' } = props;
+
+  return (
+    <input
+      type="range"
+      min={props.min}
+      max={props.max}
+      step={props.step}
+      value={props.value}
+      disabled={props.disabled}
+      aria-label={props.label}
+      aria-valuetext={props.valueText}
+      aria-orientation={orientation === 'vertical' ? 'vertical' : undefined}
+      onChange={(event) => {
+        onChange(Number(event.target.value));
+      }}
+      onPointerUp={(event) => {
+        onCommit(Number(event.currentTarget.value));
+      }}
+      onKeyUp={(event) => {
+        onCommit(Number(event.currentTarget.value));
+      }}
+      className={cn(
+        'entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing disabled:cursor-not-allowed',
+        orientation === 'vertical' && '[direction:rtl] [writing-mode:vertical-lr]',
+      )}
+    />
   );
 }
 
@@ -250,7 +324,7 @@ export function LevelBar(props: LevelBarProps) {
   return (
     <div
       className={cn(
-        'entity-slider group relative h-18 overflow-hidden rounded-[22px] border border-border-strong bg-surface-raised',
+        'entity-slider group relative h-18 overflow-hidden rounded-dialog border border-border-strong bg-surface-raised',
       )}
     >
       <div
@@ -289,33 +363,30 @@ export function LevelBar(props: LevelBarProps) {
         // eslint-disable-next-line react/forbid-dom-props -- the handle rides the edge of the level, under the pointer
         style={{ left: `clamp(8px, ${String(value)}%, calc(100% - 8px))` }}
       />
-      <input
-        type="range"
+      <RangeOverlay
+        label={label}
+        value={value}
         min={1}
         max={100}
-        value={value}
-        disabled={props.disabled}
-        aria-label={label}
-        aria-valuetext={t('entity.sheet.percent', '{{value}}%', { value })}
-        onChange={(event) => {
-          onChange(Number(event.target.value));
-        }}
-        onPointerUp={(event) => {
-          onCommit(Number(event.currentTarget.value));
-        }}
-        onKeyUp={(event) => {
-          onCommit(Number(event.currentTarget.value));
-        }}
-        className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing disabled:cursor-not-allowed"
+        valueText={t('entity.sheet.percent', '{{value}}%', { value })}
+        disabled={props.disabled ?? false}
+        onChange={onChange}
+        onCommit={onCommit}
       />
     </div>
   );
 }
 
+/** A quick level with words of its own: a cover's "Closed" at 0. */
+export type QuickPick = {
+  readonly value: number;
+  readonly label: string;
+};
+
 /** What the quick levels need. */
 export type QuickPicksProps = {
-  /** The levels, in percent. */
-  readonly values: readonly number[];
+  /** The levels, in percent; a bare number reads as its percentage. */
+  readonly values: readonly (number | QuickPick)[];
 
   /** The level now, when the thing is on. */
   readonly value: number | null;
@@ -342,25 +413,32 @@ export function QuickPicks(props: QuickPicksProps) {
 
   return (
     <div className="grid grid-cols-4 gap-2">
-      {values.map((each) => (
-        <button
-          key={each}
-          type="button"
-          disabled={disabled}
-          onClick={() => {
-            onPick(each);
-          }}
-          className={cn(
-            'press entity-tint h-9 cursor-pointer rounded-tile border text-ui-sm font-medium tabular',
-            'disabled:cursor-not-allowed',
-            value === each
-              ? cn('entity-pop', TONE_CHOSEN[tone])
-              : 'border-border-strong bg-surface-raised text-foreground',
-          )}
-        >
-          {t('entity.sheet.percent', '{{value}}%', { value: each })}
-        </button>
-      ))}
+      {values.map((each) => {
+        const pick =
+          typeof each === 'number'
+            ? { value: each, label: t('entity.sheet.percent', '{{value}}%', { value: each }) }
+            : each;
+
+        return (
+          <button
+            key={pick.value}
+            type="button"
+            disabled={disabled}
+            onClick={() => {
+              onPick(pick.value);
+            }}
+            className={cn(
+              'press entity-tint h-9 cursor-pointer rounded-tile border text-ui-sm font-medium tabular',
+              'disabled:cursor-not-allowed',
+              value === pick.value
+                ? cn('entity-pop', TONE_CHOSEN[tone])
+                : 'border-border-strong bg-surface-raised text-foreground',
+            )}
+          >
+            {pick.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -383,10 +461,67 @@ export type BlockHeadProps = {
 export function BlockHead(props: BlockHeadProps) {
   return (
     <div className="flex h-4.5 items-center justify-between gap-3">
-      <span className="font-mono text-label text-foreground-subtle uppercase">{props.title}</span>
+      <GroupLabel>{props.title}</GroupLabel>
       {props.aside === undefined ? null : (
         <span className="text-ui-sm text-foreground-muted">{props.aside}</span>
       )}
+    </div>
+  );
+}
+
+/** What a block of controls needs. */
+export type SheetBlockProps = BlockHeadProps & {
+  /** Its controls, under the head. */
+  readonly children: ReactNode;
+};
+
+/**
+ * A block of controls under its head: "PRESET" over the presets, "EFFECT · 4 from the light"
+ * over the effects.
+ *
+ * @param props - See {@link SheetBlockProps}.
+ * @returns The block.
+ */
+export function SheetBlock(props: SheetBlockProps) {
+  return (
+    <div className="flex flex-col gap-2.5">
+      <BlockHead title={props.title} aside={props.aside} />
+      {props.children}
+    </div>
+  );
+}
+
+/** What a row with a control at its right needs. */
+export type SwitchRowProps = {
+  /** What it sets: "Oscillate". */
+  readonly title: string;
+
+  /** A line under the title, when it needs one: "Turns from side to side". */
+  readonly hint?: string;
+
+  /** The control at its right: a small switch, or a small choice. */
+  readonly children: ReactNode;
+};
+
+/**
+ * A row under a line, its words at the left and a small control at its right: Oscillate,
+ * Direction, Motion detection.
+ *
+ * @param props - See {@link SwitchRowProps}.
+ * @returns The row.
+ */
+export function SwitchRow(props: SwitchRowProps) {
+  return (
+    <div className="flex items-center gap-4 border-t border-border pt-4">
+      {props.hint === undefined ? (
+        <span className="grow text-ui">{props.title}</span>
+      ) : (
+        <div className="flex grow flex-col gap-0.5">
+          <span className="text-ui">{props.title}</span>
+          <span className="text-caption text-foreground-subtle">{props.hint}</span>
+        </div>
+      )}
+      {props.children}
     </div>
   );
 }
@@ -556,7 +691,7 @@ export function RoundAction(props: RoundActionProps) {
         'press-scale flex shrink-0 cursor-pointer items-center justify-center rounded-full border p-0',
         'transition-colors duration-300 hover:border-foreground-subtle disabled:cursor-not-allowed disabled:opacity-50',
         props.isLit === true
-          ? 'border-primary/50 bg-primary/12 text-primary'
+          ? TONE_CHOSEN.primary
           : 'border-border-strong bg-surface-raised text-foreground',
 
         size === 'large' ? 'size-13' : 'size-11',
@@ -577,19 +712,6 @@ export type BatteryRingProps = {
 
   /** The glyph inside the plain ring. */
   readonly icon: UiIconId;
-};
-
-/** The plain ring of a robot without a battery reading, in its colour. */
-const PLAIN_RING: Readonly<Record<SheetTone, string>> = {
-  lamp: 'border-lamp/45 bg-lamp/10 text-lamp',
-  primary: 'border-primary/45 bg-primary/10 text-primary',
-  success: 'border-success/45 bg-success/10 text-success',
-  heat: 'border-heat/45 bg-heat/10 text-heat',
-  cyan: 'border-cyan/45 bg-cyan/10 text-cyan',
-  media: 'border-media/45 bg-media/10 text-media',
-  violet: 'border-violet/45 bg-violet/10 text-violet',
-  danger: 'border-danger/45 bg-danger/10 text-danger',
-  muted: 'border-border-strong bg-surface-raised text-foreground-muted',
 };
 
 /**
@@ -696,29 +818,22 @@ export function ThinSlider(props: ThinSliderProps) {
           // eslint-disable-next-line react/forbid-dom-props -- the knob sits at the level
           style={{ left: `calc(${String(value)}% - 11px)` }}
         />
-        <input
-          type="range"
+        <RangeOverlay
+          label={label}
+          value={value}
           min={0}
           max={100}
-          value={value}
           disabled={disabled}
-          aria-label={label}
-          onChange={(event) => {
-            onChange(Number(event.target.value));
-          }}
-          onPointerUp={(event) => {
-            onCommit(Number(event.currentTarget.value));
-          }}
-          onKeyUp={(event) => {
-            onCommit(Number(event.currentTarget.value));
-          }}
-          className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
+          onChange={onChange}
+          onCommit={onCommit}
         />
       </div>
-      <div className="flex justify-between font-mono text-[10px] text-foreground-subtle">
-        <span>{props.ends?.[0] ?? t('entity.sheet.percent', '{{value}}%', { value: 0 })}</span>
-        <span>{props.ends?.[1] ?? t('entity.sheet.percent', '{{value}}%', { value: 100 })}</span>
-      </div>
+      <EndLabels
+        labels={[
+          props.ends?.[0] ?? t('entity.sheet.percent', '{{value}}%', { value: 0 }),
+          props.ends?.[1] ?? t('entity.sheet.percent', '{{value}}%', { value: 100 }),
+        ]}
+      />
     </div>
   );
 }

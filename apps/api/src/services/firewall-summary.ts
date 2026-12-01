@@ -33,7 +33,7 @@ type TotalsRow = OutcomeSums & {
   countries_stopped: Sum;
 };
 /** The connections of the period before. */
-type PreviousRow = { connections: Sum };
+type PreviousRow = { connections: Sum; let_in: Sum; stopped: Sum; bytes_in: Sum };
 /** One bar of the chart. */
 type SeriesRow = OutcomeSums & { at: string | Date; bytes_in: Sum; bytes_out: Sum };
 /** One country. */
@@ -90,7 +90,11 @@ export async function readFirewallSummary(
       FROM history.firewall_traffic
       WHERE ${range}`),
     db.execute<PreviousRow>(sql`
-      SELECT sum(connections) AS connections
+      SELECT
+        sum(connections) AS connections,
+        sum(connections) FILTER (WHERE outcome = 'let_in') AS let_in,
+        sum(connections) FILTER (WHERE outcome = 'stopped') AS stopped,
+        sum(bytes_in) AS bytes_in
       FROM history.firewall_traffic
       WHERE outcome <> 'other'
         AND time >= ${before.toISOString()}::timestamptz AND time < ${from.toISOString()}::timestamptz`),
@@ -159,6 +163,9 @@ export async function readFirewallSummary(
       bytesIn: count(total.bytes_in),
       bytesOut: count(total.bytes_out),
       previousConnections: count(previous[0]?.connections),
+      previousLetIn: count(previous[0]?.let_in),
+      previousStopped: count(previous[0]?.stopped),
+      previousBytesIn: count(previous[0]?.bytes_in),
       addressesIn: count(total.addresses_in),
       countriesIn: count(total.countries_in),
       addressesStopped: count(total.addresses_stopped),

@@ -10,7 +10,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { addDays, DAYS_OF_WEEK, weekdayOf, type CalendarOccurrence } from '@nebulahome/contracts';
-import { cn } from '@nebulahome/ui';
+import { Card, cn } from '@nebulahome/ui';
 
 import {
   dayWords,
@@ -146,9 +146,11 @@ export function MonthView(props: MonthViewProps) {
   const pickups = occurrences.filter((occurrence) => isPickup(occurrence, book));
 
   return (
-    <section
+    <Card
+      as="section"
+      radius="panel"
+      className="relative min-w-0 grow overflow-hidden"
       aria-label={t('calendar.views.month', 'Month')}
-      className="relative min-w-0 grow overflow-hidden rounded-panel border border-border bg-surface"
     >
       <div aria-hidden="true" className="grid h-9 grid-cols-7 items-center">
         {weeks[0]?.map((each) => (
@@ -357,7 +359,7 @@ export function MonthView(props: MonthViewProps) {
           </div>
         );
       })}
-    </section>
+    </Card>
   );
 }
 
@@ -383,9 +385,11 @@ export function CompactMonth(props: CompactMonthProps) {
   const days = Array.from({ length: 42 }, (unused, index) => addDays(range.from, index));
 
   return (
-    <section
+    <Card
+      as="section"
+      radius="panel"
+      className="grid shrink-0 grid-cols-7 px-1.5 pt-2 pb-1"
       aria-label={t('calendar.views.month', 'Month')}
-      className="grid shrink-0 grid-cols-7 rounded-panel border border-border bg-surface px-1.5 pt-2 pb-1"
     >
       {days.slice(0, 7).map((each) => (
         <span
@@ -454,6 +458,6 @@ export function CompactMonth(props: CompactMonthProps) {
           </button>
         );
       })}
-    </section>
+    </Card>
   );
 }

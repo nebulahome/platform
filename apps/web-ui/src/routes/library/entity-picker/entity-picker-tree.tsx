@@ -126,7 +126,7 @@ export function EntityPickerTree(props: EntityPickerTreeProps) {
             }}
             className={cn(
               'flex h-12 w-full items-center gap-3 rounded-field border px-3 text-left transition-colors',
-              'focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+              'focus-visible:shadow-focus focus-visible:outline-none',
               isChosen
                 ? 'border-primary/50 bg-primary/13'
                 : 'border-transparent hover:bg-surface-raised',
@@ -188,7 +188,7 @@ export function EntityPickerTree(props: EntityPickerTreeProps) {
               return next;
             });
           }}
-          className="flex h-8 items-center gap-2 rounded-chip px-2 text-left text-caption text-foreground-muted transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none"
+          className="flex h-8 items-center gap-2 rounded-chip px-2 text-left text-caption text-foreground-muted transition-colors hover:bg-surface-raised hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
         >
           <AppIcon
             id="chevron-right"

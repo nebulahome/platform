@@ -15,7 +15,7 @@ import { AppIcon, cn, IconButton, type UiIconId } from '@nebulahome/ui';
 import { kindIcon, kindName } from '@/dashboard/card-options';
 import { translate } from '@/i18n/messages';
 import type { EntityKind, EntityTone } from '@/library/entity-kind';
-import { NoAnswer } from '@/routes/dashboard/cards/card-kit';
+import { cardEnd, CardHeadFrame, NoAnswer } from '@/routes/dashboard/cards/card-kit';
 import type { SizeKey } from '@/routes/dashboard/cards/entity-model';
 import type { TogetherCommand } from '@/routes/dashboard/cards/together-command';
 import { rowsOf, type TogetherMember } from '@/routes/dashboard/cards/together-members';
@@ -194,53 +194,31 @@ export type TogetherHeadProps = {
  * @returns The head.
  */
 export function TogetherHead(props: TogetherHeadProps) {
-  const { t } = useTranslation();
-
   const { view, kind, isActive, tone, subtitle = view.subtitle, tail } = props;
-  const end = view.isOffline ? (
-    <span className="inline-flex h-6 items-center gap-1.5 rounded-pill border border-border-strong px-2.5 text-caption font-medium text-foreground-muted">
-      <AppIcon id="wifi-off" size={12} />
-      {t('dashboard.cards.kit.offline', 'Offline')}
-    </span>
-  ) : view.canControl || tail === undefined ? (
-    tail
-  ) : (
-    <span
-      className="inline-flex text-foreground-subtle"
-      title={t('dashboard.cards.kit.viewOnly', 'View only')}
-    >
-      <AppIcon id="eye" size={14} />
-    </span>
-  );
 
   return (
-    <div className="flex h-8 shrink-0 items-center gap-2.5">
-      <EntityTile
-        icon={view.icon}
-        kind={kind}
-        isActive={isActive}
-        isAvailable={!view.isOffline}
-        className={
-          view.isOffline || tone === undefined
-            ? ''
-            : tone === 'warning'
-              ? 'bg-warning/14 text-warning'
-              : 'bg-danger/14 text-danger'
-        }
-        size="medium"
-      />
-      <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium text-foreground">
-          {view.title}
-        </span>
-        <span className="truncate text-caption leading-4 text-foreground-subtle tabular-nums">
-          {subtitle}
-        </span>
-      </div>
-      {end === undefined || end === null ? null : (
-        <div className="flex shrink-0 items-center gap-2">{end}</div>
-      )}
-    </div>
+    <CardHeadFrame
+      mark={
+        <EntityTile
+          icon={view.icon}
+          kind={kind}
+          isActive={isActive}
+          isAvailable={!view.isOffline}
+          className={
+            view.isOffline || tone === undefined
+              ? ''
+              : tone === 'warning'
+                ? 'bg-warning/14 text-warning'
+                : 'bg-danger/14 text-danger'
+          }
+          size="medium"
+        />
+      }
+      title={view.title}
+      subtitle={subtitle}
+      isTabular
+      tail={cardEnd({ isOffline: view.isOffline, canControl: view.canControl, tail })}
+    />
   );
 }
 
@@ -280,7 +258,7 @@ export function MemberMarks(props: { readonly marks: readonly Mark[]; readonly l
         </span>
       ))}
       {more === 0 ? null : (
-        <span className={cn(ring, 'w-auto px-1.5 text-[10px] text-foreground-muted tabular-nums')}>
+        <span className={cn(ring, 'w-auto px-1.5 text-micro text-foreground-muted tabular-nums')}>
           +{more}
         </span>
       )}
@@ -445,7 +423,7 @@ export function MemberList<TMember>(props: MemberListProps<TMember>) {
  * @returns The body.
  */
 export function MembersBeside(props: {
-  readonly width: 'w-[170px]' | 'w-[190px]';
+  readonly width: 'w-42.5' | 'w-47.5';
   readonly left: ReactNode;
   readonly children: ReactNode;
 }) {

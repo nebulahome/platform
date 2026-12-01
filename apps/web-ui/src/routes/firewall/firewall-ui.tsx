@@ -4,8 +4,9 @@
  * primary, stopped orange (the firewall working, not an error), going out cyan, your network teal.
  */
 import type { ReactNode } from 'react';
+import { Link } from 'react-router';
 
-import { cn } from '@nebulahome/ui';
+import { AppIcon, Card, CardHead, cn, ToggleChip, type ToggleChipProps } from '@nebulahome/ui';
 
 /** The colour of each kind of traffic, as a CSS value of the theme. */
 export const TRAFFIC_TONE = {
@@ -44,6 +45,67 @@ export const TONE_CLASS = {
   { bg: string; text: string; soft: string; border: string }
 >;
 
+/** The dot of each kind of traffic, in the legend's chips. */
+const DOT = {
+  in: 'primary',
+  stop: 'tag-orange',
+  out: 'tag-cyan',
+  lan: 'tag-teal',
+} as const satisfies Record<TrafficTone, ToggleChipProps['dot']>;
+
+/**
+ * The way back over a page's title, the same link the library's pages show.
+ *
+ * @param props - The link.
+ * @param props.to - Where it goes.
+ * @param props.label - The page it goes to.
+ * @returns The link.
+ */
+export function Crumb(props: { readonly to: string; readonly label: string }) {
+  return (
+    <Link
+      to={props.to}
+      className="flex items-center gap-1 rounded-chip normal-case transition-colors hover:text-foreground"
+    >
+      <AppIcon id="chevron-left" size={14} />
+      <span className="font-sans text-ui-sm tracking-normal">{props.label}</span>
+    </Link>
+  );
+}
+
+/**
+ * The frame of a firewall page: the column it scrolls in, its header and, under the title, the
+ * sentence that says what the page is for (`PageHeader` has no place for one).
+ *
+ * @param props - The page.
+ * @param props.header - Its `PageHeader`.
+ * @param props.lead - The sentence under the title.
+ * @param props.gap - The room between its parts: 5 on the overview, 4 on the lists.
+ * @param props.children - The page under its header.
+ * @returns The page.
+ */
+export function FirewallFrame(props: {
+  readonly header?: ReactNode;
+  readonly lead?: ReactNode;
+  readonly gap: 4 | 5;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        'page-scroll flex min-h-0 min-w-0 grow flex-col pt-6 pb-10 *:shrink-0',
+        props.gap === 5 ? 'gap-5' : 'gap-4',
+      )}
+    >
+      {props.header}
+      {props.lead === undefined ? null : (
+        <p className="-mt-3 text-ui text-foreground-muted">{props.lead}</p>
+      )}
+      {props.children}
+    </div>
+  );
+}
+
 /**
  * A card of the page, with its title, its line and what sits on its right.
  *
@@ -63,25 +125,10 @@ export function FirewallCard(props: {
   readonly className?: string;
 }) {
   return (
-    <section
-      className={cn(
-        'overflow-hidden rounded-card border border-border bg-surface shadow-edge',
-        props.className,
-      )}
-    >
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-5 pt-4.5">
-        <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-          <h3 className="m-0 text-subhead font-medium text-foreground">{props.title}</h3>
-          {props.sub === undefined ? null : (
-            <span className="text-ui-sm text-foreground-subtle">{props.sub}</span>
-          )}
-        </div>
-        {props.right === undefined ? null : (
-          <div className="flex flex-wrap items-center gap-2">{props.right}</div>
-        )}
-      </div>
+    <Card as="section" edge="lit" className={cn('overflow-hidden', props.className)}>
+      <CardHead title={props.title} sub={props.sub} action={props.right} />
       {props.children}
-    </section>
+    </Card>
   );
 }
 
@@ -104,88 +151,8 @@ export function LegendChip(props: {
   readonly onToggle?: (() => void) | undefined;
 }) {
   const { label, count, tone, isOn, onToggle } = props;
-  return (
-    <button
-      type="button"
-      aria-pressed={isOn}
-      onClick={onToggle}
-      disabled={onToggle === undefined}
-      className={cn(
-        'inline-flex h-8 items-center gap-2 rounded-pill border px-3 text-ui-sm whitespace-nowrap transition-colors disabled:cursor-default',
-        isOn
-          ? 'border-border-strong bg-surface-raised font-medium text-foreground'
-          : 'border-transparent text-foreground-subtle hover:enabled:text-foreground',
-      )}
-    >
-      <span
-        aria-hidden="true"
-        className={cn(
-          'size-2 shrink-0 rounded-full border-[1.5px]',
-          TONE_CLASS[tone].border,
-          isOn && TONE_CLASS[tone].bg,
-        )}
-      />
-      {label}
-      <span
-        className={cn(
-          'font-mono text-caption',
-          isOn ? 'text-foreground-muted' : 'text-foreground-subtle',
-        )}
-      >
-        {count}
-      </span>
-    </button>
-  );
-}
 
-/**
- * A small line of values, with a soft area under it.
- *
- * @param props - The line.
- * @param props.values - The values, oldest first.
- * @param props.tone - Its colour, a CSS value.
- * @param props.width - Its width in pixels.
- * @param props.height - Its height in pixels.
- * @returns The sparkline.
- */
-export function Sparkline(props: {
-  readonly values: readonly number[];
-  readonly tone: string;
-  readonly width?: number;
-  readonly height?: number;
-}) {
-  const { values, tone, width = 120, height = 34 } = props;
-  const max = Math.max(...values, 1);
-  const step = width / Math.max(1, values.length - 1);
-  const points = values
-    .map(
-      (value, index) =>
-        `${(index * step).toFixed(1)},${(height - 2 - (value / max) * (height - 6)).toFixed(1)}`,
-    )
-    .join(' ');
-  return (
-    <svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${String(width)} ${String(height)}`}
-      aria-hidden="true"
-      className="block shrink-0"
-    >
-      <polygon
-        points={`0,${String(height)} ${points} ${String(width)},${String(height)}`}
-        fill={tone}
-        fillOpacity={0.1}
-      />
-      <polyline
-        points={points}
-        fill="none"
-        stroke={tone}
-        strokeWidth={1.5}
-        strokeLinejoin="round"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+  return <ToggleChip label={label} count={count} dot={DOT[tone]} isOn={isOn} onToggle={onToggle} />;
 }
 
 /**
@@ -200,8 +167,8 @@ export function CountryCode(props: { readonly code: string; readonly isSmall?: b
   return (
     <span
       className={cn(
-        'inline-flex h-4.5 min-w-6 shrink-0 items-center justify-center rounded-[5px] border border-border-strong bg-surface-raised px-1 font-mono tracking-[0.04em] text-foreground-muted',
-        props.isSmall === true ? 'text-[10px]' : 'text-[11px]',
+        'inline-flex h-4.5 min-w-6 shrink-0 items-center justify-center rounded-check border border-border-strong bg-surface-raised px-1 font-mono tracking-[0.04em] text-foreground-muted',
+        props.isSmall === true ? 'text-micro' : 'text-micro',
       )}
     >
       {props.code}
@@ -227,22 +194,5 @@ export function ToneDot(props: { readonly tone: TrafficTone; readonly size?: 6 |
         TONE_CLASS[props.tone].bg,
       )}
     />
-  );
-}
-
-/**
- * Spreads a series into a few points for a sparkline, summing each stretch.
- *
- * @param values - The series, oldest first.
- * @param points - How many points.
- * @returns The sums.
- */
-export function sparkOf(values: readonly number[], points = 12): number[] {
-  if (values.length <= points) return [...values];
-  const size = values.length / points;
-  return [...Array<number>(points).keys()].map((index) =>
-    values
-      .slice(Math.floor(index * size), Math.floor((index + 1) * size))
-      .reduce((sum, value) => sum + value, 0),
   );
 }

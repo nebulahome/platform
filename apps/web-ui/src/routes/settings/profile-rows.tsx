@@ -17,7 +17,7 @@
 import { useState, type SubmitEventHandler } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Badge, Button, Modal, TextField, toast } from '@nebulahome/ui';
+import { Badge, Button, FormMessage, Modal, TextField, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { Avatar } from '@/components/avatar';
@@ -215,11 +215,7 @@ export function ProfileRows(props: ProfileRowsProps) {
               }}
             />
 
-            {error === undefined ? null : (
-              <span role="alert" className="text-ui text-danger">
-                {error}
-              </span>
-            )}
+            {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
           </form>
         </div>
       </Modal>
@@ -293,11 +289,7 @@ export function ProfileRows(props: ProfileRowsProps) {
             required
           />
 
-          {error === undefined ? null : (
-            <span role="alert" className="text-ui text-danger">
-              {error}
-            </span>
-          )}
+          {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
         </form>
       </Modal>
     </>

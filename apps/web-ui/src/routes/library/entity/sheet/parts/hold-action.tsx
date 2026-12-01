@@ -3,9 +3,9 @@
  * a fill grows across it while it is held, and letting go early does nothing. The time it takes
  * is written at its end, so nobody wonders why a press did nothing.
  */
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, useHold, type UiIconId } from '@nebulahome/ui';
 
 /** What the button needs. */
 export type HoldActionProps = {
@@ -55,85 +55,23 @@ export function HoldAction(props: HoldActionProps) {
     disabled = false,
     isStacked = false,
   } = props;
-  const [progress, setProgress] = useState(0);
   // How many times it went through: each one flashes the button once.
   const [confirmed, setConfirmed] = useState(0);
-  const started = useRef<number | null>(null);
-  const frame = useRef<number | null>(null);
-
-  /** Stops filling, and empties. */
-  const cancel = (): void => {
-    started.current = null;
-
-    if (frame.current !== null) {
-      cancelAnimationFrame(frame.current);
-      frame.current = null;
+  const { progress, handlers } = useHold(durationMs, disabled, () => {
+    setConfirmed((count) => count + 1);
+    // A short buzz on a phone: the hold went through.
+    if ('vibrate' in navigator) {
+      navigator.vibrate(30);
     }
 
-    setProgress(0);
-  };
-
-  /** Starts filling; acts when full. */
-  const start = (): void => {
-    if (disabled || started.current !== null) {
-      return;
-    }
-
-    started.current = performance.now();
-
-    /** Grows the fill, frame by frame. */
-    const tick = (): void => {
-      if (started.current === null) {
-        return;
-      }
-
-      const done = Math.min(1, (performance.now() - started.current) / durationMs);
-
-      setProgress(done);
-
-      if (done >= 1) {
-        cancel();
-        setConfirmed((count) => count + 1);
-        // A short buzz on a phone: the hold went through.
-        if ('vibrate' in navigator) {
-          navigator.vibrate(30);
-        }
-
-        onConfirm();
-
-        return;
-      }
-
-      frame.current = requestAnimationFrame(tick);
-    };
-
-    frame.current = requestAnimationFrame(tick);
-  };
-
-  // A button taken away mid-hold leaves no frame behind.
-  useEffect(
-    () => () => {
-      if (frame.current !== null) {
-        cancelAnimationFrame(frame.current);
-      }
-    },
-    [],
-  );
+    onConfirm();
+  });
 
   return (
     <button
       type="button"
       disabled={disabled}
-      onPointerDown={start}
-      onPointerUp={cancel}
-      onPointerLeave={cancel}
-      onKeyDown={(event) => {
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault();
-          start();
-        }
-      }}
-      onKeyUp={cancel}
+      {...handlers}
       className={cn(
         'press relative inline-flex flex-1 cursor-pointer items-center justify-center gap-2 overflow-hidden border font-medium select-none',
         'transition-[scale,border-color] duration-200 ease-out disabled:cursor-not-allowed disabled:text-foreground-disabled',

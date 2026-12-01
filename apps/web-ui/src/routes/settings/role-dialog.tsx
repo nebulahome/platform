@@ -14,7 +14,19 @@ import { useState, type SubmitEventHandler } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView, RoleView } from '@nebulahome/contracts';
-import { AppIcon, Button, CatalogueIcon, Modal, SelectField, TextField } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  CatalogueIcon,
+  FormMessage,
+  GroupLabel,
+  IconWell,
+  Modal,
+  ModalActions,
+  SelectField,
+  TextField,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { PERMISSION_COUNT } from '@/lib/permission-labels';
@@ -170,9 +182,9 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
       layout="card"
       size="form"
       lead={
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-tile bg-primary/14 text-primary">
+        <IconWell size={40} tone="primary">
           <AppIcon id={editing === undefined ? 'copy' : 'pencil'} size={18} />
-        </span>
+        </IconWell>
       }
       title={
         editing === undefined
@@ -183,20 +195,17 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
       }
       description={t('settings.roles.dialogNote', 'Custom roles can be edited and deleted.')}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" form="role-form" isBusy={save.isPending}>
-              <AppIcon id="check" size={16} />
-              {editing === undefined
-                ? t('settings.roles.create', 'Create role')
-                : t('common.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button type="submit" form="role-form" isBusy={save.isPending}>
+            <AppIcon id="check" size={16} />
+            {editing === undefined
+              ? t('settings.roles.create', 'Create role')
+              : t('common.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <form id="role-form" className="flex flex-col gap-5" onSubmit={onSubmit} noValidate>
@@ -260,7 +269,7 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
           }}
         />
 
-        <div className="flex items-center gap-3 rounded-card border border-border bg-surface px-4 py-3.5 shadow-edge">
+        <Card edge="lit" className="flex items-center gap-3 px-4 py-3.5">
           <RoleChip icon={shown} isLit />
           <span className="flex min-w-0 grow flex-col gap-0.75">
             <span className="flex flex-wrap items-center gap-2 text-title font-medium text-foreground">
@@ -275,16 +284,10 @@ function RoleForm(props: RoleDialogProps & { readonly mode: RoleDialogMode }) {
                 : description.trim()}
             </span>
           </span>
-          <span className="font-mono text-label text-foreground-subtle uppercase">
-            {t('settings.roles.preview', 'Preview')}
-          </span>
-        </div>
+          <GroupLabel>{t('settings.roles.preview', 'Preview')}</GroupLabel>
+        </Card>
 
-        {error === undefined ? null : (
-          <span role="alert" className="text-ui text-danger">
-            {error}
-          </span>
-        )}
+        {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
       </form>
     </Modal>
   );
@@ -403,11 +406,7 @@ function DeleteForm(props: RoleDeleteDialogProps & { readonly role: RoleView }) 
             onChange={setMoveTo}
           />
         )}
-        {error === undefined ? null : (
-          <span role="alert" className="text-ui text-danger">
-            {error}
-          </span>
-        )}
+        {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
       </div>
     </Modal>
   );

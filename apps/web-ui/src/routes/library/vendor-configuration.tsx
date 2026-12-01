@@ -9,7 +9,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { IntegrationVendorView } from '@nebulahome/contracts';
-import { Button, Section, toast } from '@nebulahome/ui';
+import { Button, Card, Section, toast } from '@nebulahome/ui';
 
 import { useVendorSetup } from '@/library/use-vendor-setup';
 import { VendorSetupFields } from '@/routes/library/vendor-setup-dialog';
@@ -48,7 +48,7 @@ export function VendorConfiguration(props: VendorConfigurationProps) {
         'What every device of this vendor shares. Each device is asked only for its own address.',
       )}
     >
-      <div className="flex max-w-2xl flex-col gap-5 rounded-card border border-border bg-surface p-5.5">
+      <Card padding="large" className="flex max-w-2xl flex-col gap-5">
         <fieldset disabled={!canConfigure} className="contents">
           <VendorSetupFields form={form} />
         </fieldset>
@@ -67,7 +67,7 @@ export function VendorConfiguration(props: VendorConfigurationProps) {
             )}
           </p>
         )}
-      </div>
+      </Card>
     </Section>
   );
 }

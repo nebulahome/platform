@@ -22,6 +22,10 @@ import {
   AppIcon,
   Button,
   cn,
+  CopyButton,
+  CountTag,
+  DataTable,
+  DeviceTag,
   FactGrid,
   HealthCard,
   HealthStrip,
@@ -31,6 +35,7 @@ import {
   Note,
   RowList,
   Section,
+  Snippet,
   StatusDot,
   type MenuItem,
   type UiIconId,
@@ -38,15 +43,7 @@ import {
 
 import { SerialLogo, ThreadLogo } from '@/components/brand-logos';
 import { shortTime } from '@/lib/format-time';
-import {
-  BrokerEmpty,
-  CopyButton,
-  CountTag,
-  DeviceTag,
-  HEAD_CELL,
-  Snippet,
-  TABLE_FRAME,
-} from '@/routes/library/broker-parts';
+import { BrokerEmpty, EmptyLine, HEAD_CELL, TABLE_FRAME } from '@/routes/library/broker-parts';
 
 /** The glyph of each kind of port. */
 const PORT_ICONS: Readonly<Record<SerialPort['kind'], UiIconId>> = {
@@ -416,9 +413,7 @@ export function SerialPorts(props: SerialPortsProps) {
 
   if (ports.length === 0) {
     return status.access === 'ok' ? (
-      <p className="text-ui text-foreground-subtle">
-        {t('brokers.serial.noPorts', 'No port plugged in yet.')}
-      </p>
+      <EmptyLine>{t('brokers.serial.noPorts', 'No port plugged in yet.')}</EmptyLine>
     ) : (
       <NoAccess isDesktop={status.access === 'desktop'} onNetworkPort={props.onNetworkPort} />
     );
@@ -463,7 +458,7 @@ export function SerialPorts(props: SerialPortsProps) {
                 >
                   <td className="py-3.5 pr-4 pl-5">
                     <span className="flex items-start gap-3.5">
-                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-[#f0c27b]">
+                      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-serial">
                         <AppIcon id={PORT_ICONS[port.kind]} size={15} />
                       </span>
                       <span className="flex min-w-0 flex-col gap-1">
@@ -581,74 +576,55 @@ export function SerialDevices(props: SerialDevicesProps) {
 
   if (devices.length === 0) {
     return (
-      <p className="text-ui text-foreground-subtle">
+      <EmptyLine>
         {t(
           'brokers.serial.noDevices',
           'No device on a port yet. Use a free port with an integration from Ports.',
         )}
-      </p>
+      </EmptyLine>
     );
   }
 
   return (
-    <div className={TABLE_FRAME}>
-      <table className="w-full min-w-200 border-collapse text-left">
-        <thead>
-          <tr className="border-b border-border">
-            {headings.map((heading, index) => (
-              <th
-                key={heading}
-                scope="col"
-                className={index === 0 ? `${HEAD_CELL} pl-5` : HEAD_CELL}
-              >
-                {heading}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {devices.map((device) => (
-            <tr key={device.deviceId} className="border-t border-border first:border-t-0">
-              <td className="py-3 pr-4 pl-5">
-                <Link
-                  to={`/devices/${device.deviceId}`}
-                  className="text-ui font-medium text-foreground hover:text-primary"
-                >
-                  {device.name}
-                </Link>
-              </td>
-              <td className="py-3 pr-4">
-                <DeviceTag name={vendorNames.get(device.vendorId) ?? device.vendorId} />
-              </td>
-              <td className="py-3 pr-4 text-ui text-foreground">
-                {roomOf(device.areaId) ?? t('brokers.serial.noRoom', 'No room')}
-              </td>
-              <td className="py-3 pr-4 font-mono text-mono-ui text-foreground">
-                {device.portName}
-              </td>
-              <td className="py-3 pr-4 font-mono text-mono-ui text-foreground-muted">
-                {serialLineText(device.line)}
-              </td>
-              <td className="py-3 pr-4">
-                <span className="flex items-center gap-1.5 text-ui-sm">
-                  <StatusDot
-                    isBare
-                    tone={device.isOnline ? 'success' : 'warning'}
-                    title={
-                      device.isOnline
-                        ? t('brokers.serial.online', 'Online')
-                        : t('brokers.serial.offline', 'Offline')
-                    }
-                  />
-                  {device.isOnline
+    <DataTable headings={headings}>
+      {devices.map((device) => (
+        <tr key={device.deviceId} className="border-t border-border first:border-t-0">
+          <td className="py-3 pr-4 pl-5">
+            <Link
+              to={`/devices/${device.deviceId}`}
+              className="text-ui font-medium text-foreground hover:text-primary"
+            >
+              {device.name}
+            </Link>
+          </td>
+          <td className="py-3 pr-4">
+            <DeviceTag name={vendorNames.get(device.vendorId) ?? device.vendorId} />
+          </td>
+          <td className="py-3 pr-4 text-ui text-foreground">
+            {roomOf(device.areaId) ?? t('brokers.serial.noRoom', 'No room')}
+          </td>
+          <td className="py-3 pr-4 font-mono text-mono-ui text-foreground">{device.portName}</td>
+          <td className="py-3 pr-4 font-mono text-mono-ui text-foreground-muted">
+            {serialLineText(device.line)}
+          </td>
+          <td className="py-3 pr-4">
+            <span className="flex items-center gap-1.5 text-ui-sm">
+              <StatusDot
+                isBare
+                tone={device.isOnline ? 'success' : 'warning'}
+                title={
+                  device.isOnline
                     ? t('brokers.serial.online', 'Online')
-                    : t('brokers.serial.offline', 'Offline')}
-                </span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                    : t('brokers.serial.offline', 'Offline')
+                }
+              />
+              {device.isOnline
+                ? t('brokers.serial.online', 'Online')
+                : t('brokers.serial.offline', 'Offline')}
+            </span>
+          </td>
+        </tr>
+      ))}
+    </DataTable>
   );
 }

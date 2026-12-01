@@ -1,12 +1,13 @@
 /**
  * The small pieces every body of the entity dialog is built from, as the Nebula canvas draws them:
- * the round icon button of the header, the big value with its line underneath, the wide switch,
- * the spinner of a command on its way, the three figures under a chart and the pill of windows.
+ * the head with its round icon buttons, the search over a long list, the big value with its line
+ * underneath, the wide switch, the spinner of a command on its way, the three figures under a
+ * chart, the pill of windows and the labels spread under a bar or a chart.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 
 import { TONE_FILL, TONE_TEXT, type SheetTone } from '@/routes/library/entity/sheet/tones';
 
@@ -52,6 +53,79 @@ export function SheetIconButton(props: SheetIconButtonProps) {
     >
       <AppIcon id={icon} size={size} />
     </button>
+  );
+}
+
+/** What the head of the dialog needs. */
+export type SheetHeadProps = {
+  /** What stands first, before the mark: Back, in a list opened over the body. */
+  readonly lead?: ReactNode;
+
+  /** The tile with the glyph of what the dialog is about. */
+  readonly mark: ReactNode;
+
+  /** Its name. */
+  readonly title: string;
+
+  /** The line under the name. */
+  readonly sub: ReactNode;
+
+  /** The round buttons at its right: History, Settings, Close. */
+  readonly actions: ReactNode;
+};
+
+/**
+ * The head of the dialog and of a list opened in place of its body: the mark, the name with its
+ * line, and the round buttons.
+ *
+ * @param props - See {@link SheetHeadProps}.
+ * @returns The head.
+ */
+export function SheetHead(props: SheetHeadProps) {
+  return (
+    <div className="flex items-center gap-3 pt-5 pr-3.5 pb-4 pl-5">
+      {props.lead}
+      {props.mark}
+      <div className="flex min-w-0 grow flex-col gap-0.75 select-text">
+        <span className="truncate text-[17px] font-medium tracking-[-0.01em]">{props.title}</span>
+        <span className="truncate text-ui-sm text-foreground-subtle">{props.sub}</span>
+      </div>
+      {props.actions}
+    </div>
+  );
+}
+
+/** What the search over a long list needs. */
+export type SheetSearchProps = {
+  /** What is typed. */
+  readonly value: string;
+
+  /** Called with what is typed. */
+  readonly onChange: (value: string) => void;
+
+  /** What it finds: "Find an option". */
+  readonly placeholder: string;
+};
+
+/**
+ * The search over a long list of options, in the dialog.
+ *
+ * @param props - See {@link SheetSearchProps}.
+ * @returns The field.
+ */
+export function SheetSearch(props: SheetSearchProps) {
+  return (
+    <label className="flex h-10 items-center gap-2 rounded-tile border border-border-strong bg-surface-raised px-3 text-ui-sm text-foreground-subtle">
+      <AppIcon id="search" size={15} />
+      <input
+        value={props.value}
+        onChange={(event) => {
+          props.onChange(event.target.value);
+        }}
+        placeholder={props.placeholder}
+        className="min-w-0 grow bg-transparent text-foreground outline-none placeholder:text-foreground-subtle"
+      />
+    </label>
   );
 }
 
@@ -201,7 +275,7 @@ export function ValueHead(props: ValueHeadProps) {
         {trail}
       </div>
       {line === undefined ? null : (
-        <span className="text-ui-sm leading-[1.45] text-foreground-subtle select-text">{line}</span>
+        <span className="text-ui-sm text-foreground-subtle select-text">{line}</span>
       )}
     </div>
   );
@@ -435,7 +509,30 @@ export type MonoLabelProps = {
  * @returns The label.
  */
 export function MonoLabel(props: MonoLabelProps) {
+  return <GroupLabel>{props.children}</GroupLabel>;
+}
+
+/** What the labels under a bar or a chart need. */
+export type EndLabelsProps = {
+  /** The labels, left to right: a chart's times, a bar's ends. */
+  readonly labels: readonly ReactNode[];
+};
+
+/**
+ * The small labels spread under a bar or a chart: its ends ("Warm · Neutral · Cool", "0% · 100%")
+ * or its times.
+ *
+ * @param props - See {@link EndLabelsProps}.
+ * @returns The row.
+ */
+export function EndLabels(props: EndLabelsProps) {
   return (
-    <span className="font-mono text-label text-foreground-subtle uppercase">{props.children}</span>
+    <div className="flex justify-between font-mono text-micro text-foreground-subtle">
+      {props.labels.map((label, index) => (
+        // Two labels may read the same on a short window, so the place keys them.
+        // eslint-disable-next-line react/no-array-index-key -- the labels are positions on the axis
+        <span key={index}>{label}</span>
+      ))}
+    </div>
   );
 }

@@ -59,7 +59,7 @@ export {
   type ColorWheelProps,
   type WheelColor,
 } from './components/color-wheel.js';
-export { Button, type ButtonProps } from './components/button.js';
+export { Button, buttonFace, type ButtonProps } from './components/button.js';
 export {
   Calendar,
   dayKey,
@@ -76,6 +76,12 @@ export { DateField, type DateFieldProps } from './components/date-field.js';
 export { TimeField, parseClock, type TimeFieldProps } from './components/time-field.js';
 export { Tooltip, type TooltipProps } from './components/tooltip.js';
 export { useClickOutside, useEscape, useNow, type OutsideTarget } from './lib/hooks.js';
+export { useHold, type Hold, type HoldHandlers } from './lib/use-hold.js';
+export { Chip, type ChipProps } from './components/chip.js';
+export { ChipGroup, type ChipGroupOption, type ChipGroupProps } from './components/chip-group.js';
+export { DataTable, type DataTableProps } from './components/data-table.js';
+export { Callout, type CalloutProps } from './components/callout.js';
+export { Card, CardHead, type CardHeadProps, type CardProps } from './components/card.js';
 export { CardHeading, type CardHeadingProps } from './components/card-heading.js';
 export { CatalogueIcon, type CatalogueIconProps } from './components/catalogue-icon.js';
 export { Checkbox, type CheckboxProps } from './components/checkbox.js';
@@ -116,7 +122,13 @@ export {
   type ListRowProps,
   type RowListProps,
 } from './components/list-row.js';
-export { Menu, type MenuItem, type MenuProps, type MenuState } from './components/menu.js';
+export {
+  Menu,
+  MENU_SURFACE,
+  type MenuItem,
+  type MenuProps,
+  type MenuState,
+} from './components/menu.js';
 export { MenuButton, type MenuButtonProps } from './components/menu-button.js';
 export { Note, type NoteProps, type NoteTone } from './components/note.js';
 export { OverflowMenu, type OverflowMenuProps } from './components/overflow-menu.js';
@@ -130,6 +142,7 @@ export {
 } from './components/pagination.js';
 export { RadioGroup, type RadioGroupProps, type RadioOption } from './components/radio-group.js';
 export { Section, type SectionProps } from './components/section.js';
+export { SegmentBar, type BarSegment, type SegmentBarProps } from './components/segment-bar.js';
 export {
   TabPanel,
   Tabs,
@@ -138,11 +151,70 @@ export {
   type TabsProps,
 } from './components/tabs.js';
 export { WizardSteps, type WizardStepsProps } from './components/wizard-steps.js';
-export { Hint, type HintProps, type HintSide } from './components/hint.js';
-export { IconButton, type IconButtonProps } from './components/icon-button.js';
+export { EmptyNote, type EmptyNoteProps } from './components/empty-note.js';
+export { FormMessage, type FormMessageProps } from './components/form-message.js';
+export { GroupLabel, type GroupLabelProps, type GroupLabelTone } from './components/group-label.js';
+export { Hint, type HintProps } from './components/hint.js';
+export { Kbd, type KbdProps } from './components/kbd.js';
+export { IconWell, type IconWellProps } from './components/icon-well.js';
+export { ModalMark, type ModalMarkProps, type ModalMarkTone } from './components/modal-mark.js';
+export type { HintSide } from './lib/hint-side.js';
+export { IconButton, iconButtonFace, type IconButtonProps } from './components/icon-button.js';
 export { Logo, type LogoProps } from './components/logo.js';
-export { Modal, type ModalProps } from './components/modal.js';
-export { PageHeader, type PageHeaderProps } from './components/page-header.js';
+export { ConfirmDialog, type ConfirmDialogProps } from './components/confirm-dialog.js';
+export {
+  Modal,
+  ModalActions,
+  type ModalActionsProps,
+  type ModalProps,
+} from './components/modal.js';
+export { PAGE_CRUMB, PageHeader, type PageHeaderProps } from './components/page-header.js';
+export { FileDrop, type FileDropProps } from './components/file-drop.js';
+export { WeekdayPicker, type WeekdayPickerProps } from './components/weekday-picker.js';
+export { ChoiceChips, type ChipChoice, type ChoiceChipsProps } from './components/choice-chips.js';
+export { NoMatches, type NoMatchesProps } from './components/no-matches.js';
+export {
+  Facet,
+  ShowOnly,
+  StatusFacet,
+  type FacetProps,
+  type ShowOnlyProps,
+  type StatusChoice,
+  type StatusFacetProps,
+} from './components/facet.js';
+export { SortHeader, type SortHeaderProps, type SortState } from './components/sort-header.js';
+export { DetailPlaceholder, type DetailPlaceholderProps } from './components/detail-placeholder.js';
+export { Refusal, type RefusalProps } from './components/refusal.js';
+export { SearchField, type SearchFieldProps } from './components/search-field.js';
+export {
+  CopyButton,
+  Snippet,
+  type CopyButtonProps,
+  type SnippetProps,
+} from './components/copy-button.js';
+export { ChoiceCard, type ChoiceCardProps } from './components/choice-card.js';
+export { SignalBars, type SignalBarsProps } from './components/signal-bars.js';
+export { DeviceTag, type DeviceTagProps } from './components/device-tag.js';
+export {
+  CapabilityChip,
+  CountTag,
+  type CapabilityChipProps,
+  type CountTagProps,
+} from './components/count-tag.js';
+export { copyText, lastCopiedText } from './lib/clipboard.js';
+export { SaveBar, type SaveBarProps } from './components/save-bar.js';
+export {
+  SPARK_HEIGHT,
+  Sparkline,
+  sparkLine,
+  sparkPoints,
+  StatTile,
+  tipPlace,
+  type SparklineProps,
+  type SparkPoint,
+  type StatTileProps,
+} from './components/sparkline.js';
+export { ToggleChip, type ToggleChipProps } from './components/toggle-chip.js';
 export { Panel, type PanelProps } from './components/panel.js';
 export { PanelNote, type PanelNoteProps } from './components/panel-note.js';
 export { PanelRow, type PanelRowProps } from './components/panel-row.js';

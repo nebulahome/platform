@@ -8,9 +8,21 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { CalendarFeed, CalendarView } from '@nebulahome/contracts';
-import { AppIcon, Button, Checkbox, Modal, QrCode, TextField, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Checkbox,
+  CopyButton,
+  Modal,
+  ModalActions,
+  ModalMark,
+  QrCode,
+  TextField,
+  toast,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
+import { Caption } from '@/routes/calendar/caption';
 import { CalendarMark } from '@/routes/calendar/settings/calendar-mark';
 import {
   CALENDAR_SETTINGS_KEYS,
@@ -19,15 +31,7 @@ import {
   feedAddress,
   updateFeed,
 } from '@/routes/calendar/settings/settings-api';
-import { CopyButton } from '@/routes/library/broker-parts';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
-
-/** A dialog's round mark: a glyph on its colour's ground. */
-const MARKS = {
-  primary: 'border-primary/40 bg-primary/12 text-primary',
-  success: 'border-success/40 bg-success-soft text-success',
-  danger: 'border-danger/40 bg-danger/12 text-danger',
-} as const;
 
 /**
  * A dialog's mark.
@@ -39,14 +43,12 @@ const MARKS = {
  */
 function DialogMark(props: {
   readonly icon: 'link' | 'circle-check' | 'ban';
-  readonly tone: keyof typeof MARKS;
+  readonly tone: 'primary' | 'success' | 'danger';
 }) {
   return (
-    <span
-      className={`flex size-11 shrink-0 items-center justify-center rounded-tile border ${MARKS[props.tone]}`}
-    >
+    <ModalMark tone={props.tone}>
       <AppIcon id={props.icon} size={20} />
-    </span>
+    </ModalMark>
   );
 }
 
@@ -141,25 +143,22 @@ export function LinkDialog(props: LinkDialogProps) {
       closesOnBackdrop={name === ''}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              isBusy={save.isPending}
-              disabled={name.trim() === '' || picked.length === 0}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              {feed === undefined
-                ? t('calendar.share.createLink', 'Create link')
-                : t('common.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            isBusy={save.isPending}
+            disabled={name.trim() === '' || picked.length === 0}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {feed === undefined
+              ? t('calendar.share.createLink', 'Create link')
+              : t('common.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -277,10 +276,9 @@ export function LinkReadyDialog(props: LinkReadyDialogProps) {
       closeLabel={t('common.close', 'Close')}
       onClose={onClose}
       footer={
-        <>
-          <span />
+        <ModalActions>
           <Button onClick={onClose}>{t('common.done', 'Done')}</Button>
-        </>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -313,13 +311,12 @@ export function LinkReadyDialog(props: LinkReadyDialogProps) {
             <CopyButton value={address} />
           </span>
         </div>
-        <span className="flex items-center gap-2 text-caption text-foreground-subtle">
-          <AppIcon id="wifi" size={14} className="shrink-0" />
+        <Caption icon="wifi">
           {t(
             'calendar.share.homeWifi',
             'The phone has to be on the home Wi-Fi to subscribe and to update.',
           )}
-        </span>
+        </Caption>
       </div>
     </Modal>
   );
@@ -392,23 +389,20 @@ export function RevokeLinkDialog(props: RevokeLinkDialogProps) {
       closeLabel={t('common.close', 'Close')}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={revoke.isPending}
-              onClick={() => {
-                revoke.mutate();
-              }}
-            >
-              {t('calendar.share.revoke', 'Revoke')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            variant="danger"
+            isBusy={revoke.isPending}
+            onClick={() => {
+              revoke.mutate();
+            }}
+          >
+            {t('calendar.share.revoke', 'Revoke')}
+          </Button>
+        </ModalActions>
       }
     >
       <p className="text-ui text-foreground-muted">

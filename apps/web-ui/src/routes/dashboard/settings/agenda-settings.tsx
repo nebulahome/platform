@@ -4,8 +4,8 @@
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardAgendaCard } from '@nebulahome/contracts';
+import { ChoiceChips } from '@nebulahome/ui';
 
-import { ChoiceChips } from '@/components/choice-chips';
 import { useCalendars } from '@/routes/calendar/use-calendars';
 import { SettingsField } from '@/routes/dashboard/settings/settings-parts';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';

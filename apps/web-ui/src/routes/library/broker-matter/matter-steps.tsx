@@ -20,7 +20,7 @@ import { useTranslation } from 'react-i18next';
 import type { MatterCommissioning, MatterCommissioningStep } from '@nebulahome/contracts';
 import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
 
-import { MatterLogo } from '@/components/brand-logos';
+import { BrokerMark } from '@/routes/library/brokers-page';
 
 /** How far out the devices ride, by how many steps are done: the outer ring, then closer in. */
 const ORBIT_RADII = [100, 94, 88, 82, 76, 70, 64] as const;
@@ -116,9 +116,7 @@ export function JoinAnimation(props: JoinAnimationProps) {
         <span className="matter-wave absolute inset-7 rounded-full border-2 border-success/60" />
       ) : null}
       <span className="absolute inset-0 flex items-center justify-center">
-        <span className="flex size-16 items-center justify-center rounded-inner border border-border-strong bg-surface-raised matter-glow text-foreground">
-          <MatterLogo width={32} height={32} />
-        </span>
+        <BrokerMark broker="matter" size={64} isLit />
       </span>
 
       {/* The devices ride a ring of their own, each turned back as it is carried: upright. */}

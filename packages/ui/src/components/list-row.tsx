@@ -14,12 +14,13 @@ import type { ReactNode } from 'react';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
+import { Card } from './card.js';
+import { IconWell } from './icon-well.js';
 
 /** The classes of the line at the foot of a list that opens all of it: "All devices ›". */
 export const ROW_LIST_MORE =
   'flex items-center gap-1.5 border-t border-border py-3 text-ui-sm text-primary ' +
-  'transition-colors hover:text-primary-hover focus-visible:outline-2 focus-visible:outline-offset-2 ' +
-  'focus-visible:outline-primary';
+  'transition-colors hover:text-primary-hover';
 
 /** What the list needs. */
 export type RowListProps = {
@@ -39,16 +40,7 @@ export type RowListProps = {
 export function RowList(props: RowListProps) {
   const { children, className } = props;
 
-  return (
-    <div
-      className={cn(
-        'flex flex-col rounded-card border border-border bg-surface px-5 py-0.5',
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
+  return <Card className={cn('flex flex-col px-5 py-0.5', className)}>{children}</Card>;
 }
 
 /** What a row needs. */
@@ -85,9 +77,7 @@ export type ListRowProps = {
 };
 
 /** The classes every row shares, whether it is a link or not. */
-const ROW =
-  'flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 first:border-t-0 ' +
-  'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
+const ROW = 'flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 first:border-t-0';
 
 /**
  * Renders one row.
@@ -102,11 +92,7 @@ export function ListRow(props: ListRowProps) {
     <>
       <span className="flex min-w-0 grow items-center gap-3.5">
         {lead}
-        {icon === undefined ? null : (
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
-            {icon}
-          </span>
-        )}
+        {icon === undefined ? null : <IconWell>{icon}</IconWell>}
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="truncate text-ui font-medium text-foreground">{title}</span>
           {subtitle === undefined ? null : (

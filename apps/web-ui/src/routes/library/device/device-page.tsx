@@ -36,14 +36,17 @@ import {
 import {
   AppIcon,
   Button,
+  buttonFace,
+  CountTag,
   DetailHero,
+  EmptyNote,
   FactGrid,
   HealthCard,
   HealthStrip,
   HeroFact,
   HeroMark,
-  OverflowMenu,
   ListRow,
+  OverflowMenu,
   Pill,
   RowList,
   Section,
@@ -68,7 +71,6 @@ import {
 } from '@/library/device-health';
 import { deviceStatusOf } from '@/library/device-status';
 import { entityKindOf } from '@/library/entity-kind';
-import { CountTag } from '@/routes/library/broker-parts';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { ActivityPanel } from '@/routes/library/device/activity-panel';
 import { BluetoothProxyRow } from '@/routes/library/device/bluetooth-proxy-row';
@@ -282,7 +284,7 @@ function EntityGroups(props: {
               )
             }
           >
-            <div className="flex flex-col rounded-card border border-border bg-surface px-5 py-0.5">
+            <RowList>
               {lines.length === 0 ? (
                 <p className="py-4 text-ui-sm text-foreground-subtle">
                   {t('device.device.allDisabled', 'All disabled.')}
@@ -317,7 +319,7 @@ function EntityGroups(props: {
                   )}
                 </p>
               ))}
-            </div>
+            </RowList>
           </Section>
         );
       })}
@@ -765,7 +767,7 @@ export function DevicePage() {
                       href={webPage}
                       target="_blank"
                       rel="noreferrer"
-                      className="press inline-flex h-control items-center gap-2 rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui font-medium text-foreground transition-colors hover:bg-surface-high"
+                      className={buttonFace({ variant: 'ghost' })}
                     >
                       <AppIcon id="external-link" size={15} />
                       {t('device.device.openItsWebPage', 'Open its web page')}
@@ -774,7 +776,7 @@ export function DevicePage() {
                   {transportFacts.remoteId === null ? null : (
                     <Link
                       to={`/brokers/infrared/remotes/${transportFacts.remoteId}`}
-                      className="press inline-flex h-control items-center gap-2 rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui font-medium text-foreground transition-colors hover:bg-surface-high"
+                      className={buttonFace({ variant: 'ghost' })}
                     >
                       <AppIcon id="grip-vertical" size={15} />
                       {t('device.device.editButtons', 'Edit buttons')}
@@ -920,12 +922,12 @@ export function DevicePage() {
                     is why there are no entities. */}
             {view.lines.length === 0 ? (
               view.device.lastError !== null ? null : (
-                <p className="rounded-card border border-dashed border-border-strong px-5.5 py-4 text-ui text-foreground-muted">
+                <EmptyNote>
                   {t(
                     'device.device.noEntitiesYetThey',
                     'No entities yet. They appear as soon as the hub hears from the device.',
                   )}
-                </p>
+                </EmptyNote>
               )
             ) : (
               <EntityGroups

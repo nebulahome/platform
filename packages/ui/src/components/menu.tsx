@@ -24,6 +24,12 @@ import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
 
+/**
+ * The surface every list that opens over the page sits on: a menu, a select's options, the
+ * formula field's suggestions. Where it opens and how high it stacks are the caller's.
+ */
+export const MENU_SURFACE =
+  'reveal rounded-tile border border-border-strong bg-surface p-1 shadow-float';
 /** One choice of a menu. */
 export type MenuItem = {
   /** What it does, in words. */
@@ -161,7 +167,8 @@ export function Menu(props: MenuProps) {
           tabIndex={-1}
           onKeyDown={onKeyDown}
           className={cn(
-            'absolute top-full z-30 mt-1.5 flex animate-rise flex-col rounded-tile border border-border-strong bg-surface p-1 shadow-float',
+            'absolute top-full z-30 mt-1.5 flex animate-rise flex-col',
+            MENU_SURFACE,
             align === 'end' ? 'right-0' : 'left-0',
             width === 'wide' ? 'w-72' : 'min-w-48',
           )}

@@ -27,21 +27,28 @@ import {
   Checkbox,
   cn,
   Collapse,
+  CopyButton,
+  CountTag,
+  Facet,
   FilterChips,
+  GroupLabel,
   IconButton,
+  IconWell,
   Note,
   RadioGroup,
+  RowList,
+  SearchField,
   Segmented,
+  SignalBars,
   Switch,
   type ActiveFilter,
 } from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
 import { leaseBluetoothNearby } from '@/library/bluetooth-api';
-import { CopyButton, CountTag, rssiBars, SignalBars } from '@/routes/library/broker-parts';
+import { EmptyLine, rssiBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
-import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
-import { SearchField } from '@/routes/library/search-field';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 
 /** How long before the lease runs out it is renewed. */
 const RENEW_MS = BLUETOOTH_NEARBY_LEASE_MS - 10_000;
@@ -474,27 +481,29 @@ export function BluetoothNearbyView(props: BluetoothNearbyViewProps) {
         }}
       />
       {kept.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {items.length === 0
             ? t('brokers.bluetooth.nearby.nothing', 'Nothing heard yet.')
             : t('brokers.bluetooth.nearby.noneKept', 'Nothing heard matches. Clear a filter.')}
-        </p>
+        </EmptyLine>
       ) : (
-        <ul className="flex flex-col rounded-card border border-border bg-surface px-5 py-0.5">
-          {kept.map((item) => (
-            <NearbyRow
-              key={item.address}
-              item={item}
-              isOpen={open === item.address}
-              onToggle={() => {
-                setOpen(open === item.address ? null : item.address);
-              }}
-              onAdd={props.onAdd}
-              onIgnore={props.onIgnore}
-              addingAddress={props.addingAddress}
-            />
-          ))}
-        </ul>
+        <RowList>
+          <ul className="flex flex-col">
+            {kept.map((item) => (
+              <NearbyRow
+                key={item.address}
+                item={item}
+                isOpen={open === item.address}
+                onToggle={() => {
+                  setOpen(open === item.address ? null : item.address);
+                }}
+                onAdd={props.onAdd}
+                onIgnore={props.onIgnore}
+                addingAddress={props.addingAddress}
+              />
+            ))}
+          </ul>
+        </RowList>
       )}
     </div>
   );
@@ -566,9 +575,9 @@ function NearbyRow(props: {
   return (
     <li className="border-t border-border first:border-t-0">
       <div className="flex flex-wrap items-center gap-3.5 py-3.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+        <IconWell>
           <AppIcon id="bluetooth" size={16} />
-        </span>
+        </IconWell>
         <span className="flex min-w-0 grow basis-60 flex-col gap-0.5">
           <span className="flex flex-wrap items-baseline gap-2">
             <span
@@ -689,9 +698,7 @@ function NearbyRow(props: {
         </div>
         {raw.length === 0 ? null : (
           <div className="flex flex-col gap-2">
-            <span className="font-mono text-label text-foreground-subtle uppercase">
-              {t('brokers.bluetooth.nearby.raw', 'Raw advertisement')}
-            </span>
+            <GroupLabel>{t('brokers.bluetooth.nearby.raw', 'Raw advertisement')}</GroupLabel>
             <div className="relative rounded-inner border border-border bg-rail px-4 py-3 pr-14">
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 font-mono text-mono-caption">
                 {raw.map(([label, value]) => (

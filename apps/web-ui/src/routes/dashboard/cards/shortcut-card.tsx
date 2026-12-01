@@ -6,12 +6,13 @@
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardShortcutCard } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, type UiIconId } from '@nebulahome/ui';
 
 import { NAV_PAGES } from '@/components/sidebar';
 import { text } from '@/i18n/messages';
 import { Caption } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame, type CardTap } from '@/routes/dashboard/cards/card-parts';
+import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 
 /** What the card needs. */
@@ -95,27 +96,20 @@ export function ShortcutCard(props: ShortcutCardProps) {
 
   return (
     <CardFrame label={name} tap={tap}>
-      <div className="flex h-8 shrink-0 items-center gap-2.5">
-        <span
-          aria-hidden="true"
-          className={cn(
-            'flex size-8 shrink-0 items-center justify-center rounded-field',
-            TONES[target.kind],
-          )}
-        >
-          <AppIcon id={icon} size={16} />
-        </span>
-        <span className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{name}</span>
-          <span className="truncate text-caption leading-4 text-foreground-subtle">{kind}</span>
-        </span>
-        <span
-          aria-hidden="true"
-          className="inline-flex shrink-0 text-foreground-subtle transition-transform duration-150 group-hover:translate-x-0.5"
-        >
-          <AppIcon id={target.kind === 'url' ? 'external-link' : 'chevron-right'} size={16} />
-        </span>
-      </div>
+      <OverviewHead
+        icon={icon}
+        chip={TONES[target.kind]}
+        title={name}
+        subtitle={kind}
+        tail={
+          <span
+            aria-hidden="true"
+            className="inline-flex shrink-0 text-foreground-subtle transition-transform duration-150 group-hover:translate-x-0.5"
+          >
+            <AppIcon id={target.kind === 'url' ? 'external-link' : 'chevron-right'} size={16} />
+          </span>
+        }
+      />
       <div className="grow" />
       {target.kind === 'url' ? (
         <span className="truncate font-mono text-caption text-foreground-subtle">{host}</span>

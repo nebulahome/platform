@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 import type { AutomationTrigger } from '@nebulahome/contracts';
 import {
   AppIcon,
-  Block,
   BlockJoin,
   BlockLaneSection,
   Segmented,
@@ -24,6 +23,7 @@ import { useBlockUi } from '@/lib/block-ui';
 import { blankTrigger, keepMeta, replaceAt, without } from '@/library/automation-draft';
 import { AddBlock, BlockSequence } from '@/routes/library/automation/block-sequence';
 import { useBlockTools } from '@/routes/library/automation/block-tools';
+import { EditorBlock } from '@/routes/library/automation/editor-block';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import {
   labelForKind,
@@ -241,23 +241,16 @@ function TriggerBlock(props: TriggerBlockProps) {
   const said = isGone ? `${trigger.entityId} is gone` : triggerSummary(trigger, house.names);
 
   return (
-    <Block
+    <EditorBlock
       lane="when"
       glyph={<AppIcon id={triggerGlyph(trigger)} size={15} />}
       kind={kind}
       summary={trigger.name === undefined ? said : <span title={said}>{trigger.name}</span>}
       isWarning={isGone || unavailableReason('trigger', trigger.type) !== undefined}
-      isOpen={ui.isOpen}
-      onToggle={ui.toggle}
-      isSelected={ui.isSelected}
-      onSelect={ui.select}
+      ui={ui}
+      tools={tools}
       grip={grip}
       onRemove={onRemove}
-      menu={tools.menu}
-      status={tools.status}
-      notice={tools.notice}
-      rename={tools.rename}
-      isDisabled={tools.isDisabled}
     >
       <TriggerFields
         trigger={trigger}
@@ -265,6 +258,6 @@ function TriggerBlock(props: TriggerBlockProps) {
           onChange(keepMeta(trigger, next));
         }}
       />
-    </Block>
+    </EditorBlock>
   );
 }

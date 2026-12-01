@@ -10,7 +10,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 
 import type { InstallEffect } from '@/lib/install-effects';
 
@@ -74,9 +74,7 @@ export function CatalogueItem(props: CatalogueItemProps) {
 
       {worksWith.length === 0 ? null : (
         <section className="flex flex-col gap-2.5">
-          <h4 className="font-mono text-label text-foreground-subtle uppercase">
-            {t('catalogue.worksWith', 'Works with')}
-          </h4>
+          <GroupLabel as="h4">{t('catalogue.worksWith', 'Works with')}</GroupLabel>
           <ul className="flex flex-wrap gap-2">
             {worksWith.map((model) => (
               <li
@@ -92,9 +90,9 @@ export function CatalogueItem(props: CatalogueItemProps) {
 
       {effects.length === 0 ? null : (
         <section className="flex flex-col">
-          <h4 className="pb-2.5 font-mono text-label text-foreground-subtle uppercase">
+          <GroupLabel as="h4" className="pb-2.5">
             {t('catalogue.whatInstallingDoes', 'What installing does')}
-          </h4>
+          </GroupLabel>
           <ul className="flex flex-col">
             {effects.map((effect) => (
               <li

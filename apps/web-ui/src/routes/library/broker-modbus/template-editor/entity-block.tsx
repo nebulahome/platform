@@ -26,9 +26,11 @@ import {
 import {
   AppIcon,
   Button,
+  Card,
   CatalogueIcon,
   cn,
   Collapse,
+  GroupLabel,
   IconButton,
   SelectField,
   TextField,
@@ -227,9 +229,10 @@ export function EntityBlock(props: EntityBlockProps) {
   };
 
   return (
-    <section
+    <Card
+      as="section"
+      className="overflow-hidden"
       aria-label={entity.name === '' ? look.label : entity.name}
-      className="overflow-hidden rounded-card border border-border bg-surface"
     >
       <header className="flex flex-wrap items-center gap-3 border-b border-border px-4.5 py-3">
         <EntityIcon
@@ -328,7 +331,7 @@ export function EntityBlock(props: EntityBlockProps) {
           {blockProblem}
         </p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -476,9 +479,9 @@ function Side(props: {
 }) {
   return (
     <fieldset className={cn('flex min-w-0 flex-col gap-3', props.className)}>
-      <legend className="mb-2 font-mono text-label text-foreground-subtle uppercase">
+      <GroupLabel as="legend" className="mb-2">
         {props.title}
-      </legend>
+      </GroupLabel>
       {props.children}
     </fieldset>
   );

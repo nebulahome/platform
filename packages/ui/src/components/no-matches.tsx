@@ -13,7 +13,10 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn } from '@nebulahome/ui';
+import { cn } from '../lib/cn.js';
+
+import { AppIcon } from './app-icon.js';
+import { Button } from './button.js';
 
 /** What the message needs. */
 export type NoMatchesProps = {

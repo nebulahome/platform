@@ -49,7 +49,7 @@ export function CatalogueRow(props: CatalogueRowProps) {
       <button
         type="button"
         onClick={onOpen}
-        className="flex w-full items-center gap-4 rounded-inner border border-transparent px-4 py-3.5 text-left transition-colors hover:border-border-strong hover:bg-surface-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+        className="flex w-full items-center gap-4 rounded-inner border border-transparent px-4 py-3.5 text-left transition-colors hover:border-border-strong hover:bg-surface-raised"
       >
         {logo}
 

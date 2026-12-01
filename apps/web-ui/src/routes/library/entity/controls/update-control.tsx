@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isUpdateOffered } from '@nebulahome/contracts';
-import { Button, Modal } from '@nebulahome/ui';
+import { Button, ConfirmDialog, ProgressBar } from '@nebulahome/ui';
 
 import { paramsOf } from '@/library/entity-control';
 import {
@@ -70,25 +70,10 @@ export function UpdateControl(props: ControlProps) {
             {firmware.latestVersion === null ? '' : ` ${firmware.latestVersion}`}
             {progress === null ? '…' : ` · ${String(Math.round(progress))}%`}
           </p>
-          <div
-            role="progressbar"
-            aria-label={t('entity.controls.updateControl.firmwareUpdate', 'Firmware update')}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            {...(progress === null ? {} : { 'aria-valuenow': Math.round(progress) })}
-            className="h-1.5 overflow-hidden rounded-full bg-surface-raised"
-          >
-            <div
-              className={
-                progress === null
-                  ? 'h-full w-1/3 animate-pulse rounded-full bg-primary'
-                  : 'h-full rounded-full bg-primary transition-[width] duration-500'
-              }
-              /* eslint-disable-next-line react/forbid-dom-props -- how far the install got is
-                 a live value, not a token (RULES.md 15.3). */
-              style={progress === null ? undefined : { width: `${String(progress)}%` }}
-            />
-          </div>
+          <ProgressBar
+            percent={progress === null ? null : Math.round(progress)}
+            label={t('entity.controls.updateControl.firmwareUpdate', 'Firmware update')}
+          />
         </div>
       ) : isOffered ? (
         <p className="text-ui text-foreground-muted">
@@ -108,12 +93,11 @@ export function UpdateControl(props: ControlProps) {
         </p>
       )}
 
-      <Modal
+      <ConfirmDialog
         isOpen={isAsking}
         onClose={() => {
           setAsking(false);
         }}
-        size="small"
         title={t(
           'entity.controls.updateControl.installTheFirmwareUpdate',
           'Install the firmware update?',
@@ -122,24 +106,10 @@ export function UpdateControl(props: ControlProps) {
           'entity.controls.updateControl.deviceDownloadsTheUpdate',
           'The device downloads the update and restarts to install it. It is offline for a minute or two, and whatever it switches may turn off meanwhile.',
         )}
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setAsking(false);
-              }}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button onClick={install}>
-              {t('entity.controls.updateControl.install', 'Install')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </Modal>
+        confirmLabel={t('entity.controls.updateControl.install', 'Install')}
+        onConfirm={install}
+        tone="primary"
+      />
     </ControlBlock>
   );
 }

@@ -19,18 +19,14 @@ import type {
   IntegrationAccountView,
   IntegrationVendorView,
 } from '@nebulahome/contracts';
-import { Badge, Button, Modal, Panel, Switch, type BadgeTone } from '@nebulahome/ui';
+import { Badge, Button, FormMessage, Modal, Panel, Switch, type BadgeTone } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { deleteDevice, LIBRARY_QUERY_KEYS, signOutOfAccount } from '@/library/api';
 import { AccountDialog } from '@/routes/library/account-dialog';
-import {
-  RemovalBlockers,
-  RemovalSummary,
-  useRemovalPreview,
-} from '@/routes/library/device-removal';
+import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
 
 /** How each standing reads on its badge. */
 const STATUS: Readonly<
@@ -369,16 +365,8 @@ export function VendorAccounts(props: VendorAccountsProps) {
               </p>
             </div>
           )}
-          {removal === undefined ? null : isBlocked ? (
-            <RemovalBlockers removal={removal} asked={asked} />
-          ) : (
-            <RemovalSummary removal={removal} asked={asked} />
-          )}
-          {remove.error === null ? null : (
-            <p role="alert" className="text-ui text-danger">
-              {toMessage(remove.error)}
-            </p>
-          )}
+          <RemovalBody removal={removal} asked={asked} />
+          {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
         </div>
       </Modal>
     </>

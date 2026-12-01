@@ -21,6 +21,7 @@ import {
   AppIcon,
   Button,
   DetailHero,
+  FormMessage,
   HeroFact,
   Modal,
   OverflowMenu,
@@ -406,9 +407,7 @@ export function ContainerPage() {
         footer={
           <>
             {removal.error === null ? null : (
-              <p role="alert" className="mr-auto text-ui text-danger">
-                {toMessage(removal.error)}
-              </p>
+              <FormMessage className="mr-auto">{toMessage(removal.error)}</FormMessage>
             )}
             <Button
               variant="ghost"

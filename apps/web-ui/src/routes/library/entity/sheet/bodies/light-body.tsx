@@ -31,13 +31,14 @@ import { isBusy } from '@/routes/library/entity/controls/control-block';
 import { OnOffBody } from '@/routes/library/entity/sheet/bodies/switch-body';
 import { OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import {
-  BlockHead,
   LevelBar,
   QuickPicks,
+  RangeOverlay,
+  SheetBlock,
   ThinSlider,
   useSinceLine,
 } from '@/routes/library/entity/sheet/parts/sheet-controls';
-import { BigSwitch, ValueHead } from '@/routes/library/entity/sheet/parts/sheet-parts';
+import { BigSwitch, EndLabels, ValueHead } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
 
@@ -218,6 +219,18 @@ export function LightBody(props: SheetBodyProps) {
     reportedAt,
     commander.busy.has('color_temp'),
   );
+
+  /**
+   * Sends the colour temperature the slider was let go at, by pointer or by key.
+   *
+   * @param kelvin - Where the slider stands.
+   */
+  const sendKelvin = (kelvin: number): void => {
+    const next = kelvinToMireds(kelvin);
+
+    mireds.sent(next);
+    commander.send('color_temp', { command: 'set_color_temp', mireds: next });
+  };
   const white = usePendingValue(
     state.color_hs?.white ?? 0,
     reportedAt,
@@ -389,7 +402,7 @@ export function LightBody(props: SheetBodyProps) {
           <div className="entity-slider group relative h-12">
             <span
               aria-hidden="true"
-              className="absolute inset-0 rounded-[16px] bg-linear-to-r from-[#ff9f43] via-[#fff1dc] to-[#c9dcff] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),inset_0_0_0_1px_rgb(0_0_0/0.18)] transition-[filter] duration-200 group-hover:brightness-105"
+              className="absolute inset-0 rounded-card bg-linear-to-r from-art-kelvin-warm via-art-kelvin-mid to-art-kelvin-cool shadow-[inset_0_1px_0_rgb(255_255_255/0.35),inset_0_0_0_1px_rgb(0_0_0/0.18)] transition-[filter] duration-200 group-hover:brightness-105"
             />
             {(['left-1/4', 'left-1/2', 'left-3/4'] as const).map((place) => (
               <span
@@ -412,31 +425,26 @@ export function LightBody(props: SheetBodyProps) {
                 background: whiteAt(warmth),
               }}
             />
-            <input
-              type="range"
+            <RangeOverlay
+              label={t('entity.sheet.light.colourTemperature', 'Colour temperature')}
+              value={kelvin}
               min={minKelvin}
               max={maxKelvin}
               step={50}
-              value={kelvin}
               disabled={disabled}
-              aria-label={t('entity.sheet.light.colourTemperature', 'Colour temperature')}
-              onChange={(event) => {
-                mireds.hold(kelvinToMireds(Number(event.target.value)));
+              onChange={(next) => {
+                mireds.hold(kelvinToMireds(next));
               }}
-              onPointerUp={(event) => {
-                const next = kelvinToMireds(Number(event.currentTarget.value));
-
-                mireds.sent(next);
-                commander.send('color_temp', { command: 'set_color_temp', mireds: next });
-              }}
-              className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
+              onCommit={sendKelvin}
             />
           </div>
-          <div className="flex justify-between font-mono text-[10px] text-foreground-subtle">
-            <span>{t('entity.sheet.light.warm', 'Warm')}</span>
-            <span>{t('entity.sheet.light.neutral', 'Neutral')}</span>
-            <span>{t('entity.sheet.light.cool', 'Cool')}</span>
-          </div>
+          <EndLabels
+            labels={[
+              t('entity.sheet.light.warm', 'Warm'),
+              t('entity.sheet.light.neutral', 'Neutral'),
+              t('entity.sheet.light.cool', 'Cool'),
+            ]}
+          />
         </div>
       ) : null}
 
@@ -515,7 +523,7 @@ export function LightBody(props: SheetBodyProps) {
             }}
             className={cn(
               'press-scale flex size-11 cursor-pointer items-center justify-center rounded-full p-0 text-canvas transition-shadow duration-300',
-              'bg-[conic-gradient(#f75d59,#ffc247,#52cd86,#4fd0ee,#7c86ff,#a78bfa,#ff5c9d,#f75d59)]',
+              'bg-[conic-gradient(var(--color-art-hue-red),var(--color-art-hue-amber),var(--color-art-hue-green),var(--color-art-hue-cyan),var(--color-art-hue-indigo),var(--color-art-hue-violet),var(--color-art-hue-rose),var(--color-art-hue-red))]',
               swatch === undefined
                 ? 'shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-foreground)]'
                 : 'hover:shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-border-strong)]',
@@ -527,11 +535,10 @@ export function LightBody(props: SheetBodyProps) {
       ) : null}
 
       {isColorShown && hs.hasWhiteChannel ? (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead
-            title={t('entity.sheet.light.whiteChannel', 'White channel')}
-            aside={t('entity.sheet.percent', '{{value}}%', { value: Math.round(white.shown) })}
-          />
+        <SheetBlock
+          title={t('entity.sheet.light.whiteChannel', 'White channel')}
+          aside={t('entity.sheet.percent', '{{value}}%', { value: Math.round(white.shown) })}
+        >
           <ThinSlider
             label={t('entity.sheet.light.whiteChannel', 'White channel')}
             value={Math.round(white.shown)}
@@ -542,17 +549,16 @@ export function LightBody(props: SheetBodyProps) {
               commander.send('color_hs', { command: 'set_white', white: next });
             }}
           />
-        </div>
+        </SheetBlock>
       ) : null}
 
       {effects === null ? null : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead
-            title={t('entity.sheet.light.effect', 'Effect')}
-            aside={t('entity.sheet.light.fromTheLight', '{{count}} from the light', {
-              count: effects.effects.length,
-            })}
-          />
+        <SheetBlock
+          title={t('entity.sheet.light.effect', 'Effect')}
+          aside={t('entity.sheet.light.fromTheLight', '{{count}} from the light', {
+            count: effects.effects.length,
+          })}
+        >
           <OptionList
             title={t('entity.sheet.light.effect', 'Effect')}
             options={[
@@ -570,7 +576,7 @@ export function LightBody(props: SheetBodyProps) {
               });
             }}
           />
-        </div>
+        </SheetBlock>
       )}
     </div>
   );

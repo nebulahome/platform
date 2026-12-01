@@ -19,16 +19,20 @@ import type { EntityId, EntityView, SceneApplyResult, SceneView } from '@nebulah
 import {
   AppIcon,
   Button,
+  ConfirmDialog,
   EmptyState,
-  Modal,
+  Facet,
+  NoMatches,
   OverflowMenu,
+  SearchField,
   SelectField,
+  ShowOnly,
+  SortHeader,
   TableFooter,
   toast,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { SortHeader } from '@/components/sort-header';
 import { areaFacetChoices } from '@/lib/area-tree';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';
@@ -51,12 +55,10 @@ import {
 } from '@/library/list-filters';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
-import { Facet, facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
-import { ShowOnly } from '@/routes/library/integration-filter';
+import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
+import { TablePanel } from '@/routes/library/table-panel';
 import { useAreas } from '@/routes/library/use-areas';
 
 /**
@@ -462,16 +464,26 @@ export function ScenesPage() {
         />
       ) : null}
       {shown.length === 0 ? null : (
-        <div className="rounded-card border border-border bg-surface">
-          <div
-            role="row"
-            className={`${SCENE_COLUMNS} border-b border-border px-5 py-3 font-mono text-label text-foreground-subtle uppercase`}
-          >
-            {sortCell('name', t('library.scenes.scene', 'Scene'))}
-            {sortCell('members', t('library.scenes.members', 'Members'), 'hidden md:block')}
-            <span />
-            <span className="hidden md:block" />
-          </div>
+        <TablePanel
+          columns={SCENE_COLUMNS}
+          head={
+            <>
+              {sortCell('name', t('library.scenes.scene', 'Scene'))}
+              {sortCell('members', t('library.scenes.members', 'Members'), 'hidden md:block')}
+              <span />
+              <span className="hidden md:block" />
+            </>
+          }
+          footer={
+            <TableFooter
+              page={paging.page}
+              size={paging.size}
+              total={shown.length}
+              onPage={paging.setPage}
+              onSize={paging.setSize}
+            />
+          }
+        >
           <ul>
             {rows.map((scene) => {
               const memberAreas = areaNamesFor(scene, entityById);
@@ -575,54 +587,28 @@ export function ScenesPage() {
               );
             })}
           </ul>
-          <TableFooter
-            page={paging.page}
-            size={paging.size}
-            total={shown.length}
-            onPage={paging.setPage}
-            onSize={paging.setSize}
-          />
-        </div>
+        </TablePanel>
       )}
 
-      <Modal
+      <ConfirmDialog
         isOpen={deleting !== null}
-        size="small"
+        onClose={() => {
+          setDeleting(null);
+        }}
         title={
           deleting === null
             ? t('library.scenes.deleteThisScene', 'Delete this scene?')
             : t('library.scenes.deleteName', 'Delete {{name}}?', { name: deleting.name })
         }
         description={t('library.scenes.deleteNote', 'Applying it will no longer be possible.')}
-        onClose={() => {
-          setDeleting(null);
+        confirmLabel={t('common.delete', 'Delete')}
+        onConfirm={() => {
+          if (deleting !== null) {
+            remove.mutate(deleting);
+          }
         }}
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setDeleting(null);
-              }}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={remove.isPending}
-              onClick={() => {
-                if (deleting !== null) {
-                  remove.mutate(deleting);
-                }
-              }}
-            >
-              {t('common.delete', 'Delete')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </Modal>
+        isBusy={remove.isPending}
+      />
     </LibraryPage>
   );
 }

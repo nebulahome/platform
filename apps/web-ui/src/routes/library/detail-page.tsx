@@ -10,7 +10,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { AppIcon, cn, HERO_BACK, PageHeader } from '@nebulahome/ui';
+import { AppIcon, cn, DetailPlaceholder, HERO_BACK, PAGE_CRUMB, PageHeader } from '@nebulahome/ui';
 
 import { BACK_STATE } from '@/lib/back-trail';
 import { toMessage } from '@/lib/error-message';
@@ -62,10 +62,7 @@ export function DetailHeader(props: DetailHeaderProps) {
                       /
                     </span>
                   )}
-                  <Link
-                    to={crumb.to}
-                    className="max-w-48 truncate rounded-chip font-sans text-ui-sm tracking-normal normal-case transition-colors hover:text-foreground"
-                  >
+                  <Link to={crumb.to} className={cn('max-w-48 truncate', PAGE_CRUMB)}>
                     {crumb.label}
                   </Link>
                 </span>
@@ -79,39 +76,7 @@ export function DetailHeader(props: DetailHeaderProps) {
   );
 }
 
-/**
- * A line where the page's content would be, while it is read, when there is nothing to show, or
- * when it cannot be read: a dashed outline standing in for the rows, the way every other "nothing
- * here yet" is drawn. It is the same height whatever it says, so a page that turns out to be empty
- * does not move when the answer arrives.
- *
- * @param props - What to say, and whether it is a failure.
- * @param props.children - The sentence.
- * @param props.isProblem - Whether it reports a failure rather than a wait.
- * @returns The placeholder.
- */
-export function DetailPlaceholder(props: {
-  readonly children: ReactNode;
-  readonly isProblem?: boolean;
-}) {
-  const { children, isProblem = false } = props;
-
-  return (
-    <div
-      role={isProblem ? 'alert' : 'status'}
-      className="rounded-panel border border-dashed border-border-strong px-6 py-8 text-center"
-    >
-      <p
-        className={cn(
-          'mx-auto max-w-md text-ui',
-          isProblem ? 'text-danger' : 'text-foreground-muted',
-        )}
-      >
-        {children}
-      </p>
-    </div>
-  );
-}
+// DetailPlaceholder moved to the kit; the pages outside the library still import it from here.
 
 /** What the way back needs. */
 export type BackLinkProps = {

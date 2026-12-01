@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Panel, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, GroupLabel, Panel, type UiIconId } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { absoluteTime } from '@/lib/format-time';
@@ -96,12 +96,12 @@ export function ActivityPanel(props: ActivityPanelProps) {
       ) : (
         // About eight changes tall, then it scrolls: a busy device must not push everything
         // under it off the page.
-        <div className="flex max-h-[30rem] flex-col overflow-y-auto pb-1.5">
+        <div className="flex max-h-120 flex-col overflow-y-auto pb-1.5">
           {byDay(lines).map((group) => (
             <section key={group.day} aria-label={group.day}>
-              <h3 className="px-4 pt-3 pb-1 font-mono text-label text-foreground-subtle uppercase">
+              <GroupLabel as="h3" className="px-4 pt-3 pb-1">
                 {group.day}
-              </h3>
+              </GroupLabel>
               <ol className="flex flex-col px-1.5">
                 {group.lines.map((line) => {
                   const mark = MARKS[line.tone];
@@ -113,7 +113,7 @@ export function ActivityPanel(props: ActivityPanelProps) {
                         onClick={() => {
                           setOpened(line);
                         }}
-                        className="press grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-field px-2.5 py-2 text-left transition-colors hover:bg-surface-raised/60 focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none"
+                        className="press grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-field px-2.5 py-2 text-left transition-colors hover:bg-surface-raised/60 focus-visible:shadow-focus focus-visible:outline-none"
                       >
                         <span
                           aria-hidden="true"

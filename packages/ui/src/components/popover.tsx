@@ -283,7 +283,7 @@ export function Popover(props: PopoverProps) {
         ...(placement.bottom === undefined ? {} : { bottom: placement.bottom }),
       }}
       className={cn(
-        'z-50 flex animate-rise flex-col overflow-hidden rounded-card border border-border-strong',
+        'reveal z-50 flex animate-rise flex-col overflow-hidden rounded-card border border-border-strong',
         'bg-surface-raised text-foreground shadow-popover',
         className,
       )}

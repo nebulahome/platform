@@ -22,7 +22,7 @@ import type {
   SetupField,
   SetupGroup,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, Modal } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { answerAccountSignIn, beginAccountSignIn, pollAccountSignIn } from '@/library/api';
@@ -340,11 +340,7 @@ export function AccountDialog(props: AccountDialogProps) {
           </p>
         ) : null}
 
-        {problem === null ? null : (
-          <p role="alert" className="text-ui text-danger">
-            {problem}
-          </p>
-        )}
+        {problem === null ? null : <FormMessage>{problem}</FormMessage>}
       </div>
     </Modal>
   );

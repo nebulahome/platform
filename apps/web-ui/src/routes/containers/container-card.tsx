@@ -282,27 +282,23 @@ export function InstallCard(props: InstallCardProps) {
         aria-busy={!isFailed}
         aria-label={`${install.name}: ${text(INSTALL_PHASE_LABELS[install.phase])}`}
       >
-        <span className="flex items-start gap-1.5">
-          <ContainerTile name={install.name} icon="download" size={44} />
-          <span className="grow" />
-          <StatusDot
-            tone={isFailed ? 'danger' : 'accent'}
-            title={text(INSTALL_PHASE_LABELS[install.phase])}
-            isBusy={!isFailed}
-          />
-        </span>
-
-        <span className="flex min-w-0 flex-col gap-1">
-          <span className="flex min-w-0 items-center gap-2">
-            <span className="truncate text-title font-medium text-foreground">{install.name}</span>
+        <Tile
+          logo={<ContainerTile name={install.name} icon="download" size={44} />}
+          marks={
+            <StatusDot
+              tone={isFailed ? 'danger' : 'accent'}
+              title={text(INSTALL_PHASE_LABELS[install.phase])}
+              isBusy={!isFailed}
+            />
+          }
+          name={install.name}
+          badges={
             <Badge tone={isFailed ? 'danger' : 'accent'} size="small">
               {text(INSTALL_PHASE_LABELS[install.phase])}
             </Badge>
-          </span>
-          <span className="truncate font-mono text-mono-caption text-foreground-subtle">
-            {install.image}
-          </span>
-        </span>
+          }
+          version={install.image}
+        />
 
         <span className="grow" />
 

@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DeviceView, EntityView, TagView } from '@nebulahome/contracts';
-import { AppIcon, cn, Collapse, IconButton, TagChip } from '@nebulahome/ui';
+import { AppIcon, cn, Collapse, GroupLabel, IconButton, TagChip } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { devicePath } from '@/routes/library/device/device-path';
@@ -98,7 +98,7 @@ export function TagRow(props: TagRowProps) {
           type="button"
           aria-expanded={isOpen}
           onClick={onToggle}
-          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 text-left transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-3 text-left transition-colors hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
         >
           <span className="flex min-w-0 items-center">
             <TagChip color={tag.color} icon={icons.get(tag.icon ?? '')}>
@@ -199,7 +199,7 @@ function Carried(props: CarriedProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="font-mono text-label text-foreground-subtle uppercase">{title}</span>
+      <GroupLabel>{title}</GroupLabel>
       {isEmpty ? (
         <span className="text-caption text-foreground-subtle">
           {t('library.tagRow.noneCarryIt', 'None carry it.')}

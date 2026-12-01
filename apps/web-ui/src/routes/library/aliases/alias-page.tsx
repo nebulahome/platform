@@ -28,6 +28,7 @@ import {
   HeroFact,
   HeroMark,
   Modal,
+  ModalActions,
   Note,
   OverflowMenu,
   Pill,
@@ -521,40 +522,40 @@ function LoadedAliasPage(props: { readonly detail: AliasDetail; readonly isFetch
         </span>
       }
       tabs={
-        <div className="relative">
-          <Tabs
-            label={t('library.aliasPage.alias', 'Alias')}
-            idPrefix="alias"
-            items={[
-              {
-                id: 'parts' as const,
-                label: t('library.aliasPage.parts', 'Parts'),
-                count: Object.keys(draft.parts).length,
-              },
-              ...(hasCode
-                ? [{ id: 'code' as const, label: t('library.aliasPage.code', 'Code') }]
-                : []),
-              { id: 'file' as const, label: t('library.aliasPage.file', 'File') },
-              { id: 'history' as const, label: t('library.aliasPage.history', 'History') },
-            ]}
-            value={shown}
-            onChange={setTab}
-          />
-          <span className="absolute right-0 bottom-1.5 hidden lg:block">
-            <Button
-              variant="bare"
-              size="compact"
-              onClick={() => {
-                setPanel(!isPanel);
-              }}
-            >
-              <AppIcon id="columns-2" size={14} />
-              {isPanel
-                ? t('library.aliasPage.hidePanel', 'Hide panel')
-                : t('library.aliasPage.showPanel', 'Show panel')}
-            </Button>
-          </span>
-        </div>
+        <Tabs
+          label={t('library.aliasPage.alias', 'Alias')}
+          idPrefix="alias"
+          items={[
+            {
+              id: 'parts' as const,
+              label: t('library.aliasPage.parts', 'Parts'),
+              count: Object.keys(draft.parts).length,
+            },
+            ...(hasCode
+              ? [{ id: 'code' as const, label: t('library.aliasPage.code', 'Code') }]
+              : []),
+            { id: 'file' as const, label: t('library.aliasPage.file', 'File') },
+            { id: 'history' as const, label: t('library.aliasPage.history', 'History') },
+          ]}
+          value={shown}
+          onChange={setTab}
+          aside={
+            <span className="hidden lg:block">
+              <Button
+                variant="bare"
+                size="compact"
+                onClick={() => {
+                  setPanel(!isPanel);
+                }}
+              >
+                <AppIcon id="columns-2" size={14} />
+                {isPanel
+                  ? t('library.aliasPage.hidePanel', 'Hide panel')
+                  : t('library.aliasPage.showPanel', 'Show panel')}
+              </Button>
+            </span>
+          }
+        />
       }
     />
   );
@@ -676,7 +677,7 @@ function LoadedAliasPage(props: { readonly detail: AliasDetail; readonly isFetch
             isPanel ? '' : 'overflow-hidden opacity-0 max-lg:hidden'
           }`}
         >
-          <div className="lg:w-[340px]">{side}</div>
+          <div className="lg:w-85">{side}</div>
         </div>
       </div>
 
@@ -700,27 +701,24 @@ function LoadedAliasPage(props: { readonly detail: AliasDetail; readonly isFetch
           setFailing(null);
         }}
         footer={
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button
-                variant="bare"
-                onClick={() => {
-                  setFailing(null);
-                }}
-              >
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                isBusy={save.isPending}
-                onClick={() => {
-                  save.mutate(draft);
-                }}
-              >
-                {t('library.aliasPage.saveAnyway', 'Save anyway')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button
+              variant="bare"
+              onClick={() => {
+                setFailing(null);
+              }}
+            >
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              isBusy={save.isPending}
+              onClick={() => {
+                save.mutate(draft);
+              }}
+            >
+              {t('library.aliasPage.saveAnyway', 'Save anyway')}
+            </Button>
+          </ModalActions>
         }
       >
         <ul className="flex flex-col gap-1.5 text-ui-sm">

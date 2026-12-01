@@ -12,8 +12,9 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 
+import { lastCopiedText } from '@nebulahome/ui';
+
 import { useSession } from '@/auth/session-store';
-import { lastCopiedText } from '@/lib/clipboard';
 import { itemOfClipboardId, parseClipboardId } from '@/palette/clipboard-id';
 import type { PaletteItem } from '@/palette/palette-types';
 

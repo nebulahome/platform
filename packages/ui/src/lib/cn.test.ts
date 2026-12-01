@@ -28,4 +28,17 @@ describe('cn', () => {
     expect(cn('rounded-field', 'rounded-full')).toBe('rounded-full');
     expect(cn('', 'shadow-none')).toBe('shadow-none');
   });
+
+  it('knows every step the theme declares', () => {
+    for (const step of ['micro', 'headline-lg', 'display-sm', 'display-lg']) {
+      expect(cn(`text-${step}`, 'text-ui')).toBe('text-ui');
+      expect(cn(`text-${step}`, 'text-foreground')).toBe(`text-${step} text-foreground`);
+    }
+
+    expect(cn('rounded-palette', 'rounded-card')).toBe('rounded-card');
+
+    for (const shadow of ['palette', 'popover', 'rail']) {
+      expect(cn(`shadow-${shadow}`, 'shadow-float')).toBe('shadow-float');
+    }
+  });
 });

@@ -24,34 +24,34 @@ import type {
 import {
   AppIcon,
   Button,
+  buttonFace,
+  CapabilityChip,
+  Card,
+  Chip,
   cn,
+  CountTag,
+  DataTable,
+  DeviceTag,
   HealthCard,
   HealthStrip,
   IconButton,
   ListRow,
+  NoMatches,
   Note,
   RowList,
+  SearchField,
   Section,
   Segmented,
+  SignalBars,
+  Snippet,
   StatusDot,
   Switch,
 } from '@nebulahome/ui';
 
 import { relativeTime } from '@/lib/format-time';
 import { foldForSearch } from '@/lib/search-text';
-import {
-  CapabilityChip,
-  CountTag,
-  DeviceTag,
-  HEAD_CELL,
-  rssiBars,
-  SignalBars,
-  Snippet,
-  TABLE_FRAME,
-} from '@/routes/library/broker-parts';
+import { EmptyLine, rssiBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 
 /** The lines that give the container the host's Bluetooth: D-Bus mounted, and the policy. */
 const DBUS_SNIPPET = [
@@ -260,7 +260,7 @@ export function BluetoothOverview(props: BluetoothOverviewProps) {
                       return (
                         <ListRow
                           key={each.address}
-                          icon={<AppIcon id="bluetooth" size={16} className="text-[#5b9dff]" />}
+                          icon={<AppIcon id="bluetooth" size={16} className="text-bluetooth" />}
                           title={
                             <span className="flex items-baseline gap-2">
                               {each.name ?? t('brokers.bluetooth.unnamed', 'Unnamed')}
@@ -450,8 +450,8 @@ export function NoAdapter(props: {
               )}
         </span>
       </Note>
-      <div className="flex flex-col gap-3 rounded-card border border-border bg-surface p-5">
-        <span className="flex size-10 items-center justify-center rounded-field bg-[#5b9dff]/12 text-[#5b9dff]">
+      <Card className="flex flex-col gap-3 p-5">
+        <span className="flex size-10 items-center justify-center rounded-field bg-bluetooth/12 text-bluetooth">
           <AppIcon id="cpu" size={18} />
         </span>
         <span className="text-title font-medium text-foreground">
@@ -464,7 +464,7 @@ export function NoAdapter(props: {
           )}
         </span>
         <Snippet code={DBUS_SNIPPET} />
-      </div>
+      </Card>
     </div>
   );
 }
@@ -518,12 +518,12 @@ export function BluetoothDevices(props: BluetoothDevicesProps) {
         onChange={setSearch}
       />
       {devices.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t(
             'brokers.bluetooth.noDevices',
             'No Bluetooth device in the house yet. Add one from Found or Nearby.',
           )}
-        </p>
+        </EmptyLine>
       ) : kept.length === 0 ? (
         <NoMatches
           query={search}
@@ -532,89 +532,70 @@ export function BluetoothDevices(props: BluetoothDevicesProps) {
           }}
         />
       ) : (
-        <div className={TABLE_FRAME}>
-          <table className="w-full min-w-220 border-collapse text-left">
-            <thead>
-              <tr className="border-b border-border">
-                {headings.map((heading, index) => (
-                  <th
-                    key={heading}
-                    scope="col"
-                    className={index === 0 ? `${HEAD_CELL} pl-5` : HEAD_CELL}
-                  >
-                    {heading}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {kept.map((device) => {
-                const [best, ...others] = device.heardBy;
+        <DataTable headings={headings} minWidth={220}>
+          {kept.map((device) => {
+            const [best, ...others] = device.heardBy;
 
-                return (
-                  <tr key={device.deviceId} className="border-t border-border first:border-t-0">
-                    <td className="py-3 pr-4 pl-5">
-                      <Link
-                        to={devicePath(device.deviceId)}
-                        className="flex flex-col gap-0.5 hover:text-primary"
-                      >
-                        <span className="text-ui font-medium text-foreground">{device.name}</span>
-                        <span className="text-ui-sm text-foreground-muted">
-                          {roomOf(device.areaId) ?? t('brokers.bluetooth.noRoom', 'No room')}
-                        </span>
-                      </Link>
-                    </td>
-                    <td className="py-3 pr-4">
-                      <DeviceTag name={vendorNames.get(device.vendorId) ?? device.vendorId} />
-                    </td>
-                    <td className="py-3 pr-4 font-mono text-mono-caption text-foreground">
-                      {device.address}
-                    </td>
-                    <td className="py-3 pr-4">
-                      <Signal rssi={device.rssi} />
-                    </td>
-                    <td className="py-3 pr-4">
-                      {best === undefined ? (
-                        '—'
-                      ) : (
-                        <span
-                          className="inline-flex items-center gap-1.5 text-ui-sm whitespace-nowrap text-foreground"
-                          title={device.heardBy
-                            .map((each) =>
-                              t('brokers.bluetooth.heardLineOne', '{{scanner}} · {{rssi}} dBm', {
-                                scanner: each.scannerName,
-                                rssi: each.rssi,
-                              }),
-                            )
-                            .join('\n')}
-                        >
-                          {best.scannerName}
-                          {others.length === 0 ? null : <CountTag>+{others.length}</CountTag>}
-                        </span>
-                      )}
-                    </td>
-                    <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
-                      {device.lastHeardAt === null
-                        ? t('brokers.bluetooth.notHeard', 'Not heard')
-                        : relativeTime(device.lastHeardAt)}
-                    </td>
-                    <td className="py-3 pr-4 text-ui-sm">
-                      {device.link === 'connected' ? (
-                        <span className="inline-flex h-5.5 items-center rounded-pill border border-primary/50 bg-primary/10 px-2 text-caption text-primary">
-                          {t('brokers.bluetooth.connected', 'Connected')}
-                        </span>
-                      ) : (
-                        <span className="text-foreground-muted">
-                          {t('brokers.bluetooth.listening', 'Listening')}
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+            return (
+              <tr key={device.deviceId} className="border-t border-border first:border-t-0">
+                <td className="py-3 pr-4 pl-5">
+                  <Link
+                    to={devicePath(device.deviceId)}
+                    className="flex flex-col gap-0.5 hover:text-primary"
+                  >
+                    <span className="text-ui font-medium text-foreground">{device.name}</span>
+                    <span className="text-ui-sm text-foreground-muted">
+                      {roomOf(device.areaId) ?? t('brokers.bluetooth.noRoom', 'No room')}
+                    </span>
+                  </Link>
+                </td>
+                <td className="py-3 pr-4">
+                  <DeviceTag name={vendorNames.get(device.vendorId) ?? device.vendorId} />
+                </td>
+                <td className="py-3 pr-4 font-mono text-mono-caption text-foreground">
+                  {device.address}
+                </td>
+                <td className="py-3 pr-4">
+                  <Signal rssi={device.rssi} />
+                </td>
+                <td className="py-3 pr-4">
+                  {best === undefined ? (
+                    '—'
+                  ) : (
+                    <span
+                      className="inline-flex items-center gap-1.5 text-ui-sm whitespace-nowrap text-foreground"
+                      title={device.heardBy
+                        .map((each) =>
+                          t('brokers.bluetooth.heardLineOne', '{{scanner}} · {{rssi}} dBm', {
+                            scanner: each.scannerName,
+                            rssi: each.rssi,
+                          }),
+                        )
+                        .join('\n')}
+                    >
+                      {best.scannerName}
+                      {others.length === 0 ? null : <CountTag>+{others.length}</CountTag>}
+                    </span>
+                  )}
+                </td>
+                <td className="py-3 pr-4 text-ui-sm whitespace-nowrap text-foreground-muted">
+                  {device.lastHeardAt === null
+                    ? t('brokers.bluetooth.notHeard', 'Not heard')
+                    : relativeTime(device.lastHeardAt)}
+                </td>
+                <td className="py-3 pr-4 text-ui-sm">
+                  {device.link === 'connected' ? (
+                    <Chip tone="primary">{t('brokers.bluetooth.connected', 'Connected')}</Chip>
+                  ) : (
+                    <span className="text-foreground-muted">
+                      {t('brokers.bluetooth.listening', 'Listening')}
+                    </span>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
       )}
     </div>
   );
@@ -661,23 +642,23 @@ export function BluetoothScanners(props: BluetoothScannersProps) {
       )}
     >
       {scanners.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
-          {t('brokers.bluetooth.noScanners', 'No adapter and no proxy yet.')}
-        </p>
+        <EmptyLine>{t('brokers.bluetooth.noScanners', 'No adapter and no proxy yet.')}</EmptyLine>
       ) : (
-        <ul className="flex flex-col rounded-card border border-border bg-surface px-5 py-0.5">
-          {scanners.map((scanner) => (
-            <ScannerRow
-              key={scanner.id}
-              scanner={scanner}
-              isOpen={open === scanner.id}
-              onToggle={() => {
-                setOpen(open === scanner.id ? null : scanner.id);
-              }}
-              {...props}
-            />
-          ))}
-        </ul>
+        <RowList>
+          <ul className="flex flex-col">
+            {scanners.map((scanner) => (
+              <ScannerRow
+                key={scanner.id}
+                scanner={scanner}
+                isOpen={open === scanner.id}
+                onToggle={() => {
+                  setOpen(open === scanner.id ? null : scanner.id);
+                }}
+                {...props}
+              />
+            ))}
+          </ul>
+        </RowList>
       )}
     </Section>
   );
@@ -709,7 +690,7 @@ function ScannerRow(
   return (
     <li className="border-t border-border first:border-t-0">
       <div className="flex flex-wrap items-center gap-3.5 py-3.5">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised font-mono text-mono-ui text-[#5b9dff]">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised font-mono text-mono-ui text-bluetooth">
           {isAdapter ? (
             <AppIcon id="bluetooth" size={16} />
           ) : (
@@ -725,9 +706,7 @@ function ScannerRow(
             </span>
             {isAdapter ? (
               <>
-                <span className="inline-flex h-5.5 items-center rounded-pill border border-[#5b9dff]/45 bg-[#5b9dff]/10 px-2 text-caption text-[#5b9dff]">
-                  {t('brokers.bluetooth.localAdapter', 'Local adapter')}
-                </span>
+                <Chip tone="bluetooth">{t('brokers.bluetooth.localAdapter', 'Local adapter')}</Chip>
                 <CapabilityChip>{t('brokers.bluetooth.connects', 'Connects')}</CapabilityChip>
               </>
             ) : scanner.connections === null ? (
@@ -736,12 +715,12 @@ function ScannerRow(
               <CapabilityChip>{t('brokers.bluetooth.connects', 'Connects')}</CapabilityChip>
             )}
             {scanner.script?.isOutdated === true ? (
-              <span className="inline-flex h-5.5 items-center gap-1 rounded-pill border border-warning/45 bg-warning/10 px-2 text-caption text-warning">
+              <Chip tone="warning">
                 <AppIcon id="triangle-alert" size={12} />
                 {t('brokers.bluetooth.scriptOutdated', 'Script {{version}} out of date', {
                   version: scanner.script.version ?? '',
                 })}
-              </span>
+              </Chip>
             ) : null}
           </span>
           <span className="text-ui-sm text-foreground-muted">
@@ -972,22 +951,22 @@ function ScannerRow(
               {scanner.deviceId === null ? null : (
                 <Link
                   to={devicePath(scanner.deviceId)}
-                  className="press inline-flex h-8 items-center gap-1.5 rounded-pill border border-border-strong bg-surface-raised px-3 text-ui-sm font-medium text-foreground hover:bg-surface-high"
+                  className={buttonFace({ variant: 'ghost', size: 'compact' })}
                 >
                   <AppIcon id="external-link" size={14} />
                   {t('brokers.bluetooth.openDevice', 'Open device')}
                 </Link>
               )}
               {props.onStop === undefined ? null : (
-                <button
-                  type="button"
+                <Button
+                  variant="danger"
+                  size="compact"
                   onClick={() => {
                     props.onStop?.(scanner);
                   }}
-                  className="press inline-flex h-8 items-center rounded-pill border border-danger/50 px-3 text-ui-sm font-medium text-danger hover:bg-danger/10"
                 >
                   {t('brokers.bluetooth.stopProxy', 'Stop being a proxy')}
-                </button>
+                </Button>
               )}
             </div>
           )}

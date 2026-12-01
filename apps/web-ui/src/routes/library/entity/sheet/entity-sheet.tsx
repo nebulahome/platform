@@ -17,7 +17,7 @@ import { useState, type PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView } from '@nebulahome/contracts';
-import { AppIcon, CatalogueIcon, cn } from '@nebulahome/ui';
+import { AppIcon, CatalogueIcon, cn, Note } from '@nebulahome/ui';
 
 import { durationText } from '@/library/history-stats';
 import { drawerContentOf } from '@/routes/library/entity/sheet/history';
@@ -28,7 +28,7 @@ import {
   ListViewPanel,
   type ListView,
 } from '@/routes/library/entity/sheet/parts/option-list';
-import { SheetIconButton } from '@/routes/library/entity/sheet/parts/sheet-parts';
+import { SheetHead, SheetIconButton } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import {
   SettingsSheet,
   type SheetSettingsChange,
@@ -200,10 +200,10 @@ export function EntitySheet(props: EntitySheetProps) {
   return (
     <div
       className={cn(
-        'entity-card entity-arrive relative flex w-[400px] max-w-full flex-col overflow-hidden rounded-[24px] border',
+        'entity-card entity-arrive relative flex w-100 max-w-full flex-col overflow-hidden rounded-dialog border',
         'border-border-strong bg-surface shadow-dialog select-none',
         'transition-[min-height]',
-        isRaised ? cn('min-h-[640px]', RAISE) : cn('min-h-0', LOWER),
+        isRaised ? cn('min-h-160', RAISE) : cn('min-h-0', LOWER),
       )}
     >
       {list === null ? null : (
@@ -221,9 +221,7 @@ export function EntitySheet(props: EntitySheetProps) {
         aria-hidden={isRaised}
         className={cn(
           'flex origin-top flex-col transition-[scale,translate,opacity]',
-          isRaised
-            ? cn('pointer-events-none -translate-y-1.5 scale-[0.94] opacity-45', RAISE)
-            : LOWER,
+          isRaised ? cn('pointer-events-none -translate-y-1.5 scale-94 opacity-45', RAISE) : LOWER,
           pulled !== null && 'duration-0',
           list !== null && 'hidden',
         )}
@@ -238,101 +236,102 @@ export function EntitySheet(props: EntitySheetProps) {
               }
         }
       >
-        <div className="flex items-center gap-3 pt-5 pr-3.5 pb-4 pl-5">
-          <span
-            className={cn(
-              'relative flex size-11 shrink-0 items-center justify-center rounded-[13px] border',
-              'entity-tint',
-              isLit
-                ? cn(
-                    kind.color === undefined && TILE_LIT[tone],
-                    'shadow-[0_0_10px_-7px_currentColor]',
-                  )
-                : TILE_REST,
-            )}
-            // eslint-disable-next-line react/forbid-dom-props -- a lamp's tile takes the colour it shines in
-            style={
-              isLit && kind.color !== undefined
-                ? {
-                    color: kind.color,
-                    borderColor: `color-mix(in oklab, ${kind.color} 40%, transparent)`,
-                    backgroundColor: `color-mix(in oklab, ${kind.color} 15%, transparent)`,
-                  }
-                : undefined
-            }
-          >
-            {icon === undefined ? (
-              <AppIcon id={glyph} size={20} />
-            ) : (
-              <CatalogueIcon node={icon.node} frame={icon.frame} size={20} />
-            )}
-            {entity.isAvailable ? null : (
-              <span
-                aria-hidden="true"
-                className="entity-pop absolute -top-0.75 -right-0.75 size-2.5 rounded-full border-2 border-surface bg-danger"
-              />
-            )}
-          </span>
-          <div className="flex min-w-0 grow flex-col gap-0.75 select-text">
-            <span className="truncate text-[17px] font-medium tracking-[-0.01em]">
-              {entity.name}
+        <SheetHead
+          mark={
+            <span
+              className={cn(
+                'relative flex size-11 shrink-0 items-center justify-center rounded-inner border',
+                'entity-tint',
+                isLit
+                  ? cn(
+                      kind.color === undefined && TILE_LIT[tone],
+                      'shadow-[0_0_10px_-7px_currentColor]',
+                    )
+                  : TILE_REST,
+              )}
+              // eslint-disable-next-line react/forbid-dom-props -- a lamp's tile takes the colour it shines in
+              style={
+                isLit && kind.color !== undefined
+                  ? {
+                      color: kind.color,
+                      borderColor: `color-mix(in oklab, ${kind.color} 40%, transparent)`,
+                      backgroundColor: `color-mix(in oklab, ${kind.color} 15%, transparent)`,
+                    }
+                  : undefined
+              }
+            >
+              {icon === undefined ? (
+                <AppIcon id={glyph} size={20} />
+              ) : (
+                <CatalogueIcon node={icon.node} frame={icon.frame} size={20} />
+              )}
+              {entity.isAvailable ? null : (
+                <span
+                  aria-hidden="true"
+                  className="entity-pop absolute -top-0.75 -right-0.75 size-2.5 rounded-full border-2 border-surface bg-danger"
+                />
+              )}
             </span>
-            <span className="truncate text-ui-sm text-foreground-subtle">{sub}</span>
-          </div>
-          {drawer === null ? null : (
-            <SheetIconButton
-              icon="chart-line"
-              label={t('entity.sheet.history.title', 'History')}
-              isPressed={view === 'history'}
-              onClick={() => {
-                raise('history');
-              }}
-            />
-          )}
-          <SheetIconButton
-            icon="settings"
-            label={t('entity.sheet.settings.title', 'Settings')}
-            onClick={() => {
-              raise('settings');
-            }}
-          />
-          <SheetIconButton icon="x" label={t('common.close', 'Close')} onClick={onClose} />
-        </div>
+          }
+          title={entity.name}
+          sub={sub}
+          actions={
+            <>
+              {drawer === null ? null : (
+                <SheetIconButton
+                  icon="chart-line"
+                  label={t('entity.sheet.history.title', 'History')}
+                  isPressed={view === 'history'}
+                  onClick={() => {
+                    raise('history');
+                  }}
+                />
+              )}
+              <SheetIconButton
+                icon="settings"
+                label={t('entity.sheet.settings.title', 'Settings')}
+                onClick={() => {
+                  raise('settings');
+                }}
+              />
+              <SheetIconButton icon="x" label={t('common.close', 'Close')} onClick={onClose} />
+            </>
+          }
+        />
 
         {isEnabled ? null : (
-          <div className="mx-5 flex animate-arrive items-center gap-2.5 rounded-tile border border-border-strong bg-foreground-muted/8 px-3 py-2.5 text-ui-sm text-foreground-muted">
-            <AppIcon id="eye-off" size={16} />
-            <span className="grow">
-              {t('entity.sheet.disabled', 'Disabled. Hidden from pickers, states not recorded.')}
-            </span>
-            <button
-              type="button"
-              onClick={onEnable}
-              className="press h-7 cursor-pointer rounded-pill border border-border-strong bg-surface-raised px-2.5 text-caption font-medium whitespace-nowrap text-foreground transition-colors duration-200 hover:border-foreground-subtle"
-            >
-              {t('entity.sheet.enable', 'Enable')}
-            </button>
-          </div>
+          <Note
+            tone="accent"
+            className="mx-5 animate-arrive"
+            action={
+              <button
+                type="button"
+                onClick={onEnable}
+                className="press h-7 cursor-pointer rounded-pill border border-border-strong bg-surface-raised px-2.5 text-caption font-medium whitespace-nowrap text-foreground transition-colors duration-200 hover:border-foreground-subtle"
+              >
+                {t('entity.sheet.enable', 'Enable')}
+              </button>
+            }
+          >
+            {t('entity.sheet.disabled', 'Disabled. Hidden from pickers, states not recorded.')}
+          </Note>
         )}
 
         {!isEnabled || entity.isAvailable ? null : (
-          <div className="mx-5 flex animate-arrive items-center gap-2.5 rounded-tile border border-danger/30 bg-danger/8 px-3 py-2.5 text-ui-sm text-danger">
-            <AppIcon id="wifi-off" size={16} />
-            <span>
-              {silentFor === null
-                ? t('entity.sheet.neverAnswered', 'Not answering yet.')
-                : t(
-                    'entity.sheet.notAnswering',
-                    'Not answering for {{duration}}. Showing the last value.',
-                    { duration: durationText(silentFor) },
-                  )}
-            </span>
-          </div>
+          <Note tone="danger" className="mx-5 animate-arrive">
+            {silentFor === null
+              ? t('entity.sheet.neverAnswered', 'Not answering yet.')
+              : t(
+                  'entity.sheet.notAnswering',
+                  'Not answering for {{duration}}. Showing the last value.',
+                  { duration: durationText(silentFor) },
+                )}
+          </Note>
         )}
 
         <div
           className={cn(
-            'entity-stagger-deep flex min-h-[300px] flex-col px-6 pt-2 pb-6 transition-opacity duration-240',
+            'entity-stagger-deep flex min-h-75 flex-col px-6 pt-2 pb-6 transition-opacity duration-240',
             !isEnabled && 'pointer-events-none opacity-35',
           )}
         >
@@ -361,7 +360,7 @@ export function EntitySheet(props: EntitySheetProps) {
         onPointerUp={endPull}
         onPointerCancel={endPull}
         className={cn(
-          'absolute inset-x-0 top-3.5 bottom-0 flex flex-col rounded-t-[22px] border-t',
+          'absolute inset-x-0 top-3.5 bottom-0 flex flex-col rounded-t-dialog border-t',
           'border-border-strong bg-sheet shadow-[0_-24px_60px_rgb(0_0_0/0.55)]',
           'transition-transform',
           isRaised

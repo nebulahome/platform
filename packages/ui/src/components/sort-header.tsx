@@ -3,13 +3,26 @@
  * says whether the table is sorted by it and which way - up, down, or a faint pair while it is not.
  *
  * The heading cell and its button in one: the cell says the order to a reader (`aria-sort`), the
- * button lets the keyboard reach it. The order itself is the list's `usePaging`.
+ * button lets the keyboard reach it. The order itself is kept by the list (the interface's
+ * `usePaging`); the heading only needs to read it and change it.
  */
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn } from '@nebulahome/ui';
+import { cn } from '../lib/cn.js';
 
-import type { Paging } from '@/lib/use-paging';
+import { AppIcon } from './app-icon.js';
+
+/** A list's order, and the way to change it. */
+export type SortState<TSort extends string> = {
+  /** The column the list is sorted by. */
+  readonly sort: TSort;
+
+  /** Which way. */
+  readonly direction: 'asc' | 'desc';
+
+  /** Sorts by a column: ascending first, the other way when it already sorts by it. */
+  readonly toggleSort: (sort: TSort) => void;
+};
 
 /** What the heading needs. */
 export type SortHeaderProps<TSort extends string> = {
@@ -19,7 +32,7 @@ export type SortHeaderProps<TSort extends string> = {
   readonly label: string;
 
   /** The list's order, and the way to change it. */
-  readonly paging: Pick<Paging<TSort>, 'sort' | 'direction' | 'toggleSort'>;
+  readonly paging: SortState<TSort>;
 
   /** Anything extra for the cell: when it shows, where it sits. */
   readonly className?: string | undefined;

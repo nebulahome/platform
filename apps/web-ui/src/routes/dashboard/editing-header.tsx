@@ -60,7 +60,7 @@ export function EditingHeader(props: EditingHeaderProps) {
   return (
     <header className="flex h-9 animate-fade-in items-center justify-between gap-4">
       <div className="flex min-w-0 items-center gap-2.5">
-        <span className="inline-flex h-5.5 shrink-0 items-center rounded-pill border border-primary/50 px-2 font-mono text-label tracking-[0.08em] text-primary-hover uppercase">
+        <span className="inline-flex h-5.5 shrink-0 items-center rounded-pill border border-primary/50 px-2 font-mono text-label text-primary-hover uppercase">
           {t('dashboard.editingHeader.editing', 'Editing')}
         </span>
         <h1 className="shrink-0 truncate text-title font-medium">{name}</h1>
@@ -70,7 +70,7 @@ export function EditingHeader(props: EditingHeaderProps) {
         <div
           role="radiogroup"
           aria-label={t('dashboard.editingHeader.previewWidth', 'Preview width')}
-          className="flex gap-0.5 rounded-pill border border-border-strong bg-surface p-[3px]"
+          className="flex gap-0.5 rounded-pill border border-border-strong bg-surface p-0.75"
         >
           {SCREENS.map((each) => (
             <button

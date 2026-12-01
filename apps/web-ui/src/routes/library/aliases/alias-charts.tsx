@@ -147,7 +147,7 @@ const QUIET = new Set(['off', 'idle', 'stopped', 'closed', 'locked', 'docked', '
  */
 export function bandLook(value: string, order: readonly string[]): string {
   if (QUIET.has(value)) {
-    return 'bg-foreground/[0.07]';
+    return 'bg-foreground/7';
   }
 
   if (value === 'heating' || value === 'heat') {
@@ -288,12 +288,12 @@ export function PartChart(props: PartChartProps) {
 
     return (
       <>
-        <span aria-hidden="true" className="absolute inset-x-0 top-[18px] h-px bg-border" />
+        <span aria-hidden="true" className="absolute inset-x-0 top-4.5 h-px bg-border" />
         {track.segments.map((segment) => (
           <span
             key={segment.from}
             title={segment.value}
-            className={`absolute top-[11px] h-[14px] rounded-[3px] ${bandLook(segment.value, order)}`}
+            className={`absolute top-2.75 h-3.5 rounded-[3px] ${bandLook(segment.value, order)}`}
             // eslint-disable-next-line react/forbid-dom-props -- a stretch spans its own share of the day
             style={{
               left: `${String(share(segment.from, window) * 100)}%`,
@@ -360,7 +360,7 @@ export function PartChart(props: PartChartProps) {
       {last === undefined ? null : (
         <span
           aria-hidden="true"
-          className={`absolute right-[-3.5px] size-[7px] rounded-full ring-2 ring-surface ${
+          className={`absolute right-[-3.5px] size-1.75 rounded-full ring-2 ring-surface ${
             edited === undefined ? tone.replace('text-', 'bg-') : 'bg-foreground-subtle'
           }`}
           // eslint-disable-next-line react/forbid-dom-props -- the dot sits at the last value's height
@@ -402,7 +402,7 @@ function Marks(props: {
         <span
           key={mark.at}
           title={mark.title}
-          className="absolute size-[7px] rotate-45 rounded-[1.5px] bg-foreground ring-2 ring-surface"
+          className="absolute size-1.75 rotate-45 rounded-[1.5px] bg-foreground ring-2 ring-surface"
           // eslint-disable-next-line react/forbid-dom-props -- a mark sits at its own time and height
           style={{
             left: `calc(${String(share(mark.at, window) * 100)}% - 3.5px)`,

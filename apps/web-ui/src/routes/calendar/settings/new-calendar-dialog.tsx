@@ -18,18 +18,21 @@ import {
   AppIcon,
   Button,
   ColorSwatches,
+  FileDrop,
   Modal,
+  ModalActions,
+  ModalMark,
   Note,
   RadioGroup,
   TextField,
   toast,
 } from '@nebulahome/ui';
 
-import { FileDrop } from '@/components/file-drop';
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
 import { dayWords } from '@/routes/calendar/calendar-time';
+import { Caption } from '@/routes/calendar/caption';
 import { sizeWords } from '@/routes/calendar/settings/ics-source';
 import { createCalendar, testIcsUrl, uploadIcsFile } from '@/routes/calendar/settings/settings-api';
 
@@ -161,32 +164,29 @@ export function NewCalendarDialog(props: NewCalendarDialogProps) {
       size="form"
       layout="card"
       lead={
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-tile border border-primary/40 bg-primary/12 text-primary">
+        <ModalMark tone="primary">
           <AppIcon id="calendar-plus" size={20} />
-        </span>
+        </ModalMark>
       }
       title={t('calendar.new.title', 'New calendar')}
       closeLabel={t('common.close', 'Close')}
       closesOnBackdrop={url === '' && file === null && name === ''}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              isBusy={create.isPending}
-              disabled={name.trim() === '' || source === null}
-              onClick={() => {
-                create.mutate();
-              }}
-            >
-              {t('calendar.new.create', 'Create calendar')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            isBusy={create.isPending}
+            disabled={name.trim() === '' || source === null}
+            onClick={() => {
+              create.mutate();
+            }}
+          >
+            {t('calendar.new.create', 'Create calendar')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -331,8 +331,7 @@ export function NewCalendarDialog(props: NewCalendarDialogProps) {
           value={color}
           onChange={setColor}
         />
-        <span className="flex items-center gap-2 text-caption text-foreground-subtle">
-          <AppIcon id={way === 'file' ? 'file' : 'users'} size={14} className="shrink-0" />
+        <Caption icon={way === 'file' ? 'file' : 'users'}>
           {way === 'file'
             ? t(
                 'calendar.new.fileNote',
@@ -342,7 +341,7 @@ export function NewCalendarDialog(props: NewCalendarDialogProps) {
                 'calendar.new.everyoneSees',
                 'Everyone sees it. The owner and admins edit it; tick others in its Editors.',
               )}
-        </span>
+        </Caption>
       </div>
     </Modal>
   );

@@ -15,7 +15,6 @@ import { Link } from 'react-router';
 import type { ThreadBorderRouter, ThreadDevice } from '@nebulahome/contracts';
 import { AppIcon, cn, Pill } from '@nebulahome/ui';
 
-import { ThreadLogo } from '@/components/brand-logos';
 import { relativeTime } from '@/lib/format-time';
 import { devicePath } from '@/routes/library/device/device-path';
 import { threadRoleName } from '@/routes/library/device/transport-facts';
@@ -25,6 +24,7 @@ import {
   MapLabel,
   type CanvasPoint,
 } from '@/routes/library/network-map/map-canvas';
+import { MapHub, MapRouterBadge } from '@/routes/library/network-map/map-marks';
 import { radialLayout } from '@/routes/library/network-map/radial-layout';
 
 /** The middle of the map. */
@@ -229,11 +229,7 @@ function PointShape(props: { readonly point: ThreadPoint; readonly isSelected: b
   const { point, isSelected } = props;
 
   if (point.kind === 'self') {
-    return (
-      <span className="flex size-18 items-center justify-center rounded-panel border border-border-strong bg-surface-raised thread-glow shadow-[0_0_0_10px_color-mix(in_oklab,var(--color-thread)_7%,transparent),0_0_60px_color-mix(in_oklab,var(--color-thread)_25%,transparent)]">
-        <ThreadLogo width={32} height={32} />
-      </span>
-    );
+    return <MapHub broker="thread" />;
   }
 
   if (point.kind === 'border-router') {
@@ -263,11 +259,7 @@ function PointShape(props: { readonly point: ThreadPoint; readonly isSelected: b
       )}
     >
       <AppIcon id={point.device?.deviceId === null ? 'circle-dot' : 'waypoints'} size={18} />
-      {isRouter ? (
-        <span className="absolute -right-1.5 -bottom-1 flex size-5 items-center justify-center rounded-[7px] border-[1.5px] border-thread/80 bg-surface text-thread">
-          <AppIcon id="router" size={11} />
-        </span>
-      ) : null}
+      {isRouter ? <MapRouterBadge /> : null}
     </span>
   );
 }

@@ -11,11 +11,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { ModbusDevice } from '@nebulahome/contracts';
-import { AppIcon, IconButton, Segmented } from '@nebulahome/ui';
+import { AppIcon, Card, IconButton, NoMatches, SearchField, Segmented } from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
+import { EmptyLine } from '@/routes/library/broker-parts';
 
 import { DeviceState, LastRead, SourceChip, UnitTag } from './modbus-parts';
 
@@ -117,12 +116,12 @@ export function ModbusDevices(props: ModbusDevicesProps) {
         />
       </div>
       {devices.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t(
             'brokers.modbus.noDevices',
             'No Modbus device yet. Add one by its address, or turn the network search on.',
           )}
-        </p>
+        </EmptyLine>
       ) : kept.length === 0 ? (
         <NoMatches
           query={search}
@@ -132,7 +131,7 @@ export function ModbusDevices(props: ModbusDevicesProps) {
           }}
         />
       ) : (
-        <div className="overflow-x-auto rounded-card border border-border bg-surface">
+        <Card className="overflow-x-auto">
           <table className="w-full min-w-200 border-collapse text-left">
             <thead>
               <tr className="border-b border-border">
@@ -223,7 +222,7 @@ export function ModbusDevices(props: ModbusDevicesProps) {
               ))}
             </tbody>
           </table>
-        </div>
+        </Card>
       )}
     </div>
   );

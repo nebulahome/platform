@@ -19,7 +19,17 @@ import {
   type AliasTypeGroup,
   type AliasTypeId,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal, Segmented, SelectField, TextField, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Modal,
+  ModalMark,
+  SearchField,
+  Segmented,
+  SelectField,
+  TextField,
+  toast,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -37,7 +47,6 @@ import { useInstalledPackages } from '@/packages/use-packages';
 import { AreaKeyField } from '@/routes/library/area-key-field';
 import { EntityField } from '@/routes/library/entity-field';
 import { NameIconField } from '@/routes/library/name-icon-field';
-import { SearchField } from '@/routes/library/search-field';
 
 /** The query key of the virtual devices an alias can go on. */
 export const ALIAS_DEVICES_KEY = [...LIBRARY_QUERY_KEYS.aliases, 'devices'] as const;
@@ -54,15 +63,9 @@ const NEW_DEVICE = 'new';
  */
 export function AliasMark(props: { readonly tone?: 'danger' }) {
   return (
-    <span
-      className={`flex size-11 shrink-0 items-center justify-center rounded-tile border ${
-        props.tone === 'danger'
-          ? 'border-danger/40 bg-danger/12 text-danger'
-          : 'border-primary/40 bg-primary/12 text-primary'
-      }`}
-    >
+    <ModalMark tone={props.tone ?? 'primary'}>
       <AppIcon id={props.tone === 'danger' ? 'trash-2' : 'sigma'} size={20} />
-    </span>
+    </ModalMark>
   );
 }
 
@@ -157,7 +160,7 @@ export function TypePicker(props: TypePickerProps) {
       )}
       <div
         className={`relative overflow-y-auto rounded-inner border border-border bg-surface p-1.5 ${
-          isSearching ? 'max-h-80' : 'h-[146px]'
+          isSearching ? 'max-h-80' : 'h-36.5'
         }`}
       >
         <div

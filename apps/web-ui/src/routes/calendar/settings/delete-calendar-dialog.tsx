@@ -8,7 +8,16 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { CalendarView } from '@nebulahome/contracts';
-import { AppIcon, Button, Modal, toast, type UiIconId } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  IconWell,
+  Modal,
+  ModalActions,
+  toast,
+  type UiIconId,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
@@ -42,9 +51,9 @@ function GoneRow(props: {
 }) {
   return (
     <li className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0">
-      <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised text-foreground-muted">
+      <IconWell size={28}>
         <AppIcon id={props.icon} size={13} />
-      </span>
+      </IconWell>
       <span className="flex min-w-0 flex-col">
         <span className="truncate text-ui-sm">{props.title}</span>
         <span className="truncate text-caption text-foreground-subtle">{props.line}</span>
@@ -133,24 +142,21 @@ export function DeleteCalendarDialog(props: DeleteCalendarDialogProps) {
       closeLabel={t('common.close', 'Close')}
       onClose={onClose}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={remove.isPending}
-              disabled={used === undefined}
-              onClick={() => {
-                remove.mutate();
-              }}
-            >
-              {t('calendar.deleteCalendar.submit', 'Delete calendar')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            variant="danger"
+            isBusy={remove.isPending}
+            disabled={used === undefined}
+            onClick={() => {
+              remove.mutate();
+            }}
+          >
+            {t('calendar.deleteCalendar.submit', 'Delete calendar')}
+          </Button>
+        </ModalActions>
       }
     >
       {used === undefined ? (
@@ -162,7 +168,7 @@ export function DeleteCalendarDialog(props: DeleteCalendarDialogProps) {
           <span className="text-ui-sm text-foreground-muted">
             {t('calendar.deleteCalendar.goes', 'This goes, and can’t be brought back:')}
           </span>
-          <ul className="flex flex-col rounded-card border border-border">
+          <Card as="ul" className="flex flex-col">
             <GoneRow
               icon="calendar"
               title={t('calendar.deleteCalendar.events', {
@@ -206,7 +212,7 @@ export function DeleteCalendarDialog(props: DeleteCalendarDialogProps) {
                 )}
               />
             ))}
-          </ul>
+          </Card>
         </div>
       )}
     </Modal>

@@ -21,13 +21,12 @@ import {
   type IconView,
   type ShownAs,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Segmented, SelectField, Switch } from '@nebulahome/ui';
+import { AppIcon, Button, CopyButton, Segmented, SelectField, Switch } from '@nebulahome/ui';
 
 import { entityKindOf } from '@/library/entity-kind';
 import { timeCapabilityOf } from '@/library/time-values';
 import { CalendarMark } from '@/routes/calendar/model-token';
 import { useCalendars } from '@/routes/calendar/use-calendars';
-import { CopyButton } from '@/routes/library/broker-parts';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { useEntityWays } from '@/routes/library/entity/entity-ways';
 import { RaisedHead } from '@/routes/library/entity/sheet/parts/sheet-parts';
@@ -273,7 +272,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2.5 px-4 py-3.5">
               <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.75">
                 <span className="text-ui">{t('entity.sheet.settings.enabled', 'Enabled')}</span>
-                <span className="text-caption leading-[1.45] text-foreground-subtle">
+                <span className="text-caption text-foreground-subtle">
                   {isEnabled
                     ? t(
                         'entity.sheet.settings.enabledHint',
@@ -298,7 +297,7 @@ export function SettingsSheet(props: SettingsSheetProps) {
                     <span className="text-ui">
                       {t('entity.sheet.settings.showInCalendar', 'Show in calendar')}
                     </span>
-                    <span className="text-caption leading-[1.45] text-foreground-subtle">
+                    <span className="text-caption text-foreground-subtle">
                       {t(
                         'entity.sheet.settings.showInCalendarHint',
                         'The value becomes an event to look at, not to edit.',

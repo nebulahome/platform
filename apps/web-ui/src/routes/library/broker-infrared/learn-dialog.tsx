@@ -20,10 +20,17 @@ import type {
   InfraredRemote,
   InfraredSignal,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Modal, Note, ProgressBar, Segmented } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  cn,
+  Modal,
+  ModalActions,
+  Note,
+  ProgressBar,
+  Segmented,
+} from '@nebulahome/ui';
 
-import { InfraredLogo } from '@/components/brand-logos';
-import { toMessage } from '@/lib/error-message';
 import {
   cancelInfraredLearn,
   fetchInfraredLearnJob,
@@ -32,7 +39,7 @@ import {
   saveInfraredButton,
   testInfraredCode,
 } from '@/library/infrared-api';
-import { PulseStrip } from '@/routes/library/broker-parts';
+import { MutationErrors, PulseStrip } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { NameIconField } from '@/routes/library/name-icon-field';
 
@@ -212,49 +219,43 @@ export function LearnDialog(props: LearnDialogProps) {
       closesOnBackdrop={phase === null}
       footer={
         phase === 'captured' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              {button === undefined ? (
-                <Button
-                  variant="ghost"
-                  disabled={name.trim() === ''}
-                  isBusy={save.isPending && save.variables}
-                  onClick={() => {
-                    save.mutate(true);
-                  }}
-                >
-                  {t('brokers.infrared.learn.saveNext', 'Save and learn next')}
-                </Button>
-              ) : null}
+          <ModalActions>
+            {button === undefined ? (
               <Button
+                variant="ghost"
                 disabled={name.trim() === ''}
-                isBusy={save.isPending && !save.variables}
+                isBusy={save.isPending && save.variables}
                 onClick={() => {
-                  save.mutate(false);
+                  save.mutate(true);
                 }}
               >
-                {t('brokers.infrared.learn.save', 'Save')}
+                {t('brokers.infrared.learn.saveNext', 'Save and learn next')}
               </Button>
-            </span>
-          </>
+            ) : null}
+            <Button
+              disabled={name.trim() === ''}
+              isBusy={save.isPending && !save.variables}
+              onClick={() => {
+                save.mutate(false);
+              }}
+            >
+              {t('brokers.infrared.learn.save', 'Save')}
+            </Button>
+          </ModalActions>
         ) : phase === 'failed' || phase === 'cancelled' ? (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={close}>
-                {t('common.close', 'Close')}
-              </Button>
-              <Button
-                isBusy={start.isPending}
-                onClick={() => {
-                  start.mutate();
-                }}
-              >
-                {t('brokers.infrared.learn.tryAgain', 'Try again')}
-              </Button>
-            </span>
-          </>
+          <ModalActions>
+            <Button variant="bare" onClick={close}>
+              {t('common.close', 'Close')}
+            </Button>
+            <Button
+              isBusy={start.isPending}
+              onClick={() => {
+                start.mutate();
+              }}
+            >
+              {t('brokers.infrared.learn.tryAgain', 'Try again')}
+            </Button>
+          </ModalActions>
         ) : phase === null ? (
           <>
             <span className="text-caption text-foreground-subtle">
@@ -418,13 +419,7 @@ export function LearnDialog(props: LearnDialogProps) {
           </div>
         )}
 
-        {[start.error, test.error, save.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[start.error, test.error, save.error]} />
       </div>
     </Modal>
   );
@@ -445,10 +440,10 @@ function Ready(props: { readonly blasterName: string; readonly signal: InfraredS
     <div className="flex flex-col gap-4">
       <div
         aria-hidden="true"
-        className="flex items-center gap-5 rounded-card border border-border bg-[radial-gradient(circle_at_85%_50%,color-mix(in_srgb,#f7895c_14%,transparent),transparent_55%)] px-8 py-7"
+        className="flex items-center gap-5 rounded-card border border-border bg-[radial-gradient(circle_at_85%_50%,color-mix(in_srgb,var(--color-infrared)_14%,transparent),transparent_55%)] px-8 py-7"
       >
         <span className="flex h-24 w-13 shrink-0 flex-col items-center gap-2 rounded-inner border border-border-strong bg-surface-raised pt-3">
-          <span className="size-2 rounded-full bg-[#f7895c]" />
+          <span className="size-2 rounded-full bg-infrared" />
           <span className="grid grid-cols-2 gap-1.5">
             {['a', 'b', 'c', 'd', 'e', 'f'].map((key) => (
               <span key={key} className="size-2.5 rounded-[3px] bg-border-strong" />
@@ -456,14 +451,12 @@ function Ready(props: { readonly blasterName: string; readonly signal: InfraredS
           </span>
         </span>
         <span className="relative flex grow items-center">
-          <span className="h-0 grow border-t-2 border-dashed border-[#f7895c]/80" />
+          <span className="h-0 grow border-t-2 border-dashed border-infrared/80" />
           <span className="absolute -top-6 left-1/2 -translate-x-1/2 font-mono text-mono-caption text-foreground-subtle">
             {t('brokers.infrared.learn.tenCm', 'about 10 cm')}
           </span>
         </span>
-        <span className="flex size-18 shrink-0 items-center justify-center rounded-inner border border-border-strong bg-surface-raised infrared-glow">
-          <InfraredLogo width={32} height={32} />
-        </span>
+        <BrokerMark broker="infrared" size={72} isLit />
       </div>
       <p className="text-ui font-medium text-foreground">
         {props.signal === 'rf'
@@ -541,7 +534,7 @@ function Listening(props: {
             cy="90"
             r={radius}
             fill="none"
-            stroke="#f7895c"
+            stroke="var(--color-infrared)"
             strokeWidth="5"
             strokeLinecap="round"
             strokeDasharray={length}
@@ -549,9 +542,10 @@ function Listening(props: {
             className="transition-[stroke-dashoffset] duration-1000 ease-linear"
           />
         </svg>
-        <span className="absolute inset-4 rounded-full bg-[#f7895c]/6 motion-safe:animate-pulse" />
-        <span className="relative flex size-16 items-center justify-center rounded-inner border border-border-strong bg-surface-raised infrared-glow">
-          <InfraredLogo width={30} height={30} />
+        <span className="absolute inset-4 rounded-full bg-infrared/6 motion-safe:animate-pulse" />
+        {/* Positioned, so the mark is drawn over the pulse under it. */}
+        <span className="relative">
+          <BrokerMark broker="infrared" size={64} isLit />
         </span>
       </span>
       <span className="font-mono text-mono-ui text-foreground-muted">

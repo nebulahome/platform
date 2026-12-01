@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { CalendarView } from '@nebulahome/contracts';
-import { AppIcon, cn } from '@nebulahome/ui';
+import { AppIcon, Card, cn } from '@nebulahome/ui';
 
 import { CalendarMark } from './model-token';
 import type { CalendarBook } from './use-calendars';
@@ -55,9 +55,11 @@ export function CalendarList(props: CalendarListProps) {
   };
 
   return (
-    <section
+    <Card
+      as="section"
+      radius="panel"
+      className="flex flex-col gap-1.5 px-2.5 pt-3.5 pb-2.5"
       aria-label={t('calendar.list.label', 'Calendars')}
-      className="flex flex-col gap-1.5 rounded-panel border border-border bg-surface px-2.5 pt-3.5 pb-2.5"
     >
       <div className="flex items-center justify-between px-2 pb-0.5">
         <span className="text-title font-medium">{t('calendar.list.label', 'Calendars')}</span>
@@ -142,6 +144,6 @@ export function CalendarList(props: CalendarListProps) {
           </button>
         </div>
       )}
-    </section>
+    </Card>
   );
 }

@@ -9,7 +9,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FirewallLiveRow } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, TextField } from '@nebulahome/ui';
+import { AppIcon, Button, cn, TextField, ToggleChip } from '@nebulahome/ui';
 
 import { isContainer, serviceName, shortAddress } from '@/firewall/firewall-text';
 import {
@@ -180,36 +180,24 @@ export function ActivityCard(props: {
           className="flex flex-wrap gap-1"
         >
           {(['all', 'lan', 'internet', 'stopped'] as const).map((each) => (
-            <button
+            <ToggleChip
               key={each}
-              type="button"
-              aria-pressed={filter === each}
-              onClick={() => {
+              size="large"
+              label={
+                each === 'all'
+                  ? t('firewall.activity.all', 'All')
+                  : each === 'lan'
+                    ? t('firewall.activity.lan', 'Your network')
+                    : each === 'internet'
+                      ? t('firewall.activity.internet', 'Internet')
+                      : t('firewall.activity.stopped', 'Stopped')
+              }
+              count={counts[each]}
+              isOn={filter === each}
+              onToggle={() => {
                 setFilter(each);
               }}
-              className={cn(
-                'inline-flex h-9 items-center gap-2 rounded-pill border px-3.5 text-ui-sm whitespace-nowrap',
-                filter === each
-                  ? 'border-border-strong bg-surface-raised font-medium text-foreground'
-                  : 'border-transparent text-foreground-muted hover:text-foreground',
-              )}
-            >
-              {each === 'all'
-                ? t('firewall.activity.all', 'All')
-                : each === 'lan'
-                  ? t('firewall.activity.lan', 'Your network')
-                  : each === 'internet'
-                    ? t('firewall.activity.internet', 'Internet')
-                    : t('firewall.activity.stopped', 'Stopped')}
-              <span
-                className={cn(
-                  'font-mono text-caption',
-                  filter === each ? 'text-foreground-muted' : 'text-foreground-subtle',
-                )}
-              >
-                {counts[each]}
-              </span>
-            </button>
+            />
           ))}
         </div>
       </div>
@@ -227,7 +215,7 @@ export function ActivityCard(props: {
         </button>
       ) : null}
       <div className="overflow-x-auto">
-        <div className="min-w-[760px]">
+        <div className="min-w-190">
           <div className={cn('grid items-center gap-3.5 pt-3 pr-3 pb-2 pl-5', COLUMNS)}>
             <span />
             <Caps>{t('firewall.activity.address', 'Address')}</Caps>
@@ -336,14 +324,14 @@ function ActivityRow(props: {
             {short}
           </span>
           {row.person === null ? null : (
-            <span className="inline-flex h-5 items-center rounded-pill bg-surface-raised px-2 text-[11.5px] whitespace-nowrap text-foreground-muted">
+            <span className="inline-flex h-5 items-center rounded-pill bg-surface-raised px-2 text-micro whitespace-nowrap text-foreground-muted">
               {row.person}
             </span>
           )}
           {row.outcome === 'stopped' ? (
             <span
               className={cn(
-                'inline-flex h-5 items-center rounded-pill px-2 text-[11.5px] font-medium',
+                'inline-flex h-5 items-center rounded-pill px-2 text-micro font-medium',
                 TONE_CLASS.stop.text,
                 TONE_CLASS.stop.soft,
               )}
@@ -383,7 +371,7 @@ function ActivityRow(props: {
           {serviceName(row.service)}
           {isContainer(row.service) ? ` · ${t('firewall.activity.container', 'container')}` : ''}
         </span>
-        <span className="font-mono text-[11.5px] text-foreground-subtle">
+        <span className="font-mono text-micro text-foreground-subtle">
           {row.direction === 'out'
             ? t('firewall.activity.toPort', 'to {{port}}', { port: row.port })
             : t('firewall.activity.onPort', 'on {{port}}', { port: row.port })}

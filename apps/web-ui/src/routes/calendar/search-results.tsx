@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { daysBetween, type CalendarSearchMatch } from '@nebulahome/contracts';
-import { AppIcon, cn, Popover } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, Popover } from '@nebulahome/ui';
 
 import { relativeTimeFormat } from '@/i18n/formatters';
 import { signalled } from '@/lib/signalled';
@@ -207,7 +207,7 @@ export function SearchResults(props: SearchResultsProps) {
    */
   const heading = (title: string, count: number) => (
     <div className="flex justify-between px-3.5 py-1.5">
-      <span className="font-mono text-label text-foreground-subtle uppercase">{title}</span>
+      <GroupLabel>{title}</GroupLabel>
       <span className="font-mono text-label text-foreground-subtle">{count}</span>
     </div>
   );
@@ -220,7 +220,7 @@ export function SearchResults(props: SearchResultsProps) {
       width={440}
       label={t('calendar.search.results', 'Search results')}
       // A little clear of the search's pill, which is lit while the results are open.
-      className="mt-1.5 rounded-panel"
+      className="mt-1.5"
     >
       <div
         role="listbox"

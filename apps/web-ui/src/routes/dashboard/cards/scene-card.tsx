@@ -19,8 +19,9 @@ import { translate } from '@/i18n/messages';
 import { applyScene } from '@/library/api';
 import { entityKindOf } from '@/library/entity-kind';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
-import { Caption } from '@/routes/dashboard/cards/card-kit';
+import { Caption, CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
+import { RoundButton } from '@/routes/dashboard/cards/control-parts';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { DeviceIcon } from '@/routes/library/device-icon';
@@ -305,31 +306,25 @@ export function SceneCard(props: SceneCardProps) {
 
   return (
     <CardFrame label={title} tone={tone}>
-      <div className="flex h-8 min-w-0 shrink-0 items-center gap-2.5">
-        {chip}
-        <div className="flex min-w-0 grow flex-col">
-          <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
-          {scene === undefined ? null : (
-            <span className="truncate text-caption leading-4 text-foreground-subtle">
-              {membersText(scene)}
-            </span>
-          )}
-        </div>
-        {canApply ? (
-          <button
-            type="button"
-            aria-label={t('dashboard.cards.sceneCard.applyName', 'Apply {{name}}', { name: title })}
-            title={t('dashboard.cards.sceneCard.applyName', 'Apply {{name}}', { name: title })}
-            disabled={apply.isPending}
-            className="press-scale inline-flex size-8 shrink-0 items-center justify-center rounded-pill bg-primary text-primary-foreground transition-colors duration-200 hover:enabled:bg-primary/90 disabled:opacity-60"
-            onClick={onApply}
-          >
-            <AppIcon id="play" size={15} />
-          </button>
-        ) : (
-          lookOnly
-        )}
-      </div>
+      <CardHeadFrame
+        mark={chip}
+        title={title}
+        subtitle={scene === undefined ? null : membersText(scene)}
+        tail={
+          canApply ? (
+            <RoundButton
+              label={t('dashboard.cards.sceneCard.applyName', 'Apply {{name}}', { name: title })}
+              icon="play"
+              size={32}
+              tone="primary"
+              disabled={apply.isPending}
+              onPress={onApply}
+            />
+          ) : (
+            lookOnly
+          )
+        }
+      />
       <div className="grow" />
       <div className="flex min-w-0 items-center justify-between gap-2.5">
         {note}

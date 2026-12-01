@@ -36,11 +36,14 @@ import {
   Button,
   cn,
   Collapse,
+  FormMessage,
   IconButton,
   Modal,
+  SaveBar,
   Segmented,
   Switch,
   TextField,
+  WeekdayPicker,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -58,7 +61,6 @@ import {
 import { expectedArchiveBytes, retentionSummary } from '@/backup/estimates';
 import { useBackupProgress } from '@/backup/use-backup-progress';
 import { PasswordField } from '@/components/password-field';
-import { WeekdayPicker } from '@/components/weekday-picker';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
@@ -207,11 +209,7 @@ function KeyDialog(props: KeyDialogProps) {
           autoComplete="current-password"
           hasRules={false}
         />
-        {download.isError ? (
-          <p role="alert" className="text-ui text-danger">
-            {toMessage(download.error)}
-          </p>
-        ) : null}
+        {download.isError ? <FormMessage>{toMessage(download.error)}</FormMessage> : null}
       </div>
     </Modal>
   );
@@ -479,11 +477,11 @@ export function BackupSettings() {
   if (status.isError) {
     return (
       <SettingsPage path="/settings/system/backup">
-        <p role="alert" className="text-ui text-danger">
+        <FormMessage>
           {t('backup.unreachable', 'The backup service could not be reached: {{message}}', {
             message: toMessage(status.error),
           })}
-        </p>
+        </FormMessage>
       </SettingsPage>
     );
   }
@@ -1099,32 +1097,16 @@ export function BackupSettings() {
       </SettingsSection>
 
       {canWrite && isDirty ? (
-        <div className="sticky bottom-4 flex animate-rise items-center gap-4 rounded-card border border-border-strong bg-surface-raised px-4 py-3 shadow-popover">
-          <span className="grow text-ui text-foreground-muted">
-            {t('settings.data.unsaved', {
-              count: Object.keys(draft).length,
-              defaultValue_one: '{{count}} unsaved change',
-              defaultValue_other: '{{count}} unsaved changes',
-            })}
-          </span>
-          {saveError === undefined ? null : (
-            <span role="alert" className="text-ui text-danger">
-              {saveError}
-            </span>
-          )}
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setDraft({});
-              setSaveError(undefined);
-            }}
-          >
-            {t('common.discard', 'Discard')}
-          </Button>
-          <Button isBusy={isSaving} onClick={save}>
-            {t('common.save', 'Save')}
-          </Button>
-        </div>
+        <SaveBar
+          count={Object.keys(draft).length}
+          error={saveError}
+          onDiscard={() => {
+            setDraft({});
+            setSaveError(undefined);
+          }}
+          onSave={save}
+          isBusy={isSaving}
+        />
       ) : null}
 
       {editing === null ? null : (

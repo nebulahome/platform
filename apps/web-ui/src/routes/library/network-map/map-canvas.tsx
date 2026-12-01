@@ -470,7 +470,7 @@ function CanvasPointNode(props: NodeProps<PointNode>) {
       >
         <div
           role="tooltip"
-          className="flex w-75 flex-col gap-2.5 rounded-inner border border-border-strong bg-surface-high px-4 py-3.5 shadow-[0_24px_50px_-16px_rgb(0_0_0/0.95)]"
+          className="flex w-75 flex-col gap-2.5 rounded-inner border border-border-strong bg-surface-high px-4 py-3.5 shadow-popover"
           onMouseEnter={() => {
             card.show(point.id);
           }}
@@ -494,7 +494,7 @@ export function MapLabel(props: { readonly label: PointLabel }) {
   const { label } = props;
 
   return (
-    <span className="pointer-events-none absolute top-full left-1/2 mt-2 flex -translate-x-1/2 flex-col items-center rounded-[7px] bg-canvas/88 px-1.75 py-0.5 whitespace-nowrap">
+    <span className="pointer-events-none absolute top-full left-1/2 mt-2 flex -translate-x-1/2 flex-col items-center rounded-chip bg-canvas/88 px-1.75 py-0.5 whitespace-nowrap">
       <span
         className={cn('text-ui-sm text-foreground', label.isStrong ? 'font-medium' : 'font-normal')}
       >

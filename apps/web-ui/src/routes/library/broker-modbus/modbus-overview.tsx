@@ -14,15 +14,18 @@ import type { ModbusDevice, ModbusFound, ModbusStatus } from '@nebulahome/contra
 import {
   AppIcon,
   Button,
+  Card,
   FactGrid,
   HealthCard,
   HealthStrip,
   IconButton,
+  IconWell,
   RowList,
   Section,
 } from '@nebulahome/ui';
 
 import { relativeTime, shortTime } from '@/lib/format-time';
+import { EmptyLine } from '@/routes/library/broker-parts';
 import { brokerStateOf } from '@/routes/library/brokers-page';
 
 import {
@@ -125,12 +128,12 @@ export function ModbusOverview(props: ModbusOverviewProps) {
 
       <Section title={t('brokers.modbus.gatewaysTitle', 'Gateways')}>
         {devices.length === 0 ? (
-          <p className="text-ui text-foreground-subtle">
+          <EmptyLine>
             {t(
               'brokers.modbus.noDevices',
               'No Modbus device yet. Add one by its address, or turn the network search on.',
             )}
-          </p>
+          </EmptyLine>
         ) : (
           <div className="flex flex-col gap-3.5">
             {gatewaysOf(devices).map((gateway) => (
@@ -157,9 +160,9 @@ export function ModbusOverview(props: ModbusOverviewProps) {
                   key={`${server.host}:${String(server.port)}`}
                   className="flex flex-wrap items-center gap-3 px-5 py-3.5"
                 >
-                  <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+                  <IconWell size={32}>
                     <AppIcon id="server" size={16} />
-                  </span>
+                  </IconWell>
                   <span className="flex min-w-0 grow flex-col gap-0.5">
                     <span className="font-mono text-mono-ui text-foreground">
                       {server.host}:{server.port}
@@ -256,11 +259,11 @@ function GatewayCard(props: {
   const { gateway, areaOf, vendorNames } = props;
 
   return (
-    <div className="overflow-hidden rounded-card border border-border bg-surface">
+    <Card className="overflow-hidden">
       <div className="flex flex-wrap items-center gap-3 border-b border-border px-5 py-3.5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-cyan/14 text-cyan">
+        <IconWell size={32} tone="cyan">
           <AppIcon id="server" size={16} />
-        </span>
+        </IconWell>
         <span className="font-mono text-mono-ui text-foreground">
           {gateway.host}:{gateway.port}
         </span>
@@ -324,6 +327,6 @@ function GatewayCard(props: {
           );
         })}
       </ul>
-    </div>
+    </Card>
   );
 }

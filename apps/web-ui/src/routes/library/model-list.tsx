@@ -18,11 +18,10 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IntegrationVendorView, ModelChoice } from '@nebulahome/contracts';
-import { cn } from '@nebulahome/ui';
+import { cn, GroupLabel, SearchField } from '@nebulahome/ui';
 
 import { collator } from '@/i18n/formatters';
 import { matchesQuery } from '@/lib/search-text';
-import { SearchField } from '@/routes/library/search-field';
 
 /** From how many models the list offers a search: below it, the list is read at a glance. */
 export const MODEL_SEARCH_FROM = 6;
@@ -259,12 +258,9 @@ export function ModelList(props: ModelListProps) {
             }
           >
             {isGrouped ? (
-              <div
-                aria-hidden="true"
-                className="px-2.5 pt-2 pb-1 font-mono text-label text-foreground-muted uppercase"
-              >
+              <GroupLabel as="div" tone="muted" className="px-2.5 pt-2 pb-1" aria-hidden="true">
                 {group.heading}
-              </div>
+              </GroupLabel>
             ) : null}
             {group.choices.map((choice) => {
               const index = shown.indexOf(choice);
@@ -291,7 +287,7 @@ export function ModelList(props: ModelListProps) {
                   }}
                   className={cn(
                     'flex h-9 cursor-pointer items-center justify-between gap-2 rounded-chip px-2.5 text-ui',
-                    'focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+                    'focus-visible:shadow-focus focus-visible:outline-none',
                     isPicked
                       ? 'bg-primary/13 font-medium text-foreground'
                       : 'text-foreground-muted hover:bg-surface-raised/70 hover:text-foreground',

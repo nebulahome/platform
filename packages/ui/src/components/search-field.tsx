@@ -10,7 +10,12 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, controlFace, FieldShell, IconButton } from '@nebulahome/ui';
+import { cn } from '../lib/cn.js';
+import { controlFace } from '../lib/control-face.js';
+
+import { AppIcon } from './app-icon.js';
+import { FieldShell } from './field-shell.js';
+import { IconButton } from './icon-button.js';
 
 /** What the box needs. */
 export type SearchFieldProps = {

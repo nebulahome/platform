@@ -59,6 +59,17 @@ const button = cva(
   },
 );
 
+/**
+ * A button's look for something that is not a button: a link that navigates. The same faces as
+ * `Button`; hover is plain `hover:`, since a link is never `:enabled`.
+ *
+ * @param look - The variant and the size.
+ * @returns The classes.
+ */
+export function buttonFace(look: VariantProps<typeof button>): string {
+  return cn(button(look)).replaceAll('hover:enabled:', 'hover:');
+}
+
 /** What a button accepts, on top of the native attributes. */
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
   VariantProps<typeof button> & {

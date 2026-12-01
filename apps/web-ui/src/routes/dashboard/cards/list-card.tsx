@@ -19,13 +19,9 @@ import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
 import { forHowLong, NoAnswer } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
+import { RoundButton } from '@/routes/dashboard/cards/control-parts';
 import { isActiveOf } from '@/routes/dashboard/cards/overview-counts';
-import {
-  OverviewHead,
-  OverviewRoundButton,
-  toneText,
-  WaitingFace,
-} from '@/routes/dashboard/cards/overview-parts';
+import { OverviewHead, toneText, WaitingFace } from '@/routes/dashboard/cards/overview-parts';
 import { useCardCommand } from '@/routes/dashboard/cards/use-card-command';
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { entityPath } from '@/routes/library/entity/entity-path';
@@ -188,7 +184,8 @@ function ListRow(props: {
             : 'text-foreground';
   const control = !canControl ? null : isLarge && thermostat !== undefined ? (
     <div className="flex shrink-0 gap-1.5">
-      <OverviewRoundButton
+      <RoundButton
+        size={26}
         label={t('dashboard.cards.listCard.lower', 'Lower')}
         icon="minus"
         disabled={!usable('thermostat')}
@@ -196,7 +193,8 @@ function ListRow(props: {
           nudge(-1);
         }}
       />
-      <OverviewRoundButton
+      <RoundButton
+        size={26}
         label={t('dashboard.cards.listCard.raise', 'Raise')}
         icon="plus"
         disabled={!usable('thermostat')}
@@ -207,7 +205,8 @@ function ListRow(props: {
     </div>
   ) : isLarge && state.cover !== undefined ? (
     <div className="flex shrink-0 gap-1.5">
-      <OverviewRoundButton
+      <RoundButton
+        size={26}
         label={t('dashboard.cards.listCard.open', 'Open')}
         icon="chevron-up"
         disabled={!usable('cover')}
@@ -215,7 +214,8 @@ function ListRow(props: {
           command.send('cover', { command: 'open' });
         }}
       />
-      <OverviewRoundButton
+      <RoundButton
+        size={26}
         label={t('dashboard.cards.listCard.close', 'Close')}
         icon="chevron-down"
         disabled={!usable('cover')}
@@ -270,7 +270,7 @@ function ListRow(props: {
     <div
       className={cn(
         'relative box-border flex min-w-0 items-center gap-2.5 border-t border-border',
-        isLarge ? 'h-[42px]' : 'h-[34px]',
+        isLarge ? 'h-10.5' : 'h-8.5',
       )}
     >
       <Link

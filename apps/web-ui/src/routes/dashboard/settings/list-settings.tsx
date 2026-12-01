@@ -10,12 +10,8 @@ import { useTranslation } from 'react-i18next';
 import type { DashboardCard, DashboardListCard, EntityView } from '@nebulahome/contracts';
 
 import { entityKindOf } from '@/library/entity-kind';
-import {
-  AddButton,
-  ChosenRow,
-  moved,
-  OverviewField,
-} from '@/routes/dashboard/settings/overview-fields';
+import { AddButton, ChosenRow, moved } from '@/routes/dashboard/settings/overview-fields';
+import { SettingsField } from '@/routes/dashboard/settings/settings-parts';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
 import { EntityPicker } from '@/routes/library/entity-picker/entity-picker';
 import { EntityTile } from '@/routes/library/entity-tile';
@@ -67,7 +63,7 @@ export function ListSettings(props: TypeSettingsProps<DashboardListCard>) {
   };
 
   return (
-    <OverviewField
+    <SettingsField
       label={t('dashboard.settings.list.entities', 'Entities')}
       note={t('dashboard.settings.list.countOf', '{{count}} of {{most}}', {
         count: entityIds.length,
@@ -137,6 +133,6 @@ export function ListSettings(props: TypeSettingsProps<DashboardListCard>) {
           choose(chosen);
         }}
       />
-    </OverviewField>
+    </SettingsField>
   );
 }

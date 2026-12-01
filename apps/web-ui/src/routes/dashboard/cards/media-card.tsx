@@ -18,7 +18,7 @@ import { AppIcon, cn, IconButton, Pill } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
-import { Caption, CommandNote, NoAnswer } from '@/routes/dashboard/cards/card-kit';
+import { Caption, CommandNote, NoAnswer, OfflinePill } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { canUse, sizeKey, type EntityCardModel } from '@/routes/dashboard/cards/entity-model';
 
@@ -255,7 +255,7 @@ export function MediaCard(props: { readonly model: EntityCardModel }) {
       <CardFrame label={title}>
         <div className="flex min-h-0 grow items-center gap-4">
           {art('size-17 rounded-field', 22)}
-          <div className="flex min-w-0 grow flex-col gap-[3px]">
+          <div className="flex min-w-0 grow flex-col gap-0.75">
             <Caption>{model.isOffline ? `${title} · ${offline}` : title}</Caption>
             <span className={cn('truncate text-title font-medium', headingClass)}>{heading}</span>
             {command.hasFailed ? (
@@ -268,7 +268,7 @@ export function MediaCard(props: { readonly model: EntityCardModel }) {
                   )}
                 </CommandNote>
                 {hasProgress ? (
-                  <Track percent={percent} fill="bg-violet" className="mt-1.5 h-[3px]" />
+                  <Track percent={percent} fill="bg-violet" className="mt-1.5 h-0.75" />
                 ) : null}
               </>
             )}
@@ -282,7 +282,7 @@ export function MediaCard(props: { readonly model: EntityCardModel }) {
   const hasVolume = params?.hasVolume !== false && player !== undefined && !hidden.has('volume');
   const isLoud = player !== undefined && !player.isMuted;
   const badge = model.isOffline ? (
-    <Pill className="bg-surface-raised text-foreground-muted *:bg-current">{offline}</Pill>
+    <OfflinePill />
   ) : playback === undefined ? null : (
     <Pill
       className={cn(

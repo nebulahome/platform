@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import type { MqttStatus } from '@nebulahome/contracts';
 import {
   Button,
+  copyText,
   FactGrid,
   HealthCard,
   HealthStrip,
@@ -22,7 +23,6 @@ import {
 } from '@nebulahome/ui';
 
 import { numberFormat } from '@/i18n/formatters';
-import { copyText } from '@/lib/clipboard';
 import { relativeTime } from '@/lib/format-time';
 import { brokerStateOf } from '@/routes/library/brokers-page';
 

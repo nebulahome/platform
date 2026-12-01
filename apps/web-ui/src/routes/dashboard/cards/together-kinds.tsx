@@ -23,6 +23,7 @@ import {
   CommandNote,
   forHowLong,
   NoAnswer,
+  StateWord,
 } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
@@ -346,7 +347,7 @@ export function TogetherCovers(props: { readonly view: TogetherView }) {
       <CardFrame label={view.title}>
         {head}
         <MembersBeside
-          width="w-[190px]"
+          width="w-47.5"
           left={
             <>
               {figure(36)}
@@ -608,15 +609,7 @@ export function TogetherLocks(props: { readonly view: TogetherView }) {
           <NoAnswer command={command} />
         ) : (
           <div className="flex min-w-0 items-center justify-between gap-2.5">
-            <span
-              className={cn(
-                'flex min-w-0 items-center gap-2 text-[20px] font-medium whitespace-nowrap transition-colors duration-200',
-                color,
-              )}
-            >
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
-              <span className="truncate">{word}</span>
-            </span>
+            <StateWord word={word} className={color} />
             {button('tile') ?? note}
           </div>
         )}
@@ -629,7 +622,7 @@ export function TogetherLocks(props: { readonly view: TogetherView }) {
       <CardFrame label={view.title} glow={glow}>
         {head}
         <MembersBeside
-          width="w-[190px]"
+          width="w-47.5"
           left={
             <>
               <BigValue value={word} size={26} className={color} />
@@ -970,7 +963,7 @@ export function TogetherClimate(props: { readonly view: TogetherView }) {
       <CardFrame label={view.title} glow={glow}>
         {head()}
         <MembersBeside
-          width="w-[190px]"
+          width="w-47.5"
           left={
             <>
               {figure(36)}

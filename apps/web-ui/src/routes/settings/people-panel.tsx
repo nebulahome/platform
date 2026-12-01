@@ -19,12 +19,16 @@ import {
   AppIcon,
   Badge,
   Button,
+  cn,
+  Facet,
+  FormMessage,
   IconButton,
   Modal,
+  NoMatches,
+  SearchField,
   Segmented,
   SelectField,
   TextField,
-  cn,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -37,9 +41,7 @@ import { matchesQuery } from '@/lib/search-text';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { OPEN_PEOPLE_FILTER, PEOPLE_FILTER_CODEC } from '@/library/list-filters';
-import { Facet, facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
+import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
 import { SettingsPage } from '@/routes/settings/settings-ui';
 import { UserEditDialog } from '@/routes/settings/user-edit-dialog';
 import { SETTINGS_QUERY_KEYS, createUser, fetchRoles, fetchUsers } from '@/settings/api';
@@ -248,11 +250,7 @@ export function PeoplePanel() {
         </p>
       ) : null}
 
-      {users.isError ? (
-        <p role="alert" className="text-ui text-danger">
-          {toMessage(users.error)}
-        </p>
-      ) : null}
+      {users.isError ? <FormMessage>{toMessage(users.error)}</FormMessage> : null}
 
       {!users.isPending && people.length > 0 && shown.length === 0 ? (
         <NoMatches
@@ -391,11 +389,7 @@ export function PeoplePanel() {
             onChange={setRole}
           />
 
-          {error === undefined ? null : (
-            <span role="alert" className="text-ui text-danger">
-              {error}
-            </span>
-          )}
+          {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
         </form>
       </Modal>
 

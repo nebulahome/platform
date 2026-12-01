@@ -7,14 +7,24 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Fragment, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useParams } from 'react-router';
+import { useParams } from 'react-router';
 
 import type {
   FirewallAddressDetail,
   FirewallRequestItem,
   FirewallRequests,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, PageHeader, Switch, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  cn,
+  PageHeader,
+  SearchField,
+  Switch,
+  toast,
+  ToggleChip,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import {
@@ -29,12 +39,18 @@ import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
 import { clockText } from '@/lib/format-time';
 import { useDebounced } from '@/lib/use-debounced';
-import { SearchField } from '@/routes/library/search-field';
 
 import { addressFacts, copyAddress } from './address-dialog';
-import { AddressBars, AddressStatusCard, statusClass } from './address-parts';
+import {
+  AddressBars,
+  AddressStatusCard,
+  FirewallEventLine,
+  RepeatCount,
+  RequestMethod,
+  StatusCode,
+} from './address-parts';
 import { BlockDialog } from './block-dialog';
-import { FirewallCard } from './firewall-ui';
+import { Crumb, FirewallCard, FirewallFrame } from './firewall-ui';
 
 /** The chips over the list. */
 type Result = 'all' | 'answered' | 'refused' | 'stopped';
@@ -99,7 +115,7 @@ function Tile(props: {
   readonly dot?: string;
 }) {
   return (
-    <div className="flex min-w-0 flex-col gap-1.5 rounded-card border border-border bg-surface px-4 py-3.5 shadow-edge">
+    <Card edge="lit" className="flex min-w-0 flex-col gap-1.5 px-4 py-3.5">
       <span className="flex items-center gap-1.5 text-ui-sm text-foreground-muted">
         {props.dot === undefined ? null : (
           <span aria-hidden="true" className={cn('size-1.5 rounded-full', props.dot)} />
@@ -110,7 +126,7 @@ function Tile(props: {
         {props.value.toLocaleString()}
       </span>
       <span className="text-caption text-foreground-subtle">{props.sub}</span>
-    </div>
+    </Card>
   );
 }
 
@@ -121,7 +137,6 @@ function Tile(props: {
  */
 export function RequestsPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const can = useSession((state) => state.can);
   const ip = decodeURIComponent(useParams()['ip'] ?? '');
   const [search, setSearch] = useState('');
@@ -206,18 +221,9 @@ export function RequestsPage() {
   ];
 
   return (
-    <div className="page-scroll flex min-h-0 min-w-0 grow flex-col gap-4 pt-6 pb-10 *:shrink-0">
+    <FirewallFrame gap={4}>
       <PageHeader
-        crumb={
-          <button
-            type="button"
-            className="inline-flex items-center gap-1 text-ui-sm text-foreground-subtle hover:text-foreground"
-            onClick={() => void navigate('/firewall')}
-          >
-            <AppIcon id="chevron-left" className="size-3.5" />
-            {t('nav.firewall', 'Firewall')}
-          </button>
-        }
+        crumb={<Crumb to="/firewall" label={t('nav.firewall', 'Firewall')} />}
         title={
           <span className="font-mono" title={ip}>
             {shortAddress(ip)}
@@ -320,23 +326,15 @@ export function RequestsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-1">
               {chips.map(([value, label, count]) => (
-                <button
+                <ToggleChip
                   key={value}
-                  type="button"
-                  aria-pressed={result === value}
-                  onClick={() => {
+                  label={label}
+                  count={count}
+                  isOn={result === value}
+                  onToggle={() => {
                     setResult(value);
                   }}
-                  className={cn(
-                    'inline-flex h-8 items-center gap-2 rounded-pill border px-3 text-ui-sm',
-                    result === value
-                      ? 'border-border-strong bg-surface-raised font-medium text-foreground'
-                      : 'border-transparent text-foreground-muted hover:text-foreground',
-                  )}
-                >
-                  {label}
-                  <span className="font-mono text-caption text-foreground-subtle">{count}</span>
-                </button>
+                />
               ))}
             </div>
             <span className="flex items-center gap-2.5 text-ui-sm text-foreground-muted">
@@ -351,7 +349,7 @@ export function RequestsPage() {
         </div>
 
         <div className="overflow-x-auto">
-          <div className="min-w-[820px]">
+          <div className="min-w-205">
             <div
               className={cn(
                 'grid items-center gap-3 border-t border-border px-5 py-2.5 font-mono text-label text-foreground-subtle uppercase',
@@ -428,7 +426,7 @@ export function RequestsPage() {
           }}
         />
       ) : null}
-    </div>
+    </FirewallFrame>
   );
 }
 
@@ -454,18 +452,12 @@ function LineRow(props: {
   if (item.kind === 'event') {
     const text = eventText(item.event, item.details);
     return (
-      <div className="flex items-center gap-3 border-t border-border bg-warning/5 px-5 py-2.5">
-        <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-tile bg-warning-soft text-warning">
-          <AppIcon id="bot" className="size-3.5" />
-        </span>
+      <FirewallEventLine time={item.time} className="border-t border-border px-5 py-2.5">
         <span className="text-ui-sm font-medium text-warning">{text.title}</span>
         <span className="min-w-0 flex-1 truncate text-ui-sm text-foreground-muted">
           {text.text}
         </span>
-        <span className="font-mono text-caption text-foreground-subtle">
-          {clockText(item.time)}
-        </span>
-      </div>
+      </FirewallEventLine>
     );
   }
 
@@ -499,9 +491,7 @@ function LineRow(props: {
       <span className="flex min-w-0 items-center gap-2">
         {item.kind === 'request' ? (
           <>
-            <span className="rounded-[5px] bg-surface-raised px-1.5 font-mono text-caption text-foreground-muted">
-              {item.method}
-            </span>
+            <RequestMethod method={item.method} />
             <span
               className="min-w-0 truncate font-mono text-ui-sm text-foreground"
               title={item.path}
@@ -520,23 +510,12 @@ function LineRow(props: {
             </span>
           </>
         )}
-        {repeats > 1 ? (
-          <span className="rounded-pill bg-primary/12 px-1.5 font-mono text-caption text-foreground">
-            ×{repeats.toLocaleString()}
-          </span>
-        ) : null}
+        {repeats > 1 ? <RepeatCount count={repeats} /> : null}
       </span>
       <span className="flex min-w-0 items-center gap-2 text-ui-sm text-foreground-muted">
         {item.kind === 'request' ? (
           <>
-            <span
-              className={cn(
-                'rounded-[5px] px-1.5 font-mono text-caption',
-                statusClass(item.status),
-              )}
-            >
-              {item.status}
-            </span>
+            <StatusCode status={item.status} />
             <span className="truncate">{requestResultText(item.status, item.path)}</span>
           </>
         ) : (
@@ -613,11 +592,7 @@ function GroupRuns(props: {
             {run.repeats > 1 ? ` ×${String(run.repeats)}` : ''}
           </span>
           <span>
-            <span
-              className={cn('rounded-[5px] px-1.5 font-mono text-caption', statusClass(run.status))}
-            >
-              {run.status}
-            </span>
+            <StatusCode status={run.status} />
           </span>
           <span className="text-right font-mono text-caption text-foreground-muted">
             {formatBytes(run.bytes)}

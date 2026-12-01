@@ -72,7 +72,8 @@ import { IconButton } from './icon-button.js';
  * closes it has emptied it (`Closing`).
  */
 /** What a card of a dialog is drawn as: the dialog's own, and the one beside it. */
-const CARD = 'rounded-dialog border border-border-strong bg-surface text-foreground shadow-dialog';
+const CARD =
+  'reveal rounded-dialog border border-border-strong bg-surface text-foreground shadow-dialog';
 
 /** What every dialog is: centred over a backdrop, both arriving. */
 const DIALOG = 'm-auto p-0 backdrop:bg-scrim backdrop:animate-backdrop-in';
@@ -270,6 +271,31 @@ const dialogBox = cva(cn(DIALOG, CARD, 'open:animate-dialog-in'), {
   },
   defaultVariants: { size: 'medium' },
 });
+
+/** What a dialog's actions need. */
+export type ModalActionsProps = {
+  /** The buttons at the end, in order: a quiet one, then the one that acts. */
+  readonly children: ReactNode;
+
+  /** What sits at the start, apart from them: a secondary action, a short note. */
+  readonly start?: ReactNode;
+};
+
+/**
+ * The footer of a `card` or `sections` dialog: something at the start, the buttons at the end.
+ * Those layouts spread the footer to its two ends, so the start is kept, empty if need be.
+ *
+ * @param props - See {@link ModalActionsProps}.
+ * @returns The footer's content.
+ */
+export function ModalActions(props: ModalActionsProps) {
+  return (
+    <>
+      {props.start ?? <span />}
+      <span className="flex items-center gap-2">{props.children}</span>
+    </>
+  );
+}
 
 /** What a dialog needs. */
 export type ModalProps = Pick<VariantProps<typeof dialogBox>, 'size'> & {

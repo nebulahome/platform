@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { JsonObject, LawnMowerActivity, VacuumActivity } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { durationText } from '@/lib/format-time';
@@ -31,7 +31,6 @@ import {
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import {
   MidValue,
-  PillButton,
   RoundButton,
   StatusLine,
   whenText,
@@ -287,14 +286,17 @@ function RobotTileRow(props: {
         />
       </CommandNote>
       {!model.canControl ? null : robot.isHome && start !== null ? (
-        <PillButton
-          label={start.label}
-          icon={start.icon}
+        <Button
+          variant="ghost"
+          size="compact"
           disabled={start.disabled}
-          onPress={() => {
+          onClick={() => {
             command.send(capability, start.command);
           }}
-        />
+        >
+          <AppIcon id={start.icon} size={14} />
+          {start.label}
+        </Button>
       ) : (
         <div className="flex shrink-0 gap-1.5">
           {actions.map((action) => (
@@ -412,7 +414,7 @@ export function VacuumCard(props: { readonly model: EntityCardModel }) {
     <CardFrame label={title}>
       {head}
       <div className="mt-3.5 flex min-h-0 grow">
-        <div className="flex w-[170px] shrink-0 flex-col gap-1.5">
+        <div className="flex w-42.5 shrink-0 flex-col gap-1.5">
           {stateFigure(model, robot, 26)}
           <CommandNote command={command} sending={sending}>
             <Caption>{caption}</Caption>
@@ -420,15 +422,16 @@ export function VacuumCard(props: { readonly model: EntityCardModel }) {
           {model.canControl ? (
             <div className="mt-auto flex gap-1.5">
               {main === null ? null : (
-                <PillButton
-                  label={main.label}
-                  icon={main.icon}
-                  tone="primary"
+                <Button
+                  size="compact"
                   disabled={main.disabled}
-                  onPress={() => {
+                  onClick={() => {
                     send(main);
                   }}
-                />
+                >
+                  <AppIcon id={main.icon} size={14} />
+                  {main.label}
+                </Button>
               )}
               {[robot.isHome ? null : robot.dock, robot.locate]
                 .filter((each) => each !== null)
@@ -497,24 +500,25 @@ export function VacuumCard(props: { readonly model: EntityCardModel }) {
                 {command.hasFailed ? (
                   <NoAnswer command={command} />
                 ) : (
-                  <PillButton
-                    label={
-                      chosen.length === 0
-                        ? t('dashboard.cards.robot.cleanRooms', 'Clean rooms')
-                        : t('dashboard.cards.robot.cleanCountRooms', {
-                            count: chosen.length,
-                            defaultValue_one: 'Clean {{count}} room',
-                            defaultValue_other: 'Clean {{count}} rooms',
-                          })
-                    }
-                    icon="sparkles"
-                    isWide
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    className="w-full min-w-0 shrink"
                     disabled={chosen.length === 0 || !canUse(model, 'vacuum')}
-                    onPress={() => {
+                    onClick={() => {
                       command.send('vacuum', { command: 'clean_rooms', rooms: [...chosen] });
                       setPicked([]);
                     }}
-                  />
+                  >
+                    <AppIcon id="sparkles" size={14} />
+                    {chosen.length === 0
+                      ? t('dashboard.cards.robot.cleanRooms', 'Clean rooms')
+                      : t('dashboard.cards.robot.cleanCountRooms', {
+                          count: chosen.length,
+                          defaultValue_one: 'Clean {{count}} room',
+                          defaultValue_other: 'Clean {{count}} rooms',
+                        })}
+                  </Button>
                 )}
               </div>
             </>
@@ -529,7 +533,7 @@ export function VacuumCard(props: { readonly model: EntityCardModel }) {
                 {command.hasFailed ? (
                   <NoAnswer command={command} />
                 ) : (
-                  <div className="flex min-w-0 items-center justify-between gap-2.5 py-[7px]">
+                  <div className="flex min-w-0 items-center justify-between gap-2.5 py-1.75">
                     <Caption className="text-foreground-muted">
                       {robot.isWorking
                         ? t('dashboard.cards.robot.started', 'Started')
@@ -590,11 +594,11 @@ export function MowerCard(props: { readonly model: EntityCardModel }) {
         {/* The lawn, with the mower on it - out on the grass, or at its station at the left. */}
         <div
           aria-hidden="true"
-          className="relative h-[58px] overflow-hidden rounded-field bg-[repeating-linear-gradient(90deg,color-mix(in_srgb,var(--color-success)_18%,var(--color-surface))_0_18px,color-mix(in_srgb,var(--color-success)_23%,var(--color-surface))_18px_36px)]"
+          className="relative h-14.5 overflow-hidden rounded-field bg-[repeating-linear-gradient(90deg,color-mix(in_srgb,var(--color-success)_18%,var(--color-surface))_0_18px,color-mix(in_srgb,var(--color-success)_23%,var(--color-surface))_18px_36px)]"
         >
           <span
             className={cn(
-              'absolute top-[18px] flex size-[22px] items-center justify-center rounded-[6px] bg-foreground text-surface transition-[left] duration-300 ease-out',
+              'absolute top-4.5 flex size-5.5 items-center justify-center rounded-[6px] bg-foreground text-surface transition-[left] duration-300 ease-out',
               robot.isHome || robot.activity === 'returning' ? 'left-1.5' : 'left-[calc(50%-11px)]',
             )}
           >
@@ -608,16 +612,19 @@ export function MowerCard(props: { readonly model: EntityCardModel }) {
       ) : model.canControl ? (
         <div className="flex gap-1.5">
           {buttons.map((action) => (
-            <PillButton
+            <Button
               key={action.label}
-              label={action.label}
-              icon={action.icon}
-              isWide
+              variant="ghost"
+              size="compact"
+              className="w-full min-w-0 shrink"
               disabled={action.disabled}
-              onPress={() => {
+              onClick={() => {
                 command.send('lawn_mower', action.command);
               }}
-            />
+            >
+              <AppIcon id={action.icon} size={14} />
+              {action.label}
+            </Button>
           ))}
         </div>
       ) : null}

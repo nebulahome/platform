@@ -202,9 +202,7 @@ export function BlockPickerDialog(props: BlockPickerDialogProps) {
                 key={group.title}
                 className={cn(laneClass(group.lane), 'flex flex-col gap-2')}
               >
-                <h3 className="font-mono text-label tracking-[0.08em] text-[var(--lane)] uppercase">
-                  {group.title}
-                </h3>
+                <h3 className="font-mono text-label text-[var(--lane)] uppercase">{group.title}</h3>
                 <div className="grid gap-1.5 sm:grid-cols-2">
                   {group.choices.map((choice) => {
                     const isActive = choice.value === activeValue;
@@ -236,7 +234,7 @@ export function BlockPickerDialog(props: BlockPickerDialogProps) {
                         }}
                         className={cn(
                           'flex items-center gap-3 rounded-inner border px-3 py-2.5 text-left transition-colors',
-                          'focus-visible:ring-3 focus-visible:ring-primary/25 focus-visible:outline-none',
+                          'focus-visible:shadow-focus focus-visible:outline-none',
                           isActive
                             ? 'border-primary bg-primary/10'
                             : 'border-transparent hover:bg-surface-raised',

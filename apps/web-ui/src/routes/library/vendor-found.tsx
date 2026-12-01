@@ -20,7 +20,17 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DiscoveredDevice, IntegrationVendorView } from '@nebulahome/contracts';
-import { AppIcon, Button, Checkbox, cn, TableFooter, toast, type UiIconId } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  Checkbox,
+  cn,
+  EmptyNote,
+  TableFooter,
+  toast,
+  type UiIconId,
+} from '@nebulahome/ui';
 
 import { dateTimeFormat, listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
@@ -334,15 +344,15 @@ export function VendorFound(props: VendorFoundProps) {
           {t('library.vendorFound.reading', 'Reading…')}
         </p>
       ) : rows.length === 0 ? (
-        <p className="rounded-card border border-dashed border-border-strong px-5.5 py-4 text-ui text-foreground-muted">
+        <EmptyNote>
           {t(
             'library.vendorFound.nothingFound',
             'Nothing of {{name}} found that the house does not have.',
             { name: vendor.name },
           )}
-        </p>
+        </EmptyNote>
       ) : (
-        <div className="overflow-x-auto rounded-card border border-border bg-surface">
+        <Card className="overflow-x-auto">
           <table className="w-full min-w-200 border-collapse text-left">
             <thead>
               <tr className="border-b border-border">
@@ -546,7 +556,7 @@ export function VendorFound(props: VendorFoundProps) {
               setPage(1);
             }}
           />
-        </div>
+        </Card>
       )}
     </div>
   );

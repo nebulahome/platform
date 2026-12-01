@@ -12,13 +12,23 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { BluetoothDevice, BluetoothMap } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, IconButton, Note } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  buttonFace,
+  cn,
+  GroupLabel,
+  IconButton,
+  IconWell,
+  Note,
+  SignalBars,
+} from '@nebulahome/ui';
 
-import { BluetoothLogo } from '@/components/brand-logos';
 import { relativeTime } from '@/lib/format-time';
-import { rssiBars, SignalBars } from '@/routes/library/broker-parts';
+import { rssiBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { MapCanvas, MapLabel, type CanvasPoint } from '@/routes/library/network-map/map-canvas';
+import { MapHub } from '@/routes/library/network-map/map-marks';
 import { radialLayout } from '@/routes/library/network-map/radial-layout';
 
 /** The middle of the map. */
@@ -29,12 +39,12 @@ export type BluetoothLinkLook = 'adapter' | 'wifi' | 'strong' | 'fair' | 'weak' 
 
 /** How each link is drawn. */
 const LINK_STYLES: Record<BluetoothLinkLook, CSSProperties> = {
-  adapter: { stroke: '#5b9dff', strokeWidth: 2.2, opacity: 0.9 },
+  adapter: { stroke: 'var(--color-bluetooth)', strokeWidth: 2.2, opacity: 0.9 },
   wifi: { stroke: 'var(--color-cyan)', strokeWidth: 1.5, opacity: 0.7, strokeDasharray: '5 5' },
-  strong: { stroke: '#5b9dff', strokeWidth: 2.2, opacity: 0.9 },
-  fair: { stroke: '#5b9dff', strokeWidth: 1.5, opacity: 0.45 },
+  strong: { stroke: 'var(--color-bluetooth)', strokeWidth: 2.2, opacity: 0.9 },
+  fair: { stroke: 'var(--color-bluetooth)', strokeWidth: 1.5, opacity: 0.45 },
   weak: { stroke: 'var(--color-warning)', strokeWidth: 1.5, opacity: 0.8 },
-  connected: { stroke: '#5b9dff', strokeWidth: 3, opacity: 1 },
+  connected: { stroke: 'var(--color-bluetooth)', strokeWidth: 3, opacity: 1 },
 };
 
 /** One point of the map. */
@@ -269,11 +279,7 @@ function PointShape(props: { readonly point: BluetoothPoint; readonly isSelected
   const { point, isSelected } = props;
 
   if (point.kind === 'server') {
-    return (
-      <span className="flex size-18 items-center justify-center rounded-panel border border-border-strong bg-surface-raised bluetooth-glow shadow-[0_0_0_10px_color-mix(in_oklab,#5b9dff_7%,transparent),0_0_60px_color-mix(in_oklab,#5b9dff_25%,transparent)]">
-        <BluetoothLogo width={32} height={32} />
-      </span>
-    );
+    return <MapHub broker="bluetooth" />;
   }
 
   if (point.kind === 'adapter' || point.kind === 'proxy') {
@@ -282,7 +288,7 @@ function PointShape(props: { readonly point: BluetoothPoint; readonly isSelected
         className={cn(
           'flex size-13 items-center justify-center rounded-card border-[1.5px] font-mono text-mono-ui ring-6',
           point.kind === 'adapter'
-            ? 'border-[#5b9dff]/70 bg-[#5b9dff]/14 text-[#5b9dff] ring-[#5b9dff]/6'
+            ? 'border-bluetooth/70 bg-bluetooth/14 text-bluetooth ring-bluetooth/6'
             : point.isOnline
               ? 'border-cyan/60 bg-cyan/12 text-cyan ring-cyan/6'
               : 'border-warning/60 bg-warning/12 text-warning ring-warning/6',
@@ -302,7 +308,7 @@ function PointShape(props: { readonly point: BluetoothPoint; readonly isSelected
     <span
       className={cn(
         'flex size-11 items-center justify-center rounded-full border-[1.5px] bg-surface-raised text-foreground-muted',
-        rssiBars(point.rssi) <= 1 ? 'border-warning/60' : 'border-[#5b9dff]/55',
+        rssiBars(point.rssi) <= 1 ? 'border-warning/60' : 'border-bluetooth/55',
         isSelected && 'border-primary ring-5 ring-primary/18',
       )}
     >
@@ -337,14 +343,14 @@ function PointLabel(props: {
           ? {
               name: point.name,
               line: t('brokers.bluetooth.map.thisServer', 'This server'),
-              tone: 'text-[#5b9dff]',
+              tone: 'text-bluetooth',
               isStrong: true,
             }
           : point.kind === 'adapter'
             ? {
                 name: point.name,
                 line: t('brokers.bluetooth.map.adapter', 'Local adapter'),
-                tone: 'text-[#5b9dff]',
+                tone: 'text-bluetooth',
                 isStrong: true,
               }
             : point.kind === 'proxy'
@@ -392,11 +398,11 @@ function DevicePanel(props: {
   const isWeak = rssiBars(best?.rssi ?? null) <= 1;
 
   return (
-    <div className="flex flex-col gap-3.5 rounded-card border border-border-strong bg-surface-high p-4 shadow-[0_24px_50px_-16px_rgb(0_0_0/0.95)]">
+    <div className="flex flex-col gap-3.5 rounded-card border border-border-strong bg-surface-high p-4 shadow-popover">
       <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised text-foreground-muted">
+        <IconWell>
           <AppIcon id="bluetooth" size={16} />
-        </span>
+        </IconWell>
         <span className="flex min-w-0 grow flex-col">
           <span className="truncate text-ui font-medium text-foreground">{device.name}</span>
           <span className="truncate text-caption text-foreground-muted">
@@ -408,9 +414,7 @@ function DevicePanel(props: {
         </IconButton>
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="font-mono text-label text-foreground-subtle uppercase">
-          {t('brokers.bluetooth.heardBy', 'Heard by')}
-        </span>
+        <GroupLabel>{t('brokers.bluetooth.heardBy', 'Heard by')}</GroupLabel>
         {device.heardBy.map((hearing) => (
           <span key={hearing.scannerId} className="flex items-center gap-2 text-ui-sm">
             <span className="grow truncate text-foreground">{hearing.scannerName}</span>
@@ -449,7 +453,7 @@ function DevicePanel(props: {
       <div className="flex flex-wrap items-center gap-2">
         <Link
           to={devicePath(device.deviceId)}
-          className="press inline-flex h-8 items-center gap-1.5 rounded-pill border border-border-strong bg-surface-raised px-3 text-ui-sm font-medium text-foreground hover:bg-surface-high"
+          className={buttonFace({ variant: 'ghost', size: 'compact' })}
         >
           <AppIcon id="external-link" size={14} />
           {t('brokers.bluetooth.openDevice', 'Open device')}

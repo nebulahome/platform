@@ -21,9 +21,10 @@ import { toMessage } from '@/lib/error-message';
 import { runMoment } from '@/lib/format-time';
 import { clockText, startOfDay } from '@/lib/format-time';
 import { LIBRARY_QUERY_KEYS, triggerAutomation, updateAutomation } from '@/library/api';
-import { Caption } from '@/routes/dashboard/cards/card-kit';
+import { Caption, CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { useCardSample } from '@/routes/dashboard/cards/card-sample';
+import { RoundButton, StatCell } from '@/routes/dashboard/cards/control-parts';
 import {
   nextRunOf,
   useAutomationList,
@@ -185,17 +186,15 @@ export function AutomationCard(props: AutomationCardProps) {
   if (card.automationId === NO_AUTOMATION || automation === undefined) {
     return (
       <CardFrame label={title} tone="faint">
-        <div className="flex h-8 shrink-0 items-center gap-2.5">
-          <Chip tone="paused" />
-          <span className="flex min-w-0 flex-col">
-            <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
-            <span className="truncate text-caption leading-4 text-foreground-subtle">
-              {card.automationId === NO_AUTOMATION
-                ? t('dashboard.cards.automationCard.noneYet', 'No automation yet')
-                : t('dashboard.cards.automationCard.gone', 'Not there any more')}
-            </span>
-          </span>
-        </div>
+        <CardHeadFrame
+          mark={<Chip tone="paused" />}
+          title={title}
+          subtitle={
+            card.automationId === NO_AUTOMATION
+              ? t('dashboard.cards.automationCard.noneYet', 'No automation yet')
+              : t('dashboard.cards.automationCard.gone', 'Not there any more')
+          }
+        />
       </CardFrame>
     );
   }
@@ -236,28 +235,17 @@ export function AutomationCard(props: AutomationCardProps) {
     </Caption>
   );
   const runButton = canRun ? (
-    <button
-      type="button"
-      aria-label={t('dashboard.cards.automationCard.runNow', 'Run now')}
-      title={t('dashboard.cards.automationCard.runNow', 'Run now')}
-      disabled={run.isPending}
-      className={cn(
-        'press-scale relative z-10 flex shrink-0 items-center justify-center rounded-pill border border-border-strong bg-surface-raised text-foreground',
-        'transition-colors duration-150 hover:enabled:bg-surface-high disabled:opacity-60',
-        card.w === 1 ? 'size-7.5' : 'size-8',
-      )}
-      onClick={() => {
-        run.mutate();
-      }}
-    >
-      {run.isPending ? (
-        <span className="inline-flex animate-spin">
-          <AppIcon id="loader-circle" size={15} />
-        </span>
-      ) : (
-        <AppIcon id="play" size={15} />
-      )}
-    </button>
+    <span className="relative z-10 inline-flex">
+      <RoundButton
+        label={t('dashboard.cards.automationCard.runNow', 'Run now')}
+        icon="play"
+        size={card.w === 1 ? 30 : 32}
+        isBusy={run.isPending}
+        onPress={() => {
+          run.mutate();
+        }}
+      />
+    </span>
   ) : null;
   const toggleSwitch = canSwitch ? (
     <span className="relative z-10 inline-flex">
@@ -273,15 +261,7 @@ export function AutomationCard(props: AutomationCardProps) {
     </span>
   ) : null;
   const head = (
-    <div className="flex h-8 min-w-0 shrink-0 items-center gap-2.5">
-      <Chip tone={tone} />
-      <span className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
-        <span className="truncate text-caption leading-4 text-foreground-subtle">
-          {kindName('automation')}
-        </span>
-      </span>
-    </div>
+    <CardHeadFrame mark={<Chip tone={tone} />} title={title} subtitle={kindName('automation')} />
   );
 
   if (card.w === 1) {
@@ -305,27 +285,15 @@ export function AutomationCard(props: AutomationCardProps) {
       <div className="flex h-full items-center gap-5">
         <div className="w-40 shrink-0">{head}</div>
         <div className="grid min-w-0 grow grid-cols-2 gap-3">
-          <span className="flex min-w-0 flex-col gap-[3px]">
-            <span className="text-label text-foreground-subtle">
-              {t('dashboard.cards.automationCard.lastRun', 'Last run')}
-            </span>
-            <span
-              className={cn(
-                'truncate text-title font-medium tabular-nums',
-                hasFailed ? 'text-danger' : 'text-foreground',
-              )}
-            >
-              {lastWords}
-            </span>
-          </span>
-          <span className="flex min-w-0 flex-col gap-[3px]">
-            <span className="text-label text-foreground-subtle">
-              {t('dashboard.cards.automationCard.next', 'Next')}
-            </span>
-            <span className="truncate text-title font-medium text-foreground tabular-nums">
-              {isOn ? nextWords : t('dashboard.cards.automationCard.paused', 'Paused')}
-            </span>
-          </span>
+          <StatCell
+            label={t('dashboard.cards.automationCard.lastRun', 'Last run')}
+            className={hasFailed ? 'text-danger' : undefined}
+          >
+            {lastWords}
+          </StatCell>
+          <StatCell label={t('dashboard.cards.automationCard.next', 'Next')}>
+            {isOn ? nextWords : t('dashboard.cards.automationCard.paused', 'Paused')}
+          </StatCell>
         </div>
         <div className="flex shrink-0 items-center gap-2.5">
           {runButton}

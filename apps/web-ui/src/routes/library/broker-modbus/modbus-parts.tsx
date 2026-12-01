@@ -5,10 +5,9 @@
 import { useTranslation } from 'react-i18next';
 
 import type { ModbusDevice } from '@nebulahome/contracts';
-import { AppIcon, cn, Pill } from '@nebulahome/ui';
+import { AppIcon, CapabilityChip, cn, CountTag, Pill } from '@nebulahome/ui';
 
 import { relativeTime } from '@/lib/format-time';
-import { CapabilityChip, CountTag } from '@/routes/library/broker-parts';
 
 /** One gateway: a server at an address, and the devices behind it. */
 export type Gateway = {

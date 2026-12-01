@@ -5,7 +5,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { ApiPackageDetail, InstalledPackage } from '@nebulahome/contracts';
-import { Button, Section, toast } from '@nebulahome/ui';
+import { Button, Card, Section, toast } from '@nebulahome/ui';
 
 import { usePackageSetup } from '@/packages/use-package-setup';
 import { VendorSetupFields } from '@/routes/library/vendor-setup-dialog';
@@ -46,7 +46,7 @@ export function PackageConfiguration(props: PackageConfigurationProps) {
         'Saving starts it again with what is saved. Nothing else restarts.',
       )}
     >
-      <div className="flex flex-col gap-5 rounded-card border border-border bg-surface p-5.5">
+      <Card padding="large" className="flex flex-col gap-5">
         <fieldset disabled={!canConfigure} className="contents">
           <VendorSetupFields form={form} />
         </fieldset>
@@ -65,7 +65,7 @@ export function PackageConfiguration(props: PackageConfigurationProps) {
             )}
           </p>
         )}
-      </div>
+      </Card>
     </Section>
   );
 }

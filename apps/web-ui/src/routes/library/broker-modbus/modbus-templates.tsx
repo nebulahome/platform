@@ -15,12 +15,24 @@ import {
   type ModbusTemplate,
   type ModbusTemplateRecord,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Collapse, IconButton, RowList, Section, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  cn,
+  Collapse,
+  IconButton,
+  IconWell,
+  NoMatches,
+  RowList,
+  SearchField,
+  Section,
+  toast,
+} from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
 import { saveJsonFile } from '@/library/library-file';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
+import { EmptyLine } from '@/routes/library/broker-parts';
 
 import { parseFile, documentOf, fileNameOf } from './template-editor/template-model';
 
@@ -198,12 +210,12 @@ export function ModbusTemplates(props: ModbusTemplatesProps) {
         <>
           <Section title={t('brokers.modbus.yours', 'Yours')}>
             {own.length === 0 ? (
-              <p className="text-ui text-foreground-subtle">
+              <EmptyLine>
                 {t(
                   'brokers.modbus.noTemplates',
                   'No template of yours yet. Start one, import a file, or duplicate an integration’s.',
                 )}
-              </p>
+              </EmptyLine>
             ) : keptOwn.length === 0 ? null : (
               <RowList>
                 {keptOwn.map((template) => (
@@ -212,9 +224,9 @@ export function ModbusTemplates(props: ModbusTemplatesProps) {
                       to={`/brokers/modbus/templates/${template.id}`}
                       className="flex min-w-0 grow basis-60 items-center gap-3"
                     >
-                      <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-cyan/14 text-cyan">
+                      <IconWell size={32} tone="cyan">
                         <AppIcon id="braces" size={15} />
-                      </span>
+                      </IconWell>
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="truncate text-ui font-medium text-foreground hover:text-primary">
                           {template.document.name}
@@ -290,10 +302,7 @@ export function ModbusTemplates(props: ModbusTemplatesProps) {
               <div className="flex flex-col gap-3">
                 {groups.map((group, index) =>
                   needle !== '' && group.kept.length === 0 ? null : (
-                    <div
-                      key={group.vendorId}
-                      className="overflow-hidden rounded-card border border-border bg-surface"
-                    >
+                    <Card className="overflow-hidden" key={group.vendorId}>
                       <button
                         type="button"
                         aria-expanded={isOpen(group.vendorId, index)}
@@ -374,7 +383,7 @@ export function ModbusTemplates(props: ModbusTemplatesProps) {
                           ))}
                         </ul>
                       </Collapse>
-                    </div>
+                    </Card>
                   ),
                 )}
               </div>

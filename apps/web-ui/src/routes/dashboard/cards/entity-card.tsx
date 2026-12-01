@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardEntityCard, EntityView, IconView } from '@nebulahome/contracts';
-import { AppIcon, toast } from '@nebulahome/ui';
+import { AppIcon, Button, IconWell, toast } from '@nebulahome/ui';
 
 import { allowedSizes, cardKindOf, snapSize, type EntityCardKind } from '@/dashboard/card-sizes';
 import { toMessage } from '@/lib/error-message';
@@ -25,7 +25,7 @@ import { readingOf } from '@/library/entity-reading';
 import { BinaryCard } from '@/routes/dashboard/cards/binary-card';
 import { CalendarCard } from '@/routes/dashboard/cards/calendar-card';
 import { CameraCard } from '@/routes/dashboard/cards/camera-card';
-import { Caption } from '@/routes/dashboard/cards/card-kit';
+import { Caption, CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame, CardTapContext, type CardTap } from '@/routes/dashboard/cards/card-parts';
 import { MowerCard, VacuumCard } from '@/routes/dashboard/cards/control-card';
 import { CustomCard } from '@/routes/dashboard/cards/control-custom-card';
@@ -133,7 +133,7 @@ export function MissingCard(props: MissingCardProps) {
             <span className="text-ui font-medium">{removed}</span>
             <Caption>{card.entityId}</Caption>
           </div>
-          <span className="max-w-[220px] text-ui-sm text-foreground-muted">
+          <span className="max-w-55 text-ui-sm text-foreground-muted">
             {t(
               'dashboard.cards.entityCard.keepsItsPlace',
               'The card keeps its place until you pick another entity or remove it.',
@@ -146,17 +146,15 @@ export function MissingCard(props: MissingCardProps) {
   }
 
   const head = (
-    <div className="flex h-8 min-w-0 shrink-0 items-center gap-2.5">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-field bg-warning/14 text-warning">
-        <AppIcon id="triangle-alert" size={16} />
-      </span>
-      <div className="flex min-w-0 grow flex-col">
-        <span className="truncate text-ui leading-[18px] font-medium">{removed}</span>
-        <span className="truncate text-caption leading-4 text-foreground-subtle">
-          {card.entityId}
-        </span>
-      </div>
-    </div>
+    <CardHeadFrame
+      mark={
+        <IconWell size={32} tone="warning">
+          <AppIcon id="triangle-alert" size={16} />
+        </IconWell>
+      }
+      title={removed}
+      subtitle={card.entityId}
+    />
   );
 
   return (
@@ -233,16 +231,16 @@ function DisabledCard(props: {
     },
   });
   const action = canEnable ? (
-    <button
-      type="button"
+    <Button
+      variant="ghost"
+      size="compact"
       disabled={enable.isPending}
-      className="press-scale inline-flex h-7.5 shrink-0 items-center rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui-sm font-medium text-foreground hover:enabled:bg-surface-high disabled:opacity-60"
       onClick={() => {
         enable.mutate();
       }}
     >
       {t('dashboard.cards.entityCard.enable', 'Enable')}
-    </button>
+    </Button>
   ) : (
     <Caption>{t('dashboard.cards.entityCard.askAnAdmin', 'Ask an admin')}</Caption>
   );
@@ -258,15 +256,7 @@ function DisabledCard(props: {
   if (isCompact) {
     return (
       <CardFrame label={title} tone="faint">
-        <div className="flex h-8 shrink-0 items-center gap-2.5">
-          {tile}
-          <div className="flex min-w-0 grow flex-col">
-            <span className="truncate text-ui leading-[18px] font-medium">{title}</span>
-            <span className="truncate text-caption leading-4 text-foreground-subtle">
-              {entity.areaName}
-            </span>
-          </div>
-        </div>
+        <CardHeadFrame mark={tile} title={title} subtitle={entity.areaName} />
         <div className="grow" />
         <div className="flex items-center justify-between gap-2.5">
           <Caption>{t('dashboard.cards.entityCard.disabled', 'Disabled')}</Caption>

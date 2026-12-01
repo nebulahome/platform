@@ -15,9 +15,14 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon, cn, useNow, type UiIconId } from '@nebulahome/ui';
 
 import { hasCapability, paramsOf } from '@/library/entity-control';
+import { CoverArt, TvScreen } from '@/routes/library/entity/sheet/illustrations/media-art';
 import { ListViewContext, OptionList } from '@/routes/library/entity/sheet/parts/option-list';
-import { BlockHead, useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls';
-import { SendingSpinner } from '@/routes/library/entity/sheet/parts/sheet-parts';
+import {
+  RangeOverlay,
+  SheetBlock,
+  useSinceLine,
+} from '@/routes/library/entity/sheet/parts/sheet-controls';
+import { EndLabels, SendingSpinner } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
 import { usePendingValue } from '@/routes/library/entity/use-pending-value';
 
@@ -65,20 +70,14 @@ function LineSlider(props: LineSliderProps) {
         // eslint-disable-next-line react/forbid-dom-props -- the knob sits at the value
         style={{ left: `calc(${String(value)}% - 6px)` }}
       />
-      <input
-        type="range"
+      <RangeOverlay
+        label={label}
+        value={value}
         min={0}
         max={100}
-        value={value}
         disabled={disabled}
-        aria-label={label}
-        onChange={(event) => {
-          onChange(Number(event.target.value));
-        }}
-        onPointerUp={(event) => {
-          onCommit(Number(event.currentTarget.value));
-        }}
-        className="entity-range absolute inset-0 m-0 size-full cursor-grab opacity-0 active:cursor-grabbing"
+        onChange={onChange}
+        onCommit={onCommit}
       />
     </div>
   );
@@ -246,18 +245,7 @@ export function MediaBody(props: SheetBodyProps) {
    */
   const art = (size: 'large' | 'small'): ReactNode =>
     player.mediaImagePath === undefined || player.mediaImagePath === brokenArt ? (
-      <span
-        aria-hidden="true"
-        className={cn(
-          'relative block shrink-0 overflow-hidden rounded-inner bg-[radial-gradient(circle_at_30%_30%,#ffb35c_0%,#ff5c9d_35%,#5b3fd1_70%,#1b1f35_100%)]',
-          size === 'large'
-            ? 'size-47 shadow-[0_30px_70px_-20px_color-mix(in_oklab,var(--color-media)_60%,transparent),0_0_0_1px_rgb(255_255_255/0.08)]'
-            : 'size-24 shadow-[0_18px_40px_-14px_rgb(91_63_209/0.7)]',
-        )}
-      >
-        <span className="absolute inset-0 bg-[repeating-radial-gradient(circle_at_70%_75%,rgb(255_255_255/0.06)_0_2px,transparent_2px_8px)]" />
-        <span className="absolute inset-0 bg-linear-135 from-white/16 to-white/0 to-45%" />
-      </span>
+      <CoverArt size={size} />
     ) : (
       <img
         src={player.mediaImagePath}
@@ -468,7 +456,7 @@ export function MediaBody(props: SheetBodyProps) {
         </div>
         {transport}
         {volumeRow}
-        <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+        <span className="text-ui-sm text-foreground-subtle">
           {t(
             'entity.sheet.media.onlyPlay',
             'Only play, pause and volume: no source, power or progress.',
@@ -500,7 +488,7 @@ export function MediaBody(props: SheetBodyProps) {
             <AppIcon id={sourceIcon} size={15} />
             {player.source ?? t('entity.sheet.media.noSource', 'No source')}
             {sources.length > 4 ? (
-              <span className="ml-0.5 font-mono text-[10px] text-foreground-subtle">
+              <span className="ml-0.5 font-mono text-micro text-foreground-subtle">
                 {sources.length}
               </span>
             ) : null}
@@ -528,23 +516,14 @@ export function MediaBody(props: SheetBodyProps) {
       </div>
 
       {isTv && player.mediaImagePath === undefined && player.mediaTitle === undefined ? (
-        <div className="relative h-42.5 overflow-hidden rounded-card border border-border-strong bg-[radial-gradient(80%_90%_at_30%_20%,rgb(167_139_250/0.35),transparent_60%),linear-gradient(160deg,#1b1f3a,#0e1020)]">
-          <div className="absolute bottom-4 left-4.5 flex flex-col gap-1">
-            <span className="text-[22px] font-medium tracking-[-0.02em]">
-              {player.source ?? entity.name}
-            </span>
-            <span className="text-caption text-foreground-muted">
-              {t('entity.sheet.media.noPicture', '{{since}} · no picture from the source', {
-                since,
-              })}
-            </span>
-          </div>
-          <span className="absolute top-3.5 right-4 flex text-foreground-subtle">
-            <AppIcon id="tv" size={26} />
-          </span>
-        </div>
+        <TvScreen
+          title={player.source ?? entity.name}
+          line={t('entity.sheet.media.noPicture', '{{since}} · no picture from the source', {
+            since,
+          })}
+        />
       ) : isLive ? (
-        <div className="relative flex size-47 items-center justify-center self-center overflow-hidden rounded-inner bg-linear-145 from-[#3a1d5c] to-danger text-white shadow-[0_30px_70px_-20px_color-mix(in_oklab,var(--color-danger)_55%,transparent)]">
+        <div className="relative flex size-47 items-center justify-center self-center overflow-hidden rounded-inner bg-linear-145 from-art-radio to-danger text-white shadow-[0_30px_70px_-20px_color-mix(in_oklab,var(--color-danger)_55%,transparent)]">
           {[90, 140, 190].map((ring, index) => (
             <span
               key={ring}
@@ -601,7 +580,7 @@ export function MediaBody(props: SheetBodyProps) {
 
       {isLive ? (
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-6.5 items-center gap-1.75 rounded-pill border border-danger/35 bg-danger/12 px-2.5 text-[11px] font-semibold tracking-[0.08em] text-danger">
+          <span className="inline-flex h-6.5 items-center gap-1.75 rounded-pill border border-danger/35 bg-danger/12 px-2.5 text-micro font-semibold tracking-[0.08em] text-danger">
             <span className="entity-blink size-1.75 rounded-full bg-danger" />
             {t('entity.sheet.media.live', 'LIVE')}
           </span>
@@ -626,10 +605,7 @@ export function MediaBody(props: SheetBodyProps) {
               send({ command: 'seek', positionSeconds: seconds });
             }}
           />
-          <div className="flex justify-between font-mono text-[10px] text-foreground-subtle">
-            <span>{clock(playedTo)}</span>
-            <span>{clock(duration)}</span>
-          </div>
+          <EndLabels labels={[clock(playedTo), clock(duration)]} />
         </div>
       ) : null}
 
@@ -637,13 +613,12 @@ export function MediaBody(props: SheetBodyProps) {
       {volumeRow}
 
       {params.soundModes.length === 0 ? null : (
-        <div className="flex flex-col gap-2.5">
-          <BlockHead
-            title={t('entity.sheet.media.soundMode', 'Sound mode')}
-            aside={t('entity.sheet.media.fromThePlayer', '{{count}} from the player', {
-              count: params.soundModes.length,
-            })}
-          />
+        <SheetBlock
+          title={t('entity.sheet.media.soundMode', 'Sound mode')}
+          aside={t('entity.sheet.media.fromThePlayer', '{{count}} from the player', {
+            count: params.soundModes.length,
+          })}
+        >
           <OptionList
             title={t('entity.sheet.media.soundMode', 'Sound mode')}
             options={params.soundModes.map((value) => ({ value }))}
@@ -655,7 +630,7 @@ export function MediaBody(props: SheetBodyProps) {
               send({ command: 'set_sound_mode', soundMode });
             }}
           />
-        </div>
+        </SheetBlock>
       )}
     </div>
   );

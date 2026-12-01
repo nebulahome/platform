@@ -13,6 +13,15 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
 
+import { GroupLabel } from './group-label.js';
+
+/**
+ * A link in the crumb slot: the page above, in the interface's own type rather than the slot's
+ * mono capitals.
+ */
+export const PAGE_CRUMB =
+  'rounded-chip font-sans text-ui-sm tracking-normal normal-case transition-colors hover:text-foreground';
+
 /** What a page header needs. */
 export type PageHeaderProps = {
   /** The page's title: one per screen. */
@@ -48,9 +57,9 @@ export function PageHeader(props: PageHeaderProps) {
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="flex min-w-0 flex-col gap-2">
           {crumb === undefined ? null : (
-            <div className="flex items-center gap-1.5 font-mono text-label text-foreground-subtle uppercase">
+            <GroupLabel as="div" className="flex items-center gap-1.5">
               {crumb}
-            </div>
+            </GroupLabel>
           )}
           <div className="flex flex-wrap items-baseline gap-x-3.5 gap-y-1">
             <h1 className="text-display font-medium break-words text-foreground">{title}</h1>

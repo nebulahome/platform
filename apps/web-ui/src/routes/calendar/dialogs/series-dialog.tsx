@@ -6,7 +6,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, Modal, RadioGroup } from '@nebulahome/ui';
+import { AppIcon, Button, cn, Modal, ModalActions, RadioGroup } from '@nebulahome/ui';
 
 /** What the dialog asks for. */
 export type SeriesPurpose = 'move' | 'change' | 'delete';
@@ -83,10 +83,13 @@ export function SeriesDialog(props: SeriesDialogProps) {
             : t('calendar.series.whatChanges', 'What should change?')
       }
       footer={
-        <>
-          <Button variant="ghost" disabled={isBusy} onClick={props.onCancel}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
+        <ModalActions
+          start={
+            <Button variant="ghost" disabled={isBusy} onClick={props.onCancel}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+          }
+        >
           <Button
             variant={isDelete ? 'danger' : 'primary'}
             isBusy={isBusy}
@@ -100,7 +103,7 @@ export function SeriesDialog(props: SeriesDialogProps) {
                 ? t('calendar.series.move', 'Move')
                 : t('common.save', 'Save')}
           </Button>
-        </>
+        </ModalActions>
       }
     >
       <RadioGroup<SeriesChoice>

@@ -24,44 +24,74 @@ import {
 import {
   AppIcon,
   Badge,
+  Button,
+  Callout,
+  CapabilityChip,
+  Card,
+  CardHead,
+  Chip,
+  ChoiceCard,
+  ColorSwatches,
+  ConfirmDialog,
+  CopyButton,
+  CountTag,
+  DataTable,
   DetailHero,
+  DetailPlaceholder,
+  DeviceTag,
+  EmptyNote,
+  Facet,
   FactGrid,
   FilterChips,
+  FormMessage,
+  GroupLabel,
   HealthCard,
   HealthStrip,
   HERO_BACK,
   HeroFact,
   HeroMark,
   HoldButton,
+  IconButton,
+  IconWell,
+  Kbd,
   ListRow,
   MenuButton,
+  Modal,
+  ModalMark,
+  NoMatches,
   Note,
   OverflowMenu,
-  RadioGroup,
-  RowList,
-  ROW_LIST_MORE,
-  Section as KitSection,
-  TableFooter,
-  Tabs,
-  type BadgeTone,
-  Button,
-  ColorSwatches,
-  IconButton,
-  Modal,
   Panel,
   PanelNote,
   PanelRow,
   Pill,
+  RadioGroup,
+  Refusal,
+  ROW_LIST_MORE,
+  RowList,
+  SaveBar,
+  SearchField,
+  Section as KitSection,
+  SegmentBar,
   Segmented,
-  SetupSteps,
   SelectField,
+  SetupSteps,
+  ShowOnly,
+  SignalBars,
   Slider,
+  Snippet,
+  SortHeader,
+  StatusFacet,
   Stepper,
   Switch,
+  TableFooter,
+  Tabs,
   TagChip,
   TextField,
   toast,
   Toaster,
+  ToggleChip,
+  type BadgeTone,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -74,8 +104,9 @@ import { Sidebar } from '@/components/sidebar';
 import { CONTAINER_QUERY_KEYS } from '@/containers/api';
 import { AppWindowsSample } from '@/gallery-app-windows';
 import { BrokerGallery } from '@/gallery-brokers';
-import { FirewallSample } from '@/gallery-firewall';
+import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
+import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -97,8 +128,6 @@ import { ModbusBrokerPage } from '@/routes/library/broker-modbus-page';
 import { DeviceDialog } from '@/routes/library/device-dialog';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { EntityField } from '@/routes/library/entity-field';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
 import { WaysTag } from '@/routes/library/transport-marks';
 import { ListenerCallout, PassedOverPanel } from '@/routes/library/vendor-hearing';
 import { PairingButton, PairingPanel, type PairingState } from '@/routes/library/vendor-pairing';
@@ -592,9 +621,10 @@ function FirstRunSample() {
           setStep(Number(value));
         }}
       />
+      {/* `transform-gpu` makes the frame hold the layout's fixed sky, which would otherwise cover the page. */}
       <div
         data-sample="/setup"
-        className="relative h-[62rem] w-full overflow-hidden rounded-panel border border-border"
+        className="relative h-[62rem] w-full transform-gpu overflow-hidden rounded-panel border border-border"
       >
         <AuthLayout
           isWide
@@ -607,6 +637,48 @@ function FirstRunSample() {
         </AuthLayout>
       </div>
     </div>
+  );
+}
+
+/**
+ * The question before something that cannot be taken back, in its two tones.
+ *
+ * @returns The sample.
+ */
+function ConfirmSample() {
+  const [tone, setTone] = useState<'danger' | 'primary' | null>(null);
+
+  return (
+    <>
+      <Button
+        variant="danger"
+        onClick={() => {
+          setTone('danger');
+        }}
+      >
+        Delete…
+      </Button>
+      <Button
+        onClick={() => {
+          setTone('primary');
+        }}
+      >
+        Restart…
+      </Button>
+      <ConfirmDialog
+        isOpen={tone !== null}
+        onClose={() => {
+          setTone(null);
+        }}
+        title={tone === 'danger' ? 'Delete Evening lights?' : 'Restart the hub?'}
+        description="It stops running at once."
+        confirmLabel={tone === 'danger' ? 'Delete' : 'Restart'}
+        onConfirm={() => {
+          setTone(null);
+        }}
+        tone={tone ?? 'danger'}
+      />
+    </>
   );
 }
 
@@ -812,6 +884,7 @@ function ListPartsSample() {
  * @returns The page.
  */
 function Gallery() {
+  useRevealHighlight();
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [select, setSelect] = useState('member');
   const [segment, setSegment] = useState('system');
@@ -1073,6 +1146,316 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Group label"
+          note="The small capitals over a group: subtle by default, muted where nothing else names it."
+        >
+          <GroupLabel>Account</GroupLabel>
+          <GroupLabel tone="muted">Step 3 of 7</GroupLabel>
+          <GroupLabel tone="success">Today</GroupLabel>
+        </Section>
+
+        <Section
+          title="Card"
+          note="One surface: three curves, a lit edge where it stands on the page, five paddings, and the warning border."
+        >
+          <Card padding="compact">Compact · card</Card>
+          <Card radius="panel" edge="lit" padding="medium">
+            Medium · panel · lit
+          </Card>
+          <Card radius="inner" padding="large">
+            Large · inner
+          </Card>
+          <Card tone="warning" padding="medium">
+            Warning
+          </Card>
+          <Card edge="lit" className="w-full overflow-hidden">
+            <CardHead
+              title="Traffic"
+              sub="Every connection in the last 24 hours"
+              action={<Button size="compact">Filter</Button>}
+            />
+            <div className="h-20" />
+          </Card>
+        </Section>
+
+        <Section
+          title="Icon well"
+          note="An icon in a rounded square; the curve follows the size, the colour is the icon's at 14%."
+        >
+          {([28, 32, 36, 40, 44, 48] as const).map((size) => (
+            <IconWell key={size} size={size}>
+              <AppIcon id="lightbulb" size={size / 2} />
+            </IconWell>
+          ))}
+          {(
+            [
+              'primary',
+              'success',
+              'warning',
+              'danger',
+              'cyan',
+              'violet',
+              'thread',
+              'bluetooth',
+              'infrared',
+              'serial',
+            ] as const
+          ).map((tone) => (
+            <IconWell key={tone} tone={tone}>
+              <AppIcon id="radio" size={18} />
+            </IconWell>
+          ))}
+          <IconWell size={44} look="framed">
+            <AppIcon id="shield-check" size={20} />
+          </IconWell>
+        </Section>
+
+        <Section
+          title="Key and empty note"
+          note="A key where it does something; a dashed line where nothing is yet."
+        >
+          <Kbd>/</Kbd>
+          <Kbd>Esc</Kbd>
+          <EmptyNote>No devices found on this network.</EmptyNote>
+        </Section>
+
+        <Section
+          title="Chip"
+          note="A short fact in a colour, without a dot: not a status, not a label."
+        >
+          {(
+            [
+              'neutral',
+              'primary',
+              'success',
+              'warning',
+              'danger',
+              'cyan',
+              'thread',
+              'bluetooth',
+              'infrared',
+              'serial',
+            ] as const
+          ).map((tone) => (
+            <Chip key={tone} tone={tone}>
+              {tone}
+            </Chip>
+          ))}
+          <Chip size="small" tone="primary" icon={<AppIcon id="check" size={12} />}>
+            Paired
+          </Chip>
+        </Section>
+
+        <Section title="Save bar" note="At the foot of a settings page once something is changed.">
+          <div className="w-full">
+            <SaveBar count={2} onDiscard={doNothing} onSave={doNothing} />
+          </div>
+          <div className="w-full">
+            <SaveBar
+              count={1}
+              error="The server did not answer."
+              onDiscard={doNothing}
+              onSave={doNothing}
+              isBusy
+            />
+          </div>
+        </Section>
+
+        <Section
+          title="Data table"
+          note="Mono capitals over the columns, rows split by lines, scrolled sideways when narrow."
+        >
+          <div className="w-full">
+            <DataTable headings={['Device', 'Address', 'Heard by']}>
+              <tr className="border-t border-border first:border-t-0">
+                <td className="py-3 pr-4 pl-5 text-ui">Desk lamp</td>
+                <td className="py-3 pr-4 font-mono text-mono-caption">A4:C1:38:0F:22:91</td>
+                <td className="py-3 pr-4 text-ui-sm text-foreground-muted">Kitchen proxy</td>
+              </tr>
+              <tr className="border-t border-border first:border-t-0">
+                <td className="py-3 pr-4 pl-5 text-ui">Thermometer</td>
+                <td className="py-3 pr-4 font-mono text-mono-caption">C8:47:8C:00:11:7A</td>
+                <td className="py-3 pr-4 text-ui-sm text-foreground-muted">This server</td>
+              </tr>
+            </DataTable>
+          </div>
+        </Section>
+
+        <Section
+          title="Toggle chip"
+          note="A filter or a legend you can switch: raised while on, bare while off."
+        >
+          <ToggleChip isOn label="All" count={128} onToggle={doNothing} />
+          <ToggleChip isOn={false} label="Stopped" count={4} onToggle={doNothing} />
+          <ToggleChip isOn dot="primary" label="Let in" count="1.2k" onToggle={doNothing} />
+          <ToggleChip
+            isOn={false}
+            dot="tag-orange"
+            label="Stopped"
+            count="31"
+            onToggle={doNothing}
+          />
+          <ToggleChip isOn dot="tag-teal" label="Your network" count="3.4k" />
+          <ToggleChip isOn size="large" label="Internet" count={12} onToggle={doNothing} />
+        </Section>
+
+        <Section
+          title="Callout"
+          note="A notice in a page: what happens, then what still works and what to do."
+        >
+          <div className="flex w-full flex-col gap-3">
+            <Callout tone="info" icon="info" title="Watching only">
+              <p className="m-0 text-ui-sm text-foreground-muted">
+                Rules are kept and apply once blocking is back.
+              </p>
+            </Callout>
+            <Callout tone="success" icon="circle-check" title="Location data is up to date" />
+            <Callout
+              tone="warning"
+              icon="triangle-alert"
+              title="Sizes are not measured on this computer"
+            >
+              <p className="m-0 text-ui-sm text-foreground-muted">
+                Turn on connection accounting on the host.
+              </p>
+            </Callout>
+            <Callout tone="danger" icon="shield-x" title="The firewall stopped watching" />
+          </div>
+        </Section>
+
+        <Section
+          title="Segment bar"
+          note="Shares of a whole as coloured segments: thin in a row, on the well; thick as a card's gauge."
+        >
+          <div className="flex w-full flex-col gap-4">
+            <SegmentBar
+              segments={[
+                { id: 'in', share: 0.62, fill: 'bg-primary' },
+                { id: 'stop', share: 0.21, fill: 'bg-tag-orange' },
+                { id: 'out', share: 0.004, fill: 'bg-tag-cyan' },
+              ]}
+            />
+            <SegmentBar
+              size="thick"
+              segments={[
+                { id: 'core', share: 0.18, fill: 'bg-primary' },
+                { id: 'media', share: 0.34, fill: 'bg-tag-violet' },
+                { id: 'free', share: 0.48, fill: 'bg-surface-raised' },
+              ]}
+            />
+          </div>
+        </Section>
+
+        <Section
+          title="Facets"
+          note="The pieces of a filter sheet: the Status facet, a facet framing a control, one Show only switch."
+        >
+          <div className="w-85 rounded-card border border-border-strong bg-surface">
+            <StatusFacet
+              choices={[
+                { value: 'online', label: 'Online', dot: 'bg-success', count: 7 },
+                { value: 'offline', label: 'Offline', dot: 'bg-danger', count: 2 },
+                { value: 'never', label: 'Never seen', dot: 'bg-border-strong', count: 0 },
+              ]}
+              chosen={['offline']}
+              onToggle={doNothing}
+            />
+            <Facet title="Show only">
+              <ShowOnly
+                icon="triangle-alert"
+                label="Missing entities"
+                isOn={false}
+                onChange={doNothing}
+              />
+            </Facet>
+          </div>
+        </Section>
+
+        <Section
+          title="Broker pieces"
+          note="Shared by the brokers and beyond: a count, a capability, a device's tag, signal bars, a choice card, a copy button and a snippet."
+        >
+          <div className="flex w-full flex-col gap-3">
+            <span className="flex flex-wrap items-center gap-2">
+              <CountTag>12 buttons</CountTag>
+              <CountTag isLit>2 of 12</CountTag>
+              <CapabilityChip>RF 433</CapabilityChip>
+              <DeviceTag name="Living room TV" vendorName="Broadlink" />
+              <SignalBars lit={3} label="Good signal" />
+              <SignalBars lit={1} label="Weak signal" />
+              <CopyButton value="a4:c1:38:0f:22:9e" />
+              <CopyButton value="a4:c1:38:0f:22:9e" isCompact />
+            </span>
+            <ChoiceCard isChosen onSelect={() => undefined} trailing="Recommended">
+              This server’s adapter
+            </ChoiceCard>
+            <ChoiceCard isChosen={false} isDisabled onSelect={() => undefined} trailing="In use">
+              A proxy
+            </ChoiceCard>
+            <Snippet code={'devices:\n  - /dev/ttyUSB0:/dev/ttyUSB0'} />
+          </div>
+        </Section>
+
+        <Section
+          title="Sort header and placeholders"
+          note="A heading that sorts its column; the dashed line while a page reads; the panel when the read failed."
+        >
+          <div role="row" className="flex w-full gap-8">
+            <SortHeader
+              column="name"
+              label="Name"
+              paging={{ sort: 'name', direction: 'asc', toggleSort: doNothing }}
+            />
+            <SortHeader
+              column="area"
+              label="Area"
+              paging={{ sort: 'name', direction: 'asc', toggleSort: doNothing }}
+            />
+          </div>
+          <div className="w-full">
+            <DetailPlaceholder>Reading…</DetailPlaceholder>
+          </div>
+          <div className="w-full">
+            <DetailPlaceholder isProblem>The server did not answer.</DetailPlaceholder>
+          </div>
+          <div className="w-full">
+            <Refusal>The server did not answer.</Refusal>
+          </div>
+        </Section>
+
+        <Section
+          title="Form message"
+          note="Under a form: what failed is an alert, read out at once; what worked and a quiet note are a status."
+        >
+          <FormMessage>The password is wrong.</FormMessage>
+          <FormMessage tone="success">Saved.</FormMessage>
+          <FormMessage tone="muted" icon={<AppIcon id="clock" size={14} />}>
+            Sent 2 minutes ago
+          </FormMessage>
+        </Section>
+
+        <Section
+          title="Confirm dialog"
+          note="Cancel, always the quiet ghost, then the button that does it: danger or primary."
+        >
+          <ConfirmSample />
+        </Section>
+
+        <Section
+          title="Dialog mark"
+          note="The square before a dialog's title, in the dialog's tone."
+        >
+          {(['neutral', 'primary', 'success', 'warning', 'danger'] as const).map((tone) => (
+            <ModalMark key={tone} tone={tone}>
+              <AppIcon id="calendar-plus" size={20} />
+            </ModalMark>
+          ))}
+          <ModalMark tagColor="red">
+            <AppIcon id="flag" size={20} />
+          </ModalMark>
+        </Section>
+
+        <Section
           title="Tag chip"
           note="Twelve hues and one meaning: a tag the owner made. The dot is there so colour is never the only carrier."
         >
@@ -1314,6 +1697,13 @@ function Gallery() {
               <PanelNote>A tier cannot keep data for less time than the one above it.</PanelNote>
             </Panel>
           </div>
+        </Section>
+
+        <Section
+          title="Firewall tiles"
+          note="The four tiles of System › Firewall: a full day, nothing from the internet, sizes not measured, nothing at all. Point at a chart, or tab to it and use the arrows."
+        >
+          <FirewallTilesSample />
         </Section>
 
         <Section

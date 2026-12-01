@@ -14,7 +14,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
 
-const panel = cva('rounded-panel border border-border', {
+const panel = cva('reveal rounded-panel border border-border', {
   variants: {
     /**
      * How much the panel is meant to be noticed.

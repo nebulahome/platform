@@ -24,7 +24,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { AppIcon, cn, PageHeader } from '@nebulahome/ui';
+import { AppIcon, cn, DetailPlaceholder, PageHeader, Refusal } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import {
@@ -34,8 +34,6 @@ import {
   usePageDeclarations,
   type PageFrame,
 } from '@/packages/page-frame';
-import { DetailPlaceholder } from '@/routes/library/detail-page';
-import { Refusal } from '@/routes/library/library-page';
 
 /** What the frame needs. */
 export type PackagePageFrameProps = {

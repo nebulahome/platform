@@ -27,7 +27,6 @@ import { BINARY_WORDS, describeState, ON_OFF_WORDS } from '@/library/entity-read
 import { stateSegments, type TimeWindow } from '@/library/history-series';
 import { durationText } from '@/library/history-stats';
 import {
-  AxisRow,
   BandChart,
   ChartLoading,
   LineChart,
@@ -38,6 +37,7 @@ import {
 import { axisLabels, timesText } from '@/routes/library/entity/sheet/history';
 import { useSinceLine } from '@/routes/library/entity/sheet/parts/sheet-controls';
 import {
+  EndLabels,
   MonoLabel,
   RangePill,
   StatTiles,
@@ -51,6 +51,7 @@ import {
   type SheetRange,
 } from '@/routes/library/entity/sheet/sheet-types';
 import {
+  BINARY_TILE,
   TILE_LIT,
   TILE_REST,
   TONE_TEXT,
@@ -343,7 +344,7 @@ export function SensorBody(props: SheetBodyProps) {
                 tone={isStale ? 'muted' : 'success'}
                 label={t('entity.sheet.sensor.perSlot', 'How much each slot added')}
               />
-              <AxisRow labels={axisLabels(history.window, history.range)} />
+              <EndLabels labels={axisLabels(history.window, history.range)} />
             </>
           ) : (
             <LineChart
@@ -456,7 +457,7 @@ export function SensorBody(props: SheetBodyProps) {
               label={t('entity.sheet.sensor.byValue', 'Its values over the window')}
             />
           )}
-          <AxisRow
+          <EndLabels
             labels={axisLabels(history.window, history.range).filter((label, index) => index !== 1)}
           />
           <div className={cn('flex flex-col', history.isLoading === true && 'hidden')}>
@@ -565,7 +566,7 @@ export function LastValues(props: {
                 >
                   {row.value}
                 </span>
-                <span className="font-mono text-[11px] text-foreground-subtle select-text">
+                <span className="font-mono text-micro text-foreground-subtle select-text">
                   {props.now - row.at < 86_400_000
                     ? clockText(row.at)
                     : shortTime(new Date(row.at), new Date(props.now))}
@@ -640,19 +641,6 @@ const PLAIN_BINARY: BinaryLook = { tone: 'violet', on: 'circle-dot', off: 'circl
 export function binaryLookOf(deviceClass: string | null): BinaryLook {
   return BINARY_LOOKS[deviceClass ?? ''] ?? PLAIN_BINARY;
 }
-
-/** A binary sensor's tile while on: tinted in its colour, its glyph in the same colour. */
-const BINARY_TILE: Readonly<Record<SheetTone, string>> = {
-  lamp: 'border-lamp/40 bg-lamp/16 text-lamp',
-  primary: 'border-primary/40 bg-primary/16 text-primary',
-  success: 'border-success/40 bg-success/16 text-success',
-  heat: 'border-heat/40 bg-heat/16 text-heat',
-  cyan: 'border-cyan/40 bg-cyan/16 text-cyan',
-  media: 'border-media/40 bg-media/16 text-media',
-  violet: 'border-violet/40 bg-violet/16 text-violet',
-  danger: 'border-danger/40 bg-danger/16 text-danger',
-  muted: TILE_REST,
-};
 
 /**
  * The body of a binary sensor.
@@ -740,7 +728,7 @@ export function BinaryBody(props: SheetBodyProps) {
           >
             {text(isOn ? onWord : offWord)}
           </span>
-          <span className="text-ui-sm leading-[1.45] text-foreground-subtle">
+          <span className="text-ui-sm text-foreground-subtle">
             {opens
               ? t('entity.sheet.binary.sinceOpened', '{{since}} · opened {{times}}', {
                   since,
@@ -765,7 +753,7 @@ export function BinaryBody(props: SheetBodyProps) {
             })}
           />
         )}
-        <AxisRow labels={axisLabels(history.window, history.range)} />
+        <EndLabels labels={axisLabels(history.window, history.range)} />
         {history.isLoading === true ? <StatsLoading /> : <StatTiles stats={stats} />}
       </HistoryCard>
     </div>

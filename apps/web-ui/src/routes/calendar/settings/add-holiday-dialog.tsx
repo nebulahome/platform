@@ -12,11 +12,11 @@ import {
   AppIcon,
   Button,
   Modal,
+  ModalActions,
+  ModalMark,
   SelectField,
   Switch,
-  TAG_TINT_CLASSES,
   TextField,
-  cn,
   toast,
 } from '@nebulahome/ui';
 
@@ -153,14 +153,9 @@ export function AddHolidayDialog(props: AddHolidayDialogProps) {
       size="small"
       layout="card"
       lead={
-        <span
-          className={cn(
-            'flex size-11 shrink-0 items-center justify-center rounded-tile border',
-            TAG_TINT_CLASSES.red,
-          )}
-        >
+        <ModalMark tagColor="red">
           <AppIcon id="flag" size={20} />
-        </span>
+        </ModalMark>
       }
       title={
         holiday === undefined
@@ -187,35 +182,34 @@ export function AddHolidayDialog(props: AddHolidayDialogProps) {
             }}
           />
         ) : (
-          <>
-            {holiday === undefined ? (
-              <span />
-            ) : (
-              <Button
-                variant="bare"
-                className="text-danger"
-                onClick={() => {
-                  setConfirming(true);
-                }}
-              >
-                {t('common.delete', 'Delete')}
-              </Button>
-            )}
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={onClose}>
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                isBusy={save.isPending}
-                disabled={name.trim() === '' || !isDay}
-                onClick={() => {
-                  save.mutate();
-                }}
-              >
-                {holiday === undefined ? t('common.add', 'Add') : t('common.save', 'Save')}
-              </Button>
-            </span>
-          </>
+          <ModalActions
+            start={
+              holiday === undefined ? undefined : (
+                <Button
+                  variant="bare"
+                  className="text-danger"
+                  onClick={() => {
+                    setConfirming(true);
+                  }}
+                >
+                  {t('common.delete', 'Delete')}
+                </Button>
+              )
+            }
+          >
+            <Button variant="bare" onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            <Button
+              isBusy={save.isPending}
+              disabled={name.trim() === '' || !isDay}
+              onClick={() => {
+                save.mutate();
+              }}
+            >
+              {holiday === undefined ? t('common.add', 'Add') : t('common.save', 'Save')}
+            </Button>
+          </ModalActions>
         )
       }
     >

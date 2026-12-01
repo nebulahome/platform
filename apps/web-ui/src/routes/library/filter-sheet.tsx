@@ -202,41 +202,4 @@ export function facetChoices(
   ];
 }
 
-/** What one facet's frame needs. */
-export type FacetProps = {
-  /** What the facet is called, drawn in small capitals over the control. */
-  readonly title: string;
-
-  /** The control. */
-  readonly children: ReactNode;
-
-  /** On the right of the heading: "2 selected". */
-  readonly aside?: ReactNode;
-
-  /** Anything extra for the frame: two facets side by side give up their line and half a gutter. */
-  readonly className?: string;
-};
-
-/**
- * Frames one facet in the sheet: its title over its control.
- *
- * @param props - See {@link FacetProps}.
- * @returns The facet.
- */
-export function Facet(props: FacetProps) {
-  const { title, aside, children, className } = props;
-
-  return (
-    <div
-      className={cn('flex min-w-0 flex-col gap-2.5 border-t border-border px-6 py-4', className)}
-    >
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="font-mono text-label text-foreground-subtle uppercase">{title}</span>
-        {aside === undefined ? null : (
-          <span className="text-caption text-foreground-subtle">{aside}</span>
-        )}
-      </div>
-      {children}
-    </div>
-  );
-}
+// Facet moved to the kit; the pages outside the library still import it from here.

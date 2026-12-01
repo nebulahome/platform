@@ -67,16 +67,16 @@ function Window(props: { readonly position: number }) {
   return (
     <div
       aria-hidden="true"
-      className="relative h-[114px] w-16 shrink-0 overflow-hidden rounded-[6px] border-2 border-border-strong bg-linear-to-b from-[#1d2440] to-[#121628]"
+      className="relative h-28.5 w-16 shrink-0 overflow-hidden rounded-[6px] border-2 border-border-strong bg-linear-to-b from-[#1d2440] to-[#121628]"
     >
       <span className="absolute inset-y-0 left-1/2 w-0.5 bg-border-strong" />
-      <div className="absolute inset-x-[3px] top-[3px] flex flex-col gap-[3px]">
+      <div className="absolute inset-x-0.75 top-0.75 flex flex-col gap-0.75">
         {[...Array.from({ length: slats }).keys()].map((slat) => (
-          <span key={slat} className="h-[5px] shrink-0 rounded-[1px] bg-foreground-muted/55" />
+          <span key={slat} className="h-1.25 shrink-0 rounded-[1px] bg-foreground-muted/55" />
         ))}
       </div>
       <span
-        className="absolute inset-x-[3px] h-1 rounded-[2px] bg-foreground transition-[top] duration-300 ease-out"
+        className="absolute inset-x-0.75 h-1 rounded-[2px] bg-foreground transition-[top] duration-300 ease-out"
         /* eslint-disable-next-line react/forbid-dom-props -- the rail sits where the blind ends. */
         style={{ top: `${String(rail)}px` }}
       />

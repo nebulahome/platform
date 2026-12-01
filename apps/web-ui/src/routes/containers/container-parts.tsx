@@ -28,16 +28,19 @@ export const CONTAINER_TONES: Readonly<Record<ContainerState, BadgeTone>> = {
   dead: 'danger',
 };
 
-/** The tints a tile is drawn in, chosen by the name so a container keeps its colour. */
+/**
+ * The tints a tile is drawn in, chosen by the name so a container keeps its colour: eight of the
+ * tag colours, in the order the hash picks them.
+ */
 const TILE_COLORS = [
-  '#6d7bff',
-  '#3b9dff',
-  '#22b8a7',
-  '#e0a33b',
-  '#d9667a',
-  '#9b7bea',
-  '#5fb35f',
-  '#e07b4f',
+  'var(--color-tag-indigo)',
+  'var(--color-tag-blue)',
+  'var(--color-tag-teal)',
+  'var(--color-tag-amber)',
+  'var(--color-tag-red)',
+  'var(--color-tag-violet)',
+  'var(--color-tag-green)',
+  'var(--color-tag-orange)',
 ] as const;
 
 /**

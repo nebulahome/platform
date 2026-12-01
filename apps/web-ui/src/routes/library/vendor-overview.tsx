@@ -22,7 +22,9 @@ import type {
 import {
   AppIcon,
   Button,
+  EmptyNote,
   FactGrid,
+  FormMessage,
   HealthCard,
   HealthStrip,
   ListRow,
@@ -284,11 +286,7 @@ export function VendorOverview(props: VendorOverviewProps) {
         </p>
       ) : null}
 
-      {pairing.problem === null ? null : (
-        <p role="alert" className="text-ui text-danger">
-          {pairing.problem}
-        </p>
-      )}
+      {pairing.problem === null ? null : <FormMessage>{pairing.problem}</FormMessage>}
 
       <PairingPanel vendor={vendor} pairing={pairing} devices={[...devices]} />
 
@@ -310,7 +308,7 @@ export function VendorOverview(props: VendorOverviewProps) {
 
       <Section title={t('library.vendorOverview.devices', 'Devices')} actions={addButton}>
         {rows.length === 0 ? (
-          <p className="rounded-card border border-dashed border-border-strong px-5.5 py-4 text-ui text-foreground-muted">
+          <EmptyNote>
             {vendor.adoption === 'automatic'
               ? t(
                   'library.vendorOverview.nothingYetADevice',
@@ -321,7 +319,7 @@ export function VendorOverview(props: VendorOverviewProps) {
                   'library.vendorOverview.nothingAddedYetAdd',
                   'Nothing added yet. Add a device by its address and the hub listens for it at once.',
                 )}
-          </p>
+          </EmptyNote>
         ) : (
           <RowList>
             {rows.slice(0, ROWS_SHOWN).map((device) => {

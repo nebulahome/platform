@@ -30,9 +30,12 @@ import {
 import {
   AppIcon,
   Button,
+  ChoiceCard,
   cn,
   Collapse,
+  GroupLabel,
   Modal,
+  ModalActions,
   Note,
   Segmented,
   SelectField,
@@ -43,7 +46,6 @@ import {
 
 import { ThreadLogo } from '@/components/brand-logos';
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
 import {
   closeSerialConsole,
   ignoreSerialPort,
@@ -54,7 +56,7 @@ import {
   testSerialNetworkPort,
   writeSerialConsole,
 } from '@/library/serial-api';
-import { ChoiceCard } from '@/routes/library/broker-parts';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { isRecognisedBy } from '@/routes/library/serial-port-fields';
 
@@ -175,7 +177,6 @@ export function UseWithDialog(props: UseWithDialogProps) {
       </span>
     </ChoiceCard>
   );
-  const group = 'font-mono text-label text-foreground-subtle uppercase';
 
   return (
     <Modal
@@ -194,37 +195,34 @@ export function UseWithDialog(props: UseWithDialogProps) {
             })
       }
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button
-              variant="bare"
-              onClick={() => {
-                if (step === 0) {
-                  onClose();
-                } else {
-                  setStep(0);
-                }
-              }}
-            >
-              {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
-            </Button>
-            <Button
-              disabled={choice === null}
-              onClick={() => {
-                if (choice?.kind === 'thread') {
-                  props.onThread();
-                } else if (choice !== null && step === 0) {
-                  setStep(1);
-                } else if (choice !== null) {
-                  props.onDevice(choice.vendor, choice.driverKind, line);
-                }
-              }}
-            >
-              {t('common.next', 'Next')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button
+            variant="bare"
+            onClick={() => {
+              if (step === 0) {
+                onClose();
+              } else {
+                setStep(0);
+              }
+            }}
+          >
+            {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
+          </Button>
+          <Button
+            disabled={choice === null}
+            onClick={() => {
+              if (choice?.kind === 'thread') {
+                props.onThread();
+              } else if (choice !== null && step === 0) {
+                setStep(1);
+              } else if (choice !== null) {
+                props.onDevice(choice.vendor, choice.driverKind, line);
+              }
+            }}
+          >
+            {t('common.next', 'Next')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -242,23 +240,21 @@ export function UseWithDialog(props: UseWithDialogProps) {
           <div role="radiogroup" className="flex flex-col gap-2.5">
             {recognised.length === 0 ? null : (
               <>
-                <span className={group}>
-                  {t('brokers.serial.useWith.recognised', 'Recognised')}
-                </span>
+                <GroupLabel>{t('brokers.serial.useWith.recognised', 'Recognised')}</GroupLabel>
                 {recognised.map((vendor) => vendorCard(vendor, true))}
               </>
             )}
             {others.length === 0 ? null : (
               <>
-                <span className={cn(group, 'mt-1.5')}>
+                <GroupLabel className="mt-1.5">
                   {t('brokers.serial.useWith.others', 'Other integrations with serial drivers')}
-                </span>
+                </GroupLabel>
                 {others.map((vendor) => vendorCard(vendor, false))}
               </>
             )}
-            <span className={cn(group, 'mt-1.5')}>
+            <GroupLabel className="mt-1.5">
               {t('brokers.serial.useWith.brokers', 'Brokers')}
-            </span>
+            </GroupLabel>
             <ChoiceCard
               isChosen={choice?.kind === 'thread'}
               onSelect={() => {
@@ -649,13 +645,7 @@ export function NetworkPortDialog(props: NetworkPortDialogProps) {
             {test.data.error ?? t('brokers.serial.network.failed', 'It did not connect')}
           </Note>
         )}
-        {[test.error, save.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[test.error, save.error]} />
       </div>
     </Modal>
   );
@@ -719,22 +709,19 @@ export function SerialSettingsDialog(props: SerialSettingsDialogProps) {
       lead={<BrokerMark broker="serial" size={44} isLit />}
       title={t('brokers.serial.settings.title', 'Serial settings')}
       footer={
-        <>
-          <span />
-          <span className="flex items-center gap-2">
-            <Button variant="bare" onClick={props.onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              isBusy={save.isPending}
-              onClick={() => {
-                save.mutate();
-              }}
-            >
-              {t('brokers.serial.settings.save', 'Save')}
-            </Button>
-          </span>
-        </>
+        <ModalActions>
+          <Button variant="bare" onClick={props.onClose}>
+            {t('common.cancel', 'Cancel')}
+          </Button>
+          <Button
+            isBusy={save.isPending}
+            onClick={() => {
+              save.mutate();
+            }}
+          >
+            {t('brokers.serial.settings.save', 'Save')}
+          </Button>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-5">
@@ -757,9 +744,7 @@ export function SerialSettingsDialog(props: SerialSettingsDialogProps) {
           />
         </div>
         <div className="flex flex-col gap-2">
-          <span className="font-mono text-label text-foreground-subtle uppercase">
-            {t('brokers.serial.settings.ignored', 'Ignored ports')}
-          </span>
+          <GroupLabel>{t('brokers.serial.settings.ignored', 'Ignored ports')}</GroupLabel>
           {ignored.length === 0 ? (
             <span className="text-ui-sm text-foreground-muted">
               {t('brokers.serial.settings.noIgnored', 'None: every port is offered.')}
@@ -792,7 +777,7 @@ export function SerialSettingsDialog(props: SerialSettingsDialogProps) {
             </ul>
           )}
         </div>
-        {save.error === null ? null : <Note tone="danger">{toMessage(save.error)}</Note>}
+        <MutationErrors errors={[save.error]} />
       </div>
     </Modal>
   );
@@ -1082,13 +1067,7 @@ export function ConsoleDialog(props: ConsoleDialogProps) {
             ))
           )}
         </ol>
-        {[open.error, send.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[open.error, send.error]} />
       </div>
     </Modal>
   );

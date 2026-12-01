@@ -18,15 +18,17 @@ import type { AutomationView } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
+  ConfirmDialog,
   EmptyState,
-  Modal,
+  NoMatches,
   OverflowMenu,
+  SearchField,
+  SortHeader,
   TableFooter,
   toast,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { SortHeader } from '@/components/sort-header';
 import type { BlockNames } from '@/lib/block-summary';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';
@@ -59,8 +61,7 @@ import { AUTOMATION_COLUMNS, AutomationRow } from '@/routes/library/automation-r
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
-import { NoMatches } from '@/routes/library/no-matches';
-import { SearchField } from '@/routes/library/search-field';
+import { TablePanel } from '@/routes/library/table-panel';
 
 /**
  * Renders the automations page.
@@ -375,20 +376,19 @@ export function AutomationsPage() {
         />
       }
     >
-      <div className="rounded-panel border border-border bg-surface">
-        <div
-          role="row"
-          className={`${AUTOMATION_COLUMNS} border-b border-border px-5 py-3 font-mono text-label text-foreground-subtle uppercase`}
-        >
-          {sortCell('name', t('library.automations.name', 'Name'))}
-          {sortCell('mode', t('library.automations.mode', 'Mode'), 'hidden md:block')}
-          {sortCell('run', t('library.automations.lastRun', 'Last run'), 'hidden md:block')}
-          {sortCell('enabled', t('library.automations.enabled', 'Enabled'))}
-          <span />
-        </div>
-
-        {shown.length === 0 ? (
-          <div className="p-4">
+      <TablePanel
+        columns={AUTOMATION_COLUMNS}
+        head={
+          <>
+            {sortCell('name', t('library.automations.name', 'Name'))}
+            {sortCell('mode', t('library.automations.mode', 'Mode'), 'hidden md:block')}
+            {sortCell('run', t('library.automations.lastRun', 'Last run'), 'hidden md:block')}
+            {sortCell('enabled', t('library.automations.enabled', 'Enabled'))}
+            <span />
+          </>
+        }
+        noMatches={
+          shown.length === 0 ? (
             <NoMatches
               query={filter.search}
               onClear={
@@ -399,42 +399,45 @@ export function AutomationsPage() {
                   : undefined
               }
             />
-          </div>
-        ) : (
-          <ul>
-            {rows.map((automation) => (
-              <AutomationRow
-                key={automation.id}
-                automation={automation}
-                names={names}
-                canWrite={canWrite}
-                isBusy={busyId === automation.id}
-                onEdit={() => {
-                  void navigate(`/automations/${automation.id}`);
-                }}
-                onToggle={(isEnabled) => {
-                  apply({ kind: 'toggle', id: automation.id, isEnabled });
-                }}
-                onRemove={() => {
-                  setDeleting(automation);
-                }}
-              />
-            ))}
-          </ul>
-        )}
+          ) : undefined
+        }
+        footer={
+          <TableFooter
+            page={paging.page}
+            size={paging.size}
+            total={shown.length}
+            onPage={paging.setPage}
+            onSize={paging.setSize}
+          />
+        }
+      >
+        <ul>
+          {rows.map((automation) => (
+            <AutomationRow
+              key={automation.id}
+              automation={automation}
+              names={names}
+              canWrite={canWrite}
+              isBusy={busyId === automation.id}
+              onEdit={() => {
+                void navigate(`/automations/${automation.id}`);
+              }}
+              onToggle={(isEnabled) => {
+                apply({ kind: 'toggle', id: automation.id, isEnabled });
+              }}
+              onRemove={() => {
+                setDeleting(automation);
+              }}
+            />
+          ))}
+        </ul>
+      </TablePanel>
 
-        <TableFooter
-          page={paging.page}
-          size={paging.size}
-          total={shown.length}
-          onPage={paging.setPage}
-          onSize={paging.setSize}
-        />
-      </div>
-
-      <Modal
+      <ConfirmDialog
         isOpen={deleting !== null}
-        size="small"
+        onClose={() => {
+          setDeleting(null);
+        }}
         title={
           deleting === null
             ? t('library.automations.deleteThisAutomation', 'Delete this automation?')
@@ -444,35 +447,14 @@ export function AutomationsPage() {
           'library.automations.itStopsRunningAt',
           'It stops running at once. Its past runs stay in the history until they expire.',
         )}
-        onClose={() => {
-          setDeleting(null);
+        confirmLabel={t('common.delete', 'Delete')}
+        onConfirm={() => {
+          if (deleting !== null) {
+            apply({ kind: 'delete', id: deleting.id });
+          }
         }}
-        footer={
-          <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setDeleting(null);
-              }}
-            >
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button
-              variant="danger"
-              isBusy={write.isPending}
-              onClick={() => {
-                if (deleting !== null) {
-                  apply({ kind: 'delete', id: deleting.id });
-                }
-              }}
-            >
-              {t('common.delete', 'Delete')}
-            </Button>
-          </>
-        }
-      >
-        {null}
-      </Modal>
+        isBusy={write.isPending}
+      />
     </LibraryPage>
   );
 }
