@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, DetailHero, HeroFact, Note, Pill, TabPanel, Tabs } from '@nebulahome/ui';
+import { AppIcon, Button, HeroFact, TabPanel } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { signalled } from '@/lib/signalled';
@@ -29,8 +29,7 @@ import {
   InfraredOverview,
   InfraredRemotes,
 } from '@/routes/library/broker-infrared/infrared-tabs';
-import { brokerStateOf, BrokerMark } from '@/routes/library/brokers-page';
-import { BackLink, DetailFrame } from '@/routes/library/detail-page';
+import { BrokerFailedNote, BrokerPage } from '@/routes/library/broker-page';
 import { useAreas } from '@/routes/library/use-areas';
 
 /** The tabs of the page; the first is the page itself. */
@@ -69,92 +68,81 @@ export function InfraredBrokerPage() {
   const { areas, roomOf } = useAreas();
 
   const current = status.data;
-  const state = current === undefined ? null : brokerStateOf(current.state);
   const remoteList = remotes.data ?? [];
   const blasterList = blasters.data ?? [];
 
   const hasBlaster = blasterList.some((blaster) => blaster.isOnline);
 
   return (
-    <DetailFrame
+    <BrokerPage
+      broker="infrared"
       isPending={status.isPending}
       error={status.error}
-      hero={
-        <DetailHero
-          back={<BackLink to="/brokers">{t('brokers.title', 'Brokers')}</BackLink>}
-          mark={<BrokerMark broker="infrared" size={56} isLit />}
-          title={t('brokers.infrared.name', 'Infrared')}
-          description={t(
-            'brokers.infrared.description',
-            'Remotes the house has learned: each button becomes a button of the house, sent through an IR blaster.',
-          )}
-          facts={
-            current === undefined || state === null ? undefined : (
-              <>
-                <Pill tone={state.tone}>{state.label}</Pill>
-                <HeroFact icon="radio">
-                  {t('brokers.infrared.blasterCount', {
-                    count: current.blasters.total,
-                    defaultValue_one: '{{count}} blaster',
-                    defaultValue_other: '{{count}} blasters',
-                  })}
-                </HeroFact>
-              </>
-            )
-          }
-          actions={
-            current === undefined || !canWrite ? undefined : (
-              <>
-                {hasBlaster ? null : (
-                  <span className="text-caption text-foreground-subtle">
-                    {t('brokers.infrared.addBlasterFirst', 'Add an IR blaster first')}
-                  </span>
-                )}
-                <Button
-                  disabled={!hasBlaster}
-                  onClick={() => {
-                    setAdding(true);
-                  }}
-                >
-                  <AppIcon id="plus" size={15} />
-                  {t('brokers.infrared.addRemote', 'Add remote')}
-                </Button>
-              </>
-            )
-          }
-          tabs={
-            <Tabs
-              label={t('brokers.infrared.name', 'Infrared')}
-              idPrefix="infrared"
-              value={tab}
-              onChange={setTab}
-              items={[
-                { id: 'overview', label: t('brokers.infrared.overview', 'Overview') },
-                {
-                  id: 'remotes',
-                  label: t('brokers.infrared.remotes', 'Remotes'),
-                  count: remoteList.length,
-                },
-                {
-                  id: 'blasters',
-                  label: t('brokers.infrared.blasters', 'Blasters'),
-                  count: blasterList.length,
-                },
-              ]}
-            />
-          }
-        />
+      title={t('brokers.infrared.name', 'Infrared')}
+      description={t(
+        'brokers.infrared.description',
+        'Remotes the house has learned: each button becomes a button of the house, sent through an IR blaster.',
+      )}
+      brokerState={current?.state}
+      facts={
+        current === undefined ? undefined : (
+          <HeroFact icon="radio">
+            {t('brokers.infrared.blasterCount', {
+              count: current.blasters.total,
+              defaultValue_one: '{{count}} blaster',
+              defaultValue_other: '{{count}} blasters',
+            })}
+          </HeroFact>
+        )
       }
+      actions={
+        current === undefined || !canWrite ? undefined : (
+          <>
+            {hasBlaster ? null : (
+              <span className="text-caption text-foreground-subtle">
+                {t('brokers.infrared.addBlasterFirst', 'Add an IR blaster first')}
+              </span>
+            )}
+            <Button
+              disabled={!hasBlaster}
+              onClick={() => {
+                setAdding(true);
+              }}
+            >
+              <AppIcon id="plus" size={15} />
+              {t('brokers.infrared.addRemote', 'Add remote')}
+            </Button>
+          </>
+        )
+      }
+      tabs={{
+        value: tab,
+        onChange: setTab,
+        items: [
+          { id: 'overview', label: t('brokers.infrared.overview', 'Overview') },
+          {
+            id: 'remotes',
+            label: t('brokers.infrared.remotes', 'Remotes'),
+            count: remoteList.length,
+          },
+          {
+            id: 'blasters',
+            label: t('brokers.infrared.blasters', 'Blasters'),
+            count: blasterList.length,
+          },
+        ],
+      }}
     >
       {current === undefined ? null : (
         <>
-          {current.state === 'failed' && current.error !== null ? (
-            <Note tone="danger">
-              {t('brokers.infrared.failed', 'The Infrared broker is not running: {{error}}', {
-                error: current.error,
-              })}
-            </Note>
-          ) : null}
+          <BrokerFailedNote
+            status={current}
+            message={(error) =>
+              t('brokers.infrared.failed', 'The Infrared broker is not running: {{error}}', {
+                error,
+              })
+            }
+          />
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="infrared" id="overview">
@@ -193,6 +181,6 @@ export function InfraredBrokerPage() {
           ) : null}
         </>
       )}
-    </DetailFrame>
+    </BrokerPage>
   );
 }

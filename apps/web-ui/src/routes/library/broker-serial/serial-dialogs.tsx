@@ -30,6 +30,7 @@ import {
 import {
   AppIcon,
   Button,
+  ChoiceCard,
   cn,
   Collapse,
   GroupLabel,
@@ -45,7 +46,6 @@ import {
 
 import { ThreadLogo } from '@/components/brand-logos';
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
 import {
   closeSerialConsole,
   ignoreSerialPort,
@@ -56,7 +56,7 @@ import {
   testSerialNetworkPort,
   writeSerialConsole,
 } from '@/library/serial-api';
-import { ChoiceCard } from '@/routes/library/broker-parts';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { isRecognisedBy } from '@/routes/library/serial-port-fields';
 
@@ -645,13 +645,7 @@ export function NetworkPortDialog(props: NetworkPortDialogProps) {
             {test.data.error ?? t('brokers.serial.network.failed', 'It did not connect')}
           </Note>
         )}
-        {[test.error, save.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[test.error, save.error]} />
       </div>
     </Modal>
   );
@@ -783,7 +777,7 @@ export function SerialSettingsDialog(props: SerialSettingsDialogProps) {
             </ul>
           )}
         </div>
-        {save.error === null ? null : <Note tone="danger">{toMessage(save.error)}</Note>}
+        <MutationErrors errors={[save.error]} />
       </div>
     </Modal>
   );
@@ -1073,13 +1067,7 @@ export function ConsoleDialog(props: ConsoleDialogProps) {
             ))
           )}
         </ol>
-        {[open.error, send.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[open.error, send.error]} />
       </div>
     </Modal>
   );

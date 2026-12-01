@@ -19,18 +19,7 @@ import type {
   ModbusTemplate,
   ModbusTemplateRecord,
 } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  Button,
-  DetailHero,
-  HeroFact,
-  Modal,
-  Note,
-  Pill,
-  TabPanel,
-  Tabs,
-  toast,
-} from '@nebulahome/ui';
+import { AppIcon, Button, HeroFact, Modal, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -56,8 +45,7 @@ import { ModbusDiscovery } from '@/routes/library/broker-modbus/modbus-discovery
 import { ModbusOverview } from '@/routes/library/broker-modbus/modbus-overview';
 import { ModbusSettingsDialog } from '@/routes/library/broker-modbus/modbus-settings-dialog';
 import { ModbusTemplates } from '@/routes/library/broker-modbus/modbus-templates';
-import { brokerStateOf, BrokerMark } from '@/routes/library/brokers-page';
-import { BackLink, DetailFrame } from '@/routes/library/detail-page';
+import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
 import {
   RemovalBlockers,
   RemovalSummary,
@@ -248,7 +236,6 @@ export function ModbusBrokerPage() {
   });
 
   const current = status.data;
-  const state = current === undefined ? null : brokerStateOf(current.state);
   const list = devices.data ?? [];
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
 
@@ -281,91 +268,74 @@ export function ModbusBrokerPage() {
   };
 
   return (
-    <DetailFrame
+    <BrokerPage
+      broker="modbus"
       isPending={status.isPending}
       error={status.error}
-      hero={
-        <DetailHero
-          back={<BackLink to="/brokers">{t('brokers.title', 'Brokers')}</BackLink>}
-          mark={<BrokerMark broker="modbus" size={56} isLit />}
-          title={t('brokers.modbus.title', 'Modbus')}
-          description={t(
-            'brokers.modbus.description',
-            'The house’s Modbus TCP client: every gateway is reached through one connection, whoever’s devices are behind it.',
-          )}
-          facts={
-            current === undefined || state === null ? undefined : (
-              <>
-                <Pill tone={state.tone}>{state.label}</Pill>
-                <HeroFact icon="network">{t('brokers.modbus.modbusTcp', 'Modbus TCP')}</HeroFact>
-              </>
-            )
-          }
-          actions={
-            current === undefined ? undefined : (
-              <>
-                {canWrite ? (
-                  <Button
-                    onClick={() => {
-                      setAdding({ found: null });
-                    }}
-                  >
-                    <AppIcon id="plus" size={15} />
-                    {t('brokers.modbus.addDevice', 'Add device')}
-                  </Button>
-                ) : null}
-                {canConfigure ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setIsConfiguring(true);
-                    }}
-                  >
-                    <AppIcon id="settings" size={15} />
-                    {t('brokers.modbus.settings', 'Settings')}
-                  </Button>
-                ) : null}
-              </>
-            )
-          }
-          tabs={
-            <Tabs
-              label={t('brokers.modbus.title', 'Modbus')}
-              idPrefix="modbus"
-              value={tab}
-              onChange={setTab}
-              items={[
-                { id: 'overview', label: t('brokers.modbus.overview', 'Overview') },
-                {
-                  id: 'devices',
-                  label: t('brokers.modbus.devices', 'Devices'),
-                  count: list.length,
-                },
-                {
-                  id: 'discovery',
-                  label: t('brokers.modbus.discovery', 'Discovery'),
-                  count: found.data?.items.length ?? 0,
-                },
-                {
-                  id: 'templates',
-                  label: t('brokers.modbus.templates', 'Templates'),
-                  count: templates.data?.length ?? 0,
-                },
-              ]}
-            />
-          }
-        />
+      title={t('brokers.modbus.title', 'Modbus')}
+      description={t(
+        'brokers.modbus.description',
+        'The house’s Modbus TCP client: every gateway is reached through one connection, whoever’s devices are behind it.',
+      )}
+      brokerState={current?.state}
+      facts={<HeroFact icon="network">{t('brokers.modbus.modbusTcp', 'Modbus TCP')}</HeroFact>}
+      actions={
+        current === undefined ? undefined : (
+          <>
+            {canWrite ? (
+              <Button
+                onClick={() => {
+                  setAdding({ found: null });
+                }}
+              >
+                <AppIcon id="plus" size={15} />
+                {t('brokers.modbus.addDevice', 'Add device')}
+              </Button>
+            ) : null}
+            {canConfigure ? (
+              <BrokerSettingsButton
+                label={t('brokers.modbus.settings', 'Settings')}
+                onOpen={() => {
+                  setIsConfiguring(true);
+                }}
+              />
+            ) : null}
+          </>
+        )
       }
+      tabs={{
+        value: tab,
+        onChange: setTab,
+        items: [
+          { id: 'overview', label: t('brokers.modbus.overview', 'Overview') },
+          {
+            id: 'devices',
+            label: t('brokers.modbus.devices', 'Devices'),
+            count: list.length,
+          },
+          {
+            id: 'discovery',
+            label: t('brokers.modbus.discovery', 'Discovery'),
+            count: found.data?.items.length ?? 0,
+          },
+          {
+            id: 'templates',
+            label: t('brokers.modbus.templates', 'Templates'),
+            count: templates.data?.length ?? 0,
+          },
+        ],
+      }}
     >
       {current === undefined ? null : (
         <>
-          {current.state === 'failed' && current.error !== null ? (
-            <Note tone="danger">
-              {t('brokers.modbus.failed', 'The Modbus client is not running: {{error}}', {
-                error: current.error,
-              })}
-            </Note>
-          ) : null}
+          <BrokerFailedNote
+            status={current}
+            message={(error) =>
+              t('brokers.modbus.failed', 'The Modbus client is not running: {{error}}', {
+                error,
+              })
+            }
+          />
 
           {tab === 'overview' ? (
             <TabPanel idPrefix="modbus" id="overview">
@@ -519,6 +489,6 @@ export function ModbusBrokerPage() {
           </Modal>
         </>
       )}
-    </DetailFrame>
+    </BrokerPage>
   );
 }

@@ -27,6 +27,7 @@ import {
   Badge,
   cn,
   Collapse,
+  CountTag,
   IconButton,
   NoMatches,
   Panel,
@@ -53,7 +54,6 @@ import {
   VENDOR_DEVICE_FILTER_CODEC,
   type DeviceSort,
 } from '@/library/vendor-device-filters';
-import { CountTag } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { DeviceIcon, useDeviceIcons } from '@/routes/library/device-icon';
 import { MatterTag } from '@/routes/library/matter-tag';

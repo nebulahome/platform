@@ -31,8 +31,6 @@ import {
   Segmented,
 } from '@nebulahome/ui';
 
-import { InfraredLogo } from '@/components/brand-logos';
-import { toMessage } from '@/lib/error-message';
 import {
   cancelInfraredLearn,
   fetchInfraredLearnJob,
@@ -41,7 +39,7 @@ import {
   saveInfraredButton,
   testInfraredCode,
 } from '@/library/infrared-api';
-import { PulseStrip } from '@/routes/library/broker-parts';
+import { MutationErrors, PulseStrip } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { NameIconField } from '@/routes/library/name-icon-field';
 
@@ -421,13 +419,7 @@ export function LearnDialog(props: LearnDialogProps) {
           </div>
         )}
 
-        {[start.error, test.error, save.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[start.error, test.error, save.error]} />
       </div>
     </Modal>
   );
@@ -464,9 +456,7 @@ function Ready(props: { readonly blasterName: string; readonly signal: InfraredS
             {t('brokers.infrared.learn.tenCm', 'about 10 cm')}
           </span>
         </span>
-        <span className="flex size-18 shrink-0 items-center justify-center rounded-inner border border-border-strong bg-surface-raised infrared-glow">
-          <InfraredLogo width={32} height={32} />
-        </span>
+        <BrokerMark broker="infrared" size={72} isLit />
       </div>
       <p className="text-ui font-medium text-foreground">
         {props.signal === 'rf'
@@ -553,8 +543,9 @@ function Listening(props: {
           />
         </svg>
         <span className="absolute inset-4 rounded-full bg-infrared/6 motion-safe:animate-pulse" />
-        <span className="relative flex size-16 items-center justify-center rounded-inner border border-border-strong bg-surface-raised infrared-glow">
-          <InfraredLogo width={30} height={30} />
+        {/* Positioned, so the mark is drawn over the pulse under it. */}
+        <span className="relative">
+          <BrokerMark broker="infrared" size={64} isLit />
         </span>
       </span>
       <span className="font-mono text-mono-ui text-foreground-muted">

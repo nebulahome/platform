@@ -27,6 +27,8 @@ import {
   Checkbox,
   cn,
   Collapse,
+  CopyButton,
+  CountTag,
   FilterChips,
   GroupLabel,
   IconButton,
@@ -36,13 +38,14 @@ import {
   RowList,
   SearchField,
   Segmented,
+  SignalBars,
   Switch,
   type ActiveFilter,
 } from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
 import { leaseBluetoothNearby } from '@/library/bluetooth-api';
-import { CopyButton, CountTag, rssiBars, SignalBars } from '@/routes/library/broker-parts';
+import { EmptyLine, rssiBars } from '@/routes/library/broker-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { Facet, FilterSheet } from '@/routes/library/filter-sheet';
 
@@ -477,11 +480,11 @@ export function BluetoothNearbyView(props: BluetoothNearbyViewProps) {
         }}
       />
       {kept.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {items.length === 0
             ? t('brokers.bluetooth.nearby.nothing', 'Nothing heard yet.')
             : t('brokers.bluetooth.nearby.noneKept', 'Nothing heard matches. Clear a filter.')}
-        </p>
+        </EmptyLine>
       ) : (
         <RowList>
           <ul className="flex flex-col">

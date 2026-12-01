@@ -13,17 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { ThreadStatus } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  Button,
-  DetailHero,
-  HeroFact,
-  Note,
-  Pill,
-  TabPanel,
-  Tabs,
-  toast,
-} from '@nebulahome/ui';
+import { Button, HeroFact, Note, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -37,6 +27,7 @@ import {
   restartThread,
   THREAD_QUERY_KEYS,
 } from '@/library/thread-api';
+import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
 import {
   Ipv6FixDialog,
   ThreadSettingsDialog,
@@ -48,8 +39,6 @@ import {
   ThreadDevices,
   ThreadOverview,
 } from '@/routes/library/broker-thread/thread-tabs';
-import { brokerStateOf, BrokerMark } from '@/routes/library/brokers-page';
-import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { useAreas } from '@/routes/library/use-areas';
 
 /** The network map, read only when its tab is opened: it brings the graph library with it. */
@@ -137,89 +126,75 @@ export function ThreadBrokerPage() {
   });
 
   const current = status.data;
-  const state = current === undefined ? null : brokerStateOf(current.state);
 
   const isRunningSetup = current?.setup?.state === 'running';
 
   return (
-    <DetailFrame
+    <BrokerPage
+      broker="thread"
       isPending={status.isPending}
       error={status.error}
-      hero={
-        <DetailHero
-          back={<BackLink to="/brokers">{t('brokers.title', 'Brokers')}</BackLink>}
-          mark={<BrokerMark broker="thread" size={56} isLit />}
-          title={t('brokers.thread.name', 'Thread')}
-          description={t(
-            'brokers.thread.description',
-            'The house’s Thread network: the border router that joins it to the house’s network, and the devices that talk over it.',
-          )}
-          facts={
-            current === undefined || state === null ? undefined : (
-              <>
-                <Pill tone={state.tone}>{state.label}</Pill>
-                {current.network === null ? null : (
-                  <>
-                    <HeroFact icon="waypoints">{current.network.name}</HeroFact>
-                    <HeroFact icon="radio">
-                      {t('brokers.thread.channelFact', 'Channel {{channel}}', {
-                        channel: current.network.channel,
-                      })}
-                    </HeroFact>
-                  </>
-                )}
-              </>
-            )
-          }
-          actions={
-            !isSetUp || !canConfigure ? undefined : (
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setOpen('settings');
-                }}
-              >
-                <AppIcon id="settings" size={15} />
-                {t('brokers.thread.openSettings', 'Settings')}
-              </Button>
-            )
-          }
-          tabs={
-            !isSetUp ? undefined : (
-              <Tabs
-                label={t('brokers.thread.name', 'Thread')}
-                idPrefix="thread"
-                value={tab}
-                onChange={setTab}
-                items={[
-                  { id: 'overview', label: t('brokers.thread.overview', 'Overview') },
-                  {
-                    id: 'devices',
-                    label: t('brokers.thread.devices', 'Devices'),
-                    count: devices.data?.length ?? current?.devices.total ?? 0,
-                  },
-                  { id: 'network', label: t('brokers.thread.networkTab', 'Network') },
-                  {
-                    id: 'border-routers',
-                    label: t('brokers.thread.borderRouters', 'Border routers'),
-                    count: borderRouters.data?.length ?? 0,
-                  },
-                ]}
-              />
-            )
-          }
-        />
+      title={t('brokers.thread.name', 'Thread')}
+      description={t(
+        'brokers.thread.description',
+        'The house’s Thread network: the border router that joins it to the house’s network, and the devices that talk over it.',
+      )}
+      brokerState={current?.state}
+      facts={
+        current?.network == null ? null : (
+          <>
+            <HeroFact icon="waypoints">{current.network.name}</HeroFact>
+            <HeroFact icon="radio">
+              {t('brokers.thread.channelFact', 'Channel {{channel}}', {
+                channel: current.network.channel,
+              })}
+            </HeroFact>
+          </>
+        )
+      }
+      actions={
+        !isSetUp || !canConfigure ? undefined : (
+          <BrokerSettingsButton
+            label={t('brokers.thread.openSettings', 'Settings')}
+            onOpen={() => {
+              setOpen('settings');
+            }}
+          />
+        )
+      }
+      tabs={
+        !isSetUp
+          ? undefined
+          : {
+              value: tab,
+              onChange: setTab,
+              items: [
+                { id: 'overview', label: t('brokers.thread.overview', 'Overview') },
+                {
+                  id: 'devices',
+                  label: t('brokers.thread.devices', 'Devices'),
+                  count: devices.data?.length ?? current?.devices.total ?? 0,
+                },
+                { id: 'network', label: t('brokers.thread.networkTab', 'Network') },
+                {
+                  id: 'border-routers',
+                  label: t('brokers.thread.borderRouters', 'Border routers'),
+                  count: borderRouters.data?.length ?? 0,
+                },
+              ],
+            }
       }
     >
       {current === undefined ? null : (
         <>
-          {current.state === 'failed' && current.error !== null ? (
-            <Note tone="danger">
-              {t('brokers.thread.failed', 'The border router is not answering: {{error}}', {
-                error: current.error,
-              })}
-            </Note>
-          ) : null}
+          <BrokerFailedNote
+            status={current}
+            message={(error) =>
+              t('brokers.thread.failed', 'The border router is not answering: {{error}}', {
+                error,
+              })
+            }
+          />
           {isRunningSetup && open !== 'setup' ? (
             <Note
               tone="accent"
@@ -330,6 +305,6 @@ export function ThreadBrokerPage() {
           ) : null}
         </>
       )}
-    </DetailFrame>
+    </BrokerPage>
   );
 }

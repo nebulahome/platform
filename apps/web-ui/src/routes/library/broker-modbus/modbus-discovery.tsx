@@ -14,6 +14,8 @@ import type { ModbusDevice, ModbusFound, ModbusStatus } from '@nebulahome/contra
 import { AppIcon, Button, Card, IconWell, Pill, RowList, Section } from '@nebulahome/ui';
 
 import { relativeTime, shortTime } from '@/lib/format-time';
+import { BrokerSettingsButton } from '@/routes/library/broker-page';
+import { EmptyLine } from '@/routes/library/broker-parts';
 
 import { gatewaysOf, UnitTag } from './modbus-parts';
 
@@ -110,10 +112,10 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
             : t('brokers.modbus.searchOff', 'Off')}
         </Pill>
         {onSettings === undefined ? null : (
-          <Button variant="ghost" onClick={onSettings}>
-            <AppIcon id="settings" size={15} />
-            {t('brokers.modbus.settings', 'Settings')}
-          </Button>
+          <BrokerSettingsButton
+            label={t('brokers.modbus.settings', 'Settings')}
+            onOpen={onSettings}
+          />
         )}
         {onSearch === undefined ? null : (
           <Button isBusy={isRunning} disabled={isRunning} onClick={onSearch}>
@@ -125,9 +127,7 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
 
       <Section title={t('brokers.modbus.new', 'New')}>
         {found.length === 0 ? (
-          <p className="text-ui text-foreground-subtle">
-            {t('brokers.modbus.nothingNew', 'Nothing new on the network.')}
-          </p>
+          <EmptyLine>{t('brokers.modbus.nothingNew', 'Nothing new on the network.')}</EmptyLine>
         ) : (
           <RowList>
             {found.map((server) => {

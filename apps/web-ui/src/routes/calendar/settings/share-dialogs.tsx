@@ -12,6 +12,7 @@ import {
   AppIcon,
   Button,
   Checkbox,
+  CopyButton,
   Modal,
   ModalActions,
   ModalMark,
@@ -30,7 +31,6 @@ import {
   feedAddress,
   updateFeed,
 } from '@/routes/calendar/settings/settings-api';
-import { CopyButton } from '@/routes/library/broker-parts';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 
 /**

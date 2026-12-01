@@ -34,6 +34,7 @@ import {
   AppIcon,
   Button,
   buttonFace,
+  ChoiceCard,
   cn,
   IconWell,
   Modal,
@@ -46,7 +47,6 @@ import {
 import exampleQr from '@/assets/matter/example-qr.svg';
 import { MatterLogo } from '@/components/brand-logos';
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
 import {
   answerMatter,
   BROKER_QUERY_KEYS,
@@ -70,7 +70,7 @@ import {
   stepsDone,
 } from '@/routes/library/broker-matter/matter-steps';
 import { ScanQrButton } from '@/routes/library/broker-matter/scan-qr';
-import { ChoiceCard } from '@/routes/library/broker-parts';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { TransportMark, useVendorsById, wayName } from '@/routes/library/transport-marks';
@@ -374,9 +374,7 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
               setCode(cleanCode(scanned));
             }}
           />
-          {commission.error === null ? null : (
-            <Note tone="danger">{toMessage(commission.error)}</Note>
-          )}
+          <MutationErrors errors={[commission.error]} />
         </div>
       </Modal>
     );
@@ -467,9 +465,7 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
               </span>
             </span>
           </div>
-          {commission.error === null ? null : (
-            <Note tone="danger">{toMessage(commission.error)}</Note>
-          )}
+          <MutationErrors errors={[commission.error]} />
         </div>
       </Modal>
     );
@@ -697,7 +693,7 @@ export function AddMatterDialog(props: AddMatterDialogProps) {
           <Note tone="danger">{shown.error}</Note>
         ) : null}
 
-        {answer.error === null ? null : <Note tone="danger">{toMessage(answer.error)}</Note>}
+        <MutationErrors errors={[answer.error]} />
       </div>
     </Modal>
   );

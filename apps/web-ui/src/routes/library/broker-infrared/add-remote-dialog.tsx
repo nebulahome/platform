@@ -20,10 +20,11 @@ import {
 import {
   AppIcon,
   Button,
+  ChoiceCard,
   cn,
+  DeviceTag,
   Modal,
   ModalActions,
-  Note,
   SelectField,
   StatusDot,
   TextField,
@@ -31,10 +32,9 @@ import {
   type UiIconId,
 } from '@nebulahome/ui';
 
-import { toMessage } from '@/lib/error-message';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
 import { saveInfraredRemote } from '@/library/infrared-api';
-import { ChoiceCard, DeviceTag } from '@/routes/library/broker-parts';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 
 import { INFRARED_TEXT, KIND_ICONS, kindName } from './infrared-parts';
@@ -330,7 +330,7 @@ export function AddRemoteDialog(props: AddRemoteDialogProps) {
           </div>
         ) : null}
 
-        {save.error === null ? null : <Note tone="danger">{toMessage(save.error)}</Note>}
+        <MutationErrors errors={[save.error]} />
       </div>
     </Modal>
   );

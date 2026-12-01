@@ -10,12 +10,12 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { AppIcon, Button, Modal, ModalActions, Note, TextField } from '@nebulahome/ui';
+import { AppIcon, Button, Modal, ModalActions, TextField } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
-import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { BROKER_QUERY_KEYS, fetchMatterNetworks, saveMatterNetworks } from '@/library/brokers-api';
+import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 
 /** What the dialog needs. */
@@ -194,13 +194,7 @@ export function MatterSettingsDialog(props: MatterSettingsDialogProps) {
             </Link>
           </span>
         </div>
-        {[networks.error, save.error].map((error) =>
-          error === null ? null : (
-            <Note key={toMessage(error)} tone="danger">
-              {toMessage(error)}
-            </Note>
-          ),
-        )}
+        <MutationErrors errors={[networks.error, save.error]} />
       </div>
     </Modal>
   );

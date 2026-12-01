@@ -21,13 +21,12 @@ import {
   type IconView,
   type ShownAs,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Segmented, SelectField, Switch } from '@nebulahome/ui';
+import { AppIcon, Button, CopyButton, Segmented, SelectField, Switch } from '@nebulahome/ui';
 
 import { entityKindOf } from '@/library/entity-kind';
 import { timeCapabilityOf } from '@/library/time-values';
 import { CalendarMark } from '@/routes/calendar/model-token';
 import { useCalendars } from '@/routes/calendar/use-calendars';
-import { CopyButton } from '@/routes/library/broker-parts';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { useEntityWays } from '@/routes/library/entity/entity-ways';
 import { RaisedHead } from '@/routes/library/entity/sheet/parts/sheet-parts';

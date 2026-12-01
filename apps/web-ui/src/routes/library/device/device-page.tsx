@@ -37,6 +37,7 @@ import {
   AppIcon,
   Button,
   buttonFace,
+  CountTag,
   DetailHero,
   EmptyNote,
   FactGrid,
@@ -70,7 +71,6 @@ import {
 } from '@/library/device-health';
 import { deviceStatusOf } from '@/library/device-status';
 import { entityKindOf } from '@/library/entity-kind';
-import { CountTag } from '@/routes/library/broker-parts';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { ActivityPanel } from '@/routes/library/device/activity-panel';
 import { BluetoothProxyRow } from '@/routes/library/device/bluetooth-proxy-row';

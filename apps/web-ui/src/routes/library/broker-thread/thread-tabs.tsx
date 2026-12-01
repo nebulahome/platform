@@ -21,6 +21,7 @@ import {
   Card,
   Chip,
   cn,
+  copyText,
   DataTable,
   FactGrid,
   HealthCard,
@@ -30,14 +31,14 @@ import {
   Note,
   RowList,
   Section,
+  SignalBars,
 } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
-import { copyText } from '@/lib/clipboard';
-import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { fetchThreadDataset, fetchThreadNetworkKey } from '@/library/thread-api';
-import { SignalBars } from '@/routes/library/broker-parts';
+import { EmptyLine, MutationErrors } from '@/routes/library/broker-parts';
+import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { threadRoleName } from '@/routes/library/device/transport-facts';
 
@@ -103,9 +104,7 @@ export function BeforeSetup(props: BeforeSetupProps) {
         </Note>
       )}
       <div className="flex w-full max-w-160 flex-col items-center gap-4 rounded-panel border border-border bg-surface bg-[radial-gradient(circle_at_50%_0%,color-mix(in_srgb,var(--color-thread)_8%,transparent),transparent_60%)] px-8 pt-12 pb-7 text-center">
-        <span className="flex size-18 items-center justify-center rounded-inner border border-border-strong bg-surface-raised thread-glow">
-          <ThreadLogo width={34} height={34} />
-        </span>
+        <BrokerMark broker="thread" size={72} isLit />
         <span className="text-title font-medium text-foreground">
           {t('brokers.thread.before.title', 'Thread needs a radio')}
         </span>
@@ -408,13 +407,7 @@ export function ThreadOverview(props: ThreadOverviewProps) {
                 )}
               </Card>
             ) : null}
-            {[reveal.error, copy.error].map((error) =>
-              error === null ? null : (
-                <Note key={toMessage(error)} tone="danger">
-                  {toMessage(error)}
-                </Note>
-              ),
-            )}
+            <MutationErrors errors={[reveal.error, copy.error]} />
           </div>
         </Section>
       )}
@@ -478,12 +471,12 @@ export function ThreadDevices(props: ThreadDevicesProps) {
       )}
     >
       {devices.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t(
             'brokers.thread.noDevices',
             'No device on the network yet. Add one on the Matter page.',
           )}
-        </p>
+        </EmptyLine>
       ) : (
         <DataTable headings={headings}>
           {devices.map((device) => (
@@ -579,9 +572,7 @@ export function ThreadBorderRouters(props: ThreadBorderRoutersProps) {
       )}
     >
       {props.borderRouters.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
-          {t('brokers.thread.noBorderRouters', 'No border router heard yet.')}
-        </p>
+        <EmptyLine>{t('brokers.thread.noBorderRouters', 'No border router heard yet.')}</EmptyLine>
       ) : (
         <RowList>
           {props.borderRouters.map((router) => (

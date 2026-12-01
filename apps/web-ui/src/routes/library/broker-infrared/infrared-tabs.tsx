@@ -14,7 +14,9 @@ import type { InfraredBlaster, InfraredRemote, InfraredStatus } from '@nebulahom
 import {
   AppIcon,
   buttonFace,
+  CountTag,
   DataTable,
+  DeviceTag,
   HealthCard,
   HealthStrip,
   ListRow,
@@ -28,7 +30,7 @@ import {
 import { InfraredLogo } from '@/components/brand-logos';
 import { relativeTime, shortTime } from '@/lib/format-time';
 import { foldForSearch } from '@/lib/search-text';
-import { BrokerEmpty, CountTag, DeviceTag, ViewAll } from '@/routes/library/broker-parts';
+import { BrokerEmpty, EmptyLine, ViewAll } from '@/routes/library/broker-parts';
 
 import { BlasterChips, INFRARED_TEXT, KIND_ICONS, KindMark, kindName } from './infrared-parts';
 
@@ -271,9 +273,9 @@ export function InfraredOverview(props: InfraredOverviewProps) {
           }
         >
           {remotes.length === 0 ? (
-            <p className="text-ui text-foreground-subtle">
+            <EmptyLine>
               {t('brokers.infrared.noRemotes', 'No remote yet. Add one, then learn its buttons.')}
-            </p>
+            </EmptyLine>
           ) : (
             <RowList>
               {remotes.slice(0, 5).map((remote) => (
@@ -368,9 +370,9 @@ export function InfraredRemotes(props: InfraredRemotesProps) {
         onChange={setSearch}
       />
       {remotes.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t('brokers.infrared.noRemotes', 'No remote yet. Add one, then learn its buttons.')}
-        </p>
+        </EmptyLine>
       ) : kept.length === 0 ? (
         <NoMatches
           query={search}

@@ -18,6 +18,7 @@ import {
   MatterDeviceRow,
   type MatterRow,
 } from '@/routes/library/broker-matter/matter-rows';
+import { EmptyLine } from '@/routes/library/broker-parts';
 import type { DeviceIcons } from '@/routes/library/device-icon';
 
 /** Which devices show. */
@@ -118,12 +119,12 @@ export function MatterDevices(props: MatterDevicesProps) {
         />
       </div>
       {rows.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t(
             'brokers.matter.noNodes',
             'No Matter device yet. Add one with the code its app shares.',
           )}
-        </p>
+        </EmptyLine>
       ) : kept.length === 0 ? (
         <NoMatches
           query={search}

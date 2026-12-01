@@ -14,6 +14,7 @@ import type { ModbusDevice } from '@nebulahome/contracts';
 import { AppIcon, Card, IconButton, NoMatches, SearchField, Segmented } from '@nebulahome/ui';
 
 import { foldForSearch } from '@/lib/search-text';
+import { EmptyLine } from '@/routes/library/broker-parts';
 
 import { DeviceState, LastRead, SourceChip, UnitTag } from './modbus-parts';
 
@@ -115,12 +116,12 @@ export function ModbusDevices(props: ModbusDevicesProps) {
         />
       </div>
       {devices.length === 0 ? (
-        <p className="text-ui text-foreground-subtle">
+        <EmptyLine>
           {t(
             'brokers.modbus.noDevices',
             'No Modbus device yet. Add one by its address, or turn the network search on.',
           )}
-        </p>
+        </EmptyLine>
       ) : kept.length === 0 ? (
         <NoMatches
           query={search}

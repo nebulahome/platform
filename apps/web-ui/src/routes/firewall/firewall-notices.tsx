@@ -7,10 +7,9 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FirewallOverview } from '@nebulahome/contracts';
-import { Callout } from '@nebulahome/ui';
+import { Callout, Snippet } from '@nebulahome/ui';
 
 import { clockText } from '@/lib/format-time';
-import { Snippet } from '@/routes/library/broker-parts';
 
 /**
  * A notice's text.

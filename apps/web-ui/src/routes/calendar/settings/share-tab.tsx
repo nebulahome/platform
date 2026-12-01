@@ -13,6 +13,7 @@ import {
   Button,
   Card,
   cn,
+  CopyButton,
   GroupLabel,
   IconButton,
   IconWell,
@@ -35,7 +36,7 @@ import {
   LinkReadyDialog,
   RevokeLinkDialog,
 } from '@/routes/calendar/settings/share-dialogs';
-import { BrokerEmpty, CopyButton } from '@/routes/library/broker-parts';
+import { BrokerEmpty } from '@/routes/library/broker-parts';
 
 /** What the tab needs. */
 export type ShareTabProps = {

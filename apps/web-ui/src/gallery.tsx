@@ -26,13 +26,18 @@ import {
   Badge,
   Button,
   Callout,
+  CapabilityChip,
   Card,
   CardHead,
   Chip,
+  ChoiceCard,
   ColorSwatches,
   ConfirmDialog,
+  CopyButton,
+  CountTag,
   DataTable,
   DetailHero,
+  DeviceTag,
   EmptyNote,
   FactGrid,
   FilterChips,
@@ -68,7 +73,9 @@ import {
   Segmented,
   SelectField,
   SetupSteps,
+  SignalBars,
   Slider,
+  Snippet,
   Stepper,
   Switch,
   TableFooter,
@@ -1330,6 +1337,31 @@ function Gallery() {
                 { id: 'free', share: 0.48, fill: 'bg-surface-raised' },
               ]}
             />
+          </div>
+        </Section>
+
+        <Section
+          title="Broker pieces"
+          note="Shared by the brokers and beyond: a count, a capability, a device's tag, signal bars, a choice card, a copy button and a snippet."
+        >
+          <div className="flex w-full flex-col gap-3">
+            <span className="flex flex-wrap items-center gap-2">
+              <CountTag>12 buttons</CountTag>
+              <CountTag isLit>2 of 12</CountTag>
+              <CapabilityChip>RF 433</CapabilityChip>
+              <DeviceTag name="Living room TV" vendorName="Broadlink" />
+              <SignalBars lit={3} label="Good signal" />
+              <SignalBars lit={1} label="Weak signal" />
+              <CopyButton value="a4:c1:38:0f:22:9e" />
+              <CopyButton value="a4:c1:38:0f:22:9e" isCompact />
+            </span>
+            <ChoiceCard isChosen onSelect={() => undefined} trailing="Recommended">
+              This server’s adapter
+            </ChoiceCard>
+            <ChoiceCard isChosen={false} isDisabled onSelect={() => undefined} trailing="In use">
+              A proxy
+            </ChoiceCard>
+            <Snippet code={'devices:\n  - /dev/ttyUSB0:/dev/ttyUSB0'} />
           </div>
         </Section>
 

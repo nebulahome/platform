@@ -14,6 +14,7 @@ import type { MqttPrincipal, MqttSession } from '@nebulahome/contracts';
 import {
   Badge,
   Button,
+  copyText,
   FormMessage,
   Modal,
   Panel,
@@ -24,7 +25,6 @@ import {
   type BadgeTone,
 } from '@nebulahome/ui';
 
-import { copyText } from '@/lib/clipboard';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { addMqttClient } from '@/library/brokers-api';

@@ -20,17 +20,7 @@ import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { MatterIdentity, MatterNode, MatterStatus } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  Button,
-  DetailHero,
-  HeroFact,
-  Note,
-  Pill,
-  TabPanel,
-  Tabs,
-  toast,
-} from '@nebulahome/ui';
+import { AppIcon, Button, HeroFact, Note, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -52,8 +42,7 @@ import { MatterDevices } from '@/routes/library/broker-matter/matter-devices';
 import { MatterOverview } from '@/routes/library/broker-matter/matter-overview';
 import { everyRow, rowsOf } from '@/routes/library/broker-matter/matter-rows';
 import { MatterSettingsDialog } from '@/routes/library/broker-matter/matter-settings-dialog';
-import { brokerStateOf, BrokerMark } from '@/routes/library/brokers-page';
-import { BackLink, DetailFrame } from '@/routes/library/detail-page';
+import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { RestartBroker } from '@/routes/library/restart-broker';
 import { useVendorsById } from '@/routes/library/transport-marks';
@@ -214,94 +203,80 @@ export function MatterBrokerPage() {
   const rows = rowsOf(all, devices.data ?? [], t('brokers.matter.bridge', 'bridge'));
   const icons = useCatalogueIcons(everyRow(rows).map((row) => row.view?.icon ?? null));
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
-  const state = found === undefined ? null : brokerStateOf(found.state);
   const count = everyRow(rows).filter((row) => !row.device.isRemoved).length;
 
   return (
-    <DetailFrame
+    <BrokerPage
+      broker="matter"
       isPending={status.isPending}
       error={status.error}
-      hero={
-        <DetailHero
-          back={<BackLink to="/brokers">{t('brokers.title', 'Brokers')}</BackLink>}
-          mark={<BrokerMark size={56} isLit />}
-          title={t('library.matterTag', 'Matter')}
-          description={t(
-            'brokers.matter.description',
-            "The house's Matter fabric: every Matter device is reached through it, whoever makes it.",
-          )}
-          facts={
-            found === undefined || state === null ? undefined : (
-              <>
-                <Pill tone={state.tone}>{state.label}</Pill>
-                <HeroFact icon="network">
-                  {found.isLanReachable
-                    ? t('brokers.matter.localNetwork', 'Local network')
-                    : t('brokers.matter.noNetwork', 'Network not heard')}
-                </HeroFact>
-              </>
-            )
-          }
-          actions={
-            canWrite && found !== undefined && found.state !== 'disabled' ? (
-              <>
-                {canConfigure ? (
-                  <Button
-                    variant="ghost"
-                    onClick={() => {
-                      setConfiguring(true);
-                    }}
-                  >
-                    <AppIcon id="settings" size={15} />
-                    {t('brokers.matter.openSettings', 'Settings')}
-                  </Button>
-                ) : null}
-                {found.state === 'running' ? (
-                  <Button
-                    onClick={() => {
-                      setIsAdding(true);
-                    }}
-                  >
-                    <AppIcon id="plus" size={15} />
-                    {t('brokers.matter.addDevice', 'Add device')}
-                  </Button>
-                ) : null}
-                <RestartBroker
-                  name={t('library.matterTag', 'Matter')}
-                  line={t(
-                    'brokers.matter.restartLine',
-                    'Its devices are out of reach for a few seconds while the controller opens again.',
-                  )}
-                  restart={restartMatter}
-                />
-              </>
-            ) : undefined
-          }
-          tabs={
-            <Tabs
-              label={t('library.matterTag', 'Matter')}
-              idPrefix="matter"
-              value={tab}
-              onChange={setTab}
-              items={[
-                { id: 'overview', label: t('brokers.matter.overview', 'Overview') },
-                { id: 'devices', label: t('brokers.matter.devices', 'Devices'), count },
-                { id: 'network', label: t('brokers.matter.networkTab', 'Network') },
-              ]}
-            />
-          }
-        />
+      title={t('library.matterTag', 'Matter')}
+      description={t(
+        'brokers.matter.description',
+        "The house's Matter fabric: every Matter device is reached through it, whoever makes it.",
+      )}
+      brokerState={found?.state}
+      facts={
+        found === undefined ? undefined : (
+          <HeroFact icon="network">
+            {found.isLanReachable
+              ? t('brokers.matter.localNetwork', 'Local network')
+              : t('brokers.matter.noNetwork', 'Network not heard')}
+          </HeroFact>
+        )
       }
+      actions={
+        canWrite && found !== undefined && found.state !== 'disabled' ? (
+          <>
+            {canConfigure ? (
+              <BrokerSettingsButton
+                label={t('brokers.matter.openSettings', 'Settings')}
+                onOpen={() => {
+                  setConfiguring(true);
+                }}
+              />
+            ) : null}
+            {found.state === 'running' ? (
+              <Button
+                onClick={() => {
+                  setIsAdding(true);
+                }}
+              >
+                <AppIcon id="plus" size={15} />
+                {t('brokers.matter.addDevice', 'Add device')}
+              </Button>
+            ) : null}
+            <RestartBroker
+              name={t('library.matterTag', 'Matter')}
+              line={t(
+                'brokers.matter.restartLine',
+                'Its devices are out of reach for a few seconds while the controller opens again.',
+              )}
+              restart={restartMatter}
+            />
+          </>
+        ) : undefined
+      }
+      tabs={{
+        value: tab,
+        onChange: setTab,
+        items: [
+          { id: 'overview', label: t('brokers.matter.overview', 'Overview') },
+          { id: 'devices', label: t('brokers.matter.devices', 'Devices'), count },
+          { id: 'network', label: t('brokers.matter.networkTab', 'Network') },
+        ],
+      }}
     >
       {found === undefined ? null : (
         <>
-          {found.state === 'failed' && found.error !== null ? (
-            <Note tone="danger">
-              {t('brokers.matter.failed', 'The Matter controller did not start: {{error}}', {
-                error: found.error,
-              })}
-            </Note>
-          ) : null}
+          <BrokerFailedNote
+            status={found}
+            message={(error) =>
+              t('brokers.matter.failed', 'The Matter controller did not start: {{error}}', {
+                error,
+              })
+            }
+          />
           {found.isLanReachable ? null : (
             <Note tone="warning">
               {t(
@@ -398,6 +373,6 @@ export function MatterBrokerPage() {
           ) : null}
         </>
       )}
-    </DetailFrame>
+    </BrokerPage>
   );
 }
