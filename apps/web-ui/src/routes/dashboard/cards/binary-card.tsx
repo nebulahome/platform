@@ -13,7 +13,13 @@ import { cn } from '@nebulahome/ui';
 import { text } from '@/i18n/messages';
 import { BINARY_WORDS, ON_OFF_WORDS } from '@/library/entity-reading';
 import { stateSegments } from '@/library/history-series';
-import { BigValue, Caption, CardHead, forHowLong } from '@/routes/dashboard/cards/card-kit';
+import {
+  BigValue,
+  Caption,
+  CardHead,
+  forHowLong,
+  StateWord,
+} from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { cardTime, sizeKey, type EntityCardModel } from '@/routes/dashboard/cards/entity-model';
 import { onOffDay } from '@/routes/dashboard/cards/on-off-day';
@@ -65,29 +71,24 @@ export function BinaryCard(props: { readonly model: EntityCardModel }) {
         {head}
         <div className="grow" />
         <div className="flex min-w-0 items-center justify-between gap-2.5">
-          <span
+          <StateWord
+            word={word}
+            dot={
+              isLit
+                ? 'bg-warning'
+                : hasValue && !model.isOffline
+                  ? 'bg-success'
+                  : 'bg-foreground-disabled'
+            }
             className={cn(
-              'flex min-w-0 items-center gap-2 text-[20px] leading-[normal] font-medium whitespace-nowrap transition-colors duration-200',
+              'leading-[normal]',
               isLit
                 ? 'text-warning'
                 : hasValue && !model.isOffline
                   ? 'text-foreground'
                   : 'text-foreground-subtle',
             )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-2 shrink-0 rounded-full transition-colors duration-200',
-                isLit
-                  ? 'bg-warning'
-                  : hasValue && !model.isOffline
-                    ? 'bg-success'
-                    : 'bg-foreground-disabled',
-              )}
-            />
-            <span className="truncate">{word}</span>
-          </span>
+          />
           <Caption>{caption}</Caption>
         </div>
       </CardFrame>

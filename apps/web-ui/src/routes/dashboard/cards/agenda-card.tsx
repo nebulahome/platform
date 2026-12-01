@@ -16,7 +16,7 @@ import { daysOf, startOf, endOf, timesOf, untilStart } from '@/library/calendar-
 import { clockOf, formatClock, wallOf } from '@/library/time-values';
 import { ModelToken } from '@/routes/calendar/model-token';
 import { useCardCalendars } from '@/routes/dashboard/cards/calendar-data';
-import { Caption } from '@/routes/dashboard/cards/card-kit';
+import { Caption, CardEmpty } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
@@ -283,9 +283,7 @@ export function AgendaCard(props: AgendaCardProps) {
           ))}
         </div>
       ) : rows.length === 0 ? (
-        <div className="flex grow items-center justify-center text-caption text-foreground-subtle">
-          {t('dashboard.cards.agendaCard.nothing', 'Nothing planned')}
-        </div>
+        <CardEmpty>{t('dashboard.cards.agendaCard.nothing', 'Nothing planned')}</CardEmpty>
       ) : isWide && !isLarge ? (
         <div className="mt-3 grid min-h-0 grid-cols-2 gap-5">
           {[today, tomorrow].map((day) => (

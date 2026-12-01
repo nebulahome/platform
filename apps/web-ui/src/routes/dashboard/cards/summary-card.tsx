@@ -19,7 +19,7 @@ import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { powerCommand } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
-import { BigValue, Caption, forHowLong } from '@/routes/dashboard/cards/card-kit';
+import { BigValue, Caption, forHowLong, StateWord } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame, type CardTap } from '@/routes/dashboard/cards/card-parts';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
 import { useGroupCommand } from '@/routes/dashboard/cards/overview-command';
@@ -375,15 +375,11 @@ function CountFace(props: CountFaceProps) {
         {head}
         <div className="grow" />
         <div className="flex min-w-0 items-center justify-between gap-2.5">
-          <span
-            className={cn(
-              'flex items-center gap-2 text-[20px] font-medium whitespace-nowrap transition-colors duration-200',
-              isQuiet ? 'text-foreground' : look.figure,
-            )}
-          >
-            <span className={cn('size-2 shrink-0 rounded-full', isQuiet ? QUIET.dot : look.dot)} />
-            {figure}
-          </span>
+          <StateWord
+            word={figure}
+            dot={isQuiet ? QUIET.dot : look.dot}
+            className={isQuiet ? 'text-foreground' : look.figure}
+          />
           {action ?? <Caption>{note}</Caption>}
         </div>
       </CardFrame>

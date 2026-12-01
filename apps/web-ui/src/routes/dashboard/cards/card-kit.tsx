@@ -253,6 +253,57 @@ export function CardHead(props: CardHeadProps) {
   );
 }
 
+/**
+ * Renders the state a small card ends on, in a large word after a dot: Locked, Home, 3 open.
+ *
+ * @param props - The state.
+ * @param props.word - What it is.
+ * @param props.dot - The dot's colour class, `bg-current` (the word's colour) unless said; null
+ *   for none.
+ * @param props.className - The word's colour class.
+ * @returns The word.
+ */
+export function StateWord(props: {
+  readonly word: string;
+  readonly dot?: string | null;
+  readonly className?: string | undefined;
+}) {
+  const { word, dot = 'bg-current', className } = props;
+
+  return (
+    <span
+      className={cn(
+        'flex min-w-0 items-center gap-2 text-[20px] font-medium whitespace-nowrap transition-colors duration-200',
+        className,
+      )}
+    >
+      {dot === null ? null : (
+        <span
+          aria-hidden="true"
+          className={cn('size-2 shrink-0 rounded-full transition-colors duration-200', dot)}
+        />
+      )}
+      <span className="truncate">{word}</span>
+    </span>
+  );
+}
+
+/**
+ * Renders what a card says, centred in its room, when it has nothing to show: nothing happened,
+ * nothing planned, no sensor yet.
+ *
+ * @param props - The words.
+ * @param props.children - What it says.
+ * @returns The message.
+ */
+export function CardEmpty(props: { readonly children: ReactNode }) {
+  return (
+    <div className="flex grow items-center justify-center text-center text-caption text-foreground-subtle">
+      {props.children}
+    </div>
+  );
+}
+
 /** What a bar slider needs. */
 export type BarSliderProps = {
   /** What it sets, written on it. */

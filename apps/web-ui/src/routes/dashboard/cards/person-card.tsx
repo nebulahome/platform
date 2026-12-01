@@ -17,7 +17,13 @@ import { AppIcon, cn, useNow } from '@nebulahome/ui';
 
 import { numberFormat } from '@/i18n/formatters';
 import { durationText } from '@/library/history-stats';
-import { BigValue, Caption, CardHeadFrame, OfflinePill } from '@/routes/dashboard/cards/card-kit';
+import {
+  BigValue,
+  Caption,
+  CardHeadFrame,
+  OfflinePill,
+  StateWord,
+} from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { cardTime, sizeKey, type EntityCardModel } from '@/routes/dashboard/cards/entity-model';
 import { MINUTE_MS } from '@/routes/dashboard/cards/time-card';
@@ -210,30 +216,25 @@ export function PersonCard(props: { readonly model: EntityCardModel }) {
         {head}
         <div className="grow" />
         <div className="flex min-w-0 items-center justify-between gap-2.5">
-          <span
-            className={cn(
-              'flex min-w-0 items-center gap-2 text-[20px] font-medium whitespace-nowrap transition-colors duration-200',
+          <StateWord
+            word={word}
+            dot={
+              zone === null
+                ? null
+                : model.isOffline || isAway
+                  ? 'bg-foreground-subtle/70'
+                  : isHome
+                    ? 'bg-success'
+                    : 'bg-primary'
+            }
+            className={
               isDim
                 ? 'text-foreground-subtle'
                 : isAway
                   ? 'text-foreground-muted'
-                  : 'text-foreground',
-            )}
-          >
-            {zone === null ? null : (
-              <span
-                className={cn(
-                  'size-2 shrink-0 rounded-full transition-colors duration-200',
-                  model.isOffline || isAway
-                    ? 'bg-foreground-subtle/70'
-                    : isHome
-                      ? 'bg-success'
-                      : 'bg-primary',
-                )}
-              />
-            )}
-            <span className="truncate">{word}</span>
-          </span>
+                  : 'text-foreground'
+            }
+          />
           <Caption>{caption(true)}</Caption>
         </div>
       </CardFrame>

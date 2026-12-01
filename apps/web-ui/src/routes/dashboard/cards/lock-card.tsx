@@ -17,7 +17,13 @@ import { AppIcon, cn, HoldButton } from '@nebulahome/ui';
 
 import { defineMessage, text } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
-import { BigValue, Caption, CardHead, NoAnswer } from '@/routes/dashboard/cards/card-kit';
+import {
+  BigValue,
+  Caption,
+  CardHead,
+  NoAnswer,
+  StateWord,
+} from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import {
   canUse,
@@ -174,15 +180,7 @@ export function LockCard(props: { readonly model: EntityCardModel }) {
           <NoAnswer command={command} />
         ) : (
           <div className="flex min-w-0 items-center justify-between gap-2.5">
-            <span
-              className={cn(
-                'flex min-w-0 items-center gap-2 text-[20px] font-medium whitespace-nowrap transition-colors duration-200',
-                color,
-              )}
-            >
-              <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
-              <span className="truncate">{word}</span>
-            </span>
+            <StateWord word={word} className={color} />
             {button ?? <Caption>{since}</Caption>}
           </div>
         )}

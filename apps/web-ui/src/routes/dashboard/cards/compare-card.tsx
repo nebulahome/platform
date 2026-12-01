@@ -11,6 +11,7 @@ import type { DashboardCompareCard, EntityView, TelemetryPoint } from '@nebulaho
 import { kindName } from '@/dashboard/card-options';
 import { capabilityStateOf } from '@/library/entity-control';
 import type { TimeWindow } from '@/library/history-series';
+import { CardEmpty } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { OverviewHead } from '@/routes/dashboard/cards/overview-parts';
 import {
@@ -232,9 +233,9 @@ export function CompareCard(props: CompareCardProps) {
     return (
       <CardFrame label={title} tone="faint">
         {head}
-        <div className="flex grow items-center justify-center text-caption text-foreground-subtle">
+        <CardEmpty>
           {t('dashboard.cards.compareCard.noneYet', 'No sensor to compare yet')}
-        </div>
+        </CardEmpty>
       </CardFrame>
     );
   }
