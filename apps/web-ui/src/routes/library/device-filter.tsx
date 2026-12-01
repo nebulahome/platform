@@ -9,14 +9,13 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { Checkbox, cn, Segmented, SelectField } from '@nebulahome/ui';
+import { Checkbox, cn, Facet, Segmented, SelectField, ShowOnly } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import { narrowingCount, OPEN_FILTER, type DeviceFilter } from '@/library/device-filters';
 import { DEVICE_STATUS_ORDER, type DeviceStatusKind } from '@/library/device-status';
 import { connectionName, DEVICE_SHOWS, type DeviceShow } from '@/library/vendor-device-filters';
-import { Facet, facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
-import { ShowOnly } from '@/routes/library/integration-filter';
+import { facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
 
 /** What each standing is called: the words of the Status column's pills. */
 const STATUS_LABELS: Readonly<Record<DeviceStatusKind, Message>> = {

@@ -19,19 +19,20 @@ import type { EntityId, EntityView, SceneApplyResult, SceneView } from '@nebulah
 import {
   AppIcon,
   Button,
-  Card,
   ConfirmDialog,
   EmptyState,
+  Facet,
   NoMatches,
   OverflowMenu,
   SearchField,
   SelectField,
+  ShowOnly,
+  SortHeader,
   TableFooter,
   toast,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { SortHeader } from '@/components/sort-header';
 import { areaFacetChoices } from '@/lib/area-tree';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';
@@ -54,10 +55,10 @@ import {
 } from '@/library/list-filters';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
-import { Facet, facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
-import { ShowOnly } from '@/routes/library/integration-filter';
+import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
+import { TablePanel } from '@/routes/library/table-panel';
 import { useAreas } from '@/routes/library/use-areas';
 
 /**
@@ -463,16 +464,26 @@ export function ScenesPage() {
         />
       ) : null}
       {shown.length === 0 ? null : (
-        <Card>
-          <div
-            role="row"
-            className={`${SCENE_COLUMNS} border-b border-border px-5 py-3 font-mono text-label text-foreground-subtle uppercase`}
-          >
-            {sortCell('name', t('library.scenes.scene', 'Scene'))}
-            {sortCell('members', t('library.scenes.members', 'Members'), 'hidden md:block')}
-            <span />
-            <span className="hidden md:block" />
-          </div>
+        <TablePanel
+          columns={SCENE_COLUMNS}
+          head={
+            <>
+              {sortCell('name', t('library.scenes.scene', 'Scene'))}
+              {sortCell('members', t('library.scenes.members', 'Members'), 'hidden md:block')}
+              <span />
+              <span className="hidden md:block" />
+            </>
+          }
+          footer={
+            <TableFooter
+              page={paging.page}
+              size={paging.size}
+              total={shown.length}
+              onPage={paging.setPage}
+              onSize={paging.setSize}
+            />
+          }
+        >
           <ul>
             {rows.map((scene) => {
               const memberAreas = areaNamesFor(scene, entityById);
@@ -576,14 +587,7 @@ export function ScenesPage() {
               );
             })}
           </ul>
-          <TableFooter
-            page={paging.page}
-            size={paging.size}
-            total={shown.length}
-            onPage={paging.setPage}
-            onSize={paging.setSize}
-          />
-        </Card>
+        </TablePanel>
       )}
 
       <ConfirmDialog

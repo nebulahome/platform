@@ -12,7 +12,6 @@ import { useTranslation } from 'react-i18next';
 import { isConditionGroup, type ConditionGroup, type ConditionNode } from '@nebulahome/contracts';
 import {
   AppIcon,
-  Block,
   BlockGroup,
   BlockJoin,
   BlockLaneSection,
@@ -33,6 +32,7 @@ import {
 } from '@/library/automation-draft';
 import { AddBlock, BlockSequence } from '@/routes/library/automation/block-sequence';
 import { useBlockTools } from '@/routes/library/automation/block-tools';
+import { EditorBlock } from '@/routes/library/automation/editor-block';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { ConditionFields } from '@/routes/library/condition-fields';
 import {
@@ -260,16 +260,14 @@ function ConditionBlock(props: ConditionBlockProps) {
   const said = conditionSummary(condition, house.names);
 
   return (
-    <Block
+    <EditorBlock
       lane="if"
       glyph={<AppIcon id={glyphForKind('condition', conditionKindOf(condition))} size={15} />}
       kind={kind}
       summary={condition.name === undefined ? said : <span title={said}>{condition.name}</span>}
       isWarning={gone !== undefined || !isKnownKind('condition', condition.type)}
-      isOpen={ui.isOpen}
-      onToggle={ui.toggle}
-      isSelected={ui.isSelected}
-      onSelect={ui.select}
+      ui={ui}
+      tools={tools}
       isNested={isNested}
       grip={grip}
       // On the board only a card of the lane and a group carry IS/NOT; a card inside a group or
@@ -309,7 +307,6 @@ function ConditionBlock(props: ConditionBlockProps) {
             ]
           : tools.menu
       }
-      status={tools.status}
       notice={
         gone === undefined ? (
           tools.notice
@@ -322,8 +319,6 @@ function ConditionBlock(props: ConditionBlockProps) {
           </BlockNotice>
         )
       }
-      rename={tools.rename}
-      isDisabled={tools.isDisabled}
     >
       <ConditionFields
         condition={condition}
@@ -331,7 +326,7 @@ function ConditionBlock(props: ConditionBlockProps) {
           onChange(keepMeta(condition, next));
         }}
       />
-    </Block>
+    </EditorBlock>
   );
 }
 

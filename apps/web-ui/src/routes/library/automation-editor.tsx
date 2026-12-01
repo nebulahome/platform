@@ -82,7 +82,7 @@ import { EditorHouseProvider, useEditorHouse } from '@/routes/library/automation
 import { LastRuns } from '@/routes/library/automation/last-runs';
 import { TriggerLane } from '@/routes/library/automation/trigger-blocks';
 import { BackLink } from '@/routes/library/detail-page';
-import { LibraryImportFlow } from '@/routes/library/library-import-flow';
+import { FilePanel, PanelBody } from '@/routes/library/file-panel';
 import { ResolveEntitiesDialog } from '@/routes/library/resolve-entities-dialog';
 
 /** What each mode is called, and what a second trigger does in it. */
@@ -472,7 +472,7 @@ function Editor() {
         aside={
           <>
             <Panel title={t('library.automationEditor.whatItIs', 'What it is')}>
-              <div className="flex flex-col gap-3.5 border-t border-border px-5.5 py-4">
+              <PanelBody>
                 <TextField
                   label={t('library.automationEditor.name', 'Name')}
                   size="compact"
@@ -516,7 +516,7 @@ function Editor() {
                     setDraft({ ...draft, description: event.target.value });
                   }}
                 />
-              </div>
+              </PanelBody>
             </Panel>
 
             <Panel title={t('library.automationEditor.howItRuns', 'How it runs')}>
@@ -543,7 +543,7 @@ function Editor() {
                   {text(MODES[draft.mode].note)}
                 </span>
               </div>
-              <div className="border-t border-border px-5.5 py-4">
+              <PanelBody>
                 <DurationField
                   label={t('library.automationEditor.stopARunAfter', 'Stop a run after')}
                   maxMs={DAY_MS}
@@ -556,7 +556,7 @@ function Editor() {
                     setDraft({ ...draft, maxRuntimeMs: Math.max(1_000, maxRuntimeMs ?? 1_000) });
                   }}
                 />
-              </div>
+              </PanelBody>
               <PanelRow
                 title={t('library.automationEditor.enabled', 'Enabled')}
                 note={t(
@@ -575,68 +575,45 @@ function Editor() {
               />
             </Panel>
 
-            <Panel title={t('library.automationEditor.file', 'File')}>
-              <div className="flex flex-col gap-3 border-t border-border px-5.5 py-4">
-                <p className="text-caption text-foreground-subtle">
-                  {t(
-                    'library.automationEditor.fileNote',
-                    'As one .json file, to keep or to bring into another house. Import also reads Home Assistant automations.',
-                  )}
-                </p>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="ghost"
-                    size="compact"
-                    onClick={() => {
-                      saveJsonFile(
-                        automationsFile([{ ...draft, definition }]),
-                        `${draft.key === '' ? 'automation' : draft.key}.automations.json`,
-                      );
-                    }}
-                  >
-                    <AppIcon id="download" size={14} />
-                    {t('library.automationEditor.export', 'Export')}
-                  </Button>
-                  <LibraryImportFlow
-                    kind="automations"
-                    isSingle
-                    takenKeys={house.automations
-                      .filter((automation) => automation.id !== automationId)
-                      .map((automation) => automation.key)}
-                    onImport={(result) => {
-                      const [item] = result.kind === 'automations' ? result.items : [];
+            <FilePanel
+              title={t('library.automationEditor.file', 'File')}
+              note={t(
+                'library.automationEditor.fileNote',
+                'As one .json file, to keep or to bring into another house. Import also reads Home Assistant automations.',
+              )}
+              exportLabel={t('library.automationEditor.export', 'Export')}
+              importLabel={t('library.automationEditor.import', 'Import')}
+              onExport={() => {
+                saveJsonFile(
+                  automationsFile([{ ...draft, definition }]),
+                  `${draft.key === '' ? 'automation' : draft.key}.automations.json`,
+                );
+              }}
+              kind="automations"
+              takenKeys={house.automations
+                .filter((automation) => automation.id !== automationId)
+                .map((automation) => automation.key)}
+              onImport={(result) => {
+                const [item] = result.kind === 'automations' ? result.items : [];
 
-                      if (item === undefined) {
-                        return;
-                      }
+                if (item === undefined) {
+                  return;
+                }
 
-                      // What is in the file replaces the draft; an automation that exists keeps
-                      // its key, which nothing may move.
-                      setDraft({ ...draftFrom(item), key: isNew ? item.key : draft.key });
+                // What is in the file replaces the draft; an automation that exists keeps
+                // its key, which nothing may move.
+                setDraft({ ...draftFrom(item), key: isNew ? item.key : draft.key });
 
-                      if (isNew) {
-                        setKeyFollowing(false);
-                      }
+                if (isNew) {
+                  setKeyFollowing(false);
+                }
 
-                      toast.success({
-                        title: t(
-                          'library.automationEditor.importedTitle',
-                          'Brought into the draft',
-                        ),
-                        message: t('library.automationEditor.importedNote', 'Save it to keep it.'),
-                      });
-                    }}
-                  >
-                    {(choose) => (
-                      <Button variant="ghost" size="compact" onClick={choose}>
-                        <AppIcon id="upload" size={14} />
-                        {t('library.automationEditor.import', 'Import')}
-                      </Button>
-                    )}
-                  </LibraryImportFlow>
-                </div>
-              </div>
-            </Panel>
+                toast.success({
+                  title: t('library.automationEditor.importedTitle', 'Brought into the draft'),
+                  message: t('library.automationEditor.importedNote', 'Save it to keep it.'),
+                });
+              }}
+            />
 
             {automationId === undefined ? null : <LastRuns automationId={automationId} />}
           </>

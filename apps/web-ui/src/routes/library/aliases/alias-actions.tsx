@@ -30,9 +30,7 @@ import {
   BlockBranch,
   BlockNotice,
   BlockStatus,
-  Button,
   laneClass,
-  Menu,
   SelectField,
   TextField,
   type MenuItem,
@@ -47,6 +45,8 @@ import { clockText } from '@/lib/format-time';
 import { partLabel } from '@/library/alias-model';
 import type { AutomationDraft } from '@/library/automation-draft';
 import { moveBlock, stepBlock } from '@/library/block-path';
+import { AddMenu } from '@/routes/library/aliases/add-menu';
+import { Field } from '@/routes/library/aliases/editor-field';
 import { ActionList } from '@/routes/library/automation/action-blocks';
 import { DurationField } from '@/routes/library/automation/duration-field';
 import { EditorHouseProvider } from '@/routes/library/automation/editor-house';
@@ -171,11 +171,8 @@ export function PartActions(props: PartActionsProps) {
   ];
 
   return (
-    <div className="grid grid-cols-[72px_minmax(0,1fr)] items-start gap-3 border-t border-border pt-4">
-      <span className="pt-1.5 text-caption text-foreground-subtle">
-        {t('library.aliasActions.actions', 'Actions')}
-      </span>
-      <div className="flex min-w-0 flex-col gap-2">
+    <div className="border-t border-border pt-4">
+      <Field label={t('library.aliasActions.actions', 'Actions')}>
         {actions.length === 0 ? (
           <span className="pt-1.5 text-caption text-foreground-subtle">
             {commands.length === 0
@@ -216,25 +213,7 @@ export function PartActions(props: PartActionsProps) {
         )}
         <span className="mt-0.5 flex min-w-0 flex-wrap items-center gap-3">
           {canEdit && items.length > 0 ? (
-            <Menu
-              items={items}
-              width="wide"
-              align="start"
-              trigger={({ isOpen, toggle, buttonRef }) => (
-                <Button
-                  ref={buttonRef}
-                  variant="ghost"
-                  size="compact"
-                  aria-haspopup="menu"
-                  aria-expanded={isOpen}
-                  onClick={toggle}
-                >
-                  <AppIcon id="plus" size={13} />
-                  {t('library.aliasActions.add', 'Add an action')}
-                  <AppIcon id="chevron-down" size={13} className="text-foreground-subtle" />
-                </Button>
-              )}
-            />
+            <AddMenu label={t('library.aliasActions.add', 'Add an action')} items={items} />
           ) : null}
           {actions.length > 0 && unanswered.length > 0 ? (
             <span className="min-w-0 truncate text-caption text-foreground-subtle">
@@ -245,7 +224,7 @@ export function PartActions(props: PartActionsProps) {
             </span>
           ) : null}
         </span>
-      </div>
+      </Field>
     </div>
   );
 }

@@ -10,7 +10,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { TriggerType } from '@nebulahome/contracts';
-import { Checkbox, cn, SelectField } from '@nebulahome/ui';
+import { cn, Facet, SelectField, ShowOnly, StatusFacet } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import {
@@ -24,8 +24,7 @@ import {
   type AutomationFilter,
   type AutomationStanding,
 } from '@/library/automation-filters';
-import { Facet, facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
-import { ShowOnly } from '@/routes/library/integration-filter';
+import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
 
 /** What each standing is called. */
 const STANDING_LABELS: Readonly<Record<AutomationStanding, Message>> = {
@@ -105,42 +104,16 @@ export function AutomationFilterButton(props: AutomationFilterButtonProps) {
         onChange({ ...OPEN_AUTOMATION_FILTER, search: filter.search });
       }}
     >
-      <Facet
-        title={t('library.automationFilter.status', 'Status')}
-        aside={
-          filter.statuses.length === 0
-            ? undefined
-            : t('library.automationFilter.selected', {
-                count: filter.statuses.length,
-                defaultValue_one: '{{count}} selected',
-                defaultValue_other: '{{count}} selected',
-              })
-        }
-      >
-        <div className="flex flex-col gap-3">
-          {AUTOMATION_STANDINGS.map((standing) => (
-            <Checkbox
-              key={standing}
-              // A standing no automation has stays offered, quieter: the list may yet have one.
-              className={cn(counts[standing] === 0 && 'opacity-45')}
-              label={
-                <span className="flex items-center gap-2">
-                  <span
-                    aria-hidden="true"
-                    className={cn('size-1.5 rounded-full', DOTS[standing])}
-                  />
-                  {text(STANDING_LABELS[standing])}
-                </span>
-              }
-              count={counts[standing]}
-              isChecked={filter.statuses.includes(standing)}
-              onChange={(isChecked) => {
-                toggleStanding(standing, isChecked);
-              }}
-            />
-          ))}
-        </div>
-      </Facet>
+      <StatusFacet
+        choices={AUTOMATION_STANDINGS.map((standing) => ({
+          value: standing,
+          label: text(STANDING_LABELS[standing]),
+          dot: DOTS[standing],
+          count: counts[standing],
+        }))}
+        chosen={filter.statuses}
+        onToggle={toggleStanding}
+      />
 
       {hasModes || hasTriggers ? (
         // Mode and Trigger side by side: two facets sharing one line, half a gutter between them.

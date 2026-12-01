@@ -65,10 +65,13 @@ import {
 } from '@/library/scene-target-state';
 import { ConfirmRemoval } from '@/routes/library/confirm-removal';
 import { BackLink } from '@/routes/library/detail-page';
+import { EditFooter } from '@/routes/library/edit-footer';
 import { EntityField } from '@/routes/library/entity-field';
 import { EntityPicker } from '@/routes/library/entity-picker/entity-picker';
 import { EntityTile } from '@/routes/library/entity-tile';
-import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
+import { FilePanel, PanelBody } from '@/routes/library/file-panel';
+import type { ImportResult } from '@/routes/library/library-import-flow';
+import { PageScroll } from '@/routes/library/library-page';
 import { NameIconField } from '@/routes/library/name-icon-field';
 import { SceneMemberFields } from '@/routes/library/scene-member-fields';
 import { useAreas } from '@/routes/library/use-areas';
@@ -697,7 +700,7 @@ export function SceneDialog(props: SceneDialogProps) {
 
   if (presentation === 'page') {
     return (
-      <div className="page-scroll min-h-0 grow pt-6 pb-10">
+      <PageScroll>
         <div className="flex flex-col gap-5">
           <DetailHero
             back={<BackLink to="/scenes">{t('library.sceneDialog.scenes', 'Scenes')}</BackLink>}
@@ -779,50 +782,30 @@ export function SceneDialog(props: SceneDialogProps) {
             </Section>
             <div className="flex flex-col gap-4">
               <Panel title={t('library.sceneDialog.whatItIs', 'What it is')}>
-                <div className="flex flex-col gap-3.5 border-t border-border px-5.5 py-4">
-                  {identity}
-                </div>
+                <PanelBody>{identity}</PanelBody>
               </Panel>
               <Panel title={t('library.sceneDialog.howItApplies', 'How it applies')}>
-                <div className="flex flex-col gap-3.5 border-t border-border px-5.5 py-4">
-                  {applying}
-                </div>
+                <PanelBody>{applying}</PanelBody>
               </Panel>
-              <Panel title={t('library.sceneDialog.file', 'File')}>
-                <div className="flex flex-col gap-3 border-t border-border px-5.5 py-4">
-                  <p className="text-caption text-foreground-subtle">
-                    {t(
-                      'library.sceneDialog.fileNote',
-                      'As one .json file, to keep or to bring into another house. Import also reads Home Assistant scenes.',
-                    )}
-                  </p>
-                  <div className="flex items-center gap-2">
-                    <Button variant="ghost" size="compact" onClick={exportScene}>
-                      <AppIcon id="download" size={14} />
-                      {t('library.sceneDialog.export', 'Export')}
-                    </Button>
-                    <LibraryImportFlow
-                      kind="scenes"
-                      isSingle
-                      takenKeys={(allScenes.data ?? [])
-                        .filter((scene) => scene.id !== existing?.id)
-                        .map((scene) => scene.key)}
-                      onImport={importScene}
-                    >
-                      {(choose) => (
-                        <Button variant="ghost" size="compact" onClick={choose}>
-                          <AppIcon id="upload" size={14} />
-                          {t('library.sceneDialog.import', 'Import')}
-                        </Button>
-                      )}
-                    </LibraryImportFlow>
-                  </div>
-                </div>
-              </Panel>
+              <FilePanel
+                title={t('library.sceneDialog.file', 'File')}
+                note={t(
+                  'library.sceneDialog.fileNote',
+                  'As one .json file, to keep or to bring into another house. Import also reads Home Assistant scenes.',
+                )}
+                exportLabel={t('library.sceneDialog.export', 'Export')}
+                importLabel={t('library.sceneDialog.import', 'Import')}
+                onExport={exportScene}
+                kind="scenes"
+                takenKeys={(allScenes.data ?? [])
+                  .filter((scene) => scene.id !== existing?.id)
+                  .map((scene) => scene.key)}
+                onImport={importScene}
+              />
             </div>
           </div>
         </div>
-      </div>
+      </PageScroll>
     );
   }
 
@@ -846,27 +829,19 @@ export function SceneDialog(props: SceneDialogProps) {
       }
       footer={
         confirm ?? (
-          <>
-            {existing === undefined ? null : (
-              <Button
-                variant="danger"
-                disabled={isBusy}
-                className="mr-auto"
-                onClick={() => {
-                  setProblem(null);
-                  setConfirming(true);
-                }}
-              >
-                {t('common.remove', 'Remove')}
-              </Button>
-            )}
-            <Button variant="ghost" disabled={isBusy} onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button isBusy={save.isPending} disabled={removing.isPending} onClick={submit}>
-              {existing === undefined ? t('common.create', 'Create') : t('common.save', 'Save')}
-            </Button>
-          </>
+          <EditFooter
+            isNew={existing === undefined}
+            removeLabel={t('common.remove', 'Remove')}
+            isBusy={isBusy}
+            isSaving={save.isPending}
+            isRemoving={removing.isPending}
+            onRemove={() => {
+              setProblem(null);
+              setConfirming(true);
+            }}
+            onCancel={onClose}
+            onSave={submit}
+          />
         )
       }
     >

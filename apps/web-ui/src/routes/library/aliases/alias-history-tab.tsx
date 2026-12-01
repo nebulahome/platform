@@ -33,6 +33,8 @@ import {
   LIBRARY_QUERY_KEYS,
 } from '@/library/api';
 import { useCauseNames } from '@/library/use-cause-names';
+import { ChangeLine } from '@/routes/library/aliases/change-line';
+import { InsetList, InsetRow } from '@/routes/library/inset-list';
 
 /** The periods the tab reads, in days. */
 const PERIODS = [1, 7, 30] as const;
@@ -449,22 +451,12 @@ export function AliasHistoryTab(props: {
       >
         <div className="flex flex-col gap-1 font-mono text-mono-caption">
           {(diff?.diff ?? []).map((change) => (
-            <div
+            <ChangeLine
               key={`${change.sign}${change.path}`}
+              sign={change.sign}
+              path={change.path}
               className="grid grid-cols-[16px_200px_minmax(0,1fr)] gap-3"
             >
-              <span
-                className={
-                  change.sign === '+'
-                    ? 'text-success'
-                    : change.sign === '-'
-                      ? 'text-danger'
-                      : 'text-warning'
-                }
-              >
-                {change.sign}
-              </span>
-              <span className="truncate text-foreground-muted">{change.path}</span>
               <span className="min-w-0 break-all">
                 {change.before === undefined ? null : (
                   <span className="text-foreground-subtle line-through">
@@ -474,7 +466,7 @@ export function AliasHistoryTab(props: {
                 {change.before !== undefined && change.after !== undefined ? ' → ' : null}
                 {change.after === undefined ? null : <span>{JSON.stringify(change.after)}</span>}
               </span>
-            </div>
+            </ChangeLine>
           ))}
         </div>
       </Modal>
@@ -504,11 +496,11 @@ export function AliasHistoryTab(props: {
  */
 function RunSteps(props: { readonly steps: readonly TraceStep[] }) {
   return (
-    <ol className="flex flex-col rounded-card border border-border">
+    <InsetList isOrdered>
       {props.steps.map((step, index) => (
-        <li
+        <InsetRow
           key={`${step.path}:${String(index)}`}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-start"
         >
           <span className="flex min-w-0 flex-col gap-0.5">
             <span className="truncate text-ui-sm text-foreground">{step.detail ?? step.type}</span>
@@ -528,8 +520,8 @@ function RunSteps(props: { readonly steps: readonly TraceStep[] }) {
           >
             {step.result} · {formatDuration(step.durationMs)}
           </span>
-        </li>
+        </InsetRow>
       ))}
-    </ol>
+    </InsetList>
   );
 }

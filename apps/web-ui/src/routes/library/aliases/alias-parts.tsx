@@ -61,6 +61,7 @@ import {
 } from '@/library/alias-model';
 import { useEditPreview } from '@/library/use-alias-preview';
 import { useCauseNames } from '@/library/use-cause-names';
+import { AddMenu } from '@/routes/library/aliases/add-menu';
 import { PartActions } from '@/routes/library/aliases/alias-actions';
 import {
   NoValues,
@@ -68,6 +69,7 @@ import {
   partTrack,
   type ChartWindow,
 } from '@/routes/library/aliases/alias-charts';
+import { Field } from '@/routes/library/aliases/editor-field';
 import { EntityFormulaInput } from '@/routes/library/aliases/entity-formula-input';
 import { EntityField } from '@/routes/library/entity-field';
 import { EntityPicker } from '@/routes/library/entity-picker/entity-picker';
@@ -339,7 +341,8 @@ export function AliasParts(props: AliasPartsProps) {
       </div>
       {!canEdit || addable.length === 0 ? null : (
         <div className="flex items-center gap-3 border-t border-border px-4 py-3">
-          <Menu
+          <AddMenu
+            label={t('library.aliasPage.addPart', 'Add a part')}
             items={addable.map((def): MenuItem => ({
               label: partGroupLabel(def),
               icon: uiIcon(def.icon),
@@ -356,22 +359,6 @@ export function AliasParts(props: AliasPartsProps) {
                 add(def);
               },
             }))}
-            width="wide"
-            align="start"
-            trigger={({ isOpen, toggle, buttonRef }) => (
-              <Button
-                ref={buttonRef}
-                variant="ghost"
-                size="compact"
-                aria-haspopup="menu"
-                aria-expanded={isOpen}
-                onClick={toggle}
-              >
-                <AppIcon id="plus" size={13} />
-                {t('library.aliasPage.addPart', 'Add a part')}
-                <AppIcon id="chevron-down" size={13} className="text-foreground-subtle" />
-              </Button>
-            )}
           />
           <span className="text-caption text-foreground-subtle">
             {t('library.aliasPage.available', '{{count}} available · {{type}}', {
@@ -602,23 +589,6 @@ function useEntityNames(): {
       return typeof on === 'boolean' ? on : null;
     },
   };
-}
-
-/**
- * One row of the editor: a label column and its fields.
- *
- * @param props - The row.
- * @param props.label - What it is.
- * @param props.children - Its fields.
- * @returns The row.
- */
-function Field(props: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <div className="grid grid-cols-[72px_minmax(0,1fr)] items-start gap-3">
-      <span className="pt-1.5 text-caption text-foreground-subtle">{props.label}</span>
-      <div className="flex min-w-0 flex-col gap-1.5">{props.children}</div>
-    </div>
-  );
 }
 
 /**

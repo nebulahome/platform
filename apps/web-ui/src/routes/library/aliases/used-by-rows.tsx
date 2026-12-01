@@ -6,6 +6,7 @@ import type { AliasUsedBy } from '@nebulahome/contracts';
 import { AppIcon, IconWell, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
+import { InsetRow } from '@/routes/library/inset-list';
 
 /** Each kind of user, as the Delete dialog and the Used by fold list them. */
 export const USED_BY_KINDS: readonly {
@@ -39,10 +40,7 @@ export function UsedByRows(props: { readonly usedBy: AliasUsedBy }) {
     <>
       {USED_BY_KINDS.filter(({ kind }) => props.usedBy[kind].length > 0).map(
         ({ kind, icon, label }) => (
-          <li
-            key={kind}
-            className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
-          >
+          <InsetRow key={kind}>
             <IconWell size={28}>
               <AppIcon id={icon} size={13} />
             </IconWell>
@@ -54,7 +52,7 @@ export function UsedByRows(props: { readonly usedBy: AliasUsedBy }) {
                 {props.usedBy[kind].map((user) => user.name).join(', ')}
               </span>
             </span>
-          </li>
+          </InsetRow>
         ),
       )}
     </>

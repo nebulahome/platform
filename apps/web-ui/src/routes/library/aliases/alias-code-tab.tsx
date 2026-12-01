@@ -48,6 +48,7 @@ import { NO_READING, readingOf } from '@/library/entity-reading';
 import type { AliasDraft } from '@/routes/library/aliases/alias-page';
 import { Fold } from '@/routes/library/aliases/alias-side';
 import { Ent, PyLine } from '@/routes/library/aliases/alias-text';
+import { EditorFoot, EditorHead } from '@/routes/library/aliases/editor-frame';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
 
 const AliasCodeEditor = lazy(async () => import('@/routes/library/aliases/alias-code-editor'));
@@ -654,7 +655,7 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
       ) : null}
       {/* Not overflow-hidden: the menu of a case opens past the bottom edge. */}
       <div className="flex flex-col rounded-panel border border-border bg-canvas">
-        <div className="flex items-center gap-2.5 rounded-t-panel border-b border-border bg-canvas px-4 py-2">
+        <EditorHead>
           <AppIcon id="braces" size={14} className="text-foreground-subtle" />
           <span className="text-ui-sm font-medium text-foreground">
             {t('library.aliasPage.code', 'Code')}
@@ -681,7 +682,7 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
               {t('library.aliasCode.format', 'Format')}
             </Button>
           ) : null}
-        </div>
+        </EditorHead>
 
         <div className="flex flex-wrap items-center gap-2 border-b border-border bg-canvas/60 px-4 py-2.5">
           <span className="mr-1 text-caption text-foreground-subtle">
@@ -981,7 +982,7 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
           ) : null}
         </div>
 
-        <div className="flex items-center gap-4 rounded-b-panel border-t border-border bg-canvas px-3 py-1.5 font-mono text-label text-foreground-subtle">
+        <EditorFoot>
           {check.problems.length > 0 ? (
             <span className="flex items-center gap-1.5 text-danger">
               <AppIcon id="triangle-alert" size={12} />
@@ -1018,7 +1019,7 @@ export function AliasCodeTab(props: AliasCodeTabProps) {
           {isEdited ? (
             <span className="text-warning">{t('library.aliasCode.unsaved', 'Unsaved')}</span>
           ) : null}
-        </div>
+        </EditorFoot>
       </div>
     </div>
   );

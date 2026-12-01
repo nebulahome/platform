@@ -15,6 +15,13 @@ import { cn } from '../lib/cn.js';
 
 import { GroupLabel } from './group-label.js';
 
+/**
+ * A link in the crumb slot: the page above, in the interface's own type rather than the slot's
+ * mono capitals.
+ */
+export const PAGE_CRUMB =
+  'rounded-chip font-sans text-ui-sm tracking-normal normal-case transition-colors hover:text-foreground';
+
 /** What a page header needs. */
 export type PageHeaderProps = {
   /** The page's title: one per screen. */

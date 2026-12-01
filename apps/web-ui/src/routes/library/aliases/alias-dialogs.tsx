@@ -42,6 +42,7 @@ import { AliasMark } from '@/routes/library/aliases/alias-new-dialog';
 import { UsedByRows, usedByCount } from '@/routes/library/aliases/used-by-rows';
 import { EntityField } from '@/routes/library/entity-field';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
+import { InsetList, InsetRow } from '@/routes/library/inset-list';
 
 /** An alias a dialog acts on. */
 export type AliasRef = { readonly id: string; readonly name: string };
@@ -239,9 +240,9 @@ export function DeleteAliasDialog(props: {
               },
             )}
           </span>
-          <ul className="flex flex-col rounded-card border border-border">
+          <InsetList>
             <UsedByRows usedBy={usedBy} />
-          </ul>
+          </InsetList>
         </div>
       )}
     </Modal>
@@ -444,12 +445,9 @@ export function ImportAliasesDialog(props: {
                 picked: picks.size,
               })}
             </span>
-            <ul className="flex flex-col rounded-card border border-border">
+            <InsetList>
               {entries.map((entry) => (
-                <li
-                  key={entry.key}
-                  className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
-                >
+                <InsetRow key={entry.key}>
                   <Checkbox
                     label={
                       <span className="sr-only">
@@ -487,9 +485,9 @@ export function ImportAliasesDialog(props: {
                   ) : (
                     <Pill tone="success">{t('library.aliases.new', 'New')}</Pill>
                   )}
-                </li>
+                </InsetRow>
               ))}
-            </ul>
+            </InsetList>
           </div>
         )}
         {missing.length === 0 ? null : (
@@ -500,11 +498,11 @@ export function ImportAliasesDialog(props: {
                 count: missing.length,
               })}
             </span>
-            <ul className="flex flex-col rounded-card border border-border">
+            <InsetList>
               {missing.map(({ id, alias }) => (
-                <li
+                <InsetRow
                   key={`${alias}:${id}`}
-                  className="grid grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)] items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
+                  className="grid grid-cols-[minmax(0,1fr)_16px_minmax(0,1fr)]"
                 >
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate font-mono text-mono-caption text-foreground-muted">
@@ -523,9 +521,9 @@ export function ImportAliasesDialog(props: {
                       setReplacements({ ...replacements, [id]: value });
                     }}
                   />
-                </li>
+                </InsetRow>
               ))}
-            </ul>
+            </InsetList>
           </div>
         )}
       </div>

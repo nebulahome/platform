@@ -17,6 +17,7 @@ import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS, previewDeviceRemoval } from '@/library/api';
 import { UsedByRows, usedByCount } from '@/routes/library/aliases/used-by-rows';
 import { DeviceIcon, useDeviceIcons } from '@/routes/library/device-icon';
+import { InsetList, InsetRow } from '@/routes/library/inset-list';
 
 /**
  * Reads what removing some devices would do.
@@ -93,15 +94,12 @@ export function RemovalSummary(props: {
               count: parts.length,
             })}
           </h3>
-          <ul className="flex flex-col rounded-card border border-border">
+          <InsetList>
             {parts.map((part) => {
               const device = known.get(part.id);
 
               return (
-                <li
-                  key={part.id}
-                  className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
-                >
+                <InsetRow key={part.id}>
                   <IconWell size={28}>
                     <DeviceIcon
                       icon={icons.get(device?.icon ?? '')}
@@ -124,10 +122,10 @@ export function RemovalSummary(props: {
                         .join(' · ')}
                     </span>
                   </span>
-                </li>
+                </InsetRow>
               );
             })}
-          </ul>
+          </InsetList>
         </section>
       )}
       {stopped === 0 ? null : (
@@ -139,9 +137,9 @@ export function RemovalSummary(props: {
               { count: stopped },
             )}
           </h3>
-          <ul className="flex flex-col rounded-card border border-border">
+          <InsetList>
             <UsedByRows usedBy={removal.usedBy} />
-          </ul>
+          </InsetList>
         </section>
       )}
     </div>
@@ -176,12 +174,9 @@ export function RemovalBlockers(props: {
             count: blockers.length,
           })}
         </h3>
-        <ul className="flex flex-col rounded-card border border-border">
+        <InsetList>
           {blockers.map((blocker) => (
-            <li
-              key={blocker.id}
-              className="flex items-center gap-3 border-t border-border px-3.5 py-2.5 first:border-t-0"
-            >
+            <InsetRow key={blocker.id}>
               <IconWell size={28}>
                 <AppIcon id="sigma" size={13} />
               </IconWell>
@@ -202,9 +197,9 @@ export function RemovalBlockers(props: {
                   })}
                 </span>
               </span>
-            </li>
+            </InsetRow>
           ))}
-        </ul>
+        </InsetList>
       </section>
       {parts.length === 0 ? null : (
         <p className="text-ui-sm text-foreground-muted">
@@ -216,6 +211,32 @@ export function RemovalBlockers(props: {
         </p>
       )}
     </div>
+  );
+}
+
+/**
+ * The body of a removal's confirmation: the aliases that block it, or else what goes with it and
+ * what stops working; nothing while the preview is read.
+ *
+ * @param props - What the removal would do, and what was asked.
+ * @param props.removal - What the removal would do; undefined while it is read.
+ * @param props.asked - The devices the owner asked to remove.
+ * @returns The body.
+ */
+export function RemovalBody(props: {
+  readonly removal: DeviceRemoval | undefined;
+  readonly asked: readonly string[];
+}) {
+  const { removal, asked } = props;
+
+  if (removal === undefined) {
+    return null;
+  }
+
+  return removal.blockedBy.aliases.length > 0 ? (
+    <RemovalBlockers removal={removal} asked={asked} />
+  ) : (
+    <RemovalSummary removal={removal} asked={asked} />
   );
 }
 

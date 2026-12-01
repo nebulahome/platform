@@ -26,7 +26,7 @@ import {
   type AreaUpdate,
   type AreaView,
 } from '@nebulahome/contracts';
-import { Button, FormMessage, Modal, TextField } from '@nebulahome/ui';
+import { FormMessage, Modal, TextField } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { isApiError } from '@/lib/api-error';
@@ -34,6 +34,7 @@ import { describeRemoval, type RemovalImpact } from '@/lib/area-tree';
 import { toMessage } from '@/lib/error-message';
 import { createArea, deleteArea, LIBRARY_QUERY_KEYS, updateArea } from '@/library/api';
 import { ConfirmRemoval } from '@/routes/library/confirm-removal';
+import { EditFooter } from '@/routes/library/edit-footer';
 import { NameIconField } from '@/routes/library/name-icon-field';
 
 /** What the dialog is for: a new floor or room under a parent, or one that exists. */
@@ -341,27 +342,19 @@ export function AreaDialog(props: AreaDialogProps) {
             }}
           />
         ) : (
-          <>
-            {existing === undefined ? null : (
-              <Button
-                variant="danger"
-                disabled={isBusy}
-                className="mr-auto"
-                onClick={() => {
-                  setProblem(null);
-                  setConfirming(true);
-                }}
-              >
-                {t('common.remove', 'Remove')}
-              </Button>
-            )}
-            <Button variant="ghost" disabled={isBusy} onClick={onClose}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button isBusy={save.isPending} disabled={removing.isPending} onClick={submit}>
-              {existing === undefined ? t('common.create', 'Create') : t('common.save', 'Save')}
-            </Button>
-          </>
+          <EditFooter
+            isNew={existing === undefined}
+            removeLabel={t('common.remove', 'Remove')}
+            isBusy={isBusy}
+            isSaving={save.isPending}
+            isRemoving={removing.isPending}
+            onRemove={() => {
+              setProblem(null);
+              setConfirming(true);
+            }}
+            onCancel={onClose}
+            onSave={submit}
+          />
         )
       }
     >

@@ -18,11 +18,7 @@ import { Button, FormMessage, Modal, OverflowMenu, toast, type MenuItem } from '
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
 import { useIntegrationRemove, useVendorUpdate } from '@/library/use-integration-install';
-import {
-  RemovalBlockers,
-  RemovalSummary,
-  useRemovalPreview,
-} from '@/routes/library/device-removal';
+import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
 
 /** What the menu needs. */
 export type VendorInstallMenuProps = {
@@ -189,11 +185,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
             {t('library.vendorInstallActions.itsSettingsAndIts', 'Its settings, and its bundle')}
           </li>
         </ul>
-        {removal === undefined ? null : isBlocked ? (
-          <RemovalBlockers removal={removal} asked={deviceIds} />
-        ) : (
-          <RemovalSummary removal={removal} asked={deviceIds} />
-        )}
+        <RemovalBody removal={removal} asked={deviceIds} />
         {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
       </Modal>
     </>
