@@ -232,24 +232,33 @@ export const ENERGY_CARD_REQUIREMENTS = {
   EntityRequirement
 >;
 
+/** What brings an extension card: a package or an integration (a vendor), by its id. */
+export const extensionSourceSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('package'), id: packageIdSchema }),
+  z.object({ kind: z.literal('integration'), id: z.string().regex(/^[a-z][a-z0-9-]{0,63}$/) }),
+]);
+
+/** What brings an extension card. */
+export type ExtensionSource = z.output<typeof extensionSourceSchema>;
+
 /**
- * A card a package draws: which package, which of the cards its manifest declares
- * (`ui.cards[].id`), and the options its inspector asked, in the card's own grammar.
+ * A card a package or an integration draws: which one, which of the cards it declares, and the
+ * options its inspector asked, in the card's own grammar (ROOT PLAN_INTEGRATIONS_V2.md §5.11).
  *
- * The layout keeps it whether or not the package is installed: a package removed or stopped
- * leaves a card that says so and offers to put it back, rather than a hole in the grid.
+ * The layout keeps it whether or not its source is installed: a package or an integration
+ * removed leaves a card that says so and offers to put it back, rather than a hole in the grid.
  */
-export const dashboardPackageCardSchema = z.object({
+export const dashboardExtensionCardSchema = z.object({
   ...placement,
-  type: z.literal('package'),
-  packageId: packageIdSchema,
-  cardId: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/, 'Must be a card of the package'),
+  type: z.literal('extension'),
+  source: extensionSourceSchema,
+  cardId: z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/, 'Must be a card its source declares'),
   title: cardTitleSchema,
   options: jsonObjectSchema.default({}),
 });
 
-/** A card a package draws. */
-export type DashboardPackageCard = z.output<typeof dashboardPackageCardSchema>;
+/** A card a package or an integration draws. */
+export type DashboardExtensionCard = z.output<typeof dashboardExtensionCardSchema>;
 
 /** Where a card that reads many entities looks: one area, by its key, or the whole house. */
 const areaKeySchema = z.string().trim().min(1).max(64).nullable();
@@ -450,7 +459,7 @@ export const dashboardLeafCardSchema = z.discriminatedUnion('type', [
   dashboardSceneCardSchema,
   dashboardClockCardSchema,
   dashboardEnergyCardSchema,
-  dashboardPackageCardSchema,
+  dashboardExtensionCardSchema,
   dashboardTogetherCardSchema,
   dashboardSummaryCardSchema,
   dashboardRoomCardSchema,
@@ -489,7 +498,7 @@ export const dashboardCardSchema = z.discriminatedUnion('type', [
   dashboardSceneCardSchema,
   dashboardClockCardSchema,
   dashboardEnergyCardSchema,
-  dashboardPackageCardSchema,
+  dashboardExtensionCardSchema,
   dashboardTogetherCardSchema,
   dashboardSummaryCardSchema,
   dashboardRoomCardSchema,

@@ -255,7 +255,16 @@ export const integrationUpdatesReplySchema = z.object({
 export type IntegrationUpdatesReply = z.output<typeof integrationUpdatesReplySchema>;
 
 /** `POST /integrations/vendors/:vendorId/install`: which release, the newest that fits when not said. */
-export const integrationInstallBodySchema = z.strictObject({ version: semverSchema.optional() });
+export const integrationInstallBodySchema = z.strictObject({
+  version: semverSchema.optional(),
+
+  /**
+   * The owner trusts the publisher: the release runs code, or adds cards, that the installed one
+   * did not, and is not official. Refused with `trust-required` when it is needed and not given
+   * (ROOT PLAN_INTEGRATIONS_V2.md §5.12).
+   */
+  trustPublisher: z.boolean().default(false),
+});
 
 /** `GET /integrations/catalogue`: what to look for, and from which page on. */
 export const integrationCatalogueQuerySchema = z.object({

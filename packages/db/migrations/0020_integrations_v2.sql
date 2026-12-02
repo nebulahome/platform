@@ -135,3 +135,34 @@ GRANT UPDATE (state, last_error, last_started_at) ON registry.devices TO nebula_
 
 -- 8. The instances table is gone.
 DROP TABLE registry.integrations;
+
+-- 9. Dashboards: a package's card is an extension card, which a package or an integration
+-- draws. Containers hold one level of cards, so two passes cover every card.
+CREATE FUNCTION registry.extension_card(card jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE AS $
+  SELECT CASE WHEN card ->> 'type' = 'package'
+    THEN (card - 'packageId') || jsonb_build_object(
+      'type', 'extension',
+      'source', jsonb_build_object('kind', 'package', 'id', card -> 'packageId'))
+    ELSE card END
+$;
+
+CREATE FUNCTION registry.extension_cards(cards jsonb) RETURNS jsonb
+LANGUAGE sql IMMUTABLE AS $
+  SELECT coalesce(jsonb_agg(
+           CASE WHEN card ->> 'type' = 'container'
+             THEN jsonb_set(card, '{cards}', coalesce((
+               SELECT jsonb_agg(registry.extension_card(inner_card) ORDER BY position)
+                 FROM jsonb_array_elements(card -> 'cards') WITH ORDINALITY AS t(inner_card, position)
+             ), '[]'::jsonb))
+             ELSE registry.extension_card(card) END
+           ORDER BY position), '[]'::jsonb)
+    FROM jsonb_array_elements(cards) WITH ORDINALITY AS t(card, position)
+$;
+
+UPDATE registry.dashboards
+   SET layout = jsonb_set(layout, '{cards}', registry.extension_cards(layout -> 'cards'))
+ WHERE layout::text LIKE '%"package"%';
+
+DROP FUNCTION registry.extension_cards(jsonb);
+DROP FUNCTION registry.extension_card(jsonb);

@@ -21,7 +21,7 @@ import { semverSchema } from './semver.js';
 import { timestampSchema } from './timestamp.js';
 
 /** The format of the index this build reads. */
-export const INTEGRATION_INDEX_FORMAT_VERSION = 1;
+export const INTEGRATION_INDEX_FORMAT_VERSION = 2;
 
 /**
  * What a bundle holds: profiles alone, which the platform's declarative engine runs, or code of
@@ -43,6 +43,13 @@ export const integrationReleaseSchema = z.looseObject({
   requires: packageRequiresSchema,
 
   bundleKind: z.enum(INTEGRATION_BUNDLE_KINDS),
+
+  /** The dashboard cards the release ships, by id: an update that adds one asks for trust. */
+  cards: z
+    .array(z.string().regex(/^[a-z][a-z0-9_-]{0,31}$/u))
+    .max(16)
+    .default([]),
+
   artifact: packageArtifactSchema,
   publishedAt: timestampSchema,
   changelogUrl: z.url().max(1024).optional(),

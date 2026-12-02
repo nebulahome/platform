@@ -16,6 +16,8 @@ function entity(): Record<string, unknown> {
     areaKey: null,
     areaName: null,
     deviceId: '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f',
+    key: 'switch',
+    index: null,
     source: 'shelly-bench',
     unitOfMeasurement: null,
     deviceClass: null,

@@ -635,7 +635,16 @@ export const packageCatalogueQuerySchema = z.object({
 export const hubLogoParamsSchema = hubLogoRequestSchema;
 
 /** `POST /packages/:id/install` and `/plan`: which release, the newest that fits when not said. */
-export const packageInstallBodySchema = z.strictObject({ version: semverSchema.optional() });
+export const packageInstallBodySchema = z.strictObject({
+  version: semverSchema.optional(),
+
+  /**
+   * The owner trusts the publisher: the release runs code, or adds cards, that the installed one
+   * did not, and is not official. Refused with `trust-required` when it is needed and not given
+   * (ROOT PLAN_INTEGRATIONS_V2.md §5.12).
+   */
+  trustPublisher: z.boolean().default(false),
+});
 
 /** `PUT /packages/:id/config`: the setup form's two groups, as a vendor's settings are sent. */
 export const packageConfigBodySchema = z

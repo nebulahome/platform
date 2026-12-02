@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { automationLastRunSchema } from './api-history.js';
 import { automationDefinitionSchema } from './automation-definition.js';
 import { capabilityStateSchema } from './capabilities.js';
+import { connectionIdSchema } from './connections.js';
 import { entityIdSchema } from './entity-id.js';
 import { ConflictError } from './errors.js';
 import { iconIdSchema } from './icons.js';
@@ -40,20 +41,20 @@ export const DEVICE_ORIGINS = ['integration', 'system', 'container', 'package', 
 export type DeviceOrigin = (typeof DEVICE_ORIGINS)[number];
 
 /**
- * One device: the driver bundle that reaches it, and the registry row that names it.
+ * One device: the driver that reaches it, and what names it - one row of `registry.devices`.
  *
- * Two halves under one id. The **connection half** is the integration instance - a driver
- * bound to a transport, pointed at something - which `hub` runs and reports on; `state`,
+ * Two halves under one id. The **connection half** is the driver bound to one of its vendor's
+ * connections and a transport, pointed at something, which `hub` runs and reports on; `state`,
  * `lastError` and `lastStartedAt` are its and nobody else's, which the database enforces with a
  * column-level grant. The **identity half** is what the owner called it, its icon, and what the
- * hardware said about itself once the instance heard from it. The id is the instance id, the
- * token every entity of the device carries as its `source`.
+ * hardware said about itself once `hub` heard from it. The id is the device's slug, the token
+ * every entity of the device carries as its `source`.
  *
  * Not a package. A **package** is the unit that ships and is supervised; a device is one thing
  * in the house that a driver talks to.
  */
 export const deviceViewSchema = z.object({
-  /** The device id, which is the instance id, which is what an entity carries as its source. */
+  /** The device's slug: its public id, and what an entity of it carries as its source. */
   id: integrationIdSchema,
 
   /**
@@ -85,10 +86,13 @@ export const deviceViewSchema = z.object({
   driverName: z.string(),
 
   /**
-   * The model: what the hardware reported once identified, else the one the owner picked when
-   * adding the device (`X1C`, `1PM Mini Gen3`). Null only for a row written by hand.
+   * The catalogue model: the one recognition named or the owner picked when adding the device
+   * (`X1C`, `1PM Mini Gen3`). Null when neither happened.
    */
   model: z.string().nullable(),
+
+  /** What the hardware says it is, once identified, in its own words. Null until then. */
+  reportedModel: z.string().nullable(),
 
   /**
    * The series its model belongs to, as the driver groups its models (`X series` for an X1C);
@@ -96,6 +100,12 @@ export const deviceViewSchema = z.object({
    * the model, in place of the driver's name.
    */
   series: z.string().nullable().default(null),
+
+  /**
+   * Which of its vendor's connections reaches it (`local`, `cloud`); null for the system
+   * device, which has none.
+   */
+  connectionId: connectionIdSchema.nullable(),
 
   /** Which transport carries it: `http`, `mqtt`. */
   transport: z.string(),

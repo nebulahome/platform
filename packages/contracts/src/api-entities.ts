@@ -60,6 +60,13 @@ export const entityViewSchema = z.object({
   /** The device that exposes it, when it comes from one. */
   deviceId: z.uuid().nullable(),
 
+  /**
+   * What it is on its device, and which repetition (ROOT PLAN_INTEGRATIONS_V2.md §5.5): what a
+   * card asks the device for. Null for an alias, a calendar, a system or a container entity.
+   */
+  key: z.string().nullable(),
+  index: z.int().min(1).max(999).nullable(),
+
   /** Which package or engine owns it. */
   source: sourceRefSchema,
 
@@ -113,9 +120,6 @@ export const entityViewSchema = z.object({
 
   /** How it is read when it is linked: its sources and which way it prefers; null otherwise. */
   linked: entityLinkViewSchema.nullable().default(null),
-
-  /** Its key in its transport (`switch:0`), when the integration names one. */
-  key: z.string().nullable().default(null),
 
   /** When the house first had it. */
   createdAt: timestampSchema.nullable().default(null),

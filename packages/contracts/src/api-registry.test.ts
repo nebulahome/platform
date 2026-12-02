@@ -25,6 +25,8 @@ function device(): Record<string, unknown> {
     driverId: 'printer',
     driverName: 'Printer',
     model: 'X1C',
+    reportedModel: 'X1C',
+    connectionId: 'lan',
     transport: 'mqtt',
     transportConfig: { url: 'mqtts://192.168.1.60:8883', password: { $sealed: true } },
     options: {},
