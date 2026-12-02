@@ -1068,8 +1068,9 @@ export async function createDevice(
           kind: driver.id,
           kindVersion: vendor.version,
           model,
-          // shortcut: connection id = transport until connections land (F2/F4)
-          connectionId: driver.transport,
+          // shortcut: connection id = the transport's name (`shelly/rpc` -> `rpc`), a valid id, until
+          // connections land (F2/F4)
+          connectionId: driver.transport.slice(driver.transport.indexOf('/') + 1),
           transport: driver.transport,
           transportConfig: stored.transportConfig,
           options: stored.options,

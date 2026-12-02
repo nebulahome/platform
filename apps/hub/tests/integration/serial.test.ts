@@ -136,7 +136,7 @@ describe('the Serial store', () => {
       name: 'Rack UPS',
       kind: 'acme-ups/ups',
       kindVersion: '1.0.0',
-      connectionId: 'acme-ups/line',
+      connectionId: 'line',
       transport: 'acme-ups/line',
       transportConfig: { serial: { portId: port.id, line: LINE } },
     });

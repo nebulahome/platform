@@ -19,5 +19,9 @@ export default defineConfig({
     // A real broker and a real database, not a unit test's ten milliseconds.
     testTimeout: 60_000,
     hookTimeout: 60_000,
+
+    // One file at a time: the suites share one database and one broker, and two cores would
+    // answer each other's requests.
+    fileParallelism: false,
   },
 });

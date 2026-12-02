@@ -29,8 +29,8 @@ export function integrationDevice(
     ...fields,
     name: fields.name ?? fields.slug,
     transport,
-    // As `api` writes it until connections land (F2/F4).
-    connectionId: fields.connectionId ?? transport,
+    // As `api` writes it until connections land (F2/F4): the transport's name.
+    connectionId: fields.connectionId ?? transport.slice(transport.indexOf('/') + 1),
   };
 }
 

@@ -83,7 +83,7 @@ describe('the Bluetooth store', () => {
       name: 'Test plug',
       kind: 'shelly/plug',
       kindVersion: '1.0.0',
-      connectionId: 'shelly/rpc',
+      connectionId: 'rpc',
       transport: 'shelly/rpc',
       transportConfig: { host: '192.168.1.20' },
     });

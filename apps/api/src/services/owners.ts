@@ -7,6 +7,7 @@
  * active owner, the one account nothing else can stand in for.
  */
 import { and, eq, isNull } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import { ConflictError, PermissionError } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
@@ -33,12 +34,15 @@ export type OwnerRow = {
  * @returns The owners, active or not.
  */
 export async function lockOwners(tx: Transaction): Promise<OwnerRow[]> {
+  // Postgres wants `FOR UPDATE OF` unqualified, and Drizzle names an aliased table bare.
+  const users = alias(schema.auth.users, 'users');
+
   return tx
-    .select({ id: schema.auth.users.id, isActive: schema.auth.users.isActive })
-    .from(schema.auth.users)
-    .innerJoin(schema.auth.roles, eq(schema.auth.roles.id, schema.auth.users.roleId))
-    .where(and(eq(schema.auth.roles.key, 'owner'), isNull(schema.auth.users.deletedAt)))
-    .for('update', { of: schema.auth.users });
+    .select({ id: users.id, isActive: users.isActive })
+    .from(users)
+    .innerJoin(schema.auth.roles, eq(schema.auth.roles.id, users.roleId))
+    .where(and(eq(schema.auth.roles.key, 'owner'), isNull(users.deletedAt)))
+    .for('update', { of: users });
 }
 
 /**

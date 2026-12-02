@@ -292,7 +292,10 @@ describe("taking in a package's devices", () => {
 
   it('reads the device back in the house, owned by the package, with its capabilities', async () => {
     const house = await readHouse(database.db);
-    const door = house.devices.find((device) => device.id === packageDeviceId(packageId, 'door'));
+    // The house hands the row's uuid, not the public `package-…` id: find it by its own id.
+    const door = house.devices.find(
+      (device) => device.owner === packageId && device.externalId === 'door',
+    );
     const person = house.entities.find(
       (entity) => entity.entityId === `binary_sensor.${prefix}door_person`,
     );

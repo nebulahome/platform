@@ -95,7 +95,7 @@ describe('the Infrared store', () => {
       name: 'Blaster',
       kind: 'broadlink/rm4-pro',
       kindVersion: '1.0.0',
-      connectionId: 'broadlink/udp',
+      connectionId: 'udp',
       transport: 'broadlink/udp',
       transportConfig: { host: '192.168.1.30' },
     });
