@@ -124,6 +124,10 @@ const FOUND: DiscoveredDevice = {
   adoption: 'owner',
   firstSeenAt: new Date('2026-09-23T10:00:00.000Z'),
   lastSeenAt: new Date('2026-09-23T10:05:00.000Z'),
+  origin: 'listen',
+  connectionId: null,
+  twinOf: null,
+  isListed: true,
 };
 
 /** Bambu Lab, as the vendor route serves it. */
@@ -230,6 +234,8 @@ function device(overrides: Partial<DeviceView>): DeviceView {
     driverName: 'Printer',
     model: 'X1C',
     series: null,
+    reportedModel: null,
+    connectionId: null,
     transport: 'mqtt',
     transportConfig: { url: 'mqtts://192.168.1.60:8883' },
     options: {},
@@ -763,6 +769,8 @@ describe('a vendor that adds its own devices', () => {
       isAvailable: true,
       lastChanged: null,
       lastUpdated: null,
+      key: null,
+      index: null,
     });
   }
 

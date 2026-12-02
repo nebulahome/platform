@@ -361,7 +361,9 @@ export function DeviceField(props: {
               .toSorted((left, right) => left.name.localeCompare(right.name))
               .map((device) => ({
                 value: device.id,
-                label: device.model === null ? device.name : `${device.name} · ${device.model}`,
+                label: [device.name, device.model ?? device.reportedModel]
+                  .filter(Boolean)
+                  .join(' · '),
               })),
           ]}
           value={value.deviceId}

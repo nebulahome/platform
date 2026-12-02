@@ -11,7 +11,7 @@ import {
   type DashboardContainerCard,
   type DashboardEnergyCard,
   type DashboardEntityCard,
-  type DashboardPackageCard,
+  type DashboardExtensionCard,
   type DashboardSceneCard,
   type EntityView,
   type PackageCard,
@@ -175,9 +175,9 @@ export function containerCard(title: string): DashboardContainerCard {
  * @param declared - The card, as its manifest declares it.
  * @returns The card, with the defaults its options declare.
  */
-export function packageCardFor(packageId: string, declared: PackageCard): DashboardPackageCard {
-  const [size = CARD_SIZES.package.preferred] = packageCardSizes(declared.sizes);
-  const options: DashboardPackageCard['options'] = {};
+export function packageCardFor(packageId: string, declared: PackageCard): DashboardExtensionCard {
+  const [size = CARD_SIZES.extension.preferred] = packageCardSizes(declared.sizes);
+  const options: DashboardExtensionCard['options'] = {};
 
   for (const field of declared.options) {
     if ('default' in field && field.default !== undefined) {
@@ -187,11 +187,11 @@ export function packageCardFor(packageId: string, declared: PackageCard): Dashbo
 
   return {
     id: newCardId(),
-    type: 'package',
+    type: 'extension',
     x: 0,
     y: 0,
     ...size,
-    packageId,
+    source: { kind: 'package', id: packageId },
     cardId: declared.id,
     title: null,
     options,

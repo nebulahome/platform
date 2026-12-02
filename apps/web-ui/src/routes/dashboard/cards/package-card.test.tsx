@@ -7,7 +7,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ApiPackage, DashboardPackageCard } from '@nebulahome/contracts';
+import type { ApiPackage, DashboardExtensionCard } from '@nebulahome/contracts';
 import { usePackage, type CardProps } from '@nebulahome/package-sdk/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -25,14 +25,14 @@ vi.mock('@/packages/api', async (original) => ({
 }));
 
 /** The broker's card, as a layout keeps it. */
-const CARD: DashboardPackageCard = {
+const CARD: DashboardExtensionCard = {
   id: 'card-1',
-  type: 'package',
+  type: 'extension',
   x: 0,
   y: 0,
   w: 2,
   h: 2,
-  packageId: 'mqtt',
+  source: { kind: 'package', id: 'mqtt' },
   cardId: 'broker',
   title: null,
   options: { topic: 'zigbee2mqtt/#' },
@@ -98,7 +98,7 @@ function signIn(permissions: readonly string[]): void {
  */
 function renderCard(
   packages: ApiPackage[],
-  card: DashboardPackageCard = CARD,
+  card: DashboardExtensionCard = CARD,
   isEditing = false,
 ): void {
   vi.mocked(fetchPackages).mockResolvedValue(packages);
@@ -185,6 +185,15 @@ describe('PackageCard', () => {
     expect(
       await screen.findByText('A card of the mqtt package, which is not installed.'),
     ).toBeTruthy();
+  });
+
+  it("keeps an integration's card on the dashboard, undrawn", async () => {
+    renderCard([aPackage()], { ...CARD, source: { kind: 'integration', id: 'mqtt' } });
+
+    expect(
+      await screen.findByText('A card of the mqtt package, which is not installed.'),
+    ).toBeTruthy();
+    expect(importModule).not.toHaveBeenCalled();
   });
 
   it('asks nothing of somebody whose role does not show packages', () => {

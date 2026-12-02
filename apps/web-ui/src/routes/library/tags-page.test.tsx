@@ -70,6 +70,8 @@ const RELAY: DeviceView = {
   driverName: '1PM Mini Gen3',
   model: '1PM Mini Gen3',
   series: null,
+  reportedModel: null,
+  connectionId: null,
   transport: 'http',
   transportConfig: {},
   options: {},
@@ -120,6 +122,7 @@ const SWITCH: EntityView = {
   addresses: [],
   linked: null,
   key: null,
+  index: null,
   createdAt: null,
   original: null,
 };

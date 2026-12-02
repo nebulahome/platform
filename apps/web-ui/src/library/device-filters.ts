@@ -182,6 +182,7 @@ export function matchesFilter(
         device.name,
         device.id,
         device.model,
+        device.reportedModel,
         device.manufacturer,
         device.vendorId,
         context.vendorName,

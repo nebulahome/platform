@@ -390,7 +390,7 @@ function DeviceCard(props: { readonly point: MapPoint; readonly icons: DeviceIco
           )}
         </span>
         <span className="truncate text-caption text-foreground-muted">
-          {view?.model ?? row?.device.identity.productName ?? ''}
+          {view?.model ?? view?.reportedModel ?? row?.device.identity.productName ?? ''}
         </span>
       </span>
       <Pill tone={point.isOffline ? 'danger' : 'success'}>

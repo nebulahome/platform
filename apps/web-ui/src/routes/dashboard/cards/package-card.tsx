@@ -16,7 +16,7 @@ import { useTranslation } from 'react-i18next';
 
 import type {
   ApiPackage,
-  DashboardPackageCard,
+  DashboardExtensionCard,
   JsonObject,
   JsonValue,
   PackageCard as DeclaredCard,
@@ -35,7 +35,7 @@ import { useCardSample } from '@/routes/dashboard/cards/card-sample';
 /** What a package's card needs. */
 export type PackageCardProps = {
   /** The card as the layout stores it. */
-  readonly card: DashboardPackageCard;
+  readonly card: DashboardExtensionCard;
 
   /** Whether the dashboard is being edited: the card is drawn, never used. */
   readonly isEditing?: boolean;
@@ -63,7 +63,7 @@ const NOT_RUNNING: Readonly<Record<Exclude<PackageState, 'running'>, Message>> =
  * @param card - The card.
  * @returns The manifest's word for it.
  */
-export function packageCardSizeOf(card: Pick<DashboardPackageCard, 'w' | 'h'>): PackageCardSize {
+export function packageCardSizeOf(card: Pick<DashboardExtensionCard, 'w' | 'h'>): PackageCardSize {
   if (card.w === 1 && card.h === 1) {
     return 'small';
   }
@@ -130,12 +130,12 @@ function Placeholder(props: { readonly title: string; readonly note: string }) {
  * @param card - The card.
  * @returns A sentence, or null when it can be drawn.
  */
-function whyNotDrawn(found: ApiPackage | undefined, card: DashboardPackageCard): string | null {
+function whyNotDrawn(found: ApiPackage | undefined, card: DashboardExtensionCard): string | null {
   if (found === undefined) {
     return translate(
       'dashboard.cards.packageCard.cardOfThePackageid',
       'A card of the {{packageId}} package, which is not installed.',
-      { packageId: card.packageId },
+      { packageId: card.source.id },
     );
   }
 
@@ -168,9 +168,13 @@ export function PackageCard(props: PackageCardProps) {
   // with sample values, and only a card that declared it can is drawn there at all.
   const isPreview = useCardSample() !== null;
   const { packages, canRead, isPending } = useInstalledPackages();
-  const found = packages.find((each) => each.id === card.packageId);
+  // shortcut: integration cards render in F6, until then they say their package is not installed
+  const found =
+    card.source.kind === 'package'
+      ? packages.find((each) => each.id === card.source.id)
+      : undefined;
   const declared = found?.ui?.cards.find((each) => each.id === card.cardId);
-  const title = card.title ?? declared?.name ?? `${card.packageId} · ${card.cardId}`;
+  const title = card.title ?? declared?.name ?? `${card.source.id} · ${card.cardId}`;
 
   if (!canRead) {
     return (
@@ -202,7 +206,7 @@ export function PackageCard(props: PackageCardProps) {
         target={{
           kind: 'card',
           props: {
-            packageId: card.packageId,
+            packageId: found.id,
             cardId: card.cardId,
             name: declared.name,
             title: card.title,

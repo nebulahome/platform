@@ -586,7 +586,7 @@ export function DeviceDialog(props: DeviceDialogProps) {
       : t('library.deviceDialog.configureName', 'Configure {{name}}', { name: existing.name });
   const description = isLinked
     ? t('library.deviceDialog.modelLinked', '{{model}} · linked', {
-        model: existing?.model ?? existing?.driverName ?? '',
+        model: existing?.model ?? existing?.reportedModel ?? existing?.driverName ?? '',
       })
     : isSystem
       ? existing.origin === 'container'

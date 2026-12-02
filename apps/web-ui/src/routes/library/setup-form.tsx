@@ -268,6 +268,24 @@ function Field(props: {
           }}
         />
       );
+    case 'device':
+      // shortcut: the device's id typed, until the device picker in F6
+      return (
+        <TextField
+          label={field.label}
+          name={field.key}
+          autoComplete="off"
+          type="text"
+          size="medium"
+          required={field.isRequired}
+          value={textOf(value)}
+          hint={help}
+          error={error}
+          onChange={(event) => {
+            onChange(event.target.value);
+          }}
+        />
+      );
   }
 }
 

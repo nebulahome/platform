@@ -57,6 +57,7 @@ function entity(overrides: Partial<EntityView> = {}): EntityView {
     addresses: [],
     linked: null,
     key: null,
+    index: null,
     createdAt: null,
     original: null,
     ...overrides,

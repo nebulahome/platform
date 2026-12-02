@@ -245,6 +245,8 @@ const EXISTING: DeviceView = {
   driverName: 'Printer',
   model: 'X1C',
   series: null,
+  reportedModel: null,
+  connectionId: null,
   transport: 'mqtt',
   transportConfig: {
     url: 'mqtts://192.168.1.60:8883',

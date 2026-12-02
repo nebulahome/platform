@@ -203,7 +203,7 @@ export function PackageOverview(props: PackageOverviewProps) {
                 title={device.name}
                 subtitle={[
                   t('packages.packageOverview.device', 'Device'),
-                  device.model,
+                  device.model ?? device.reportedModel,
                   device.areaName,
                 ]
                   .filter(Boolean)

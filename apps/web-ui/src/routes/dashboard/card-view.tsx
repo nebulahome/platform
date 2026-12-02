@@ -49,7 +49,7 @@ export function CardView(props: CardViewProps) {
       return <ClockCard card={card} />;
     case 'energy':
       return <EnergyCard card={card} data={data} />;
-    case 'package':
+    case 'extension':
       return <PackageCard card={card} isEditing={isEditing} />;
     case 'together':
       return <TogetherCard card={card} data={data} />;
@@ -94,12 +94,14 @@ export function cardTitle(card: DashboardCard, data: DashboardData): string {
       return translate('dashboard.cardView.clock', 'Clock');
     case 'energy':
       return card.title ?? 'Energy';
-    case 'package':
+    case 'extension':
       return (
         card.title ??
-        data.packageById.get(card.packageId)?.ui?.cards.find((each) => each.id === card.cardId)
-          ?.name ??
-        `${card.packageId} · ${card.cardId}`
+        (card.source.kind === 'package'
+          ? data.packageById.get(card.source.id)?.ui?.cards.find((each) => each.id === card.cardId)
+              ?.name
+          : undefined) ??
+        `${card.source.id} · ${card.cardId}`
       );
     case 'together':
       return (

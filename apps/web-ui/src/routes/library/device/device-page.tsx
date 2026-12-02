@@ -71,6 +71,7 @@ import {
 } from '@/library/device-health';
 import { deviceStatusOf } from '@/library/device-status';
 import { entityKindOf } from '@/library/entity-kind';
+import { modelOf } from '@/library/vendor-device-filters';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { ActivityPanel } from '@/routes/library/device/activity-panel';
 import { BluetoothProxyRow } from '@/routes/library/device/bluetooth-proxy-row';
@@ -383,7 +384,7 @@ export function FamilySection(props: {
                 />
               }
               title={device.name}
-              subtitle={[device.model ?? device.driverName, device.areaName]
+              subtitle={[modelOf(device), device.areaName]
                 .filter((part) => part !== null)
                 .join(' · ')}
               meta={t('device.device.entityCount', {
@@ -472,7 +473,9 @@ function factsOf(
     },
     {
       label: translate('device.device.model', 'Model'),
-      value: [device.model, device.series ?? device.driverName].filter(Boolean).join(' · '),
+      value: [device.model ?? device.reportedModel, device.series ?? device.driverName]
+        .filter(Boolean)
+        .join(' · '),
     },
     ...(device.swVersion === null
       ? []
@@ -732,7 +735,9 @@ export function DevicePage() {
               view === undefined
                 ? undefined
                 : [
-                    [view.device.manufacturer, view.device.model].filter(Boolean).join(' ') ||
+                    [view.device.manufacturer, view.device.model ?? view.device.reportedModel]
+                      .filter(Boolean)
+                      .join(' ') ||
                       (view.device.series ?? view.device.driverName),
                     view.room?.name ?? view.device.areaName,
                   ]

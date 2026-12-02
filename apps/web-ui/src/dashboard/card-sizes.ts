@@ -50,7 +50,7 @@ export type LeafCardKind =
   | 'scene'
   | 'clock'
   | 'energy'
-  | 'package'
+  | 'extension'
   | 'together'
   | 'summary'
   | 'room'
@@ -109,7 +109,7 @@ export const CARD_SIZES: Readonly<Record<LeafCardKind, SizeRule>> = {
   energy: { sizes: [SQUARE, LARGE, TALL], preferred: TALL },
 
   // A package's card at the sizes its manifest may name: small, wide, medium, large.
-  package: { sizes: [TILE, STRIP, SQUARE, LARGE], preferred: SQUARE },
+  extension: { sizes: [TILE, STRIP, SQUARE, LARGE], preferred: SQUARE },
 
   // Many entities of a kind as one: the count, the bars, and at 2×3 every member.
   together: { sizes: [TILE, CARD, SQUARE, LARGE], preferred: CARD },

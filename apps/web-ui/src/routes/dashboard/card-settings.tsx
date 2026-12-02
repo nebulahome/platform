@@ -111,7 +111,7 @@ const TYPE_NAMES = {
   scene: defineMessage('dashboard.cardInspector.sceneCard', 'Scene card'),
   clock: defineMessage('dashboard.cardInspector.clock', 'Clock'),
   energy: defineMessage('dashboard.cardInspector.energyCard', 'Energy card'),
-  package: defineMessage('dashboard.cardInspector.packageCard', 'Package card'),
+  extension: defineMessage('dashboard.cardInspector.packageCard', 'Package card'),
   container: defineMessage('dashboard.cardInspector.group', 'Group'),
 } as const;
 
@@ -633,7 +633,7 @@ export function CardSettings(props: CardSettingsProps) {
           onSettled={settle}
         />
 
-        {card.type === 'package' ? (
+        {card.type === 'extension' ? (
           <div className="flex flex-col gap-3 rounded-tile border border-border bg-surface-raised/50 p-3">
             <span className="text-caption text-foreground-subtle">
               {t('dashboard.cardSettings.askedByThePackage', 'Asked by the package')}

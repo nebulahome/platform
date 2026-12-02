@@ -39,6 +39,7 @@ const LAMP: EntityView = {
   addresses: [],
   linked: null,
   key: null,
+  index: null,
   createdAt: null,
   original: null,
 };

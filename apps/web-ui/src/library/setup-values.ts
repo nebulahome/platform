@@ -62,6 +62,7 @@ function shown(field: SetupField, stored: JsonValue | undefined): DraftValue {
     case 'icon':
       return typeof stored === 'string' ? stored : (field.default ?? '');
     case 'entity':
+    case 'device':
       return typeof stored === 'string' ? stored : '';
   }
 }
@@ -144,6 +145,7 @@ function typed(field: SetupField, draft: DraftValue): { value?: JsonValue; error
     case 'secret':
     case 'choice':
     case 'entity':
+    case 'device':
     case 'icon':
       return { value: text };
   }

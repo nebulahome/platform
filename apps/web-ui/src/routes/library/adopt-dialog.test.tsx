@@ -134,6 +134,10 @@ function found(overrides: Partial<DiscoveredDevice> = {}): DiscoveredDevice {
     adoption: 'owner',
     firstSeenAt: new Date('2026-09-23T10:00:00.000Z'),
     lastSeenAt: new Date('2026-09-23T10:00:00.000Z'),
+    origin: 'listen',
+    connectionId: null,
+    twinOf: null,
+    isListed: true,
     ...overrides,
   };
 }
@@ -169,6 +173,8 @@ const ADOPTED: DeviceView = {
   driverName: 'Printer',
   model: 'X1C',
   series: null,
+  reportedModel: null,
+  connectionId: null,
   transport: 'mqtt',
   transportConfig: { url: 'mqtts://192.168.1.70:8883', password: { $sealed: true } },
   options: {},

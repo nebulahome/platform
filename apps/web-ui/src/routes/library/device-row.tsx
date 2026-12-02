@@ -80,7 +80,9 @@ export function DeviceRow(props: DeviceRowProps) {
   const { device, vendorName, icon, entityCount, standing, status, now } = props;
   const vendors = useVendorsById();
   const ways = waysOfDevice(device);
-  const make = [device.manufacturer, device.model].filter(Boolean).join(' ');
+  const make = [device.manufacturer, device.model ?? device.reportedModel]
+    .filter(Boolean)
+    .join(' ');
   const subtitle = make === '' ? (device.externalId ?? device.id) : make;
 
   return (

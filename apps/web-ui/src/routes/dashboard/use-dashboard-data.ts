@@ -194,13 +194,15 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
        * @returns Its sizes.
        */
       sizesOf: (card) => {
-        if (card.type === 'package') {
-          const declared = packageById
-            .get(card.packageId)
-            ?.ui?.cards.find((each) => each.id === card.cardId);
+        if (card.type === 'extension') {
+          // shortcut: integration cards render in F6, until then they take any extension size
+          const declared =
+            card.source.kind === 'package'
+              ? packageById.get(card.source.id)?.ui?.cards.find((each) => each.id === card.cardId)
+              : undefined;
 
           return declared === undefined
-            ? CARD_SIZES.package.sizes
+            ? CARD_SIZES.extension.sizes
             : packageCardSizes(declared.sizes);
         }
 

@@ -39,6 +39,7 @@ import {
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import { absoluteTime } from '@/lib/format-time';
 import { useVendorUpdate } from '@/library/use-integration-install';
+import { modelOf } from '@/library/vendor-device-filters';
 import {
   connectionHealth,
   devicesHealth,
@@ -339,9 +340,7 @@ export function VendorOverview(props: VendorOverviewProps) {
                       )}
                     </span>
                   }
-                  subtitle={[device.model ?? device.driverName, device.areaName]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  subtitle={[modelOf(device), device.areaName].filter(Boolean).join(' · ')}
                   meta={t('library.vendorOverview.entities', {
                     count: device.entityIds.length,
                     defaultValue_one: '{{count}} entity',

@@ -95,7 +95,7 @@ export function rowsOf(
    */
   const rowOf = (node: MatterNode, device: MatterNodeDevice, children: MatterRow[]): MatterRow => {
     const view = device.deviceId === null ? undefined : byWay.get(device.deviceId);
-    const model = view?.model ?? device.identity.productName;
+    const model = view?.model ?? view?.reportedModel ?? device.identity.productName;
 
     return {
       key: `${node.nodeId}:${String(device.identity.endpoint)}`,

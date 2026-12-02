@@ -10,7 +10,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { DashboardCard, DashboardPackageCard, SetupGroup } from '@nebulahome/contracts';
+import type { DashboardCard, DashboardExtensionCard, SetupGroup } from '@nebulahome/contracts';
 import { PanelNote, TextField } from '@nebulahome/ui';
 
 import { initialDraft, toValues, type SetupDraft } from '@/library/setup-values';
@@ -19,7 +19,7 @@ import { SetupForm } from '@/routes/library/setup-form';
 
 /** What the settings need. */
 export type PackageCardSettingsProps = {
-  readonly card: DashboardPackageCard;
+  readonly card: DashboardExtensionCard;
   readonly data: DashboardData;
   readonly onChange: (update: (current: DashboardCard) => DashboardCard) => void;
 };
@@ -34,7 +34,8 @@ export function PackageCardSettings(props: PackageCardSettingsProps) {
   const { t } = useTranslation();
 
   const { card, data, onChange } = props;
-  const found = data.packageById.get(card.packageId);
+  // shortcut: integration cards render in F6, until then they read as a package not installed
+  const found = card.source.kind === 'package' ? data.packageById.get(card.source.id) : undefined;
   const declared = found?.ui?.cards.find((each) => each.id === card.cardId);
   const group: SetupGroup = { constants: {}, fields: declared?.options ?? [] };
   const [draft, setDraft] = useState<SetupDraft>(() => initialDraft(group, card.options));
@@ -58,7 +59,7 @@ export function PackageCardSettings(props: PackageCardSettingsProps) {
           const title = event.target.value;
 
           onChange((current) =>
-            current.type === 'package'
+            current.type === 'extension'
               ? { ...current, title: title.trim() === '' ? null : title }
               : current,
           );
@@ -71,7 +72,7 @@ export function PackageCardSettings(props: PackageCardSettingsProps) {
             ? t(
                 'dashboard.packageCardSettings.packageidPackageIsNot',
                 'The {{packageId}} package is not installed: what this card was set to is kept for when it is.',
-                { packageId: card.packageId },
+                { packageId: card.source.id },
               )
             : t(
                 'dashboard.packageCardSettings.nameVersionNoLonger',
@@ -94,7 +95,7 @@ export function PackageCardSettings(props: PackageCardSettingsProps) {
 
             if (Object.keys(read.errors).length === 0) {
               onChange((current) =>
-                current.type === 'package' ? { ...current, options: read.values } : current,
+                current.type === 'extension' ? { ...current, options: read.values } : current,
               );
             }
           }}

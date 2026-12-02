@@ -29,6 +29,8 @@ const PRINTER: DeviceView = {
   driverName: 'Printer',
   model: 'P1S',
   series: null,
+  reportedModel: null,
+  connectionId: null,
   transport: 'mqtt',
   transportConfig: {},
   options: {},
@@ -80,6 +82,7 @@ const NOZZLE: EntityView = {
   addresses: [],
   linked: null,
   key: null,
+  index: null,
   createdAt: null,
   original: null,
 };

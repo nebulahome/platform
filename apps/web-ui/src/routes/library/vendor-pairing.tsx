@@ -346,8 +346,10 @@ export function PairingPanel(props: PairingPanelProps) {
               <li key={device.id} className="flex items-center gap-2.5 px-3 py-2 text-ui">
                 <AppIcon id="check" size={15} className="text-success" />
                 <span className="font-medium text-foreground">{device.name}</span>
-                {device.model === null ? null : (
-                  <span className="text-caption text-foreground-subtle">{device.model}</span>
+                {(device.model ?? device.reportedModel) === null ? null : (
+                  <span className="text-caption text-foreground-subtle">
+                    {device.model ?? device.reportedModel}
+                  </span>
                 )}
               </li>
             ))}

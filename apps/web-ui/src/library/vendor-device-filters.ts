@@ -192,8 +192,10 @@ export function deviceAddress(device: Pick<DeviceView, 'transportConfig' | 'mac'
  * @param device - The device.
  * @returns The model.
  */
-export function modelOf(device: Pick<DeviceView, 'model' | 'driverName'>): string {
-  return device.model ?? device.driverName;
+export function modelOf(
+  device: Pick<DeviceView, 'model' | 'reportedModel' | 'driverName'>,
+): string {
+  return device.model ?? device.reportedModel ?? device.driverName;
 }
 
 /**
@@ -258,6 +260,7 @@ export function matchesVendorDevice(
       [
         device.name,
         device.model,
+        device.reportedModel,
         device.series,
         device.driverName,
         device.areaName,

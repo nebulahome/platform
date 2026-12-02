@@ -52,7 +52,7 @@ export function deviceItems(
       title: device.name,
       // The address is shown, so a row found by it says why.
       secondary: [
-        [device.manufacturer, device.model].filter(Boolean).join(' '),
+        [device.manufacturer, device.model ?? device.reportedModel].filter(Boolean).join(' '),
         device.areaName,
         deviceAddress(device) ?? externalMac,
       ]
