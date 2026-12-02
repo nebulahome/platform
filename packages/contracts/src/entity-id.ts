@@ -222,24 +222,51 @@ function slugify(value: string): string {
 }
 
 /**
- * Composes the identifier for one entity of one device.
+ * An entity's identity inside its device: what it is. Never ends in `_<digits>`, so it can not be
+ * mistaken for a key followed by an index.
+ */
+export const entityKeySchema = z
+  .string()
+  .regex(
+    /^[a-z][a-z0-9_]{0,31}$/u,
+    'Must be lower-case letters, digits and underscores, beginning with a letter',
+  )
+  .refine((key) => !/_\d+$/u.test(key), {
+    message: 'Must not end in _<digits>: that is what an index is for',
+  });
+
+/** An entity's identity inside its device. */
+export type EntityKey = z.output<typeof entityKeySchema>;
+
+/** Which repetition of a key an entity is: the human channel number, from 1. */
+export const entityIndexSchema = z.int().min(1).max(999);
+
+/**
+ * Composes the identifier of one entity of one integration device, once, when the entity is
+ * created; it is never composed again (a renamed key keeps its entity id).
  *
  * @param domain - The entity's domain.
- * @param deviceId - The device's id, which is the instance id.
- * @param objectId - What tells this entity from the device's others, when it has any.
- * @returns The entity identifier.
+ * @param slug - The device's slug, its public id.
+ * @param key - What the entity is.
+ * @param index - Which repetition of the key, when the key repeats.
+ * @returns The entity identifier: `<domain>.<slug>_<key>[_<index>]`, or `<domain>.<slug>` for the
+ * device's main entity (the key equal to the domain, no index).
  */
 export function composeEntityId(
   domain: EntityDomain,
-  deviceId: string,
-  objectId?: string,
+  slug: string,
+  key: string,
+  index?: number,
 ): EntityId {
-  const suffix = objectId === undefined ? '' : `_${slugify(objectId)}`;
+  const suffix =
+    key === domain && index === undefined
+      ? ''
+      : `_${slugify(key)}${index === undefined ? '' : `_${String(index)}`}`;
 
   // The device part is truncated rather than the whole, so that what tells two entities of one
   // device apart survives a long device identifier. Cutting from the end would leave both
   // channels of a four-channel relay with the same name.
   const room = Math.max(MAX_OBJECT_ID - suffix.length, 1);
 
-  return formatEntityId(domain, `${slugify(deviceId).slice(0, room)}${suffix}`);
+  return formatEntityId(domain, `${slugify(slug).slice(0, room)}${suffix}`);
 }

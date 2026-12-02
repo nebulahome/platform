@@ -89,6 +89,15 @@ const fieldBase = {
    * again, when no other field changed with it. A vendor's settings ignore it.
    */
   isLive: z.boolean().optional(),
+
+  /** A driver option folded under "Advanced"; also what sends the options to their own step. */
+  isAdvanced: z.boolean().optional(),
+
+  /**
+   * A connection field the account can fill: the wizard offers "Type it" or "From my account",
+   * and the account module fills the value.
+   */
+  fromAccount: z.boolean().optional(),
 };
 
 /**
@@ -195,6 +204,24 @@ const entityFieldSchema = z.strictObject({
     .min(1)
     .max(ENTITY_DOMAINS.length)
     .optional(),
+
+  /** Only entities that have every one of these capabilities. */
+  capabilities: z.array(z.string().min(1).max(64)).min(1).max(16).optional(),
+});
+
+/**
+ * One device of the house, chosen with the device picker: its id. For card options; an
+ * integration's card may name only its own vendor.
+ */
+const deviceFieldSchema = z.strictObject({
+  ...fieldBase,
+  type: z.literal('device'),
+  vendor: z
+    .string()
+    .regex(/^[a-z][a-z0-9-]{1,63}$/u)
+    .optional(),
+  drivers: z.array(z.string().min(1).max(64)).min(1).max(64).optional(),
+  models: z.array(z.string().min(1).max(64)).min(1).max(256).optional(),
 });
 
 /** One icon of the catalogue, chosen with the interface's icon picker: its id. */
@@ -213,6 +240,7 @@ export const setupFieldSchema = z.discriminatedUnion('type', [
   choiceFieldSchema,
   listFieldSchema,
   entityFieldSchema,
+  deviceFieldSchema,
   iconFieldSchema,
 ]);
 
@@ -510,6 +538,8 @@ function valueOf(field: SetupField): z.ZodType<JsonValue> {
             (entityId) => field.domains?.some((domain) => entityId.startsWith(`${domain}.`)),
             { message: `Must be an entity of ${field.domains.join(', ')}` },
           );
+    case 'device':
+      return z.string().min(1).max(64);
     case 'icon':
       return iconIdSchema;
   }
@@ -532,6 +562,7 @@ function defaultOf(field: SetupField): JsonValue | undefined {
     case 'secret':
     case 'list':
     case 'entity':
+    case 'device':
       return undefined;
   }
 }

@@ -9,6 +9,7 @@
  */
 import { z } from 'zod';
 
+import { connectionIdSchema } from './connections.js';
 import {
   DEVICE_ADOPTIONS,
   DISCOVERY_SOURCES,
@@ -119,6 +120,24 @@ export const discoveredDeviceSchema = z.object({
 
   /** When the owner set it aside; null while it is not. */
   dismissedAt: timestampSchema.nullable().default(null),
+
+  /**
+   * How it came: heard on the network, typed in the wizard, listed by an account, reported by a
+   * gateway, or handed over by a broker.
+   */
+  origin: z.enum(['listen', 'typed', 'account', 'gateway', 'broker']).default('listen'),
+
+  /** The connection of the vendor it came through. Set by the hub on every candidate (F3). */
+  connectionId: connectionIdSchema.nullable().default(null),
+
+  /** The device already in the house that is the same hardware, reached another way. */
+  twinOf: z
+    .object({ deviceId: z.string().min(1).max(64), name: z.string().min(1).max(256) })
+    .nullable()
+    .default(null),
+
+  /** False for a candidate typed in the wizard: the Found tab never shows it. */
+  isListed: z.boolean().default(true),
 
   firstSeenAt: timestampSchema,
   lastSeenAt: timestampSchema,
