@@ -9,7 +9,7 @@
  * longer there. A derived entity that reads one of its devices stops the removal before anything
  * is taken, as it stops removing that one device.
  */
-import { asc, eq, inArray, like } from 'drizzle-orm';
+import { and, asc, eq, inArray, like } from 'drizzle-orm';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
@@ -33,7 +33,11 @@ import { schema } from '@nebulahome/db';
 import { listAccountViews, signOutAccount } from './accounts.js';
 import { askService } from './ask-service.js';
 import { deleteDevice, type DevicesContext } from './devices.js';
-import { catalogueIfUp, type IntegrationsContext } from './integrations.js';
+import {
+  catalogueIfUp,
+  integrationDeviceColumns,
+  type IntegrationsContext,
+} from './integrations.js';
 
 /** How long a search may take: the packet-manager asks the Hub, and maybe reads the index again. */
 const SEARCH_TIMEOUT_MS = 30_000;
@@ -172,16 +176,12 @@ export async function removeIntegration(
 
   const devices = await context.db
     .select({
-      id: schema.registry.integrations.id,
+      id: integrationDeviceColumns.id,
       rowId: schema.registry.devices.id,
       linkedTo: schema.registry.devices.linkedTo,
     })
-    .from(schema.registry.integrations)
-    .leftJoin(
-      schema.registry.devices,
-      eq(schema.registry.devices.integrationId, schema.registry.integrations.id),
-    )
-    .where(like(schema.registry.integrations.kind, `${vendorId}/%`));
+    .from(schema.registry.devices)
+    .where(like(schema.registry.devices.kind, `${vendorId}/%`));
   const deviceIds = devices.map((device) => device.id);
   const rowIds = new Set(devices.map((device) => device.rowId));
   // A way into a device removed here goes with that device: asked again, it would not be found.
@@ -267,7 +267,16 @@ async function assertNotReadByAliases(
       schema.registry.entities,
       eq(schema.registry.entities.entityId, schema.registry.aliasReads.entityId),
     )
-    .where(inArray(schema.registry.entities.integrationId, [...deviceIds]))
+    .innerJoin(
+      schema.registry.devices,
+      eq(schema.registry.devices.id, schema.registry.entities.deviceId),
+    )
+    .where(
+      and(
+        inArray(schema.registry.devices.slug, [...deviceIds]),
+        eq(schema.registry.entities.source, 'adapter'),
+      ),
+    )
     .orderBy(asc(schema.registry.entities.entityId));
 
   if (read.length > 0) {

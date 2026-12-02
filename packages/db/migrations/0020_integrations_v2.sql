@@ -109,7 +109,9 @@ ALTER TABLE registry.bluetooth_proxies
 CREATE FUNCTION registry.devices_keep_integration_entities() RETURNS trigger
 LANGUAGE plpgsql AS $$
 BEGIN
-  IF OLD.slug IS NOT NULL AND EXISTS (SELECT 1 FROM registry.entities WHERE device_id = OLD.id) THEN
+  IF OLD.slug IS NOT NULL AND EXISTS (
+    SELECT 1 FROM registry.entities WHERE device_id = OLD.id AND source = 'adapter'
+  ) THEN
     RAISE EXCEPTION 'Device % still has entities: erase them first', OLD.slug
       USING ERRCODE = 'foreign_key_violation';
   END IF;

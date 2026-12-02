@@ -34,7 +34,7 @@
  * by the id `hub` composed: an entity id is composed once, when the entity is created, and kept
  * for as long as the entity lives (ROOT PLAN_INTEGRATIONS_V2.md §5.5).
  */
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import {
@@ -248,7 +248,8 @@ async function write(
         index: entities.index,
       })
       .from(entities)
-      .where(eq(entities.deviceId, found.id));
+      // Its own entities: an alias placed on the device is not one of them.
+      .where(and(eq(entities.deviceId, found.id), eq(entities.source, 'adapter')));
     const bySlot = new Map(before.map((entity) => [slotOf(entity.key, entity.index), entity]));
 
     // The id each declared entity has: the one it was created with, found by its key or a key it
@@ -490,7 +491,8 @@ async function erase(
     const owned = await tx
       .select({ rowId: entities.id, entityId: entities.entityId })
       .from(entities)
-      .where(eq(entities.deviceId, device.id));
+      // An alias placed on the device stays: the delete moves it to the shared device.
+      .where(and(eq(entities.deviceId, device.id), eq(entities.source, 'adapter')));
 
     const rowIds = owned.map((entity) => entity.rowId);
 

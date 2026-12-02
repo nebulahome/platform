@@ -4,9 +4,9 @@
  * The **connection half** is the integration instance - a driver bound to a transport, pointed
  * at an address - which `hub` runs and reports on. The **identity half** is the registry row:
  * what the owner called the device, its icon, and what the hardware said about itself once
- * `hub` heard from it. Adding a device writes both, in one transaction; listing joins them;
- * changing one touches whichever half the change belongs to, and only a change to the
- * connection half is worth telling the hub about.
+ * `hub` heard from it. Both halves are one `registry.devices` row, under the device's slug
+ * (ROOT PLAN_INTEGRATIONS_V2.md §5.10); only a change to the connection half is worth telling
+ * the hub about.
  *
  * The shape of a configuration is the bundle's to declare and this service's to enforce. It is
  * fetched from the hub - the catalogue, one bus request - and applied twice: to what a client
@@ -85,6 +85,8 @@ import {
   checkModel,
   driverIdOf,
   forStorage,
+  integrationDeviceColumns,
+  isIntegrationDevice,
   kindOf,
   layeredTransportConfig,
   reloadOnHub,
@@ -118,8 +120,11 @@ export type DeviceRow = {
   readonly kind: string;
   readonly kindVersion: string;
 
-  /** The model the owner picked when adding the device. */
+  /** The catalogue model: the one the owner picked when adding the device, or recognised. */
   readonly pickedModel: string | null;
+
+  /** Which of its vendor's connections reaches it. */
+  readonly connectionId: string;
   readonly transport: string;
   readonly transportConfig: unknown;
   readonly options: unknown;
@@ -222,8 +227,10 @@ export function toDeviceView(
     vendorId: vendorIdOf(row.kind),
     driverId: driverIdOf(row.kind),
     driverName: driver?.name ?? driverIdOf(row.kind),
-    model: row.model ?? row.pickedModel,
+    model: row.pickedModel,
+    reportedModel: row.model,
     series,
+    connectionId: row.connectionId,
     transport: row.transport,
     transportConfig: servedConfig(row.transportConfig),
     options: servedConfig(row.options),
@@ -261,26 +268,23 @@ type JoinedRow = Omit<DeviceRow, 'lastUpdatedAt'>;
  * @returns The rows, by name.
  */
 async function joinedRows(context: DevicesContext): Promise<JoinedRow[]> {
-  const { integrations, devices, areas } = schema.registry;
+  const { devices, areas } = schema.registry;
 
   return context.db
     .select({
-      id: integrations.id,
-      kind: integrations.kind,
-      kindVersion: integrations.kindVersion,
-      pickedModel: integrations.model,
-      transport: integrations.transport,
-      transportConfig: integrations.transportConfig,
-      options: integrations.options,
-      isEnabled: integrations.isEnabled,
-      state: integrations.state,
-      lastError: integrations.lastError,
-      lastStartedAt: integrations.lastStartedAt,
+      ...integrationDeviceColumns,
+      pickedModel: devices.model,
+      transportConfig: devices.transportConfig,
+      options: devices.options,
+      isEnabled: devices.isEnabled,
+      state: devices.state,
+      lastError: devices.lastError,
+      lastStartedAt: devices.lastStartedAt,
       name: devices.name,
       icon: devices.icon,
       externalId: devices.externalId,
       manufacturer: devices.manufacturer,
-      model: devices.model,
+      model: devices.reportedModel,
       swVersion: devices.swVersion,
       hwVersion: devices.hwVersion,
       areaId: devices.areaId,
@@ -294,10 +298,10 @@ async function joinedRows(context: DevicesContext): Promise<JoinedRow[]> {
       createdAt: devices.createdAt,
       parentExternalId: devices.parentExternalId,
     })
-    .from(integrations)
-    .leftJoin(devices, eq(devices.integrationId, integrations.id))
+    .from(devices)
     .leftJoin(areas, eq(areas.id, devices.areaId))
-    .orderBy(asc(devices.name), asc(integrations.id));
+    .where(isIntegrationDevice)
+    .orderBy(asc(devices.name), asc(devices.slug));
 }
 
 /**
@@ -311,7 +315,7 @@ async function lastUpdatedOf(
   context: DevicesContext,
   ids: readonly string[],
 ): Promise<Map<string | null, Date | null>> {
-  const { entities, entityStates } = schema.registry;
+  const { devices, entities, entityStates } = schema.registry;
 
   if (ids.length === 0) {
     return new Map();
@@ -319,7 +323,7 @@ async function lastUpdatedOf(
 
   const updated = await context.db
     .select({
-      integrationId: entities.integrationId,
+      integrationId: devices.slug,
       // An aggregate is not a column: without the column's mapping the driver hands back
       // Postgres' own text for the timestamp, which is not a Date and not ISO 8601 either.
       lastUpdatedAt: sql<Date | null>`max(${entityStates.lastUpdated})`.mapWith(
@@ -328,8 +332,10 @@ async function lastUpdatedOf(
     })
     .from(entities)
     .innerJoin(entityStates, eq(entityStates.entityId, entities.id))
-    .where(inArray(entities.integrationId, [...ids]))
-    .groupBy(entities.integrationId);
+    .innerJoin(devices, eq(devices.id, entities.deviceId))
+    // The integration's own entities, not the aliases put on its devices.
+    .where(and(inArray(devices.slug, [...ids]), eq(entities.source, 'adapter')))
+    .groupBy(devices.slug);
 
   return new Map(updated.map((row) => [row.integrationId, row.lastUpdatedAt]));
 }
@@ -368,41 +374,25 @@ async function entityIdsOf(
     return byDevice;
   }
 
+  const { devices, entities } = schema.registry;
   const rows = await context.db
-    .select({
-      integrationId: schema.registry.entities.integrationId,
-      entityId: schema.registry.entities.entityId,
-    })
-    .from(schema.registry.entities)
+    .select({ integrationId: devices.slug, entityId: entities.entityId })
+    .from(entities)
+    .innerJoin(devices, eq(devices.id, entities.deviceId))
     .where(
       and(
-        inArray(schema.registry.entities.integrationId, [...ids]),
-        // An entity linked to another is that one's address too, not an entity of its own.
-        isNull(schema.registry.entities.linkedTo),
+        inArray(devices.slug, [...ids]),
+        or(
+          // An entity linked to another is that one's address too, not an entity of its own.
+          and(eq(entities.source, 'adapter'), isNull(entities.linkedTo)),
+          // An alias put on a device is one of its entities too, though no integration owns it.
+          eq(entities.source, 'derived'),
+        ),
       ),
     )
-    .orderBy(asc(schema.registry.entities.entityId));
+    .orderBy(asc(entities.entityId));
 
-  // An alias put on a device is one of its entities too, though no integration owns it.
-  const aliases = await context.db
-    .select({
-      integrationId: schema.registry.devices.integrationId,
-      entityId: schema.registry.entities.entityId,
-    })
-    .from(schema.registry.entities)
-    .innerJoin(
-      schema.registry.devices,
-      eq(schema.registry.devices.id, schema.registry.entities.deviceId),
-    )
-    .where(
-      and(
-        eq(schema.registry.entities.source, 'derived'),
-        inArray(schema.registry.devices.integrationId, [...ids]),
-      ),
-    )
-    .orderBy(asc(schema.registry.entities.entityId));
-
-  for (const row of [...rows, ...aliases]) {
+  for (const row of rows) {
     if (row.integrationId !== null) {
       byDevice.set(row.integrationId, [...(byDevice.get(row.integrationId) ?? []), row.entityId]);
     }
@@ -433,6 +423,7 @@ async function platformRows(context: DevicesContext) {
       externalId: devices.externalId,
       manufacturer: devices.manufacturer,
       model: devices.model,
+      reportedModel: devices.reportedModel,
       swVersion: devices.swVersion,
       hwVersion: devices.hwVersion,
       areaId: devices.areaId,
@@ -445,11 +436,7 @@ async function platformRows(context: DevicesContext) {
     .where(
       or(
         inArray(devices.source, ['system', 'container', 'virtual']),
-        and(
-          eq(devices.source, 'adapter'),
-          isNotNull(devices.packageId),
-          isNull(devices.integrationId),
-        ),
+        and(eq(devices.source, 'adapter'), isNotNull(devices.packageId)),
       ),
     );
 }
@@ -510,6 +497,8 @@ async function platformDeviceViews(
       name: row.name,
       icon: row.icon,
       model: row.model,
+      reportedModel: row.reportedModel,
+      connectionId: null,
       transportConfig: {},
       options: {},
       isEnabled: true,
@@ -917,7 +906,7 @@ async function withLinkedDetail(context: DevicesContext, device: DeviceView): Pr
   const [identity] = await context.db
     .select({ rowId: schema.registry.devices.id })
     .from(schema.registry.devices)
-    .where(eq(schema.registry.devices.integrationId, device.id));
+    .where(eq(schema.registry.devices.slug, device.id));
   const suggested =
     identity === undefined ? [] : await suggestedLinksOf(context.db, identity.rowId);
   const answering = new Map<string, boolean>();
@@ -1042,17 +1031,16 @@ export async function createDevice(
   }
 
   const [existing] = await context.db
-    .select({ id: schema.registry.integrations.id })
-    .from(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, body.id))
+    .select({ id: schema.registry.devices.id })
+    .from(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, body.id))
     .limit(1);
 
   if (existing !== undefined) {
     throw new ConflictError('A device already has that id', { details: { id: body.id } });
   }
 
-  // Both halves or neither. A connection without an identity is a device no page can name; an
-  // identity without a connection is a row nothing will ever hear from.
+  // The device and its tags, or neither.
   await context.db
     .transaction(async (tx) => {
       const expected = adopted.expectedExternalId;
@@ -1071,22 +1059,21 @@ export async function createDevice(
         }
       }
 
-      await tx.insert(schema.registry.integrations).values({
-        id: body.id,
-        kind: driver.id,
-        kindVersion: vendor.version,
-        model,
-        transport: driver.transport,
-        transportConfig: stored.transportConfig,
-        options: stored.options,
-        isEnabled: body.isEnabled,
-      });
-      // The model the owner picked stays on the connection half; the identity half's `model` is
-      // what the hardware reports, once it has, and the view shows whichever it has.
+      // `model` is the one the owner picked; what the hardware reports, once it has, goes in
+      // `reportedModel`, and the view shows whichever it has.
       const [identity] = await tx
         .insert(schema.registry.devices)
         .values({
-          integrationId: body.id,
+          slug: body.id,
+          kind: driver.id,
+          kindVersion: vendor.version,
+          model,
+          // shortcut: connection id = transport until connections land (F2/F4)
+          connectionId: driver.transport,
+          transport: driver.transport,
+          transportConfig: stored.transportConfig,
+          options: stored.options,
+          isEnabled: body.isEnabled,
           // Null for a device typed in by hand; for one adopted, the id it reported, which the hub
           // then insists on hearing from rather than taking whatever answers at the address.
           externalId: adopted.expectedExternalId,
@@ -1094,7 +1081,6 @@ export async function createDevice(
           icon,
           areaId: body.areaId ?? null,
           manufacturer: vendor.name,
-          model: null,
           config: {},
         })
         .returning({ id: schema.registry.devices.id });
@@ -1105,7 +1091,7 @@ export async function createDevice(
       }
     })
     .catch((error: unknown) => {
-      // Two adds racing for one id: the check above let both through, the primary key one.
+      // Two adds racing for one id: the check above let both through, the slug's index one.
       if (isUniqueViolation(error)) {
         throw new ConflictError('A device already has that id', {
           cause: error,
@@ -1262,14 +1248,15 @@ export async function updateDevice(
 
   const [current] = await context.db
     .select({
-      kind: schema.registry.integrations.kind,
-      model: schema.registry.integrations.model,
-      isEnabled: schema.registry.integrations.isEnabled,
-      transportConfig: schema.registry.integrations.transportConfig,
-      options: schema.registry.integrations.options,
+      rowId: schema.registry.devices.id,
+      kind: integrationDeviceColumns.kind,
+      model: schema.registry.devices.model,
+      isEnabled: schema.registry.devices.isEnabled,
+      transportConfig: schema.registry.devices.transportConfig,
+      options: schema.registry.devices.options,
     })
-    .from(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, id))
+    .from(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, id))
     .limit(1);
 
   if (current === undefined) {
@@ -1323,27 +1310,17 @@ export async function updateDevice(
           ...(body.areaId === undefined ? {} : { areaId: body.areaId }),
           updatedAt: new Date(),
         })
-        .where(eq(schema.registry.devices.integrationId, id));
+        .where(eq(schema.registry.devices.id, current.rowId));
     }
 
     if (body.tagIds !== undefined) {
-      const [identity] = await tx
-        .select({ id: schema.registry.devices.id })
-        .from(schema.registry.devices)
-        .where(eq(schema.registry.devices.integrationId, id))
-        .limit(1);
-
-      if (identity === undefined) {
-        throw new NotFoundError('The device has no identity row to tag', { details: { id } });
-      }
-
       await assertTagsExist(tx, body.tagIds);
-      await replaceDeviceTags(tx, identity.id, body.tagIds);
+      await replaceDeviceTags(tx, current.rowId, body.tagIds);
     }
 
     if (isChangingConnection) {
       await tx
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({
           ...(body.isEnabled === undefined ? {} : { isEnabled: body.isEnabled }),
           ...(model === undefined ? {} : { model }),
@@ -1352,7 +1329,7 @@ export async function updateDevice(
             : { transportConfig: stored.transportConfig, options: stored.options }),
           updatedAt: new Date(),
         })
-        .where(eq(schema.registry.integrations.id, id));
+        .where(eq(schema.registry.devices.id, current.rowId));
     }
   });
 
@@ -1381,11 +1358,11 @@ async function preferWay(context: DevicesContext, id: string, way: string): Prom
     throw new ValidationError('The device is not reached that way', { details: { id, way } });
   }
 
-  const { devices, entities, integrations } = schema.registry;
+  const { devices, entities } = schema.registry;
   const [holder] = await context.db
     .select({ rowId: devices.id })
     .from(devices)
-    .where(eq(devices.integrationId, device.id));
+    .where(eq(devices.slug, device.id));
 
   if (holder === undefined) {
     return;
@@ -1400,8 +1377,8 @@ async function preferWay(context: DevicesContext, id: string, way: string): Prom
   const rows = await context.db
     .select({ rowId: entities.id })
     .from(entities)
-    .innerJoin(integrations, eq(integrations.id, entities.integrationId))
-    .where(inArray(integrations.id, ways));
+    .innerJoin(devices, eq(devices.id, entities.deviceId))
+    .where(and(inArray(devices.slug, ways), eq(entities.source, 'adapter')));
 
   await syncLinksOnCore(
     context,
@@ -1522,14 +1499,23 @@ export async function assertNotReadByAliases(
   const read = await context.db
     .selectDistinct({
       entityId: schema.registry.entities.entityId,
-      integrationId: schema.registry.entities.integrationId,
+      integrationId: schema.registry.devices.slug,
     })
     .from(schema.registry.aliasReads)
     .innerJoin(
       schema.registry.entities,
       eq(schema.registry.entities.entityId, schema.registry.aliasReads.entityId),
     )
-    .where(inArray(schema.registry.entities.integrationId, [...ids]))
+    .innerJoin(
+      schema.registry.devices,
+      eq(schema.registry.devices.id, schema.registry.entities.deviceId),
+    )
+    .where(
+      and(
+        inArray(schema.registry.devices.slug, [...ids]),
+        eq(schema.registry.entities.source, 'adapter'),
+      ),
+    )
     .orderBy(asc(schema.registry.entities.entityId));
   const [first] = read;
 
@@ -1809,9 +1795,9 @@ export async function probeDevice(
  */
 async function storedSecrets(context: DevicesContext, id: string): Promise<JsonObject> {
   const [row] = await context.db
-    .select({ transportConfig: schema.registry.integrations.transportConfig })
-    .from(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, id))
+    .select({ transportConfig: schema.registry.devices.transportConfig })
+    .from(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, id))
     .limit(1);
 
   if (row === undefined) {
