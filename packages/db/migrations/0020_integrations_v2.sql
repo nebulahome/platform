@@ -88,7 +88,8 @@ ALTER TABLE registry.devices
     source = 'adapter' OR package_id IS NULL
   );
 
-CREATE UNIQUE INDEX devices_slug_idx ON registry.devices (slug) WHERE slug IS NOT NULL;
+-- A constraint, not a partial index: the broker tables reference the slug.
+ALTER TABLE registry.devices ADD CONSTRAINT devices_slug_key UNIQUE (slug);
 CREATE INDEX devices_state_idx ON registry.devices (state);
 
 ALTER TABLE registry.serial_ports
@@ -141,16 +142,16 @@ DROP TABLE registry.integrations;
 -- 9. Dashboards: a package's card is an extension card, which a package or an integration
 -- draws. Containers hold one level of cards, so two passes cover every card.
 CREATE FUNCTION registry.extension_card(card jsonb) RETURNS jsonb
-LANGUAGE sql IMMUTABLE AS $
+LANGUAGE sql IMMUTABLE AS $$
   SELECT CASE WHEN card ->> 'type' = 'package'
     THEN (card - 'packageId') || jsonb_build_object(
       'type', 'extension',
       'source', jsonb_build_object('kind', 'package', 'id', card -> 'packageId'))
     ELSE card END
-$;
+$$;
 
 CREATE FUNCTION registry.extension_cards(cards jsonb) RETURNS jsonb
-LANGUAGE sql IMMUTABLE AS $
+LANGUAGE sql IMMUTABLE AS $$
   SELECT coalesce(jsonb_agg(
            CASE WHEN card ->> 'type' = 'container'
              THEN jsonb_set(card, '{cards}', coalesce((
@@ -160,7 +161,7 @@ LANGUAGE sql IMMUTABLE AS $
              ELSE registry.extension_card(card) END
            ORDER BY position), '[]'::jsonb)
     FROM jsonb_array_elements(cards) WITH ORDINALITY AS t(card, position)
-$;
+$$;
 
 UPDATE registry.dashboards
    SET layout = jsonb_set(layout, '{cards}', registry.extension_cards(layout -> 'cards'))

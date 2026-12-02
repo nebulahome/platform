@@ -421,7 +421,7 @@ export const devices = registrySchema.table(
      * An integration device's public id (URLs, the API, entity ids), generated from its name when
      * it is added and never changed. Null for every other device.
      */
-    slug: text('slug'),
+    slug: text('slug').unique('devices_slug_key'),
 
     /** The driver, vendor-qualified: `shelly/plug`. Integration devices only. */
     kind: text('kind'),
@@ -532,9 +532,6 @@ export const devices = registrySchema.table(
     index('devices_mac_idx')
       .on(table.mac)
       .where(sql`mac IS NOT NULL`),
-    uniqueIndex('devices_slug_idx')
-      .on(table.slug)
-      .where(sql`slug IS NOT NULL`),
     index('devices_state_idx').on(table.state),
   ],
 );
