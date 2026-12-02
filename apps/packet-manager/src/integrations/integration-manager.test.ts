@@ -19,6 +19,7 @@ import {
   HUB_CATALOGUE_METHOD,
   HUB_SERVICE,
   HUB_VENDOR_LOAD_METHOD,
+  INTEGRATION_INDEX_FORMAT_VERSION,
   vendorLoadRequestSchema,
   type VendorLoadReply,
   type VendorLoadRequest,
@@ -343,7 +344,7 @@ describe('installing integrations', { timeout: 30_000 }, () => {
       if (url === 'https://hub.example/v1/index/integrations.json') {
         return Promise.resolve(
           Response.json({
-            formatVersion: 1,
+            formatVersion: INTEGRATION_INDEX_FORMAT_VERSION,
             generatedAt: '2026-10-06T08:00:00Z',
             integrations: [
               {
