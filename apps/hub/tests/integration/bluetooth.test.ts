@@ -37,8 +37,8 @@ let store: BluetoothStore;
 async function clear(): Promise<void> {
   await database.db.delete(schema.registry.bluetoothIgnored);
   await database.db
-    .delete(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, INSTANCE_ID));
+    .delete(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, INSTANCE_ID));
   await store.saveSettings(bluetoothSettingsSchema.parse({}));
 }
 
@@ -77,10 +77,13 @@ describe('the Bluetooth store', () => {
   });
 
   it('keeps a proxy by its instance, and lets it go with the instance', async () => {
-    await database.db.insert(schema.registry.integrations).values({
-      id: INSTANCE_ID,
+    await database.db.insert(schema.registry.devices).values({
+      source: 'adapter',
+      slug: INSTANCE_ID,
+      name: 'Test plug',
       kind: 'shelly/plug',
       kindVersion: '1.0.0',
+      connectionId: 'shelly/rpc',
       transport: 'shelly/rpc',
       transportConfig: { host: '192.168.1.20' },
     });
@@ -116,14 +119,14 @@ describe('the Bluetooth store', () => {
         kind: 'shelly/plug',
         transport: 'shelly/rpc',
         externalId: null,
-        name: 'shelly/plug',
+        name: 'Test plug',
         state: 'stopped',
       }),
     );
 
     await database.db
-      .delete(schema.registry.integrations)
-      .where(eq(schema.registry.integrations.id, INSTANCE_ID));
+      .delete(schema.registry.devices)
+      .where(eq(schema.registry.devices.slug, INSTANCE_ID));
     expect(await store.proxies()).toEqual([]);
     expect(await store.removeProxy(INSTANCE_ID)).toBe(false);
   });

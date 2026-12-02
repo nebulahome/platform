@@ -182,9 +182,9 @@ async function stateUntil(state: string, timeoutMs: number): Promise<string> {
 
   do {
     const [row] = await database.db
-      .select({ state: schema.registry.integrations.state })
-      .from(schema.registry.integrations)
-      .where(eq(schema.registry.integrations.id, adopted));
+      .select({ state: schema.registry.devices.state })
+      .from(schema.registry.devices)
+      .where(eq(schema.registry.devices.slug, adopted));
 
     current = row?.state ?? 'missing';
 
@@ -239,8 +239,8 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await database.db
-    .delete(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, adopted));
+    .delete(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, adopted));
   await new Promise<void>((resolve) => {
     server.close(() => {
       resolve();
@@ -321,18 +321,17 @@ describe('discovering and adopting a device', () => {
 
       // Adopted, the way the API writes it: the connection, and the identity naming the id the
       // device announced.
-      await database.db.insert(schema.registry.integrations).values({
-        id: adopted,
+      await database.db.insert(schema.registry.devices).values({
+        source: 'adapter',
+        slug: adopted,
         kind: 'acme/plug',
         kindVersion: '1.0.0',
         model: 'Plug M',
+        connectionId: 'http',
         transport: 'http',
         transportConfig: candidate?.transportConfig ?? {},
         options: {},
         isEnabled: true,
-      });
-      await database.db.insert(schema.registry.devices).values({
-        integrationId: adopted,
         externalId: DEVICE_ID,
         name: 'Hall plug',
         manufacturer: 'Acme',

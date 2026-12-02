@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseEntityId, type EntityId } from '@nebulahome/contracts';
+import {
+  entityKeysIssue,
+  parseEntityId,
+  type EntityDomain,
+  type EntityId,
+} from '@nebulahome/contracts';
 import {
   bundleManifestSchema,
   createDeclarativeIntegration,
   integrationProfileSchema,
   type Claim,
+  type EntityDescriptor,
   type Integration,
 } from '@nebulahome/package-runtime';
 
-import { DeviceBook, describeDevice } from './devices.js';
+import { DeviceBook, describeDevice, placesOf } from './devices.js';
 
 const RELAY = parseEntityId('switch.relay_one');
 const OTHER = parseEntityId('switch.relay_two');
@@ -119,6 +125,71 @@ describe('describeDevice', () => {
     expect(
       shown.registrations[0] !== undefined && 'isEnabledByDefault' in shown.registrations[0],
     ).toBe(false);
+  });
+});
+
+describe('placesOf', () => {
+  /**
+   * Entities with these object ids, all sensors unless a domain is given.
+   *
+   * @param objectIds - The object ids, `undefined` for the main entity.
+   * @param domain - Their domain.
+   * @returns The descriptors.
+   */
+  function entities(
+    objectIds: readonly (string | undefined)[],
+    domain: EntityDomain = 'sensor',
+  ): EntityDescriptor[] {
+    return objectIds.map((objectId) => ({
+      domain,
+      ...(objectId === undefined ? {} : { objectId }),
+      name: objectId ?? domain,
+      capabilities: { sensor_numeric: {} },
+    }));
+  }
+
+  it('reads a key and an index off the object id', () => {
+    expect(placesOf(entities([undefined, 'power', 'switch_2', 'switch_1', 'phase_0']))).toEqual([
+      { key: 'sensor' },
+      { key: 'power' },
+      { key: 'switch', index: 2 },
+      { key: 'switch', index: 1 },
+      { key: 'phase0' },
+    ]);
+  });
+
+  it('cleans an object id the key rules refuse into one they take', () => {
+    const [uuid] = placesOf(entities(['3F2504E0-4F89-11D3-9A0C-0305E82C3301']));
+
+    expect(uuid).toEqual({ key: 'k3f2504e0_4f89_11d3_9a0c_0305e82' });
+  });
+
+  it('gives every entity of a clashing key a distinct index, keeping the ones it can', () => {
+    const places = placesOf(entities(['button', 'button_2', 'button_3', 'power']));
+
+    expect(places).toEqual([
+      { key: 'button', index: 1 },
+      { key: 'button', index: 2 },
+      { key: 'button', index: 3 },
+      { key: 'power' },
+    ]);
+    expect(
+      entityKeysIssue(
+        places.map((place, at) => ({
+          entityId: parseEntityId(`sensor.x_${String(at)}`),
+          ...place,
+        })),
+      ),
+    ).toBeUndefined();
+  });
+
+  it('registers the key and index, and keeps the entity id the object id gave', () => {
+    const described = describeDevice('relay_one', relay(), claim('192.168.1.40', 'relay-one'), {});
+
+    expect(described.registrations[0]).toMatchObject({ entityId: RELAY, key: 'switch' });
+    expect(described.registrations[0] !== undefined && 'index' in described.registrations[0]).toBe(
+      false,
+    );
   });
 });
 

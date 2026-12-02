@@ -1,12 +1,13 @@
 /**
  * Reading the integration instances an owner configured, and reporting what became of them.
  *
- * The only database access `hub` has. Configuration is written by `api` on the owner's behalf and
- * read here; runtime status is written here and read by everyone else. The grant says the same
- * thing - `nebula_hub` may select from this table and update three columns of it - so a mistake
- * in this file fails against the database rather than quietly overwriting an owner's settings.
+ * An instance is an integration device: a `registry.devices` row with a slug, which is the id
+ * `hub` knows it by. Configuration is written by `api` on the owner's behalf and read here;
+ * runtime status is written here and read by everyone else. The grant says the same thing -
+ * `nebula_hub` may select from the table and update three columns of it - so a mistake in this
+ * file fails against the database rather than quietly overwriting an owner's settings.
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 
 import {
   integrationStateSchema,
@@ -18,7 +19,7 @@ import { openSecrets, schema, type Database } from '@nebulahome/db';
 
 /** One configured instance, as `hub` needs it. */
 export type IntegrationInstance = {
-  /** Also the `source` every entity of this instance carries. */
+  /** The device's slug: the bus's `integrationId`, and what its entity ids start with. */
   readonly id: string;
 
   /** The bundle providing the driver. */
@@ -32,37 +33,52 @@ export type IntegrationInstance = {
 
 /** The columns an instance is built from. */
 const INSTANCE_COLUMNS = {
-  id: schema.registry.integrations.id,
-  kind: schema.registry.integrations.kind,
-  kindVersion: schema.registry.integrations.kindVersion,
-  transport: schema.registry.integrations.transport,
-  transportConfig: schema.registry.integrations.transportConfig,
-  options: schema.registry.integrations.options,
-  isEnabled: schema.registry.integrations.isEnabled,
+  id: schema.registry.devices.slug,
+  kind: schema.registry.devices.kind,
+  kindVersion: schema.registry.devices.kindVersion,
+  transport: schema.registry.devices.transport,
+  transportConfig: schema.registry.devices.transportConfig,
+  options: schema.registry.devices.options,
+  isEnabled: schema.registry.devices.isEnabled,
 };
 
 /** One row, as {@link INSTANCE_COLUMNS} selects it. */
-type InstanceRow = Omit<IntegrationInstance, 'transportConfig' | 'options'> & {
+type InstanceRow = Readonly<Record<'id' | 'kind' | 'kindVersion' | 'transport', string | null>> & {
   readonly transportConfig: unknown;
   readonly options: unknown;
+  readonly isEnabled: boolean;
 };
 
 /**
- * Types one row's `jsonb` columns.
+ * Types one row's columns.
+ *
+ * The four text columns are nullable on `registry.devices` as a whole, but
+ * `devices_integration_columns` sets all of them on every row that has a slug, and only rows
+ * with a slug are read here: the empty answer narrows the types and is never given.
  *
  * @param row - As selected.
- * @returns The instance.
+ * @returns The instance, alone.
  */
-function asInstance(row: InstanceRow): IntegrationInstance {
-  return {
-    ...row,
-    transportConfig: row.transportConfig as JsonObject,
-    options: row.options as JsonObject,
-  };
+function asInstance(row: InstanceRow): IntegrationInstance[] {
+  const { id, kind, kindVersion, transport } = row;
+
+  return id === null || kind === null || kindVersion === null || transport === null
+    ? []
+    : [
+        {
+          id,
+          kind,
+          kindVersion,
+          transport,
+          transportConfig: row.transportConfig as JsonObject,
+          options: row.options as JsonObject,
+          isEnabled: row.isEnabled,
+        },
+      ];
 }
 
 /**
- * Reads every configured instance.
+ * Reads every configured instance: every device with a slug.
  *
  * Disabled ones are read too rather than filtered in SQL: `hub` reports a status for each, and an
  * instance that vanished from the list would leave whatever it last said standing in the
@@ -74,10 +90,11 @@ function asInstance(row: InstanceRow): IntegrationInstance {
 export async function loadInstances(db: Database): Promise<IntegrationInstance[]> {
   const rows = await db
     .select(INSTANCE_COLUMNS)
-    .from(schema.registry.integrations)
-    .orderBy(schema.registry.integrations.createdAt);
+    .from(schema.registry.devices)
+    .where(isNotNull(schema.registry.devices.slug))
+    .orderBy(schema.registry.devices.createdAt);
 
-  return rows.map(asInstance);
+  return rows.flatMap(asInstance);
 }
 
 /**
@@ -94,11 +111,11 @@ export async function loadInstance(
 ): Promise<IntegrationInstance | undefined> {
   const [row] = await db
     .select(INSTANCE_COLUMNS)
-    .from(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, id))
+    .from(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, id))
     .limit(1);
 
-  return row === undefined ? undefined : asInstance(row);
+  return row === undefined ? undefined : asInstance(row)[0];
 }
 
 /**
@@ -135,11 +152,11 @@ export function openInstance(
 export async function readStatus(db: Database, id: string): Promise<ReloadReply> {
   const [row] = await db
     .select({
-      state: schema.registry.integrations.state,
-      lastError: schema.registry.integrations.lastError,
+      state: schema.registry.devices.state,
+      lastError: schema.registry.devices.lastError,
     })
-    .from(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, id))
+    .from(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, id))
     .limit(1);
 
   return row === undefined
@@ -164,13 +181,10 @@ const MAXIMUM_REASON_LENGTH = 512;
  */
 export async function recordListening(db: Database, id: string, reason: string): Promise<void> {
   await db
-    .update(schema.registry.integrations)
+    .update(schema.registry.devices)
     .set({ lastError: reason.slice(0, MAXIMUM_REASON_LENGTH) })
     .where(
-      and(
-        eq(schema.registry.integrations.id, id),
-        eq(schema.registry.integrations.state, 'identifying'),
-      ),
+      and(eq(schema.registry.devices.slug, id), eq(schema.registry.devices.state, 'identifying')),
     );
 }
 
@@ -191,11 +205,11 @@ export async function recordStatus(
   lastError?: string,
 ): Promise<void> {
   await db
-    .update(schema.registry.integrations)
+    .update(schema.registry.devices)
     .set({
       state: integrationStateSchema.parse(state),
       lastError: state === 'failed' ? (lastError ?? 'Failed for an unrecorded reason') : null,
       ...(state === 'running' ? { lastStartedAt: new Date() } : {}),
     })
-    .where(eq(schema.registry.integrations.id, id));
+    .where(eq(schema.registry.devices.slug, id));
 }

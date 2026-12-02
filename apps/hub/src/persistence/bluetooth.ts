@@ -7,7 +7,7 @@
  * changes reach it over the bus through `api`. Behind an interface, so the broker's tests keep them
  * in memory.
  */
-import { eq } from 'drizzle-orm';
+import { eq, isNotNull } from 'drizzle-orm';
 
 import {
   BLUETOOTH_SCAN_MODES,
@@ -46,7 +46,7 @@ export type BluetoothInstance = {
   /** What identification found it to be: for a Bluetooth device, its address. */
   readonly externalId: string | null;
 
-  /** The device's name; its driver's while the device has no row. */
+  /** The device's name. */
   readonly name: string;
   readonly areaId: string | null;
 
@@ -96,7 +96,7 @@ function modeOf(mode: string): BluetoothScanMode {
  */
 function proxyOf(row: typeof proxies.$inferSelect): StoredBluetoothProxy {
   return {
-    integrationId: row.integrationId,
+    integrationId: row.deviceSlug,
     scanMode: modeOf(row.scanMode),
     scriptVersion: row.scriptVersion,
     installedAt: row.installedAt,
@@ -172,8 +172,8 @@ class DatabaseBluetoothStore implements BluetoothStore {
     };
     const [row] = await this.#db
       .insert(proxies)
-      .values({ integrationId: proxy.integrationId, ...values })
-      .onConflictDoUpdate({ target: proxies.integrationId, set: values })
+      .values({ deviceSlug: proxy.integrationId, ...values })
+      .onConflictDoUpdate({ target: proxies.deviceSlug, set: values })
       .returning();
 
     if (row === undefined) {
@@ -192,8 +192,8 @@ class DatabaseBluetoothStore implements BluetoothStore {
   async removeProxy(integrationId: string): Promise<boolean> {
     const removed = await this.#db
       .delete(proxies)
-      .where(eq(proxies.integrationId, integrationId))
-      .returning({ id: proxies.integrationId });
+      .where(eq(proxies.deviceSlug, integrationId))
+      .returning({ id: proxies.deviceSlug });
 
     return removed.length > 0;
   }
@@ -243,23 +243,27 @@ export function databaseBluetoothStore(db: Database): BluetoothStore {
  * @returns Them, oldest first.
  */
 export async function loadBluetoothInstances(db: Database): Promise<BluetoothInstance[]> {
-  const { integrations, devices } = schema.registry;
+  const { devices } = schema.registry;
   const rows = await db
     .select({
-      id: integrations.id,
-      kind: integrations.kind,
-      transport: integrations.transport,
-      state: integrations.state,
-      createdAt: integrations.createdAt,
+      id: devices.slug,
+      kind: devices.kind,
+      transport: devices.transport,
+      state: devices.state,
+      createdAt: devices.createdAt,
       externalId: devices.externalId,
       name: devices.name,
       areaId: devices.areaId,
     })
-    .from(integrations)
-    .leftJoin(devices, eq(devices.integrationId, integrations.id))
-    .orderBy(integrations.createdAt);
+    .from(devices)
+    .where(isNotNull(devices.slug))
+    .orderBy(devices.createdAt);
 
-  return rows.map((row) => ({ ...row, name: row.name ?? row.kind }));
+  // `devices_integration_columns` sets the slug, kind and transport together, so the empty
+  // answer only narrows the types.
+  return rows.flatMap(({ id, kind, transport, ...row }) =>
+    id === null || kind === null || transport === null ? [] : [{ ...row, id, kind, transport }],
+  );
 }
 
 /** The broker's tables in memory, for tests. */

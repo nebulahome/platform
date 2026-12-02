@@ -84,7 +84,7 @@ export async function loadBinding(
       config: schema.registry.devices.config,
     })
     .from(schema.registry.devices)
-    .where(eq(schema.registry.devices.integrationId, instanceId))
+    .where(eq(schema.registry.devices.slug, instanceId))
     .limit(1);
 
   if (row === undefined) {
@@ -129,7 +129,7 @@ export async function loadDeviceName(
   const [row] = await db
     .select({ name: schema.registry.devices.name })
     .from(schema.registry.devices)
-    .where(eq(schema.registry.devices.integrationId, instanceId))
+    .where(eq(schema.registry.devices.slug, instanceId))
     .limit(1);
 
   return row?.name;
@@ -146,7 +146,7 @@ export async function loadExternalId(db: Database, instanceId: string): Promise<
   const [row] = await db
     .select({ externalId: schema.registry.devices.externalId })
     .from(schema.registry.devices)
-    .where(eq(schema.registry.devices.integrationId, instanceId))
+    .where(eq(schema.registry.devices.slug, instanceId))
     .limit(1);
 
   return row?.externalId ?? null;

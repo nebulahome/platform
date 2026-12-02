@@ -54,8 +54,8 @@ let store: SerialStore;
 async function clear(): Promise<void> {
   await database.db.delete(schema.registry.serialPorts);
   await database.db
-    .delete(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, INSTANCE_ID));
+    .delete(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, INSTANCE_ID));
   await store.saveSettings({ showBuiltin: false });
 }
 
@@ -130,10 +130,13 @@ describe('the Serial store', () => {
       lastSeenAt: null,
     });
 
-    await database.db.insert(schema.registry.integrations).values({
-      id: INSTANCE_ID,
+    await database.db.insert(schema.registry.devices).values({
+      source: 'adapter',
+      slug: INSTANCE_ID,
+      name: 'Rack UPS',
       kind: 'acme-ups/ups',
       kindVersion: '1.0.0',
+      connectionId: 'acme-ups/line',
       transport: 'acme-ups/line',
       transportConfig: { serial: { portId: port.id, line: LINE } },
     });
@@ -142,15 +145,15 @@ describe('the Serial store', () => {
     expect(await loadSerialInstances(database.db)).toContainEqual({
       id: INSTANCE_ID,
       kind: 'acme-ups/ups',
-      name: 'acme-ups/ups',
+      name: 'Rack UPS',
       areaId: null,
       state: 'stopped',
       config: { portId: port.id, line: LINE },
     });
 
     await database.db
-      .delete(schema.registry.integrations)
-      .where(eq(schema.registry.integrations.id, INSTANCE_ID));
+      .delete(schema.registry.devices)
+      .where(eq(schema.registry.devices.slug, INSTANCE_ID));
 
     expect((await store.ports())[0]?.holderIntegrationId).toBeNull();
   });

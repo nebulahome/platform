@@ -3,7 +3,7 @@
  *
  * Composed from the shared fragments in `@nebulahome/config` plus the handful of variables only
  * this service has. Anything an owner can change while the system runs belongs in
- * `registry.integrations` or `system.settings` instead; the environment is for what is fixed for
+ * `registry.devices` or `system.settings` instead; the environment is for what is fixed for
  * the life of a process (RULES.md 11).
  */
 import path from 'node:path';

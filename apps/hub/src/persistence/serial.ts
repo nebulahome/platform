@@ -8,7 +8,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { eq } from 'drizzle-orm';
+import { eq, isNotNull } from 'drizzle-orm';
 
 import {
   SERIAL_BROKER_HOLDERS,
@@ -62,7 +62,7 @@ export type SerialInstance = {
   /** Its driver, `vendor/driver`. */
   readonly kind: string;
 
-  /** The device's name; its driver's while the device has no row. */
+  /** The device's name. */
   readonly name: string;
   readonly areaId: string | null;
 
@@ -111,7 +111,7 @@ function portOf(row: typeof ports.$inferSelect): StoredSerialPort {
     name: row.name,
     usb: usb.success ? usb.data : null,
     network: network.success ? network.data : null,
-    holderIntegrationId: row.holderIntegrationId,
+    holderIntegrationId: row.holderDeviceSlug,
     holderBroker: (SERIAL_BROKER_HOLDERS as readonly (string | null)[]).includes(row.holderBroker)
       ? (row.holderBroker as SerialBrokerHolder)
       : null,
@@ -181,7 +181,7 @@ class DatabaseSerialStore implements SerialStore {
       name: port.name,
       usb: port.usb,
       network: port.network,
-      holderIntegrationId: port.holderIntegrationId,
+      holderDeviceSlug: port.holderIntegrationId,
       holderBroker: port.holderBroker,
       line: port.line,
       isIgnored: port.isIgnored,
@@ -233,31 +233,32 @@ export function databaseSerialStore(db: Database): SerialStore {
  * @returns Them, oldest first.
  */
 export async function loadSerialInstances(db: Database): Promise<SerialInstance[]> {
-  const { integrations, devices } = schema.registry;
+  const { devices } = schema.registry;
   const rows = await db
     .select({
-      id: integrations.id,
-      kind: integrations.kind,
-      state: integrations.state,
-      transportConfig: integrations.transportConfig,
+      id: devices.slug,
+      kind: devices.kind,
+      state: devices.state,
+      transportConfig: devices.transportConfig,
       name: devices.name,
       areaId: devices.areaId,
     })
-    .from(integrations)
-    .leftJoin(devices, eq(devices.integrationId, integrations.id))
-    .orderBy(integrations.createdAt);
+    .from(devices)
+    .where(isNotNull(devices.slug))
+    .orderBy(devices.createdAt);
 
   return rows.flatMap((row) => {
     const config = serialDeviceConfigSchema.safeParse(
       (row.transportConfig as JsonObject | null)?.['serial'],
     );
 
-    return config.success
+    // `devices_integration_columns` sets the slug and kind together: the two checks only narrow.
+    return config.success && row.id !== null && row.kind !== null
       ? [
           {
             id: row.id,
             kind: row.kind,
-            name: row.name ?? row.kind,
+            name: row.name,
             areaId: row.areaId,
             state: row.state,
             config: config.data,

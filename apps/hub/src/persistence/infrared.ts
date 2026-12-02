@@ -108,7 +108,7 @@ function remoteOf(row: typeof remotes.$inferSelect): StoredInfraredRemote {
     kind: (INFRARED_REMOTE_KINDS as readonly string[]).includes(row.kind)
       ? (row.kind as InfraredRemoteKind)
       : 'other',
-    blasterId: row.blasterIntegrationId,
+    blasterId: row.blasterDeviceSlug,
     columns: row.columnCount,
   };
 }
@@ -177,7 +177,7 @@ class DatabaseInfraredStore implements InfraredStore {
     const values = {
       name: remote.name,
       kind: remote.kind,
-      blasterIntegrationId: remote.blasterId,
+      blasterDeviceSlug: remote.blasterId,
       columnCount: remote.columns,
     };
     const [row] =

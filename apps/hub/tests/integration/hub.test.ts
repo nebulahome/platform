@@ -142,13 +142,26 @@ function silent(): PlatformLogger {
 async function statusOf(id: string): Promise<{ state: string; lastError: string | null }> {
   const [row] = await database.db
     .select({
-      state: schema.registry.integrations.state,
-      lastError: schema.registry.integrations.lastError,
+      state: schema.registry.devices.state,
+      lastError: schema.registry.devices.lastError,
     })
-    .from(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, id));
+    .from(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, id));
 
   return row ?? { state: 'missing', lastError: null };
+}
+
+/**
+ * Puts an instance's device back the way the API adds it: nothing heard from it, no claim kept.
+ *
+ * @param id - Which instance.
+ * @returns Once written.
+ */
+async function unidentify(id: string): Promise<void> {
+  await database.db
+    .update(schema.registry.devices)
+    .set({ externalId: null, icon: null, manufacturer: null, reportedModel: null, config: {} })
+    .where(eq(schema.registry.devices.slug, id));
 }
 
 beforeAll(async () => {
@@ -161,20 +174,26 @@ beforeAll(async () => {
     signal: AbortSignal.timeout(20_000),
   });
 
-  await database.db.insert(schema.registry.integrations).values([
+  await database.db.insert(schema.registry.devices).values([
     {
-      id: enabled,
+      source: 'adapter',
+      slug: enabled,
+      name: 'Enabled',
       kind: 'nothing/installed',
       kindVersion: '1.0.0',
+      connectionId: 'http',
       transport: 'http',
       transportConfig: { host: '192.168.1.40' },
       options: {},
       isEnabled: true,
     },
     {
-      id: disabled,
+      source: 'adapter',
+      slug: disabled,
+      name: 'Disabled',
       kind: 'nothing/installed',
       kindVersion: '1.0.0',
+      connectionId: 'http',
       transport: 'http',
       transportConfig: {},
       options: {},
@@ -182,9 +201,12 @@ beforeAll(async () => {
     },
     {
       // A printer on the development broker, its access code sealed the way `api` stores it.
-      id: printer,
+      source: 'adapter',
+      slug: printer,
+      name: 'Studio printer',
       kind: 'acme/printer',
       kindVersion: '1.0.0',
+      connectionId: 'mqtt',
       transport: 'mqtt',
       transportConfig: sealSecrets(
         {
@@ -203,14 +225,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await database.db
-    .delete(schema.registry.devices)
-    .where(eq(schema.registry.devices.integrationId, printer));
-
   for (const id of [enabled, disabled, printer]) {
-    await database.db
-      .delete(schema.registry.integrations)
-      .where(eq(schema.registry.integrations.id, id));
+    await database.db.delete(schema.registry.devices).where(eq(schema.registry.devices.slug, id));
   }
 
   await bus.close();
@@ -354,9 +370,9 @@ describe('matching an instance to its row on request', () => {
       expect(await statusOf(printer)).toEqual({ state: 'disabled', lastError: null });
 
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: true })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
 
       const started = await caller.request(
         busSubjects.service(HUB_SERVICE, HUB_RELOAD_METHOD),
@@ -364,7 +380,7 @@ describe('matching an instance to its row on request', () => {
         reloadReplySchema,
       );
 
-      // No device row yet: the instance is up and listening for the printer, and says so.
+      // Nothing heard from the printer yet: the instance is up and listening for it, and says so.
       expect(started).toEqual({ state: 'identifying', lastError: null });
       expect(service.running.has(printer)).toBe(true);
 
@@ -376,9 +392,9 @@ describe('matching an instance to its row on request', () => {
       expect(service.running.has(printer)).toBe(true);
 
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: false })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
 
       const stopped = await service.reloadInstance(printer);
 
@@ -407,9 +423,9 @@ describe('matching an instance to its row on request', () => {
 
     try {
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: true })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
       await service.reloadInstance(printer);
       expect(service.running.has(printer)).toBe(true);
 
@@ -427,26 +443,28 @@ describe('matching an instance to its row on request', () => {
       expect(await service.forgetInstance(`int-gone-${suffix}`)).toEqual({ wasRunning: false });
     } finally {
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: false })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
       await stop();
     }
   }, 30_000);
 
   it('listens for the printer, has core complete its row, and runs once it has answered', async () => {
-    // The whole first start of a device: the API wrote the two rows, the instance comes up
+    // The whole first start of a device: the API wrote the row, the instance comes up
     // listening, the printer announces itself on the broker, and `hub` asks `core` for the
     // serial and the entities to be written against the row - never writing them itself. A
     // fake `core` answers here; what it is asked is the point.
-    await database.db.insert(schema.registry.devices).values({
-      integrationId: printer,
-      externalId: null,
-      name: 'Studio printer',
-      icon: 'printer',
-      manufacturer: 'Acme',
-      model: 'P1',
-    });
+    await database.db
+      .update(schema.registry.devices)
+      .set({
+        externalId: null,
+        name: 'Studio printer',
+        icon: 'printer',
+        manufacturer: 'Acme',
+        reportedModel: 'P1',
+      })
+      .where(eq(schema.registry.devices.slug, printer));
 
     const asked: RegisterDeviceRequest[] = [];
     const core = new BusClient({ transport: bus.transport, source: 'core', logger });
@@ -471,9 +489,9 @@ describe('matching an instance to its row on request', () => {
 
     try {
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: true })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
 
       expect((await service.reloadInstance(printer)).state).toBe('identifying');
 
@@ -503,26 +521,26 @@ describe('matching an instance to its row on request', () => {
       serving.unsubscribe();
       await fakePrinter.endAsync();
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: false })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
       await stop();
-      await database.db
-        .delete(schema.registry.devices)
-        .where(eq(schema.registry.devices.integrationId, printer));
+      await unidentify(printer);
     }
   }, 40_000);
 
   it('stops a device added by hand that is already in the house, and has core remove it', async () => {
     // The printer is in the house already as another device: `core` refuses to complete this
     // row, `hub` does not ask again, stops the instance and asks `core` to remove it, saying why.
-    await database.db.insert(schema.registry.devices).values({
-      integrationId: printer,
-      externalId: null,
-      name: 'Studio printer again',
-      manufacturer: 'Acme',
-      model: 'P1',
-    });
+    await database.db
+      .update(schema.registry.devices)
+      .set({
+        externalId: null,
+        name: 'Studio printer again',
+        manufacturer: 'Acme',
+        reportedModel: 'P1',
+      })
+      .where(eq(schema.registry.devices.slug, printer));
 
     const inHouseAs = { id: 'studio-printer', name: 'Studio printer' };
     const asked: RegisterDeviceRequest[] = [];
@@ -563,9 +581,9 @@ describe('matching an instance to its row on request', () => {
 
     try {
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: true })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
       await service.reloadInstance(printer);
 
       for (let waited = 0; removed.length === 0 && waited < 15_000; waited += 100) {
@@ -586,13 +604,11 @@ describe('matching an instance to its row on request', () => {
 
       await fakePrinter.endAsync();
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: false })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
       await stop();
-      await database.db
-        .delete(schema.registry.devices)
-        .where(eq(schema.registry.devices.integrationId, printer));
+      await unidentify(printer);
     }
   }, 40_000);
 
@@ -601,13 +617,15 @@ describe('matching an instance to its row on request', () => {
     // Another printer on the same broker speaks first; the instance must wait for its own.
     const other = `01P00A${String(Date.now() + 1).slice(-9)}`;
 
-    await database.db.insert(schema.registry.devices).values({
-      integrationId: printer,
-      externalId: SERIAL,
-      name: 'Studio printer',
-      manufacturer: 'Acme',
-      config: {},
-    });
+    await database.db
+      .update(schema.registry.devices)
+      .set({
+        externalId: SERIAL,
+        name: 'Studio printer',
+        manufacturer: 'Acme',
+        config: {},
+      })
+      .where(eq(schema.registry.devices.slug, printer));
 
     const asked: RegisterDeviceRequest[] = [];
     const core = new BusClient({ transport: bus.transport, source: 'core', logger });
@@ -630,9 +648,9 @@ describe('matching an instance to its row on request', () => {
 
     try {
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: true })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
 
       expect((await service.reloadInstance(printer)).state).toBe('identifying');
 
@@ -656,13 +674,11 @@ describe('matching an instance to its row on request', () => {
       serving.unsubscribe();
       await fakePrinters.endAsync();
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: false })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
       await stop();
-      await database.db
-        .delete(schema.registry.devices)
-        .where(eq(schema.registry.devices.integrationId, printer));
+      await unidentify(printer);
     }
   }, 40_000);
 
@@ -671,23 +687,25 @@ describe('matching an instance to its row on request', () => {
     // was kept. Starting the instance must bind it again without listening for it a second
     // time - and prove it by doing what the vendor does for a bound printer, which is to ask
     // it for everything on its request topic.
-    await database.db.insert(schema.registry.devices).values({
-      integrationId: printer,
-      externalId: SERIAL,
-      name: 'Studio printer',
-      manufacturer: 'Acme',
-      config: {
-        claim: {
-          deviceKey: `device/${SERIAL}/report`,
-          externalId: SERIAL,
-          descriptor: {
-            topic: `device/${SERIAL}/report`,
-            segments: ['device', SERIAL, 'report'],
-            message: { print: { nozzle_temper: 25 } },
+    await database.db
+      .update(schema.registry.devices)
+      .set({
+        externalId: SERIAL,
+        name: 'Studio printer',
+        manufacturer: 'Acme',
+        config: {
+          claim: {
+            deviceKey: `device/${SERIAL}/report`,
+            externalId: SERIAL,
+            descriptor: {
+              topic: `device/${SERIAL}/report`,
+              segments: ['device', SERIAL, 'report'],
+              message: { print: { nozzle_temper: 25 } },
+            },
           },
         },
-      },
-    });
+      })
+      .where(eq(schema.registry.devices.slug, printer));
 
     const listener = await connectAsync(BROKER, { reconnectPeriod: 0 });
     const asked = new Promise<string>((resolve) => {
@@ -702,9 +720,9 @@ describe('matching an instance to its row on request', () => {
 
     try {
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: true })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
 
       const started = await service.reloadInstance(printer);
 
@@ -714,9 +732,9 @@ describe('matching an instance to its row on request', () => {
     } finally {
       await listener.endAsync();
       await database.db
-        .update(schema.registry.integrations)
+        .update(schema.registry.devices)
         .set({ isEnabled: false })
-        .where(eq(schema.registry.integrations.id, printer));
+        .where(eq(schema.registry.devices.slug, printer));
       await stop();
     }
   }, 30_000);

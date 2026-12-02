@@ -33,8 +33,8 @@ let store: InfraredStore;
 async function clear(): Promise<void> {
   await database.db.delete(schema.registry.infraredRemotes);
   await database.db
-    .delete(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, BLASTER_ID));
+    .delete(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, BLASTER_ID));
 }
 
 beforeAll(async () => {
@@ -89,10 +89,13 @@ describe('the Infrared store', () => {
   });
 
   it('lets go of a blaster removed from the house, keeping the remote', async () => {
-    await database.db.insert(schema.registry.integrations).values({
-      id: BLASTER_ID,
+    await database.db.insert(schema.registry.devices).values({
+      source: 'adapter',
+      slug: BLASTER_ID,
+      name: 'Blaster',
       kind: 'broadlink/rm4-pro',
       kindVersion: '1.0.0',
+      connectionId: 'broadlink/udp',
       transport: 'broadlink/udp',
       transportConfig: { host: '192.168.1.30' },
     });
@@ -105,8 +108,8 @@ describe('the Infrared store', () => {
     });
 
     await database.db
-      .delete(schema.registry.integrations)
-      .where(eq(schema.registry.integrations.id, BLASTER_ID));
+      .delete(schema.registry.devices)
+      .where(eq(schema.registry.devices.slug, BLASTER_ID));
     expect(await store.remotes()).toEqual([{ ...remote, blasterId: null }]);
   });
 });

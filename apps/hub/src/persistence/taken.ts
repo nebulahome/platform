@@ -1,11 +1,11 @@
 /**
  * Reading what is already added, for discovery not to propose it again.
  *
- * Every instance, enabled or not, running or failed, with its device's external id when it has
+ * Every integration device, enabled or not, running or failed, with its external id when it has
  * been identified: an owner who added a device that is switched off today must not be offered it
- * again tomorrow. Read-only, within the grant `hub` has on both tables.
+ * again tomorrow. Read-only, within the grant `hub` has on the table.
  */
-import { eq } from 'drizzle-orm';
+import { isNotNull } from 'drizzle-orm';
 
 import type { JsonObject } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
@@ -21,25 +21,22 @@ import { takenFrom, type TakenDevices } from '../domain/taken.js';
 export async function loadTakenDevices(db: Database): Promise<TakenDevices> {
   const rows = await db
     .select({
-      id: schema.registry.integrations.id,
-      kind: schema.registry.integrations.kind,
-      transport: schema.registry.integrations.transport,
-      transportConfig: schema.registry.integrations.transportConfig,
+      id: schema.registry.devices.slug,
+      kind: schema.registry.devices.kind,
+      transport: schema.registry.devices.transport,
+      transportConfig: schema.registry.devices.transportConfig,
       externalId: schema.registry.devices.externalId,
     })
-    .from(schema.registry.integrations)
-    .leftJoin(
-      schema.registry.devices,
-      eq(schema.registry.devices.integrationId, schema.registry.integrations.id),
-    );
+    .from(schema.registry.devices)
+    .where(isNotNull(schema.registry.devices.slug));
 
+  // `devices_integration_columns` sets the kind and transport on every row with a slug, so the
+  // empty answer only narrows the types.
   return takenFrom(
-    rows.map((row) => ({
-      id: row.id,
-      kind: row.kind,
-      transport: row.transport,
-      transportConfig: row.transportConfig as JsonObject,
-      externalId: row.externalId,
-    })),
+    rows.flatMap(({ id, kind, transport, transportConfig, externalId }) =>
+      id === null || kind === null || transport === null
+        ? []
+        : [{ id, kind, transport, transportConfig: transportConfig as JsonObject, externalId }],
+    ),
   );
 }
