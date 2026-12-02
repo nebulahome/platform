@@ -265,7 +265,8 @@ export function driverHarness(
       const device = integration.describe(claim, options);
       const entities = device.entities.map((entity) => ({
         objectId: entity.objectId ?? '',
-        entityId: composeEntityId(entity.domain, deviceId, entity.objectId),
+        // The object id whole, as the hub composes it until the descriptors carry key and index (F2).
+        entityId: composeEntityId(entity.domain, deviceId, entity.objectId ?? entity.domain),
       }));
       const added: HarnessDevice = {
         claim,

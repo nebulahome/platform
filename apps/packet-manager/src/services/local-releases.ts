@@ -371,6 +371,8 @@ export class LocalIntegrationReleases {
           sdk: read.manifest.sdk,
           requires: read.manifest.requires,
           bundleKind: read.hasCode ? 'code' : 'declarative',
+          // shortcut: no cards until the loader reads cards/ (F2).
+          cards: [],
           artifact: { url: pathToFileURL(file).href, sha256: read.sha256, size: read.size },
           publishedAt: new Date(read.mtimeMs),
         }))

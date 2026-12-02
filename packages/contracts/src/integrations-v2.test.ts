@@ -79,7 +79,13 @@ describe('resolveField', () => {
   });
 
   it('passes a field written out in full through as it is', () => {
-    const field = resolveField({ key: 'pin', type: 'text', label: 'PIN', isRequired: false });
+    const field = resolveField({
+      key: 'pin',
+      type: 'text',
+      label: 'PIN',
+      isRequired: false,
+      maxLength: 8,
+    });
 
     expect(field).toMatchObject({ key: 'pin', label: 'PIN' });
   });
