@@ -30,6 +30,7 @@ import {
   packageEntityTypeSchema,
   packageObjectPrefix,
   parseEntityId,
+  splitEntityId,
   syncPackageRequestSchema,
   type CapabilityName,
   type EntityId,
@@ -313,6 +314,8 @@ export async function syncPackageDevices(
             entityId: entity.entityId,
             deviceId: device.id,
             packageId,
+            // A package's key is its object id (plan D16).
+            key: splitEntityId(entity.entityId).objectId,
             source: 'adapter',
             name: entity.name,
             icon: entity.icon ?? null,

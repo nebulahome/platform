@@ -13,7 +13,7 @@
 import { z } from 'zod';
 
 import { CAPABILITY_DEFINITIONS, capabilityNameSchema } from './capabilities.js';
-import { entityIdSchema } from './entity-id.js';
+import { entityIdSchema, entityIndexSchema, entityKeySchema } from './entity-id.js';
 import { entityStateSchema, sourceRefSchema } from './entity-state.js';
 import { ConflictError } from './errors.js';
 import { iconIdSchema } from './icons.js';
@@ -137,13 +137,10 @@ export const matterReferenceSchema = z.strictObject({
 export type MatterReference = z.output<typeof matterReferenceSchema>;
 
 /**
- * What lets an entity be told apart from the same reading reached another way: its own key in its
- * transport's terms - `switch:0` on a Shelly - and where it sits in Matter.
+ * What lets an entity be told apart from the same reading reached another way: where it sits in
+ * Matter. Its key and index say the rest.
  */
 export const entityLinkHintSchema = z.strictObject({
-  /** The entity's key in its transport, as its page shows it beside the transport's name. */
-  key: z.string().min(1).max(64).optional(),
-
   /** Where it sits in Matter: its own place, or, for another transport, its Matter twin's. */
   matter: matterReferenceSchema.optional(),
 });
@@ -168,6 +165,19 @@ function isMeasured(entityId: string): boolean {
 export const entityRegistrationSchema = z
   .object({
     entityId: entityIdSchema,
+
+    /**
+     * What the entity is on its device (ROOT PLAN_INTEGRATIONS_V2.md §5.5). An integration's
+     * entities always have one; a package's is its object id, which `core` reads off `entityId`.
+     */
+    key: entityKeySchema.optional(),
+
+    /** Which repetition of the key, from 1, when the key repeats on the device. */
+    index: entityIndexSchema.optional(),
+
+    /** The keys this entity had before: the entity keeps its id and its history under the new one. */
+    renamedFrom: z.array(entityKeySchema).max(16).optional(),
+
     name: z.string().min(1).max(128),
     capabilities: declaredCapabilitiesSchema,
 
@@ -258,8 +268,21 @@ export const registerDeviceRequestSchema = z.strictObject({
    */
   config: jsonObjectSchema.default({}),
 
-  /** At least one: a device row nothing points at is a device the interface cannot explain. */
-  entities: z.array(entityRegistrationSchema).min(1),
+  /**
+   * At least one: a device row nothing points at is a device the interface cannot explain. Each
+   * has a key; a key appears once without an index or several times with distinct indexes, and
+   * is the device's whatever the entity's domain.
+   */
+  entities: z
+    .array(entityRegistrationSchema)
+    .min(1)
+    .superRefine((entities, ctx) => {
+      const issue = entityKeysIssue(entities);
+
+      if (issue !== undefined) {
+        ctx.addIssue({ code: 'custom', message: issue });
+      }
+    }),
 
   /**
    * Whether these are all the entities the device has now - it was described again, set up
@@ -268,6 +291,34 @@ export const registerDeviceRequestSchema = z.strictObject({
    */
   replacesEntities: z.boolean().optional(),
 });
+
+/**
+ * What is wrong with the keys of one device's entities, if anything.
+ *
+ * @param entities - The device's entities.
+ * @returns Why they are refused, or nothing.
+ */
+export function entityKeysIssue(
+  entities: readonly Pick<EntityRegistration, 'entityId' | 'key' | 'index'>[],
+): string | undefined {
+  const indexes = new Map<string, (number | undefined)[]>();
+
+  for (const entity of entities) {
+    if (entity.key === undefined) {
+      return `${entity.entityId} has no key`;
+    }
+
+    indexes.set(entity.key, [...(indexes.get(entity.key) ?? []), entity.index]);
+  }
+
+  for (const [key, list] of indexes) {
+    if (list.length > 1 && (list.includes(undefined) || new Set(list).size !== list.length)) {
+      return `Key ${key} repeats: give every one a distinct index`;
+    }
+  }
+
+  return undefined;
+}
 
 /** Asks `core` to complete the device an instance has identified. */
 export type RegisterDeviceRequest = z.output<typeof registerDeviceRequestSchema>;
@@ -389,6 +440,12 @@ export type SyncPackageReply = z.output<typeof syncPackageReplySchema>;
 /** What `core` wrote. */
 export const registerDeviceReplySchema = z.object({
   deviceId: z.uuid(),
+
+  /**
+   * One per entity sent, in the same order: the id the entity has. The one `hub` composed for a
+   * new entity; the one it was created with for an entity found by its key, or by a key it had
+   * before (`renamedFrom`), since an entity id is never composed again.
+   */
   entityIds: z.array(entityIdSchema).min(1),
 
   /**

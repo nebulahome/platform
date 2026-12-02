@@ -18,7 +18,9 @@ function request(): Record<string, unknown> {
   return {
     integrationId: 'shelly-lab',
     externalId: 'shellyplus1-aabbcc',
-    entities: [{ entityId: 'switch.lab_relay', name: 'Lab relay', capabilities: { on_off: {} } }],
+    entities: [
+      { entityId: 'switch.lab', key: 'switch', name: 'Lab relay', capabilities: { on_off: {} } },
+    ],
   };
 }
 
@@ -40,7 +42,9 @@ describe('registerDeviceRequestSchema', () => {
   it('refuses an entity that declares no capability', () => {
     // Capabilities are what `core` validates a command against and what the interface renders.
     // An entity with none can neither be commanded nor shown.
-    const entities = [{ entityId: 'switch.lab_relay', name: 'Lab relay', capabilities: {} }];
+    const entities = [
+      { entityId: 'switch.lab', key: 'switch', name: 'Lab relay', capabilities: {} },
+    ];
 
     expect(registerDeviceRequestSchema.safeParse({ ...request(), entities }).success).toBe(false);
   });
@@ -49,7 +53,7 @@ describe('registerDeviceRequestSchema', () => {
     // `registry.entity_capabilities` has a CHECK listing the known capabilities, so an unknown
     // one fails the insert. Failing here names the capability instead of the constraint.
     const entities = [
-      { entityId: 'switch.lab_relay', name: 'Lab relay', capabilities: { teleport: {} } },
+      { entityId: 'switch.lab', key: 'switch', name: 'Lab relay', capabilities: { teleport: {} } },
     ];
 
     expect(registerDeviceRequestSchema.safeParse({ ...request(), entities }).success).toBe(false);
@@ -80,6 +84,61 @@ describe('registerDeviceRequestSchema', () => {
       registerDeviceRequestSchema.safeParse({ ...request(), name: 'From the firmware' }).success,
     ).toBe(false);
   });
+
+  describe('entity keys', () => {
+    /**
+     * A device's entities with these keys and indexes.
+     *
+     * @param keys - One `[key, index]` per entity.
+     * @returns Whether the request parses.
+     */
+    const parses = (keys: [string | undefined, number | undefined][]) =>
+      registerDeviceRequestSchema.safeParse({
+        ...request(),
+        entities: keys.map(([key, index], position) => ({
+          entityId: `switch.lab_${String(position)}`,
+          ...(key === undefined ? {} : { key }),
+          ...(index === undefined ? {} : { index }),
+          name: 'Relay',
+          capabilities: { on_off: {} },
+        })),
+      }).success;
+
+    it('needs a key on every entity of an integration device', () => {
+      expect(parses([[undefined, undefined]])).toBe(false);
+    });
+
+    it('takes a key once without an index, or repeated with distinct indexes', () => {
+      expect(
+        parses([
+          ['switch', undefined],
+          ['power', undefined],
+        ]),
+      ).toBe(true);
+      expect(
+        parses([
+          ['switch', 1],
+          ['switch', 2],
+        ]),
+      ).toBe(true);
+      expect(
+        parses([
+          ['switch', 1],
+          ['switch', 1],
+        ]),
+      ).toBe(false);
+      expect(
+        parses([
+          ['switch', undefined],
+          ['switch', 2],
+        ]),
+      ).toBe(false);
+    });
+
+    it('refuses a key ending in _<digits>, which reads as an index', () => {
+      expect(parses([['switch_2', undefined]])).toBe(false);
+    });
+  });
 });
 
 describe('capability parameters', () => {
@@ -88,7 +147,7 @@ describe('capability parameters', () => {
     // it before dispatching. Params accepted here but incomplete would surface much later, as
     // a command rejected for a reason the owner cannot act on.
     const entities = [
-      { entityId: 'light.lab', name: 'Lab light', capabilities: { color_temp: {} } },
+      { entityId: 'light.lab', key: 'light', name: 'Lab light', capabilities: { color_temp: {} } },
     ];
 
     expect(registerDeviceRequestSchema.safeParse({ ...request(), entities }).success).toBe(false);
@@ -98,6 +157,7 @@ describe('capability parameters', () => {
     const entities = [
       {
         entityId: 'light.lab',
+        key: 'light',
         name: 'Lab light',
         capabilities: { color_temp: { minMireds: 153, maxMireds: 500 } },
       },
@@ -112,6 +172,7 @@ describe('sensor class registration', () => {
     const entities = [
       {
         entityId: 'sensor.lab_current',
+        key: 'current',
         name: 'Current',
         capabilities: { sensor_numeric: {} },
         deviceClass: 'current',
@@ -126,6 +187,7 @@ describe('sensor class registration', () => {
     const entities = [
       {
         entityId: 'binary_sensor.lab_battery_low',
+        key: 'battery_low',
         name: 'Battery low',
         capabilities: { sensor_binary: {} },
         deviceClass: 'battery',
@@ -143,6 +205,7 @@ describe('sensor class registration', () => {
     const entities = [
       {
         entityId: 'sensor.lab_current',
+        key: 'current',
         name: 'Current',
         capabilities: { sensor_numeric: {} },
         deviceClass: 'current',
@@ -157,6 +220,7 @@ describe('sensor class registration', () => {
     const entities = [
       {
         entityId: 'sensor.lab_energy',
+        key: 'energy',
         name: 'Energy',
         capabilities: { sensor_numeric: {} },
         deviceClass: 'energy',
@@ -176,6 +240,7 @@ describe('sensor class registration', () => {
         entities: [
           {
             entityId: 'binary_sensor.lab_printing',
+            key: 'printing',
             name: 'Printing',
             capabilities: { sensor_binary: {} },
             deviceClass: 'running',
@@ -190,6 +255,7 @@ describe('sensor class registration', () => {
         entities: [
           {
             entityId: 'sensor.lab_progress',
+            key: 'progress',
             name: 'Progress',
             capabilities: { sensor_numeric: {} },
             unitOfMeasurement: '%',

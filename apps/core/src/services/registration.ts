@@ -27,8 +27,12 @@
  * rather than deleting the rows itself, for the reason completion is here: the entities go in
  * the same step as the directory that routes to them, the registry that snapshots them and
  * the buffered states that would otherwise be written against rows that no longer exist. One
- * transaction takes the entities, the identity row and the instance row together - the
- * entities restrict the instance's deletion, so they cannot go separately anyway.
+ * transaction takes the entities and the device row together - a trigger refuses to delete an
+ * integration device that still has entities, so they cannot go separately anyway.
+ *
+ * **An entity is found by its key and index**, or by a key it had before (`renamedFrom`), never
+ * by the id `hub` composed: an entity id is composed once, when the entity is created, and kept
+ * for as long as the entity lives (ROOT PLAN_INTEGRATIONS_V2.md §5.5).
  */
 import { eq, inArray, sql } from 'drizzle-orm';
 
@@ -132,12 +136,12 @@ async function assertNotInHouse(
   tx: Transaction,
   request: RegisterDeviceRequest,
 ): Promise<string | undefined> {
-  const { integrations } = schema.registry;
+  const { devices } = schema.registry;
   const [instance] = await tx
-    .select({ kind: integrations.kind })
-    .from(integrations)
-    .where(eq(integrations.id, request.integrationId));
-  const vendor = instance?.kind.split('/')[0];
+    .select({ kind: devices.kind })
+    .from(devices)
+    .where(eq(devices.slug, request.integrationId));
+  const vendor = instance?.kind?.split('/')[0];
 
   if (vendor === undefined) {
     return undefined;
@@ -167,20 +171,30 @@ async function assertNotInHouse(
  *
  * @param vendor - The vendor both belong to.
  * @param parentExternalId - The parent's `externalId`.
- * @param integrationId - The child itself, which is never its own parent.
+ * @param slug - The child itself, which is never its own parent.
  * @returns A scalar subquery, null when the parent is not in the house or in no room.
  */
-function parentRoomOf(vendor: string, parentExternalId: string, integrationId: string) {
+function parentRoomOf(vendor: string, parentExternalId: string, slug: string) {
   return sql`(
     SELECT coalesce(holder.area_id, parent.area_id)
       FROM registry.devices parent
-      JOIN registry.integrations instance ON instance.id = parent.integration_id
       LEFT JOIN registry.devices holder ON holder.id = parent.linked_to
      WHERE parent.external_id = ${parentExternalId}
-       AND split_part(instance.kind, '/', 1) = ${vendor}
-       AND parent.integration_id <> ${integrationId}
+       AND split_part(parent.kind, '/', 1) = ${vendor}
+       AND parent.slug <> ${slug}
      LIMIT 1
   )`;
+}
+
+/**
+ * Where an entity sits on its device.
+ *
+ * @param key - Its key.
+ * @param index - Its index, when the key repeats.
+ * @returns One string per place.
+ */
+function slotOf(key: string | null | undefined, index: number | null | undefined): string {
+  return `${key ?? ''}#${String(index ?? 0)}`;
 }
 
 /**
@@ -214,10 +228,64 @@ async function write(
   return db.transaction(async (tx) => {
     const { devices, entities } = schema.registry;
     const vendor = await assertNotInHouse(tx, request);
+    const [found] = await tx
+      .select({ id: devices.id })
+      .from(devices)
+      .where(eq(devices.slug, request.integrationId));
+
+    if (found === undefined) {
+      throw new NotFoundError('No device row belongs to that instance', {
+        details: { integrationId: request.integrationId },
+      });
+    }
+
     const before = await tx
-      .select({ rowId: entities.id, entityId: entities.entityId, name: entities.name })
+      .select({
+        rowId: entities.id,
+        entityId: entities.entityId,
+        name: entities.name,
+        key: entities.key,
+        index: entities.index,
+      })
       .from(entities)
-      .where(eq(entities.integrationId, request.integrationId));
+      .where(eq(entities.deviceId, found.id));
+    const bySlot = new Map(before.map((entity) => [slotOf(entity.key, entity.index), entity]));
+
+    // The id each declared entity has: the one it was created with, found by its key or a key it
+    // had before, or the one `hub` composed for a new entity.
+    const declared = request.entities.map((entity) => {
+      const kept = [entity.key, ...(entity.renamedFrom ?? [])]
+        .map((key) => bySlot.get(slotOf(key, entity.index)))
+        .find((row) => row !== undefined);
+
+      return kept === undefined ? entity : { ...entity, entityId: parseEntityId(kept.entityId) };
+    });
+    const had = new Set(before.map((entity) => entity.entityId));
+    const fresh = declared.filter((entity) => !had.has(entity.entityId));
+
+    if (fresh.length > 0) {
+      // A new entity whose id another device's entity has: two slugs that reduce to the same
+      // text. Refused by name, rather than the upsert moving that entity onto this device.
+      const taken = await tx
+        .select({ entityId: entities.entityId })
+        .from(entities)
+        .where(
+          inArray(
+            entities.entityId,
+            fresh.map((entity) => entity.entityId),
+          ),
+        );
+
+      if (taken.length > 0) {
+        throw new ConflictError('Another device has an entity with that id', {
+          details: {
+            integrationId: request.integrationId,
+            entityIds: taken.map((row) => row.entityId),
+          },
+        });
+      }
+    }
+
     const parentExternalId = request.parentExternalId ?? null;
     // Only on the first registration: a part heard again after a restart, or put in no room by
     // the owner since, keeps the room it has.
@@ -232,7 +300,7 @@ async function write(
       .set({
         externalId: request.externalId,
         manufacturer: sql`coalesce(${request.manufacturer ?? null}, ${devices.manufacturer})`,
-        model: sql`coalesce(${request.model ?? null}, ${devices.model})`,
+        reportedModel: sql`coalesce(${request.model ?? null}, ${devices.reportedModel})`,
         swVersion: sql`coalesce(${request.swVersion ?? null}, ${devices.swVersion})`,
         hwVersion: sql`coalesce(${request.hwVersion ?? null}, ${devices.hwVersion})`,
         mac: sql`coalesce(${request.mac ?? null}, ${devices.mac})`,
@@ -247,7 +315,7 @@ async function write(
         config: request.config,
         updatedAt: new Date(),
       })
-      .where(eq(devices.integrationId, request.integrationId))
+      .where(eq(devices.id, found.id))
       .returning({ id: devices.id, name: devices.name });
 
     if (device === undefined) {
@@ -258,13 +326,14 @@ async function write(
 
     const deviceId = device.id;
 
-    const rows = await tx
+    const written = await tx
       .insert(schema.registry.entities)
       .values(
-        request.entities.map((entity) => ({
+        declared.map((entity) => ({
           entityId: entity.entityId,
           deviceId,
-          integrationId: request.integrationId,
+          key: entity.key ?? null,
+          index: entity.index ?? null,
           source: 'adapter',
           name: entity.name,
           icon: entity.icon ?? null,
@@ -282,8 +351,9 @@ async function write(
         set: {
           // The owner's name stays; an icon is only ever filled in, never replaced.
           icon: sql`coalesce(${schema.registry.entities.icon}, excluded.icon)`,
-          deviceId: sql`excluded.device_id`,
-          integrationId: sql`excluded.integration_id`,
+          // A renamed key moves onto the entity it was; its id stays.
+          key: sql`excluded.key`,
+          index: sql`excluded."index"`,
           // What links it to its twin is the bundle's, so a newer bundle's word replaces it.
           config: sql`(${schema.registry.entities.config} - 'link') || excluded.config`,
           updatedAt: new Date(),
@@ -295,8 +365,11 @@ async function write(
         isEnabled: schema.registry.entities.isEnabled,
       });
 
+    // In the order they were declared: the reply has one id per entity sent, in that order.
+    const writtenBy = new Map(written.map((row) => [row.entityId, row]));
+    const rows = declared.flatMap((entity) => writtenBy.get(entity.entityId) ?? []);
     const declaredBy = new Map(
-      request.entities.map((entity) => [String(entity.entityId), entity.capabilities]),
+      declared.map((entity) => [String(entity.entityId), entity.capabilities]),
     );
 
     // Replaced rather than merged: a firmware update that drops a capability must drop it here
@@ -318,7 +391,6 @@ async function write(
       ),
     );
 
-    const had = new Set(before.map((entity) => entity.entityId));
     const removed =
       request.replacesEntities === true
         ? before.filter((entity) => !declaredBy.has(entity.entityId))
@@ -360,18 +432,18 @@ async function write(
       })),
       added:
         request.replacesEntities === true
-          ? request.entities
-              .filter((entity) => !had.has(entity.entityId))
-              .map((entity) => ({
-                rowId: rows.find((row) => row.entityId === entity.entityId)?.id ?? '',
-                entityId: entity.entityId,
-                name: entity.name,
-              }))
+          ? fresh.map((entity) => ({
+              rowId: writtenBy.get(entity.entityId)?.id ?? '',
+              entityId: entity.entityId,
+              name: entity.name,
+            }))
           : [],
-      removed: removed.map((entity) => ({ ...entity, entityId: parseEntityId(entity.entityId) })),
-      created: request.entities
-        .filter((entity) => !had.has(entity.entityId))
-        .map((entity) => entity.entityId),
+      removed: removed.map((entity) => ({
+        rowId: entity.rowId,
+        entityId: parseEntityId(entity.entityId),
+        name: entity.name,
+      })),
+      created: fresh.map((entity) => entity.entityId),
     };
   });
 }
@@ -402,17 +474,23 @@ async function erase(
   request: UnregisterDeviceRequest,
 ): Promise<{ deviceId: string | null; name: string; entities: ReleasedEntity[] }> {
   return db.transaction(async (tx) => {
-    const { devices, entities, integrations } = schema.registry;
+    const { devices, entities } = schema.registry;
 
     const [device] = await tx
       .select({ id: devices.id, name: devices.name })
       .from(devices)
-      .where(eq(devices.integrationId, request.integrationId));
+      .where(eq(devices.slug, request.integrationId));
+
+    if (device === undefined) {
+      throw new NotFoundError('No integration has that id', {
+        details: { integrationId: request.integrationId },
+      });
+    }
 
     const owned = await tx
       .select({ rowId: entities.id, entityId: entities.entityId })
       .from(entities)
-      .where(eq(entities.integrationId, request.integrationId));
+      .where(eq(entities.deviceId, device.id));
 
     const rowIds = owned.map((entity) => entity.rowId);
 
@@ -436,20 +514,11 @@ async function erase(
       await tx.delete(entities).where(inArray(entities.id, rowIds));
     }
 
-    const gone = await tx
-      .delete(integrations)
-      .where(eq(integrations.id, request.integrationId))
-      .returning({ id: integrations.id });
-
-    if (gone.length === 0) {
-      throw new NotFoundError('No integration has that id', {
-        details: { integrationId: request.integrationId },
-      });
-    }
+    await tx.delete(devices).where(eq(devices.id, device.id));
 
     return {
-      deviceId: device?.id ?? null,
-      name: device?.name ?? request.integrationId,
+      deviceId: device.id,
+      name: device.name,
       entities: owned.map((entity) => ({
         rowId: entity.rowId,
         entityId: parseEntityId(entity.entityId),
@@ -502,7 +571,7 @@ function serveDeviceInfo(options: RegistrationOptions): BusSubscription {
           updatedAt: new Date(),
         })
         .where(
-          sql`${devices.integrationId} = ${request.integrationId} AND (
+          sql`${devices.slug} = ${request.integrationId} AND (
             (${swVersion}::text IS NOT NULL AND ${devices.swVersion} IS DISTINCT FROM ${swVersion}::text)
             OR (${hwVersion}::text IS NOT NULL AND ${devices.hwVersion} IS DISTINCT FROM ${hwVersion}::text)
           )`,

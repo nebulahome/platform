@@ -7,7 +7,7 @@
  * shows them as the one they are linked to, and their addresses mean that one. Disabled entities
  * are left out too: they take no commands and report nothing.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
@@ -47,8 +47,8 @@ function vendorOf(kind: string): string {
  * @returns Its areas, its listed devices and its enabled entities.
  */
 export async function readHouse(db: Database): Promise<HouseReply> {
-  const { areas, devices, entities, entityCapabilities, integrations } = schema.registry;
-  const [areaRows, deviceRows, entityRows, capabilityRows, integrationRows] = await Promise.all([
+  const { areas, devices, entities, entityCapabilities } = schema.registry;
+  const [areaRows, deviceRows, entityRows, capabilityRows] = await Promise.all([
     db.select().from(areas),
     db
       .select({
@@ -56,12 +56,12 @@ export async function readHouse(db: Database): Promise<HouseReply> {
         name: devices.name,
         icon: devices.icon,
         manufacturer: devices.manufacturer,
-        model: devices.model,
+        model: sql<string | null>`coalesce(${devices.model}, ${devices.reportedModel})`,
         swVersion: devices.swVersion,
         externalId: devices.externalId,
         areaId: devices.areaId,
         packageId: devices.packageId,
-        integrationId: devices.integrationId,
+        integrationKind: devices.kind,
       })
       .from(devices)
       .where(isNull(devices.linkedTo)),
@@ -79,15 +79,14 @@ export async function readHouse(db: Database): Promise<HouseReply> {
         isHidden: entities.isHidden,
         kind: entities.source,
         packageId: entities.packageId,
-        integrationId: entities.integrationId,
+        integrationKind: devices.kind,
       })
       .from(entities)
+      .leftJoin(devices, eq(devices.id, entities.deviceId))
       .where(and(isNull(entities.linkedTo), eq(entities.isEnabled, true))),
     db.select().from(entityCapabilities),
-    db.select({ id: integrations.id, kind: integrations.kind }).from(integrations),
   ]);
 
-  const vendorByInstance = new Map(integrationRows.map((row) => [row.id, vendorOf(row.kind)]));
   const deviceArea = new Map(deviceRows.map((row) => [row.id, row.areaId]));
   const capabilitiesByRow = new Map<string, Record<string, JsonObject>>();
 
@@ -102,11 +101,11 @@ export async function readHouse(db: Database): Promise<HouseReply> {
    * Who brought a row: its package, or its integration's vendor.
    *
    * @param packageId - The package column.
-   * @param integrationId - The integration column.
+   * @param integrationKind - The kind of its integration device.
    * @returns The owner, or null for neither.
    */
-  const ownerOf = (packageId: string | null, integrationId: string | null): string | null =>
-    packageId ?? (integrationId === null ? null : (vendorByInstance.get(integrationId) ?? null));
+  const ownerOf = (packageId: string | null, integrationKind: string | null): string | null =>
+    packageId ?? (integrationKind === null ? null : vendorOf(integrationKind));
 
   return houseReplySchema.parse({
     areas: areaRows.map((row) => ({
@@ -127,7 +126,7 @@ export async function readHouse(db: Database): Promise<HouseReply> {
       swVersion: row.swVersion,
       externalId: row.externalId,
       areaId: row.areaId,
-      owner: ownerOf(row.packageId, row.integrationId),
+      owner: ownerOf(row.packageId, row.integrationKind),
     })),
     entities: entityRows.map((row) => ({
       entityId: row.entityId,
@@ -140,7 +139,7 @@ export async function readHouse(db: Database): Promise<HouseReply> {
       deviceClass: row.deviceClass,
       unitOfMeasurement: row.unitOfMeasurement,
       isHidden: row.isHidden,
-      owner: ownerOf(row.packageId, row.integrationId) ?? row.kind,
+      owner: ownerOf(row.packageId, row.integrationKind) ?? row.kind,
       capabilities: capabilitiesByRow.get(row.rowId) ?? {},
     })),
   });

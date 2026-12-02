@@ -64,10 +64,14 @@ export async function loadRegistry(db: Database, logger: PlatformLogger): Promis
         entityId: schema.registry.entities.entityId,
         kind: schema.registry.entities.source,
         packageId: schema.registry.entities.packageId,
-        integrationId: schema.registry.entities.integrationId,
+        integrationId: schema.registry.devices.slug,
         isEnabled: schema.registry.entities.isEnabled,
       })
-      .from(schema.registry.entities),
+      .from(schema.registry.entities)
+      .leftJoin(
+        schema.registry.devices,
+        eq(schema.registry.devices.id, schema.registry.entities.deviceId),
+      ),
 
     db
       .select({
@@ -282,10 +286,14 @@ export async function loadEntityRecord(
       rowId: schema.registry.entities.id,
       kind: schema.registry.entities.source,
       packageId: schema.registry.entities.packageId,
-      integrationId: schema.registry.entities.integrationId,
+      integrationId: schema.registry.devices.slug,
       isEnabled: schema.registry.entities.isEnabled,
     })
     .from(schema.registry.entities)
+    .leftJoin(
+      schema.registry.devices,
+      eq(schema.registry.devices.id, schema.registry.entities.deviceId),
+    )
     .where(eq(schema.registry.entities.entityId, entityId));
 
   if (row === undefined) {
