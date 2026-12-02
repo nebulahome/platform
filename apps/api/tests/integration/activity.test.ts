@@ -19,6 +19,7 @@ import { createDatabase, schema } from '@nebulahome/db';
 
 import { scopedActivityEntities } from '@/services/activity.js';
 import { bearer, buildTestServer, stopHub } from '@/testing/hub-harness.js';
+import { eraseIntegrationDevices, integrationDevice } from '@/testing/integration-devices.js';
 
 const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 
@@ -77,20 +78,18 @@ beforeAll(async () => {
     applicationName: 'api-activity-test',
   });
 
-  await database.db.insert(schema.registry.integrations).values({
-    id: instanceId,
-    kind: 'shelly/switch-pm',
-    kindVersion: '1.0.0',
-    model: '1PM Gen3',
-    transport: 'shelly/rpc',
-    transportConfig: {},
-    options: {},
-    isEnabled: true,
-  });
-
   const [device] = await database.db
     .insert(schema.registry.devices)
-    .values({ integrationId: instanceId, externalId: null, name: 'Bench relay', icon: 'relay' })
+    .values(
+      integrationDevice({
+        slug: instanceId,
+        kind: 'shelly/switch-pm',
+        model: '1PM Gen3',
+        transport: 'shelly/rpc',
+        name: 'Bench relay',
+        icon: 'relay',
+      }),
+    )
     .returning({ id: schema.registry.devices.id });
 
   const rows = await database.db
@@ -99,14 +98,14 @@ beforeAll(async () => {
       {
         entityId: relayId,
         deviceId: device?.id ?? '',
-        integrationId: instanceId,
+        key: 'relay',
         source: 'adapter',
         name: 'Relay',
       },
       {
         entityId: meterId,
         deviceId: device?.id ?? '',
-        integrationId: instanceId,
+        key: 'power',
         source: 'adapter',
         name: 'Power',
       },
@@ -184,12 +183,7 @@ afterAll(async () => {
   await database.db
     .delete(schema.system.auditLog)
     .where(eq(schema.system.auditLog.resourceId, instanceId));
-  await database.db
-    .delete(schema.registry.entities)
-    .where(eq(schema.registry.entities.integrationId, instanceId));
-  await database.db
-    .delete(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, instanceId));
+  await eraseIntegrationDevices(database.db, [instanceId]);
   await database.close();
 });
 
@@ -271,7 +265,7 @@ describe('the activity of an area', () => {
     await database.db
       .update(devices)
       .set({ areaId: idOf(rooms[0]) })
-      .where(eq(devices.integrationId, instanceId));
+      .where(eq(devices.slug, instanceId));
     await database.db
       .update(entities)
       .set({ areaId: idOf(rooms[1]) })

@@ -357,7 +357,7 @@ export async function tagIdsOfDevices(
 
   const rows = await db
     .select({
-      integrationId: schema.registry.devices.integrationId,
+      integrationId: schema.registry.devices.slug,
       tagId: schema.registry.deviceTags.tagId,
     })
     .from(schema.registry.deviceTags)
@@ -366,7 +366,7 @@ export async function tagIdsOfDevices(
       eq(schema.registry.devices.id, schema.registry.deviceTags.deviceId),
     )
     .innerJoin(schema.registry.tags, eq(schema.registry.tags.id, schema.registry.deviceTags.tagId))
-    .where(inArray(schema.registry.devices.integrationId, [...integrationIds]))
+    .where(inArray(schema.registry.devices.slug, [...integrationIds]))
     .orderBy(asc(schema.registry.tags.key));
 
   for (const row of rows) {

@@ -12,13 +12,14 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { eq, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createDatabase, schema } from '@nebulahome/db';
 
 import { bearer, buildTestServer, stopHub } from '@/testing/hub-harness.js';
+import { eraseIntegrationDevices, integrationDevice } from '@/testing/integration-devices.js';
 
 const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 
@@ -70,20 +71,17 @@ beforeAll(async () => {
     applicationName: 'api-history-test',
   });
 
-  await database.db.insert(schema.registry.integrations).values({
-    id: instanceId,
-    kind: 'shelly/plug',
-    kindVersion: '1.0.0',
-    model: 'Plug S',
-    transport: 'http',
-    transportConfig: {},
-    options: {},
-    isEnabled: true,
-  });
-
   const [device] = await database.db
     .insert(schema.registry.devices)
-    .values({ integrationId: instanceId, externalId: null, name: 'Bench plug', icon: 'plug' })
+    .values(
+      integrationDevice({
+        slug: instanceId,
+        kind: 'shelly/plug',
+        model: 'Plug S',
+        name: 'Bench plug',
+        icon: 'plug',
+      }),
+    )
     .returning({ id: schema.registry.devices.id });
 
   const [entity] = await database.db
@@ -91,7 +89,7 @@ beforeAll(async () => {
     .values({
       entityId: meterId,
       deviceId: device?.id ?? '',
-      integrationId: instanceId,
+      key: 'power',
       source: 'adapter',
       name: 'Power',
     })
@@ -129,12 +127,7 @@ afterAll(async () => {
   stopHub();
   await server.close();
 
-  await database.db
-    .delete(schema.registry.entities)
-    .where(eq(schema.registry.entities.entityId, meterId));
-  await database.db
-    .delete(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, instanceId));
+  await eraseIntegrationDevices(database.db, [instanceId]);
   await database.close();
 });
 

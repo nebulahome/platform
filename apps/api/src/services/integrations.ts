@@ -19,7 +19,7 @@
  * answer does not fail the write: the row is saved and the instance will start with the hub,
  * and the view says so by carrying the state the row has.
  */
-import { eq, like, or, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, like, or, sql } from 'drizzle-orm';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
@@ -59,6 +59,22 @@ import type { PlatformLogger } from '@nebulahome/logging';
 import { listAccountViews, requireVendorAccount } from './accounts.js';
 import { requireBus } from './ask-service.js';
 import { containerStatusesOf } from './containers.js';
+
+/** Keeps the devices an integration reaches: the ones with a slug (plan D14). */
+export const isIntegrationDevice = isNotNull(schema.registry.devices.slug);
+
+/**
+ * The columns the database keeps set on every integration device (the
+ * `devices_integration_columns` CHECK), typed as set: select them only from rows
+ * {@link isIntegrationDevice} keeps. `id` is the slug, the device's public id.
+ */
+export const integrationDeviceColumns = {
+  id: sql<string>`${schema.registry.devices.slug}`,
+  kind: sql<string>`${schema.registry.devices.kind}`,
+  kindVersion: sql<string>`${schema.registry.devices.kindVersion}`,
+  connectionId: sql<string>`${schema.registry.devices.connectionId}`,
+  transport: sql<string>`${schema.registry.devices.transport}`,
+};
 
 /** The two documents a configuration is made of. */
 export type SetupValues = {
@@ -583,17 +599,20 @@ export async function requireVendorSetup(
 async function vendorCounts(db: Database): Promise<Map<string, VendorCounts>> {
   const [instances, entities] = await Promise.all([
     db
-      .select({ id: schema.registry.integrations.id, kind: schema.registry.integrations.kind })
-      .from(schema.registry.integrations),
+      .select({ id: schema.registry.devices.id, kind: integrationDeviceColumns.kind })
+      .from(schema.registry.devices)
+      .where(isIntegrationDevice),
     db
       .select({
-        integrationId: schema.registry.entities.integrationId,
+        deviceId: schema.registry.entities.deviceId,
         total: sql<number>`count(*)::int`,
       })
       .from(schema.registry.entities)
-      .groupBy(schema.registry.entities.integrationId),
+      // The integration's own entities, not the aliases put on its devices.
+      .where(eq(schema.registry.entities.source, 'adapter'))
+      .groupBy(schema.registry.entities.deviceId),
   ]);
-  const entitiesBy = new Map(entities.map((row) => [row.integrationId, row.total]));
+  const entitiesBy = new Map(entities.map((row) => [row.deviceId, row.total]));
   const counts = new Map<string, VendorCounts>();
 
   for (const instance of instances) {
@@ -826,12 +845,15 @@ export async function updateVendorConfig(
   // owner just changed them because the old ones were wrong.
   // The kind is `vendor/driver`; the vendor id's own `%`, `_` and `\` are escaped for LIKE.
   const instances = await context.db
-    .select({ id: schema.registry.integrations.id })
-    .from(schema.registry.integrations)
+    .select({ id: integrationDeviceColumns.id })
+    .from(schema.registry.devices)
     .where(
-      or(
-        eq(schema.registry.integrations.kind, vendorId),
-        like(schema.registry.integrations.kind, `${vendorId.replace(/[\\%_]/gu, '\\$&')}/%`),
+      and(
+        isIntegrationDevice,
+        or(
+          eq(schema.registry.devices.kind, vendorId),
+          like(schema.registry.devices.kind, `${vendorId.replace(/[\\%_]/gu, '\\$&')}/%`),
+        ),
       ),
     );
 

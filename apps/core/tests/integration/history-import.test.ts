@@ -33,6 +33,8 @@ import { createStateCacheWriter } from '@/persistence/history-writer.js';
 import { startHistoryImportService } from '@/services/history-import.js';
 import { startRegistrationService } from '@/services/registration.js';
 
+import { integrationDevice } from './support/integration-devices.js';
+
 const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 const NATS_URL = 'nats://localhost:4222';
 const HOUR_MS = 3_600_000;
@@ -88,10 +90,10 @@ async function register(): Promise<{ createdEntityIds: string[] }> {
       externalId: `imp-${suffix}`,
       config: { claim: { deviceKey: 'lab', externalId: `imp-${suffix}`, descriptor: {} } },
       entities: [
-        { entityId: imported, name: 'Price', capabilities: { sensor_numeric: {} } },
-        { entityId: live, name: 'Power', capabilities: { sensor_numeric: {} } },
-        { entityId: single, name: 'Rate', capabilities: { sensor_numeric: {} } },
-        { entityId: relay, name: 'Relay', capabilities: { on_off: {} } },
+        { entityId: imported, key: 'price', name: 'Price', capabilities: { sensor_numeric: {} } },
+        { entityId: live, key: 'power', name: 'Power', capabilities: { sensor_numeric: {} } },
+        { entityId: single, key: 'rate', name: 'Rate', capabilities: { sensor_numeric: {} } },
+        { entityId: relay, key: 'relay', name: 'Relay', capabilities: { on_off: {} } },
       ],
     },
     registerDeviceReplySchema,
@@ -193,21 +195,15 @@ beforeAll(async () => {
     signal: AbortSignal.timeout(20_000),
   });
 
-  await database.db.insert(schema.registry.integrations).values({
-    id: instanceId,
-    kind: 'pun-prices',
-    kindVersion: '1.0.0',
-    transport: 'pun/gme',
-    transportConfig: {},
-    options: {},
-    isEnabled: true,
-  });
-  await database.db.insert(schema.registry.devices).values({
-    integrationId: instanceId,
-    externalId: null,
-    name: 'Import lab',
-    icon: 'euro',
-  });
+  await database.db.insert(schema.registry.devices).values(
+    integrationDevice({
+      slug: instanceId,
+      kind: 'pun-prices',
+      transport: 'pun/gme',
+      name: 'Import lab',
+      icon: 'euro',
+    }),
+  );
 
   const directory = new EntityDirectory();
   const core = new BusClient({ transport: bus.transport, source: 'core', logger });
@@ -261,10 +257,7 @@ afterAll(async () => {
     .where(inArray(schema.registry.entities.entityId, all));
   await database.db
     .delete(schema.registry.devices)
-    .where(eq(schema.registry.devices.integrationId, instanceId));
-  await database.db
-    .delete(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, instanceId));
+    .where(eq(schema.registry.devices.slug, instanceId));
 
   await bus.close();
   await database.close();

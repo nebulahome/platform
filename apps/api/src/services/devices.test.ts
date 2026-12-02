@@ -56,6 +56,7 @@ function row(fields: Partial<DeviceRow> = {}): DeviceRow {
     kind: 'bambu-lab/printer',
     kindVersion: '1.0.0',
     pickedModel: 'X1C',
+    connectionId: 'mqtt',
     transport: 'mqtt',
     transportConfig: { url: 'mqtts://192.168.1.60:8883', password: { $sealed: 'v1:aa:bb' } },
     options: {},
@@ -102,9 +103,15 @@ describe('toDeviceView', () => {
     });
   });
 
-  it('shows the picked model until the hardware reports one', () => {
+  it('keeps the picked model and serves what the hardware reports beside it', () => {
     expect(toDeviceView(row(), CATALOGUE, []).model).toBe('X1C');
-    expect(toDeviceView(row({ model: 'S3SW-001P8EU' }), CATALOGUE, []).model).toBe('S3SW-001P8EU');
+    expect(toDeviceView(row(), CATALOGUE, []).reportedModel).toBeNull();
+
+    const reported = toDeviceView(row({ model: 'S3SW-001P8EU' }), CATALOGUE, []);
+
+    expect(reported.model).toBe('X1C');
+    expect(reported.reportedModel).toBe('S3SW-001P8EU');
+    expect(reported.connectionId).toBe('mqtt');
   });
 
   it('says the series of the model picked, and none for a model the driver puts in none', () => {

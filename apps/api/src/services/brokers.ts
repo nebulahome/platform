@@ -209,14 +209,13 @@ export async function listBrokers(context: IntegrationsContext): Promise<BrokerS
  * @returns The count.
  */
 export async function linkedMatterDevices(context: IntegrationsContext): Promise<number> {
-  const { devices, integrations } = schema.registry;
+  const { devices } = schema.registry;
   const [row] = await context.db
     .select({ count: sql<number>`count(*)::int` })
     .from(devices)
-    .innerJoin(integrations, eq(integrations.id, devices.integrationId))
     .where(
       and(
-        eq(integrations.transport, MATTER_TRANSPORT),
+        eq(devices.transport, MATTER_TRANSPORT),
         sql`(${devices.linkedTo} IS NOT NULL OR EXISTS (
           SELECT 1 FROM registry.devices c WHERE c.linked_to = ${devices.id}))`,
       ),
@@ -471,18 +470,18 @@ export async function rehomeBrokerDevices(context: DevicesContext): Promise<Reho
       continue;
     }
 
-    const { integrations } = schema.registry;
+    const { devices } = schema.registry;
     // eslint-disable-next-line no-await-in-loop -- one device at a time, each then reloaded
     const changed = await context.db
-      .update(integrations)
+      .update(devices)
       .set({
         kind: driver.id,
         kindVersion: vendor.version,
         model: driver.name,
         updatedAt: new Date(),
       })
-      .where(and(eq(integrations.id, deviceId), eq(integrations.kind, generic)))
-      .returning({ id: integrations.id });
+      .where(and(eq(devices.slug, deviceId), eq(devices.kind, generic)))
+      .returning({ id: devices.id });
 
     if (changed.length > 0) {
       // eslint-disable-next-line no-await-in-loop -- see above

@@ -22,6 +22,7 @@ import { createDatabase, schema, secretsKeyFrom } from '@nebulahome/db';
 import { createLogger } from '@nebulahome/logging';
 
 import { listDevices, readDevice, type DevicesContext } from '@/services/devices.js';
+import { integrationDevice } from '@/testing/integration-devices.js';
 
 const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 
@@ -52,32 +53,28 @@ async function addIntegration(fields: {
   externalId?: string;
   parentExternalId?: string;
 }): Promise<string> {
-  const { integrations, devices, entities, entityStates } = schema.registry;
-
-  await database.db.insert(integrations).values({
-    id: fields.id,
-    kind: fields.kind,
-    kindVersion: '1.0.0',
-    transport: fields.transport,
-    transportConfig: { host: '192.0.2.10' },
-    state: 'running',
-  });
-
+  const { devices, entities, entityStates } = schema.registry;
   const [device] = await database.db
     .insert(devices)
-    .values({
-      integrationId: fields.id,
-      name: `Device ${fields.id}`,
-      externalId: fields.externalId ?? null,
-      parentExternalId: fields.parentExternalId ?? null,
-    })
+    .values(
+      integrationDevice({
+        slug: fields.id,
+        kind: fields.kind,
+        transport: fields.transport,
+        transportConfig: { host: '192.0.2.10' },
+        state: 'running',
+        name: `Device ${fields.id}`,
+        externalId: fields.externalId ?? null,
+        parentExternalId: fields.parentExternalId ?? null,
+      }),
+    )
     .returning({ id: devices.id });
   const [entity] = await database.db
     .insert(entities)
     .values({
       entityId: `sensor.${fields.id.replaceAll('-', '_')}`,
       deviceId: device?.id ?? '',
-      integrationId: fields.id,
+      key: 'reading',
       source: 'adapter',
       name: 'Reading',
     })
@@ -222,12 +219,12 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  const { devices, entities, integrations, tags } = schema.registry;
+  const { devices, entities, tags } = schema.registry;
 
   await database.db.delete(entities).where(like(entities.entityId, `sensor.${slug}%`));
   await database.db.delete(devices).where(like(devices.externalId, `${run}%`));
   await database.db.delete(devices).where(eq(devices.packageId, `${run}-pkg`));
-  await database.db.delete(integrations).where(like(integrations.id, `${run}-%`));
+  await database.db.delete(devices).where(like(devices.slug, `${run}-%`));
   await database.db
     .delete(schema.system.packages)
     .where(eq(schema.system.packages.id, `${run}-pkg`));

@@ -20,6 +20,7 @@ import { createDatabase, isUniqueViolation, schema } from '@nebulahome/db';
 
 import { createIconStore } from '@/services/icons.js';
 import { bearer, buildTestServer, entitiesSynced, stopHub } from '@/testing/hub-harness.js';
+import { eraseIntegrationDevices, integrationDevice } from '@/testing/integration-devices.js';
 
 const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 
@@ -74,26 +75,24 @@ async function call(
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-tags-test' });
 
-  await database.db.insert(schema.registry.integrations).values({
-    id: instanceId,
-    kind: 'bambu-lab/printer',
-    kindVersion: '1.0.0',
-    model: 'X1C',
-    transport: 'mqtt',
-    transportConfig: {},
-    options: {},
-    isEnabled: true,
-  });
-
   const [device] = await database.db
     .insert(schema.registry.devices)
-    .values({ integrationId: instanceId, externalId: null, name: 'Porch relay', icon: 'relay' })
+    .values(
+      integrationDevice({
+        slug: instanceId,
+        kind: 'bambu-lab/printer',
+        model: 'X1C',
+        transport: 'mqtt',
+        name: 'Porch relay',
+        icon: 'relay',
+      }),
+    )
     .returning({ id: schema.registry.devices.id });
 
   await database.db.insert(schema.registry.entities).values({
     entityId: relayEntityId,
     deviceId: device?.id ?? '',
-    integrationId: instanceId,
+    key: 'relay',
     source: 'adapter',
     name: 'Relay',
   });
@@ -105,12 +104,7 @@ afterAll(async () => {
   stopHub();
   await server.close();
 
-  await database.db
-    .delete(schema.registry.entities)
-    .where(eq(schema.registry.entities.entityId, relayEntityId));
-  await database.db
-    .delete(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, instanceId));
+  await eraseIntegrationDevices(database.db, [instanceId]);
   await database.db.delete(schema.registry.tags).where(eq(schema.registry.tags.name, tagName));
   await database.close();
 });

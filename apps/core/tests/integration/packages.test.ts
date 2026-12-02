@@ -219,6 +219,14 @@ describe("taking in a package's devices", () => {
 
     expect(directory.get(recording)?.source).toBe(packageId);
     expect(packageTypes.get(packageId, 'recording')?.name).toBe('Recording');
+
+    // A package's key is its object id (plan D16).
+    const [row] = await database.db
+      .select({ key: schema.registry.entities.key })
+      .from(schema.registry.entities)
+      .where(eq(schema.registry.entities.entityId, recording));
+
+    expect(row?.key).toBe(`${prefix}door_last_recording`);
   });
 
   it("keeps the owner's name, follows the model, and refuses an entity not named after it", async () => {

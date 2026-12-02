@@ -33,6 +33,11 @@ import {
   stopHub,
   unregistered,
 } from '@/testing/hub-harness.js';
+import {
+  eraseIntegrationDevices,
+  integrationDevice,
+  keyOf,
+} from '@/testing/integration-devices.js';
 
 const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 
@@ -76,39 +81,33 @@ function silent(): PlatformLogger {
 }
 
 /**
- * Writes the two halves of a device the fake hub's catalogue knows, and one entity that has
- * reported.
+ * Writes a device the fake hub's catalogue knows, and one entity that has reported.
  *
  * @param db - A connected database handle.
  */
 async function insertDevice(db: Database): Promise<void> {
-  await db.insert(schema.registry.integrations).values({
-    id: instanceId,
-    kind: 'bambu-lab/printer',
-    kindVersion: '1.0.0',
-    model: 'X1C',
-    transport: 'mqtt',
-    transportConfig: {
-      url: 'mqtts://192.168.1.60:8883',
-      username: 'bblp',
-      shouldVerifyCertificate: false,
-      password: sealSecret('12345678', SECRETS_KEY),
-    },
-    options: {},
-    isEnabled: true,
-    state: 'running',
-  });
-
   const [device] = await db
     .insert(schema.registry.devices)
-    .values({
-      integrationId: instanceId,
-      externalId: '01P00A000000001',
-      name: 'Workshop printer',
-      icon: 'printer',
-      manufacturer: 'Bambu Lab',
-      model: 'X1C',
-    })
+    .values(
+      integrationDevice({
+        slug: instanceId,
+        kind: 'bambu-lab/printer',
+        model: 'X1C',
+        transport: 'mqtt',
+        transportConfig: {
+          url: 'mqtts://192.168.1.60:8883',
+          username: 'bblp',
+          shouldVerifyCertificate: false,
+          password: sealSecret('12345678', SECRETS_KEY),
+        },
+        state: 'running',
+        externalId: '01P00A000000001',
+        name: 'Workshop printer',
+        icon: 'printer',
+        manufacturer: 'Bambu Lab',
+        reportedModel: 'X1C',
+      }),
+    )
     .returning({ id: schema.registry.devices.id });
 
   if (device === undefined) {
@@ -120,7 +119,7 @@ async function insertDevice(db: Database): Promise<void> {
     .values({
       entityId: powerEntityId,
       deviceId: device.id,
-      integrationId: instanceId,
+      key: 'power',
       source: 'adapter',
       name: 'Power',
     })
@@ -180,15 +179,7 @@ afterAll(async () => {
   stopHub();
   await server.close();
 
-  await database.db
-    .delete(schema.registry.entities)
-    .where(eq(schema.registry.entities.entityId, powerEntityId));
-  await database.db
-    .delete(schema.registry.devices)
-    .where(eq(schema.registry.devices.integrationId, instanceId));
-  await database.db
-    .delete(schema.registry.integrations)
-    .where(eq(schema.registry.integrations.id, instanceId));
+  await eraseIntegrationDevices(database.db, [instanceId]);
   await database.close();
 });
 
@@ -298,6 +289,7 @@ describe("a package's device", () => {
     await database.db.insert(entities).values({
       entityId,
       deviceId: device?.id ?? null,
+      key: keyOf(entityId),
       source: 'adapter',
       packageId,
       name: 'Clients',
@@ -498,9 +490,9 @@ describe('removing a device through the route', () => {
       expect(unregistered).toEqual([]);
 
       const rows = await database.db
-        .select({ id: schema.registry.integrations.id })
-        .from(schema.registry.integrations)
-        .where(eq(schema.registry.integrations.id, instanceId));
+        .select({ id: schema.registry.devices.id })
+        .from(schema.registry.devices)
+        .where(eq(schema.registry.devices.slug, instanceId));
 
       expect(rows).toHaveLength(1);
     } finally {
@@ -555,37 +547,37 @@ describe('a device part of another', () => {
   }
 
   beforeAll(async () => {
-    await database.db.insert(schema.registry.integrations).values(
-      [inverter, eps].map((id) => ({
-        id,
-        kind: 'bambu-lab/printer',
-        kindVersion: '1.0.0',
-        model: 'X1C',
-        transport: 'mqtt',
-        transportConfig: { url: 'mqtts://192.168.1.61:8883' },
-        options: {},
-        isEnabled: true,
-        state: 'running',
-      })),
-    );
-
+    /** What both share. */
+    const printer = {
+      kind: 'bambu-lab/printer',
+      model: 'X1C',
+      transport: 'mqtt',
+      transportConfig: { url: 'mqtts://192.168.1.61:8883' },
+      state: 'running',
+    };
     const [, child] = await database.db
       .insert(schema.registry.devices)
       .values([
-        { integrationId: inverter, externalId: 'H450', name: 'Inverter garage' },
-        {
-          integrationId: eps,
+        integrationDevice({
+          ...printer,
+          slug: inverter,
+          externalId: 'H450',
+          name: 'Inverter garage',
+        }),
+        integrationDevice({
+          ...printer,
+          slug: eps,
           externalId: 'H450:eps',
           parentExternalId: 'H450',
           name: 'X1-Hybrid G4 EPS',
-        },
+        }),
       ])
       .returning({ id: schema.registry.devices.id });
 
     await database.db.insert(schema.registry.entities).values({
       entityId: epsPower,
       deviceId: child?.id ?? '',
-      integrationId: eps,
+      key: 'power',
       source: 'adapter',
       name: 'EPS power',
     });
@@ -595,9 +587,7 @@ describe('a device part of another', () => {
     await database.db
       .delete(schema.registry.entities)
       .where(inArray(schema.registry.entities.entityId, [epsPower, readerId]));
-    await database.db
-      .delete(schema.registry.integrations)
-      .where(inArray(schema.registry.integrations.id, [inverter, eps]));
+    await eraseIntegrationDevices(database.db, [inverter, eps]);
   });
 
   it('lists the part under the device it names, by id', async () => {

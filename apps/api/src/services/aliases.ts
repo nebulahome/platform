@@ -179,7 +179,7 @@ async function aliasRows(db: Database, where?: ReturnType<typeof eq>): Promise<A
       deviceName: devices.name,
       deviceSource: devices.source,
       deviceExternalId: devices.externalId,
-      deviceIntegrationId: devices.integrationId,
+      deviceIntegrationId: devices.slug,
       devicePackageId: devices.packageId,
       isAvailable: entityStates.isAvailable,
     })
@@ -1281,7 +1281,7 @@ async function deviceFor(
     .select({
       rowId: devices.id,
       source: devices.source,
-      integrationId: devices.integrationId,
+      integrationId: devices.slug,
       packageId: devices.packageId,
       externalId: devices.externalId,
       name: devices.name,

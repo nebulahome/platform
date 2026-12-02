@@ -83,7 +83,9 @@ export async function insertFixture(
         packageId,
 
         // `entities.source` records the kind of entity; the owning package is `package_id`, and
-        // the `entities_source_consistency` constraint requires both for an adapter entity.
+        // the `entities_source_consistency` constraint requires both, and a key, for an adapter
+        // entity. A package's key is its object id, as `core` writes it.
+        key: entity.entityId.slice(entity.entityId.indexOf('.') + 1),
         source: 'adapter',
         name: entity.name,
       })

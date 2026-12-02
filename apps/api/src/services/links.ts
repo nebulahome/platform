@@ -39,7 +39,13 @@ import { schema, type Database } from '@nebulahome/db';
 
 import { askCore } from './core-retry.js';
 import { linkHintOf } from './entities.js';
-import { catalogueIfUp, vendorIdOf, type IntegrationsContext } from './integrations.js';
+import {
+  catalogueIfUp,
+  integrationDeviceColumns,
+  isIntegrationDevice,
+  vendorIdOf,
+  type IntegrationsContext,
+} from './integrations.js';
 import { matchEntities, type MatchEntity } from './link-matching.js';
 
 /** The most rows one request to `core` to read links again may name, as its contract allows. */
@@ -93,15 +99,16 @@ type EntityRow = {
  * @returns The columns, by field.
  */
 function wayColumns() {
-  const { devices, integrations, areas } = schema.registry;
+  const { devices, areas } = schema.registry;
 
   return {
     rowId: devices.id,
-    id: integrations.id,
+    id: integrationDeviceColumns.id,
     name: devices.name,
-    model: sql<string | null>`coalesce(${devices.model}, ${integrations.model})`,
-    kind: integrations.kind,
-    transport: integrations.transport,
+    // What the hardware reports first: two ways in are matched on it (`twinReasons`).
+    model: sql<string | null>`coalesce(${devices.reportedModel}, ${devices.model})`,
+    kind: integrationDeviceColumns.kind,
+    transport: integrationDeviceColumns.transport,
     areaName: areas.name,
     createdAt: devices.createdAt,
     linkedTo: devices.linkedTo,
@@ -121,14 +128,13 @@ function wayColumns() {
  * @returns The ways, oldest first.
  */
 async function readWays(db: Database, where: SQL | undefined): Promise<WayRow[]> {
-  const { devices, integrations, areas } = schema.registry;
+  const { devices, areas } = schema.registry;
 
   return db
     .select(wayColumns())
     .from(devices)
-    .innerJoin(integrations, eq(integrations.id, devices.integrationId))
     .leftJoin(areas, eq(areas.id, devices.areaId))
-    .where(where)
+    .where(and(isIntegrationDevice, where))
     .orderBy(asc(devices.createdAt), asc(devices.id));
 }
 
@@ -141,7 +147,7 @@ async function readWays(db: Database, where: SQL | undefined): Promise<WayRow[]>
  * @throws {NotFoundError} When no integration device has that id.
  */
 async function wayOf(db: Database, id: string): Promise<WayRow> {
-  const [way] = await readWays(db, eq(schema.registry.integrations.id, id));
+  const [way] = await readWays(db, eq(schema.registry.devices.slug, id));
 
   if (way === undefined) {
     throw new NotFoundError('No device has that id', { details: { id } });
@@ -183,34 +189,40 @@ async function entitiesOf(db: Database, deviceRowIds: readonly string[]): Promis
     return [];
   }
 
-  const { entities, entityStates, integrations } = schema.registry;
+  const { devices, entities, entityStates } = schema.registry;
 
-  return db
-    .select({
-      rowId: entities.id,
-      entityId: entities.entityId,
-      name: entities.name,
-      deviceRowId: entities.deviceId,
-      integrationId: entities.integrationId,
-      domain: entities.domain,
-      deviceClass: entities.deviceClass,
-      unit: entities.unitOfMeasurement,
-      stateClass: entities.stateClass,
-      config: entities.config,
-      linkedTo: entities.linkedTo,
-      linkOrigin: entities.linkOrigin,
-      linkedAt: entities.linkedAt,
-      transport: entities.transport,
-      createdAt: entities.createdAt,
-      instanceTransport: integrations.transport,
-      kind: integrations.kind,
-      value: sql<string | null>`${entityStates.state} -> 'sensor_numeric' ->> 'value'`,
-    })
-    .from(entities)
-    .leftJoin(integrations, eq(integrations.id, entities.integrationId))
-    .leftJoin(entityStates, eq(entityStates.entityId, entities.id))
-    .where(inArray(entities.deviceId, [...deviceRowIds]))
-    .orderBy(asc(entities.createdAt), asc(entities.id));
+  return (
+    db
+      .select({
+        rowId: entities.id,
+        entityId: entities.entityId,
+        name: entities.name,
+        deviceRowId: entities.deviceId,
+        integrationId: devices.slug,
+        domain: entities.domain,
+        deviceClass: entities.deviceClass,
+        unit: entities.unitOfMeasurement,
+        stateClass: entities.stateClass,
+        config: entities.config,
+        linkedTo: entities.linkedTo,
+        linkOrigin: entities.linkOrigin,
+        linkedAt: entities.linkedAt,
+        transport: entities.transport,
+        createdAt: entities.createdAt,
+        instanceTransport: devices.transport,
+        kind: devices.kind,
+        value: sql<string | null>`${entityStates.state} -> 'sensor_numeric' ->> 'value'`,
+      })
+      .from(entities)
+      // The integration's own entities have its device; an alias put on the device has none.
+      .leftJoin(
+        devices,
+        and(eq(devices.id, entities.deviceId), eq(entities.source, 'adapter'), isIntegrationDevice),
+      )
+      .leftJoin(entityStates, eq(entityStates.entityId, entities.id))
+      .where(inArray(entities.deviceId, [...deviceRowIds]))
+      .orderBy(asc(entities.createdAt), asc(entities.id))
+  );
 }
 
 /**

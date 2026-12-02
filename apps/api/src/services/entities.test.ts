@@ -47,6 +47,8 @@ describe('listEntities', () => {
     deviceId: null,
     packageId: null,
     integrationId: null,
+    key: null,
+    index: null,
     source: 'system',
     deviceExternalId: null,
     areaKey: null,

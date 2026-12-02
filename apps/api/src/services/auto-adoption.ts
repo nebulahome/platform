@@ -30,6 +30,7 @@ import type { AuditLog } from './audit.js';
 import { rehomeBrokerDevices } from './brokers.js';
 import type { DevicesContext } from './devices.js';
 import { adoptDiscovered, listDiscovered } from './discovery.js';
+import { integrationDeviceColumns, isIntegrationDevice } from './integrations.js';
 import { offerTwins } from './links.js';
 
 /** How often the list is read without being told it changed. */
@@ -80,8 +81,9 @@ const TWINS_FAILURE = 'twins';
  */
 async function registryIds(context: DevicesContext): Promise<string[]> {
   const rows = await context.db
-    .select({ id: schema.registry.integrations.id })
-    .from(schema.registry.integrations);
+    .select({ id: integrationDeviceColumns.id })
+    .from(schema.registry.devices)
+    .where(isIntegrationDevice);
 
   return rows.map((row) => row.id);
 }

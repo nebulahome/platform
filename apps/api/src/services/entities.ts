@@ -62,6 +62,10 @@ type EntityRow = {
   deviceId: string | null;
   packageId: string | null;
   integrationId: string | null;
+
+  /** What it is on its device, and which repetition. */
+  key: string | null;
+  index: number | null;
   source: string;
 
   /** The device's `external_id`: a container's name, for a container entity. */
@@ -130,7 +134,9 @@ const ENTITY_COLUMNS = {
   icon: schema.registry.entities.icon,
   deviceId: schema.registry.entities.deviceId,
   packageId: schema.registry.entities.packageId,
-  integrationId: schema.registry.entities.integrationId,
+  integrationId: schema.registry.devices.slug,
+  key: schema.registry.entities.key,
+  index: schema.registry.entities.index,
   source: schema.registry.entities.source,
   deviceExternalId: schema.registry.devices.externalId,
   areaKey: schema.registry.areas.key,
@@ -158,8 +164,8 @@ const ENTITY_COLUMNS = {
   devicePreferred: sql<string | null>`coalesce(
     (SELECT g.preferred_transport FROM registry.devices g WHERE g.id = ${schema.registry.devices.linkedTo}),
     ${schema.registry.devices.preferredTransport})`,
-  kind: schema.registry.integrations.kind,
-  instanceTransport: schema.registry.integrations.transport,
+  kind: schema.registry.devices.kind,
+  instanceTransport: schema.registry.devices.transport,
   calendarId: schema.registry.entities.calendarId,
   aliasBehavesAs: sql<
     string | null
@@ -185,10 +191,6 @@ function selectEntities(db: Database) {
     .leftJoin(
       schema.registry.entityStates,
       eq(schema.registry.entityStates.entityId, schema.registry.entities.id),
-    )
-    .leftJoin(
-      schema.registry.integrations,
-      eq(schema.registry.integrations.id, schema.registry.entities.integrationId),
     );
 }
 
@@ -332,8 +334,8 @@ function unionOf(
  * Turns `registry.entities.source` and the two owner columns back into one owner.
  *
  * The column holds the *kind* of source - `adapter`, `derived`, `system` or `container` - and the
- * owner is a separate column: `package_id` for an entity an adapter registered, `integration_id`
- * for one the hub registered on an instance's behalf. Reading `source` alone would say "adapter"
+ * owner is elsewhere: `package_id` for an entity an adapter registered, its device's slug for one
+ * the hub registered on an integration device's behalf. Reading `source` alone would say "adapter"
  * where the contract wants the owner's id - the same id the bus carries as the source of its
  * states, and the id of the device the interface lists its entities under.
  *
@@ -343,7 +345,7 @@ function unionOf(
  *
  * @param kind - The `source` column.
  * @param packageId - The `package_id` column.
- * @param integrationId - The `integration_id` column.
+ * @param integrationId - The slug of its device, for an integration's entity.
  * @param deviceExternalId - The device's `external_id`: the container's name, for a container
  * entity.
  * @returns The owner as the contract defines it.
@@ -394,7 +396,8 @@ function toView(
       row,
       linked.map((each) => each.row),
     ),
-    key: linkHintOf(row.config).key,
+    key: row.key,
+    index: row.index,
     createdAt: row.createdAt,
     entityId: row.entityId,
 

@@ -38,6 +38,7 @@ import {
   listDiscovered,
   requestScan,
 } from '../services/discovery.js';
+import { integrationDeviceColumns, isIntegrationDevice } from '../services/integrations.js';
 
 import { forRequest } from './devices.js';
 
@@ -207,8 +208,9 @@ export function registerDiscoveryRoutes(environment: RouteEnvironment, context: 
 
       const devices = forRequest(context, route.request.traceId);
       const taken = await context.db
-        .select({ id: schema.registry.integrations.id })
-        .from(schema.registry.integrations);
+        .select({ id: integrationDeviceColumns.id })
+        .from(schema.registry.devices)
+        .where(isIntegrationDevice);
       const items = await adoptMany(
         devices,
         route.body.ids,

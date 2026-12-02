@@ -11,7 +11,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -19,6 +19,11 @@ import { sceneApplyResultSchema, sceneViewSchema } from '@nebulahome/contracts';
 import { createDatabase, schema, type Database } from '@nebulahome/db';
 
 import { bearerFor, buildTestServer, commanded, stopHub } from '@/testing/hub-harness.js';
+import {
+  eraseIntegrationDevices,
+  integrationDevice,
+  keyOf,
+} from '@/testing/integration-devices.js';
 
 const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 
@@ -55,19 +60,9 @@ async function insertDevice(
   entityId: string,
   capability: string,
 ): Promise<string> {
-  await db.insert(schema.registry.integrations).values({
-    id: instanceId,
-    kind: 'bambu-lab/printer',
-    kindVersion: '1.0.0',
-    transport: 'mqtt',
-    transportConfig: {},
-    options: {},
-    isEnabled: true,
-  });
-
   const [device] = await db
     .insert(schema.registry.devices)
-    .values({ integrationId: instanceId, externalId: null, name: instanceId })
+    .values(integrationDevice({ slug: instanceId, kind: 'bambu-lab/printer', transport: 'mqtt' }))
     .returning({ id: schema.registry.devices.id });
 
   if (device === undefined) {
@@ -79,7 +74,7 @@ async function insertDevice(
     .values({
       entityId,
       deviceId: device.id,
-      integrationId: instanceId,
+      key: keyOf(entityId),
       source: 'adapter',
       name: entityId,
     })
@@ -156,12 +151,7 @@ afterAll(async () => {
   await database.db
     .delete(schema.registry.scenes)
     .where(sql`${schema.registry.scenes.key} like ${`${slug}%`}`);
-  await database.db
-    .delete(schema.registry.entities)
-    .where(inArray(schema.registry.entities.entityId, [porchEntityId, doorEntityId]));
-  await database.db
-    .delete(schema.registry.integrations)
-    .where(inArray(schema.registry.integrations.id, [porchInstance, doorInstance]));
+  await eraseIntegrationDevices(database.db, [porchInstance, doorInstance]);
   await database.db.delete(schema.registry.tags).where(eq(schema.registry.tags.key, tagKey));
   await database.db.delete(schema.auth.users).where(eq(schema.auth.users.id, userId));
   await database.close();

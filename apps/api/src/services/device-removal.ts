@@ -57,7 +57,7 @@ async function targetsOf(
     targets.set(device.id, {
       id: device.id,
       name: device.name,
-      model: device.model,
+      model: device.model ?? device.reportedModel,
       entityIds: device.entityIds,
       parentId: device.parentId,
     });
@@ -77,12 +77,16 @@ async function targetsOf(
       const owned = await context.db
         .select({ entityId: schema.registry.entities.entityId })
         .from(schema.registry.entities)
-        .where(eq(schema.registry.entities.integrationId, id));
+        .innerJoin(
+          schema.registry.devices,
+          eq(schema.registry.devices.id, schema.registry.entities.deviceId),
+        )
+        .where(eq(schema.registry.devices.slug, id));
 
       targets.set(id, {
         id,
         name: device.name,
-        model: device.model,
+        model: device.model ?? device.reportedModel,
         entityIds: owned.map((row) => row.entityId),
         parentId: null,
       });
