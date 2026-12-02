@@ -78,62 +78,6 @@ export const areas = registrySchema.table(
 );
 
 /**
- * One configured integration instance: a driver bundle bound to a transport.
- *
- * The row id is what an entity of this integration carries as its `source`, and what `core`
- * uses as the subject token when it routes a command there. It therefore shares one namespace
- * with `system.packages.id`, and the two are kept apart by whoever writes the row rather than
- * by a constraint, because a CHECK cannot see another table.
- *
- * `kind` and `transport` carry no constraint here or in the migration. They are resolved
- * against the registries `hub` builds from the bundles it loaded, so an unknown value leaves
- * the instance in `failed` with `lastError` set - which the interface can explain - instead of
- * failing a write for a bundle that is merely not installed yet.
- */
-export const integrations = registrySchema.table(
-  'integrations',
-  {
-    id: text('id').primaryKey(),
-
-    /** The driver, vendor-qualified: `shelly/dimmer-pm`, `bambulab/printer`. */
-    kind: text('kind').notNull(),
-    kindVersion: text('kind_version').notNull(),
-
-    /**
-     * The model the owner picked when adding the device: `X1C`, `1PM Mini Gen3`.
-     *
-     * Display, not behaviour: the driver is the same whichever of its models this is. Null for
-     * a row from before there was a pick to make, and the interface shows the driver's name.
-     */
-    model: text('model'),
-
-    /** Which transport carries it: `http`, `mqtt`. */
-    transport: text('transport').notNull(),
-
-    transportConfig: jsonb('transport_config')
-      .notNull()
-      .default(sql`'{}'::jsonb`),
-    options: jsonb('options')
-      .notNull()
-      .default(sql`'{}'::jsonb`),
-    isEnabled: boolean('is_enabled').notNull().default(true),
-
-    /**
-     * Runtime status, written by `hub` and by nothing else.
-     *
-     * The grant for it is column-level: everything above is configuration the owner set through
-     * `api`, and a blanket UPDATE would let a restart quietly overwrite it.
-     */
-    state: text('state').notNull().default('stopped'),
-    lastError: text('last_error'),
-    lastStartedAt: timestamp('last_started_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [index('integrations_state_idx').on(table.state)],
-);
-
-/**
  * What every device of one vendor shares: the settings the vendor bundle's own `setup.json`
  * asks for - a cloud API key, an account - as the owner supplied them, secrets sealed.
  *
@@ -295,7 +239,7 @@ export const serialPorts = registrySchema.table(
 
     /** A network port's `{ host, port, protocol }`. */
     network: jsonb('network'),
-    holderIntegrationId: text('holder_integration_id').references(() => integrations.id, {
+    holderDeviceSlug: text('holder_device_slug').references((): AnyPgColumn => devices.slug, {
       onDelete: 'set null',
     }),
     holderBroker: text('holder_broker'),
@@ -307,7 +251,7 @@ export const serialPorts = registrySchema.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('serial_ports_holder_integration_id_idx').on(table.holderIntegrationId)],
+  (table) => [index('serial_ports_holder_device_slug_idx').on(table.holderDeviceSlug)],
 );
 
 /** The Bluetooth broker's settings: one row. Written by `hub` and by nothing else. */
@@ -324,11 +268,11 @@ export const bluetoothSettings = registrySchema.table('bluetooth_settings', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
-/** The devices made Bluetooth proxies, by their instance: the mode each rests in, and its script. */
+/** The devices made Bluetooth proxies, by their slug: the mode each rests in, and its script. */
 export const bluetoothProxies = registrySchema.table('bluetooth_proxies', {
-  integrationId: text('integration_id')
+  deviceSlug: text('device_slug')
     .primaryKey()
-    .references(() => integrations.id, { onDelete: 'cascade' }),
+    .references((): AnyPgColumn => devices.slug, { onDelete: 'cascade' }),
   scanMode: text('scan_mode').notNull().default('passive'),
   scriptVersion: text('script_version'),
   installedAt: timestamp('installed_at', { withTimezone: true }),
@@ -355,7 +299,7 @@ export const infraredRemotes = registrySchema.table(
 
     /** `tv`, `air-conditioner`, `fan`, `audio`, `light` or `other`. */
     kind: text('kind').notNull().default('other'),
-    blasterIntegrationId: text('blaster_integration_id').references(() => integrations.id, {
+    blasterDeviceSlug: text('blaster_device_slug').references((): AnyPgColumn => devices.slug, {
       onDelete: 'set null',
     }),
 
@@ -364,7 +308,7 @@ export const infraredRemotes = registrySchema.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index('infrared_remotes_blaster_integration_id_idx').on(table.blasterIntegrationId)],
+  (table) => [index('infrared_remotes_blaster_device_slug_idx').on(table.blasterDeviceSlug)],
 );
 
 /** The buttons of a remote: one a keypad cell, each with its code in the platform's shape. */
@@ -467,21 +411,45 @@ export const devices = registrySchema.table(
     /**
      * The package that owns this device, when one does.
      *
-     * For an adapter device, exactly one of this and {@link devices.integrationId} is set; the
-     * system device has neither. Restricted on delete:
+     * An adapter device without a package is an integration device (it has a {@link devices.slug});
+     * the system device has neither. Restricted on delete:
      * uninstalling an owner that still has devices fails loudly.
      */
     packageId: text('package_id').references(() => packages.id, { onDelete: 'restrict' }),
 
     /**
-     * The integration instance that is this device, when it is one.
-     *
-     * Unique, because one instance is one device, and cascading, because the row was written
-     * beside the instance and goes with it.
+     * An integration device's public id (URLs, the API, entity ids), generated from its name when
+     * it is added and never changed. Null for every other device.
      */
-    integrationId: text('integration_id')
-      .unique()
-      .references(() => integrations.id, { onDelete: 'cascade' }),
+    slug: text('slug'),
+
+    /** The driver, vendor-qualified: `shelly/plug`. Integration devices only. */
+    kind: text('kind'),
+    kindVersion: text('kind_version'),
+
+    /** The integration's connection it was added through: `lan`, `bridge`, `cloud`. */
+    connectionId: text('connection_id'),
+
+    /** Which transport carries it: `http`, `shelly/rpc`. */
+    transport: text('transport'),
+
+    /** How to reach it, in its transport's terms; secrets sealed. */
+    transportConfig: jsonb('transport_config')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+
+    /** The driver's options, as the owner set them. */
+    options: jsonb('options')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+
+    /**
+     * Runtime status, written by `hub` and by nothing else (a column-level grant): `stopped`,
+     * `starting`, `identifying`, `running`, `failed`, `disabled`.
+     */
+    state: text('state').notNull().default('stopped'),
+    lastError: text('last_error'),
+    lastStartedAt: timestamp('last_started_at', { withTimezone: true }),
 
     /**
      * The owner's own identifier for the device: the serial, the id the relay answers with.
@@ -494,7 +462,12 @@ export const devices = registrySchema.table(
     /** A catalogue icon id, when one is set. */
     icon: text('icon'),
     manufacturer: text('manufacturer'),
+
+    /** The catalogue model: picked by the owner or recognised. */
     model: text('model'),
+
+    /** What the hardware says its model is, as it said it. */
+    reportedModel: text('reported_model'),
     swVersion: text('sw_version'),
     hwVersion: text('hw_version'),
     areaId: uuid('area_id').references(() => areas.id, { onDelete: 'set null' }),
@@ -559,6 +532,10 @@ export const devices = registrySchema.table(
     index('devices_mac_idx')
       .on(table.mac)
       .where(sql`mac IS NOT NULL`),
+    uniqueIndex('devices_slug_idx')
+      .on(table.slug)
+      .where(sql`slug IS NOT NULL`),
+    index('devices_state_idx').on(table.state),
   ],
 );
 
@@ -626,14 +603,17 @@ export const entities = registrySchema.table(
     /** Generated from `entityId`, so the two can never disagree. */
     domain: text('domain').generatedAlwaysAs(sql`split_part(entity_id, '.', 1)`),
 
-    /** Generated from `entityId`, so the two can never disagree. */
-    objectId: text('object_id').generatedAlwaysAs(sql`split_part(entity_id, '.', 2)`),
+    /**
+     * What the entity is inside its device (`outlet`, `power`); a package's entity has its object
+     * id here. Null for alias, calendar, system and container entities.
+     */
+    key: text('key'),
+
+    /** Which repetition of the key, from 1, when the key repeats on the device. */
+    index: smallint('index'),
 
     deviceId: uuid('device_id').references(() => devices.id, { onDelete: 'cascade' }),
     packageId: text('package_id').references(() => packages.id, { onDelete: 'restrict' }),
-    integrationId: text('integration_id').references(() => integrations.id, {
-      onDelete: 'restrict',
-    }),
     source: text('source').notNull(),
     name: text('name').notNull(),
     icon: text('icon'),
@@ -698,7 +678,6 @@ export const entities = registrySchema.table(
     index('entities_linked_to_idx').on(table.linkedTo),
     index('entities_area_id_idx').on(table.areaId),
     index('entities_package_id_idx').on(table.packageId),
-    index('entities_integration_id_idx').on(table.integrationId),
     index('entities_domain_idx').on(table.domain),
     index('entities_calendar_id_idx').on(table.calendarId),
   ],

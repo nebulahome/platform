@@ -68,10 +68,25 @@ function migrationColumns(qualified: string): [string, string][] {
     ),
   );
 
+  // Columns a later migration renames: `ALTER TABLE x RENAME COLUMN a TO b`.
+  const renamed = new Map(
+    [
+      ...current.matchAll(
+        new RegExp(
+          `ALTER TABLE ${qualified} RENAME COLUMN ([a-z_][a-z0-9_]*) TO ([a-z_][a-z0-9_]*);`,
+          'g',
+        ),
+      ),
+    ].map(([, from, to]) => [from ?? '', to ?? '']),
+  );
+
   return [
     // A column named after a reserved word, such as "when", is quoted in the migration.
     ...[...body.matchAll(/^ {2}"?([a-z_][a-z0-9_]*)"?\s+(\S.*)$/gm)]
-      .map(([, name, definition]): [string, string] => [name ?? '', definition ?? ''])
+      .map(([, name, definition]): [string, string] => [
+        renamed.get(name ?? '') ?? name ?? '',
+        definition ?? '',
+      ])
       .filter(([name]) => !CLAUSE_KEYWORDS.has(name)),
     ...added,
   ].filter(([name]) => !dropped.has(name));
