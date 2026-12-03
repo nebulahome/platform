@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { createLogger } from '@nebulahome/logging';
 
 import { defineAccount } from './account.js';
+import { defineConnection } from './connection-module.js';
 import type { DiscoverySourceFactory, Sighting } from './discovery.js';
 import * as infraredCodes from './infrared-codes.js';
 import type { BundleSdk, ManagedUdpSocketOptions, TransportFactory } from './sdk.js';
@@ -44,6 +45,7 @@ describe('BundleSdk', () => {
       },
       defineStreamSource,
       defineAccount,
+      defineConnection,
       codecs: { lzma: () => Buffer.alloc(0), infrared: infraredCodes },
       images: { png: () => Buffer.alloc(0) },
       openRtsp: () => {
@@ -115,6 +117,7 @@ describe('BundleSdk.openUdpSocket', () => {
       },
       defineStreamSource,
       defineAccount,
+      defineConnection,
       codecs: { lzma: () => Buffer.alloc(0), infrared: infraredCodes },
       images: { png: () => Buffer.alloc(0) },
       openRtsp: () => {

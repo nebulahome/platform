@@ -142,6 +142,7 @@ import {
   loadBundles,
   loadVendor,
   mergeBundleResults,
+  vendorSetupOf,
   type BundleFailure,
   type BundleOrigin,
   type HubPlatform,
@@ -151,7 +152,12 @@ import {
 } from './services/bundles.js';
 import { CameraService, type CameraOwner } from './services/cameras.js';
 import { ConnectionPool } from './services/connections.js';
-import { DiscoveryService, type Detected } from './services/discovery.js';
+import {
+  discoveryVendorsOf,
+  DiscoveryService,
+  type Detected,
+  type DiscoveryVendor,
+} from './services/discovery.js';
 import { importHistory } from './services/history-import.js';
 import { IdentificationService, type Identified } from './services/identification.js';
 import { ImageStore } from './services/images.js';
@@ -1568,18 +1574,25 @@ export class HubService {
    */
   #createDiscovery(): DiscoveryService {
     const { config, db, logger } = this.#options;
-    const platformMatter = this.#vendors.get(MATTER_VENDOR);
-    const platformMqtt = this.#vendors.get(MQTT_VENDOR);
-    const platformModbus = this.#vendors.get(MODBUS_VENDOR);
-    const platformBluetooth = this.#vendors.get(BLUETOOTH_VENDOR);
-    const platformInfrared = this.#vendors.get(INFRARED_VENDOR);
+    /**
+     * The platform's vendor of one broker, as discovery takes the devices no other vendor does.
+     *
+     * @param vendorId - The platform vendor.
+     * @returns Its one broker connection's discovery, when it is loaded.
+     */
+    const platformOf = (vendorId: string): DiscoveryVendor | undefined => {
+      const vendor = this.#vendors.get(vendorId);
+
+      return vendor === undefined ? undefined : discoveryVendorsOf(vendor)[0];
+    };
+    const platformMatter = platformOf(MATTER_VENDOR);
+    const platformMqtt = platformOf(MQTT_VENDOR);
+    const platformModbus = platformOf(MODBUS_VENDOR);
+    const platformBluetooth = platformOf(BLUETOOTH_VENDOR);
+    const platformInfrared = platformOf(INFRARED_VENDOR);
 
     return new DiscoveryService({
-      vendors: [...this.#vendors.values()].flatMap((vendor) =>
-        vendor.discovery === undefined
-          ? []
-          : [{ id: vendor.manifest.id, discovery: vendor.discovery }],
-      ),
+      vendors: [...this.#vendors.values()].flatMap(discoveryVendorsOf),
       mdns: this.#options.mdns ?? createMdnsSource({ logger }),
       transports: this.#transports,
       integrations: this.#integrations,
@@ -1623,7 +1636,7 @@ export class HubService {
       queryIntervalMs: config.HUB_DISCOVERY_QUERY_INTERVAL_MS,
       ttlMs: config.HUB_DISCOVERY_TTL_MS,
       probeIntervalMs: config.HUB_DISCOVERY_QUERY_INTERVAL_MS,
-      ...(platformMatter?.discovery === undefined
+      ...(platformMatter === undefined
         ? {}
         : {
             matter: {
@@ -1641,10 +1654,10 @@ export class HubService {
                * @returns What stops following.
                */
               onChange: (listener: () => void) => this.#matter.onNodes(listener),
-              vendor: { id: MATTER_VENDOR, discovery: platformMatter.discovery },
+              vendor: platformMatter,
             },
           }),
-      ...(platformMqtt?.discovery === undefined
+      ...(platformMqtt === undefined
         ? {}
         : {
             mqtt: {
@@ -1662,10 +1675,10 @@ export class HubService {
                * @returns What stops following.
                */
               onChange: (listener: () => void) => this.#mqtt.onDevices(listener),
-              vendor: { id: MQTT_VENDOR, discovery: platformMqtt.discovery },
+              vendor: platformMqtt,
             },
           }),
-      ...(platformModbus?.discovery === undefined
+      ...(platformModbus === undefined
         ? {}
         : {
             modbus: {
@@ -1683,10 +1696,10 @@ export class HubService {
                * @returns What stops following.
                */
               onChange: (listener: () => void) => this.#modbus.onDevices(listener),
-              vendor: { id: MODBUS_VENDOR, discovery: platformModbus.discovery },
+              vendor: platformModbus,
             },
           }),
-      ...(platformBluetooth?.discovery === undefined
+      ...(platformBluetooth === undefined
         ? {}
         : {
             bluetooth: {
@@ -1704,10 +1717,10 @@ export class HubService {
                * @returns What stops following.
                */
               onChange: (listener: () => void) => this.#bluetooth.onDevices(listener),
-              vendor: { id: BLUETOOTH_VENDOR, discovery: platformBluetooth.discovery },
+              vendor: platformBluetooth,
             },
           }),
-      ...(platformInfrared?.discovery === undefined
+      ...(platformInfrared === undefined
         ? {}
         : {
             infrared: {
@@ -1725,7 +1738,7 @@ export class HubService {
                * @returns What stops following.
                */
               onChange: (listener: () => void) => this.#infrared.onDevices(listener),
-              vendor: { id: INFRARED_VENDOR, discovery: platformInfrared.discovery },
+              vendor: platformInfrared,
             },
           }),
     });
@@ -2562,7 +2575,7 @@ export class HubService {
 
     const saved = await loadVendorSettings(this.#options.db, vendorId, this.#secretsKey);
 
-    return withVendorSettings(instance, vendor.manifest.name, vendor.setup, saved);
+    return withVendorSettings(instance, vendor.manifest.name, vendorSetupOf(vendor), saved);
   }
 
   /**

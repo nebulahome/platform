@@ -53,6 +53,7 @@ afterEach(async () => {
  * @param manifest.id - The vendor.
  * @param manifest.version - The release.
  * @param note - Something that makes two archives of one version differ.
+ * @param files - More files of the bundle, by their path in it: `cards/duo/card.json`.
  * @returns Its bytes, size and SHA-256.
  */
 async function packVendor(
@@ -60,16 +61,30 @@ async function packVendor(
   file: string,
   manifest: { id: string; version: string },
   note = 'first',
+  files: Record<string, unknown> = {},
 ): Promise<{ bytes: Buffer; size: number; sha256: string }> {
   const staging = path.join(work, `staging-${note}`);
   const root = path.join(staging, manifest.id);
+  const driver = {
+    id: 'plug',
+    name: `Plug ${note}`,
+    transport: 'http',
+    kind: 'declarative',
+    profile: './profile.json',
+  };
 
-  await mkdir(path.join(root, 'plug'), { recursive: true });
+  await mkdir(path.join(root, 'drivers', 'plug'), { recursive: true });
   await writeFile(
     path.join(root, 'manifest.json'),
     JSON.stringify({ ...manifest, sdk: '^1.0.0', name: 'Acme', description: 'Plugs.' }),
   );
-  await writeFile(path.join(root, 'plug', 'driver.json'), JSON.stringify({ note }));
+  await writeFile(path.join(root, 'drivers', 'plug', 'driver.json'), JSON.stringify(driver));
+
+  for (const [name, content] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(root, name)), { recursive: true });
+    await writeFile(path.join(root, name), JSON.stringify(content));
+  }
+
   await mkdir(path.dirname(file), { recursive: true });
   await create({ gzip: true, file, cwd: staging }, [manifest.id]);
 
@@ -180,6 +195,59 @@ async function buildsOf(integrationsDir: string, vendorId: string): Promise<stri
 }
 
 // Real tar + fs work: well under a second alone, past the 5 s default under `turbo run test` load.
+describe('local releases', { timeout: 30_000 }, () => {
+  it('says a bundle has code by what its files name, and lists its cards', async () => {
+    const work = await scratch();
+
+    folders.push(work);
+
+    const local = path.join(work, 'local');
+    const card = {
+      id: 'duo',
+      name: 'Duo',
+      icon: 'light',
+      sizes: ['small'],
+      component: './card.js',
+    };
+
+    await packVendor(work, path.join(local, 'acme-1.0.0.tgz'), { id: 'acme', version: '1.0.0' });
+    await packVendor(
+      work,
+      path.join(local, 'acme-1.1.0.tgz'),
+      { id: 'acme', version: '1.1.0' },
+      'carded',
+      {
+        'cards/duo/card.json': card,
+      },
+    );
+    await packVendor(
+      work,
+      path.join(local, 'acme-1.2.0.tgz'),
+      { id: 'acme', version: '1.2.0' },
+      'listening',
+      {
+        'connections/lan/connection.json': {
+          id: 'lan',
+          kind: 'device',
+          isAddable: false,
+          transports: ['http'],
+          find: [{ module: './discovery.js' }],
+        },
+      },
+    );
+
+    const [entry] = await new LocalIntegrationReleases(local, logger).entries();
+
+    expect(
+      entry?.versions.map(({ version, bundleKind, cards }) => [version, bundleKind, cards]),
+    ).toEqual([
+      ['1.2.0', 'code', []],
+      ['1.1.0', 'code', ['duo']],
+      ['1.0.0', 'declarative', []],
+    ]);
+  });
+});
+
 describe('installing integrations', { timeout: 30_000 }, () => {
   it('lists a bundle of the local folder, installs it, and names its build current', async () => {
     const { manager, work, integrationsDir, localDir, loads, reported } = await setUp();

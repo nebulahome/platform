@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  bundleHasCode,
   bundleManifestSchema,
+  cardFileSchema,
   driverManifestSchema,
   integrationKindSchema,
+  optionsFileSchema,
   resolveManifest,
+  settingsFileSchema,
   vendorManifestSchema,
 } from './bundle.js';
 
@@ -34,7 +38,6 @@ function driver(): Record<string, unknown> {
     transport: 'http',
     kind: 'code',
     entry: './index.js',
-    setup: './setup.json',
   };
 }
 
@@ -53,7 +56,6 @@ function manifest(): Record<string, unknown> {
     transport: 'http',
     kind: 'code',
     entry: './index.js',
-    setup: './setup.json',
   };
 }
 
@@ -64,17 +66,12 @@ describe('vendorManifestSchema', () => {
     expect([parsed.id, parsed.name, parsed.version]).toEqual(['shelly', 'Shelly', '1.2.0']);
   });
 
-  it('leaves the logo, the colour, the site and the setup to the vendors that have them', () => {
+  it('leaves the logo, the colour and the site to the vendors that have them', () => {
     // A vendor with nothing but a name and a driver is still a vendor. The interface draws a
     // monogram for one without a logo, and a vendor without vendor-wide settings has no form.
     const parsed = vendorManifestSchema.parse(vendor());
 
-    expect([parsed.logo, parsed.color, parsed.url, parsed.setup]).toEqual([
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-    ]);
+    expect([parsed.logo, parsed.color, parsed.url]).toEqual([undefined, undefined, undefined]);
   });
 
   it('assumes a vendor works without the internet unless it says otherwise', () => {
@@ -153,23 +150,21 @@ describe('vendorManifestSchema', () => {
     expect([parsed.integrity, parsed.signature]).toEqual([undefined, undefined]);
   });
 
-  it('lets a vendor ship transports of its own, by name and module', () => {
-    const parsed = vendorManifestSchema.parse({
-      ...vendor(),
-      transports: { rpc: './rpc/transport.js' },
-    });
-
-    expect(parsed.transports).toEqual({ rpc: './rpc/transport.js' });
+  it('refuses what its connections and its own files say now', () => {
+    // Transports and streams are declared by the connection that reaches them, the settings and
+    // the account have files of fixed names: a 1.x manifest is refused, not half read.
+    for (const key of ['transports', 'streams', 'setup', 'account']) {
+      expect(vendorManifestSchema.safeParse({ ...vendor(), [key]: {} }).success).toBe(false);
+    }
   });
 
-  it('ships no transport unless it says so', () => {
-    expect(vendorManifestSchema.parse(vendor()).transports).toEqual({});
-  });
-
-  it('holds a transport name to a bare name; the vendor qualifies it', () => {
-    expect(() =>
-      vendorManifestSchema.parse({ ...vendor(), transports: { 'shelly/rpc': './rpc.js' } }),
-    ).toThrow();
+  it('prefers twins by connection id', () => {
+    expect(
+      vendorManifestSchema.parse({ ...vendor(), twinsPrefer: ['matter', 'lan'] }).twinsPrefer,
+    ).toEqual(['matter', 'lan']);
+    expect(
+      vendorManifestSchema.safeParse({ ...vendor(), twinsPrefer: ['shelly/rpc'] }).success,
+    ).toBe(false);
   });
 });
 
@@ -180,14 +175,15 @@ describe('driverManifestSchema', () => {
     );
   });
 
-  it('requires every driver to say what setting up an instance asks', () => {
-    // Without `setup.json` the interface has no form to show, and an instance could only be
-    // created by writing a row by hand - which is the situation this file exists to end.
-    const withoutSetup = driver();
-    delete withoutSetup['setup'];
-
-    expect(driverManifestSchema.safeParse(withoutSetup).success).toBe(false);
-    expect(driverManifestSchema.parse(driver()).setup).toBe('./setup.json');
+  it('names its options file only when it has options, and no setup any more', () => {
+    // What reaching the device asks is its connection's; only the device's own options stay.
+    expect(driverManifestSchema.parse(driver()).options).toBeUndefined();
+    expect(driverManifestSchema.parse({ ...driver(), options: './options.json' }).options).toBe(
+      './options.json',
+    );
+    expect(driverManifestSchema.safeParse({ ...driver(), setup: './setup.json' }).success).toBe(
+      false,
+    );
   });
 
   it('requires an entry point from a code driver', () => {
@@ -593,13 +589,6 @@ describe('bundleManifestSchema', () => {
     );
   });
 
-  it('requires every bundle to say what setting up an instance asks', () => {
-    const withoutSetup = manifest();
-    delete withoutSetup['setup'];
-
-    expect(bundleManifestSchema.safeParse(withoutSetup).success).toBe(false);
-  });
-
   it('requires a profile from a declarative bundle', () => {
     expect(
       bundleManifestSchema.safeParse({ ...manifest(), kind: 'declarative', entry: undefined })
@@ -615,5 +604,82 @@ describe('bundleManifestSchema', () => {
         profile: './profile.json',
       }).success,
     ).toBe(false);
+  });
+});
+
+describe('optionsFileSchema', () => {
+  it('reads the fields, standard ones by use, and how often the device is polled', () => {
+    const parsed = optionsFileSchema.parse({
+      fields: [{ key: 'port', use: 'port' }],
+      polling: { default: 10 },
+    });
+
+    expect(parsed).toEqual({
+      constants: {},
+      fields: [{ key: 'port', use: 'port' }],
+      polling: { default: 10, min: 1, max: 86_400 },
+    });
+  });
+
+  it('refuses the transport half of a 1.x setup.json, which is its connection’s now', () => {
+    expect(optionsFileSchema.safeParse({ transport: { fields: [] }, fields: [] }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('settingsFileSchema', () => {
+  it('reads constants and fields, and nothing a device is polled by', () => {
+    expect(settingsFileSchema.parse({ fields: [] })).toEqual({ constants: {}, fields: [] });
+    expect(settingsFileSchema.safeParse({ fields: [], polling: { default: 5 } }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('cardFileSchema', () => {
+  /** The smallest card. */
+  const CARD = {
+    id: 'duo',
+    name: 'Duo',
+    icon: 'light',
+    sizes: ['small'],
+    component: './card.js',
+  };
+
+  it('reads a card, its padding and options defaulted', () => {
+    expect(cardFileSchema.parse(CARD)).toMatchObject({ padding: 'default', options: [] });
+  });
+
+  it('needs a size, the built component, and an id a folder can have', () => {
+    expect(cardFileSchema.safeParse({ ...CARD, sizes: [] }).success).toBe(false);
+    expect(cardFileSchema.safeParse({ ...CARD, component: './card.tsx' }).success).toBe(false);
+    expect(cardFileSchema.safeParse({ ...CARD, id: 'Duo' }).success).toBe(false);
+  });
+});
+
+describe('bundleHasCode', () => {
+  /** A bundle of declarative drivers only. */
+  const DATA = {
+    driverKinds: ['declarative', 'matter'],
+    connectionModules: 0,
+    hasAccountModule: false,
+    cards: 0,
+  };
+
+  it('is false for a bundle that is data throughout', () => {
+    expect(bundleHasCode(DATA)).toBe(false);
+  });
+
+  it('is true for a code driver, serial and Bluetooth ones included', () => {
+    for (const kind of ['code', 'serial', 'bluetooth']) {
+      expect(bundleHasCode({ ...DATA, driverKinds: ['declarative', kind] })).toBe(true);
+    }
+  });
+
+  it('is true for a connection module, an account module or a card', () => {
+    expect(bundleHasCode({ ...DATA, connectionModules: 1 })).toBe(true);
+    expect(bundleHasCode({ ...DATA, hasAccountModule: true })).toBe(true);
+    expect(bundleHasCode({ ...DATA, cards: 1 })).toBe(true);
   });
 });

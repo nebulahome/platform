@@ -5,7 +5,7 @@
  * It runs the hub's own loader over `src/` - the same schemas, the same checks of every id
  * against its folder, of the runtime range, of the logo, of the containers, of every file and
  * module the bundle names - with the version and the range the build will write, and imports no
- * code. What it passes, `hub` loads; a driver or a `discovery.json` that does not hold is a
+ * code. What it passes, `hub` loads; a driver, a connection or a card that does not hold is a
  * problem here, though `hub` would load the rest of the vendor without it.
  */
 import { readVendorDirectory, type VendorDeclaration } from '@nebulahome/package-runtime';

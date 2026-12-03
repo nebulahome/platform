@@ -875,7 +875,9 @@ export class ModbusBroker {
     const claims: ModbusClaim[] = [];
 
     for (const vendor of this.#options.vendors()) {
-      const plan = vendor.discovery?.plan;
+      const plan = vendor.connections.find(
+        (connection) => connection.plan?.discovery.modbus !== undefined,
+      )?.plan;
       const rules = plan?.discovery.modbus;
 
       if (plan === undefined || rules === undefined || vendor.manifest.id === MODBUS_VENDOR) {

@@ -13,6 +13,7 @@ import { z } from 'zod';
 import type { PlatformLogger } from '@nebulahome/logging';
 import {
   defineAccount,
+  defineConnection,
   defineStreamSource,
   defineTransport,
   infraredCodec,
@@ -68,6 +69,7 @@ export function createBundleSdk(options: {
     bluetooth: options.bluetooth,
     defineStreamSource,
     defineAccount,
+    defineConnection,
     codecs: { lzma: decodeLzma, infrared: infraredCodec },
     images: { png: encodePalettedPng },
     openRtsp,

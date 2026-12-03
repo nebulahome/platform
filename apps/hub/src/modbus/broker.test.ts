@@ -51,19 +51,21 @@ function meterVendor(): LoadedVendor {
   return {
     manifest: { id: 'acme', name: 'Acme' },
     drivers: [driver],
-    discovery: {
-      plan: resolveDiscovery(
-        'acme',
-        vendorDiscoverySchema.parse({
-          modbus: {
-            read: { code: { function: 3, address: '0x10' } },
-            match: [{ path: 'values.code', equals: 0x4d31 }],
-          },
-        }),
-        [{ id: 'meter', name: 'Meter', transport: 'modbus', models: ['M1'] }],
-      ),
-      sources: [],
-    },
+    connections: [
+      {
+        plan: resolveDiscovery(
+          'acme',
+          vendorDiscoverySchema.parse({
+            modbus: {
+              read: { code: { function: 3, address: '0x10' } },
+              match: [{ path: 'values.code', equals: 0x4d31 }],
+            },
+          }),
+          [{ id: 'meter', name: 'Meter', transport: 'modbus', models: ['M1'] }],
+        ),
+        sources: [],
+      },
+    ],
   } as unknown as LoadedVendor;
 }
 

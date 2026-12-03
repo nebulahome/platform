@@ -19,7 +19,7 @@ import {
   HUB_PROBE_METHOD,
   HUB_RELOAD_METHOD,
   HUB_SERVICE,
-  integrationSetupSchema,
+  setupGroupSchema,
   NotFoundError,
   probeReplySchema,
   reloadReplySchema,
@@ -33,6 +33,7 @@ import { isSealed, openSecrets, sealSecrets, secretsKeyFrom } from '@nebulahome/
 import { createLogger } from '@nebulahome/logging';
 import {
   bundleManifestSchema,
+  connectionFileSchema,
   createDeclarativeIntegration,
   defineTransport,
   integrationProfileSchema,
@@ -95,7 +96,6 @@ function printerBundle(): LoadedBundle {
     webPagePath: '/web',
     kind: 'declarative',
     profile: './profile.json',
-    setup: './setup.json',
   });
   const profile = integrationProfileSchema.parse({
     discovery: {
@@ -105,6 +105,7 @@ function printerBundle(): LoadedBundle {
     },
     entities: [
       {
+        key: 'nozzle',
         domain: 'sensor',
         capabilities: { sensor_numeric: {} },
         state: { sensor_numeric: { value: 'print.nozzle' } },
@@ -118,15 +119,8 @@ function printerBundle(): LoadedBundle {
     driverId: 'fake-printer',
     driverName: 'Fake printer',
     integration: createDeclarativeIntegration(manifest, profile),
-    setup: integrationSetupSchema.parse({
-      transport: {
-        constants: { username: 'bblp' },
-        fields: [
-          { key: 'url', type: 'text', label: 'Address', isRequired: true },
-          { key: 'password', type: 'secret', label: 'Access code', isRequired: true },
-        ],
-      },
-    }),
+    options: { constants: {}, fields: [] },
+    connectionIds: ['lan'],
     directory: '/bundles/acme/fake-printer',
   };
 }
@@ -150,23 +144,41 @@ function printerVendor(): LoadedVendor {
       color: '#FF6A2B',
       logo: { path: './logo.svg', padding: 4 },
       internetRequired: true,
-      transports: {},
-      streams: {},
       containers: [],
       requires: { packages: {}, services: [] },
     },
     origin: 'installed',
-    setup: integrationSetupSchema.parse({
-      transport: {
-        fields: [{ key: 'apiKey', type: 'secret', label: 'API key', isRequired: true }],
-      },
+    settings: setupGroupSchema.parse({
+      fields: [{ key: 'apiKey', type: 'secret', label: 'API key', isRequired: true }],
     }),
     logo: 'data:image/svg+xml;base64,PHN2Zy8+',
     transports: ['fake'],
     wires: [],
     ownTransports: [],
     streams: [],
+    connections: [
+      {
+        file: connectionFileSchema.parse({
+          id: 'lan',
+          kind: 'device',
+          isAddable: false,
+          transports: ['fake'],
+        }),
+        ...setupGroupSchema.parse({
+          constants: { username: 'bblp' },
+          fields: [
+            { key: 'url', type: 'text', label: 'Address', isRequired: true },
+            { key: 'password', type: 'secret', label: 'Access code', isRequired: true },
+          ],
+        }),
+        transports: ['fake'],
+        driverIds: [driver.driverId],
+        sources: [],
+      },
+    ],
     drivers: [driver],
+    cards: [],
+    hasCode: false,
     directory: '/bundles/acme',
     release: () => Promise.resolve(),
   };

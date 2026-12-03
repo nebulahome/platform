@@ -66,16 +66,18 @@ function shellyVendor(): LoadedVendor {
     drivers: [
       { manifest: { id: 'shelly/plug' }, bluetoothProxy: { modes: ['passive', 'active'] } },
     ],
-    discovery: {
-      plan: resolveDiscovery(
-        'shelly',
-        vendorDiscoverySchema.parse({
-          bluetooth: { match: [{ path: "manufacturerData.'2985'", exists: true }] },
-        }),
-        [{ id: 'blu-button', name: 'BLU Button', transport: BLUETOOTH_TRANSPORT, models: [] }],
-      ),
-      sources: [],
-    },
+    connections: [
+      {
+        plan: resolveDiscovery(
+          'shelly',
+          vendorDiscoverySchema.parse({
+            bluetooth: { match: [{ path: "manufacturerData.'2985'", exists: true }] },
+          }),
+          [{ id: 'blu-button', name: 'BLU Button', transport: BLUETOOTH_TRANSPORT, models: [] }],
+        ),
+        sources: [],
+      },
+    ],
   } as unknown as LoadedVendor;
 }
 

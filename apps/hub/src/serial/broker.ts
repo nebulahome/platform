@@ -1337,7 +1337,9 @@ export class SerialBroker {
     }
 
     const claims: SerialClaim[] = this.#options.vendors().flatMap((vendor): SerialClaim[] => {
-      const plan = vendor.discovery?.plan;
+      const plan = vendor.connections.find(
+        (connection) => connection.plan?.discovery.serial !== undefined,
+      )?.plan;
 
       if (plan?.discovery.serial === undefined || !matchesBroker(plan, 'serial', usb)) {
         return [];

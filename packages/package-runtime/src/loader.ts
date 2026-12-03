@@ -2,15 +2,23 @@
  * Reading integrations off disk: the loader `hub` runs and the integration SDK checks a bundle
  * with, so that what passes `nebulahome-integration validate` is what `hub` loads.
  *
- * A bundle is a vendor directory - `manifest.json`, a logo, optionally a `setup.json` of what
- * every device of the vendor shares - holding one driver directory per profile or entry point,
- * each with `driver.json`, its own `setup.json` and the profile or code. It is read in two steps:
+ * A bundle is a vendor directory (ROOT PLAN_INTEGRATIONS_V2.md §5.1):
+ *
+ * ```
+ * manifest.json, the logo, settings.json?, account.json?
+ * connections/<id>/connection.json    one per way its devices are reached, + the modules it names
+ * drivers/<id>/driver.json            + options.json, the profile, the code or the Modbus template
+ * cards/<id>/card.json                + the card, which the browser loads and the hub never does
+ * ```
+ *
+ * It is read in two steps:
  *
  * 1. {@link readVendorDirectory} reads and checks every file - the schemas, the ids against the
- *    folders, the runtime range, the logo, the containers, that every module named is there -
- *    and imports nothing. It is all a source tree needs to be checked.
+ *    folders, the runtime range, the logo, the containers, that every module named is there, and
+ *    the rules across files: an own transport declared once, every driver reached by a connection
+ *    - and imports nothing. It is all a source tree needs to be checked.
  * 2. {@link instantiateVendor} imports the code and hands it the {@link BundleSdk}: the vendor's
- *    own transports, stream sources and account, each driver, and the discovery modules. Who
+ *    own transports, stream sources and account, each driver, and each connection's modules. Who
  *    builds the SDK is the caller's - `hub` hands the real one, the SDK's tests a fake.
  *
  * **It is also the seam the catalogue arrives through.** `verify` and `verifyVendor` are called
@@ -20,8 +28,8 @@
  * One broken driver never stops its siblings, and one broken vendor never stops the others. A
  * failure is collected and reported so the interface can say which directory and why, because
  * the alternative - refusing to start - means one bad download takes the whole house offline.
- * The same goes one level down for a vendor's `discovery.json`: discovery is a convenience on top
- * of adding a device by address, so a broken one is reported and the vendor loads without it.
+ * The same goes for a connection and a card: a broken one is reported, and the vendor loads
+ * without it.
  */
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
@@ -34,13 +42,17 @@ import {
   errorMessage,
   integrationSetupSchema,
   modbusTemplateSchema,
+  resolveField,
+  setupGroupSchema,
   TRANSPORT_WIRES,
   withModbusEntityIds,
   withPollingField,
   type BluetoothProxyProfile,
+  type DeclaredField,
   type InfraredProfile,
-  type IntegrationSetup,
   type ModbusTemplate,
+  type SetupField,
+  type SetupGroup,
   type TransportWire,
   type VendorRole,
 } from '@nebulahome/contracts';
@@ -52,19 +64,30 @@ import {
   type AccountModule,
 } from './account.js';
 import {
+  bundleHasCode,
+  cardFileSchema,
   driverManifestSchema,
+  optionsFileSchema,
   resolveManifest,
-  transportModuleOf,
-  transportWiresOf,
+  settingsFileSchema,
   vendorManifestSchema,
   type BundleManifest,
+  type CardFile,
   type VendorManifest,
 } from './bundle.js';
+import type { ConnectionModule } from './connection-module.js';
+import {
+  composeDiscovery,
+  connectionFileSchema,
+  connectionModulesOf,
+  listsDriver,
+  transportsOf,
+  type ConnectionFile,
+} from './connection.js';
 import { containerDependencyProblems } from './containers.js';
 import { createDeclarativeIntegration } from './declarative.js';
 import {
   resolveDiscovery,
-  vendorDiscoverySchema,
   type AdoptionJudge,
   type DiscoveryPlan,
   type DiscoverySource,
@@ -84,11 +107,29 @@ import type { Transport } from './transport.js';
 /** The file every vendor is recognised by. */
 export const MANIFEST_FILE = 'manifest.json';
 
+/** What every device of the vendor shares and is not a credential: a region, a unit. */
+export const SETTINGS_FILE = 'settings.json';
+
+/** The vendor's cloud account or API key, and the module that signs in. */
+export const ACCOUNT_FILE = 'account.json';
+
+/** Where the vendor's connections are, one folder each. */
+export const CONNECTIONS_DIRECTORY = 'connections';
+
+/** The file every connection is recognised by. */
+export const CONNECTION_FILE = 'connection.json';
+
+/** Where the vendor's drivers are, one folder each. */
+export const DRIVERS_DIRECTORY = 'drivers';
+
 /** The file every driver is recognised by. */
 export const DRIVER_FILE = 'driver.json';
 
-/** The file a discoverable vendor says how its devices are found in. */
-export const DISCOVERY_FILE = 'discovery.json';
+/** Where the vendor's dashboard cards are, one folder each. */
+export const CARDS_DIRECTORY = 'cards';
+
+/** The file every card is recognised by. */
+export const CARD_FILE = 'card.json';
 
 /**
  * The most a logo may weigh.
@@ -105,11 +146,8 @@ const LOGO_TYPES: Readonly<Record<string, string>> = {
   '.png': 'image/png',
 };
 
-/** A vendor that asks for nothing at setup. */
-const NO_SETUP: IntegrationSetup = {
-  transport: { constants: {}, fields: [] },
-  options: { constants: {}, fields: [] },
-};
+/** A group that asks for nothing: a vendor without settings, a driver without options. */
+const NO_FIELDS: SetupGroup = { constants: {}, fields: [] };
 
 /** A driver that loaded. */
 export type LoadedBundle = {
@@ -122,8 +160,14 @@ export type LoadedBundle = {
   readonly driverName: string;
   readonly integration: Integration;
 
-  /** What setting up an instance asks, for the catalogue to serve and the API to check against. */
-  readonly setup: IntegrationSetup;
+  /**
+   * What the owner may set on one of its devices - `options.json`, standard fields spelled out and
+   * `polling` as the `pollInterval` option - for the catalogue to serve and the API to check.
+   */
+  readonly options: SetupGroup;
+
+  /** The connections that reach its devices: every one that lists its transport. */
+  readonly connectionIds: readonly string[];
 
   /** Where it was read from, for a message that has to name it. */
   readonly directory: string;
@@ -149,7 +193,7 @@ export type LoadedBundle = {
  */
 export type BundleOrigin = 'development' | 'installed' | 'platform';
 
-/** Where a vendor's devices announce themselves, ready to listen to. */
+/** Where a connection's devices announce themselves, ready to listen to. */
 export type LoadedListenSource =
   | { readonly kind: 'mdns'; readonly service: string }
   | {
@@ -161,10 +205,31 @@ export type LoadedListenSource =
       readonly lan: boolean;
     };
 
-/** How a vendor's devices are found: its plan, checked against its drivers, and its sources. */
-export type LoadedDiscovery = {
-  readonly plan: DiscoveryPlan;
+/** A connection that loaded: what adding a device through it asks, and how its devices are found. */
+export type LoadedConnection = {
+  /** Its `connection.json`, as written. */
+  readonly file: ConnectionFile;
+
+  /** What the Add device wizard asks, standard fields spelled out. */
+  readonly fields: readonly SetupField[];
+
+  /** Values every device of the connection has, beside the fields. */
+  readonly constants: SetupGroup['constants'];
+
+  /** The transports it carries its devices on, by id: a broker connection's broker's. */
+  readonly transports: readonly string[];
+
+  /** The drivers that loaded whose devices it reaches. */
+  readonly driverIds: readonly string[];
+
+  /** Its discovery checked against those drivers; none for a service connection. */
+  readonly plan?: DiscoveryPlan;
+
+  /** Where its devices announce themselves: `find`, and a gateway's children's. */
   readonly sources: readonly LoadedListenSource[];
+
+  /** The module that recognises a device at an address, when `identify` names one. */
+  readonly identifyModule?: ConnectionModule;
 
   /** Its judge of who adds each device, when `adopt` names a module. */
   readonly judge?: AdoptionJudge;
@@ -176,7 +241,15 @@ export type LoadedAccount = {
   readonly module: AccountModule;
 };
 
-/** A vendor that loaded, with the drivers of it that did. */
+/** A dashboard card of the vendor's: its `card.json`, checked. Its code is the browser's. */
+export type LoadedCard = {
+  readonly file: CardFile;
+
+  /** Its folder, for a message that has to name it. */
+  readonly directory: string;
+};
+
+/** A vendor that loaded, with the drivers and connections of it that did. */
 export type LoadedVendor = {
   readonly manifest: VendorManifest;
 
@@ -186,8 +259,8 @@ export type LoadedVendor = {
   /** How the platform installed it, for one it did: its marker. */
   readonly install?: InstallMarker;
 
-  /** What setting the vendor up asks; empty groups when it asks for nothing. */
-  readonly setup: IntegrationSetup;
+  /** What setting the vendor up asks (`settings.json`); nothing when it has none. */
+  readonly settings: SetupGroup;
 
   /** The logo as an image data URL, when the bundle ships one. */
   readonly logo?: string;
@@ -207,16 +280,22 @@ export type LoadedVendor = {
   /** The stream sources the vendor ships, ready to register: `bambulab/camera`. */
   readonly streams: readonly StreamSource[];
 
-  readonly drivers: readonly LoadedBundle[];
+  /** The ways its devices are reached, in the order of their folders. */
+  readonly connections: readonly LoadedConnection[];
 
-  /** How its devices are found, when it has a `discovery.json` that loaded. */
-  readonly discovery?: LoadedDiscovery;
+  readonly drivers: readonly LoadedBundle[];
 
   /**
    * The account its devices are reached through, when it has an `account.json` - what
    * signing in asks, and the module that signs in.
    */
   readonly account?: LoadedAccount;
+
+  /** Its dashboard cards. */
+  readonly cards: readonly LoadedCard[];
+
+  /** Whether it ships code of its own (`bundleHasCode`): what installing it has to trust. */
+  readonly hasCode: boolean;
 
   /** Where it was read from, for a message that has to name it. */
   readonly directory: string;
@@ -281,7 +360,8 @@ export type DriverDeclaration = {
   readonly vendorId: string;
   readonly driverId: string;
   readonly driverName: string;
-  readonly setup: IntegrationSetup;
+  readonly options: SetupGroup;
+  readonly connectionIds: readonly string[];
   readonly directory: string;
 
   /** The profile, for a declarative driver. */
@@ -296,11 +376,32 @@ export type DriverDeclaration = {
 
 /** A module the vendor names, found. */
 export type DeclaredModule = {
-  /** The name the manifest gives it: `rpc`, `camera`. */
+  /** The name its connection gives it: `rpc`, `camera`. */
   readonly name: string;
 
   /** Its path. */
   readonly path: string;
+
+  /** For a transport, the wires it goes over, as declared. */
+  readonly wires?: readonly TransportWire[];
+};
+
+/** A connection whose file was read, its modules found and not imported yet. */
+export type ConnectionDeclaration = {
+  readonly file: ConnectionFile;
+  readonly directory: string;
+  readonly fields: readonly SetupField[];
+  readonly constants: SetupGroup['constants'];
+  readonly transports: readonly string[];
+
+  /** The drivers whose files hold and whose devices it reaches. */
+  readonly driverIds: readonly string[];
+
+  /** What it says about finding and recognising its devices; none for a service connection. */
+  readonly discovery?: VendorDiscovery;
+
+  /** Each module it names - transports, streams, listeners, judge, identify - by the name written, found. */
+  readonly modules: ReadonlyMap<string, string>;
 };
 
 /** A vendor whose files were read, its code not imported yet. */
@@ -311,30 +412,28 @@ export type VendorDeclaration = {
   /** What the vendor must call itself, and what a failure inside it is reported under. */
   readonly vendorId: string;
 
-  readonly setup: IntegrationSetup;
+  readonly settings: SetupGroup;
 
   /** The logo as an image data URL, when the bundle ships one. */
   readonly logo?: string;
 
+  /** Its own transports and stream sources, from the connections that declare them. */
   readonly transports: readonly DeclaredModule[];
   readonly streams: readonly DeclaredModule[];
 
   /** Its account, and the module that signs in. */
   readonly account?: { readonly declaration: AccountDeclaration; readonly module: string };
 
-  /**
-   * How its devices are found, and each module it names - listeners and its judge - by the name
-   * the file gives.
-   */
-  readonly discovery?: {
-    readonly declaration: VendorDiscovery;
-    readonly modules: ReadonlyMap<string, string>;
-  };
+  /** The connections whose files hold. */
+  readonly connections: readonly ConnectionDeclaration[];
 
-  /** The drivers whose files hold. */
+  /** The drivers whose files hold, each reached by a connection. */
   readonly drivers: readonly DriverDeclaration[];
 
-  /** The drivers whose files do not, and a `discovery.json` that does not. */
+  /** The cards whose files hold. */
+  readonly cards: readonly LoadedCard[];
+
+  /** The drivers, connections and cards whose files do not hold. */
   readonly failures: readonly BundleFailure[];
 };
 
@@ -374,8 +473,9 @@ export type InstantiateVendorOptions = {
   readonly verify?: (manifest: BundleManifest, directory: string) => void | Promise<void>;
 
   /**
-   * Decides whether a vendor's own code - its transports, its discovery modules - may be loaded
-   * at all: it sits at the tier a code driver does. Absent means anything found is loaded.
+   * Decides whether a vendor's own code - every module it ships: transports, streams, its account,
+   * its connections' listeners, judges and identify modules, its code drivers - may be loaded at
+   * all. Asked once, before any of it is imported. Absent means anything found is loaded.
    *
    * @param vendor - What the vendor says about itself.
    * @param directory - Where it was read from.
@@ -605,25 +705,28 @@ async function moduleOf(
 
 /**
  * The wires a vendor's devices are reached over: each platform transport a driver speaks that is
- * a wire itself - `http`, `mqtt` - and what each of the vendor's own transports a driver speaks
- * declares it goes over, since `shelly/rpc` says nothing to a person and HTTP does.
+ * a wire itself - `http`, `mqtt` - and what each of the vendor's own transports a driver speaks is
+ * declared to go over, since `shelly/rpc` says nothing to a person and HTTP does.
  *
- * @param vendor - The vendor's manifest.
+ * @param vendorId - The vendor.
+ * @param own - Its own transports, as its connections declare them.
  * @param transports - The transport of every driver.
  * @returns The wires, each once, in {@link TRANSPORT_WIRES}' order.
  */
-export function wiresOf(vendor: VendorManifest, transports: readonly string[]): TransportWire[] {
+export function wiresOf(
+  vendorId: string,
+  own: readonly Pick<DeclaredModule, 'name' | 'wires'>[],
+  transports: readonly string[],
+): TransportWire[] {
   const found = new Set<string>();
 
   for (const transport of transports) {
-    const own = transport.startsWith(`${vendor.id}/`)
-      ? vendor.transports[transport.slice(vendor.id.length + 1)]
-      : undefined;
+    const declared = own.find((each) => `${vendorId}/${each.name}` === transport);
 
-    if (own === undefined) {
+    if (declared === undefined) {
       found.add(transport);
     } else {
-      for (const wire of transportWiresOf(own)) {
+      for (const wire of declared.wires ?? []) {
         found.add(wire);
       }
     }
@@ -651,18 +754,131 @@ export function vendorRolesOf(
 }
 
 /**
+ * Reads a file a bundle may leave out.
+ *
+ * @param schema - What the file must be.
+ * @param directory - The folder it is in.
+ * @param file - The file, relative to it.
+ * @returns What it holds, checked; undefined when it is not there.
+ * @throws {Error} When it is there and does not hold.
+ */
+async function readOptionalFile<TSchema extends z.ZodType>(
+  schema: TSchema,
+  directory: string,
+  file: string,
+): Promise<z.output<TSchema> | undefined> {
+  return (await isFile(path.join(directory, file)))
+    ? readBundleFile(schema, directory, file)
+    : undefined;
+}
+
+/**
+ * Spells out a group's standard fields and checks the group as a whole: no key twice, none both a
+ * constant and a field, every `shownWhen` one a form can meet.
+ *
+ * @param group - The constants and the fields, as a file declares them.
+ * @param group.constants - Values every device has, beside the fields.
+ * @param group.fields - The fields, standard ones by `use`.
+ * @param file - The file, for the message.
+ * @returns The group, as a form draws it.
+ * @throws {Error} When it does not hold.
+ */
+function resolveGroup(
+  group: {
+    readonly constants: SetupGroup['constants'];
+    readonly fields: readonly DeclaredField[];
+  },
+  file: string,
+): SetupGroup {
+  return parseBundleValue(
+    setupGroupSchema,
+    { constants: group.constants, fields: group.fields.map(resolveField) },
+    file,
+  );
+}
+
+/**
+ * Reads a driver's `options.json`: its fields spelled out, and its `polling` served as the option
+ * it stands for, so nothing past the loader has to know it.
+ *
+ * @param directory - The driver.
+ * @param file - The file, as `driver.json` names it.
+ * @returns The options, `pollInterval` last among them for a polled driver.
+ * @throws {Error} When the file is missing or does not hold.
+ */
+async function readOptions(directory: string, file: string): Promise<SetupGroup> {
+  const declared = await readBundleFile(optionsFileSchema, directory, file);
+  // The contracts' setup schema is what refuses a `pollInterval` field beside `polling`.
+  const setup = parseBundleValue(
+    integrationSetupSchema,
+    {
+      transport: NO_FIELDS,
+      options: { constants: declared.constants, fields: declared.fields.map(resolveField) },
+      ...(declared.polling === undefined ? {} : { polling: declared.polling }),
+    },
+    file,
+  );
+
+  return withPollingField(setup).options;
+}
+
+/**
+ * Reads every folder of a directory that holds its file - a connection, a driver, a card - each on
+ * its own: one that does not hold is a failure, and its siblings are read all the same. A folder
+ * without the file is not one anybody meant to install - notes, an editor's leftovers, a build's
+ * chunks - and is passed over rather than reported as broken.
+ *
+ * @param directory - Where the folders are.
+ * @param file - The file each is recognised by.
+ * @param vendorId - The vendor, for a failure.
+ * @param read - Reads one folder.
+ * @returns What was read, and what did not hold.
+ */
+async function readFolders<TRead>(
+  directory: string,
+  file: string,
+  vendorId: string,
+  read: (folder: string) => Promise<TRead>,
+): Promise<{ readonly found: TRead[]; readonly failures: BundleFailure[] }> {
+  const results = await Promise.all(
+    (await subdirectories(directory)).map(
+      async (name): Promise<{ readonly read: TRead } | BundleFailure | null> => {
+        const folder = path.join(directory, name);
+
+        if (!(await isFile(path.join(folder, file)))) {
+          return null;
+        }
+
+        try {
+          return { read: await read(folder) };
+        } catch (error: unknown) {
+          return { directory: folder, message: errorMessage(error), vendorId };
+        }
+      },
+    ),
+  );
+
+  return {
+    found: results.flatMap((result) => (result !== null && 'read' in result ? [result.read] : [])),
+    failures: results.flatMap((result) => (result !== null && 'message' in result ? [result] : [])),
+  };
+}
+
+/**
  * Reads one driver directory.
  *
  * @param vendor - The vendor it belongs to, already checked.
  * @param directory - The driver.
  * @param resolve - How modules are found.
- * @returns What its files say.
+ * @param own - The transports the vendor ships, by id.
+ * @returns What its files say; which connections reach it is the caller's to say.
  * @throws {Error} When the driver is malformed or cannot be read.
  */
 async function readDriver(
   vendor: VendorManifest,
   directory: string,
   resolve: ResolveModule,
+  own: ReadonlySet<string>,
 ): Promise<DriverDeclaration> {
   const driver = await readBundleFile(driverManifestSchema, directory, DRIVER_FILE);
 
@@ -673,24 +889,22 @@ async function readDriver(
   }
 
   const manifest = resolveManifest(vendor, driver);
-  const ownName = manifest.transport.startsWith(`${vendor.id}/`)
-    ? manifest.transport.slice(vendor.id.length + 1)
-    : null;
 
-  if (ownName !== null && !(ownName in vendor.transports)) {
-    throw new Error(`${manifest.id} names ${manifest.transport}, which the vendor does not ship`);
+  if (manifest.transport.startsWith(`${vendor.id}/`) && !own.has(manifest.transport)) {
+    throw new Error(
+      `${manifest.id} names ${manifest.transport}, which no connection of the vendor declares`,
+    );
   }
 
-  // `polling` is served as the option it stands for, so nothing past the loader has to know it.
-  const setup = withPollingField(
-    await readBundleFile(integrationSetupSchema, directory, manifest.setup),
-  );
+  const options =
+    manifest.options === undefined ? NO_FIELDS : await readOptions(directory, manifest.options);
   const identity = {
     manifest,
     vendorId: vendor.id,
     driverId: driver.id,
     driverName: driver.name,
-    setup,
+    options,
+    connectionIds: [],
     directory,
   };
 
@@ -720,49 +934,169 @@ async function readDriver(
   };
 }
 
+/** A connection whose own file was read, before what it reaches is known. */
+type ConnectionRead = Omit<ConnectionDeclaration, 'transports' | 'driverIds' | 'discovery'>;
+
 /**
- * Reads one driver directory, if it is a driver at all.
+ * Reads one connection directory, and finds every module it names, relative to its folder.
  *
- * @param vendor - The vendor it belongs to.
- * @param directory - The directory to look at.
+ * @param vendorId - The vendor it belongs to.
+ * @param directory - The connection.
  * @param resolve - How modules are found.
- * @returns What it declares, why it does not hold, or null when the directory is not a driver.
+ * @returns What its file says.
+ * @throws {Error} When the file is malformed, names another folder, or names a module that is not
+ * there.
  */
-async function readIfDriver(
-  vendor: VendorManifest,
+async function readConnection(
+  vendorId: string,
   directory: string,
   resolve: ResolveModule,
-): Promise<DriverDeclaration | BundleFailure | null> {
-  // A directory with no driver manifest is not a driver anybody meant to install - notes, an
-  // editor's leftovers, a build's chunks - so it is passed over rather than reported as broken.
-  if (!(await isFile(path.join(directory, DRIVER_FILE)))) {
-    return null;
+): Promise<ConnectionRead> {
+  const file = await readBundleFile(connectionFileSchema, directory, CONNECTION_FILE);
+
+  if (file.id !== path.basename(directory)) {
+    throw new Error(
+      `The connection in ${path.basename(directory)} calls itself ${file.id}; the two must agree`,
+    );
   }
 
-  try {
-    return await readDriver(vendor, directory, resolve);
-  } catch (error: unknown) {
-    return { directory, message: errorMessage(error), vendorId: vendor.id };
+  const group = resolveGroup(file, CONNECTION_FILE);
+  const modules = await Promise.all(
+    connectionModulesOf(file).map(
+      async (name) =>
+        [
+          name,
+          await moduleOf(resolve, directory, name, `${vendorId}'s connection ${file.id}`),
+        ] as const,
+    ),
+  );
+
+  return {
+    file,
+    directory,
+    fields: group.fields,
+    constants: group.constants,
+    modules: new Map(modules),
+  };
+}
+
+/**
+ * The transports and stream sources the vendor ships, from the connections that declare them. Each
+ * is declared once: another connection that carries its devices over it names it by its id.
+ *
+ * @param vendorId - The vendor.
+ * @param connections - Its connections whose files hold.
+ * @returns Its own transports and stream sources, found.
+ * @throws {Error} When two connections declare one name.
+ */
+function ownModulesOf(
+  vendorId: string,
+  connections: readonly ConnectionRead[],
+): { readonly transports: DeclaredModule[]; readonly streams: DeclaredModule[] } {
+  const declared = {
+    transport: new Map<string, { readonly by: string; readonly module: DeclaredModule }>(),
+    stream: new Map<string, { readonly by: string; readonly module: DeclaredModule }>(),
+  };
+
+  for (const connection of connections) {
+    const { file } = connection;
+    const entries =
+      file.kind === 'broker'
+        ? []
+        : [
+            ...file.transports.flatMap((entry) =>
+              typeof entry === 'string' ? [] : [{ what: 'transport' as const, ...entry }],
+            ),
+            ...file.streams.map((stream) => ({ what: 'stream' as const, ...stream })),
+          ];
+
+    for (const entry of entries) {
+      const taken = declared[entry.what].get(entry.name);
+
+      if (taken !== undefined) {
+        throw new Error(
+          `The ${entry.what} ${vendorId}/${entry.name} is declared by both ${taken.by} and ${file.id}: declare it once, and name it by its id in the other`,
+        );
+      }
+
+      declared[entry.what].set(entry.name, {
+        by: file.id,
+        module: {
+          name: entry.name,
+          path: connection.modules.get(entry.module) ?? '',
+          ...('wires' in entry && entry.wires !== undefined ? { wires: entry.wires } : {}),
+        },
+      });
+    }
+  }
+
+  return {
+    transports: [...declared.transport.values()].map((each) => each.module),
+    streams: [...declared.stream.values()].map((each) => each.module),
+  };
+}
+
+/**
+ * Refuses a connection that names a transport of the vendor's that no connection declares, or one
+ * of another vendor's - to carry its devices on, or to probe them with. Vendors load in no
+ * particular order, so leaning on another's transport would work or not by luck; the platform's
+ * transports are unqualified and always there.
+ *
+ * @param vendorId - The vendor.
+ * @param file - The connection.
+ * @param own - The transports the vendor ships, by id.
+ * @throws {Error} When it does.
+ */
+function checkNamedTransports(
+  vendorId: string,
+  file: ConnectionFile,
+  own: ReadonlySet<string>,
+): void {
+  const probe =
+    (file.kind === 'device' || file.kind === 'gateway') &&
+    file.identify !== undefined &&
+    !('module' in file.identify)
+      ? file.identify.probe?.transport
+      : undefined;
+  const named = [
+    ...(file.kind === 'broker'
+      ? []
+      : file.transports.filter((entry): entry is string => typeof entry === 'string')),
+    ...(probe === undefined ? [] : [probe]),
+  ];
+
+  for (const transport of named) {
+    const slash = transport.indexOf('/');
+
+    if (slash !== -1 && transport.slice(0, slash) !== vendorId) {
+      throw new Error(
+        `${file.id} names ${transport}, which belongs to another vendor; a connection uses the platform's transports or its own vendor's`,
+      );
+    }
+
+    if (slash !== -1 && !own.has(transport)) {
+      throw new Error(`${file.id} names ${transport}, which no connection of the vendor declares`);
+    }
   }
 }
 
 /**
- * Checks a vendor's discovery against its drivers: one code mapped by two drivers, a probe over a
- * transport the vendor does not ship.
+ * Checks a connection's discovery against its drivers: one code mapped by two drivers of a
+ * connection that does not probe, pairing through a driver it does not reach.
  *
- * @param vendor - The vendor's manifest.
- * @param discovery - Its `discovery.json`.
- * @param drivers - The drivers it is checked against.
+ * @param vendorId - The vendor.
+ * @param discovery - What the connection says.
+ * @param drivers - The drivers it reaches.
  * @returns The plan.
  * @throws {Error} When it does not hold.
  */
 function planDiscovery(
-  vendor: VendorManifest,
+  vendorId: string,
   discovery: VendorDiscovery,
   drivers: readonly Pick<DriverDeclaration, 'driverId' | 'driverName' | 'manifest'>[],
 ): DiscoveryPlan {
-  const plan = resolveDiscovery(
-    vendor.id,
+  return resolveDiscovery(
+    vendorId,
     discovery,
     drivers.map((driver) => ({
       id: driver.driverId,
@@ -773,64 +1107,86 @@ function planDiscovery(
       modelCodes: driver.manifest.modelCodes,
     })),
   );
-  const probed = discovery.probe?.transport;
-
-  if (probed?.startsWith(`${vendor.id}/`) === true) {
-    const name = probed.slice(vendor.id.length + 1);
-
-    if (!(name in vendor.transports)) {
-      throw new Error(`${vendor.id} probes with ${probed}, which the vendor does not ship`);
-    }
-  }
-
-  return plan;
 }
 
 /**
- * Reads a vendor's `discovery.json` and finds the modules it names: listeners, and the judge of
- * who adds a device.
+ * Completes a connection with the drivers it reaches: its transports, its drivers, and its
+ * discovery, checked against them.
  *
- * @param vendor - The vendor's manifest.
- * @param directory - The vendor's directory.
- * @param drivers - The drivers whose files hold.
- * @param resolve - How modules are found.
- * @returns The declaration and its modules.
- * @throws {Error} When the file is malformed, does not hold against the drivers, or names a
- * module that is not there.
+ * @param vendorId - The vendor.
+ * @param connection - The connection, its file read.
+ * @param drivers - The vendor's drivers, each with the connections that reach it.
+ * @returns The connection.
+ * @throws {Error} When a service connection does not reach exactly one driver, or its discovery
+ * does not hold against its drivers.
  */
-async function readDiscovery(
-  vendor: VendorManifest,
-  directory: string,
+function declareConnection(
+  vendorId: string,
+  connection: ConnectionRead,
   drivers: readonly DriverDeclaration[],
-  resolve: ResolveModule,
-): Promise<NonNullable<VendorDeclaration['discovery']>> {
-  const declaration = await readBundleFile(vendorDiscoverySchema, directory, DISCOVERY_FILE);
+): ConnectionDeclaration {
+  const { file } = connection;
+  const reached = drivers.filter((driver) => driver.connectionIds.includes(file.id));
 
-  planDiscovery(vendor, declaration, drivers);
+  if (file.kind === 'service' && reached.length !== 1) {
+    // Its fields are that one driver's: with two, nothing would say which a device is.
+    throw new Error(
+      `A service connection reaches exactly one driver, and ${file.id} reaches ${String(reached.length)}`,
+    );
+  }
 
-  const named = [
-    ...declaration.listen.flatMap((listened) => ('module' in listened ? [listened.module] : [])),
-    ...(typeof declaration.adopt === 'string' ? [] : [declaration.adopt.module]),
-  ];
-  const modules = await Promise.all(
-    named.map(
-      async (file) =>
-        [file, await moduleOf(resolve, directory, file, `${vendor.id}'s discovery`)] as const,
+  const discovery = composeDiscovery(file);
+
+  if (discovery !== undefined) {
+    planDiscovery(vendorId, discovery, reached);
+  }
+
+  return {
+    ...connection,
+    transports: transportsOf(
+      vendorId,
+      file,
+      reached.map((driver) => driver.manifest),
     ),
-  );
+    driverIds: reached.map((driver) => driver.driverId),
+    ...(discovery === undefined ? {} : { discovery }),
+  };
+}
 
-  return { declaration, modules: new Map(modules) };
+/**
+ * Reads one card directory: its `card.json`, never its code.
+ *
+ * @param directory - The card.
+ * @returns The card.
+ * @throws {Error} When the file is malformed or names another folder.
+ */
+async function readCard(directory: string): Promise<LoadedCard> {
+  const file = await readBundleFile(cardFileSchema, directory, CARD_FILE);
+
+  if (file.id !== path.basename(directory)) {
+    throw new Error(
+      `The card in ${path.basename(directory)} calls itself ${file.id}; the two must agree`,
+    );
+  }
+
+  return { file, directory };
 }
 
 /**
  * Reads every file of one vendor directory and checks it, importing nothing.
  *
+ * Beside each file's own schema, the rules across files: an own transport or stream declared by
+ * one connection only, every transport of the vendor's a connection names declared, every driver
+ * reached by a connection, a service connection with exactly one driver, `twinsPrefer` naming
+ * connections.
+ *
  * @param directory - The vendor.
  * @param options - What it must call itself, the runtime it is checked against, the version a
  * source tree is read with, and how modules are found.
- * @returns What the vendor declares, with the drivers and the discovery that do not hold.
- * @throws {Error} When the vendor itself is malformed: its manifest, its logo, its setup, its
- * runtime range, its containers, a module it names, or a directory with no driver in it.
+ * @returns What the vendor declares, with the drivers, connections and cards that do not hold.
+ * @throws {Error} When the vendor itself is malformed: its manifest, its logo, its settings, its
+ * account, its runtime range, its containers, a transport declared twice, `twinsPrefer`, a module
+ * it names, or a directory with no driver in it.
  */
 export async function readVendorDirectory(
   directory: string,
@@ -869,87 +1225,132 @@ export async function readVendorDirectory(
     );
   }
 
-  const transports = await Promise.all(
-    Object.entries(manifest.transports).map(async ([name, entry]) => ({
-      name,
-      path: await moduleOf(
-        resolve,
-        directory,
-        transportModuleOf(entry),
-        `${manifest.id} transport ${name}`,
-      ),
-    })),
-  );
-  const streams = await Promise.all(
-    Object.entries(manifest.streams).map(async ([name, file]) => ({
-      name,
-      path: await moduleOf(resolve, directory, file, `${manifest.id} stream ${name}`),
-    })),
-  );
-  let account: VendorDeclaration['account'];
-
-  if (manifest.account !== undefined) {
-    const declaration = await readBundleFile(accountDeclarationSchema, directory, manifest.account);
-
-    account = {
-      declaration,
-      module: await moduleOf(resolve, directory, declaration.module, `${manifest.id}'s account`),
-    };
-  }
-
-  const setup =
-    manifest.setup === undefined
-      ? NO_SETUP
-      : withPollingField(await readBundleFile(integrationSetupSchema, directory, manifest.setup));
+  const declaredSettings = await readOptionalFile(settingsFileSchema, directory, SETTINGS_FILE);
+  const settings =
+    declaredSettings === undefined ? NO_FIELDS : resolveGroup(declaredSettings, SETTINGS_FILE);
+  const declaredAccount = await readOptionalFile(accountDeclarationSchema, directory, ACCOUNT_FILE);
+  const account =
+    declaredAccount === undefined
+      ? undefined
+      : {
+          declaration: declaredAccount,
+          module: await moduleOf(
+            resolve,
+            directory,
+            declaredAccount.module,
+            `${manifest.id}'s account`,
+          ),
+        };
   const logo =
     manifest.logo === undefined ? undefined : await readLogo(directory, manifest.logo.path);
-  const containerProblems = containerDependencyProblems(manifest.containers, setup);
+  const containerProblems = containerDependencyProblems(manifest.containers, settings);
 
   if (containerProblems.length > 0) {
     throw new Error(containerProblems.join('; '));
   }
 
-  const results = await Promise.all(
-    (await subdirectories(directory)).map(async (name) =>
-      readIfDriver(manifest, path.join(directory, name), resolve),
-    ),
+  const read = await readFolders(
+    path.join(directory, CONNECTIONS_DIRECTORY),
+    CONNECTION_FILE,
+    expectedId,
+    async (folder) => readConnection(manifest.id, folder, resolve),
   );
-  const drivers = results.filter(
-    (result): result is DriverDeclaration => result !== null && !('message' in result),
-  );
-  const failures = results.filter(
-    (result): result is BundleFailure => result !== null && 'message' in result,
+  const failures: BundleFailure[] = [...read.failures];
+  const connectionIds = new Set([
+    ...read.found.map((connection) => connection.file.id),
+    ...read.failures.map((failure) => path.basename(failure.directory)),
+  ]);
+
+  for (const id of manifest.twinsPrefer ?? []) {
+    if (!connectionIds.has(id)) {
+      throw new Error(`twinsPrefer names ${id}, which is not one of ${manifest.id}'s connections`);
+    }
+  }
+
+  const { transports, streams } = ownModulesOf(manifest.id, read.found);
+  const own = new Set(transports.map((transport) => `${manifest.id}/${transport.name}`));
+  const checked = read.found.filter((connection) => {
+    try {
+      checkNamedTransports(manifest.id, connection.file, own);
+
+      return true;
+    } catch (error: unknown) {
+      failures.push({
+        directory: connection.directory,
+        message: errorMessage(error),
+        vendorId: expectedId,
+      });
+
+      return false;
+    }
+  });
+  const driversRead = await readFolders(
+    path.join(directory, DRIVERS_DIRECTORY),
+    DRIVER_FILE,
+    expectedId,
+    async (folder) => readDriver(manifest, folder, resolve, own),
   );
 
-  if (drivers.length === 0 && failures.length === 0) {
+  if (driversRead.found.length === 0 && driversRead.failures.length === 0) {
     throw new Error(`${manifest.id} ships no driver, so there is nothing to add a device with`);
   }
 
-  let discovery: VendorDeclaration['discovery'];
+  failures.push(...driversRead.failures);
 
-  if (drivers.length > 0 && (await isFile(path.join(directory, DISCOVERY_FILE)))) {
+  const drivers: DriverDeclaration[] = [];
+
+  for (const driver of driversRead.found) {
+    const reachedBy = checked
+      .filter((connection) => listsDriver(manifest.id, connection.file, driver.manifest))
+      .map((connection) => connection.file.id);
+
+    if (reachedBy.length === 0) {
+      // Nothing could add a device of it: no wizard step asks for it, no broker hands it one.
+      failures.push({
+        directory: driver.directory,
+        message: `${driver.manifest.id} runs on ${driver.manifest.transport}, which no connection lists`,
+        vendorId: expectedId,
+      });
+    } else {
+      drivers.push({ ...driver, connectionIds: reachedBy });
+    }
+  }
+
+  const connections: ConnectionDeclaration[] = [];
+
+  for (const connection of checked) {
     try {
-      discovery = await readDiscovery(manifest, directory, drivers, resolve);
+      connections.push(declareConnection(manifest.id, connection, drivers));
     } catch (error: unknown) {
       failures.push({
-        directory: path.join(directory, DISCOVERY_FILE),
+        directory: connection.directory,
         message: errorMessage(error),
         vendorId: expectedId,
       });
     }
   }
 
+  const cards = await readFolders(
+    path.join(directory, CARDS_DIRECTORY),
+    CARD_FILE,
+    expectedId,
+    readCard,
+  );
+
+  failures.push(...cards.failures);
+
   return {
     manifest,
     directory,
     vendorId: expectedId,
-    setup,
+    settings,
     ...(logo === undefined ? {} : { logo }),
     transports,
     streams,
     ...(account === undefined ? {} : { account }),
-    ...(discovery === undefined ? {} : { discovery }),
+    connections,
     drivers,
+    cards: cards.found,
     failures,
   };
 }
@@ -1086,51 +1487,79 @@ async function instantiateNamed<TBuilt extends { readonly id: string }>(
 }
 
 /**
- * Builds the modules a vendor's discovery names: what it listens with, and its judge.
+ * Builds the modules a connection names - its listeners, its judge, its identify module - and its
+ * plan, against the drivers of it that loaded.
  *
- * @param vendor - The vendor's manifest.
- * @param discovery - Its declaration and modules.
- * @param drivers - The drivers that loaded, whose model codes the plan is checked against.
- * @param sdk - What a discovery module is handed.
+ * @param vendorId - The vendor.
+ * @param connection - What its file says, its modules found.
+ * @param drivers - The vendor's drivers that loaded.
+ * @param sdk - What a module is handed.
  * @param importModule - How a module is imported.
- * @returns The discovery, ready to listen with.
+ * @returns The connection, ready to add and find devices with.
  * @throws {Error} When the plan does not hold against the drivers that loaded, or a module does
- * not export a factory of something to listen with.
+ * not export a factory of what it must build.
  */
-async function instantiateDiscovery(
-  vendor: VendorManifest,
-  discovery: NonNullable<VendorDeclaration['discovery']>,
+async function instantiateConnection(
+  vendorId: string,
+  connection: ConnectionDeclaration,
   drivers: readonly LoadedBundle[],
   sdk: BundleSdk,
   importModule: (file: string) => Promise<unknown>,
-): Promise<LoadedDiscovery> {
+): Promise<LoadedConnection> {
+  const { file, discovery } = connection;
+  const reached = drivers.filter((driver) => connection.driverIds.includes(driver.driverId));
   // Again, against the drivers that loaded: a kind that did not is not proposed.
-  const plan = planDiscovery(vendor, discovery.declaration, drivers);
+  const plan = discovery === undefined ? undefined : planDiscovery(vendorId, discovery, reached);
+
+  /**
+   * Builds one module of the connection: its default export, called with the SDK.
+   *
+   * @param module - Its name, as the connection writes it.
+   * @param what - What it is, for the messages: `discovery module`.
+   * @param methods - What it must have.
+   * @param returns - What it must return, for the message: `a judge`.
+   * @returns What it built.
+   * @throws {Error} When it exports no factory, or builds something without the methods.
+   */
+  const build = async (
+    module: string,
+    what: string,
+    methods: readonly string[],
+    returns: string,
+  ): Promise<unknown> => {
+    const factory = await defaultOf(importModule, connection.modules.get(module) ?? '');
+
+    if (typeof factory !== 'function') {
+      throw new Error(`${vendorId} ${what} ${module} does not default-export a factory`);
+    }
+
+    const built: unknown = (factory as (given: BundleSdk) => unknown)(sdk);
+
+    if (
+      built === null ||
+      typeof built !== 'object' ||
+      methods.some(
+        (method) => typeof (built as Readonly<Record<string, unknown>>)[method] !== 'function',
+      )
+    ) {
+      throw new Error(`${vendorId} ${what} ${module} does not return ${returns}`);
+    }
+
+    return built;
+  };
+
   const sources = await Promise.all(
-    discovery.declaration.listen.map(async (listened): Promise<LoadedListenSource> => {
+    (discovery?.listen ?? []).map(async (listened): Promise<LoadedListenSource> => {
       if ('mdns' in listened) {
         return { kind: 'mdns', service: listened.mdns };
       }
 
-      const factory = await defaultOf(importModule, discovery.modules.get(listened.module) ?? '');
-
-      if (typeof factory !== 'function') {
-        throw new Error(
-          `${vendor.id} discovery module ${listened.module} does not default-export a factory`,
-        );
-      }
-
-      const source: unknown = (factory as (given: BundleSdk) => unknown)(sdk);
-
-      if (
-        source === null ||
-        typeof source !== 'object' ||
-        typeof (source as { readonly listen?: unknown }).listen !== 'function'
-      ) {
-        throw new Error(
-          `${vendor.id} discovery module ${listened.module} does not return something to listen with`,
-        );
-      }
+      const source = await build(
+        listened.module,
+        'discovery module',
+        ['listen'],
+        'something to listen with',
+      );
 
       return {
         kind: 'module',
@@ -1140,37 +1569,85 @@ async function instantiateDiscovery(
       };
     }),
   );
-  const { adopt } = discovery.declaration;
+  const judge =
+    typeof file.adopt === 'string'
+      ? undefined
+      : ((await build(
+          file.adopt.module,
+          'adoption module',
+          ['judge'],
+          'a judge',
+        )) as AdoptionJudge);
+  const identify =
+    (file.kind === 'device' || file.kind === 'gateway') &&
+    file.identify !== undefined &&
+    'module' in file.identify
+      ? file.identify.module
+      : undefined;
+  const identifyModule =
+    identify === undefined
+      ? undefined
+      : ((await build(
+          identify,
+          'identify module',
+          ['identify', 'answer'],
+          'an identify and an answer',
+        )) as ConnectionModule);
 
-  if (typeof adopt === 'string') {
-    return { plan, sources };
-  }
+  return {
+    file,
+    fields: connection.fields,
+    constants: connection.constants,
+    transports: connection.transports,
+    driverIds: reached.map((driver) => driver.driverId),
+    ...(plan === undefined ? {} : { plan }),
+    sources,
+    ...(identifyModule === undefined ? {} : { identifyModule }),
+    ...(judge === undefined ? {} : { judge }),
+  };
+}
 
-  const factory = await defaultOf(importModule, discovery.modules.get(adopt.module) ?? '');
+/**
+ * Whether a vendor's files say it runs code of its own (`bundleHasCode`): what installing it has
+ * to trust.
+ *
+ * @param declaration - What the vendor's files say.
+ * @returns True when anything in it is code: a code driver, a connection's module, an account
+ * module, a card.
+ */
+export function vendorHasCode(declaration: VendorDeclaration): boolean {
+  return bundleHasCode({
+    driverKinds: declaration.drivers.map((driver) => driver.manifest.kind),
+    connectionModules: declaration.connections.reduce(
+      (count, connection) => count + connection.modules.size,
+      0,
+    ),
+    hasAccountModule: declaration.account !== undefined,
+    cards: declaration.cards.length,
+  });
+}
 
-  if (typeof factory !== 'function') {
-    throw new Error(
-      `${vendor.id} adoption module ${adopt.module} does not default-export a factory`,
-    );
-  }
-
-  const judge: unknown = (factory as (given: BundleSdk) => unknown)(sdk);
-
-  if (
-    judge === null ||
-    typeof judge !== 'object' ||
-    typeof (judge as { readonly judge?: unknown }).judge !== 'function'
-  ) {
-    throw new Error(`${vendor.id} adoption module ${adopt.module} does not return a judge`);
-  }
-
-  return { plan, sources, judge: judge as AdoptionJudge };
+/**
+ * Whether anything of the vendor's is imported into the hub: every module it ships but its
+ * cards, which only the browser loads.
+ *
+ * @param declaration - What the vendor's files say.
+ * @returns True when there is.
+ */
+function importsCode(declaration: VendorDeclaration): boolean {
+  return (
+    declaration.transports.length > 0 ||
+    declaration.streams.length > 0 ||
+    declaration.account !== undefined ||
+    declaration.connections.some((connection) => connection.modules.size > 0) ||
+    declaration.drivers.some((driver) => driver.entry !== undefined)
+  );
 }
 
 /**
  * Imports a vendor's code and hands it the SDK: its own transports, stream sources and account
  * first - a driver is only as loadable as the transport it opens - then each driver, then the
- * modules its discovery listens with.
+ * modules of each connection.
  *
  * @param declaration - What the vendor's files say.
  * @param options - The SDK, how to verify and import, where it came from.
@@ -1186,7 +1663,9 @@ export async function instantiateVendor(
   const importModule = options.importModule ?? importFile;
   const failures: BundleFailure[] = [...declaration.failures];
 
-  if (declaration.transports.length > 0) {
+  if (importsCode(declaration)) {
+    // One tier for every module the vendor ships: a stream source, an account module or a
+    // listener is as much its code as a transport is, so each is asked about before any import.
     await options.verifyVendor?.(manifest, directory);
   }
 
@@ -1247,49 +1726,50 @@ export async function instantiateVendor(
     return { vendor: null, failures };
   }
 
-  let discovery: LoadedDiscovery | undefined;
-
-  if (declaration.discovery !== undefined) {
-    try {
-      if (declaration.discovery.modules.size > 0) {
-        // Code, at the tier a vendor's own transport is.
-        await options.verifyVendor?.(manifest, directory);
+  const connected = await Promise.all(
+    declaration.connections.map(async (connection): Promise<LoadedConnection | BundleFailure> => {
+      try {
+        return await instantiateConnection(manifest.id, connection, drivers, sdk, importModule);
+      } catch (error: unknown) {
+        return {
+          directory: connection.directory,
+          message: errorMessage(error),
+          vendorId: declaration.vendorId,
+        };
       }
+    }),
+  );
+  const connections = connected.filter(
+    (result): result is LoadedConnection => 'driverIds' in result,
+  );
 
-      discovery = await instantiateDiscovery(
-        manifest,
-        declaration.discovery,
-        drivers,
-        sdk,
-        importModule,
-      );
-    } catch (error: unknown) {
-      failures.push({
-        directory: path.join(directory, DISCOVERY_FILE),
-        message: errorMessage(error),
-        vendorId: declaration.vendorId,
-      });
-    }
-  }
+  failures.push(...connected.filter((result): result is BundleFailure => 'message' in result));
+
+  const transports = drivers.map((driver) => driver.manifest.transport);
 
   return {
     vendor: {
       manifest,
       origin: options.origin ?? 'installed',
       ...(options.install === undefined ? {} : { install: options.install }),
-      setup: declaration.setup,
+      settings: declaration.settings,
       ...(declaration.logo === undefined ? {} : { logo: declaration.logo }),
-      transports: [...new Set(drivers.map((driver) => driver.manifest.transport))],
-      wires: wiresOf(
-        manifest,
-        drivers.map((driver) => driver.manifest.transport),
-      ),
+      transports: [...new Set(transports)],
+      wires: wiresOf(manifest.id, declaration.transports, transports),
       roles: vendorRolesOf(drivers),
       ownTransports,
       streams,
-      drivers,
-      ...(discovery === undefined ? {} : { discovery }),
+      connections,
+      // The connections that loaded, not the ones declared: a broken one reaches nothing.
+      drivers: drivers.map((driver) => ({
+        ...driver,
+        connectionIds: connections
+          .filter((connection) => connection.driverIds.includes(driver.driverId))
+          .map((connection) => connection.file.id),
+      })),
       ...(account === undefined ? {} : { account }),
+      cards: declaration.cards,
+      hasCode: vendorHasCode(declaration),
       directory,
       release: options.release,
     },

@@ -28,6 +28,7 @@ import type {
 } from '@nebulahome/contracts';
 
 import type { defineAccount } from './account.js';
+import type { defineConnection } from './connection-module.js';
 import type * as infraredCodes from './infrared-codes.js';
 import type { Integration } from './integration.js';
 import type { defineStreamSource, OpenRtsp, StreamSource } from './stream.js';
@@ -525,6 +526,9 @@ export type BundleSdk = {
 
   /** How an account's sign-in module is written, as defineTransport is for a transport. */
   readonly defineAccount: typeof defineAccount;
+
+  /** How a connection's recognition module is written, as defineAccount is for a sign-in. */
+  readonly defineConnection: typeof defineConnection;
 
   /** Unpacking what a vendor's cloud packs. */
   readonly codecs: BundleCodecs;

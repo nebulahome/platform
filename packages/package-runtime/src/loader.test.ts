@@ -5,6 +5,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { defineConnection } from './connection-module.js';
 import { INSTALL_MARKER_FILE, type InstallMarker } from './install-marker.js';
 import {
   findVendorFolder,
@@ -21,6 +22,24 @@ let root = '';
 /** The smallest vendor there is. */
 const VENDOR = { id: 'acme', version: '1.0.0', sdk: '^1.0.0', name: 'Acme' };
 
+/** Its local network: an address typed, the device asked who it is. */
+const LAN = {
+  id: 'lan',
+  kind: 'device',
+  transports: ['http'],
+  fields: [{ key: 'host', use: 'host', isRequired: true }],
+  identify: {
+    probe: { transport: 'http', op: 'get', args: { path: '/status' } },
+    identity: { externalId: 'id', model: 'model' },
+  },
+};
+
+/** The same, carrying its devices over a transport of the vendor's own as well. */
+const LAN_WIRE = {
+  ...LAN,
+  transports: ['http', { name: 'wire', module: './wire.js', wires: ['udp'] }],
+};
+
 /** One declarative driver of it. */
 const DRIVER = {
   id: 'relay',
@@ -28,11 +47,14 @@ const DRIVER = {
   transport: 'http',
   kind: 'declarative',
   profile: './profile.json',
-  setup: './setup.json',
+  options: './options.json',
 };
 
-/** What adding a relay asks. */
-const SETUP = { transport: { fields: [{ key: 'host', type: 'text', label: 'Address' }] } };
+/** What a relay's owner may set on it, and how often it is read. */
+const OPTIONS = {
+  fields: [{ key: 'inverted', type: 'boolean', label: 'Inverted' }],
+  polling: { default: 10, min: 2 },
+};
 
 /** The relay's profile. */
 const PROFILE = {
@@ -43,6 +65,7 @@ const PROFILE = {
   },
   entities: [
     {
+      key: 'switch',
       domain: 'switch',
       capabilities: { on_off: {} },
       state: { on_off: { isOn: 'relay.on' } },
@@ -83,20 +106,23 @@ async function write(folder: string, files: Record<string, unknown>): Promise<vo
 }
 
 /**
- * Writes the vendor with its relay into a folder.
+ * Writes the vendor with its local network and its relay into a folder.
  *
  * @param folder - The vendor's folder, relative to the root.
  * @param manifest - Its manifest.
+ * @param connection - Its one connection.
  * @returns A promise that settles once it is on disk.
  */
 async function writeVendor(
   folder: string,
   manifest: Record<string, unknown> = VENDOR,
+  connection: Record<string, unknown> = LAN,
 ): Promise<void> {
   await write(folder, { 'manifest.json': manifest });
-  await write(`${folder}/relay`, {
+  await write(`${folder}/connections/lan`, { 'connection.json': connection });
+  await write(`${folder}/drivers/relay`, {
     'driver.json': DRIVER,
-    'setup.json': SETUP,
+    'options.json': OPTIONS,
     'profile.json': PROFILE,
   });
 }
@@ -114,7 +140,7 @@ function options(
   return {
     runtimeVersion: '1.0.0',
     createSdk: () => ({
-      sdk: { version: '1.0.0', z, defineTransport } as unknown as BundleSdk,
+      sdk: { version: '1.0.0', z, defineTransport, defineConnection } as unknown as BundleSdk,
       release: async () => {
         released.count += 1;
 
@@ -144,32 +170,84 @@ afterEach(async () => {
 
 describe('readVendorDirectory', () => {
   it('reads every file and imports nothing', async () => {
-    await writeVendor('acme', { ...VENDOR, transports: { wire: './wire.js' } });
-    await write('acme', { 'wire.js': 'throw new Error("imported");' });
+    await writeVendor('acme', VENDOR, LAN_WIRE);
+    await write('acme/connections/lan', { 'wire.js': 'throw new Error("imported");' });
 
     const declaration = await readVendorDirectory(path.join(root, 'acme'), {
       runtimeVersion: '1.0.0',
     });
 
-    expect(declaration.drivers.map((driver) => driver.driverId)).toEqual(['relay']);
-    expect(declaration.transports).toEqual([
-      { name: 'wire', path: path.join(root, 'acme', 'wire.js') },
-    ]);
     expect(declaration.failures).toEqual([]);
+    expect(declaration.drivers.map((driver) => [driver.driverId, driver.connectionIds])).toEqual([
+      ['relay', ['lan']],
+    ]);
+    expect(declaration.transports).toEqual([
+      {
+        name: 'wire',
+        path: path.join(root, 'acme', 'connections', 'lan', 'wire.js'),
+        wires: ['udp'],
+      },
+    ]);
+    expect(
+      declaration.connections.map(({ file, transports, driverIds }) => [
+        file.id,
+        transports,
+        driverIds,
+      ]),
+    ).toEqual([['lan', ['http', 'acme/wire'], ['relay']]]);
   });
 
-  it('reads a modbus driver’s template, every entity given its id', async () => {
+  it('spells out standard fields, and serves polling as the option it stands for', async () => {
     await writeVendor('acme');
-    await write('acme/meter', {
+
+    const declaration = await readVendorDirectory(path.join(root, 'acme'));
+    const [host] = declaration.connections[0]?.fields ?? [];
+
+    expect(host).toMatchObject({ key: 'host', type: 'text', label: 'Address', isRequired: true });
+    expect(declaration.drivers[0]?.options.fields.map((field) => field.key)).toEqual([
+      'inverted',
+      'pollInterval',
+    ]);
+    expect(declaration.settings).toEqual({ constants: {}, fields: [] });
+  });
+
+  it('reads settings.json and account.json by their names', async () => {
+    await writeVendor('acme');
+    await write('acme', {
+      'settings.json': { fields: [{ key: 'region', type: 'text', label: 'Region' }] },
+      'account.json': {
+        name: 'Acme account',
+        fields: { fields: [{ key: 'email', type: 'text', label: 'Email' }] },
+        identity: 'email',
+        module: './account.js',
+      },
+      'account.js': 'throw new Error("imported");',
+    });
+
+    const declaration = await readVendorDirectory(path.join(root, 'acme'));
+
+    expect(declaration.settings.fields.map((field) => field.key)).toEqual(['region']);
+    expect(declaration.account?.module).toBe(path.join(root, 'acme', 'account.js'));
+  });
+
+  it('reads a modbus driver’s template, reached through the Modbus broker', async () => {
+    await writeVendor('acme');
+    await write('acme/connections/modbus', {
+      'connection.json': {
+        id: 'modbus',
+        kind: 'broker',
+        use: 'modbus',
+        match: { match: [{ path: 'values.serial', exists: true }] },
+      },
+    });
+    await write('acme/drivers/meter', {
       'driver.json': {
         id: 'meter',
         name: 'Meter',
         transport: 'modbus',
         kind: 'modbus',
         template: './template.json',
-        setup: './setup.json',
       },
-      'setup.json': { transport: { fields: [] } },
       'template.json': {
         name: 'Meter',
         entities: [
@@ -188,12 +266,20 @@ describe('readVendorDirectory', () => {
     const meter = declaration.drivers.find((driver) => driver.driverId === 'meter');
 
     expect(declaration.failures).toEqual([]);
-    expect(meter?.modbusTemplate?.entities[0]?.id).toBe('power');
+    expect(meter?.connectionIds).toEqual(['modbus']);
+    expect(meter?.modbusTemplate?.entities).toHaveLength(1);
   });
 
   it('drops the $schema an editor reads at the top of each file', async () => {
-    await writeVendor('acme', { $schema: './manifest.schema.json', ...VENDOR });
-    await write('acme/relay', {
+    await writeVendor(
+      'acme',
+      { $schema: './manifest.schema.json', ...VENDOR },
+      {
+        $schema: '../../connection.schema.json',
+        ...LAN,
+      },
+    );
+    await write('acme/drivers/relay', {
       'driver.json': { $schema: '../driver.schema.json', ...DRIVER },
       'profile.json': { $schema: '../profile.schema.json', ...PROFILE },
     });
@@ -204,24 +290,29 @@ describe('readVendorDirectory', () => {
     expect(declaration.drivers).toHaveLength(1);
   });
 
-  it('says which module a vendor names is not in the bundle', async () => {
-    await writeVendor('acme', { ...VENDOR, transports: { wire: './wire.js' } });
+  it('says which module a connection names is not in the bundle, and what it leaves unreached', async () => {
+    await writeVendor('acme', VENDOR, LAN_WIRE);
 
-    await expect(readVendorDirectory(path.join(root, 'acme'))).rejects.toThrow(
-      'acme transport wire names ./wire.js, which is not in the bundle',
-    );
+    const declaration = await readVendorDirectory(path.join(root, 'acme'));
+
+    expect(declaration.failures.map((failure) => failure.message)).toEqual([
+      "acme's connection lan names ./wire.js, which is not in the bundle",
+      'acme/relay runs on http, which no connection lists',
+    ]);
   });
 
   it('finds modules where it is told: a source tree written in TypeScript', async () => {
-    await writeVendor('acme', { ...VENDOR, transports: { wire: './wire.js' } });
-    await write('acme', { 'wire.ts': 'export default () => null;' });
+    await writeVendor('acme', VENDOR, LAN_WIRE);
+    await write('acme/connections/lan', { 'wire.ts': 'export default () => null;' });
 
     const declaration = await readVendorDirectory(path.join(root, 'acme'), {
       resolveModule: async (directory, file) =>
         Promise.resolve(path.join(directory, file.replace(/\.js$/u, '.ts'))),
     });
 
-    expect(declaration.transports[0]?.path).toBe(path.join(root, 'acme', 'wire.ts'));
+    expect(declaration.transports[0]?.path).toBe(
+      path.join(root, 'acme', 'connections', 'lan', 'wire.ts'),
+    );
   });
 
   it('reads a source manifest with the version and range the build writes', async () => {
@@ -253,6 +344,141 @@ describe('readVendorDirectory', () => {
     });
 
     expect(declaration.vendorId).toBe('acme');
+  });
+});
+
+describe('readVendorDirectory, across files', () => {
+  it('refuses a transport of its own declared by two connections', async () => {
+    await writeVendor('acme', VENDOR, LAN_WIRE);
+    await write('acme/connections/lan', { 'wire.js': TRANSPORT });
+    await write('acme/connections/local', {
+      'connection.json': { ...LAN_WIRE, id: 'local' },
+      'wire.js': TRANSPORT,
+    });
+
+    await expect(readVendorDirectory(path.join(root, 'acme'))).rejects.toThrow(
+      'The transport acme/wire is declared by both lan and local',
+    );
+  });
+
+  it('lets another connection name a transport of its own by its id, and refuses one nobody declares', async () => {
+    await writeVendor('acme', VENDOR, LAN_WIRE);
+    await write('acme/connections/lan', { 'wire.js': TRANSPORT });
+    await write('acme/connections/local', {
+      'connection.json': {
+        id: 'local',
+        kind: 'device',
+        isAddable: false,
+        transports: ['acme/wire'],
+      },
+    });
+    await write('acme/connections/ghost', {
+      'connection.json': {
+        id: 'ghost',
+        kind: 'device',
+        isAddable: false,
+        transports: ['acme/ghost'],
+      },
+    });
+
+    const declaration = await readVendorDirectory(path.join(root, 'acme'));
+
+    expect(declaration.connections.map((connection) => connection.file.id)).toEqual([
+      'lan',
+      'local',
+    ]);
+    expect(declaration.failures).toEqual([
+      {
+        directory: path.join(root, 'acme', 'connections', 'ghost'),
+        message: 'ghost names acme/ghost, which no connection of the vendor declares',
+        vendorId: 'acme',
+      },
+    ]);
+  });
+
+  it('reaches a driver from every connection that lists its transport, and refuses one none does', async () => {
+    await writeVendor('acme');
+    await write('acme/connections/local', {
+      'connection.json': { id: 'local', kind: 'device', isAddable: false, transports: ['http'] },
+    });
+    await write('acme/drivers/bulb', {
+      'driver.json': { id: 'bulb', name: 'Bulb', transport: 'matter', kind: 'matter' },
+    });
+
+    const declaration = await readVendorDirectory(path.join(root, 'acme'));
+
+    expect(declaration.drivers.map((driver) => [driver.driverId, driver.connectionIds])).toEqual([
+      ['relay', ['lan', 'local']],
+    ]);
+    expect(declaration.failures.map((failure) => failure.message)).toEqual([
+      'acme/bulb runs on matter, which no connection lists',
+    ]);
+  });
+
+  it('refuses a service connection that reaches more than one driver', async () => {
+    await writeVendor('acme');
+    await write('acme/connections/api', {
+      'connection.json': { id: 'api', kind: 'service', transports: ['http'] },
+    });
+    await write('acme/drivers/plug', {
+      'driver.json': { ...DRIVER, id: 'plug', name: 'Plug' },
+      'options.json': OPTIONS,
+      'profile.json': PROFILE,
+    });
+
+    const declaration = await readVendorDirectory(path.join(root, 'acme'));
+
+    expect(declaration.failures.map((failure) => failure.message)).toEqual([
+      'A service connection reaches exactly one driver, and api reaches 2',
+    ]);
+  });
+
+  it("checks each connection's discovery against the drivers it reaches", async () => {
+    await writeVendor('acme');
+    await write('acme/connections/hub', {
+      'connection.json': {
+        ...LAN,
+        id: 'hub',
+        kind: 'gateway',
+        children: { find: [{ mdns: '_acme._tcp' }] },
+        pairing: { driver: 'ghost', open: 'open', close: 'close', state: 'state' },
+      },
+    });
+
+    const declaration = await readVendorDirectory(path.join(root, 'acme'));
+
+    expect(declaration.failures.map((failure) => failure.message)).toEqual([
+      'acme pairs through ghost, which is not one of its drivers',
+    ]);
+  });
+
+  it('refuses twinsPrefer naming something that is not one of its connections', async () => {
+    await writeVendor('acme', { ...VENDOR, twins: ['mac'], twinsPrefer: ['cloud'] });
+
+    await expect(readVendorDirectory(path.join(root, 'acme'))).rejects.toThrow(
+      "twinsPrefer names cloud, which is not one of acme's connections",
+    );
+  });
+
+  it('reads cards, and reports one that calls itself after another folder', async () => {
+    const card = {
+      id: 'duo',
+      name: 'Duo',
+      icon: 'light',
+      sizes: ['small'],
+      component: './card.js',
+    };
+
+    await writeVendor('acme');
+    await write('acme/cards/duo', { 'card.json': card });
+    await write('acme/cards/trio', { 'card.json': card });
+
+    const declaration = await readVendorDirectory(path.join(root, 'acme'));
+
+    expect(declaration.cards.map((each) => each.file.id)).toEqual(['duo']);
+    expect(declaration.failures.map((failure) => failure.message)).toEqual([
+      'The card in trio calls itself duo; the two must agree',
+    ]);
   });
 });
 
@@ -306,9 +532,9 @@ describe('loadBundleDirectory', () => {
 
   it('gives a vendor the roles its profiles declare, and each driver what it declares', async () => {
     await writeVendor('acme');
-    await write('acme/blaster', {
+    await write('acme/drivers/blaster', {
       'driver.json': { ...DRIVER, id: 'blaster', name: 'Blaster' },
-      'setup.json': SETUP,
+      'options.json': OPTIONS,
       'profile.json': {
         ...PROFILE,
         infrared: { signals: ['ir'], receives: true },
@@ -330,19 +556,17 @@ describe('loadBundleDirectory', () => {
   });
 
   it('gives a code driver the roles its driver.json declares', async () => {
-    await writeVendor('acme', { ...VENDOR, transports: { wire: './wire.js' } });
-    await write('acme', { 'wire.js': TRANSPORT });
-    await write('acme/node', {
+    await writeVendor('acme', VENDOR, LAN_WIRE);
+    await write('acme/connections/lan', { 'wire.js': TRANSPORT });
+    await write('acme/drivers/node', {
       'driver.json': {
         id: 'node',
         name: 'Node',
         transport: 'acme/wire',
         kind: 'code',
         entry: './index.js',
-        setup: './setup.json',
         bluetoothProxy: { modes: ['passive', 'active'] },
       },
-      'setup.json': SETUP,
       'index.js': "export default { transport: 'acme/wire' };",
     });
 
@@ -351,21 +575,19 @@ describe('loadBundleDirectory', () => {
 
     expect(failures).toEqual([]);
     expect(vendors[0]?.roles).toEqual(['bluetooth-proxy']);
+    expect(vendors[0]?.wires).toEqual(['http', 'udp']);
     expect(node?.bluetoothProxy).toEqual({ modes: ['passive', 'active'] });
     expect(node?.infrared).toBeUndefined();
+    expect(node?.connectionIds).toEqual(['lan']);
   });
 
-  it('runs a driver of kind infrared as the platform’s remote, with no file of its own', async () => {
+  it('runs a driver of kind infrared as the platform’s remote, through the infrared broker', async () => {
     await write('acme', { 'manifest.json': VENDOR });
-    await write('acme/remote', {
-      'driver.json': {
-        id: 'remote',
-        name: 'Remote',
-        transport: 'infrared',
-        kind: 'infrared',
-        setup: './setup.json',
-      },
-      'setup.json': SETUP,
+    await write('acme/connections/ir', {
+      'connection.json': { id: 'ir', kind: 'broker', use: 'infrared' },
+    });
+    await write('acme/drivers/remote', {
+      'driver.json': { id: 'remote', name: 'Remote', transport: 'infrared', kind: 'infrared' },
     });
 
     const { vendors, failures } = await loadBundleDirectory({ directory: root, ...options() });
@@ -373,22 +595,111 @@ describe('loadBundleDirectory', () => {
     expect(failures).toEqual([]);
     expect(vendors[0]?.roles).toEqual([]);
     expect(vendors[0]?.drivers[0]?.integration.transport).toBe('infrared');
+    expect(vendors[0]?.connections[0]?.transports).toEqual(['infrared']);
   });
 
   it('builds the transports a vendor ships with the SDK it is handed', async () => {
-    await writeVendor('acme', { ...VENDOR, transports: { wire: './wire.js' } });
-    await write('acme', { 'wire.js': TRANSPORT });
+    await writeVendor('acme', VENDOR, LAN_WIRE);
+    await write('acme/connections/lan', { 'wire.js': TRANSPORT });
 
     const { vendors } = await loadBundleDirectory({ directory: root, ...options() });
 
     expect(vendors[0]?.ownTransports.map((transport) => transport.id)).toEqual(['acme/wire']);
+    expect(vendors[0]?.hasCode).toBe(true);
+  });
+
+  it('loads each connection: its plan, where it listens, its judge and its identify module', async () => {
+    await writeVendor('acme', VENDOR, {
+      ...LAN,
+      find: [{ mdns: '_acme._tcp' }, { module: './listen.js' }],
+      identify: { module: './identify.js' },
+      adopt: { module: './judge.js' },
+    });
+    await write('acme/connections/lan', {
+      'listen.js': 'export default () => ({ listen: async function* listen() {} });',
+      'judge.js': "export default () => ({ judge: async () => ({ adopt: 'owner' }) });",
+      'identify.js': `export default (sdk) => sdk.defineConnection({
+  identify: async () => ({ kind: 'connected', devices: [{ externalId: 'a1', modelCode: null }] }),
+  answer: async () => ({ kind: 'failed', message: 'unused', canAddAnyway: false }),
+});`,
+    });
+
+    const { vendors, failures } = await loadBundleDirectory({ directory: root, ...options() });
+    const [lan] = vendors[0]?.connections ?? [];
+
+    expect(failures).toEqual([]);
+    expect(lan?.plan?.drivers.map((driver) => driver.id)).toEqual(['relay']);
+    expect(lan?.sources.map((source) => source.kind)).toEqual(['mdns', 'module']);
+    expect(lan?.judge).toBeDefined();
+    await expect(
+      lan?.identifyModule?.identify({}, { signal: AbortSignal.timeout(1000) }),
+    ).resolves.toEqual({ kind: 'connected', devices: [{ externalId: 'a1', modelCode: null }] });
+  });
+
+  it('reports a connection whose module builds nothing, and loads the vendor without it', async () => {
+    await writeVendor('acme', VENDOR, { ...LAN, identify: { module: './identify.js' } });
+    await write('acme/connections/lan', { 'identify.js': 'export default () => ({});' });
+
+    const { vendors, failures } = await loadBundleDirectory({ directory: root, ...options() });
+
+    expect(failures.map((failure) => failure.message)).toEqual([
+      'acme identify module ./identify.js does not return an identify and an answer',
+    ]);
+    expect(vendors[0]?.connections).toEqual([]);
+    expect(vendors[0]?.drivers[0]?.connectionIds).toEqual([]);
+  });
+
+  it('asks verifyVendor before importing any code of the vendor’s, an account module included', async () => {
+    await writeVendor('acme');
+    await write('acme', {
+      'account.json': {
+        name: 'Acme account',
+        fields: { fields: [{ key: 'email', type: 'text', label: 'Email' }] },
+        identity: 'email',
+        module: './account.js',
+      },
+      'account.js': 'throw new Error("imported");',
+    });
+
+    const { vendors, failures } = await loadBundleDirectory({
+      directory: root,
+      ...options(),
+      verifyVendor: () => {
+        throw new Error('acme is not signed');
+      },
+    });
+
+    expect(vendors).toEqual([]);
+    expect(failures.map((failure) => failure.message)).toEqual(['acme is not signed']);
+  });
+
+  it('says a vendor of profiles has no code, and one with a card has', async () => {
+    await writeVendor('acme');
+
+    const plain = await loadBundleDirectory({ directory: root, ...options() });
+
+    await write('acme/cards/duo', {
+      'card.json': {
+        id: 'duo',
+        name: 'Duo',
+        icon: 'light',
+        sizes: ['small'],
+        component: './card.js',
+      },
+    });
+
+    const carded = await loadBundleDirectory({ directory: root, ...options() });
+
+    expect(plain.vendors[0]?.hasCode).toBe(false);
+    expect(carded.vendors[0]?.hasCode).toBe(true);
+    expect(carded.vendors[0]?.cards.map((card) => card.file.id)).toEqual(['duo']);
   });
 
   it('lets go of what a vendor opened when its code does not build', async () => {
     const released = { count: 0 };
 
-    await writeVendor('acme', { ...VENDOR, transports: { wire: './wire.js' } });
-    await write('acme', { 'wire.js': 'export default 42;' });
+    await writeVendor('acme', VENDOR, LAN_WIRE);
+    await write('acme/connections/lan', { 'wire.js': 'export default 42;' });
 
     const { vendors, failures } = await loadBundleDirectory({
       directory: root,
@@ -408,7 +719,7 @@ describe('loadBundleDirectory', () => {
 
   it('names the vendor of a driver that fails, for its page', async () => {
     await writeVendor('acme');
-    await write('acme/broken', { 'driver.json': { ...DRIVER, id: 'broken' } });
+    await write('acme/drivers/broken', { 'driver.json': { ...DRIVER, id: 'broken' } });
 
     const { failures } = await loadBundleDirectory({ directory: root, ...options() });
 

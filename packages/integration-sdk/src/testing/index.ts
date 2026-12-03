@@ -54,7 +54,7 @@ export type {
   BundleFailure,
   LoadedAccount,
   LoadedBundle,
-  LoadedDiscovery,
+  LoadedConnection,
   LoadedListenSource,
   LoadedVendor,
   SightingIdentity,

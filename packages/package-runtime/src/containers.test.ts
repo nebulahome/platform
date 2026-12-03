@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { integrationSetupSchema } from '@nebulahome/contracts';
+import { setupGroupSchema } from '@nebulahome/contracts';
 
 import {
   containerDependenciesSchema,
@@ -50,28 +50,25 @@ const DECLARED = containerDependenciesSchema.parse([
   },
 ]);
 
-const SETUP = integrationSetupSchema.parse({
-  transport: { fields: [] },
-  options: {
-    fields: [
-      {
-        key: 'connection',
-        type: 'choice',
-        label: 'Adapter connection',
-        choices: [
-          { value: 'usb', label: 'USB' },
-          { value: 'network', label: 'Network' },
-        ],
-        default: 'usb',
-      },
-      { key: 'serialPath', type: 'text', label: 'Serial port' },
-      { key: 'networkAddress', type: 'text', label: 'Address' },
-      { key: 'webInterface', type: 'boolean', label: 'Web interface' },
-      { key: 'webPort', type: 'number', label: 'Port' },
-      { key: 'channel', type: 'number', label: 'Channel' },
-      { key: 'logLevel', type: 'text', label: 'Log level' },
-    ],
-  },
+const SETUP = setupGroupSchema.parse({
+  fields: [
+    {
+      key: 'connection',
+      type: 'choice',
+      label: 'Adapter connection',
+      choices: [
+        { value: 'usb', label: 'USB' },
+        { value: 'network', label: 'Network' },
+      ],
+      default: 'usb',
+    },
+    { key: 'serialPath', type: 'text', label: 'Serial port' },
+    { key: 'networkAddress', type: 'text', label: 'Address' },
+    { key: 'webInterface', type: 'boolean', label: 'Web interface' },
+    { key: 'webPort', type: 'number', label: 'Port' },
+    { key: 'channel', type: 'number', label: 'Channel' },
+    { key: 'logLevel', type: 'text', label: 'Log level' },
+  ],
 });
 
 describe('containerDependenciesSchema', () => {
@@ -106,7 +103,7 @@ describe('containerDependencyProblems', () => {
 
   it('names a setting the vendor does not ask', () => {
     expect(containerDependencyProblems(DECLARED, undefined)).toContain(
-      "zigbee2mqtt reads the setting serialPath, which the vendor's setup.json does not ask",
+      "zigbee2mqtt reads the setting serialPath, which the vendor's settings.json does not ask",
     );
   });
 });
@@ -218,7 +215,7 @@ describe('renderContainers', () => {
 
     expect(builder).toMatchObject({ ingress: { port: 6052 }, hostNetwork: true });
     expect(containerDependencyProblems(declared, undefined)).toEqual([
-      "builder reads the setting port, which the vendor's setup.json does not ask",
+      "builder reads the setting port, which the vendor's settings.json does not ask",
     ]);
   });
 });

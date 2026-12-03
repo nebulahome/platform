@@ -48,9 +48,11 @@ import {
   type Association,
   type BrokerSource,
   type Discovered,
+  type DiscoveryPlan,
   type DiscoveryProbe,
   type Integration,
   type AccountHandle,
+  type LoadedVendor,
   type ListenerStatus,
   type MdnsAnnouncement,
   type PassedOverSighting,
@@ -68,13 +70,51 @@ import type { ModbusSighting } from '../modbus/broker.js';
 import type { MqttSighting } from '../mqtt/broker.js';
 import type { DismissalStore } from '../persistence/dismissed.js';
 
-import type { LoadedDiscovery, LoadedListenSource } from './bundles.js';
+import type { LoadedListenSource } from './bundles.js';
 
-/** A vendor that can be discovered: its id and its loaded discovery. */
+/** How one connection's devices are found: its plan, where it listens, and its judge. */
+export type ConnectionDiscovery = {
+  readonly plan: DiscoveryPlan;
+  readonly sources: readonly LoadedListenSource[];
+
+  /** Its judge of who adds each device, when `adopt` names a module. */
+  readonly judge?: AdoptionJudge;
+};
+
+/**
+ * One connection of a vendor that can be discovered: the vendor's id - what everything heard is
+ * keyed by - the connection's, and its loaded discovery.
+ */
 export type DiscoveryVendor = {
   readonly id: string;
-  readonly discovery: LoadedDiscovery;
+  readonly connectionId: string;
+  readonly discovery: ConnectionDiscovery;
 };
+
+/**
+ * Every connection of a vendor that finds or recognises devices, as discovery registers it: one
+ * entry per connection, a service connection having none.
+ *
+ * @param vendor - The vendor, loaded.
+ * @returns Its entries.
+ */
+export function discoveryVendorsOf(vendor: LoadedVendor): DiscoveryVendor[] {
+  return vendor.connections.flatMap((connection) =>
+    connection.plan === undefined
+      ? []
+      : [
+          {
+            id: vendor.manifest.id,
+            connectionId: connection.file.id,
+            discovery: {
+              plan: connection.plan,
+              sources: connection.sources,
+              ...(connection.judge === undefined ? {} : { judge: connection.judge }),
+            },
+          },
+        ],
+  );
+}
 
 /** Which driver and model a configuration being tried reaches. */
 export type Detected = {
@@ -826,7 +866,10 @@ export class DiscoveryService {
 
     this.#options.logger.info({ vendor: vendorId }, 'Looking for devices');
 
-    return { vendors: vendors.map((vendor) => vendor.id), lookingForMs: SCAN_DURATION_MS };
+    return {
+      vendors: [...new Set(vendors.map((vendor) => vendor.id))],
+      lookingForMs: SCAN_DURATION_MS,
+    };
   }
 
   /**
@@ -914,8 +957,14 @@ export class DiscoveryService {
    * the device.
    */
   public async detect(kind: string, transportConfig: JsonObject): Promise<Detected | undefined> {
-    const [vendorId = ''] = kind.split('/');
-    const vendor = this.#options.vendors.find((candidate) => candidate.id === vendorId);
+    const [vendorId = '', driverId = ''] = kind.split('/');
+    // The vendor's connection that probes and reaches the driver: a vendor has one entry each.
+    const vendor = this.#options.vendors.find(
+      (candidate) =>
+        candidate.id === vendorId &&
+        candidate.discovery.plan.discovery.probe !== undefined &&
+        candidate.discovery.plan.drivers.some((driver) => driver.id === driverId),
+    );
     const probe = vendor?.discovery.plan.discovery.probe;
 
     if (vendor === undefined || probe === undefined) {
@@ -1903,7 +1952,13 @@ export class DiscoveryService {
   ): { readonly vendor: DiscoveryVendor; readonly association: Association } | undefined {
     const [vendorId = '', driverId = ''] = kind.split('/');
     const vendor =
-      own.id === vendorId ? own : this.#options.vendors.find((each) => each.id === vendorId);
+      own.id === vendorId
+        ? own
+        : this.#options.vendors.find(
+            (each) =>
+              each.id === vendorId &&
+              each.discovery.plan.drivers.some((candidate) => candidate.id === driverId),
+          );
     const driver = vendor?.discovery.plan.drivers.find((each) => each.id === driverId);
 
     if (vendor === undefined || driver === undefined) {

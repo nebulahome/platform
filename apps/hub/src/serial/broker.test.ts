@@ -73,16 +73,18 @@ function upsVendor(): LoadedVendor {
   return {
     manifest: { id: 'acme-ups', name: 'Acme UPS' },
     drivers: [],
-    discovery: {
-      plan: resolveDiscovery(
-        'acme-ups',
-        vendorDiscoverySchema.parse({
-          serial: { match: [{ path: 'vendorId', equals: '0665' }] },
-        }),
-        [{ id: 'ups', name: 'UPS', kind: 'serial', transport: 'acme-ups/line', models: [] }],
-      ),
-      sources: [],
-    },
+    connections: [
+      {
+        plan: resolveDiscovery(
+          'acme-ups',
+          vendorDiscoverySchema.parse({
+            serial: { match: [{ path: 'vendorId', equals: '0665' }] },
+          }),
+          [{ id: 'ups', name: 'UPS', kind: 'serial', transport: 'acme-ups/line', models: [] }],
+        ),
+        sources: [],
+      },
+    ],
   } as unknown as LoadedVendor;
 }
 

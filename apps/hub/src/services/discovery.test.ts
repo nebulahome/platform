@@ -38,8 +38,13 @@ import type { MatterSighting } from '../matter/broker.js';
 import type { ModbusSighting } from '../modbus/broker.js';
 import type { DismissalStore } from '../persistence/dismissed.js';
 
-import type { LoadedListenSource } from './bundles.js';
-import { DiscoveryService, SCAN_DURATION_MS, type DiscoveryVendor } from './discovery.js';
+import type { LoadedListenSource, LoadedVendor } from './bundles.js';
+import {
+  discoveryVendorsOf,
+  DiscoveryService,
+  SCAN_DURATION_MS,
+  type DiscoveryVendor,
+} from './discovery.js';
 import {
   platformBluetoothVendor,
   platformInfraredVendor,
@@ -150,7 +155,6 @@ function relayIntegration(): Integration {
       models: ['Relay One', 'Relay Two'],
       kind: 'declarative',
       profile: './profile.json',
-      setup: './setup.json',
     }),
     integrationProfileSchema.parse({
       discovery: {
@@ -158,7 +162,7 @@ function relayIntegration(): Integration {
         claim: [{ path: 'kind', equals: 'relay' }],
         identity: { externalId: 'id' },
       },
-      entities: [{ domain: 'switch', capabilities: { on_off: {} }, state: {} }],
+      entities: [{ key: 'switch', domain: 'switch', capabilities: { on_off: {} }, state: {} }],
     }),
   );
 }
@@ -232,6 +236,7 @@ function acme(
 ): DiscoveryVendor {
   return {
     id: 'acme',
+    connectionId: 'lan',
     discovery: {
       plan: resolveDiscovery('acme', vendorDiscoverySchema.parse(file), [
         {
@@ -245,6 +250,23 @@ function acme(
       sources,
     },
   };
+}
+
+/**
+ * The one broker connection of a platform vendor, as discovery takes the devices no vendor does.
+ *
+ * @param vendor - The platform vendor.
+ * @returns Its entry.
+ * @throws {Error} When it has none.
+ */
+function platformEntry(vendor: LoadedVendor): DiscoveryVendor {
+  const [entry] = discoveryVendorsOf(vendor);
+
+  if (entry === undefined) {
+    throw new Error(`${vendor.manifest.id} has no broker connection`);
+  }
+
+  return entry;
 }
 
 /**
@@ -1303,6 +1325,7 @@ describe('DiscoveryService and the Matter fabric', () => {
   it('gives a device to the vendor whose rules take it, and the rest to the platform, at once', async () => {
     const acme: DiscoveryVendor = {
       id: 'acme',
+      connectionId: 'broker',
       discovery: {
         plan: resolveDiscovery(
           'acme',
@@ -1347,7 +1370,7 @@ describe('DiscoveryService and the Matter fabric', () => {
 
           return () => undefined;
         },
-        vendor: { id: 'matter', discovery: platform.discovery ?? acme.discovery },
+        vendor: platformEntry(platform),
       },
     });
 
@@ -1377,6 +1400,7 @@ describe('DiscoveryService and the Modbus broker', () => {
   it('adds each device as the driver its template is, without asking any rules', async () => {
     const acme: DiscoveryVendor = {
       id: 'acme',
+      connectionId: 'broker',
       discovery: {
         plan: resolveDiscovery(
           'acme',
@@ -1422,7 +1446,7 @@ describe('DiscoveryService and the Modbus broker', () => {
           sighting('modbus-3', 'modbus/generic'),
         ],
         onChange: () => () => undefined,
-        vendor: { id: 'modbus', discovery: platform.discovery ?? acme.discovery },
+        vendor: platformEntry(platform),
       },
     });
 
@@ -1447,6 +1471,7 @@ describe('DiscoveryService and the Bluetooth broker', () => {
   it('adds a device being added as the model its advert names, among many', async () => {
     const acme: DiscoveryVendor = {
       id: 'acme',
+      connectionId: 'broker',
       discovery: {
         plan: resolveDiscovery(
           'acme',
@@ -1507,7 +1532,7 @@ describe('DiscoveryService and the Bluetooth broker', () => {
           } as unknown as BluetoothSighting,
         ],
         onChange: () => () => undefined,
-        vendor: { id: 'bluetooth', discovery: platform.discovery! },
+        vendor: platformEntry(platform),
       },
     });
 
@@ -1554,10 +1579,7 @@ describe('DiscoveryService and the Infrared broker', () => {
       infrared: {
         devices: () => [remote('infrared-1'), remote('infrared-2')],
         onChange: () => () => undefined,
-        vendor: {
-          id: 'infrared',
-          discovery: platform.discovery!,
-        },
+        vendor: platformEntry(platform),
       },
     });
 

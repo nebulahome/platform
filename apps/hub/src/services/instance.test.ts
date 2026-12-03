@@ -8,13 +8,13 @@ import {
   busSubjects,
   parseEntityId,
   stateReportSchema,
-  type EntityId,
   type StateReport,
 } from '@nebulahome/contracts';
 import { createLogger, type PlatformLogger } from '@nebulahome/logging';
 import {
   bundleManifestSchema,
   createDeclarativeIntegration,
+  EntityIds,
   integrationProfileSchema,
   type Integration,
   type TransportConnection,
@@ -45,7 +45,6 @@ function relay(): Integration {
       transport: 'http',
       kind: 'declarative',
       profile: './profile.json',
-      setup: './setup.json',
     }),
     integrationProfileSchema.parse({
       discovery: {
@@ -56,13 +55,14 @@ function relay(): Integration {
       entities: [
         {
           domain: 'switch',
+          key: 'switch',
           capabilities: { on_off: {} },
           state: { on_off: { isOn: 'relay.on' } },
           commands: { 'on_off.turn_on': { op: 'get', args: { path: '/relay/on' } } },
         },
         {
           domain: 'update',
-          objectId: 'firmware',
+          key: 'firmware',
           capabilities: { update: {} },
           state: {
             update: {
@@ -122,9 +122,9 @@ function harness(
       externalId: 'relay-one',
       descriptor: { device: { id: 'relay-one' }, relay: {} },
     },
-    entities: new Map<string, EntityId>([
-      ['', RELAY],
-      ['firmware', FIRMWARE],
+    entities: new EntityIds([
+      [{ key: 'switch' }, RELAY],
+      [{ key: 'firmware' }, FIRMWARE],
     ]),
   });
 

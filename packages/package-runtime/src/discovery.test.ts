@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { composeDiscovery, connectionFileSchema, MODULE_SIGHTING_IDENTITY } from './connection.js';
 import {
   adoptionVerdictSchema,
   associateBroker,
@@ -16,7 +17,7 @@ import {
 /**
  * Shelly's discovery: an mDNS service, a probe, and where the probe's answer says who it is.
  *
- * @returns The file, as it would be read from `discovery.json`.
+ * @returns The discovery, as the loader composes it from the connection.
  */
 function shellyDiscovery(): Record<string, unknown> {
   return {
@@ -50,28 +51,47 @@ function shellyDrivers(): DiscoveryDriver[] {
   ];
 }
 
-describe('vendorDiscoverySchema', () => {
-  it('reads an mDNS service, a probe and where the answer says who the device is', () => {
-    const parsed = vendorDiscoverySchema.parse(shellyDiscovery());
+describe('composeDiscovery', () => {
+  /** Shelly's local network: an mDNS service, a probe, and where the answer says who it is. */
+  const LAN = {
+    id: 'lan',
+    kind: 'device',
+    transports: ['http'],
+    find: [{ mdns: '_shelly._tcp' }],
+    identify: {
+      probe: { transport: 'shelly/rpc', op: 'call', args: { method: 'Shelly.GetDeviceInfo' } },
+      identity: { externalId: 'id', name: 'name', model: 'model', swVersion: 'ver' },
+    },
+  };
 
-    expect(parsed.listen).toEqual([{ mdns: '_shelly._tcp' }]);
-    expect(parsed.probe?.transport).toBe('shelly/rpc');
-    expect(parsed.match).toEqual([]);
+  /**
+   * Reads a connection and composes its discovery.
+   *
+   * @param connection - The `connection.json`.
+   * @returns What the matching reads.
+   */
+  const composed = (connection: Record<string, unknown>) =>
+    composeDiscovery(connectionFileSchema.parse(connection));
+
+  it('listens where the connection finds, and probes and reads as its identify rules say', () => {
+    const discovery = composed(LAN);
+
+    expect(discovery?.listen).toEqual([{ mdns: '_shelly._tcp' }]);
+    expect(discovery?.probe?.transport).toBe('shelly/rpc');
+    expect(discovery?.match).toEqual([]);
+    expect(discovery?.adopt).toBe('owner');
   });
 
-  it('lets a vendor listen with a module of its own, for a protocol the platform does not speak', () => {
-    const parsed = vendorDiscoverySchema.parse({
-      listen: [{ module: './lan/discovery.js' }],
-      identity: { externalId: 'device', model: 'sku' },
-    });
+  it('lets a connection listen with a module of its own, for a protocol the platform does not speak', () => {
+    const discovery = composed({ ...LAN, find: [{ module: './discovery.js' }] });
 
     // On the house's network unless it says otherwise: most listeners hear multicast.
-    expect(parsed.listen).toEqual([{ module: './lan/discovery.js', lan: true }]);
+    expect(discovery?.listen).toEqual([{ module: './discovery.js', lan: true }]);
   });
 
   it('holds an mDNS service to the underscored form the protocol uses', () => {
     const withService = (mdns: string): boolean =>
-      vendorDiscoverySchema.safeParse({ ...shellyDiscovery(), listen: [{ mdns }] }).success;
+      connectionFileSchema.safeParse({ ...LAN, find: [{ mdns }] }).success;
 
     expect(withService('_ewelink._tcp')).toBe(true);
     expect(withService('_hue._udp')).toBe(true);
@@ -80,39 +100,68 @@ describe('vendorDiscoverySchema', () => {
   });
 
   it('refuses a source it does not know, so a future one fails where it is written', () => {
-    expect(
-      vendorDiscoverySchema.safeParse({ ...shellyDiscovery(), listen: [{ ssdp: 'urn:x' }] })
-        .success,
-    ).toBe(false);
-    expect(vendorDiscoverySchema.safeParse({ ...shellyDiscovery(), listen: [] }).success).toBe(
+    expect(connectionFileSchema.safeParse({ ...LAN, find: [{ ssdp: 'urn:x' }] }).success).toBe(
       false,
     );
   });
 
-  it('requires the model from a vendor that does not probe', () => {
-    // Without a probe there is no answer for the drivers' own claims to read, so the model code
-    // is the only way to the driver.
-    expect(
-      vendorDiscoverySchema.safeParse({
-        listen: [{ mdns: '_nanoleafapi._tcp' }],
-        identity: { name: 'instance' },
-      }).success,
-    ).toBe(false);
-    expect(
-      vendorDiscoverySchema.safeParse({
-        listen: [{ mdns: '_nanoleafapi._tcp' }],
-        identity: { model: 'txt.md', name: 'instance' },
-      }).success,
-    ).toBe(true);
-  });
-
   it('holds every expression to a path', () => {
     expect(
-      vendorDiscoverySchema.safeParse({
-        ...shellyDiscovery(),
-        identity: { model: 'model.toUpperCase()' },
+      connectionFileSchema.safeParse({
+        ...LAN,
+        identify: { ...LAN.identify, identity: { model: 'model.toUpperCase()' } },
       }).success,
     ).toBe(false);
+  });
+
+  it("turns a broker connection's rules into its broker's block", () => {
+    const discovery = composed({
+      id: 'matter',
+      kind: 'broker',
+      use: 'matter',
+      match: { match: [{ path: 'vendorId', equals: 5264 }] },
+    });
+
+    expect(discovery?.matter?.model).toBe('productId');
+    expect(discovery?.listen).toEqual([]);
+    expect(composed({ id: 'ir', kind: 'broker', use: 'infrared' })).toMatchObject({
+      listen: [],
+      match: [],
+    });
+  });
+
+  it("adds a cloud's devices by themselves, read by the fields a module answers with", () => {
+    const discovery = composed({
+      id: 'cloud',
+      kind: 'cloud',
+      transports: ['acme/cloud'],
+      find: [{ module: './listener.js', lan: false }],
+    });
+
+    expect(discovery?.adopt).toBe('automatic');
+    expect(discovery?.identity).toEqual(MODULE_SIGHTING_IDENTITY);
+  });
+
+  it("listens for a gateway's children too, and carries its pairing", () => {
+    const pairing = { driver: 'bridge', open: 'permit', close: 'stop', state: 'pairing' };
+    const discovery = composed({
+      ...LAN,
+      kind: 'gateway',
+      children: { find: [{ module: './children.js', lan: false }] },
+      pairing,
+    });
+
+    expect(discovery?.listen).toEqual([
+      { mdns: '_shelly._tcp' },
+      { module: './children.js', lan: false },
+    ]);
+    expect(discovery?.pairing).toEqual(pairing);
+  });
+
+  it('finds nothing for a service connection', () => {
+    expect(
+      composed({ id: 'api', kind: 'service', transports: ['http'], fields: [] }),
+    ).toBeUndefined();
   });
 });
 
@@ -515,8 +564,7 @@ describe('Matter devices', () => {
     ],
   );
 
-  it('needs a source, or Matter rules with at least one condition', () => {
-    expect(vendorDiscoverySchema.safeParse({}).success).toBe(false);
+  it('needs Matter rules with at least one condition, and reads the model from the product id', () => {
     expect(vendorDiscoverySchema.safeParse({ matter: { match: [] } }).success).toBe(false);
     expect(plan.discovery.listen).toEqual([]);
     expect(plan.discovery.matter?.model).toBe('productId');

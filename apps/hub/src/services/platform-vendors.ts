@@ -19,7 +19,6 @@ import {
   INFRARED_REMOTE_KIND,
   INFRARED_TRANSPORT,
   INFRARED_VENDOR,
-  integrationSetupSchema,
   MATTER_GENERIC_KIND,
   MATTER_TRANSPORT,
   MATTER_VENDOR,
@@ -30,22 +29,24 @@ import {
   MQTT_HOUSE_TRANSPORT,
   MQTT_VENDOR,
   type JsonObject,
+  type SetupGroup,
   type TransportWire,
 } from '@nebulahome/contracts';
 import {
   bundleManifestSchema,
+  composeDiscovery,
+  connectionFileSchema,
   createBthomeIntegration,
   createInfraredIntegration,
   createMatterIntegration,
   createModbusIntegration,
   createMqttIntegration,
   resolveDiscovery,
-  vendorDiscoverySchema,
   vendorManifestSchema,
   type Integration,
   type LoadedBundle,
+  type LoadedConnection,
   type LoadedVendor,
-  type VendorDiscovery,
 } from '@nebulahome/package-runtime';
 
 /** What tells one platform vendor from the other. */
@@ -61,16 +62,16 @@ type PlatformVendorSpec = {
   readonly wire: TransportWire;
 
   /**
-   * The vendor's `discovery.json`: its broker's block, a rule every device holds; null for a broker
-   * whose every device names its driver, which no rule is asked of.
+   * Its broker connection's `match`: a rule every device holds; null for a broker whose every
+   * device names its driver, which no rule is asked of.
    */
-  readonly discovery: JsonObject | null;
+  readonly rules: JsonObject | null;
 
   readonly integration: (manifest: { readonly id: string }) => Integration;
 };
 
-/** The discovery of a vendor whose devices each name their driver: added at once, by no rule. */
-const NO_RULES: VendorDiscovery = { listen: [], match: [], identity: {}, adopt: 'automatic' };
+/** What the platform's vendors ask: nothing. */
+const NO_FIELDS: SetupGroup = { constants: {}, fields: [] };
 
 /**
  * Builds one of the platform's vendors.
@@ -81,7 +82,6 @@ const NO_RULES: VendorDiscovery = { listen: [], match: [], identity: {}, adopt: 
  * @returns The vendor, as the loader would hand a bundle over.
  */
 function platformVendor(spec: PlatformVendorSpec, version: string, sdk: string): LoadedVendor {
-  const setup = integrationSetupSchema.parse({ transport: { fields: [] } });
   const driverId = spec.driverKind.slice(spec.id.length + 1);
   const manifest = vendorManifestSchema.parse({
     id: spec.id,
@@ -103,37 +103,61 @@ function platformVendor(spec: PlatformVendorSpec, version: string, sdk: string):
     ...(spec.kind === 'modbus' ? { template: './template.json' } : {}),
     // A code kind names its entry; the platform's mapping is the code, and nothing is read.
     ...(spec.kind === 'bluetooth' ? { entry: './index.js' } : {}),
-    setup: './setup.json',
   });
+  // Its one way in: the broker, every device of which it adds at once.
+  const file = connectionFileSchema.parse({
+    id: spec.kind,
+    kind: 'broker',
+    use: spec.kind,
+    adopt: 'automatic',
+    ...(spec.rules === null ? {} : { match: spec.rules }),
+  });
+  const discovery = composeDiscovery(file);
+  const connection: LoadedConnection = {
+    file,
+    fields: [],
+    constants: {},
+    transports: [spec.transport],
+    driverIds: [driverId],
+    ...(discovery === undefined
+      ? {}
+      : {
+          plan: resolveDiscovery(spec.id, discovery, [
+            {
+              id: driverId,
+              name: spec.driverName,
+              kind: spec.kind,
+              transport: spec.transport,
+              models: [],
+            },
+          ]),
+        }),
+    sources: [],
+  };
   const driver: LoadedBundle = {
     manifest: driverManifest,
     vendorId: spec.id,
     driverId,
     driverName: spec.driverName,
     integration: spec.integration(driverManifest),
-    setup,
+    options: NO_FIELDS,
+    connectionIds: [file.id],
     directory: '',
   };
 
   return {
     manifest,
     origin: 'platform',
-    setup,
+    settings: NO_FIELDS,
     transports: [spec.transport],
     wires: [spec.wire],
     ownTransports: [],
     streams: [],
+    connections: [connection],
     drivers: [driver],
-    discovery: {
-      plan: resolveDiscovery(
-        spec.id,
-        spec.discovery === null
-          ? NO_RULES
-          : vendorDiscoverySchema.parse({ ...spec.discovery, adopt: 'automatic' }),
-        [{ id: driverId, name: spec.driverName, transport: spec.transport, models: [] }],
-      ),
-      sources: [],
-    },
+    cards: [],
+    // The platform's own code, which installing nothing has to trust.
+    hasCode: false,
     directory: '',
 
     /**
@@ -164,7 +188,7 @@ export function platformMatterVendor(version: string, sdk: string): LoadedVendor
       driverKind: MATTER_GENERIC_KIND,
       driverName: 'Matter device',
       wire: 'matter',
-      discovery: { matter: { match: [{ path: 'nodeId', exists: true }] } },
+      rules: { match: [{ path: 'nodeId', exists: true }] },
       integration: createMatterIntegration,
     },
     version,
@@ -191,7 +215,7 @@ export function platformMqttVendor(version: string, sdk: string): LoadedVendor {
       driverKind: MQTT_GENERIC_KIND,
       driverName: 'MQTT device',
       wire: 'mqtt',
-      discovery: { mqtt: { match: [{ path: 'deviceKey', exists: true }] } },
+      rules: { match: [{ path: 'deviceKey', exists: true }] },
       integration: createMqttIntegration,
     },
     version,
@@ -218,7 +242,7 @@ export function platformModbusVendor(version: string, sdk: string): LoadedVendor
       driverKind: MODBUS_GENERIC_KIND,
       driverName: 'Modbus device',
       wire: 'modbus',
-      discovery: { modbus: { match: [{ path: 'deviceKey', exists: true }] } },
+      rules: { match: [{ path: 'deviceKey', exists: true }] },
       integration: createModbusIntegration,
     },
     version,
@@ -246,9 +270,7 @@ export function platformBluetoothVendor(version: string, sdk: string): LoadedVen
       driverKind: BTHOME_KIND,
       driverName: 'BTHome',
       wire: 'ble',
-      discovery: {
-        bluetooth: { match: [{ path: `serviceData.'${BTHOME_SERVICE_UUID}'`, exists: true }] },
-      },
+      rules: { match: [{ path: `serviceData.'${BTHOME_SERVICE_UUID}'`, exists: true }] },
       integration: createBthomeIntegration,
     },
     version,
@@ -277,7 +299,7 @@ export function platformInfraredVendor(version: string, sdk: string): LoadedVend
       driverName: 'Remote',
       wire: 'ir',
       // Every remote names its driver: the broker proposes it as `infrared/remote`.
-      discovery: null,
+      rules: null,
       integration: createInfraredIntegration,
     },
     version,

@@ -17,13 +17,11 @@ import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 
 import { list } from 'tar';
-import { z } from 'zod';
+import type { z } from 'zod';
 
 import {
   compareVersions,
   packageManifestSchema,
-  packageRequiresSchema,
-  VENDOR_ID_PATTERN,
   type IntegrationIndexEntry,
   type IntegrationRelease,
   type PackageIndexEntry,
@@ -31,31 +29,25 @@ import {
   type PackageRelease,
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
+import {
+  ACCOUNT_FILE,
+  bundleHasCode,
+  CARD_FILE,
+  cardFileSchema,
+  CARDS_DIRECTORY,
+  CONNECTION_FILE,
+  connectionFileSchema,
+  connectionModulesOf,
+  CONNECTIONS_DIRECTORY,
+  DRIVER_FILE,
+  driverManifestSchema,
+  DRIVERS_DIRECTORY,
+  vendorManifestSchema,
+  type VendorManifest,
+} from '@nebulahome/package-runtime';
 
 import { VENDOR_MANIFEST_FILE } from './installer.js';
 import { MANIFEST_FILE } from './package-files.js';
-
-/**
- * A vendor's manifest, as far as a local file's is read: who it is, which release, what it needs.
- * The rest is the hub's to check when it loads the bundle.
- */
-const vendorManifestSchema = z.looseObject({
-  id: z.string().regex(VENDOR_ID_PATTERN),
-  version: z.string().regex(/^\d+\.\d+\.\d+(?:-[\da-z.-]+)?(?:\+[\da-z.-]+)?$/iu),
-  sdk: z.string().min(1).max(64),
-  name: z.string().min(1).max(128),
-  description: z.string().max(512).optional(),
-  url: z.string().max(1024).optional(),
-  color: z
-    .string()
-    .regex(/^#[0-9a-fA-F]{6}$/u)
-    .optional(),
-  internetRequired: z.boolean().default(false),
-  requires: packageRequiresSchema,
-});
-
-/** A vendor's manifest, as a local file's is read. */
-type VendorManifest = z.output<typeof vendorManifestSchema>;
 
 /** One file of a folder, read. */
 type LocalArchive<TManifest> = {
@@ -64,8 +56,8 @@ type LocalArchive<TManifest> = {
   readonly manifest: TManifest;
   readonly sha256: string;
 
-  /** Whether it holds a module of code (`.js`, `.mjs`) as well as its JSON. */
-  readonly hasCode: boolean;
+  /** The other files asked for, parsed, by their path beside the manifest: `drivers/plug/driver.json`. */
+  readonly files: ReadonlyMap<string, unknown>;
 };
 
 /**
@@ -82,53 +74,56 @@ function isManifestEntry(entryPath: string, manifestFile: string): boolean {
 }
 
 /**
- * An archive's manifest, read out of it without unpacking it, and whether it holds code.
+ * The files of an archive with one of some names, read out of it without unpacking it.
  *
  * @param file - The archive.
- * @param manifestFile - The manifest's name.
- * @returns What the manifest holds, as text - undefined when it has none - and whether a module
- *   of code is in it.
+ * @param names - The file names to read, wherever they are.
+ * @returns Each one's text, by its path in the archive (no leading `./`).
  */
-async function readArchive(
-  file: string,
-  manifestFile: string,
-): Promise<{ text: string | undefined; hasCode: boolean }> {
-  const found: { chunks?: Buffer[]; hasCode: boolean } = { hasCode: false };
+async function readArchive(file: string, names: ReadonlySet<string>): Promise<Map<string, string>> {
+  const found = new Map<string, Buffer[]>();
 
   await list({
     file,
 
     /**
-     * Reads the manifest's entry, and none after it; notes a module of code on the way.
+     * Reads the entries with one of the names.
      *
      * @param entryPath - The entry's path.
      * @returns Whether to read it.
      */
-    filter: (entryPath) => {
-      if (/\.m?js$/u.test(entryPath)) {
-        found.hasCode = true;
-      }
-
-      return found.chunks === undefined && isManifestEntry(entryPath, manifestFile);
-    },
+    filter: (entryPath) => names.has(path.posix.basename(entryPath)),
 
     /**
-     * Keeps the manifest's bytes as they are read.
+     * Keeps an entry's bytes as they are read.
      *
-     * @param entry - The manifest's entry.
+     * @param entry - The entry.
      */
     onReadEntry: (entry) => {
       const chunks: Buffer[] = [];
 
-      found.chunks = chunks;
+      found.set(entry.path.replace(/^\.\//u, ''), chunks);
       entry.on('data', (chunk: Buffer) => chunks.push(chunk));
     },
   });
 
-  return {
-    text: found.chunks === undefined ? undefined : Buffer.concat(found.chunks).toString('utf8'),
-    hasCode: found.hasCode,
-  };
+  return new Map(
+    [...found].map(([name, chunks]) => [name, Buffer.concat(chunks).toString('utf8')]),
+  );
+}
+
+/**
+ * A file's JSON, without the `$schema` an editor reads at its top.
+ *
+ * @param text - The file.
+ * @returns What it holds.
+ */
+function jsonOf(text: string): unknown {
+  const parsed = JSON.parse(text) as unknown;
+
+  return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)
+    ? Object.fromEntries(Object.entries(parsed).filter(([key]) => key !== '$schema'))
+    : parsed;
 }
 
 /**
@@ -151,6 +146,7 @@ class LocalArchives<TManifest> {
   readonly #logger: PlatformLogger;
   readonly #schema: z.ZodType<TManifest>;
   readonly #manifestFile: string;
+  readonly #files: ReadonlySet<string>;
   readonly #what: string;
   readonly #read = new Map<string, LocalArchive<TManifest>>();
 
@@ -163,17 +159,20 @@ class LocalArchives<TManifest> {
    * @param manifest.file - The manifest's name.
    * @param manifest.schema - What it holds.
    * @param what - What a release is of, for a message: "a package's".
+   * @param files - The names of the other files to read beside the manifest, wherever they are.
    */
   public constructor(
     folder: string | undefined,
     logger: PlatformLogger,
     manifest: { readonly file: string; readonly schema: z.ZodType<TManifest> },
     what: string,
+    files: readonly string[] = [],
   ) {
     this.#folder = folder;
     this.#logger = logger;
     this.#schema = manifest.schema;
     this.#manifestFile = manifest.file;
+    this.#files = new Set(files);
     this.#what = what;
   }
 
@@ -222,10 +221,12 @@ class LocalArchives<TManifest> {
         return [file, known];
       }
 
-      const { text, hasCode } = await readArchive(file, this.#manifestFile);
-      const parsed = this.#schema.safeParse(
-        text === undefined ? undefined : (JSON.parse(text) as unknown),
+      const texts = await readArchive(file, new Set([this.#manifestFile, ...this.#files]));
+      const manifestPath = [...texts.keys()].find((name) =>
+        isManifestEntry(name, this.#manifestFile),
       );
+      const text = manifestPath === undefined ? undefined : texts.get(manifestPath);
+      const parsed = this.#schema.safeParse(text === undefined ? undefined : jsonOf(text));
 
       if (!parsed.success) {
         this.#logger.warn(
@@ -236,12 +237,19 @@ class LocalArchives<TManifest> {
         return undefined;
       }
 
+      // The bundle is the manifest's folder: its other files by their path in it.
+      const root = manifestPath === undefined ? '' : path.posix.dirname(manifestPath);
+      const prefix = root === '.' ? '' : `${root}/`;
       const read: LocalArchive<TManifest> = {
         size,
         mtimeMs,
         manifest: parsed.data,
         sha256: await sha256Of(file),
-        hasCode,
+        files: new Map(
+          [...texts]
+            .filter(([name]) => name !== manifestPath && name.startsWith(prefix))
+            .map(([name, each]) => [name.slice(prefix.length), jsonOf(each)]),
+        ),
       };
 
       this.#read.set(file, read);
@@ -330,6 +338,68 @@ export class LocalPackageReleases {
   }
 }
 
+/**
+ * The files of a folder of a bundle - `drivers/<id>/driver.json` - parsed by their schema.
+ *
+ * @param files - The bundle's files read out of its archive.
+ * @param directory - The folder: `drivers`.
+ * @param name - The file each of its folders holds: `driver.json`.
+ * @param schema - What the file must be.
+ * @returns Each one parsed, null for one that does not hold.
+ */
+function filesIn<TParsed>(
+  files: ReadonlyMap<string, unknown>,
+  directory: string,
+  name: string,
+  schema: z.ZodType<TParsed>,
+): (TParsed | null)[] {
+  return [...files]
+    .filter(([file]) => {
+      const parts = file.split('/');
+
+      return parts.length === 3 && parts[0] === directory && parts[2] === name;
+    })
+    .map(([, json]) => {
+      const parsed = schema.safeParse(json);
+
+      return parsed.success ? parsed.data : null;
+    });
+}
+
+/**
+ * What a local release of an integration holds that its index entry says: whether it runs code of
+ * its own (`bundleHasCode`), and its cards.
+ *
+ * @param files - The bundle's files read out of its archive.
+ * @returns Whether it has code, and its cards' ids.
+ */
+function bundleFactsOf(files: ReadonlyMap<string, unknown>): {
+  readonly hasCode: boolean;
+  readonly cards: string[];
+} {
+  const drivers = filesIn(files, DRIVERS_DIRECTORY, DRIVER_FILE, driverManifestSchema);
+  const connections = filesIn(files, CONNECTIONS_DIRECTORY, CONNECTION_FILE, connectionFileSchema);
+  const cards = filesIn(files, CARDS_DIRECTORY, CARD_FILE, cardFileSchema);
+  // A file that does not hold may name anything: it is taken for code, which asks for trust.
+  const isBroken = [...drivers, ...connections, ...cards].includes(null);
+
+  return {
+    hasCode:
+      isBroken ||
+      bundleHasCode({
+        driverKinds: drivers.flatMap((driver) => (driver === null ? [] : [driver.kind])),
+        connectionModules: connections.reduce(
+          (count, connection) =>
+            count + (connection === null ? 0 : connectionModulesOf(connection).length),
+          0,
+        ),
+        hasAccountModule: files.has(ACCOUNT_FILE),
+        cards: cards.length,
+      }),
+    cards: cards.flatMap((card) => (card === null ? [] : [card.id])),
+  };
+}
+
 /** The local integrations folder, read when asked. */
 export class LocalIntegrationReleases {
   readonly #archives: LocalArchives<VendorManifest>;
@@ -346,6 +416,7 @@ export class LocalIntegrationReleases {
       logger,
       { file: VENDOR_MANIFEST_FILE, schema: vendorManifestSchema },
       "an integration's",
+      [ACCOUNT_FILE, CONNECTION_FILE, DRIVER_FILE, CARD_FILE],
     );
   }
 
@@ -366,16 +437,19 @@ export class LocalIntegrationReleases {
       internetRequired: manifest.internetRequired,
       models: [],
       versions: files
-        .map(([file, read]): IntegrationRelease => ({
-          version: read.manifest.version,
-          sdk: read.manifest.sdk,
-          requires: read.manifest.requires,
-          bundleKind: read.hasCode ? 'code' : 'declarative',
-          // shortcut: no cards until the loader reads cards/ (F2).
-          cards: [],
-          artifact: { url: pathToFileURL(file).href, sha256: read.sha256, size: read.size },
-          publishedAt: new Date(read.mtimeMs),
-        }))
+        .map(([file, read]): IntegrationRelease => {
+          const facts = bundleFactsOf(read.files);
+
+          return {
+            version: read.manifest.version,
+            sdk: read.manifest.sdk,
+            requires: read.manifest.requires,
+            bundleKind: facts.hasCode ? 'code' : 'declarative',
+            cards: facts.cards,
+            artifact: { url: pathToFileURL(file).href, sha256: read.sha256, size: read.size },
+            publishedAt: new Date(read.mtimeMs),
+          };
+        })
         .sort((left, right) => compareVersions(right.version, left.version)),
     }));
   }

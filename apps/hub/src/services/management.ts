@@ -71,9 +71,14 @@ import {
 import type { JsonObject } from '@nebulahome/contracts';
 import { openSecrets, sealSecrets } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
-import { vendorAdoption, type Registry, type Transport } from '@nebulahome/package-runtime';
+import {
+  vendorAdoption,
+  type DiscoveryPlan,
+  type Registry,
+  type Transport,
+} from '@nebulahome/package-runtime';
 
-import type { LoadedBundle, LoadedVendor } from './bundles.js';
+import { driverSetupOf, vendorSetupOf, type LoadedBundle, type LoadedVendor } from './bundles.js';
 import type { Detected, VendorHearing } from './discovery.js';
 
 /** What the service needs. */
@@ -215,13 +220,17 @@ function detailOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/** The brokers whose rules a connection's plan may hold, as the vendor's card lists them. */
+const RULED_BROKERS = ['matter', 'mqtt', 'modbus', 'serial', 'bluetooth'] as const;
+
 /**
  * What the interface lists a driver by.
  *
+ * @param vendor - Its vendor, whose connection says what reaching it asks.
  * @param bundle - As the loader produced it.
  * @returns The catalogue entry.
  */
-function kindOf(bundle: LoadedBundle): IntegrationKind {
+function kindOf(vendor: LoadedVendor, bundle: LoadedBundle): IntegrationKind {
   const { manifest } = bundle;
 
   return {
@@ -233,7 +242,7 @@ function kindOf(bundle: LoadedBundle): IntegrationKind {
     models: manifest.models,
     ...(manifest.modelSeries === undefined ? {} : { modelSeries: manifest.modelSeries }),
     ...(manifest.defaultIcon === undefined ? {} : { defaultIcon: manifest.defaultIcon }),
-    setup: bundle.setup,
+    setup: driverSetupOf(vendor, bundle),
     ...(manifest.serial === undefined ? {} : { serial: manifest.serial }),
     ...(manifest.webPagePort === undefined ? {} : { webPagePort: manifest.webPagePort }),
     ...(manifest.webPagePath === undefined ? {} : { webPagePath: manifest.webPagePath }),
@@ -254,14 +263,17 @@ function vendorOf(
   packageProblems: readonly string[],
 ): IntegrationVendor {
   const { manifest } = vendor;
-  const pairing = vendor.discovery?.plan.discovery.pairing;
+  const plans = vendor.connections.flatMap((connection) =>
+    connection.plan === undefined ? [] : [connection.plan],
+  );
+  const pairing = plans.find((plan) => plan.discovery.pairing !== undefined)?.discovery.pairing;
 
   return {
     id: manifest.id,
     version: manifest.version,
     origin: vendor.origin,
     install: vendor.install ?? null,
-    hasCode: hasCode(vendor),
+    hasCode: vendor.hasCode,
     name: manifest.name,
     ...(manifest.description === undefined ? {} : { description: manifest.description }),
     ...(manifest.url === undefined ? {} : { url: manifest.url }),
@@ -274,7 +286,7 @@ function vendorOf(
     ...(vendor.roles === undefined || vendor.roles.length === 0
       ? {}
       : { roles: [...vendor.roles] }),
-    setup: vendor.setup,
+    setup: vendorSetupOf(vendor),
     account:
       vendor.account === undefined
         ? null
@@ -288,18 +300,15 @@ function vendorOf(
           },
     discoverySources: [
       ...new Set([
-        ...(vendor.discovery?.sources.map((source) => source.kind) ?? []),
-        ...(vendor.discovery?.plan.discovery.matter === undefined ? [] : (['matter'] as const)),
-        ...(vendor.discovery?.plan.discovery.mqtt === undefined ? [] : (['mqtt'] as const)),
-        ...(vendor.discovery?.plan.discovery.modbus === undefined ? [] : (['modbus'] as const)),
-        ...(vendor.discovery?.plan.discovery.serial === undefined ? [] : (['serial'] as const)),
-        ...(vendor.discovery?.plan.discovery.bluetooth === undefined
-          ? []
-          : (['bluetooth'] as const)),
+        ...vendor.connections.flatMap((connection) =>
+          connection.sources.map((source) => source.kind),
+        ),
+        ...RULED_BROKERS.filter((broker) =>
+          plans.some((plan) => plan.discovery[broker] !== undefined),
+        ),
       ]),
     ],
-    adoption:
-      vendor.discovery === undefined ? 'owner' : vendorAdoption(vendor.discovery.plan.discovery),
+    adoption: adoptionOf(plans),
     twins: manifest.twins ?? [],
     twinsPrefer: manifest.twinsPrefer ?? [],
     pairing:
@@ -311,7 +320,7 @@ function vendorOf(
             closeObjectId: pairing.close,
             stateObjectId: pairing.state,
           },
-    drivers: vendor.drivers.map(kindOf),
+    drivers: vendor.drivers.map((bundle) => kindOf(vendor, bundle)),
     containers: manifest.containers.map((container) => ({
       id: container.id,
       name: container.name,
@@ -330,20 +339,17 @@ function vendorOf(
 }
 
 /**
- * Whether a vendor ships code of its own, which runs inside `hub`: a code driver, a transport, a
- * stream source, an account module or a discovery module.
+ * Who adds a vendor's devices, as its page says it: `automatic` when every connection that finds
+ * devices adds them by itself, the owner otherwise.
  *
- * @param vendor - As the loader produced it.
- * @returns True when it does.
+ * @param plans - The plans of its connections.
+ * @returns Who adds them.
  */
-function hasCode(vendor: LoadedVendor): boolean {
-  return (
-    vendor.drivers.some((driver) => driver.manifest.entry !== undefined) ||
-    vendor.ownTransports.length > 0 ||
-    vendor.streams.length > 0 ||
-    vendor.account !== undefined ||
-    (vendor.discovery?.sources.some((source) => source.kind === 'module') ?? false)
-  );
+function adoptionOf(plans: readonly DiscoveryPlan[]): 'owner' | 'automatic' {
+  // shortcut: one adoption per vendor until the API serves it per connection (F4).
+  return plans.length > 0 && plans.every((plan) => vendorAdoption(plan.discovery) === 'automatic')
+    ? 'automatic'
+    : 'owner';
 }
 
 /** Answers the interface's questions about bundles and configurations. */
@@ -425,22 +431,22 @@ export class ManagementService {
    */
   #adoptionConfig(id: string): DiscoveredConfigReply {
     const found = this.#options.adoptionConfig?.(id) ?? null;
-    const bundle =
+    const vendor =
       found === null
         ? undefined
         : this.#options
             .vendors()
-            .flatMap((vendor) => vendor.drivers)
-            .find((each) => each.manifest.id === found.kind);
+            .find((each) => each.drivers.some((driver) => driver.manifest.id === found.kind));
+    const bundle = vendor?.drivers.find((each) => each.manifest.id === found?.kind);
 
-    if (found === null || bundle === undefined) {
+    if (found === null || vendor === undefined || bundle === undefined) {
       return { transportConfig: {} };
     }
 
     return {
       transportConfig: sealSecrets(
         found.config,
-        secretKeysOf(bundle.setup.transport),
+        secretKeysOf(driverSetupOf(vendor, bundle).transport),
         this.#options.secretsKey,
       ),
     };

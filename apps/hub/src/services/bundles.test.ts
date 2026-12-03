@@ -24,6 +24,7 @@ const PROFILE = {
   },
   entities: [
     {
+      key: 'switch',
       domain: 'switch',
       capabilities: { on_off: {} },
       state: { on_off: { isOn: 'relay.on' } },
@@ -47,15 +48,22 @@ const DRIVER = {
   transport: 'http',
   kind: 'declarative',
   profile: './profile.json',
-  setup: './setup.json',
 };
 
-/** What setting up an instance of it asks. */
-const SETUP = {
-  transport: {
-    fields: [{ key: 'hosts', type: 'list', label: 'Addresses', isRequired: true, minItems: 1 }],
+/** The vendor's local network: what adding a relay asks, and how it is recognised. */
+const LAN = {
+  id: 'lan',
+  kind: 'device',
+  transports: ['http'],
+  fields: [{ key: 'hosts', type: 'list', label: 'Addresses', isRequired: true, minItems: 1 }],
+  identify: {
+    probe: { transport: 'http', op: 'get', args: { path: '/status' } },
+    identity: { externalId: 'device.id', model: 'device.model' },
   },
 };
+
+/** A connection that carries the relay's transport and adds nothing by itself. */
+const LOCAL = { id: 'local', kind: 'device', isAddable: false, transports: ['http'] };
 
 /** A one-pixel SVG, as a logo. */
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" width="1" height="1"/>';
@@ -77,17 +85,19 @@ export default function wire(sdk) {
 /**
  * Writes files into one directory under the temporary root.
  *
- * @param name - The directory, relative to the root: `generic` for a vendor, `generic/relay`
- * for a driver.
- * @param files - What to put in it, keyed by file name. A string is written as is, a Buffer
- * as bytes, anything else as JSON.
+ * @param name - The directory, relative to the root: `generic` for a vendor,
+ * `generic/drivers/relay` for a driver.
+ * @param files - What to put in it, keyed by file name, which may be in a folder of it. A string
+ * is written as is, a Buffer as bytes, anything else as JSON.
  * @returns A promise that settles once the files are on disk.
  */
 async function write(name: string, files: Record<string, unknown>): Promise<void> {
   const directory = path.join(root, name);
+
   await mkdir(directory, { recursive: true });
 
   for (const [file, content] of Object.entries(files)) {
+    await mkdir(path.dirname(path.join(directory, file)), { recursive: true });
     await writeFile(
       path.join(directory, file),
       typeof content === 'string' || Buffer.isBuffer(content) ? content : JSON.stringify(content),
@@ -96,21 +106,26 @@ async function write(name: string, files: Record<string, unknown>): Promise<void
 }
 
 /**
- * Writes the generic vendor with its one relay driver, varying either file.
+ * Writes the generic vendor with its local network and its one relay driver, varying any file.
  *
- * @param vendor - Extra or replaced vendor files.
+ * @param vendor - Extra or replaced vendor files, `connections/lan/…` among them.
  * @param driver - Extra or replaced driver files.
- * @returns A promise that settles once both are on disk.
+ * @param connection - Its local network's `connection.json`.
+ * @returns A promise that settles once they are on disk.
  */
 async function writeRelay(
   vendor: Record<string, unknown> = {},
   driver: Record<string, unknown> = {},
+  connection: Record<string, unknown> = LAN,
 ): Promise<void> {
-  await write('generic', { 'manifest.json': VENDOR, ...vendor });
-  await write('generic/relay', {
+  await write('generic', {
+    'manifest.json': VENDOR,
+    'connections/lan/connection.json': connection,
+    ...vendor,
+  });
+  await write('generic/drivers/relay', {
     'driver.json': DRIVER,
     'profile.json': PROFILE,
-    'setup.json': SETUP,
     ...driver,
   });
 }
@@ -191,7 +206,7 @@ export default function relay(sdk) {
 
     expect(vendors).toEqual([]);
     expect(failures[0]?.message).toBe(
-      "helper reads the setting port, which the vendor's setup.json does not ask",
+      "helper reads the setting port, which the vendor's settings.json does not ask",
     );
   });
 
@@ -212,10 +227,12 @@ export default function relay(sdk) {
 
   it('lists each vendor with its drivers and the transports they speak', async () => {
     await writeRelay();
-    await write('generic/bridge', {
+    await write('generic', {
+      'connections/broker/connection.json': { ...LOCAL, id: 'broker', transports: ['mqtt'] },
+    });
+    await write('generic/drivers/bridge', {
       'driver.json': { ...DRIVER, id: 'bridge', name: 'Bridge', transport: 'mqtt' },
       'profile.json': PROFILE,
-      'setup.json': SETUP,
     });
 
     const { vendors } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
@@ -239,30 +256,27 @@ export default function relay(sdk) {
     expect(result).toEqual({ vendors: [], loaded: [], failures: [] });
   });
 
-  it('reads what setting up an instance asks, for the catalogue to serve', async () => {
+  it('reads what adding a device asks from its connection, and its options from the driver', async () => {
     await writeRelay();
 
-    const { loaded } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
+    const { vendors, loaded } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
-    expect(loaded[0]?.setup.transport.fields.map((field) => field.key)).toEqual(['hosts']);
-    expect(loaded[0]?.setup.options.fields).toEqual([]);
+    expect(vendors[0]?.connections[0]?.fields.map((field) => field.key)).toEqual(['hosts']);
+    expect(loaded[0]?.options.fields).toEqual([]);
+    expect(loaded[0]?.connectionIds).toEqual(['lan']);
   });
 
   it('reads what setting the vendor up asks, when the vendor asks for anything', async () => {
-    // A cloud vendor wants an API key once, not once per device. Its own `setup.json` has the
-    // same grammar as a driver's so the same form and the same checks serve both.
+    // Integration-wide settings only: credentials are the account's.
     await writeRelay({
-      'manifest.json': { ...VENDOR, setup: './setup.json' },
-      'setup.json': {
-        transport: {
-          fields: [{ key: 'apiKey', type: 'secret', label: 'API key', isRequired: true }],
-        },
+      'settings.json': {
+        fields: [{ key: 'region', type: 'text', label: 'Region', isRequired: true }],
       },
     });
 
     const { vendors } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
-    expect(vendors[0]?.setup.transport.fields.map((field) => field.key)).toEqual(['apiKey']);
+    expect(vendors[0]?.settings.fields.map((field) => field.key)).toEqual(['region']);
   });
 
   it('gives a vendor that asks for nothing an empty declaration rather than none', async () => {
@@ -273,10 +287,7 @@ export default function relay(sdk) {
 
     const { vendors } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
-    expect(vendors[0]?.setup).toEqual({
-      transport: { constants: {}, fields: [] },
-      options: { constants: {}, fields: [] },
-    });
+    expect(vendors[0]?.settings).toEqual({ constants: {}, fields: [] });
   });
 
   it('carries the logo as a data URL typed by its extension', async () => {
@@ -326,22 +337,24 @@ export default function relay(sdk) {
     expect(failures[0]?.message).toMatch(/logo/i);
   });
 
-  it('refuses a driver whose setup declaration is missing or malformed', async () => {
-    // A driver with no form is a driver nobody can configure, so it is reported like any other
-    // broken one rather than loaded and then found useless from the interface.
-    await write('generic', { 'manifest.json': VENDOR });
-    await write('generic/relay', { 'driver.json': DRIVER, 'profile.json': PROFILE });
-    await write('generic/other', {
-      'driver.json': { ...DRIVER, id: 'other' },
+  it('refuses a driver whose options file is missing or malformed', async () => {
+    // A form that cannot be drawn is reported like any other broken driver, rather than loaded
+    // and then found useless from the interface.
+    await writeRelay({}, { 'driver.json': { ...DRIVER, options: './options.json' } });
+    await write('generic/drivers/other', {
+      'driver.json': { ...DRIVER, id: 'other', options: './options.json' },
       'profile.json': PROFILE,
-      'setup.json': { transport: { fields: [{ key: 'hosts', type: 'colour', label: 'x' }] } },
+      'options.json': { fields: [{ key: 'hosts', type: 'colour', label: 'x' }] },
     });
 
     const { loaded, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
     expect(loaded).toEqual([]);
     expect(failures.map((failure) => failure.directory).sort()).toEqual(
-      [path.join(root, 'generic', 'other'), path.join(root, 'generic', 'relay')].sort(),
+      [
+        path.join(root, 'generic', 'drivers', 'other'),
+        path.join(root, 'generic', 'drivers', 'relay'),
+      ].sort(),
     );
   });
 
@@ -349,7 +362,7 @@ export default function relay(sdk) {
     // One malformed driver must not take its siblings down with it. The rest load, and the
     // failure is reported so the interface can say which one and why.
     await writeRelay();
-    await write('generic/broken', { 'driver.json': { id: 'broken' } });
+    await write('generic/drivers/broken', { 'driver.json': { id: 'broken' } });
 
     const { vendors, loaded, failures } = await loadBundles({
       directory: root,
@@ -364,7 +377,7 @@ export default function relay(sdk) {
     // failures already say what went wrong; a card would only send the owner to a page that
     // cannot do anything.
     await write('generic', { 'manifest.json': VENDOR });
-    await write('generic/broken', { 'driver.json': { id: 'broken' } });
+    await write('generic/drivers/broken', { 'driver.json': { id: 'broken' } });
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
@@ -395,12 +408,7 @@ export default function relay(sdk) {
     // The directory name is how a kind is looked up on disk and how a catalogue names what it
     // installs. A manifest saying otherwise would be two names for one thing, and whichever
     // one the interface used would be wrong somewhere.
-    await write('generic', { 'manifest.json': { ...VENDOR, id: 'acme' } });
-    await write('generic/relay', {
-      'driver.json': DRIVER,
-      'profile.json': PROFILE,
-      'setup.json': SETUP,
-    });
+    await writeRelay({ 'manifest.json': { ...VENDOR, id: 'acme' } });
 
     const { failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
@@ -437,8 +445,8 @@ export default function relay(sdk) {
   });
 
   it('refuses a declarative driver whose profile is missing', async () => {
-    await write('generic', { 'manifest.json': VENDOR });
-    await write('generic/relay', { 'driver.json': DRIVER, 'setup.json': SETUP });
+    await write('generic', { 'manifest.json': VENDOR, 'connections/lan/connection.json': LAN });
+    await write('generic/drivers/relay', { 'driver.json': DRIVER });
 
     const { failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
@@ -448,7 +456,9 @@ export default function relay(sdk) {
   it('ignores a directory that is not a bundle, at either level', async () => {
     await write('notes', { 'readme.md': '# not a bundle' });
     await writeRelay();
-    await write('generic/docs', { 'readme.md': '# not a driver' });
+    await write('generic/docs', { 'readme.md': '# not a folder of the bundle' });
+    await write('generic/drivers/docs', { 'readme.md': '# not a driver' });
+    await write('generic/connections/notes', { 'readme.md': '# not a connection' });
 
     const { vendors, loaded, failures } = await loadBundles({
       directory: root,
@@ -460,11 +470,9 @@ export default function relay(sdk) {
 
   it('loads a transport the vendor ships and names it after the vendor', async () => {
     await writeRelay(
-      {
-        'manifest.json': { ...VENDOR, transports: { wire: './wire.js' } },
-        'wire.js': TRANSPORT_MODULE,
-      },
+      { 'connections/lan/wire.js': TRANSPORT_MODULE },
       { 'driver.json': { ...DRIVER, transport: 'generic/wire' } },
+      { ...LAN, transports: ['http', { name: 'wire', module: './wire.js' }] },
     );
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
@@ -480,7 +488,6 @@ export default function relay(sdk) {
 
   it("loads a vendor's account: what signing in asks, and the module that signs in", async () => {
     await writeRelay({
-      'manifest.json': { ...VENDOR, account: './account.json' },
       'account.json': {
         name: 'Generic account',
         fields: {
@@ -527,7 +534,6 @@ export default function signIn(sdk) {
 
   it('refuses an account named by a secret, and a module that is not a sign-in', async () => {
     await writeRelay({
-      'manifest.json': { ...VENDOR, account: './account.json' },
       'account.json': {
         name: 'Generic account',
         fields: { fields: [{ key: 'password', type: 'secret', label: 'Password' }] },
@@ -542,7 +548,6 @@ export default function signIn(sdk) {
     expect(first.failures[0]?.message).toMatch(/a secret/u);
 
     await writeRelay({
-      'manifest.json': { ...VENDOR, account: './account.json' },
       'account.json': {
         name: 'Generic account',
         fields: { fields: [{ key: 'email', type: 'text', label: 'Email' }] },
@@ -560,10 +565,11 @@ export default function signIn(sdk) {
   it('fails the whole vendor when a transport of its own calls itself something else', async () => {
     // Its drivers would name a transport that was never registered, so none of them could
     // run; better one failure naming the two ids than a vendor with drivers that cannot start.
-    await writeRelay({
-      'manifest.json': { ...VENDOR, transports: { rpc: './wire.js' } },
-      'wire.js': TRANSPORT_MODULE,
-    });
+    await writeRelay(
+      { 'connections/lan/wire.js': TRANSPORT_MODULE },
+      {},
+      { ...LAN, transports: ['http', { name: 'rpc', module: './wire.js' }] },
+    );
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
@@ -572,10 +578,11 @@ export default function signIn(sdk) {
   });
 
   it('fails the vendor when a transport module does not export a factory', async () => {
-    await writeRelay({
-      'manifest.json': { ...VENDOR, transports: { wire: './wire.js' } },
-      'wire.js': 'export const nothing = 1;',
-    });
+    await writeRelay(
+      { 'connections/lan/wire.js': 'export const nothing = 1;' },
+      {},
+      { ...LAN, transports: ['http', { name: 'wire', module: './wire.js' }] },
+    );
 
     const { failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
@@ -587,14 +594,17 @@ export default function signIn(sdk) {
 
     const { failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
-    expect(failures[0]?.message).toMatch(/names generic\/wire, which the vendor does not ship/);
+    expect(failures[0]?.message).toMatch(
+      /names generic\/wire, which no connection of the vendor declares/,
+    );
   });
 
   it('asks before loading code, when told to ask', async () => {
-    await writeRelay({
-      'manifest.json': { ...VENDOR, transports: { wire: './wire.js' } },
-      'wire.js': TRANSPORT_MODULE,
-    });
+    await writeRelay(
+      { 'connections/lan/wire.js': TRANSPORT_MODULE },
+      {},
+      { ...LAN, transports: ['http', { name: 'wire', module: './wire.js' }] },
+    );
     const asked: string[] = [];
 
     const { vendors } = await loadBundles({
@@ -635,11 +645,13 @@ export default function signIn(sdk) {
  * @returns A promise that settles once it is on disk.
  */
 async function writeRelayAt(place: string, vendor: typeof VENDOR): Promise<void> {
-  await write(`${place}/${vendor.id}`, { 'manifest.json': vendor });
-  await write(`${place}/${vendor.id}/relay`, {
+  await write(`${place}/${vendor.id}`, {
+    'manifest.json': vendor,
+    'connections/lan/connection.json': LAN,
+  });
+  await write(`${place}/${vendor.id}/drivers/relay`, {
     'driver.json': DRIVER,
     'profile.json': PROFILE,
-    'setup.json': SETUP,
   });
 }
 
@@ -689,26 +701,21 @@ async function loadBoth(logger: PlatformLogger): Promise<LoadBundlesResult> {
 }
 
 describe('wiresOf', () => {
-  const vendor = {
-    id: 'acme',
-    transports: {
-      lan: { module: './lan/transport.js', wires: ['udp' as const] },
-      bridge: { module: './bridge/transport.js', wires: ['mqtt' as const, 'zigbee' as const] },
-      quiet: './quiet/transport.js',
-    },
-  } as unknown as Parameters<typeof wiresOf>[0];
+  /** The vendor's own transports, as its connections declare them. */
+  const own = [
+    { name: 'lan', wires: ['udp' as const] },
+    { name: 'bridge', wires: ['mqtt' as const, 'zigbee' as const] },
+    { name: 'quiet' },
+  ];
 
   it("names the platform's transports that are wires, and what the vendor's own declare", () => {
-    expect(wiresOf(vendor, ['http', 'acme/bridge', 'acme/lan', 'acme/quiet', 'http'])).toEqual([
-      'http',
-      'mqtt',
-      'zigbee',
-      'udp',
-    ]);
+    expect(wiresOf('acme', own, ['http', 'acme/bridge', 'acme/lan', 'acme/quiet', 'http'])).toEqual(
+      ['http', 'mqtt', 'zigbee', 'udp'],
+    );
   });
 
   it('names nothing for a transport of its own that declares no wire', () => {
-    expect(wiresOf(vendor, ['acme/quiet'])).toEqual([]);
+    expect(wiresOf('acme', own, ['acme/quiet'])).toEqual([]);
   });
 });
 
@@ -740,7 +747,7 @@ describe('mergeBundleResults', () => {
       ['2.0.0', 'installed'],
     ]);
     expect(loaded.map((driver) => driver.directory)).toEqual([
-      path.join(root, 'installed', 'generic', 'relay'),
+      path.join(root, 'installed', 'generic', 'drivers', 'relay'),
     ]);
     expect(records()).toEqual([
       expect.objectContaining({
@@ -765,13 +772,6 @@ describe('mergeBundleResults', () => {
   });
 });
 
-/** How the generic vendor's relays are found: an mDNS service, a probe, and where they say who they are. */
-const DISCOVERY = {
-  listen: [{ mdns: '_relay._tcp' }],
-  probe: { transport: 'http', op: 'get', args: { path: '/status' } },
-  identity: { externalId: 'device.id', model: 'device.model' },
-};
-
 /** The relay driver, listing the models it drives and the codes they report. */
 const CODED_DRIVER = {
   ...DRIVER,
@@ -779,7 +779,7 @@ const CODED_DRIVER = {
   modelCodes: { 'R-1': 'Relay One', 'R-2': 'Relay Two' },
 };
 
-/** A discovery module of the vendor's own, reporting one device and the runtime it was given. */
+/** A listener of the vendor's own, reporting one device and the runtime it was given. */
 const DISCOVERY_MODULE = `
 export default function lan(sdk) {
   return {
@@ -790,77 +790,78 @@ export default function lan(sdk) {
 }
 `;
 
-describe('loadBundles discovery', () => {
-  it('reads how a vendor is found, checked against its drivers', async () => {
-    await writeRelay({ 'discovery.json': DISCOVERY }, { 'driver.json': CODED_DRIVER });
+describe('loadBundles connections', () => {
+  it('reads how a connection finds its devices, checked against its drivers', async () => {
+    await writeRelay(
+      {},
+      { 'driver.json': CODED_DRIVER },
+      { ...LAN, find: [{ mdns: '_relay._tcp' }] },
+    );
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
-    const discovery = vendors[0]?.discovery;
+    const [lan] = vendors[0]?.connections ?? [];
 
     expect(failures).toEqual([]);
-    expect(discovery?.sources).toEqual([{ kind: 'mdns', service: '_relay._tcp' }]);
-    expect(discovery?.plan.codes.get('R-2')).toEqual([
-      { driverId: 'relay', models: ['Relay Two'] },
-    ]);
+    expect(lan?.sources).toEqual([{ kind: 'mdns', service: '_relay._tcp' }]);
+    expect(lan?.plan?.codes.get('R-2')).toEqual([{ driverId: 'relay', models: ['Relay Two'] }]);
   });
 
-  it('leaves a vendor without discovery.json undiscoverable, and otherwise as it was', async () => {
+  it('listens nowhere for a connection that only asks an address', async () => {
     await writeRelay();
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
     expect(failures).toEqual([]);
-    expect(vendors[0]?.discovery).toBeUndefined();
+    expect(vendors[0]?.connections[0]?.sources).toEqual([]);
   });
 
-  it('keeps the vendor when its discovery is broken, and names the file', async () => {
-    // Discovery is a convenience on top of adding a device by address. A typo in it must not
-    // take away the vendor's devices.
-    await writeRelay({ 'discovery.json': { listen: [{ ssdp: 'urn:x' }], identity: {} } });
+  it('keeps the vendor when one connection is broken, and names its folder', async () => {
+    // Another connection still reaches the driver, so the owner keeps the devices.
+    await writeRelay(
+      { 'connections/local/connection.json': LOCAL },
+      {},
+      { ...LAN, find: [{ ssdp: 'urn:x' }] },
+    );
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
-    expect(vendors).toHaveLength(1);
-    expect(vendors[0]?.discovery).toBeUndefined();
-    expect(failures[0]?.directory).toBe(path.join(root, 'generic', 'discovery.json'));
+    expect(vendors[0]?.connections.map((connection) => connection.file.id)).toEqual(['local']);
+    expect(failures.map((failure) => failure.directory)).toEqual([
+      path.join(root, 'generic', 'connections', 'lan'),
+    ]);
   });
 
-  it('refuses one code mapped by two drivers of a vendor that does not probe, naming both', async () => {
+  it('refuses one code mapped by two drivers of a connection that does not probe, naming both', async () => {
     await writeRelay(
-      {
-        'discovery.json': {
-          listen: [{ mdns: '_relay._tcp' }],
-          identity: { model: 'txt.model' },
-        },
-      },
+      {},
       { 'driver.json': CODED_DRIVER },
+      {
+        ...LOCAL,
+        id: 'lan',
+        find: [{ mdns: '_relay._tcp' }],
+        identify: { identity: { model: 'txt.model' } },
+      },
     );
-    await write('generic/relay-copy', {
+    await write('generic/drivers/relay-copy', {
       'driver.json': { ...CODED_DRIVER, id: 'relay-copy' },
       'profile.json': PROFILE,
-      'setup.json': SETUP,
     });
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
-    expect(vendors[0]?.discovery).toBeUndefined();
+    expect(vendors[0]?.connections).toEqual([]);
     expect(failures[0]?.message).toMatch(/relay.*relay-copy|relay-copy.*relay/);
   });
 
-  it('loads a discovery module the vendor ships, handing it the SDK', async () => {
+  it('loads a listener the connection ships, handing it the SDK', async () => {
     await writeRelay(
-      {
-        'discovery.json': {
-          listen: [{ module: './lan/discovery.js' }],
-          identity: { externalId: 'device.id', model: 'device.model' },
-        },
-      },
+      { 'connections/lan/discovery.js': DISCOVERY_MODULE },
       { 'driver.json': CODED_DRIVER },
+      { ...LAN, find: [{ module: './discovery.js' }] },
     );
-    await write('generic/lan', { 'discovery.js': DISCOVERY_MODULE });
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
-    const [source] = vendors[0]?.discovery?.sources ?? [];
+    const [source] = vendors[0]?.connections[0]?.sources ?? [];
     const heard = [];
 
     if (source?.kind === 'module') {
@@ -881,25 +882,19 @@ describe('loadBundles discovery', () => {
     ]);
   });
 
-  it("loads the vendor's judge, handing it the SDK with the vendor's own containers", async () => {
+  it("loads the connection's judge, handing it the SDK with the vendor's own containers", async () => {
     await writeRelay(
       {
-        'discovery.json': {
-          listen: [{ mdns: '_relay._tcp' }],
-          identity: { externalId: 'device.id', model: 'device.model' },
-          adopt: { module: './adopt.js' },
-        },
-      },
-      { 'driver.json': CODED_DRIVER },
-    );
-    await write('generic', {
-      'adopt.js': `export default (sdk) => ({
+        'connections/lan/adopt.js': `export default (sdk) => ({
         judge: async (sighting) => {
           const builder = await sdk.platform.container('builder');
           return { adopt: 'automatic', config: { host: sighting.config.host, url: builder.url } };
         },
       });`,
-    });
+      },
+      { 'driver.json': CODED_DRIVER },
+      { ...LAN, find: [{ mdns: '_relay._tcp' }], adopt: { module: './adopt.js' } },
+    );
 
     const { vendors, failures } = await loadBundles({
       directory: root,
@@ -909,7 +904,7 @@ describe('loadBundles discovery', () => {
         container: (vendorId, id) => Promise.resolve({ url: `http://${vendorId}-${id}:6052` }),
       },
     });
-    const judge = vendors[0]?.discovery?.judge;
+    const judge = vendors[0]?.connections[0]?.judge;
 
     expect(failures).toEqual([]);
     await expect(
@@ -921,34 +916,29 @@ describe('loadBundles discovery', () => {
   });
 
   it('refuses an adoption module that does not return a judge', async () => {
-    await writeRelay({
-      'discovery.json': {
-        listen: [{ mdns: '_relay._tcp' }],
-        identity: { model: 'device.model' },
-        adopt: { module: './adopt.js' },
-      },
-    });
-    await write('generic', { 'adopt.js': 'export default () => ({});' });
+    await writeRelay(
+      { 'connections/lan/adopt.js': 'export default () => ({});' },
+      {},
+      { ...LAN, adopt: { module: './adopt.js' } },
+    );
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
-    expect(vendors[0]?.discovery).toBeUndefined();
+    expect(vendors[0]?.connections).toEqual([]);
     expect(failures[0]?.message).toMatch(/adopt\.js does not return a judge/);
   });
 
-  it('refuses a discovery module that does not export a factory', async () => {
-    await writeRelay({
-      'discovery.json': {
-        listen: [{ module: './lan/discovery.js' }],
-        identity: { model: 'device.model' },
-      },
-    });
-    await write('generic/lan', { 'discovery.js': 'export default 42;' });
+  it('refuses a listener that does not export a factory', async () => {
+    await writeRelay(
+      { 'connections/lan/discovery.js': 'export default 42;' },
+      {},
+      { ...LAN, find: [{ module: './discovery.js' }] },
+    );
 
     const { vendors, failures } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 
-    expect(vendors[0]?.discovery).toBeUndefined();
-    expect(failures[0]?.message).toMatch(/lan\/discovery\.js/);
+    expect(vendors[0]?.connections).toEqual([]);
+    expect(failures[0]?.message).toMatch(/discovery\.js does not default-export a factory/);
   });
 
   it("frees the ports a vendor's code opened when the vendor is released", async () => {
@@ -956,20 +946,18 @@ describe('loadBundles discovery', () => {
     // a bundle that forgot to close it.
     const port = await freeUdpPort();
 
-    await writeRelay({
-      'discovery.json': {
-        listen: [{ module: './lan/discovery.js' }],
-        identity: { model: 'device.model' },
-      },
-    });
-    await write('generic/lan', {
-      'discovery.js': `
+    await writeRelay(
+      {
+        'connections/lan/discovery.js': `
 export default function lan(sdk) {
   sdk.openUdpSocket({ port: ${String(port)}, onMessage: () => {} });
   return { listen: async function* listen() {} };
 }
 `,
-    });
+      },
+      {},
+      { ...LAN, find: [{ module: './discovery.js' }] },
+    );
 
     const { vendors } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
 

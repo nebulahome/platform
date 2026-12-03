@@ -11,6 +11,7 @@
  * outside production the directories of bundles under development - and
  * {@link mergeBundleResults} puts them together.
  */
+import type { IntegrationSetup, SetupGroup } from '@nebulahome/contracts';
 import { createLogger, type PlatformLogger } from '@nebulahome/logging';
 import {
   loadBundleDirectory,
@@ -20,6 +21,7 @@ import {
   type BundleOrigin,
   type InstallMarker,
   type LoadBundlesResult,
+  type LoadedBundle,
   type LoadedVendor,
   type PlatformServices,
   type VendorManifest,
@@ -44,10 +46,49 @@ export {
   type LoadBundlesResult,
   type LoadedAccount,
   type LoadedBundle,
-  type LoadedDiscovery,
+  type LoadedConnection,
   type LoadedListenSource,
   type LoadedVendor,
 } from '@nebulahome/package-runtime';
+
+/** A group that asks for nothing. */
+const NO_FIELDS: SetupGroup = { constants: {}, fields: [] };
+
+/**
+ * A vendor's settings in the shape the catalogue and the settings rows still have: `settings.json`
+ * as the transport group of a setup.
+ *
+ * @param vendor - The vendor.
+ * @returns Its setup.
+ */
+export function vendorSetupOf(vendor: Pick<LoadedVendor, 'settings'>): IntegrationSetup {
+  // shortcut: vendor settings served as a 1.x vendor setup, until the API serves them on their own (F4).
+  return { transport: vendor.settings, options: NO_FIELDS };
+}
+
+/**
+ * A driver's setup in the shape the catalogue, adoption and the API still read: what its
+ * connection asks as the transport group, its `options.json` as the options group.
+ *
+ * @param vendor - The driver's vendor.
+ * @param driver - The driver.
+ * @returns Its setup.
+ */
+export function driverSetupOf(
+  vendor: Pick<LoadedVendor, 'connections'>,
+  driver: Pick<LoadedBundle, 'driverId' | 'options'>,
+): IntegrationSetup {
+  // shortcut: one connection per driver until the wizard picks the connection (F3/F4)
+  const connection = vendor.connections.find((each) => each.driverIds.includes(driver.driverId));
+
+  return {
+    transport: {
+      constants: { ...connection?.constants },
+      fields: [...(connection?.fields ?? [])],
+    },
+    options: driver.options,
+  };
+}
 
 /** What the platform runs that bundle code may use, for every vendor at once. */
 export type HubPlatform = {

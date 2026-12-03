@@ -44,11 +44,16 @@ const DRIVER = {
   transport: 'http',
   kind: 'declarative',
   profile: './profile.json',
-  setup: './setup.json',
 };
 
-/** What adding one asks. */
-const SETUP = { transport: { fields: [{ key: 'host', type: 'text', label: 'Address' }] } };
+/** Its one connection: what adding a relay asks. */
+const LAN = {
+  id: 'lan',
+  kind: 'device',
+  isAddable: false,
+  transports: ['http'],
+  fields: [{ key: 'host', type: 'text', label: 'Address' }],
+};
 
 /** Its profile. */
 const PROFILE = {
@@ -59,6 +64,7 @@ const PROFILE = {
   },
   entities: [
     {
+      key: 'switch',
       domain: 'switch',
       capabilities: { on_off: {} },
       state: { on_off: { isOn: 'relay.on' } },
@@ -125,21 +131,30 @@ function silent(): PlatformLogger {
  *
  * @param build - The build's folder.
  * @param manifest - Its manifest.
- * @param files - Extra files at the vendor's top.
+ * @param files - Extra files, by their path in the vendor: `connections/lan/wire.js`.
+ * @param connection - Its one connection's `connection.json`.
  * @returns The marker naming it.
  */
 async function writeBuild(
   build: string,
   manifest: Record<string, unknown>,
   files: Record<string, string> = {},
+  connection: Record<string, unknown> = LAN,
 ): Promise<IntegrationInstall> {
   const directory = path.join(integrations, MANIFEST.id, build);
 
-  await mkdir(path.join(directory, 'relay'), { recursive: true });
+  await mkdir(path.join(directory, 'drivers', 'relay'), { recursive: true });
+  await mkdir(path.join(directory, 'connections', 'lan'), { recursive: true });
   await writeFile(path.join(directory, 'manifest.json'), JSON.stringify(manifest));
-  await writeFile(path.join(directory, 'relay', 'driver.json'), JSON.stringify(DRIVER));
-  await writeFile(path.join(directory, 'relay', 'setup.json'), JSON.stringify(SETUP));
-  await writeFile(path.join(directory, 'relay', 'profile.json'), JSON.stringify(PROFILE));
+  await writeFile(
+    path.join(directory, 'connections', 'lan', 'connection.json'),
+    JSON.stringify(connection),
+  );
+  await writeFile(path.join(directory, 'drivers', 'relay', 'driver.json'), JSON.stringify(DRIVER));
+  await writeFile(
+    path.join(directory, 'drivers', 'relay', 'profile.json'),
+    JSON.stringify(PROFILE),
+  );
 
   for (const [file, content] of Object.entries(files)) {
     await writeFile(path.join(directory, file), content);
@@ -267,20 +282,31 @@ describe('vendor_load', () => {
   });
 
   it('swaps in a build with code of its own, read from its own folder', async () => {
-    const manifest = { ...MANIFEST, version: '1.2.0', transports: { wire: './wire.js' } };
-    const first = await writeBuild('1.2.0-cccc0003', manifest, {
-      'wire.js': transportSaying('first'),
-      'said.js': 'export const said = "first";',
-    });
+    const manifest = { ...MANIFEST, version: '1.2.0' };
+    const connection = { ...LAN, transports: ['http', { name: 'wire', module: './wire.js' }] };
+    const first = await writeBuild(
+      '1.2.0-cccc0003',
+      manifest,
+      {
+        'connections/lan/wire.js': transportSaying('first'),
+        'connections/lan/said.js': 'export const said = "first";',
+      },
+      connection,
+    );
 
     expect((await load(first)).version).toBe('1.2.0');
 
     // The same version rebuilt: the helper module beside the transport changed too, and is read
     // from the new folder rather than from the module cache.
-    const second = await writeBuild('1.2.0-dddd0004', manifest, {
-      'wire.js': transportSaying('second'),
-      'said.js': 'export const said = "second";',
-    });
+    const second = await writeBuild(
+      '1.2.0-dddd0004',
+      manifest,
+      {
+        'connections/lan/wire.js': transportSaying('second'),
+        'connections/lan/said.js': 'export const said = "second";',
+      },
+      connection,
+    );
     const reply = await load(second);
     const found = (await catalogue()).vendors.find((vendor) => vendor.id === MANIFEST.id);
 

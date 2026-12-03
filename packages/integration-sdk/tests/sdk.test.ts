@@ -105,12 +105,12 @@ describe('validate', () => {
   });
 
   it('names the file and the field of a driver that does not hold', async () => {
-    await edit('src/light/driver.json', (driver) => ({ ...driver, kind: 'shiny' }));
+    await edit('src/drivers/light/driver.json', (driver) => ({ ...driver, kind: 'shiny' }));
 
     const problems = await problemsOf(checkIntegration({ root }));
 
     expect(problems).toHaveLength(1);
-    expect(problems[0]).toMatch(/^src\/light: driver\.json: kind: /u);
+    expect(problems[0]).toMatch(/^src\/drivers\/light: driver\.json: kind: /u);
   });
 
   it('refuses a manifest that says what the build writes', async () => {
@@ -120,10 +120,10 @@ describe('validate', () => {
   });
 
   it('says which module the bundle names is not there', async () => {
-    await rm(path.join(root, 'src', 'lan', 'transport.ts'));
+    await rm(path.join(root, 'src', 'connections', 'lan', 'transport.ts'));
 
     expect((await problemsOf(checkIntegration({ root })))[0]).toMatch(
-      /fixture transport lan names \.\/lan\/transport\.js, which is not in the bundle/u,
+      /^src\/connections\/lan: fixture's connection lan names \.\/transport\.js, which is not in the bundle/u,
     );
   });
 });
@@ -132,8 +132,11 @@ describe('build', () => {
   it('writes the vendor as the hub loads it: stamped, without $schema, its code compiled', async () => {
     const result = await buildIntegration({ root });
     const manifest = await readJson('dist/fixture/manifest.json');
-    const driver = await readJson('dist/fixture/light/driver.json');
-    const transport = await readFile(path.join(root, 'dist/fixture/lan/transport.js'), 'utf8');
+    const driver = await readJson('dist/fixture/drivers/light/driver.json');
+    const transport = await readFile(
+      path.join(root, 'dist/fixture/connections/lan/transport.js'),
+      'utf8',
+    );
 
     expect([result.files, result.modules]).toEqual([6, 1]);
     expect(Object.keys(manifest).slice(0, 3)).toEqual(['id', 'version', 'sdk']);
@@ -147,12 +150,15 @@ describe('build', () => {
     expect(transport).not.toMatch(/from ["']\.\/packet/u);
     // Nothing of the author's disk: no comment naming where each part came from.
     expect(transport).not.toContain('#region');
-    await expect(readdir(path.join(root, 'dist/fixture/lan'))).resolves.toEqual(['transport.js']);
+    await expect(readdir(path.join(root, 'dist/fixture/connections/lan'))).resolves.toEqual([
+      'connection.json',
+      'transport.js',
+    ]);
   });
 
   it("refuses code that brings a zod of its own instead of the hub's", async () => {
     await writeFile(
-      path.join(root, 'src/lan/packet.ts'),
+      path.join(root, 'src/connections/lan/packet.ts'),
       "import { z } from 'zod';\nexport const PORT = 4003;\nexport const packetOf = (text: string): string => z.string().parse(text);\n",
     );
 
@@ -160,7 +166,7 @@ describe('build', () => {
   });
 
   it('refuses an import nothing resolves, which an installed bundle could not load', async () => {
-    const file = path.join(root, 'src/lan/packet.ts');
+    const file = path.join(root, 'src/connections/lan/packet.ts');
 
     await writeFile(
       file,
@@ -174,7 +180,7 @@ ${await readFile(file, 'utf8')}`,
   });
 
   it('refuses a transport that calls itself something else, once loaded back', async () => {
-    const file = path.join(root, 'src/lan/transport.ts');
+    const file = path.join(root, 'src/connections/lan/transport.ts');
 
     await writeFile(
       file,
@@ -200,7 +206,7 @@ describe('pack', () => {
     expect(path.basename(first.archive)).toBe('fixture-0.2.0.tgz');
     expect(second.sha256).toBe(first.sha256);
     expect(entries).toContain('fixture/manifest.json');
-    expect(entries).toContain('fixture/light/driver.json');
+    expect(entries).toContain('fixture/drivers/light/driver.json');
     expect(entries.every((entry) => entry.startsWith('fixture/'))).toBe(true);
   });
 
@@ -354,7 +360,7 @@ describe('testing', () => {
           }),
           toReadings: (answer, context) => [
             {
-              entityId: context.entities.get('') ?? ('light.unknown' as never),
+              entityId: context.entities.get('light') ?? ('light.unknown' as never),
               readings: (answer as { at: string; level: number }[]).map((row) => ({
                 at: row.at,
                 value: row.level,
@@ -391,6 +397,7 @@ describe('testing', () => {
     expect(
       identify(integration.vendor, {
         announcement: { instance: 'Hall', txt: { md: 'FX2', id: 'fx-2' } },
+        probed: { vendor: 'Fixture', id: 'fx-2', name: 'Hall', model: 'FX2' },
       }),
     ).toEqual({
       matches: true,
@@ -407,31 +414,36 @@ describe('testing', () => {
     });
   });
 
-  it("says which of the house's Matter devices the vendor's rules take, and as which driver", async () => {
-    const source = path.join(root, 'src');
-    const discovery = JSON.parse(
-      await readFile(path.join(source, 'discovery.json'), 'utf8'),
-    ) as object;
+  /**
+   * Writes files of the copy's sources, each folder made on the way.
+   *
+   * @param files - What to write, by path under `src/`: an object as JSON, a string as is.
+   * @returns Once written.
+   */
+  async function writeSources(files: Record<string, unknown>): Promise<void> {
+    for (const [name, content] of Object.entries(files)) {
+      const file = path.join(root, 'src', name);
 
-    await writeFile(
-      path.join(source, 'discovery.json'),
-      JSON.stringify({ ...discovery, matter: { match: [{ path: 'vendorId', equals: 5264 }] } }),
-    );
-    await mkdir(path.join(source, 'matter'));
-    await writeFile(
-      path.join(source, 'matter', 'driver.json'),
-      JSON.stringify({
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, typeof content === 'string' ? content : JSON.stringify(content));
+    }
+  }
+
+  it("says which of the house's Matter devices the vendor's rules take, and as which driver", async () => {
+    await writeSources({
+      'connections/matter/connection.json': {
+        id: 'matter',
+        kind: 'broker',
+        use: 'matter',
+        match: { match: [{ path: 'vendorId', equals: 5264 }] },
+      },
+      'drivers/matter/driver.json': {
         id: 'matter',
         name: 'Matter device',
         transport: 'matter',
         kind: 'matter',
-        setup: './setup.json',
-      }),
-    );
-    await writeFile(
-      path.join(source, 'matter', 'setup.json'),
-      JSON.stringify({ transport: { fields: [] } }),
-    );
+      },
+    });
 
     const { vendor, failures } = await loadIntegration({ root });
 
@@ -447,33 +459,20 @@ describe('testing', () => {
   });
 
   it("says which devices the house's MQTT broker hears the vendor's rules take", async () => {
-    const source = path.join(root, 'src');
-    const discovery = JSON.parse(
-      await readFile(path.join(source, 'discovery.json'), 'utf8'),
-    ) as object;
-
-    await writeFile(
-      path.join(source, 'discovery.json'),
-      JSON.stringify({
-        ...discovery,
-        mqtt: { match: [{ path: 'originName', equals: 'Tasmota' }] },
-      }),
-    );
-    await mkdir(path.join(source, 'tasmota'));
-    await writeFile(
-      path.join(source, 'tasmota', 'driver.json'),
-      JSON.stringify({
+    await writeSources({
+      'connections/mqtt/connection.json': {
+        id: 'mqtt',
+        kind: 'broker',
+        use: 'mqtt',
+        match: { match: [{ path: 'originName', equals: 'Tasmota' }] },
+      },
+      'drivers/tasmota/driver.json': {
         id: 'tasmota',
         name: 'Tasmota device',
         transport: 'mqtt-house',
         kind: 'mqtt',
-        setup: './setup.json',
-      }),
-    );
-    await writeFile(
-      path.join(source, 'tasmota', 'setup.json'),
-      JSON.stringify({ transport: { fields: [] } }),
-    );
+      },
+    });
 
     const { vendor, failures } = await loadIntegration({ root });
 
@@ -493,40 +492,24 @@ describe('testing', () => {
   });
 
   it('reads a modbus driver from its template, and says which servers its rules take', async () => {
-    const source = path.join(root, 'src');
-    const discovery = JSON.parse(
-      await readFile(path.join(source, 'discovery.json'), 'utf8'),
-    ) as object;
-
-    await writeFile(
-      path.join(source, 'discovery.json'),
-      JSON.stringify({
-        ...discovery,
-        modbus: {
+    await writeSources({
+      'connections/modbus/connection.json': {
+        id: 'modbus',
+        kind: 'broker',
+        use: 'modbus',
+        match: {
           read: { serial: { function: 3, address: '0x0', type: 'string', count: 7 } },
           match: [{ path: 'values.serial', startsWith: 'H3' }],
         },
-      }),
-    );
-    await mkdir(path.join(source, 'meter'));
-    await writeFile(
-      path.join(source, 'meter', 'driver.json'),
-      JSON.stringify({
+      },
+      'drivers/meter/driver.json': {
         id: 'meter',
         name: 'Meter',
         transport: 'modbus',
         kind: 'modbus',
         template: './template.json',
-        setup: './setup.json',
-      }),
-    );
-    await writeFile(
-      path.join(source, 'meter', 'setup.json'),
-      JSON.stringify({ transport: { fields: [] } }),
-    );
-    await writeFile(
-      path.join(source, 'meter', 'template.json'),
-      JSON.stringify({
+      },
+      'drivers/meter/template.json': {
         name: 'Meter',
         entities: [
           {
@@ -535,8 +518,8 @@ describe('testing', () => {
             capabilities: { sensor_numeric: { read: { function: 4, address: 12, type: 'f32' } } },
           },
         ],
-      }),
-    );
+      },
+    });
 
     const { vendor, failures } = await loadIntegration({ root });
 
@@ -559,11 +542,20 @@ describe('testing', () => {
     const module = (id: string, transport: string): string =>
       `export default (sdk) => ({ id: 'fixture/${id}', transport: '${transport}', optionsSchema: sdk.z.object({}), discovery: {}, claim: () => null, subscriptions: () => [], describe: () => { throw new Error('unused'); }, toState: () => [], toCommand: () => { throw new Error('unused'); } });\n`;
 
-    await edit('src/discovery.json', (discovery) => ({
-      ...discovery,
-      serial: { match: [{ path: 'vendorId', equals: '0665' }] },
-      bluetooth: { match: [{ path: "manufacturerData.'2985'", startsWith: '0A' }] },
-    }));
+    await writeSources({
+      'connections/usb/connection.json': {
+        id: 'usb',
+        kind: 'broker',
+        use: 'serial',
+        match: { match: [{ path: 'vendorId', equals: '0665' }] },
+      },
+      'connections/ble/connection.json': {
+        id: 'ble',
+        kind: 'broker',
+        use: 'bluetooth',
+        match: { match: [{ path: "manufacturerData.'2985'", startsWith: '0A' }] },
+      },
+    });
 
     for (const [id, driver] of [
       [
@@ -580,16 +572,10 @@ describe('testing', () => {
         },
       ],
     ] as const) {
-      await mkdir(path.join(root, 'src', id));
-      await writeFile(
-        path.join(root, 'src', id, 'driver.json'),
-        JSON.stringify({ id, name: id, ...driver, entry: './index.js', setup: './setup.json' }),
-      );
-      await writeFile(
-        path.join(root, 'src', id, 'setup.json'),
-        JSON.stringify({ transport: { fields: [] } }),
-      );
-      await writeFile(path.join(root, 'src', id, 'index.js'), module(id, driver.transport));
+      await writeSources({
+        [`drivers/${id}/driver.json`]: { id, name: id, ...driver, entry: './index.js' },
+        [`drivers/${id}/index.js`]: module(id, driver.transport),
+      });
     }
 
     const { vendor, failures } = await loadIntegration({ root });

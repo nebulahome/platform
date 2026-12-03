@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseEntityId, type CapabilityState, type EntityId } from '@nebulahome/contracts';
+import { parseEntityId, type CapabilityState } from '@nebulahome/contracts';
 
 import { bundleManifestSchema } from './bundle.js';
 import { createDeclarativeIntegration } from './declarative.js';
-import type { Claim, MappingContext } from './integration.js';
+import { EntityIds, type Claim, type MappingContext } from './integration.js';
 import { integrationProfileSchema } from './profile.js';
 
 const RELAY = parseEntityId('switch.lab_relay');
@@ -24,7 +24,6 @@ function manifest(): ReturnType<typeof bundleManifestSchema.parse> {
     transport: 'http',
     kind: 'declarative',
     profile: './profile.json',
-    setup: './setup.json',
   });
 }
 
@@ -40,6 +39,7 @@ const PROFILE_JSON = {
   entities: [
     {
       domain: 'switch',
+      key: 'switch',
       capabilities: { on_off: {}, level: {} },
       state: { on_off: { isOn: 'relay.on' }, level: { level: 'relay.brightness' } },
       commands: {
@@ -84,7 +84,7 @@ function context(lastState?: CapabilityState): MappingContext {
   return {
     options: {},
     claim: claim(),
-    entities: new Map<string, EntityId>([['', RELAY]]),
+    entities: new EntityIds([[{ key: 'switch' }, RELAY]]),
     lastState: (): CapabilityState | undefined => lastState,
   };
 }
@@ -295,6 +295,7 @@ describe('toState', () => {
         entities: [
           {
             domain: 'cover',
+            key: 'cover',
             capabilities: { cover: {} },
             state: {
               cover: {
@@ -306,7 +307,7 @@ describe('toState', () => {
         ],
       }),
     );
-    const mapping = { ...context(), entities: new Map<string, EntityId>([['', cover]]) };
+    const mapping = { ...context(), entities: new EntityIds([[{ key: 'cover' }, cover]]) };
     const read = (payload: unknown): CapabilityState | undefined =>
       shutter.toState({ connectionKey: 'c', deviceKey: 'd', payload }, mapping)[0]?.state;
 
@@ -341,6 +342,7 @@ describe('toState with attributes', () => {
           entities: [
             {
               domain: 'sensor',
+              key: 'sensor',
               capabilities: { sensor_text: {} },
               state: { sensor_text: { value: 'pairing.state' } },
               attributes: { endsAt: 'pairing.endsAt' },
@@ -348,7 +350,7 @@ describe('toState with attributes', () => {
           ],
         }),
       ),
-      mapping: { ...context(), entities: new Map<string, EntityId>([['', sensor]]) },
+      mapping: { ...context(), entities: new EntityIds([[{ key: 'sensor' }, sensor]]) },
     };
   }
 
@@ -384,6 +386,7 @@ describe('toState with attributes', () => {
         entities: [
           {
             domain: 'sensor',
+            key: 'sensor',
             capabilities: { sensor_text: {} },
             state: { sensor_text: { value: 'pairing.state' } },
             attributes: { 'ends-at': 'pairing.endsAt' },
@@ -412,7 +415,7 @@ describe('toState for firmware', () => {
         entities: [
           {
             domain: 'binary_sensor',
-            objectId: 'firmware',
+            key: 'firmware',
             capabilities: { sensor_binary: {} },
             state: {
               sensor_binary: { isOn: { path: 'sys.available_updates.stable', present: true } },
@@ -421,7 +424,7 @@ describe('toState for firmware', () => {
           },
           {
             domain: 'button',
-            objectId: 'firmware_install',
+            key: 'firmware_install',
             capabilities: { button: {} },
             state: {},
             commands: {
@@ -433,9 +436,9 @@ describe('toState for firmware', () => {
     );
     const mapping = {
       ...context(),
-      entities: new Map<string, EntityId>([
-        ['firmware', sensor],
-        ['firmware_install', button],
+      entities: new EntityIds([
+        [{ key: 'firmware' }, sensor],
+        [{ key: 'firmware_install' }, button],
       ]),
     };
 
@@ -576,6 +579,7 @@ describe('toState for packed and moved readings', () => {
   function printer(): (payload: unknown) => Map<string, CapabilityState> {
     const numeric = (value: unknown) => ({
       domain: 'sensor',
+      key: 'sensor',
       capabilities: { sensor_numeric: {} },
       state: { sensor_numeric: { value } },
     });
@@ -584,16 +588,16 @@ describe('toState for packed and moved readings', () => {
       integrationProfileSchema.parse({
         ...PROFILE_JSON,
         entities: [
-          { ...numeric({ path: 'extruder[0].temp', bits: [0, 16] }), objectId: 'nozzle' },
-          { ...numeric({ path: 'extruder[0].temp', bits: [16, 16] }), objectId: 'target' },
+          { ...numeric({ path: 'extruder[0].temp', bits: [0, 16] }), key: 'nozzle' },
+          { ...numeric({ path: 'extruder[0].temp', bits: [16, 16] }), key: 'target' },
           {
             ...numeric([{ path: 'device.bed.temp', bits: [0, 16] }, 'bed_temper']),
-            objectId: 'bed',
+            key: 'bed',
           },
-          { ...numeric({ path: 'ams.humidity_raw', base: 10 }), objectId: 'humidity' },
+          { ...numeric({ path: 'ams.humidity_raw', base: 10 }), key: 'humidity' },
           {
             domain: 'binary_sensor',
-            objectId: 'door',
+            key: 'door',
             capabilities: { sensor_binary: {} },
             state: {
               sensor_binary: {
@@ -609,9 +613,9 @@ describe('toState for packed and moved readings', () => {
     );
     const mapping = {
       ...context(),
-      entities: new Map<string, EntityId>(
+      entities: new EntityIds(
         ['nozzle', 'target', 'bed', 'humidity', 'door'].map((key) => [
-          key,
+          { key },
           parseEntityId(`${key === 'door' ? 'binary_sensor' : 'sensor'}.lab_${key}`),
         ]),
       ),
@@ -679,6 +683,7 @@ describe('toState for packed and moved readings', () => {
         entities: [
           {
             domain: 'sensor',
+            key: 'sensor',
             capabilities: { sensor_numeric: {} },
             state: { sensor_numeric: { value: { path: 'temp', bits: [24, 16] } } },
           },
@@ -697,7 +702,7 @@ describe('an image entity', () => {
       entities: [
         {
           domain: 'image',
-          objectId: 'map',
+          key: 'map',
           capabilities: { image: {} },
           state: {},
           image: { path: 'map.svg', contentType: 'image/svg+xml', minIntervalMs: 5000 },
@@ -707,7 +712,7 @@ describe('an image entity', () => {
   );
   const mapping: MappingContext = {
     ...context(),
-    entities: new Map<string, EntityId>([['map', MAP]]),
+    entities: new EntityIds([[{ key: 'map' }, MAP]]),
   };
 
   it('reports which picture it is, and hands the picture over beside the state', () => {
@@ -744,6 +749,7 @@ describe('an image entity', () => {
         entities: [
           {
             domain: 'sensor',
+            key: 'sensor',
             capabilities: { sensor_text: {} },
             state: {},
             image: { path: 'x', contentType: 'image/png' },

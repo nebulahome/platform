@@ -31,7 +31,7 @@ import {
   HOST_DEVICE_PATTERN,
   WHOLE_SETTING_PATTERN,
   type ContainerDependency,
-  type IntegrationSetup,
+  type SetupGroup,
   type ManagedContainerSpec,
 } from '@nebulahome/contracts';
 
@@ -89,26 +89,23 @@ function settingsRead(dep: ContainerDependency): Set<string> {
 
 /**
  * Checks a vendor's declared containers against its own settings, once, at load: every setting
- * a declaration reads must be one the vendor's `setup.json` asks.
+ * a declaration reads must be one the vendor's `settings.json` asks.
  *
  * @param deps - The declared containers.
- * @param setup - The vendor's own setup, or undefined for a vendor with none.
+ * @param settings - The vendor's own settings, or undefined for a vendor with none.
  * @returns What is wrong, one sentence each; empty when nothing is.
  */
 export function containerDependencyProblems(
   deps: readonly ContainerDependency[],
-  setup: IntegrationSetup | undefined,
+  settings: SetupGroup | undefined,
 ): string[] {
-  const asked = new Set(
-    [...(setup?.transport.fields ?? []), ...(setup?.options.fields ?? [])].map(
-      (field) => field.key,
-    ),
-  );
+  const asked = new Set((settings?.fields ?? []).map((field) => field.key));
   return deps.flatMap((dep) => [
     ...[...settingsRead(dep)]
       .filter((key) => !asked.has(key))
       .map(
-        (key) => `${dep.id} reads the setting ${key}, which the vendor's setup.json does not ask`,
+        (key) =>
+          `${dep.id} reads the setting ${key}, which the vendor's settings.json does not ask`,
       ),
     ...dep.seed
       .filter((seed) => !dep.volumes.some((volume) => volume.name === seed.volume))

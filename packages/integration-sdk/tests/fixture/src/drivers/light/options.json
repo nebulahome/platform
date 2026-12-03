@@ -1,0 +1,7 @@
+{
+  "$schema": "../../../../../schemas/options.schema.json",
+  "polling": {
+    "default": 10,
+    "min": 2
+  }
+}

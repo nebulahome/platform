@@ -23,6 +23,7 @@ import {
 } from '@nebulahome/contracts';
 import {
   defineAccount,
+  defineConnection,
   defineStreamSource,
   defineTransport,
   infraredCodec,
@@ -799,6 +800,7 @@ export function createFakeSdk(options: FakeSdkOptions = {}): FakeSdk {
     logger: recordingLogger(logs, {}),
     defineTransport,
     defineAccount,
+    defineConnection,
     defineStreamSource,
     openUdpSocket,
     openWebSocket,

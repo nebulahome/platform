@@ -19,8 +19,8 @@ import {
   managedReplySchema,
   SUPERVISOR_METHODS,
   SUPERVISOR_SERVICE,
-  type IntegrationSetup,
   type JsonObject,
+  type SetupGroup,
   type VendorContainers,
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
@@ -28,7 +28,7 @@ import { renderContainers, type VendorValues } from '@nebulahome/package-runtime
 
 import type { VendorSettings } from '../domain/vendors.js';
 
-import type { LoadedVendor } from './bundles.js';
+import { vendorSetupOf, type LoadedVendor } from './bundles.js';
 
 /** How long the supervisor has to take the declarations; the pulls go on after it answers. */
 const SUPERVISOR_TIMEOUT_MS = 10_000;
@@ -60,12 +60,12 @@ export type VendorContainersOptions = {
 /**
  * Every setting a vendor asks, with its default: what a condition reads when nothing was saved.
  *
- * @param setup - The vendor's setup.
+ * @param settings - The vendor's settings.
  * @returns The defaults.
  */
-function defaultsOf(setup: IntegrationSetup): JsonObject {
+function defaultsOf(settings: SetupGroup): JsonObject {
   return Object.fromEntries(
-    [...setup.transport.fields, ...setup.options.fields].flatMap((field) =>
+    settings.fields.flatMap((field) =>
       'default' in field && field.default !== undefined ? [[field.key, field.default]] : [],
     ),
   );
@@ -86,15 +86,14 @@ export function declaredContainers(
 
   if (
     vendor.manifest.containers.length === 0 ||
-    (saved === undefined && asksAnythingRequired(vendor.setup))
+    (saved === undefined && asksAnythingRequired(vendorSetupOf(vendor)))
   ) {
     return { vendorId, containers: [] };
   }
 
   const values: VendorValues = {
-    ...defaultsOf(vendor.setup),
-    ...vendor.setup.transport.constants,
-    ...vendor.setup.options.constants,
+    ...defaultsOf(vendor.settings),
+    ...vendor.settings.constants,
     ...saved?.transportConfig,
     ...saved?.options,
   };

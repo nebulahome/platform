@@ -2270,7 +2270,9 @@ export class BluetoothBroker {
     return this.#options
       .vendors()
       .flatMap((vendor): BluetoothClaim[] => {
-        const plan = vendor.discovery?.plan;
+        const plan = vendor.connections.find(
+          (connection) => connection.plan?.discovery.bluetooth !== undefined,
+        )?.plan;
 
         if (
           plan?.discovery.bluetooth === undefined ||

@@ -9,11 +9,11 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { parseEntityId, type CapabilityState, type EntityId } from '@nebulahome/contracts';
+import { parseEntityId, type CapabilityState } from '@nebulahome/contracts';
 
 import { bundleManifestSchema } from './bundle.js';
 import { createDeclarativeIntegration } from './declarative.js';
-import type { Claim, MappingContext } from './integration.js';
+import { EntityIds, type Claim, type MappingContext } from './integration.js';
 import { integrationProfileSchema } from './profile.js';
 
 const LIGHT = parseEntityId('light.printer_chamber');
@@ -33,7 +33,6 @@ function manifest(): ReturnType<typeof bundleManifestSchema.parse> {
     transport: 'mqtt',
     kind: 'declarative',
     profile: './profile.json',
-    setup: './setup.json',
   });
 }
 
@@ -53,6 +52,7 @@ function profile(): ReturnType<typeof integrationProfileSchema.parse> {
     entities: [
       {
         domain: 'light',
+        key: 'light',
         capabilities: { on_off: {} },
         state: { on_off: { isOn: { path: 'message.light.mode', equals: 'on' } } },
         commands: {
@@ -95,7 +95,7 @@ function context(lastState?: CapabilityState): MappingContext {
   return {
     options: {},
     claim: claim(),
-    entities: new Map<string, EntityId>([['', LIGHT]]),
+    entities: new EntityIds([[{ key: 'light' }, LIGHT]]),
     lastState: (): CapabilityState | undefined => lastState,
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { integrationSetupSchema } from '@nebulahome/contracts';
+import { setupGroupSchema } from '@nebulahome/contracts';
 import { vendorManifestSchema } from '@nebulahome/package-runtime';
 
 import type { LoadedVendor } from './bundles.js';
@@ -39,36 +39,36 @@ function vendorWithContainer(): LoadedVendor {
       ],
     }),
     origin: 'development',
-    setup: integrationSetupSchema.parse({
-      transport: { fields: [] },
-      options: {
-        fields: [
-          {
-            key: 'adapter',
-            type: 'choice',
-            label: 'Adapter',
-            isRequired: true,
-            choices: [{ value: 'ember', label: 'Ember' }],
-          },
-          {
-            key: 'connection',
-            type: 'choice',
-            label: 'Connection',
-            choices: [
-              { value: 'usb', label: 'USB' },
-              { value: 'network', label: 'Network' },
-            ],
-            default: 'usb',
-          },
-          { key: 'serialPath', type: 'text', label: 'Serial port' },
-        ],
-      },
+    settings: setupGroupSchema.parse({
+      fields: [
+        {
+          key: 'adapter',
+          type: 'choice',
+          label: 'Adapter',
+          isRequired: true,
+          choices: [{ value: 'ember', label: 'Ember' }],
+        },
+        {
+          key: 'connection',
+          type: 'choice',
+          label: 'Connection',
+          choices: [
+            { value: 'usb', label: 'USB' },
+            { value: 'network', label: 'Network' },
+          ],
+          default: 'usb',
+        },
+        { key: 'serialPath', type: 'text', label: 'Serial port' },
+      ],
     }),
     transports: [],
     wires: [],
     ownTransports: [],
     streams: [],
+    connections: [],
     drivers: [],
+    cards: [],
+    hasCode: false,
     directory: '/bundles/zigbee2mqtt',
     release: () => Promise.resolve(),
   };

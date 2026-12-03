@@ -5,7 +5,7 @@
  * 1. `validate`'s checks: nothing is written for sources that would not load.
  * 2. Every file that is not code is copied: the JSON with its `$schema` dropped - an editor's,
  *    not the bundle's - and the manifest with the release's version and runtime range written in.
- * 3. Every module the bundle names - its transports, streams, account, discovery modules, code
+ * 3. Every module the bundle names - its transports, streams, account, connection modules, code
  *    drivers - is built in one go, each where the bundle names it (`./lan/transport.js`), what
  *    they share in `_chunks/`, what they import bundled in: an installed bundle has no
  *    `node_modules`. Node's own modules stay imports. zod is refused: a module validates with
@@ -59,7 +59,7 @@ function modulesOf(declaration: VendorDeclaration): string[] {
       ...declaration.transports.map((module) => module.path),
       ...declaration.streams.map((module) => module.path),
       ...(declaration.account === undefined ? [] : [declaration.account.module]),
-      ...(declaration.discovery === undefined ? [] : declaration.discovery.modules.values()),
+      ...declaration.connections.flatMap((connection) => [...connection.modules.values()]),
       ...declaration.drivers.flatMap((driver) =>
         driver.entry === undefined ? [] : [driver.entry],
       ),

@@ -25,20 +25,22 @@ import { z } from 'zod';
 import {
   BLUETOOTH_TRANSPORT,
   bluetoothProxyProfileSchema,
+  connectionIdSchema,
+  declaredFieldSchema,
   iconIdSchema,
   infraredProfileSchema,
   INFRARED_TRANSPORT,
   INTEGRATION_KIND_PATTERN,
+  jsonObjectSchema,
   MATTER_TRANSPORT,
   MODBUS_TRANSPORT,
   MQTT_HOUSE_TRANSPORT,
   packageRequiresSchema,
   SEMVER_PATTERN,
   serialLineSchema,
-  TRANSPORT_WIRES,
+  setupPollingSchema,
   transportIdSchema,
   TWIN_FACTS,
-  type TransportWire,
 } from '@nebulahome/contracts';
 
 import { containerDependenciesSchema } from './containers.js';
@@ -100,9 +102,6 @@ export const driverIdSchema = z.string().regex(DRIVER_ID_PATTERN, 'Must be a dri
 export const integrationKindSchema = z
   .string()
   .regex(INTEGRATION_KIND_PATTERN, 'Must be an integration kind, as vendor/driver');
-
-/** The name a vendor ships a transport under; the vendor's id in front of it makes the id. */
-const TRANSPORT_NAME_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
 
 /** A path inside the bundle, as a manifest names its files. */
 export const bundlePathSchema = z.string().min(1).max(256);
@@ -181,58 +180,11 @@ export const vendorManifestSchema = z.strictObject({
   twins: z.array(z.enum(TWIN_FACTS)).min(1).max(TWIN_FACTS.length).optional(),
 
   /**
-   * Which way into a linked device is read first, by transport, best first - `["matter",
-   * "bluetooth", "acme/cloud"]`: the way whose transport comes earliest is preferred when twins
-   * are linked, and the owner may pick another. Absent, the device the house had first is.
+   * Which way into a linked device is read first, by connection id, best first - `["matter",
+   * "bluetooth", "cloud"]`: the way whose connection comes earliest is preferred when twins are
+   * linked, and the owner may pick another. Absent, the device the house had first is.
    */
-  twinsPrefer: z.array(z.string().min(1).max(64)).min(1).max(8).optional(),
-
-  /**
-   * Path to a `setup.json` of settings every device of this vendor shares - a cloud API key,
-   * an account - relative to the bundle. Absent for the vendors whose devices are reached
-   * directly, which is most of them.
-   */
-  setup: bundlePathSchema.optional(),
-
-  /**
-   * Path to an `account.json` - what signing in to the account the vendor's devices
-   * are reached through asks, and the module that signs in (`account.ts`). Absent for a vendor
-   * without one.
-   */
-  account: bundlePathSchema.optional(),
-
-  /**
-   * Transports of the vendor's own, by name: `{ "rpc": "./rpc/transport.js" }`, or with the
-   * wires it goes over, `{ "rpc": { "module": "./rpc/transport.js", "wires": ["http"] } }`.
-   *
-   * Each module default-exports a factory taking the {@link BundleSdk} and returning a
-   * transport whose id is `<vendor>/<name>`. A vendor that ships one ships code, and is
-   * reviewed as a code driver is. The wires are what the vendor's card shows - HTTP, MQTT,
-   * Zigbee - since a transport of the vendor's own is named nowhere a person would recognise.
-   */
-  transports: z
-    .record(
-      z.string().regex(TRANSPORT_NAME_PATTERN, 'Must be a transport name'),
-      z.union([
-        bundlePathSchema,
-        z.strictObject({
-          module: bundlePathSchema,
-          wires: z.array(z.enum(TRANSPORT_WIRES)).min(1).max(TRANSPORT_WIRES.length),
-        }),
-      ]),
-    )
-    .default({}),
-
-  /**
-   * Stream sources of the vendor's own, by name: `{ "camera": "./camera/stream.js" }`.
-   *
-   * Each module default-exports a factory taking the {@link BundleSdk} and returning a stream
-   * source whose id is `<vendor>/<name>`, which a profile's camera entity names. Code, as a
-   * transport is.
-   */
-  streams: z
-    .record(z.string().regex(TRANSPORT_NAME_PATTERN, 'Must be a stream name'), bundlePathSchema)
-    .default({}),
+  twinsPrefer: z.array(connectionIdSchema).min(1).max(8).optional(),
 
   /**
    * The containers the vendor's devices depend on - zigbee2mqtt for Zigbee - which the
@@ -267,29 +219,6 @@ export const vendorManifestSchema = z.strictObject({
 
 /** The contents of `manifest.json`. */
 export type VendorManifest = z.output<typeof vendorManifestSchema>;
-
-/** One transport of a vendor's own, as its manifest declares it. */
-export type VendorTransport = VendorManifest['transports'][string];
-
-/**
- * The module a vendor's own transport is in.
- *
- * @param transport - The manifest's entry.
- * @returns Its path, relative to the bundle.
- */
-export function transportModuleOf(transport: VendorTransport): string {
-  return typeof transport === 'string' ? transport : transport.module;
-}
-
-/**
- * The wires a vendor's own transport goes over.
- *
- * @param transport - The manifest's entry.
- * @returns The wires it declares; none for one that declares none.
- */
-export function transportWiresOf(transport: VendorTransport): readonly TransportWire[] {
-  return typeof transport === 'string' ? [] : transport.wires;
-}
 
 /** What a driver manifest and a resolved manifest say alike: how a driver is written and loaded. */
 const driverShape = {
@@ -384,12 +313,10 @@ const driverShape = {
   bluetoothProxy: bluetoothProxyProfileSchema.optional(),
 
   /**
-   * Path to `setup.json`, relative to the driver: what setting up an instance asks.
-   *
-   * Required of every driver, declarative or code. Without it the interface has no form to
-   * show and an instance could only be created by writing a registry row by hand.
+   * Path to `options.json`, relative to the driver: what the device's options are, beside what
+   * its connection asks. Absent for a driver with none.
    */
-  setup: bundlePathSchema,
+  options: bundlePathSchema.optional(),
 };
 
 /** The part of either manifest that says how a driver is written and which file holds it. */
@@ -676,6 +603,91 @@ export function resolveManifest(vendor: VendorManifest, driver: DriverManifest):
     ...(driver.serial === undefined ? {} : { serial: driver.serial }),
     ...(driver.infrared === undefined ? {} : { infrared: driver.infrared }),
     ...(driver.bluetoothProxy === undefined ? {} : { bluetoothProxy: driver.bluetoothProxy }),
-    setup: driver.setup,
+    ...(driver.options === undefined ? {} : { options: driver.options }),
   };
+}
+
+/** A scalar a file states once for every device: a constant beside its fields. */
+const constantsSchema = z
+  .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+  .default({});
+
+/**
+ * A driver's `options.json`: what the owner may set on one device of the driver, beside what
+ * its connection asked, and how often it is polled when it is (ROOT PLAN_INTEGRATIONS_V2.md §5.4).
+ */
+export const optionsFileSchema = z.strictObject({
+  constants: constantsSchema,
+  fields: z.array(declaredFieldSchema).max(32).default([]),
+  polling: setupPollingSchema.optional(),
+});
+
+/** A driver's `options.json`. */
+export type OptionsFile = z.output<typeof optionsFileSchema>;
+
+/**
+ * `settings.json`: what every device of the vendor shares and is not a credential - a region, a
+ * unit. Accounts and API keys are `account.json`'s (D8).
+ */
+export const settingsFileSchema = z.strictObject({
+  constants: constantsSchema,
+  fields: z.array(declaredFieldSchema).max(32).default([]),
+});
+
+/** `settings.json`. */
+export type SettingsFile = z.output<typeof settingsFileSchema>;
+
+/** The sizes a dashboard card may take. */
+export const CARD_SIZES = ['small', 'wide', 'medium', 'large'] as const;
+
+/**
+ * `cards/<id>/card.json`: a dashboard card the vendor draws, its options asked in the setup
+ * grammar - a `device` field picks one of the vendor's devices (§5.11).
+ */
+export const cardFileSchema = z.strictObject({
+  /** Also the card's folder. */
+  id: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/u, 'Must be a card id'),
+  name: z.string().min(1).max(64),
+  description: z.string().max(256).optional(),
+  icon: iconIdSchema,
+  sizes: z.array(z.enum(CARD_SIZES)).min(1).max(CARD_SIZES.length),
+  padding: z.enum(['default', 'none']).default('default'),
+  options: z.array(declaredFieldSchema).max(16).default([]),
+  preview: z.strictObject({ options: jsonObjectSchema }).optional(),
+  component: z.literal('./card.js'),
+});
+
+/** `cards/<id>/card.json`. */
+export type CardFile = z.output<typeof cardFileSchema>;
+
+/** The driver kinds that are the vendor's own code: an entry point, imported by the hub. */
+const CODE_KINDS: readonly string[] = ['code', 'serial', 'bluetooth'];
+
+/** What of a bundle decides whether it runs code of the vendor's own. */
+export type BundleCodeFacts = {
+  /** Drivers' kinds: a `code`, `serial` or `bluetooth` driver is code. */
+  readonly driverKinds: readonly string[];
+
+  /** Every module a connection names: a transport, a stream, `identify`, `adopt`, a listener. */
+  readonly connectionModules: number;
+
+  readonly hasAccountModule: boolean;
+  readonly cards: number;
+};
+
+/**
+ * Whether a bundle runs code of the vendor's own: a code driver (`serial` and `bluetooth` ones
+ * are code too), a module a connection names, an account module, or a card (§5.12). The one answer
+ * the hub, the packet manager and the API's trust check share.
+ *
+ * @param facts - What the bundle holds.
+ * @returns True when anything in it is code.
+ */
+export function bundleHasCode(facts: BundleCodeFacts): boolean {
+  return (
+    facts.driverKinds.some((kind) => CODE_KINDS.includes(kind)) ||
+    facts.connectionModules > 0 ||
+    facts.hasAccountModule ||
+    facts.cards > 0
+  );
 }

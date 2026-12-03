@@ -1,0 +1,45 @@
+{
+  "id": "lan",
+  "kind": "device",
+  "transports": [
+    "http",
+    {
+      "name": "lan",
+      "module": "./transport.js",
+      "wires": ["udp"]
+    }
+  ],
+  "fields": [
+    {
+      "key": "host",
+      "type": "text",
+      "label": "Address",
+      "isRequired": true
+    }
+  ],
+  "find": [
+    {
+      "mdns": "_fixture._tcp"
+    }
+  ],
+  "identify": {
+    "probe": {
+      "transport": "http",
+      "op": "get",
+      "args": {
+        "path": "/info"
+      }
+    },
+    "match": [
+      {
+        "path": "txt.md",
+        "exists": true
+      }
+    ],
+    "identity": {
+      "externalId": "id",
+      "name": "name",
+      "model": "model"
+    }
+  }
+}

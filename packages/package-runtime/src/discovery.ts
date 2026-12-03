@@ -1,9 +1,9 @@
 /**
- * `discovery.json`: how a vendor's devices are found without an owner saying where to look.
+ * How a connection's devices are found without an owner saying where to look, and recognised.
  *
- * Optional, one per vendor, beside its `setup.json`. A vendor without it is not discoverable and
- * is added the way it always was, by address. A vendor with it says four things, and the hub
- * does the same six steps for every vendor that has one:
+ * Each `connections/<id>/connection.json` says it (`connection.ts`), and the loader composes what
+ * it says into one {@link VendorDiscovery} per connection, checked against that connection's
+ * drivers into a {@link DiscoveryPlan}. The hub does the same six steps for every plan:
  *
  * 1. **listen** - where the devices announce themselves: an mDNS service the platform browses,
  *    or a module of the vendor's own for a protocol the platform does not speak.
@@ -25,8 +25,8 @@
  * its devices, the decision about which driver a device belongs to is made by the same rule for
  * every vendor, out of what the bundle declares.
  *
- * The file is data, held to the same grammar a profile is: conditions from {@link claimConditionSchema},
- * and every expression a path. A module named in `listen` is code, at the tier a vendor's own
+ * The rules are data, held to the same grammar a profile is: conditions from {@link claimConditionSchema},
+ * and every expression a path. A module named in `find` is code, at the tier a vendor's own
  * transport is.
  */
 import { z } from 'zod';
@@ -77,7 +77,7 @@ export const listenSourceSchema = z.union([
       .regex(MDNS_SERVICE_PATTERN, 'Must be an mDNS service type, as _name._tcp or _name._udp'),
   }),
   z.strictObject({
-    /** A module of the vendor's own, relative to the vendor, that listens and reports. */
+    /** A module of the vendor's own, relative to the connection's folder, that listens and reports. */
     module: bundlePathSchema,
 
     /**
@@ -318,85 +318,58 @@ export type BrokerSource = 'matter' | 'mqtt' | 'modbus';
  */
 export type RuleSource = BrokerSource | 'serial' | 'bluetooth';
 
-/** Validates a whole `discovery.json`. */
-export const vendorDiscoverySchema = z
-  .strictObject({
-    /** Where the vendor's devices announce themselves; none for one found only through a broker. */
-    listen: z.array(listenSourceSchema).max(MAXIMUM_SOURCES).default([]),
+/**
+ * One connection's discovery, in the shape the matching reads: no file holds it. The loader
+ * composes it from a `connection.json` (`composeDiscovery`) - `listen` from `find`, `match`,
+ * `probe` and `identity` from the identify rules, a broker's block from `use` and `match` - and a
+ * test or the platform's own vendors parse it here for its defaults.
+ */
+export const vendorDiscoverySchema = z.strictObject({
+  /** Where the vendor's devices announce themselves; none for one found only through a broker. */
+  listen: z.array(listenSourceSchema).max(MAXIMUM_SOURCES).default([]),
 
-    /** Every condition must hold of an announcement for it to be the vendor's. All-of. */
-    match: z.array(claimConditionSchema).max(MAXIMUM_MATCH).default([]),
+  /** Every condition must hold of an announcement for it to be the vendor's. All-of. */
+  match: z.array(claimConditionSchema).max(MAXIMUM_MATCH).default([]),
 
-    probe: discoveryProbeSchema.optional(),
-    identity: discoveryIdentitySchema.default({}),
+  probe: discoveryProbeSchema.optional(),
+  identity: discoveryIdentitySchema.default({}),
 
-    matter: matterDiscoverySchema.optional(),
-    mqtt: mqttDiscoverySchema.optional(),
-    modbus: modbusDiscoverySchema.optional(),
-    serial: serialDiscoverySchema.optional(),
-    bluetooth: bluetoothDiscoverySchema.optional(),
+  matter: matterDiscoverySchema.optional(),
+  mqtt: mqttDiscoverySchema.optional(),
+  modbus: modbusDiscoverySchema.optional(),
+  serial: serialDiscoverySchema.optional(),
+  bluetooth: bluetoothDiscoverySchema.optional(),
 
-    /**
-     * Who adds a device found. `owner` - the default - proposes it on the vendor's
-     * page; `automatic` adds it as soon as it is heard, for devices the owner already chose
-     * somewhere else: a Zigbee device paired with Zigbee2MQTT. A module of the vendor's own - a
-     * judge, see {@link AdoptionJudge} - decides device by device, for a vendor some of whose
-     * devices were chosen somewhere else: an ESPHome node written in the vendor's own Device
-     * Builder, among others on the network.
-     */
-    adopt: z
-      .union([z.enum(DEVICE_ADOPTIONS), z.strictObject({ module: bundlePathSchema })])
-      .default('owner'),
+  /**
+   * Who adds a device found. `owner` - the default - proposes it on the vendor's
+   * page; `automatic` adds it as soon as it is heard, for devices the owner already chose
+   * somewhere else: a Zigbee device paired with Zigbee2MQTT. A module of the vendor's own - a
+   * judge, see {@link AdoptionJudge} - decides device by device, for a vendor some of whose
+   * devices were chosen somewhere else: an ESPHome node written in the vendor's own Device
+   * Builder, among others on the network.
+   */
+  adopt: z
+    .union([z.enum(DEVICE_ADOPTIONS), z.strictObject({ module: bundlePathSchema })])
+    .default('owner'),
 
-    /**
-     * The entities pairing is run by, for a vendor whose devices are paired through
-     * one of its own - a driver of the vendor and, by `objectId` in its profile, the button that
-     * opens pairing, the one that closes it, and the text sensor saying `enabled` while it is
-     * open, with when it closes by itself in its `endsAt` attribute. The vendor's page offers it
-     * in place of looking for devices.
-     */
-    pairing: z
-      .strictObject({
-        driver: z.string().min(1).max(64),
-        open: z.string().min(1).max(64),
-        close: z.string().min(1).max(64),
-        state: z.string().min(1).max(64),
-      })
-      .optional(),
-  })
-  .superRefine((discovery, ctx) => {
-    if (
-      discovery.listen.length === 0 &&
-      discovery.matter === undefined &&
-      discovery.mqtt === undefined &&
-      discovery.modbus === undefined &&
-      discovery.serial === undefined &&
-      discovery.bluetooth === undefined
-    ) {
-      ctx.addIssue({
-        code: 'custom',
-        path: ['listen'],
-        message:
-          'A vendor listens somewhere, or says which Matter, MQTT, Modbus, serial or Bluetooth devices are its own, or both',
-      });
-    }
+  /**
+   * The entities pairing is run by, for a gateway whose devices are paired through it - a
+   * driver of the vendor and, by entity `key` in its profile, the button that
+   * opens pairing, the one that closes it, and the text sensor saying `enabled` while it is
+   * open, with when it closes by itself in its `endsAt` attribute. The vendor's page offers it
+   * in place of looking for devices.
+   */
+  pairing: z
+    .strictObject({
+      driver: z.string().min(1).max(64),
+      open: z.string().min(1).max(64),
+      close: z.string().min(1).max(64),
+      state: z.string().min(1).max(64),
+    })
+    .optional(),
+});
 
-    if (
-      discovery.listen.length > 0 &&
-      discovery.probe === undefined &&
-      discovery.identity.model === undefined
-    ) {
-      // Without a probe there is no answer for the drivers' own claims to read - they were
-      // written for what identification sees - so the model is the only way to a driver.
-      ctx.addIssue({
-        code: 'custom',
-        path: ['identity', 'model'],
-        message: 'A vendor that does not probe must say where the announcement names the model',
-      });
-    }
-  });
-
-/** A whole `discovery.json`, parsed. */
+/** One connection's discovery, in the shape the matching reads. */
 export type VendorDiscovery = z.output<typeof vendorDiscoverySchema>;
 
 /** A driver, as far as discovery needs one: its name, its models and their codes. */
@@ -419,7 +392,7 @@ export type DiscoveryDriver = {
   readonly modelCodes?: Readonly<Record<string, string | readonly string[]>> | undefined;
 };
 
-/** A vendor's discovery, checked against its drivers and ready to answer. */
+/** A connection's discovery, checked against its drivers and ready to answer. */
 export type DiscoveryPlan = {
   readonly vendorId: string;
   readonly discovery: VendorDiscovery;
