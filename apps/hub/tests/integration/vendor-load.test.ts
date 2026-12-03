@@ -35,7 +35,7 @@ const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 const NATS_URL = 'nats://localhost:4222';
 
 /** The vendor the tests install: one declarative driver over the platform's HTTP. */
-const MANIFEST = { id: 'acme-test', version: '1.0.0', sdk: '^1.0.0', name: 'Acme' };
+const MANIFEST = { id: 'acme-test', version: '1.0.0', sdk: '^2.0.0', name: 'Acme' };
 
 /** Its driver. */
 const DRIVER = {

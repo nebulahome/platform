@@ -1,10 +1,14 @@
 /**
  * `nebulahome-integration build`: the sources, checked, built into `dist/<vendor>/` - the vendor
- * directory as `hub` loads it (INTEGRATIONS_DOCS.md 8.3).
+ * directory as `hub` loads it.
  *
- * 1. `validate`'s checks: nothing is written for sources that would not load.
- * 2. Every file that is not code is copied: the JSON with its `$schema` dropped - an editor's,
- *    not the bundle's - and the manifest with the release's version and runtime range written in.
+ * 1. `validate`'s checks: nothing is written for sources that would not load. Then the entity
+ *    keys are written into the sources: each declarative driver's `keys.ts`, and
+ *    `keys.lock.json` with every key a driver declares (ROOT PLAN_INTEGRATIONS_V2.md §5.5).
+ * 2. Every file that is not code is copied - `card.json` and `locales/` among them: the JSON with
+ *    its `$schema` dropped - an editor's, not the bundle's - and the manifest with the release's
+ *    version and runtime range written in. A card's `card.tsx` is not built yet: the browser
+ *    build of `cards/` comes with the shared card module.
  * 3. Every module the bundle names - its transports, streams, account, connection modules, code
  *    drivers - is built in one go, each where the bundle names it (`./lan/transport.js`), what
  *    they share in `_chunks/`, what they import bundled in: an installed bundle has no
@@ -21,11 +25,13 @@ import { rolldown, type Plugin } from 'rolldown';
 
 import {
   instantiateVendor,
+  MANIFEST_FILE,
   readVendorDirectory,
   type VendorDeclaration,
 } from '@nebulahome/package-runtime';
 
-import { checkIntegration } from './check.js';
+import { checkIntegration, type GeneratedKeys } from './check.js';
+import { KEYS_LOCK_FILE } from './keys.js';
 import { IntegrationError, runtimeVersion, type IntegrationProject } from './project.js';
 import { createFakeSdk } from './testing/fake-sdk.js';
 
@@ -191,7 +197,7 @@ async function copyFiles(project: IntegrationProject): Promise<number> {
 
         // The manifest: the id first, then what the build writes, then the rest as written.
         written =
-          relative === 'manifest.json'
+          relative === MANIFEST_FILE
             ? { id, version: project.stamp.version, sdk: project.stamp.sdk, ...rest }
             : { ...(id === undefined ? {} : { id }), ...rest };
       }
@@ -201,6 +207,30 @@ async function copyFiles(project: IntegrationProject): Promise<number> {
   );
 
   return copied;
+}
+
+/**
+ * Writes the entity keys into the sources: each declarative driver's `keys.ts` and
+ * `keys.lock.json`, each only when it changes.
+ *
+ * @param project - The project.
+ * @param keys - What `validate` made of the drivers' keys.
+ * @returns Once written.
+ */
+async function writeKeys(project: IntegrationProject, keys: GeneratedKeys): Promise<void> {
+  const files = new Map(keys.files);
+
+  files.set(path.join(project.root, KEYS_LOCK_FILE), `${JSON.stringify(keys.lock, null, 2)}\n`);
+
+  await Promise.all(
+    [...files].map(async ([file, content]) => {
+      const written = await readFile(file, 'utf8').catch(() => undefined);
+
+      if (written?.replaceAll('\r\n', '\n') !== content) {
+        await writeFile(file, content);
+      }
+    }),
+  );
 }
 
 /**
@@ -321,8 +351,10 @@ async function loadBack(project: IntegrationProject): Promise<void> {
  * @throws {IntegrationError} With every problem found.
  */
 export async function buildIntegration(options: { readonly root: string }): Promise<BuildResult> {
-  const { project, declaration } = await checkIntegration(options);
+  const { project, declaration, keys } = await checkIntegration({ ...options, isBuilding: true });
   const modules = modulesOf(declaration);
+
+  await writeKeys(project, keys);
 
   await rm(project.outputRoot, { recursive: true, force: true });
 

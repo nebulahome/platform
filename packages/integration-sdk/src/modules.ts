@@ -8,16 +8,17 @@
  * it is given, and the build inlines it into the module.
  *
  * ```ts
- * import { defineTransportModule } from '@nebulahome/integration-sdk';
+ * import { defineConnectionModule } from '@nebulahome/integration-sdk';
  *
- * export default defineTransportModule((sdk) =>
- *   sdk.defineTransport({ id: 'acme/lan', configSchema: sdk.z.object({ host: sdk.z.string() }), … }),
+ * export default defineConnectionModule((sdk) =>
+ *   sdk.defineConnection({ identify: async (values, { signal }) => …, answer: async (…) => … }),
  * );
  * ```
  */
 import type {
   AccountFactory,
   AdoptionJudgeFactory,
+  ConnectionFactory,
   DiscoverySourceFactory,
   IntegrationFactory,
   StreamFactory,
@@ -25,8 +26,8 @@ import type {
 } from '@nebulahome/package-runtime';
 
 /**
- * Types a transport module: `manifest.json`'s `transports`. The transport it builds must call
- * itself `<vendor>/<name>`, the name the manifest gives it.
+ * Types a transport module: a `connection.json`'s `transports` entry `{ "name", "module" }`. The
+ * transport it builds must call itself `<vendor>/<name>`, the name the connection gives it.
  *
  * @param factory - Builds the transport from the SDK, with `sdk.defineTransport`.
  * @returns The factory, as the module's default export.
@@ -47,8 +48,9 @@ export function defineDriverModule(factory: IntegrationFactory): IntegrationFact
 }
 
 /**
- * Types a discovery module: `discovery.json`'s `{ "module": "./lan/discovery.js" }`, a listener
- * of the vendor's own for a protocol the platform does not speak.
+ * Types a listener module: a `connection.json`'s `find` entry `{ "module": "./find.js" }`, a
+ * listener of the vendor's own for a protocol the platform does not speak - or a cloud's, which
+ * lists the devices on the account.
  *
  * @param factory - Builds what listens, from the SDK.
  * @returns The factory, as the module's default export.
@@ -58,7 +60,7 @@ export function defineDiscoveryModule(factory: DiscoverySourceFactory): Discover
 }
 
 /**
- * Types an adoption module: `discovery.json`'s `"adopt": { "module": "./adopt.js" }`, a judge of
+ * Types an adoption module: a `connection.json`'s `"adopt": { "module": "./adopt.js" }`, a judge of
  * the vendor's own that says, device by device, whether the platform adds it at once - and with
  * what - or the owner adopts it.
  *
@@ -81,8 +83,20 @@ export function defineAccountModule(factory: AccountFactory): AccountFactory {
 }
 
 /**
- * Types a stream module: `manifest.json`'s `streams`, a camera's source. It must call itself
- * `<vendor>/<name>`.
+ * Types a connection module: a `connection.json`'s `"identify": { "module": "./identify.js" }`,
+ * the steps that recognise the device at an address when rules cannot - a button to press, a
+ * code to type, a device with no model to report.
+ *
+ * @param factory - Builds the steps from the SDK, with `sdk.defineConnection`.
+ * @returns The factory, as the module's default export.
+ */
+export function defineConnectionModule(factory: ConnectionFactory): ConnectionFactory {
+  return factory;
+}
+
+/**
+ * Types a stream module: a `connection.json`'s `streams` entry, a camera's source. It must call
+ * itself `<vendor>/<name>`.
  *
  * @param factory - Builds the source from the SDK, with `sdk.defineStreamSource`.
  * @returns The factory, as the module's default export.

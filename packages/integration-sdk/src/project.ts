@@ -4,11 +4,13 @@
  * ```
  * integration-acme/
  * ├── package.json      the release's version, and the SDK it is built with
+ * ├── keys.lock.json    every entity key a release shipped, written by the build
  * ├── src/              the vendor directory, as the hub loads it, its code in TypeScript
  * └── dist/acme/        what the build writes: the vendor directory, its code in JavaScript
  * ```
  *
- * `src/` is the vendor directory itself: `manifest.json`, the logo, one folder per driver. The
+ * `src/` is the vendor directory itself: `manifest.json`, the logo, `connections/`, `drivers/`,
+ * `cards/`; `keys.lock.json` beside it records every entity key a release shipped. The
  * build writes it to `dist/<vendor>/` - a folder named by the vendor, so that `dist/` is a
  * directory of vendors as `hub` reads one (`HUB_DEV_BUNDLE_DIR`) - with the version and the
  * runtime range written into the manifest and every module compiled.
@@ -18,7 +20,11 @@ import path from 'node:path';
 
 import semver from 'semver';
 
-import type { ResolveModule } from '@nebulahome/package-runtime';
+import {
+  MANIFEST_FILE,
+  vendorManifestSchema,
+  type ResolveModule,
+} from '@nebulahome/package-runtime';
 
 import { SDK_VERSION, sdkRangeOf } from './version.js';
 
@@ -116,24 +122,26 @@ export async function readProject(root: string): Promise<IntegrationProject> {
   const packageJson = await readJson(path.join(root, 'package.json'), 'package.json');
   const sourceDirectory = path.join(root, SOURCE_DIRECTORY);
   const manifest = await readJson(
-    path.join(sourceDirectory, 'manifest.json'),
-    `${SOURCE_DIRECTORY}/manifest.json`,
+    path.join(sourceDirectory, MANIFEST_FILE),
+    `${SOURCE_DIRECTORY}/${MANIFEST_FILE}`,
   );
   const version = packageJson['version'];
-  const vendorId = manifest['id'];
+  // Only the id here, by the hub's own rule: the rest of the manifest is the loader's to check.
+  const id = vendorManifestSchema.shape.id.safeParse(manifest['id']);
+  const vendorId = id.success ? id.data : undefined;
   const problems: string[] = [];
 
   if (typeof version !== 'string' || semver.valid(version) === null) {
     problems.push(`package.json's version must be a semantic version, like 1.0.0`);
   }
 
-  if (typeof vendorId !== 'string' || !/^[a-z][a-z0-9-]{1,63}$/u.test(vendorId)) {
+  if (vendorId === undefined) {
     problems.push(
-      `${SOURCE_DIRECTORY}/manifest.json's id must be a vendor id: lower case letters, digits and dashes`,
+      `${SOURCE_DIRECTORY}/${MANIFEST_FILE}'s id must be a vendor id: lower case letters, digits and dashes`,
     );
   }
 
-  if (problems.length > 0 || typeof version !== 'string' || typeof vendorId !== 'string') {
+  if (problems.length > 0 || typeof version !== 'string' || vendorId === undefined) {
     throw new IntegrationError(problems);
   }
 

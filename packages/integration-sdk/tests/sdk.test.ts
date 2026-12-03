@@ -80,6 +80,21 @@ async function problemsOf(call: Promise<unknown>): Promise<readonly string[]> {
   return [];
 }
 
+/**
+ * Writes files of the copy's sources, each folder made on the way.
+ *
+ * @param files - What to write, by path under `src/`: an object as JSON, a string as is.
+ * @returns Once written.
+ */
+async function writeSources(files: Record<string, unknown>): Promise<void> {
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(root, 'src', name);
+
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, typeof content === 'string' ? content : JSON.stringify(content));
+  }
+}
+
 beforeEach(async () => {
   root = await mkdtemp(path.join(tmpdir(), 'nebula-integration-sdk-'));
   await cp(FIXTURE, root, { recursive: true });
@@ -126,6 +141,199 @@ describe('validate', () => {
       /^src\/connections\/lan: fixture's connection lan names \.\/transport\.js, which is not in the bundle/u,
     );
   });
+
+  it('says what is wrong with a connection of its kind, and names an unknown standard field', async () => {
+    await edit('src/connections/lan/connection.json', (connection) => ({
+      ...connection,
+      transports: [],
+      fields: [{ key: 'host', use: 'hostname' }],
+    }));
+
+    const [problem] = await problemsOf(checkIntegration({ root }));
+
+    expect(problem).toMatch(/^src\/connections\/lan: connection\.json: /u);
+    expect(problem).toContain('transports: ');
+    expect(problem).toMatch(/fields\.0\.use: Invalid option: expected one of "host"/u);
+    expect(problem).not.toContain('Invalid input');
+  });
+
+  it('refuses the rules across files: ask fields, twinsPrefer, a service of two drivers', async () => {
+    await edit('src/connections/lan/connection.json', (connection) => ({
+      ...connection,
+      identify: {
+        ...(connection['identify'] as object),
+        ask: [{ when: { path: 'auth', equals: true }, fields: ['pin'], message: 'The PIN.' }],
+      },
+    }));
+    await edit('src/manifest.json', (manifest) => ({ ...manifest, twinsPrefer: ['cloud'] }));
+
+    expect((await problemsOf(checkIntegration({ root })))[0]).toMatch(
+      /twinsPrefer names cloud, which is not one of fixture's connections/u,
+    );
+
+    await edit('src/manifest.json', (manifest) => ({ ...manifest, twinsPrefer: ['lan'] }));
+
+    // And the light, which no connection that holds reaches.
+    expect((await problemsOf(checkIntegration({ root })))[0]).toBe(
+      'src/connections/lan: connection.json: identify.ask.0.fields: pin is not a field of the connection',
+    );
+
+    await edit('src/connections/lan/connection.json', (connection) => ({
+      ...connection,
+      identify: { ...(connection['identify'] as object), ask: [] },
+    }));
+    await writeSources({
+      'connections/weather/connection.json': {
+        id: 'weather',
+        kind: 'service',
+        transports: ['http'],
+      },
+      'drivers/spot/driver.json': {
+        id: 'spot',
+        name: 'Spot',
+        transport: 'http',
+        kind: 'declarative',
+        profile: './profile.json',
+      },
+      'drivers/spot/profile.json': await readJson('src/drivers/light/profile.json'),
+    });
+
+    expect(await problemsOf(checkIntegration({ root }))).toEqual([
+      'src/connections/weather: A service connection reaches exactly one driver, and weather reaches 2',
+    ]);
+  });
+
+  it('refuses a key twice without indexes in a profile', async () => {
+    await edit('src/drivers/light/profile.json', (profile) => {
+      const [entity] = profile['entities'] as object[];
+
+      return { ...profile, entities: [entity, entity] };
+    });
+
+    expect((await problemsOf(checkIntegration({ root })))[0]).toMatch(
+      /^src\/drivers\/light: profile\.json: entities: Key light repeats: give every one a distinct index/u,
+    );
+  });
+
+  it('refuses a key of keys.lock.json the driver dropped, unless an entity is renamed from it', async () => {
+    await writeFile(path.join(root, 'keys.lock.json'), '{ "light": ["light", "lamp#2"] }');
+
+    expect(await problemsOf(checkIntegration({ root }))).toEqual([
+      'src/drivers/light: lamp#2 is in keys.lock.json and no longer declared: put the key back, or list it in the renamedFrom of the entity that replaces it',
+    ]);
+
+    await edit('src/drivers/light/profile.json', (profile) => ({
+      ...profile,
+      entities: (profile['entities'] as object[]).map((entity) => ({
+        ...entity,
+        renamedFrom: ['lamp'],
+      })),
+    }));
+
+    await expect(checkIntegration({ root })).resolves.toBeDefined();
+
+    await writeFile(path.join(root, 'keys.lock.json'), '{ "light": ["light"], "spot": ["light"] }');
+
+    expect((await problemsOf(checkIntegration({ root })))[0]).toMatch(
+      /^keys\.lock\.json names the driver spot, which the bundle no longer has/u,
+    );
+  });
+
+  it("refuses a declarative driver's keys.ts the build would not write", async () => {
+    await edit('src/drivers/light/profile.json', (profile) => ({
+      ...profile,
+      entities: (profile['entities'] as object[]).map((entity) => ({ ...entity, key: 'lamp' })),
+    }));
+
+    expect(await problemsOf(checkIntegration({ root }))).toEqual([
+      'src/drivers/light: keys.ts is not the one the profile makes: run nebulahome-integration build',
+      'src/drivers/light: light is in keys.lock.json and no longer declared: put the key back, or list it in the renamedFrom of the entity that replaces it',
+    ]);
+
+    await rm(path.join(root, 'src/drivers/light/keys.ts'));
+
+    expect((await problemsOf(checkIntegration({ root })))[0]).toMatch(/keys\.ts is missing/u);
+  });
+
+  it("reads a code driver's keys from its keys.ts, without running it", async () => {
+    await writeSources({
+      'drivers/panel/driver.json': {
+        id: 'panel',
+        name: 'Panel',
+        transport: 'http',
+        kind: 'code',
+        entry: './index.js',
+      },
+      'drivers/panel/index.js': 'export default () => { throw new Error("never run"); };\n',
+    });
+
+    expect(await problemsOf(checkIntegration({ root }))).toEqual([
+      'src/drivers/panel: a code driver spells its entity keys in keys.ts: export const KEYS = { … } as const',
+    ]);
+
+    await writeSources({
+      'drivers/panel/keys.ts': "export const KEYS = { zone: 'zone_1' } as const;\n",
+    });
+
+    expect((await problemsOf(checkIntegration({ root })))[0]).toMatch(
+      /^src\/drivers\/panel: keys\.ts: zone_1: Must not end in _<digits>/u,
+    );
+
+    await writeSources({
+      'drivers/panel/keys.ts':
+        '/** The panel\'s keys. */\nexport const KEYS = {\n  zone: \'zone\', // each zone, indexed\n  "siren": "siren",\n} as const;\n',
+    });
+    await writeFile(
+      path.join(root, 'keys.lock.json'),
+      '{ "light": ["light"], "panel": ["alarm"] }',
+    );
+
+    expect(await problemsOf(checkIntegration({ root }))).toEqual([
+      'src/drivers/panel: alarm is in keys.lock.json and no longer declared: keep it in keys.ts, and list it in the renamedFrom of the entity that replaces it',
+    ]);
+  });
+
+  it('refuses a connection that leans on an account the vendor has not, and gateway pairing keys', async () => {
+    await writeSources({
+      'connections/cloud/connection.json': {
+        id: 'cloud',
+        kind: 'cloud',
+        transports: ['http'],
+        find: [{ module: './find.js' }],
+      },
+      'connections/cloud/find.js': 'export default () => ({ listen: async function* () {} });\n',
+      'connections/hub/connection.json': {
+        id: 'hub',
+        kind: 'gateway',
+        transports: ['http'],
+        identify: { module: './identify.js' },
+        children: { find: [{ mdns: '_fixturechild._tcp' }] },
+        pairing: { driver: 'light', open: 'open', close: 'light', state: 'light' },
+      },
+      'connections/hub/identify.js': 'export default () => ({});\n',
+    });
+
+    expect(await problemsOf(checkIntegration({ root }))).toEqual([
+      'src/connections/hub: pairing.open names open, which is not a key of light',
+      'src/connections/cloud: a cloud connection needs account.json, and the vendor has none',
+    ]);
+  });
+
+  it("refuses a card without its code, or picking devices that are not the vendor's", async () => {
+    await edit('src/cards/light/card.json', (card) => ({
+      ...card,
+      options: [
+        { key: 'device', type: 'device', label: 'Light', vendor: 'other', drivers: ['spot'] },
+      ],
+    }));
+    await rm(path.join(root, 'src/cards/light/card.tsx'));
+
+    expect(await problemsOf(checkIntegration({ root }))).toEqual([
+      "src/cards/light: card.tsx is missing: a card's component is built from it",
+      "src/cards/light: device picks other's devices; an integration's card picks only its own",
+      'src/cards/light: device names the driver spot, which the vendor has not',
+    ]);
+  });
 });
 
 describe('build', () => {
@@ -138,7 +346,8 @@ describe('build', () => {
       'utf8',
     );
 
-    expect([result.files, result.modules]).toEqual([6, 1]);
+    // manifest, logo, connection, driver, options, profile, card.json, locales/en.json.
+    expect([result.files, result.modules]).toEqual([8, 1]);
     expect(Object.keys(manifest).slice(0, 3)).toEqual(['id', 'version', 'sdk']);
     expect([manifest['version'], manifest['$schema'], driver['$schema']]).toEqual([
       '0.2.0',
@@ -154,6 +363,40 @@ describe('build', () => {
       'connection.json',
       'transport.js',
     ]);
+  });
+
+  it('writes keys.ts and keys.lock.json, keeping the keys an entity is renamed from', async () => {
+    await writeFile(path.join(root, 'keys.lock.json'), '{ "light": ["lamp", "light"] }');
+    await edit('src/drivers/light/profile.json', (profile) => {
+      const [entity] = profile['entities'] as Record<string, unknown>[];
+
+      return {
+        ...profile,
+        entities: [
+          { ...entity, renamedFrom: ['lamp'] },
+          { ...entity, key: 'night', index: 1 },
+          { ...entity, key: 'night', index: 2 },
+        ],
+      };
+    });
+
+    await buildIntegration({ root });
+
+    expect(await readJson('keys.lock.json')).toEqual({
+      light: ['lamp', 'light', 'night#1', 'night#2'],
+    });
+    expect(await readFile(path.join(root, 'src/drivers/light/keys.ts'), 'utf8')).toBe(
+      "// generated by nebulahome-integration, do not edit\nexport const KEYS = {\n  light: 'light',\n  night: 'night',\n} as const;\n",
+    );
+    // What it wrote is what validate asks for.
+    await expect(checkIntegration({ root })).resolves.toBeDefined();
+    // A card's code is not built yet; its card.json is copied, as the locales are.
+    await expect(readdir(path.join(root, 'dist/fixture/cards/light'))).resolves.toEqual([
+      'card.json',
+    ]);
+    await expect(readJson('dist/fixture/locales/en.json')).resolves.toEqual({
+      'cards.light.on': 'On',
+    });
   });
 
   it("refuses code that brings a zod of its own instead of the hub's", async () => {
@@ -414,20 +657,79 @@ describe('testing', () => {
     });
   });
 
-  /**
-   * Writes files of the copy's sources, each folder made on the way.
-   *
-   * @param files - What to write, by path under `src/`: an object as JSON, a string as is.
-   * @returns Once written.
-   */
-  async function writeSources(files: Record<string, unknown>): Promise<void> {
-    for (const [name, content] of Object.entries(files)) {
-      const file = path.join(root, 'src', name);
+  it('runs a connection’s identify rules: no answer, a question, then the device', async () => {
+    const integration = await loadIntegration({ root });
+    const info = { vendor: 'Fixture', id: 'fx-1', name: 'Hall', model: 'FX1' };
 
-      await mkdir(path.dirname(file), { recursive: true });
-      await writeFile(file, typeof content === 'string' ? content : JSON.stringify(content));
-    }
-  }
+    await expect(integration.connect({ host: '192.0.2.7' })).resolves.toEqual([
+      {
+        kind: 'failed',
+        message: 'Nothing answered at this address.',
+        field: 'host',
+        canAddAnyway: true,
+      },
+    ]);
+    await expect(integration.connect({ host: '192.0.2.7' }, { answer: info })).resolves.toEqual([
+      { kind: 'connected', devices: [{ externalId: 'fx-1', modelCode: 'FX1', name: 'Hall' }] },
+    ]);
+
+    const asked: unknown[] = [];
+    const steps = await integration.connect(
+      { host: '192.0.2.7' },
+      {
+        // Locked until the password comes with the question.
+        answer: (probe: unknown, values: Record<string, unknown>) => {
+          asked.push(probe);
+
+          return { ...info, auth: values['password'] === undefined };
+        },
+        answers: [{ password: 'secret' }],
+      },
+    );
+
+    expect(steps.map((step) => step.kind)).toEqual(['ask', 'connected']);
+    expect(steps[0]).toMatchObject({
+      message: 'This light is protected by a password.',
+      fields: [expect.objectContaining({ key: 'password', type: 'secret' })],
+      pending: { host: '192.0.2.7' },
+    });
+    expect(asked[0]).toEqual({ transport: 'http', op: 'get', args: { path: '/info' } });
+  });
+
+  it('runs a connection’s identify module, and asks which connection when there are several', async () => {
+    await writeSources({
+      'connections/pair/connection.json': {
+        id: 'pair',
+        kind: 'device',
+        transports: ['http'],
+        fields: [{ key: 'host', use: 'host', isRequired: true }],
+        identify: { module: './identify.js' },
+      },
+      'connections/pair/identify.js': `export default (sdk) => sdk.defineConnection({
+  identify: async (values) => ({ kind: 'ask', message: 'Type the code on the box.', fields: [], pending: values }),
+  answer: async (pending, answers) => ({ kind: 'connected', devices: [{ externalId: 'fx-' + answers.code, modelCode: null }] }),
+});
+`,
+    });
+
+    const integration = await loadIntegration({ root });
+
+    expect(integration.failures).toEqual([]);
+    await expect(
+      integration.connect({ host: '192.0.2.7' }, { connection: 'pair', answers: [{ code: '42' }] }),
+    ).resolves.toEqual([
+      {
+        kind: 'ask',
+        message: 'Type the code on the box.',
+        fields: [],
+        pending: { host: '192.0.2.7' },
+      },
+      { kind: 'connected', devices: [{ externalId: 'fx-42', modelCode: null }] },
+    ]);
+    await expect(integration.connect({ host: '192.0.2.7' })).rejects.toThrow(
+      /several connections that recognise a device \(lan, pair\)/u,
+    );
+  });
 
   it("says which of the house's Matter devices the vendor's rules take, and as which driver", async () => {
     await writeSources({
@@ -548,6 +850,7 @@ describe('testing', () => {
         kind: 'broker',
         use: 'serial',
         match: { match: [{ path: 'vendorId', equals: '0665' }] },
+        transports: ['fixture/lan'],
       },
       'connections/ble/connection.json': {
         id: 'ble',
@@ -619,9 +922,13 @@ describe('testing', () => {
     expect(text('driver')).toContain('"baudRate"');
     expect(text('profile')).toContain('"bluetoothProxy"');
     expect(text('profile')).toContain('"receives"');
-    expect(Object.keys(jsonSchemaOf('discovery')['properties'] as object)).toEqual(
-      expect.arrayContaining(['serial', 'bluetooth']),
-    );
+    expect(text('connection')).toMatch(/"serial".*"bluetooth"/su);
+    // Every kind of connection takes the `$schema` an editor reads, as every other file does.
+    expect(
+      (jsonSchemaOf('connection')['anyOf'] as { properties: object }[]).every(
+        (member) => '$schema' in member.properties,
+      ),
+    ).toBe(true);
   });
 
   it('hands the code the infrared codec, a code written out and read back the same', () => {

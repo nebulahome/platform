@@ -74,10 +74,10 @@ declare const capabilityStateSchema: z.ZodObject<{
     targetTemperatureLow: z.ZodOptional<z.ZodNumber>;
     targetTemperatureHigh: z.ZodOptional<z.ZodNumber>;
     mode: z.ZodEnum<{
+      auto: "auto";
       off: "off";
       heat: "heat";
       cool: "cool";
-      auto: "auto";
       fan_only: "fan_only";
       dry: "dry";
     }>;
@@ -109,8 +109,8 @@ declare const capabilityStateSchema: z.ZodObject<{
   }, z.core.$strip>>;
   media_player: z.ZodOptional<z.ZodObject<{
     playback: z.ZodEnum<{
-      stopped: "stopped";
       idle: "idle";
+      stopped: "stopped";
       playing: "playing";
       paused: "paused";
       buffering: "buffering";
@@ -121,8 +121,8 @@ declare const capabilityStateSchema: z.ZodObject<{
     soundMode: z.ZodOptional<z.ZodString>;
     isShuffled: z.ZodOptional<z.ZodBoolean>;
     repeat: z.ZodOptional<z.ZodEnum<{
-      off: "off";
       all: "all";
+      off: "off";
       one: "one";
     }>>;
     mediaTitle: z.ZodOptional<z.ZodString>;
@@ -230,8 +230,8 @@ declare const capabilityStateSchema: z.ZodObject<{
     preset: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     isOscillating: z.ZodOptional<z.ZodBoolean>;
     direction: z.ZodOptional<z.ZodEnum<{
-      forward: "forward";
       reverse: "reverse";
+      forward: "forward";
     }>>;
   }, z.core.$strip>>;
   location: z.ZodOptional<z.ZodObject<{
@@ -309,8 +309,8 @@ type BluetoothAdvert = z.output<typeof bluetoothAdvertSchema>;
  */
 declare const bluetoothProxyProfileSchema: z.ZodObject<{
   modes: z.ZodArray<z.ZodEnum<{
-    passive: "passive";
     active: "active";
+    passive: "passive";
   }>>;
 }, z.core.$strict>;
 /** What a device that can be a proxy declares. */
@@ -318,8 +318,8 @@ type BluetoothProxyProfile = z.output<typeof bluetoothProxyProfileSchema>;
 /** Arguments of `bluetooth-proxy.install`. */
 declare const bluetoothProxyInstallArgsSchema: z.ZodObject<{
   mode: z.ZodEnum<{
-    passive: "passive";
     active: "active";
+    passive: "passive";
   }>;
 }, z.core.$strip>;
 /** Arguments of `bluetooth-proxy.install`: the mode to rest in, which the hub picks. */
@@ -348,8 +348,8 @@ declare const bluetoothProxyStateSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strip>, z.ZodObject<{
   eligible: z.ZodLiteral<false>;
   reason: z.ZodEnum<{
-    gen1: "gen1";
     battery: "battery";
+    gen1: "gen1";
     firmware: "firmware";
     "no-bluetooth": "no-bluetooth";
     unsupported: "unsupported";
@@ -514,42 +514,41 @@ type EntityStateClass = (typeof ENTITY_STATE_CLASSES)[number];
  */
 declare const declaredCapabilitiesSchema: z.ZodRecord<z.ZodEnum<{
   number: "number";
-  cover: "cover";
-  lock: "lock";
-  media_player: "media_player";
-  camera: "camera";
-  button: "button";
-  event: "event";
-  update: "update";
-  lawn_mower: "lawn_mower";
-  select: "select";
-  calendar: "calendar";
-  vacuum: "vacuum";
-  fan: "fan";
-  image: "image";
-  custom: "custom";
   on_off: "on_off";
   level: "level";
   color_hs: "color_hs";
   color_temp: "color_temp";
   effect: "effect";
+  cover: "cover";
+  lock: "lock";
   thermostat: "thermostat";
   sensor_numeric: "sensor_numeric";
   sensor_binary: "sensor_binary";
   sensor_text: "sensor_text";
+  media_player: "media_player";
+  camera: "camera";
+  button: "button";
+  update: "update";
+  lawn_mower: "lawn_mower";
+  select: "select";
   time_of_day: "time_of_day";
   date: "date";
   datetime: "datetime";
+  calendar: "calendar";
+  event: "event";
+  vacuum: "vacuum";
+  fan: "fan";
   location: "location";
+  image: "image";
+  custom: "custom";
 }> & z.core.$partial, z.ZodType<JsonObject, unknown, z.core.$ZodTypeInternals<JsonObject, unknown>>>;
 /** What an entity declares it can do, with the device's own limits for each. */
 type DeclaredCapabilities = z.output<typeof declaredCapabilitiesSchema>;
 /**
- * What lets an entity be told apart from the same reading reached another way: its own key in its
- * transport's terms - `switch:0` on a Shelly - and where it sits in Matter.
+ * What lets an entity be told apart from the same reading reached another way: where it sits in
+ * Matter. Its key and index say the rest.
  */
 declare const entityLinkHintSchema: z.ZodObject<{
-  key: z.ZodOptional<z.ZodString>;
   matter: z.ZodOptional<z.ZodObject<{
     endpoint: z.ZodInt;
     cluster: z.ZodInt;
@@ -618,10 +617,10 @@ declare const stateReportSchema: z.ZodObject<{
       targetTemperatureLow: z.ZodOptional<z.ZodNumber>;
       targetTemperatureHigh: z.ZodOptional<z.ZodNumber>;
       mode: z.ZodEnum<{
+        auto: "auto";
         off: "off";
         heat: "heat";
         cool: "cool";
-        auto: "auto";
         fan_only: "fan_only";
         dry: "dry";
       }>;
@@ -653,8 +652,8 @@ declare const stateReportSchema: z.ZodObject<{
     }, z.core.$strip>>;
     media_player: z.ZodOptional<z.ZodObject<{
       playback: z.ZodEnum<{
-        stopped: "stopped";
         idle: "idle";
+        stopped: "stopped";
         playing: "playing";
         paused: "paused";
         buffering: "buffering";
@@ -665,8 +664,8 @@ declare const stateReportSchema: z.ZodObject<{
       soundMode: z.ZodOptional<z.ZodString>;
       isShuffled: z.ZodOptional<z.ZodBoolean>;
       repeat: z.ZodOptional<z.ZodEnum<{
-        off: "off";
         all: "all";
+        off: "off";
         one: "one";
       }>>;
       mediaTitle: z.ZodOptional<z.ZodString>;
@@ -774,8 +773,8 @@ declare const stateReportSchema: z.ZodObject<{
       preset: z.ZodOptional<z.ZodNullable<z.ZodString>>;
       isOscillating: z.ZodOptional<z.ZodBoolean>;
       direction: z.ZodOptional<z.ZodEnum<{
-        forward: "forward";
         reverse: "reverse";
+        forward: "forward";
       }>>;
     }, z.core.$strip>>;
     location: z.ZodOptional<z.ZodObject<{
@@ -940,6 +939,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"secret">;
   pattern: z.ZodOptional<z.ZodString>;
@@ -955,6 +956,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"number">;
   min: z.ZodOptional<z.ZodNumber>;
@@ -973,6 +976,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"boolean">;
   default: z.ZodOptional<z.ZodBoolean>;
@@ -985,6 +990,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"choice">;
   choices: z.ZodArray<z.ZodObject<{
@@ -1001,6 +1008,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"list">;
   placeholder: z.ZodOptional<z.ZodString>;
@@ -1017,33 +1026,36 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"entity">;
   domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
     number: "number";
-    light: "light";
-    switch: "switch";
     sensor: "sensor";
     binary_sensor: "binary_sensor";
-    cover: "cover";
-    lock: "lock";
-    climate: "climate";
-    media_player: "media_player";
-    camera: "camera";
-    button: "button";
-    event: "event";
-    update: "update";
-    lawn_mower: "lawn_mower";
-    select: "select";
-    time: "time";
-    vacuum: "vacuum";
-    fan: "fan";
     device_tracker: "device_tracker";
     geo_location: "geo_location";
+    switch: "switch";
+    light: "light";
+    fan: "fan";
+    cover: "cover";
+    lock: "lock";
+    button: "button";
+    event: "event";
+    select: "select";
+    media_player: "media_player";
+    camera: "camera";
     image: "image";
+    vacuum: "vacuum";
+    lawn_mower: "lawn_mower";
+    update: "update";
     custom: "custom";
     alias: "alias";
+    time: "time";
+    climate: "climate";
   }>>>;
+  capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
   key: z.ZodString;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -1053,6 +1065,24 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>, z.ZodObject<{
+  type: z.ZodLiteral<"device">;
+  vendor: z.ZodOptional<z.ZodString>;
+  drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  key: z.ZodString;
+  label: z.ZodString;
+  help: z.ZodOptional<z.ZodString>;
+  isRequired: z.ZodDefault<z.ZodBoolean>;
+  shownWhen: z.ZodOptional<z.ZodObject<{
+    key: z.ZodString;
+    equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+  }, z.core.$strict>>;
+  isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"icon">;
   default: z.ZodOptional<z.ZodString>;
@@ -1065,6 +1095,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>], "type">;
 /** One field of a group. */
 type SetupField = z.output<typeof setupFieldSchema>;
@@ -1077,8 +1109,8 @@ declare const serialDeviceConfigSchema: z.ZodObject<{
     baudRate: z.ZodInt;
     dataBits: z.ZodDefault<z.ZodUnion<readonly [z.ZodLiteral<5>, z.ZodLiteral<6>, z.ZodLiteral<7>, z.ZodLiteral<8>]>>;
     parity: z.ZodDefault<z.ZodEnum<{
-      space: "space";
       none: "none";
+      space: "space";
       even: "even";
       odd: "odd";
       mark: "mark";
@@ -1212,6 +1244,99 @@ export declare const BLUETOOTH_GATT_OPS: {
   /** Writes a request and answers what the device notifies back. */
   readonly exchange: "gatt.exchange";
 };
+//#endregion
+//#region ../package-runtime/dist/connection-module.d.ts
+/**
+ * A device a connection module recognised. Also the payload every listener without identify rules
+ * reports a device in - a cloud's, a gateway's children's - so there is one device shape (`Sighting`).
+ */
+type ConnectionDevice = {
+  /** What makes it the same device next time: a MAC, a serial, the cloud's id for it. */
+  readonly externalId: string;
+  /** What the hardware calls its model, looked up in the drivers' `modelCodes`; null when it does not say. */
+  readonly modelCode: string | null;
+  readonly name?: string;
+  readonly mac?: string;
+  readonly serialNumber?: string;
+  readonly swVersion?: string;
+  /** What the device is added with beyond what was typed: a key the module was handed. */
+  readonly values?: JsonObject;
+};
+/**
+ * The device wants something more - a password, a user - asked with these fields. `pending` is
+ * whatever the module needs to carry on; it comes back with the answers.
+ */
+type ModuleAskStep = {
+  readonly kind: 'ask';
+  readonly message: string;
+  readonly fields: readonly SetupField[];
+  readonly pending: JsonObject;
+};
+/**
+ * Something to do elsewhere - press the bridge's button, approve on a page - asked again every
+ * `pollMs`; `url` when there is a page to open, `code` when there is one to show.
+ */
+type ModuleLinkStep = {
+  readonly kind: 'link';
+  readonly message: string;
+  readonly url?: string;
+  readonly code?: string;
+  readonly pollMs: number;
+  readonly pending: JsonObject;
+};
+/** Where a recognition stands, as the module answers it. */
+type ConnectionModuleStep = ModuleAskStep | ModuleLinkStep |
+/** Done: the device at the address, or the gateway and nothing else yet. */
+{
+  readonly kind: 'connected';
+  readonly devices: readonly ConnectionDevice[];
+} |
+/**
+ * It did not work, and why: `field` is the one to correct, when one is to blame;
+ * `canAddAnyway` when the device did not answer and may only be asleep.
+ */
+{
+  readonly kind: 'failed';
+  readonly message: string;
+  readonly field?: string;
+  readonly canAddAnyway: boolean;
+};
+/** What a step is handed beside its arguments. */
+type ConnectionStepContext = {
+  /** Ends the step: the owner gave up, or it took too long. */
+  readonly signal: AbortSignal;
+};
+/** What recognising a device of a connection does, as its module writes it. */
+type ConnectionModule = {
+  /**
+   * Recognises the device with what the owner typed, secrets opened.
+   *
+   * @returns Where it stands.
+   */
+  readonly identify: (values: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+  /**
+   * Carries on after a question, with its answers.
+   *
+   * @returns Where it stands now; the same question again, with why, for a wrong answer.
+   */
+  readonly answer: (pending: JsonObject, answers: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+  /**
+   * Asks whether what a `link` step waits for has happened.
+   *
+   * @returns `link` again while it has not.
+   */
+  readonly poll?: (pending: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+};
+/**
+ * Declares how a connection's devices are recognised. The identity function, as `defineAccount`
+ * is: what it adds is the type, for a module written in JavaScript.
+ *
+ * @param module - The steps.
+ * @returns The same steps.
+ */
+declare function defineConnection(module: ConnectionModule): ConnectionModule;
+/** What a connection module default-exports: a function of the SDK. */
+type ConnectionFactory = (sdk: BundleSdk) => ConnectionModule;
 declare namespace infrared_codes_d_exports {
   export { BROADLINK_TICK_US, DEFAULT_IR_CARRIER_HZ, FlipperIrCode, FlipperIrFile, InfraredImportProblem, decodeBroadlink, decodeInfraredProtocol, decodePronto, decodeRawTimings, encodeBroadlink, encodeInfraredProtocol, encodePronto, encodeRawTimings, parseFlipperIr, withInfraredProtocol };
 }
@@ -1526,8 +1651,15 @@ type Claim = {
 /** One entity a device exposes, before `hub` has given it an identifier. */
 type EntityDescriptor = {
   readonly domain: EntityDomain;
-  /** Distinguishes it from the device's other entities. Omitted when it is the only one. */
-  readonly objectId?: string;
+  /**
+   * What the entity is on its device: `switch`, `power`. The device's main entity uses its domain.
+   * Unique on the device whatever the domain, and never ending in `_<digits>` (`entityKeySchema`).
+   */
+  readonly key: string;
+  /** Which repetition of the key, from 1: the human channel number. Only when the key repeats. */
+  readonly index?: number;
+  /** The keys this entity had before: it keeps its id and its history under the new one. */
+  readonly renamedFrom?: readonly string[];
   readonly name: string;
   /** The catalogue icon it starts with, when the bundle names one. */
   readonly icon?: string;
@@ -1569,14 +1701,30 @@ type DeviceDescriptor = {
   readonly parentExternalId?: string;
   readonly entities: readonly EntityDescriptor[];
 };
+/** Where an entity sits on its device: what it is, and which repetition. */
+type EntityPlace = Pick<EntityDescriptor, 'key' | 'index'>;
+/**
+ * The entity identifiers of one device, found by where each entity sits. An id is composed once,
+ * when the entity is created, so a mapper never composes one: it asks here.
+ */
+type EntityLookup = {
+  /**
+   * Finds the identifier of the entity at a place.
+   *
+   * @param key - The descriptor's `key`.
+   * @param index - The descriptor's `index`, when it has one.
+   * @returns The entity's identifier, or undefined when the device has no such entity.
+   */
+  get: (key: string, index?: number) => EntityId | undefined;
+};
 /** What a mapper may look at besides its own arguments. */
 type MappingContext = {
   /** The instance's own settings, already validated against the integration's schema. */
   readonly options: JsonObject;
   /** The device being mapped. */
   readonly claim: Claim;
-  /** The entity identifiers `hub` gave this device, keyed by descriptor `objectId`. */
-  readonly entities: ReadonlyMap<string, EntityId>;
+  /** The entity identifiers `hub` gave this device, found by descriptor `key` and `index`. */
+  readonly entities: EntityLookup;
   /**
    * The last state `hub` published for an entity.
    *
@@ -2296,6 +2444,8 @@ type BundleSdk = {
   readonly platform: PlatformServices;
   /** How an account's sign-in module is written, as defineTransport is for a transport. */
   readonly defineAccount: typeof defineAccount;
+  /** How a connection's recognition module is written, as defineAccount is for a sign-in. */
+  readonly defineConnection: typeof defineConnection;
   /** Unpacking what a vendor's cloud packs. */
   readonly codecs: BundleCodecs;
   /** Drawing pictures, for an image entity. */
@@ -2431,6 +2581,13 @@ type BluetoothSighting = BluetoothAdvert;
  *
  * `config` is what reaches it in the transport's own terms - `{ host }` - and becomes the
  * device's connection once adopted. `payload` is what identity and match read.
+ *
+ * Which shape `payload` has depends on the connection that listens. A device or gateway connection
+ * with identify rules reads it by the paths of their `identity`. Every other listener - a cloud's,
+ * a gateway's children's, one of a connection recognised by a module - reports each device in the
+ * one shape a connection module answers `connected` with (`ConnectionDevice`): `externalId`,
+ * `modelCode`, and `name`, `mac`, `serialNumber` and `swVersion` when it knows them
+ * (`MODULE_SIGHTING_IDENTITY` in `connection.ts`).
  */
 type Sighting = {
   readonly config: JsonObject;
@@ -2484,7 +2641,11 @@ type DiscoveryListenContext = {
    */
   readonly accounts?: () => Promise<readonly AccountHandle[]>;
 };
-/** A vendor's own listener, for a protocol the platform does not speak. */
+/**
+ * A vendor's own listener: a protocol the platform does not speak, a cloud's device list, a
+ * gateway's children. Each device it reports is a {@link Sighting}, its payload in the shape that
+ * says.
+ */
 type DiscoverySource = {
   /**
    * Listens until the signal ends it, reporting every device heard.
@@ -2552,8 +2713,8 @@ type MdnsAnnouncement = {
 //#endregion
 //#region src/modules.d.ts
 /**
- * Types a transport module: `manifest.json`'s `transports`. The transport it builds must call
- * itself `<vendor>/<name>`, the name the manifest gives it.
+ * Types a transport module: a `connection.json`'s `transports` entry `{ "name", "module" }`. The
+ * transport it builds must call itself `<vendor>/<name>`, the name the connection gives it.
  *
  * @param factory - Builds the transport from the SDK, with `sdk.defineTransport`.
  * @returns The factory, as the module's default export.
@@ -2568,15 +2729,16 @@ export declare function defineTransportModule(factory: TransportFactory): Transp
  */
 export declare function defineDriverModule(factory: IntegrationFactory): IntegrationFactory;
 /**
- * Types a discovery module: `discovery.json`'s `{ "module": "./lan/discovery.js" }`, a listener
- * of the vendor's own for a protocol the platform does not speak.
+ * Types a listener module: a `connection.json`'s `find` entry `{ "module": "./find.js" }`, a
+ * listener of the vendor's own for a protocol the platform does not speak - or a cloud's, which
+ * lists the devices on the account.
  *
  * @param factory - Builds what listens, from the SDK.
  * @returns The factory, as the module's default export.
  */
 export declare function defineDiscoveryModule(factory: DiscoverySourceFactory): DiscoverySourceFactory;
 /**
- * Types an adoption module: `discovery.json`'s `"adopt": { "module": "./adopt.js" }`, a judge of
+ * Types an adoption module: a `connection.json`'s `"adopt": { "module": "./adopt.js" }`, a judge of
  * the vendor's own that says, device by device, whether the platform adds it at once - and with
  * what - or the owner adopts it.
  *
@@ -2593,12 +2755,21 @@ export declare function defineAdoptionModule(factory: AdoptionJudgeFactory): Ado
  */
 export declare function defineAccountModule(factory: AccountFactory): AccountFactory;
 /**
- * Types a stream module: `manifest.json`'s `streams`, a camera's source. It must call itself
- * `<vendor>/<name>`.
+ * Types a connection module: a `connection.json`'s `"identify": { "module": "./identify.js" }`,
+ * the steps that recognise the device at an address when rules cannot - a button to press, a
+ * code to type, a device with no model to report.
+ *
+ * @param factory - Builds the steps from the SDK, with `sdk.defineConnection`.
+ * @returns The factory, as the module's default export.
+ */
+export declare function defineConnectionModule(factory: ConnectionFactory): ConnectionFactory;
+/**
+ * Types a stream module: a `connection.json`'s `streams` entry, a camera's source. It must call
+ * itself `<vendor>/<name>`.
  *
  * @param factory - Builds the source from the SDK, with `sdk.defineStreamSource`.
  * @returns The factory, as the module's default export.
  */
 export declare function defineStreamModule(factory: StreamFactory): StreamFactory;
 //#endregion
-export type { AccountFactory, AccountHandle, AccountIdentity, AccountModule, AccountModuleStep, AccountStepContext, AdoptionJudge, AdoptionJudgeFactory, AdoptionVerdict, BluetoothAdvert, BluetoothAdvertInput, BluetoothGattDatabase, BluetoothProxyConnectArgs, BluetoothProxyConnectReply, BluetoothProxyExchangeArgs, BluetoothProxyFilterArgs, BluetoothProxyGattEvent, BluetoothProxyGattEventInput, BluetoothProxyInstallArgs, BluetoothProxyLinkArgs, BluetoothProxyNotifyArgs, BluetoothProxyProfile, BluetoothProxyReadArgs, BluetoothProxyState, BluetoothProxyWriteArgs, BluetoothScanMode, BluetoothScanner, BluetoothScannerOptions, BluetoothSighting, BundleBluetooth, BundleCodecs, BundleImages, BundleLogFn, BundleLogger, BundleSdk, Claim, CommandStep, CommandTarget, DeviceDescriptor, DeviceInfo, Discovered, DiscoveryListenContext, DiscoverySource, DiscoverySourceFactory, EntityDescriptor, FlipperIrCode, FlipperIrFile, HistoryImport, HistoryRange, ImageBlob, InfraredCode, InfraredCodec, InfraredImportProblem, InfraredLearnArgs, InfraredProfile, InfraredProtocol, InfraredProtocolName, InfraredSendArgs, InfraredSignal, InfraredSweepArgs, InfraredSweepResult, Integration, IntegrationFactory, ListenerStatus, ManagedMqtt, ManagedMqttOptions, ManagedSocket, ManagedSocketClose, ManagedSocketHeaders, ManagedSocketOptions, ManagedUdpSocket, ManagedUdpSocketOptions, MappingContext, MdnsAnnouncement, OpenMqtt, OpenRtsp, OpenSerial, OpenUdpSocket, OpenWebSocket, PaletteColour, PalettedPicture, PassedOverSighting, PastReading, PastReadings, PlatformMqtt, PlatformServices, ReportedState, RtspFrame, RtspOptions, SerialDeviceConfig, SerialLine, SerialLineInput, SerialSession, SerialSighting, Sighting, StreamFactory, StreamFrame, StreamRequest, StreamSink, StreamSource, StreamSourceSpec, StreamTrack, Transport, TransportConnection, TransportContext, TransportFactory, TransportInbound, TransportLookContext, TransportRequest, TransportSpec, TransportStatus, TransportSubscription, UdpPeer };
+export type { AccountFactory, AccountHandle, AccountIdentity, AccountModule, AccountModuleStep, AccountStepContext, AdoptionJudge, AdoptionJudgeFactory, AdoptionVerdict, BluetoothAdvert, BluetoothAdvertInput, BluetoothGattDatabase, BluetoothProxyConnectArgs, BluetoothProxyConnectReply, BluetoothProxyExchangeArgs, BluetoothProxyFilterArgs, BluetoothProxyGattEvent, BluetoothProxyGattEventInput, BluetoothProxyInstallArgs, BluetoothProxyLinkArgs, BluetoothProxyNotifyArgs, BluetoothProxyProfile, BluetoothProxyReadArgs, BluetoothProxyState, BluetoothProxyWriteArgs, BluetoothScanMode, BluetoothScanner, BluetoothScannerOptions, BluetoothSighting, BundleBluetooth, BundleCodecs, BundleImages, BundleLogFn, BundleLogger, BundleSdk, Claim, CommandStep, CommandTarget, ConnectionDevice, ConnectionFactory, ConnectionModule, ConnectionModuleStep, ConnectionStepContext, DeviceDescriptor, DeviceInfo, Discovered, DiscoveryListenContext, DiscoverySource, DiscoverySourceFactory, EntityDescriptor, EntityLookup, EntityPlace, FlipperIrCode, FlipperIrFile, HistoryImport, HistoryRange, ImageBlob, InfraredCode, InfraredCodec, InfraredImportProblem, InfraredLearnArgs, InfraredProfile, InfraredProtocol, InfraredProtocolName, InfraredSendArgs, InfraredSignal, InfraredSweepArgs, InfraredSweepResult, Integration, IntegrationFactory, ListenerStatus, ManagedMqtt, ManagedMqttOptions, ManagedSocket, ManagedSocketClose, ManagedSocketHeaders, ManagedSocketOptions, ManagedUdpSocket, ManagedUdpSocketOptions, MappingContext, MdnsAnnouncement, ModuleAskStep, ModuleLinkStep, OpenMqtt, OpenRtsp, OpenSerial, OpenUdpSocket, OpenWebSocket, PaletteColour, PalettedPicture, PassedOverSighting, PastReading, PastReadings, PlatformMqtt, PlatformServices, ReportedState, RtspFrame, RtspOptions, SerialDeviceConfig, SerialLine, SerialLineInput, SerialSession, SerialSighting, Sighting, StreamFactory, StreamFrame, StreamRequest, StreamSink, StreamSource, StreamSourceSpec, StreamTrack, Transport, TransportConnection, TransportContext, TransportFactory, TransportInbound, TransportLookContext, TransportRequest, TransportSpec, TransportStatus, TransportSubscription, UdpPeer };

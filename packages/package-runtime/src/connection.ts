@@ -198,7 +198,7 @@ const brokerConnections = [
 ] as const;
 
 /** The contents of a `connection.json`, before the rules across its fields. */
-const connectionShape = z.union([
+const connectionShape = z.discriminatedUnion('kind', [
   z.strictObject({ ...connectionBase, kind: z.literal('device'), ...addressed }),
   z.strictObject({
     ...connectionBase,
@@ -230,7 +230,8 @@ const connectionShape = z.union([
     /** The account's listener: what lists the devices on the account. */
     find: z.array(listenSourceSchema).min(1).max(MAXIMUM_SOURCES),
   }),
-  ...brokerConnections,
+  // The brokers share a kind and differ by `use`, so an error names the field the broker meant.
+  z.discriminatedUnion('use', brokerConnections),
 ]);
 
 /**

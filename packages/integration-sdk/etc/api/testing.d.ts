@@ -1,4 +1,4 @@
-import { A as BluetoothProxyGattEvent, C as ReportedState, D as SerialLine, E as TransportSubscription, M as CapabilityName, N as CapabilityState, O as BluetoothAdvert, P as JsonObject, S as PastReadings, T as TransportRequest, _ as UdpPeer, a as LoadedListenSource, b as HistoryRange, c as SightingIdentity, d as BundleSdk, f as ManagedSocketClose, g as PlatformServices, h as ManagedUdpSocketOptions, i as LoadedDiscovery, j as EntityId, k as BluetoothAdvertInput, m as ManagedSocketOptions, n as LoadedAccount, o as LoadedVendor, p as ManagedSocketHeaders, r as LoadedBundle, s as Association, t as BundleFailure, u as BluetoothScannerOptions, v as Claim, w as Discovered, x as Integration, y as DeviceDescriptor } from "./chunks/node-index.js";
+import { A as SerialLine, C as PastReadings, D as TransportSubscription, E as TransportRequest, F as CapabilityName, I as CapabilityState, L as JsonObject, M as BluetoothAdvertInput, N as BluetoothProxyGattEvent, O as ConnectionDevice, P as EntityId, S as Integration, T as Discovered, _ as UdpPeer, a as LoadedListenSource, b as EntityIds, c as Association, d as BundleSdk, f as ManagedSocketClose, g as PlatformServices, h as ManagedUdpSocketOptions, i as LoadedConnection, j as BluetoothAdvert, k as ConnectionModuleStep, l as SightingIdentity, m as ManagedSocketOptions, n as LoadedAccount, o as LoadedVendor, p as ManagedSocketHeaders, r as LoadedBundle, t as BundleFailure, u as BluetoothScannerOptions, v as Claim, w as ReportedState, x as HistoryRange, y as DeviceDescriptor } from "./chunks/node-index.js";
 //#region src/testing/fake-sdk.d.ts
 /** The levels a bundle may log at. */
 type LogLevel = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
@@ -115,7 +115,7 @@ type FakeBluetoothScanner = {
 type FakeSdkOptions = {
   /**
    * What the platform runs that the bundle may use: no broker and no container when not said - a
-   * test names only the one it needs, `{ container: async () => ({ url }) }`.
+   * test names only the one it needs, `{ container: () => Promise.resolve({ url }) }`.
    */
   readonly platform?: Partial<PlatformServices>;
   /** Pieces of the SDK the test supplies itself: `openMqtt`, `openRtsp`, `codecs`… */
@@ -164,8 +164,8 @@ type HarnessDevice = {
   readonly claim: Claim;
   /** What the driver said the device is. */
   readonly device: DeviceDescriptor;
-  /** Each entity's identifier, by its descriptor's `objectId` - `''` for a device's only one. */
-  readonly entities: ReadonlyMap<string, EntityId>;
+  /** Each entity's identifier, by its descriptor's `key` and `index`: `entities.get('switch', 2)`. */
+  readonly entities: EntityIds;
   /** The identifiers, in the descriptor's order. */
   readonly entityIds: readonly EntityId[];
 };
@@ -280,14 +280,16 @@ type Identification = {
  * said.
  * @param heard.deviceKey - How the device is reached, for the drivers' claims: `192.0.2.10` when
  * not said.
+ * @param connectionId - The connection whose rules to read; the vendor's only one that listens or
+ * probes when not said.
  * @returns What discovery makes of it.
- * @throws {Error} When the vendor has no discovery that loaded.
+ * @throws {Error} When there is no such connection that loaded.
  */
 export declare function identify(vendor: LoadedVendor, heard: {
   readonly announcement: unknown;
   readonly probed?: unknown;
   readonly deviceKey?: string;
-}): Identification;
+}, connectionId?: string): Identification;
 /** What discovery makes of one of the house's Matter devices. */
 type MatterIdentification = {
   /** Whether the vendor's `matter` rules take it: every condition holds. */
@@ -303,10 +305,12 @@ type MatterIdentification = {
  * @param vendor - The vendor, loaded with `loadIntegration`.
  * @param identity - Who the device says it is: `vendorId`, `productId`, `vendorName`,
  * `isBridged` and the rest of the fields FILES.md lists; a field left out is one it does not say.
+ * @param connectionId - The connection whose rules to read; the vendor's only one with matter rules
+ * when not said.
  * @returns What discovery makes of it.
- * @throws {Error} When the vendor has no discovery that loaded.
+ * @throws {Error} When there is no such connection that loaded.
  */
-export declare function identifyMatter(vendor: LoadedVendor, identity: Readonly<Record<string, unknown>>): MatterIdentification;
+export declare function identifyMatter(vendor: LoadedVendor, identity: Readonly<Record<string, unknown>>, connectionId?: string): MatterIdentification;
 /** What discovery makes of one of the devices the house's MQTT broker hears. */
 type MqttIdentification = {
   /** Whether the vendor's `mqtt` rules take it: every condition holds. */
@@ -322,10 +326,12 @@ type MqttIdentification = {
  * @param vendor - The vendor, loaded with `loadIntegration`.
  * @param identity - Who the device says it is: `manufacturer`, `model`, `originName`,
  * `identifiers` and the rest of the fields FILES.md lists; a field left out is one it does not say.
+ * @param connectionId - The connection whose rules to read; the vendor's only one with mqtt rules
+ * when not said.
  * @returns What discovery makes of it.
- * @throws {Error} When the vendor has no discovery that loaded.
+ * @throws {Error} When there is no such connection that loaded.
  */
-export declare function identifyMqtt(vendor: LoadedVendor, identity: Readonly<Record<string, unknown>>): MqttIdentification;
+export declare function identifyMqtt(vendor: LoadedVendor, identity: Readonly<Record<string, unknown>>, connectionId?: string): MqttIdentification;
 /** What discovery makes of one of the Modbus servers the house's network search found. */
 type ModbusIdentification = {
   /** Whether the vendor's `modbus` rules take it: every condition holds. */
@@ -341,10 +347,12 @@ type ModbusIdentification = {
  *
  * @param vendor - The vendor, loaded with `loadIntegration`.
  * @param identity - The server: `{ host, port, unitId, values: { serial: 'H34A10I1234567' } }`.
+ * @param connectionId - The connection whose rules to read; the vendor's only one with modbus rules
+ * when not said.
  * @returns What discovery makes of it.
- * @throws {Error} When the vendor has no discovery that loaded.
+ * @throws {Error} When there is no such connection that loaded.
  */
-export declare function identifyModbus(vendor: LoadedVendor, identity: Readonly<Record<string, unknown>>): ModbusIdentification;
+export declare function identifyModbus(vendor: LoadedVendor, identity: Readonly<Record<string, unknown>>, connectionId?: string): ModbusIdentification;
 /** What discovery makes of one of the serial ports the server sees. */
 type SerialIdentification = {
   /** Whether the vendor's `serial` rules take it: every condition holds. */
@@ -361,10 +369,12 @@ type SerialIdentification = {
  * @param usb - What the port's USB adapter says it is: `{ vendorId: '10c4', productId: 'ea60',
  * manufacturer, product, serialNumber }`, the ids four lower-case hex digits; a field left out is
  * one it does not say.
+ * @param connectionId - The connection whose rules to read; the vendor's only one with serial rules
+ * when not said.
  * @returns What discovery makes of it.
- * @throws {Error} When the vendor has no discovery that loaded.
+ * @throws {Error} When there is no such connection that loaded.
  */
-export declare function identifySerial(vendor: LoadedVendor, usb: Readonly<Record<string, unknown>>): SerialIdentification;
+export declare function identifySerial(vendor: LoadedVendor, usb: Readonly<Record<string, unknown>>, connectionId?: string): SerialIdentification;
 /** What discovery makes of one of the devices the house's Bluetooth hears. */
 type BluetoothIdentification = {
   /** Whether the vendor's `bluetooth` rules take it: every condition holds. */
@@ -381,10 +391,29 @@ type BluetoothIdentification = {
  * @param advert - The advertisement, as the house keeps it: `address` upper case, `name`,
  * `manufacturerData` by decimal company id, `serviceData` and `serviceUuids` lower case, a 16-bit
  * UUID short (`fcd2`), every value hex in lower case; a field left out is one it does not carry.
+ * @param connectionId - The connection whose rules to read; the vendor's only one with bluetooth rules
+ * when not said.
  * @returns What discovery makes of it.
- * @throws {Error} When the vendor has no discovery that loaded.
+ * @throws {Error} When there is no such connection that loaded.
  */
-export declare function identifyBluetooth(vendor: LoadedVendor, advert: Readonly<Record<string, unknown>>): BluetoothIdentification;
+export declare function identifyBluetooth(vendor: LoadedVendor, advert: Readonly<Record<string, unknown>>, connectionId?: string): BluetoothIdentification;
+//#endregion
+//#region src/testing/connect.d.ts
+/** What a pairing flow under test is run with. */
+type ConnectOptions = {
+  /** The connection; the vendor's only one that recognises a device at an address when not said. */
+  readonly connection?: string;
+  /**
+   * What the device answers the identify rules' probe: the answer, or a function of the probe and
+   * the values it is asked with - asked again after each question. Undefined or null when nothing
+   * answers. Not used for a connection with an identify module, which reaches the device itself.
+   */
+  readonly answer?: unknown;
+  /** What the owner answers each question (`ask`), in turn; the flow stops at a question left. */
+  readonly answers?: readonly JsonObject[];
+  /** How many times a `link` step is asked again before the flow stops there: 3 when not said. */
+  readonly polls?: number;
+};
 //#endregion
 //#region src/testing/load.d.ts
 /** What loading takes. */
@@ -398,9 +427,9 @@ type LoadIntegrationOptions = {
 };
 /** An integration, loaded. */
 type LoadedIntegration = {
-  /** The vendor, as `hub` holds it: its drivers, its transports, its discovery. */
+  /** The vendor, as `hub` holds it: its connections, its drivers, its transports, its cards. */
   readonly vendor: LoadedVendor;
-  /** The drivers, and the `discovery.json`, that did not load: `hub` loads the rest without them. */
+  /** The connections and drivers that did not load: `hub` loads the rest without them. */
   readonly failures: readonly BundleFailure[];
   /** The SDK its code was handed, and what the code did with it. */
   readonly fake: FakeSdk;
@@ -412,6 +441,21 @@ type LoadedIntegration = {
    * @throws {Error} When it is not one that loaded.
    */
   driver: (driverId: string) => LoadedBundle;
+  /**
+   * Runs a connection's pairing flow with what the owner typed: its identify rules, the probe
+   * answered by `options.answer`, or its identify module.
+   *
+   * ```ts
+   * const steps = await integration.connect({ host: '192.0.2.7' }, { answer: info });
+   * // → [{ kind: 'connected', devices: [{ externalId: 'fx-1', modelCode: 'FX1', name: 'Hall' }] }]
+   * ```
+   *
+   * @param values - What the owner typed in the connection's fields.
+   * @param options - The connection, the device's answer, the owner's answers to each question.
+   * @returns Every step, in order.
+   * @throws {Error} When there is no such connection, or it recognises no device at an address.
+   */
+  connect: (values: JsonObject, options?: ConnectOptions) => Promise<ConnectionModuleStep[]>;
   /**
    * Lets go of what the integration's code opened, as `hub` does when it lets go of a vendor.
    *
@@ -440,4 +484,4 @@ export declare class IntegrationError extends Error {
   constructor(problems: readonly string[]);
 }
 //#endregion
-export type { Association, BluetoothIdentification, BundleFailure, DriverHarness, DriverHarnessOptions, FakeBluetoothScanner, FakeSdk, FakeSdkOptions, FakeSerialPort, FakeUdpSocket, FakeWebSocket, HarnessDevice, Identification, LoadIntegrationOptions, LoadedAccount, LoadedBundle, LoadedDiscovery, LoadedIntegration, LoadedListenSource, LoadedVendor, LogLevel, LogRecord, MatterIdentification, ModbusIdentification, MqttIdentification, SentDatagram, SerialIdentification, SightingIdentity };
+export type { Association, BluetoothIdentification, BundleFailure, ConnectOptions, ConnectionDevice, ConnectionModuleStep, DriverHarness, DriverHarnessOptions, FakeBluetoothScanner, FakeSdk, FakeSdkOptions, FakeSerialPort, FakeUdpSocket, FakeWebSocket, HarnessDevice, Identification, LoadIntegrationOptions, LoadedAccount, LoadedBundle, LoadedConnection, LoadedIntegration, LoadedListenSource, LoadedVendor, LogLevel, LogRecord, MatterIdentification, ModbusIdentification, MqttIdentification, SentDatagram, SerialIdentification, SightingIdentity };

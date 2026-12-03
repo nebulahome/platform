@@ -3,6 +3,45 @@
 The SDK's version is the version of the integration contract the platform implements: a minor
 version adds to the contract, a major one breaks it, and a patch leaves it as it is.
 
+## 2.0.0
+
+Breaking: the vendor directory has a new layout, and a 1.x bundle does not load. Build it again
+with this SDK after moving its files (FILES.md says each in full).
+
+- **Connections:** `connections/<id>/connection.json` is one way the vendor's devices are reached -
+  `device`, `gateway`, `service`, `cloud` or `broker` (Matter, Bluetooth, Modbus, MQTT, serial,
+  infrared) - with what adding a device asks (`fields`), how its devices are found (`find`) and
+  recognised (`identify`: `probe`, `match`, `identity` and the new `ask`, or a module), who adds
+  them (`adopt`) and the transports and streams that carry them, the vendor's own declared there as
+  `{ name, module, wires? }`. A driver belongs to every connection that lists its transport.
+- **Removed:** `discovery.json` (now each connection's `find` and `identify`, a broker's `match`),
+  the vendor's and the drivers' `setup.json` (now a connection's `fields`, `settings.json` and a
+  driver's `options.json`), and the manifest's `transports`, `streams`, `account` and `setup`.
+  `settings.json` and `account.json` are found by their names. `twinsPrefer` lists connection ids.
+- **Connection modules:** `defineConnectionModule` types an identify module,
+  `sdk.defineConnection({ identify, answer, poll? })`, answering `ask`, `link`, `connected` (the
+  devices, with `externalId` and `modelCode`) or `failed`. New types: `ConnectionModule`,
+  `ConnectionFactory`, `ConnectionModuleStep`, `ConnectionDevice`, `ConnectionStepContext`,
+  `ModuleAskStep`, `ModuleLinkStep`.
+- **Entity keys:** an entity has a `key`, an optional `index` (1-999) and `renamedFrom`, in place of
+  `objectId` and `link.key`; a key appears once without an index or repeats with distinct indexes.
+  `MappingContext.entities` is `get(key, index?)` (`EntityLookup`, `EntityPlace`). The build writes
+  `keys.lock.json` with every key a driver declares, and a declarative driver's `keys.ts`; a code
+  driver writes its own `keys.ts`. `validate` refuses a key of the lock a driver dropped unless an
+  entity is `renamedFrom` it.
+- **Fields:** standard fields by `use` (`host`, `port`, `username`, `password`, `token`, `apiKey`,
+  `serial`, `unitId`, `latitude`, `longitude`), `fromAccount`, and `device` options for cards.
+- **Cards:** `cards/<id>/card.json` declares a dashboard card, checked by `validate` and copied by
+  `build` with `locales/`. The browser build of `card.tsx` is coming.
+- **validate** says what a connection of its kind or a field gets wrong, rather than "Invalid
+  input", and checks the account a connection leans on, a gateway's pairing keys, and each card's
+  code and device options.
+- **Tests:** `loadIntegration()`'s `connect(values, { connection, answer, answers, polls })` runs a
+  connection's pairing flow and returns its steps; the `identify*` helpers take the connection to
+  read.
+- **Schemas:** `manifest`, `settings`, `account`, `connection`, `driver`, `options`, `profile`,
+  `card` and `modbus-template`; `discovery` and `setup` are gone.
+
 ## 1.18.0
 
 - **A judge of who adds each device:** `discovery.json`'s `adopt` also takes

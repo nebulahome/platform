@@ -6,16 +6,19 @@
  */
 import { pathToFileURL } from 'node:url';
 
+import type { JsonObject } from '@nebulahome/contracts';
 import {
   instantiateVendor,
   readVendorDirectory,
   type BundleFailure,
+  type ConnectionModuleStep,
   type LoadedBundle,
   type LoadedVendor,
 } from '@nebulahome/package-runtime';
 
 import { IntegrationError, readProject, runtimeVersion, sourceModule } from '../project.js';
 
+import { connectWith, type ConnectOptions } from './connect.js';
 import { createFakeSdk, type FakeSdk, type FakeSdkOptions } from './fake-sdk.js';
 
 /** What loading takes. */
@@ -32,10 +35,10 @@ export type LoadIntegrationOptions = {
 
 /** An integration, loaded. */
 export type LoadedIntegration = {
-  /** The vendor, as `hub` holds it: its drivers, its transports, its discovery. */
+  /** The vendor, as `hub` holds it: its connections, its drivers, its transports, its cards. */
   readonly vendor: LoadedVendor;
 
-  /** The drivers, and the `discovery.json`, that did not load: `hub` loads the rest without them. */
+  /** The connections and drivers that did not load: `hub` loads the rest without them. */
   readonly failures: readonly BundleFailure[];
 
   /** The SDK its code was handed, and what the code did with it. */
@@ -49,6 +52,22 @@ export type LoadedIntegration = {
    * @throws {Error} When it is not one that loaded.
    */
   driver: (driverId: string) => LoadedBundle;
+
+  /**
+   * Runs a connection's pairing flow with what the owner typed: its identify rules, the probe
+   * answered by `options.answer`, or its identify module.
+   *
+   * ```ts
+   * const steps = await integration.connect({ host: '192.0.2.7' }, { answer: info });
+   * // → [{ kind: 'connected', devices: [{ externalId: 'fx-1', modelCode: 'FX1', name: 'Hall' }] }]
+   * ```
+   *
+   * @param values - What the owner typed in the connection's fields.
+   * @param options - The connection, the device's answer, the owner's answers to each question.
+   * @returns Every step, in order.
+   * @throws {Error} When there is no such connection, or it recognises no device at an address.
+   */
+  connect: (values: JsonObject, options?: ConnectOptions) => Promise<ConnectionModuleStep[]>;
 
   /**
    * Lets go of what the integration's code opened, as `hub` does when it lets go of a vendor.
@@ -135,6 +154,15 @@ export async function loadIntegration(
 
       return driver;
     },
+
+    /**
+     * Runs a connection's pairing flow.
+     *
+     * @param values - What the owner typed.
+     * @param connectOptions - The connection, the device's answer, the owner's answers.
+     * @returns Every step, in order.
+     */
+    connect: async (values, connectOptions) => connectWith(vendor, values, connectOptions),
     release: vendor.release,
   };
 }

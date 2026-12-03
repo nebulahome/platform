@@ -1,11 +1,11 @@
 /**
  * `@nebulahome/integration-sdk/testing`: an integration under test, loaded and driven the way
- * `hub` loads and drives it (INTEGRATIONS_DOCS.md 9).
+ * `hub` loads and drives it.
  *
  * - {@link loadIntegration} reads the sources - or the build - with the hub's own loader and
- *   hands the code a fake SDK;
+ *   hands the code a fake SDK; its `connect` runs a connection's pairing flow;
  * - {@link driverHarness} claims, describes, maps what a device sends and builds commands;
- * - {@link identify} says what discovery makes of a device heard;
+ * - {@link identify} says what discovery makes of a device heard, by one connection's rules;
  * - {@link identifyMatter} says what it makes of one of the house's Matter devices;
  * - {@link identifyMqtt} says what it makes of a device the house's MQTT broker hears;
  * - {@link identifyModbus} says what it makes of a Modbus server the network search found;
@@ -47,11 +47,14 @@ export {
   type SerialIdentification,
 } from './identify.js';
 export { loadIntegration, type LoadedIntegration, type LoadIntegrationOptions } from './load.js';
+export type { ConnectOptions } from './connect.js';
 export { IntegrationError } from '../project.js';
 
 export type {
   Association,
   BundleFailure,
+  ConnectionDevice,
+  ConnectionModuleStep,
   LoadedAccount,
   LoadedBundle,
   LoadedConnection,

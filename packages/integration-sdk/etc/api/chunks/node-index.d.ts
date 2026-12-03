@@ -73,10 +73,10 @@ declare const capabilityStateSchema: z.ZodObject<{
     targetTemperatureLow: z.ZodOptional<z.ZodNumber>;
     targetTemperatureHigh: z.ZodOptional<z.ZodNumber>;
     mode: z.ZodEnum<{
+      auto: "auto";
       off: "off";
       heat: "heat";
       cool: "cool";
-      auto: "auto";
       fan_only: "fan_only";
       dry: "dry";
     }>;
@@ -108,8 +108,8 @@ declare const capabilityStateSchema: z.ZodObject<{
   }, z.core.$strip>>;
   media_player: z.ZodOptional<z.ZodObject<{
     playback: z.ZodEnum<{
-      stopped: "stopped";
       idle: "idle";
+      stopped: "stopped";
       playing: "playing";
       paused: "paused";
       buffering: "buffering";
@@ -120,8 +120,8 @@ declare const capabilityStateSchema: z.ZodObject<{
     soundMode: z.ZodOptional<z.ZodString>;
     isShuffled: z.ZodOptional<z.ZodBoolean>;
     repeat: z.ZodOptional<z.ZodEnum<{
-      off: "off";
       all: "all";
+      off: "off";
       one: "one";
     }>>;
     mediaTitle: z.ZodOptional<z.ZodString>;
@@ -229,8 +229,8 @@ declare const capabilityStateSchema: z.ZodObject<{
     preset: z.ZodOptional<z.ZodNullable<z.ZodString>>;
     isOscillating: z.ZodOptional<z.ZodBoolean>;
     direction: z.ZodOptional<z.ZodEnum<{
-      forward: "forward";
       reverse: "reverse";
+      forward: "forward";
     }>>;
   }, z.core.$strip>>;
   location: z.ZodOptional<z.ZodObject<{
@@ -304,8 +304,8 @@ type BluetoothAdvert = z.output<typeof bluetoothAdvertSchema>;
  */
 declare const bluetoothProxyProfileSchema: z.ZodObject<{
   modes: z.ZodArray<z.ZodEnum<{
-    passive: "passive";
     active: "active";
+    passive: "passive";
   }>>;
 }, z.core.$strict>;
 /** What a device that can be a proxy declares. */
@@ -356,42 +356,41 @@ type EntityStateClass = (typeof ENTITY_STATE_CLASSES)[number];
  */
 declare const declaredCapabilitiesSchema: z.ZodRecord<z.ZodEnum<{
   number: "number";
-  cover: "cover";
-  lock: "lock";
-  media_player: "media_player";
-  camera: "camera";
-  button: "button";
-  event: "event";
-  update: "update";
-  lawn_mower: "lawn_mower";
-  select: "select";
-  calendar: "calendar";
-  vacuum: "vacuum";
-  fan: "fan";
-  image: "image";
-  custom: "custom";
   on_off: "on_off";
   level: "level";
   color_hs: "color_hs";
   color_temp: "color_temp";
   effect: "effect";
+  cover: "cover";
+  lock: "lock";
   thermostat: "thermostat";
   sensor_numeric: "sensor_numeric";
   sensor_binary: "sensor_binary";
   sensor_text: "sensor_text";
+  media_player: "media_player";
+  camera: "camera";
+  button: "button";
+  update: "update";
+  lawn_mower: "lawn_mower";
+  select: "select";
   time_of_day: "time_of_day";
   date: "date";
   datetime: "datetime";
+  calendar: "calendar";
+  event: "event";
+  vacuum: "vacuum";
+  fan: "fan";
   location: "location";
+  image: "image";
+  custom: "custom";
 }> & z.core.$partial, z.ZodType<JsonObject, unknown, z.core.$ZodTypeInternals<JsonObject, unknown>>>;
 /** What an entity declares it can do, with the device's own limits for each. */
 type DeclaredCapabilities = z.output<typeof declaredCapabilitiesSchema>;
 /**
- * What lets an entity be told apart from the same reading reached another way: its own key in its
- * transport's terms - `switch:0` on a Shelly - and where it sits in Matter.
+ * What lets an entity be told apart from the same reading reached another way: where it sits in
+ * Matter. Its key and index say the rest.
  */
 declare const entityLinkHintSchema: z.ZodObject<{
-  key: z.ZodOptional<z.ZodString>;
   matter: z.ZodOptional<z.ZodObject<{
     endpoint: z.ZodInt;
     cluster: z.ZodInt;
@@ -460,10 +459,10 @@ declare const stateReportSchema: z.ZodObject<{
       targetTemperatureLow: z.ZodOptional<z.ZodNumber>;
       targetTemperatureHigh: z.ZodOptional<z.ZodNumber>;
       mode: z.ZodEnum<{
+        auto: "auto";
         off: "off";
         heat: "heat";
         cool: "cool";
-        auto: "auto";
         fan_only: "fan_only";
         dry: "dry";
       }>;
@@ -495,8 +494,8 @@ declare const stateReportSchema: z.ZodObject<{
     }, z.core.$strip>>;
     media_player: z.ZodOptional<z.ZodObject<{
       playback: z.ZodEnum<{
-        stopped: "stopped";
         idle: "idle";
+        stopped: "stopped";
         playing: "playing";
         paused: "paused";
         buffering: "buffering";
@@ -507,8 +506,8 @@ declare const stateReportSchema: z.ZodObject<{
       soundMode: z.ZodOptional<z.ZodString>;
       isShuffled: z.ZodOptional<z.ZodBoolean>;
       repeat: z.ZodOptional<z.ZodEnum<{
-        off: "off";
         all: "all";
+        off: "off";
         one: "one";
       }>>;
       mediaTitle: z.ZodOptional<z.ZodString>;
@@ -616,8 +615,8 @@ declare const stateReportSchema: z.ZodObject<{
       preset: z.ZodOptional<z.ZodNullable<z.ZodString>>;
       isOscillating: z.ZodOptional<z.ZodBoolean>;
       direction: z.ZodOptional<z.ZodEnum<{
-        forward: "forward";
         reverse: "reverse";
+        forward: "forward";
       }>>;
     }, z.core.$strip>>;
     location: z.ZodOptional<z.ZodObject<{
@@ -725,6 +724,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"secret">;
   pattern: z.ZodOptional<z.ZodString>;
@@ -740,6 +741,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"number">;
   min: z.ZodOptional<z.ZodNumber>;
@@ -758,6 +761,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"boolean">;
   default: z.ZodOptional<z.ZodBoolean>;
@@ -770,6 +775,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"choice">;
   choices: z.ZodArray<z.ZodObject<{
@@ -786,6 +793,8 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"list">;
   placeholder: z.ZodOptional<z.ZodString>;
@@ -802,33 +811,36 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"entity">;
   domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
     number: "number";
-    light: "light";
-    switch: "switch";
     sensor: "sensor";
     binary_sensor: "binary_sensor";
-    cover: "cover";
-    lock: "lock";
-    climate: "climate";
-    media_player: "media_player";
-    camera: "camera";
-    button: "button";
-    event: "event";
-    update: "update";
-    lawn_mower: "lawn_mower";
-    select: "select";
-    time: "time";
-    vacuum: "vacuum";
-    fan: "fan";
     device_tracker: "device_tracker";
     geo_location: "geo_location";
+    switch: "switch";
+    light: "light";
+    fan: "fan";
+    cover: "cover";
+    lock: "lock";
+    button: "button";
+    event: "event";
+    select: "select";
+    media_player: "media_player";
+    camera: "camera";
     image: "image";
+    vacuum: "vacuum";
+    lawn_mower: "lawn_mower";
+    update: "update";
     custom: "custom";
     alias: "alias";
+    time: "time";
+    climate: "climate";
   }>>>;
+  capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
   key: z.ZodString;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -838,6 +850,24 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
+}, z.core.$strict>, z.ZodObject<{
+  type: z.ZodLiteral<"device">;
+  vendor: z.ZodOptional<z.ZodString>;
+  drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  key: z.ZodString;
+  label: z.ZodString;
+  help: z.ZodOptional<z.ZodString>;
+  isRequired: z.ZodDefault<z.ZodBoolean>;
+  shownWhen: z.ZodOptional<z.ZodObject<{
+    key: z.ZodString;
+    equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+  }, z.core.$strict>>;
+  isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>, z.ZodObject<{
   type: z.ZodLiteral<"icon">;
   default: z.ZodOptional<z.ZodString>;
@@ -850,312 +880,193 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
   }, z.core.$strict>>;
   isLive: z.ZodOptional<z.ZodBoolean>;
+  isAdvanced: z.ZodOptional<z.ZodBoolean>;
+  fromAccount: z.ZodOptional<z.ZodBoolean>;
 }, z.core.$strict>], "type">;
 /** One field of a group. */
 type SetupField = z.output<typeof setupFieldSchema>;
-/** Validates a whole `setup.json`. */
-declare const integrationSetupSchema: z.ZodObject<{
-  transport: z.ZodObject<{
-    constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
-    fields: z.ZodDefault<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
-      type: z.ZodLiteral<"text">;
-      placeholder: z.ZodOptional<z.ZodString>;
-      pattern: z.ZodOptional<z.ZodString>;
-      patternMessage: z.ZodOptional<z.ZodString>;
-      minLength: z.ZodOptional<z.ZodInt>;
-      maxLength: z.ZodDefault<z.ZodInt>;
-      default: z.ZodOptional<z.ZodString>;
+/** Validates one group: what the bundle fixes and what it asks. */
+declare const setupGroupSchema: z.ZodObject<{
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
       key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"secret">;
-      pattern: z.ZodOptional<z.ZodString>;
-      patternMessage: z.ZodOptional<z.ZodString>;
-      minLength: z.ZodOptional<z.ZodInt>;
-      maxLength: z.ZodDefault<z.ZodInt>;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
       key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"number">;
-      min: z.ZodOptional<z.ZodNumber>;
-      max: z.ZodOptional<z.ZodNumber>;
-      isInteger: z.ZodDefault<z.ZodBoolean>;
-      unit: z.ZodOptional<z.ZodString>;
-      default: z.ZodOptional<z.ZodNumber>;
-      warnBelow: z.ZodOptional<z.ZodNumber>;
-      warning: z.ZodOptional<z.ZodString>;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
       key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"boolean">;
-      default: z.ZodOptional<z.ZodBoolean>;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
       key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
       label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"choice">;
-      choices: z.ZodArray<z.ZodObject<{
-        value: z.ZodString;
-        label: z.ZodString;
-      }, z.core.$strict>>;
-      default: z.ZodOptional<z.ZodString>;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
       key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"list">;
-      placeholder: z.ZodOptional<z.ZodString>;
-      minItems: z.ZodDefault<z.ZodInt>;
-      maxItems: z.ZodDefault<z.ZodInt>;
-      pattern: z.ZodOptional<z.ZodString>;
-      patternMessage: z.ZodOptional<z.ZodString>;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
       key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"entity">;
-      domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-        number: "number";
-        light: "light";
-        switch: "switch";
-        sensor: "sensor";
-        binary_sensor: "binary_sensor";
-        cover: "cover";
-        lock: "lock";
-        climate: "climate";
-        media_player: "media_player";
-        camera: "camera";
-        button: "button";
-        event: "event";
-        update: "update";
-        lawn_mower: "lawn_mower";
-        select: "select";
-        time: "time";
-        vacuum: "vacuum";
-        fan: "fan";
-        device_tracker: "device_tracker";
-        geo_location: "geo_location";
-        image: "image";
-        custom: "custom";
-        alias: "alias";
-      }>>>;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
       key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"icon">;
-      default: z.ZodOptional<z.ZodString>;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
       key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>], "type">>>;
-  }, z.core.$strict>;
-  options: z.ZodDefault<z.ZodObject<{
-    constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
-    fields: z.ZodDefault<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
-      type: z.ZodLiteral<"text">;
-      placeholder: z.ZodOptional<z.ZodString>;
-      pattern: z.ZodOptional<z.ZodString>;
-      patternMessage: z.ZodOptional<z.ZodString>;
-      minLength: z.ZodOptional<z.ZodInt>;
-      maxLength: z.ZodDefault<z.ZodInt>;
-      default: z.ZodOptional<z.ZodString>;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
       key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"secret">;
-      pattern: z.ZodOptional<z.ZodString>;
-      patternMessage: z.ZodOptional<z.ZodString>;
-      minLength: z.ZodOptional<z.ZodInt>;
-      maxLength: z.ZodDefault<z.ZodInt>;
-      key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"number">;
-      min: z.ZodOptional<z.ZodNumber>;
-      max: z.ZodOptional<z.ZodNumber>;
-      isInteger: z.ZodDefault<z.ZodBoolean>;
-      unit: z.ZodOptional<z.ZodString>;
-      default: z.ZodOptional<z.ZodNumber>;
-      warnBelow: z.ZodOptional<z.ZodNumber>;
-      warning: z.ZodOptional<z.ZodString>;
-      key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"boolean">;
-      default: z.ZodOptional<z.ZodBoolean>;
-      key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"choice">;
-      choices: z.ZodArray<z.ZodObject<{
-        value: z.ZodString;
-        label: z.ZodString;
-      }, z.core.$strict>>;
-      default: z.ZodOptional<z.ZodString>;
-      key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"list">;
-      placeholder: z.ZodOptional<z.ZodString>;
-      minItems: z.ZodDefault<z.ZodInt>;
-      maxItems: z.ZodDefault<z.ZodInt>;
-      pattern: z.ZodOptional<z.ZodString>;
-      patternMessage: z.ZodOptional<z.ZodString>;
-      key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"entity">;
-      domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-        number: "number";
-        light: "light";
-        switch: "switch";
-        sensor: "sensor";
-        binary_sensor: "binary_sensor";
-        cover: "cover";
-        lock: "lock";
-        climate: "climate";
-        media_player: "media_player";
-        camera: "camera";
-        button: "button";
-        event: "event";
-        update: "update";
-        lawn_mower: "lawn_mower";
-        select: "select";
-        time: "time";
-        vacuum: "vacuum";
-        fan: "fan";
-        device_tracker: "device_tracker";
-        geo_location: "geo_location";
-        image: "image";
-        custom: "custom";
-        alias: "alias";
-      }>>>;
-      key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>, z.ZodObject<{
-      type: z.ZodLiteral<"icon">;
-      default: z.ZodOptional<z.ZodString>;
-      key: z.ZodString;
-      label: z.ZodString;
-      help: z.ZodOptional<z.ZodString>;
-      isRequired: z.ZodDefault<z.ZodBoolean>;
-      shownWhen: z.ZodOptional<z.ZodObject<{
-        key: z.ZodString;
-        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
-      }, z.core.$strict>>;
-      isLive: z.ZodOptional<z.ZodBoolean>;
-    }, z.core.$strict>], "type">>>;
-  }, z.core.$strict>>;
-  polling: z.ZodOptional<z.ZodObject<{
-    default: z.ZodInt;
-    min: z.ZodDefault<z.ZodInt>;
-    max: z.ZodDefault<z.ZodInt>;
-    warnBelow: z.ZodOptional<z.ZodInt>;
-  }, z.core.$strict>>;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">>>;
 }, z.core.$strict>;
-/** A whole `setup.json`, parsed. */
-type IntegrationSetup = z.output<typeof integrationSetupSchema>;
+/** One group of a declaration. */
+type SetupGroup = z.output<typeof setupGroupSchema>;
 //#endregion
 //#region ../contracts/dist/integrations.d.ts
 /**
@@ -1218,10 +1129,10 @@ declare const modbusTemplateSchema: z.ZodObject<{
     icon: z.ZodOptional<z.ZodString>;
     domain: z.ZodEnum<{
       number: "number";
-      light: "light";
-      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
+      switch: "switch";
+      light: "light";
       button: "button";
       select: "select";
     }>;
@@ -1229,8 +1140,8 @@ declare const modbusTemplateSchema: z.ZodObject<{
       number: "number";
       button: "button";
       select: "select";
-      on_off: "on_off";
       level: "level";
+      on_off: "on_off";
       sensor_numeric: "sensor_numeric";
       sensor_binary: "sensor_binary";
       sensor_text: "sensor_text";
@@ -1294,6 +1205,97 @@ declare const serialLineSchema: z.ZodObject<{
 type SerialLineInput = z.input<typeof serialLineSchema>;
 /** How a port is spoken. */
 type SerialLine = z.output<typeof serialLineSchema>;
+//#endregion
+//#region ../package-runtime/dist/connection-module.d.ts
+/**
+ * A device a connection module recognised. Also the payload every listener without identify rules
+ * reports a device in - a cloud's, a gateway's children's - so there is one device shape (`Sighting`).
+ */
+type ConnectionDevice = {
+  /** What makes it the same device next time: a MAC, a serial, the cloud's id for it. */
+  readonly externalId: string;
+  /** What the hardware calls its model, looked up in the drivers' `modelCodes`; null when it does not say. */
+  readonly modelCode: string | null;
+  readonly name?: string;
+  readonly mac?: string;
+  readonly serialNumber?: string;
+  readonly swVersion?: string;
+  /** What the device is added with beyond what was typed: a key the module was handed. */
+  readonly values?: JsonObject;
+};
+/**
+ * The device wants something more - a password, a user - asked with these fields. `pending` is
+ * whatever the module needs to carry on; it comes back with the answers.
+ */
+type ModuleAskStep = {
+  readonly kind: 'ask';
+  readonly message: string;
+  readonly fields: readonly SetupField[];
+  readonly pending: JsonObject;
+};
+/**
+ * Something to do elsewhere - press the bridge's button, approve on a page - asked again every
+ * `pollMs`; `url` when there is a page to open, `code` when there is one to show.
+ */
+type ModuleLinkStep = {
+  readonly kind: 'link';
+  readonly message: string;
+  readonly url?: string;
+  readonly code?: string;
+  readonly pollMs: number;
+  readonly pending: JsonObject;
+};
+/** Where a recognition stands, as the module answers it. */
+type ConnectionModuleStep = ModuleAskStep | ModuleLinkStep |
+/** Done: the device at the address, or the gateway and nothing else yet. */
+{
+  readonly kind: 'connected';
+  readonly devices: readonly ConnectionDevice[];
+} |
+/**
+ * It did not work, and why: `field` is the one to correct, when one is to blame;
+ * `canAddAnyway` when the device did not answer and may only be asleep.
+ */
+{
+  readonly kind: 'failed';
+  readonly message: string;
+  readonly field?: string;
+  readonly canAddAnyway: boolean;
+};
+/** What a step is handed beside its arguments. */
+type ConnectionStepContext = {
+  /** Ends the step: the owner gave up, or it took too long. */
+  readonly signal: AbortSignal;
+};
+/** What recognising a device of a connection does, as its module writes it. */
+type ConnectionModule = {
+  /**
+   * Recognises the device with what the owner typed, secrets opened.
+   *
+   * @returns Where it stands.
+   */
+  readonly identify: (values: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+  /**
+   * Carries on after a question, with its answers.
+   *
+   * @returns Where it stands now; the same question again, with why, for a wrong answer.
+   */
+  readonly answer: (pending: JsonObject, answers: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+  /**
+   * Asks whether what a `link` step waits for has happened.
+   *
+   * @returns `link` again while it has not.
+   */
+  readonly poll?: (pending: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+};
+/**
+ * Declares how a connection's devices are recognised. The identity function, as `defineAccount`
+ * is: what it adds is the type, for a module written in JavaScript.
+ *
+ * @param module - The steps.
+ * @returns The same steps.
+ */
+declare function defineConnection(module: ConnectionModule): ConnectionModule;
 declare namespace infrared_codes_d_exports {
   export { BROADLINK_TICK_US, DEFAULT_IR_CARRIER_HZ, FlipperIrCode, FlipperIrFile, InfraredImportProblem, decodeBroadlink, decodeInfraredProtocol, decodePronto, decodeRawTimings, encodeBroadlink, encodeInfraredProtocol, encodePronto, encodeRawTimings, parseFlipperIr, withInfraredProtocol };
 }
@@ -1608,8 +1610,15 @@ type Claim = {
 /** One entity a device exposes, before `hub` has given it an identifier. */
 type EntityDescriptor = {
   readonly domain: EntityDomain;
-  /** Distinguishes it from the device's other entities. Omitted when it is the only one. */
-  readonly objectId?: string;
+  /**
+   * What the entity is on its device: `switch`, `power`. The device's main entity uses its domain.
+   * Unique on the device whatever the domain, and never ending in `_<digits>` (`entityKeySchema`).
+   */
+  readonly key: string;
+  /** Which repetition of the key, from 1: the human channel number. Only when the key repeats. */
+  readonly index?: number;
+  /** The keys this entity had before: it keeps its id and its history under the new one. */
+  readonly renamedFrom?: readonly string[];
   readonly name: string;
   /** The catalogue icon it starts with, when the bundle names one. */
   readonly icon?: string;
@@ -1651,14 +1660,54 @@ type DeviceDescriptor = {
   readonly parentExternalId?: string;
   readonly entities: readonly EntityDescriptor[];
 };
+/** Where an entity sits on its device: what it is, and which repetition. */
+type EntityPlace = Pick<EntityDescriptor, 'key' | 'index'>;
+/**
+ * The entity identifiers of one device, found by where each entity sits. An id is composed once,
+ * when the entity is created, so a mapper never composes one: it asks here.
+ */
+type EntityLookup = {
+  /**
+   * Finds the identifier of the entity at a place.
+   *
+   * @param key - The descriptor's `key`.
+   * @param index - The descriptor's `index`, when it has one.
+   * @returns The entity's identifier, or undefined when the device has no such entity.
+   */
+  get: (key: string, index?: number) => EntityId | undefined;
+};
+/** The {@link EntityLookup} `hub` and the test harness build from a device's registered entities. */
+declare class EntityIds implements EntityLookup {
+  #private;
+  /**
+   * Holds a device's identifiers.
+   *
+   * @param entries - Each entity's place and its identifier.
+   */
+  constructor(entries: Iterable<readonly [EntityPlace, EntityId]>);
+  /**
+   * Finds the identifier of the entity at a place.
+   *
+   * @param key - The descriptor's `key`.
+   * @param index - The descriptor's `index`, when it has one.
+   * @returns The entity's identifier, or undefined when the device has no such entity.
+   */
+  get(key: string, index?: number): EntityId | undefined;
+  /**
+   * Lists the device's identifiers.
+   *
+   * @returns Every identifier of the device.
+   */
+  values(): IterableIterator<EntityId>;
+}
 /** What a mapper may look at besides its own arguments. */
 type MappingContext = {
   /** The instance's own settings, already validated against the integration's schema. */
   readonly options: JsonObject;
   /** The device being mapped. */
   readonly claim: Claim;
-  /** The entity identifiers `hub` gave this device, keyed by descriptor `objectId`. */
-  readonly entities: ReadonlyMap<string, EntityId>;
+  /** The entity identifiers `hub` gave this device, found by descriptor `key` and `index`. */
+  readonly entities: EntityLookup;
   /**
    * The last state `hub` published for an entity.
    *
@@ -2378,6 +2427,8 @@ type BundleSdk = {
   readonly platform: PlatformServices;
   /** How an account's sign-in module is written, as defineTransport is for a transport. */
   readonly defineAccount: typeof defineAccount;
+  /** How a connection's recognition module is written, as defineAccount is for a sign-in. */
+  readonly defineConnection: typeof defineConnection;
   /** Unpacking what a vendor's cloud packs. */
   readonly codecs: BundleCodecs;
   /** Drawing pictures, for an image entity. */
@@ -2408,6 +2459,8 @@ declare const accountDeclarationSchema: z.ZodObject<{
         equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
       }, z.core.$strict>>;
       isLive: z.ZodOptional<z.ZodBoolean>;
+      isAdvanced: z.ZodOptional<z.ZodBoolean>;
+      fromAccount: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>, z.ZodObject<{
       type: z.ZodLiteral<"secret">;
       pattern: z.ZodOptional<z.ZodString>;
@@ -2423,6 +2476,8 @@ declare const accountDeclarationSchema: z.ZodObject<{
         equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
       }, z.core.$strict>>;
       isLive: z.ZodOptional<z.ZodBoolean>;
+      isAdvanced: z.ZodOptional<z.ZodBoolean>;
+      fromAccount: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>, z.ZodObject<{
       type: z.ZodLiteral<"number">;
       min: z.ZodOptional<z.ZodNumber>;
@@ -2441,6 +2496,8 @@ declare const accountDeclarationSchema: z.ZodObject<{
         equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
       }, z.core.$strict>>;
       isLive: z.ZodOptional<z.ZodBoolean>;
+      isAdvanced: z.ZodOptional<z.ZodBoolean>;
+      fromAccount: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>, z.ZodObject<{
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
@@ -2453,6 +2510,8 @@ declare const accountDeclarationSchema: z.ZodObject<{
         equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
       }, z.core.$strict>>;
       isLive: z.ZodOptional<z.ZodBoolean>;
+      isAdvanced: z.ZodOptional<z.ZodBoolean>;
+      fromAccount: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>, z.ZodObject<{
       type: z.ZodLiteral<"choice">;
       choices: z.ZodArray<z.ZodObject<{
@@ -2469,6 +2528,8 @@ declare const accountDeclarationSchema: z.ZodObject<{
         equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
       }, z.core.$strict>>;
       isLive: z.ZodOptional<z.ZodBoolean>;
+      isAdvanced: z.ZodOptional<z.ZodBoolean>;
+      fromAccount: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>, z.ZodObject<{
       type: z.ZodLiteral<"list">;
       placeholder: z.ZodOptional<z.ZodString>;
@@ -2485,33 +2546,36 @@ declare const accountDeclarationSchema: z.ZodObject<{
         equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
       }, z.core.$strict>>;
       isLive: z.ZodOptional<z.ZodBoolean>;
+      isAdvanced: z.ZodOptional<z.ZodBoolean>;
+      fromAccount: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>, z.ZodObject<{
       type: z.ZodLiteral<"entity">;
       domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         number: "number";
-        light: "light";
-        switch: "switch";
         sensor: "sensor";
         binary_sensor: "binary_sensor";
-        cover: "cover";
-        lock: "lock";
-        climate: "climate";
-        media_player: "media_player";
-        camera: "camera";
-        button: "button";
-        event: "event";
-        update: "update";
-        lawn_mower: "lawn_mower";
-        select: "select";
-        time: "time";
-        vacuum: "vacuum";
-        fan: "fan";
         device_tracker: "device_tracker";
         geo_location: "geo_location";
+        switch: "switch";
+        light: "light";
+        fan: "fan";
+        cover: "cover";
+        lock: "lock";
+        button: "button";
+        event: "event";
+        select: "select";
+        media_player: "media_player";
+        camera: "camera";
         image: "image";
+        vacuum: "vacuum";
+        lawn_mower: "lawn_mower";
+        update: "update";
         custom: "custom";
         alias: "alias";
+        time: "time";
+        climate: "climate";
       }>>>;
+      capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
@@ -2521,6 +2585,24 @@ declare const accountDeclarationSchema: z.ZodObject<{
         equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
       }, z.core.$strict>>;
       isLive: z.ZodOptional<z.ZodBoolean>;
+      isAdvanced: z.ZodOptional<z.ZodBoolean>;
+      fromAccount: z.ZodOptional<z.ZodBoolean>;
+    }, z.core.$strict>, z.ZodObject<{
+      type: z.ZodLiteral<"device">;
+      vendor: z.ZodOptional<z.ZodString>;
+      drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+      models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+      key: z.ZodString;
+      label: z.ZodString;
+      help: z.ZodOptional<z.ZodString>;
+      isRequired: z.ZodDefault<z.ZodBoolean>;
+      shownWhen: z.ZodOptional<z.ZodObject<{
+        key: z.ZodString;
+        equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+      }, z.core.$strict>>;
+      isLive: z.ZodOptional<z.ZodBoolean>;
+      isAdvanced: z.ZodOptional<z.ZodBoolean>;
+      fromAccount: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>, z.ZodObject<{
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
@@ -2533,6 +2615,8 @@ declare const accountDeclarationSchema: z.ZodObject<{
         equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
       }, z.core.$strict>>;
       isLive: z.ZodOptional<z.ZodBoolean>;
+      isAdvanced: z.ZodOptional<z.ZodBoolean>;
+      fromAccount: z.ZodOptional<z.ZodBoolean>;
     }, z.core.$strict>], "type">>>;
   }, z.core.$strict>;
   identity: z.ZodString;
@@ -2675,28 +2759,10 @@ declare const vendorManifestSchema: z.ZodObject<{
   }>>>;
   internetRequired: z.ZodDefault<z.ZodBoolean>;
   twins: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-    mac: "mac";
     serial: "serial";
+    mac: "mac";
   }>>>;
   twinsPrefer: z.ZodOptional<z.ZodArray<z.ZodString>>;
-  setup: z.ZodOptional<z.ZodString>;
-  account: z.ZodOptional<z.ZodString>;
-  transports: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
-    module: z.ZodString;
-    wires: z.ZodArray<z.ZodEnum<{
-      matter: "matter";
-      modbus: "modbus";
-      mqtt: "mqtt";
-      serial: "serial";
-      ir: "ir";
-      http: "http";
-      ble: "ble";
-      zigbee: "zigbee";
-      udp: "udp";
-      thread: "thread";
-    }>>;
-  }, z.core.$strict>]>>>;
-  streams: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodString>>;
   containers: z.ZodDefault<z.ZodArray<z.ZodObject<{
     id: z.ZodString;
     name: z.ZodString;
@@ -2727,8 +2793,8 @@ declare const vendorManifestSchema: z.ZodObject<{
       container: z.ZodUnion<readonly [z.ZodInt, z.ZodString]>;
       host: z.ZodUnion<readonly [z.ZodInt, z.ZodString]>;
       protocol: z.ZodDefault<z.ZodEnum<{
-        tcp: "tcp";
         udp: "udp";
+        tcp: "tcp";
       }>>;
       when: z.ZodOptional<z.ZodObject<{
         key: z.ZodString;
@@ -2786,14 +2852,14 @@ declare const bundleManifestSchema: z.ZodObject<{
   modelCodes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>>;
   modelSeries: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   kind: z.ZodEnum<{
-    matter: "matter";
-    modbus: "modbus";
-    bluetooth: "bluetooth";
-    mqtt: "mqtt";
-    serial: "serial";
-    code: "code";
     declarative: "declarative";
+    code: "code";
+    matter: "matter";
+    mqtt: "mqtt";
+    modbus: "modbus";
     infrared: "infrared";
+    serial: "serial";
+    bluetooth: "bluetooth";
   }>;
   defaultIcon: z.ZodOptional<z.ZodString>;
   webPagePort: z.ZodOptional<z.ZodInt>;
@@ -2824,11 +2890,11 @@ declare const bundleManifestSchema: z.ZodObject<{
   }, z.core.$strict>>;
   bluetoothProxy: z.ZodOptional<z.ZodObject<{
     modes: z.ZodArray<z.ZodEnum<{
-      passive: "passive";
       active: "active";
+      passive: "passive";
     }>>;
   }, z.core.$strict>>;
-  setup: z.ZodString;
+  options: z.ZodOptional<z.ZodString>;
   id: z.ZodString;
   version: z.ZodString;
   sdk: z.ZodString;
@@ -2842,30 +2908,233 @@ declare const bundleManifestSchema: z.ZodObject<{
 }, z.core.$strict>;
 /** A driver as the runtime reads it. */
 type BundleManifest = z.output<typeof bundleManifestSchema>;
-//#endregion
-//#region ../package-runtime/dist/profile.d.ts
 /**
- * A value in a request template: a literal, or a path into the command.
- *
- * Recursive, so a nested query object can carry a path at any depth. Declared with an explicit
- * annotation for the same reason `jsonValueSchema` is: TypeScript cannot infer the type of a
- * schema that refers to itself.
+ * `cards/<id>/card.json`: a dashboard card the vendor draws, its options asked in the setup
+ * grammar - a `device` field picks one of the vendor's devices (§5.11).
  */
-type TemplateValue = string | number | boolean | null | TemplateReference | TemplateValue[] | {
-  readonly [key: string]: TemplateValue;
-};
-/** A path into the command, with what to do to what it names; see `templateReferenceSchema`. */
-type TemplateReference = {
-  readonly $: string;
-  readonly scale?: number | undefined;
-  readonly decimals?: number | undefined;
-  readonly min?: number | undefined;
-  readonly max?: number | undefined;
-  readonly optional?: boolean | undefined;
-};
+declare const cardFileSchema: z.ZodObject<{
+  id: z.ZodString;
+  name: z.ZodString;
+  description: z.ZodOptional<z.ZodString>;
+  icon: z.ZodString;
+  sizes: z.ZodArray<z.ZodEnum<{
+    small: "small";
+    wide: "wide";
+    medium: "medium";
+    large: "large";
+  }>>;
+  padding: z.ZodDefault<z.ZodEnum<{
+    default: "default";
+    none: "none";
+  }>>;
+  options: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  preview: z.ZodOptional<z.ZodObject<{
+    options: z.ZodType<JsonObject, unknown, z.core.$ZodTypeInternals<JsonObject, unknown>>;
+  }, z.core.$strict>>;
+  component: z.ZodLiteral<"./card.js">;
+}, z.core.$strict>;
+/** `cards/<id>/card.json`. */
+type CardFile = z.output<typeof cardFileSchema>;
 //#endregion
 //#region ../package-runtime/dist/discovery.d.ts
-/** Validates a whole `discovery.json`. */
+/**
+ * One connection's discovery, in the shape the matching reads: no file holds it. The loader
+ * composes it from a `connection.json` (`composeDiscovery`) - `listen` from `find`, `match`,
+ * `probe` and `identity` from the identify rules, a broker's block from `use` and `match` - and a
+ * test or the platform's own vendors parse it here for its defaults.
+ */
 declare const vendorDiscoverySchema: z.ZodObject<{
   listen: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     mdns: z.ZodString;
@@ -3212,7 +3481,7 @@ declare const vendorDiscoverySchema: z.ZodObject<{
     state: z.ZodString;
   }, z.core.$strict>>;
 }, z.core.$strict>;
-/** A whole `discovery.json`, parsed. */
+/** One connection's discovery, in the shape the matching reads. */
 type VendorDiscovery = z.output<typeof vendorDiscoverySchema>;
 /** A driver, as far as discovery needs one: its name, its models and their codes. */
 type DiscoveryDriver = {
@@ -3229,7 +3498,7 @@ type DiscoveryDriver = {
   readonly models: readonly string[];
   readonly modelCodes?: Readonly<Record<string, string | readonly string[]>> | undefined;
 };
-/** A vendor's discovery, checked against its drivers and ready to answer. */
+/** A connection's discovery, checked against its drivers and ready to answer. */
 type DiscoveryPlan = {
   readonly vendorId: string;
   readonly discovery: VendorDiscovery;
@@ -3267,6 +3536,13 @@ type Association = {
  *
  * `config` is what reaches it in the transport's own terms - `{ host }` - and becomes the
  * device's connection once adopted. `payload` is what identity and match read.
+ *
+ * Which shape `payload` has depends on the connection that listens. A device or gateway connection
+ * with identify rules reads it by the paths of their `identity`. Every other listener - a cloud's,
+ * a gateway's children's, one of a connection recognised by a module - reports each device in the
+ * one shape a connection module answers `connected` with (`ConnectionDevice`): `externalId`,
+ * `modelCode`, and `name`, `mac`, `serialNumber` and `swVersion` when it knows them
+ * (`MODULE_SIGHTING_IDENTITY` in `connection.ts`).
  */
 type Sighting = {
   readonly config: JsonObject;
@@ -3320,7 +3596,11 @@ type DiscoveryListenContext = {
    */
   readonly accounts?: () => Promise<readonly AccountHandle[]>;
 };
-/** A vendor's own listener, for a protocol the platform does not speak. */
+/**
+ * A vendor's own listener: a protocol the platform does not speak, a cloud's device list, a
+ * gateway's children. Each device it reports is a {@link Sighting}, its payload in the shape that
+ * says.
+ */
 type DiscoverySource = {
   /**
    * Listens until the signal ends it, reporting every device heard.
@@ -3369,6 +3649,2693 @@ type AdoptionJudge = {
   judge: (sighting: Sighting, signal: AbortSignal) => Promise<AdoptionVerdict>;
 };
 //#endregion
+//#region ../package-runtime/dist/connection.d.ts
+/**
+ * A whole `connection.json`, with the rules that hold across its fields:
+ *
+ * - a broker connection asks nothing, and its devices are added as they are heard or chosen in
+ *   the broker's own flow;
+ * - a cloud connection always needs the account, and adds every device on it (D25);
+ * - an addable device or gateway connection is recognised - by rules that probe, since a typed
+ *   address has no announcement to read, or by a module;
+ * - a connection that listens without probing reads the model from the announcement;
+ * - `ask` names only fields the connection has.
+ */
+declare const connectionFileSchema: z.ZodUnion<readonly [z.ZodObject<{
+  find: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    mdns: z.ZodString;
+  }, z.core.$strict>, z.ZodObject<{
+    module: z.ZodString;
+    lan: z.ZodDefault<z.ZodBoolean>;
+  }, z.core.$strict>]>>>;
+  identify: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+    probe: z.ZodOptional<z.ZodObject<{
+      transport: z.ZodString;
+      op: z.ZodString;
+      args: z.ZodDefault<z.ZodType<JsonObject, unknown, z.core.$ZodTypeInternals<JsonObject, unknown>>>;
+      timeoutMs: z.ZodOptional<z.ZodInt>;
+    }, z.core.$strict>>;
+    match: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      path: z.ZodString;
+      equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      exists: z.ZodLiteral<true>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      startsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      endsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      min: z.ZodOptional<z.ZodNumber>;
+      max: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>]>>>;
+    identity: z.ZodDefault<z.ZodObject<{
+      model: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      auth: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+    }, z.core.$strict>>;
+    ask: z.ZodOptional<z.ZodArray<z.ZodObject<{
+      when: z.ZodUnion<readonly [z.ZodObject<{
+        path: z.ZodString;
+        equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        exists: z.ZodLiteral<true>;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        startsWith: z.ZodString;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        endsWith: z.ZodString;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        min: z.ZodOptional<z.ZodNumber>;
+        max: z.ZodOptional<z.ZodNumber>;
+      }, z.core.$strict>]>;
+      fields: z.ZodArray<z.ZodString>;
+      message: z.ZodString;
+    }, z.core.$strict>>>;
+  }, z.core.$strict>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+  transports: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+    name: z.ZodString;
+    module: z.ZodString;
+    wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      matter: "matter";
+      modbus: "modbus";
+      mqtt: "mqtt";
+      serial: "serial";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      udp: "udp";
+      thread: "thread";
+      ir: "ir";
+    }>>>;
+  }, z.core.$strict>]>>;
+  streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
+    name: z.ZodString;
+    module: z.ZodString;
+  }, z.core.$strict>>>;
+  kind: z.ZodLiteral<"device">;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>, z.ZodObject<{
+  children: z.ZodObject<{
+    find: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      mdns: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      module: z.ZodString;
+      lan: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strict>]>>;
+  }, z.core.$strict>;
+  pairing: z.ZodOptional<z.ZodObject<{
+    driver: z.ZodString;
+    open: z.ZodString;
+    close: z.ZodString;
+    state: z.ZodString;
+  }, z.core.$strict>>;
+  find: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    mdns: z.ZodString;
+  }, z.core.$strict>, z.ZodObject<{
+    module: z.ZodString;
+    lan: z.ZodDefault<z.ZodBoolean>;
+  }, z.core.$strict>]>>>;
+  identify: z.ZodOptional<z.ZodUnion<readonly [z.ZodObject<{
+    probe: z.ZodOptional<z.ZodObject<{
+      transport: z.ZodString;
+      op: z.ZodString;
+      args: z.ZodDefault<z.ZodType<JsonObject, unknown, z.core.$ZodTypeInternals<JsonObject, unknown>>>;
+      timeoutMs: z.ZodOptional<z.ZodInt>;
+    }, z.core.$strict>>;
+    match: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      path: z.ZodString;
+      equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      exists: z.ZodLiteral<true>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      startsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      endsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      min: z.ZodOptional<z.ZodNumber>;
+      max: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>]>>>;
+    identity: z.ZodDefault<z.ZodObject<{
+      model: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      auth: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+    }, z.core.$strict>>;
+    ask: z.ZodOptional<z.ZodArray<z.ZodObject<{
+      when: z.ZodUnion<readonly [z.ZodObject<{
+        path: z.ZodString;
+        equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        exists: z.ZodLiteral<true>;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        startsWith: z.ZodString;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        endsWith: z.ZodString;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+      }, z.core.$strict>, z.ZodObject<{
+        path: z.ZodString;
+        min: z.ZodOptional<z.ZodNumber>;
+        max: z.ZodOptional<z.ZodNumber>;
+      }, z.core.$strict>]>;
+      fields: z.ZodArray<z.ZodString>;
+      message: z.ZodString;
+    }, z.core.$strict>>>;
+  }, z.core.$strict>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+  transports: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+    name: z.ZodString;
+    module: z.ZodString;
+    wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      matter: "matter";
+      modbus: "modbus";
+      mqtt: "mqtt";
+      serial: "serial";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      udp: "udp";
+      thread: "thread";
+      ir: "ir";
+    }>>>;
+  }, z.core.$strict>]>>;
+  streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
+    name: z.ZodString;
+    module: z.ZodString;
+  }, z.core.$strict>>>;
+  kind: z.ZodLiteral<"gateway">;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>, z.ZodObject<{
+  transports: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+    name: z.ZodString;
+    module: z.ZodString;
+    wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      matter: "matter";
+      modbus: "modbus";
+      mqtt: "mqtt";
+      serial: "serial";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      udp: "udp";
+      thread: "thread";
+      ir: "ir";
+    }>>>;
+  }, z.core.$strict>]>>;
+  streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
+    name: z.ZodString;
+    module: z.ZodString;
+  }, z.core.$strict>>>;
+  kind: z.ZodLiteral<"service">;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>, z.ZodObject<{
+  find: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    mdns: z.ZodString;
+  }, z.core.$strict>, z.ZodObject<{
+    module: z.ZodString;
+    lan: z.ZodDefault<z.ZodBoolean>;
+  }, z.core.$strict>]>>;
+  transports: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+    name: z.ZodString;
+    module: z.ZodString;
+    wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      matter: "matter";
+      modbus: "modbus";
+      mqtt: "mqtt";
+      serial: "serial";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      udp: "udp";
+      thread: "thread";
+      ir: "ir";
+    }>>>;
+  }, z.core.$strict>]>>;
+  streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
+    name: z.ZodString;
+    module: z.ZodString;
+  }, z.core.$strict>>>;
+  kind: z.ZodLiteral<"cloud">;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>, z.ZodObject<{
+  kind: z.ZodLiteral<"broker">;
+  use: z.ZodLiteral<"matter">;
+  match: z.ZodObject<{
+    match: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      path: z.ZodString;
+      equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      exists: z.ZodLiteral<true>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      startsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      endsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      min: z.ZodOptional<z.ZodNumber>;
+      max: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>]>>;
+    model: z.ZodDefault<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  }, z.core.$strict>;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>, z.ZodObject<{
+  kind: z.ZodLiteral<"broker">;
+  use: z.ZodLiteral<"mqtt">;
+  match: z.ZodObject<{
+    match: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      path: z.ZodString;
+      equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      exists: z.ZodLiteral<true>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      startsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      endsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      min: z.ZodOptional<z.ZodNumber>;
+      max: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>]>>;
+    model: z.ZodDefault<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  }, z.core.$strict>;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>, z.ZodObject<{
+  kind: z.ZodLiteral<"broker">;
+  use: z.ZodLiteral<"modbus">;
+  match: z.ZodObject<{
+    match: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      path: z.ZodString;
+      equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      exists: z.ZodLiteral<true>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      startsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      endsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      min: z.ZodOptional<z.ZodNumber>;
+      max: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>]>>;
+    model: z.ZodDefault<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+    unitId: z.ZodDefault<z.ZodInt>;
+    read: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodObject<{
+      function: z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<2>, z.ZodLiteral<3>, z.ZodLiteral<4>]>;
+      address: z.ZodUnion<readonly [z.ZodInt, z.ZodString]>;
+      type: z.ZodOptional<z.ZodEnum<{
+        string: "string";
+        u16: "u16";
+        s16: "s16";
+        u32: "u32";
+        s32: "s32";
+        f32: "f32";
+      }>>;
+      count: z.ZodOptional<z.ZodInt>;
+      bit: z.ZodOptional<z.ZodInt>;
+      scale: z.ZodOptional<z.ZodNumber>;
+      unit: z.ZodOptional<z.ZodString>;
+      options: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
+    }, z.core.$strict>>>;
+  }, z.core.$strict>;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>, z.ZodObject<{
+  kind: z.ZodLiteral<"broker">;
+  use: z.ZodLiteral<"serial">;
+  match: z.ZodObject<{
+    match: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      path: z.ZodString;
+      equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      exists: z.ZodLiteral<true>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      startsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      endsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      min: z.ZodOptional<z.ZodNumber>;
+      max: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>]>>;
+    model: z.ZodDefault<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  }, z.core.$strict>;
+  transports: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+    name: z.ZodString;
+    module: z.ZodString;
+    wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      matter: "matter";
+      modbus: "modbus";
+      mqtt: "mqtt";
+      serial: "serial";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      udp: "udp";
+      thread: "thread";
+      ir: "ir";
+    }>>>;
+  }, z.core.$strict>]>>;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>, z.ZodObject<{
+  kind: z.ZodLiteral<"broker">;
+  use: z.ZodLiteral<"bluetooth">;
+  match: z.ZodPipe<z.ZodUnion<readonly [z.ZodObject<{
+    match: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      path: z.ZodString;
+      equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      exists: z.ZodLiteral<true>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      startsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      endsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      min: z.ZodOptional<z.ZodNumber>;
+      max: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>]>>;
+    model: z.ZodDefault<z.ZodUnion<readonly [z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+      path: z.ZodString;
+      bytes: z.ZodTuple<[z.ZodInt, z.ZodInt], null>;
+      mask: z.ZodOptional<z.ZodInt>;
+    }, z.core.$strict>]>, z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+      path: z.ZodString;
+      bytes: z.ZodTuple<[z.ZodInt, z.ZodInt], null>;
+      mask: z.ZodOptional<z.ZodInt>;
+    }, z.core.$strict>]>>]>>;
+  }, z.core.$strict>, z.ZodArray<z.ZodObject<{
+    match: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      path: z.ZodString;
+      equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      exists: z.ZodLiteral<true>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      startsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      endsWith: z.ZodString;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+    }, z.core.$strict>, z.ZodObject<{
+      path: z.ZodString;
+      min: z.ZodOptional<z.ZodNumber>;
+      max: z.ZodOptional<z.ZodNumber>;
+    }, z.core.$strict>]>>;
+    model: z.ZodDefault<z.ZodUnion<readonly [z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+      path: z.ZodString;
+      bytes: z.ZodTuple<[z.ZodInt, z.ZodInt], null>;
+      mask: z.ZodOptional<z.ZodInt>;
+    }, z.core.$strict>]>, z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodObject<{
+      path: z.ZodString;
+      bytes: z.ZodTuple<[z.ZodInt, z.ZodInt], null>;
+      mask: z.ZodOptional<z.ZodInt>;
+    }, z.core.$strict>]>>]>>;
+  }, z.core.$strict>>]>, z.ZodTransform<{
+    match: ({
+      path: string;
+      min?: number | undefined;
+      max?: number | undefined;
+    } | {
+      path: string;
+      equals: string | number | boolean;
+    } | {
+      path: string;
+      exists: true;
+    } | {
+      path: string;
+      oneOf: (string | number | boolean)[];
+    } | {
+      path: string;
+      startsWith: string;
+    } | {
+      path: string;
+      endsWith: string;
+    } | {
+      path: string;
+      contains: string | number | boolean;
+    })[];
+    model: string | {
+      path: string;
+      bytes: [number, number];
+      mask?: number | undefined;
+    } | (string | {
+      path: string;
+      bytes: [number, number];
+      mask?: number | undefined;
+    })[];
+  }[], {
+    match: ({
+      path: string;
+      min?: number | undefined;
+      max?: number | undefined;
+    } | {
+      path: string;
+      equals: string | number | boolean;
+    } | {
+      path: string;
+      exists: true;
+    } | {
+      path: string;
+      oneOf: (string | number | boolean)[];
+    } | {
+      path: string;
+      startsWith: string;
+    } | {
+      path: string;
+      endsWith: string;
+    } | {
+      path: string;
+      contains: string | number | boolean;
+    })[];
+    model: string | {
+      path: string;
+      bytes: [number, number];
+      mask?: number | undefined;
+    } | (string | {
+      path: string;
+      bytes: [number, number];
+      mask?: number | undefined;
+    })[];
+  } | {
+    match: ({
+      path: string;
+      min?: number | undefined;
+      max?: number | undefined;
+    } | {
+      path: string;
+      equals: string | number | boolean;
+    } | {
+      path: string;
+      exists: true;
+    } | {
+      path: string;
+      oneOf: (string | number | boolean)[];
+    } | {
+      path: string;
+      startsWith: string;
+    } | {
+      path: string;
+      endsWith: string;
+    } | {
+      path: string;
+      contains: string | number | boolean;
+    })[];
+    model: string | {
+      path: string;
+      bytes: [number, number];
+      mask?: number | undefined;
+    } | (string | {
+      path: string;
+      bytes: [number, number];
+      mask?: number | undefined;
+    })[];
+  }[]>>;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>, z.ZodObject<{
+  kind: z.ZodLiteral<"broker">;
+  use: z.ZodLiteral<"infrared">;
+  id: z.ZodString;
+  name: z.ZodOptional<z.ZodString>;
+  isAddable: z.ZodDefault<z.ZodBoolean>;
+  fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    key: z.ZodString;
+    use: z.ZodEnum<{
+      host: "host";
+      latitude: "latitude";
+      longitude: "longitude";
+      username: "username";
+      password: "password";
+      serial: "serial";
+      apiKey: "apiKey";
+      token: "token";
+      port: "port";
+      unitId: "unitId";
+    }>;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
+    type: z.ZodLiteral<"text">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"secret">;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    minLength: z.ZodOptional<z.ZodInt>;
+    maxLength: z.ZodDefault<z.ZodInt>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"number">;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+    isInteger: z.ZodDefault<z.ZodBoolean>;
+    unit: z.ZodOptional<z.ZodString>;
+    default: z.ZodOptional<z.ZodNumber>;
+    warnBelow: z.ZodOptional<z.ZodNumber>;
+    warning: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"boolean">;
+    default: z.ZodOptional<z.ZodBoolean>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"choice">;
+    choices: z.ZodArray<z.ZodObject<{
+      value: z.ZodString;
+      label: z.ZodString;
+    }, z.core.$strict>>;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"list">;
+    placeholder: z.ZodOptional<z.ZodString>;
+    minItems: z.ZodDefault<z.ZodInt>;
+    maxItems: z.ZodDefault<z.ZodInt>;
+    pattern: z.ZodOptional<z.ZodString>;
+    patternMessage: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"entity">;
+    domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
+      number: "number";
+      sensor: "sensor";
+      binary_sensor: "binary_sensor";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      switch: "switch";
+      light: "light";
+      fan: "fan";
+      cover: "cover";
+      lock: "lock";
+      button: "button";
+      event: "event";
+      select: "select";
+      media_player: "media_player";
+      camera: "camera";
+      image: "image";
+      vacuum: "vacuum";
+      lawn_mower: "lawn_mower";
+      update: "update";
+      custom: "custom";
+      alias: "alias";
+      time: "time";
+      climate: "climate";
+    }>>>;
+    capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"device">;
+    vendor: z.ZodOptional<z.ZodString>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    models: z.ZodOptional<z.ZodArray<z.ZodString>>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>, z.ZodObject<{
+    type: z.ZodLiteral<"icon">;
+    default: z.ZodOptional<z.ZodString>;
+    key: z.ZodString;
+    label: z.ZodString;
+    help: z.ZodOptional<z.ZodString>;
+    isRequired: z.ZodDefault<z.ZodBoolean>;
+    shownWhen: z.ZodOptional<z.ZodObject<{
+      key: z.ZodString;
+      equals: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodBoolean]>>;
+    }, z.core.$strict>>;
+    isLive: z.ZodOptional<z.ZodBoolean>;
+    isAdvanced: z.ZodOptional<z.ZodBoolean>;
+    fromAccount: z.ZodOptional<z.ZodBoolean>;
+  }, z.core.$strict>], "type">]>>>;
+  constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
+  account: z.ZodOptional<z.ZodEnum<{
+    optional: "optional";
+    required: "required";
+  }>>;
+  adopt: z.ZodDefault<z.ZodUnion<readonly [z.ZodEnum<{
+    owner: "owner";
+    automatic: "automatic";
+  }>, z.ZodObject<{
+    module: z.ZodString;
+  }, z.core.$strict>]>>;
+}, z.core.$strict>]>;
+/** A whole `connection.json`. */
+type ConnectionFile = z.output<typeof connectionFileSchema>;
+//#endregion
+//#region ../package-runtime/dist/profile.d.ts
+/**
+ * A value in a request template: a literal, or a path into the command.
+ *
+ * Recursive, so a nested query object can carry a path at any depth. Declared with an explicit
+ * annotation for the same reason `jsonValueSchema` is: TypeScript cannot infer the type of a
+ * schema that refers to itself.
+ */
+type TemplateValue = string | number | boolean | null | TemplateReference | TemplateValue[] | {
+  readonly [key: string]: TemplateValue;
+};
+/** A path into the command, with what to do to what it names; see `templateReferenceSchema`. */
+type TemplateReference = {
+  readonly $: string;
+  readonly scale?: number | undefined;
+  readonly decimals?: number | undefined;
+  readonly min?: number | undefined;
+  readonly max?: number | undefined;
+  readonly optional?: boolean | undefined;
+};
+//#endregion
 //#region ../package-runtime/dist/install-marker.d.ts
 /** The contents of `.nebula-install.json`. */
 type InstallMarker = IntegrationInstall;
@@ -3383,8 +6350,13 @@ type LoadedBundle = {
   /** The driver's own name, without the vendor's in front: `Gen2`, `Printer`. */
   readonly driverName: string;
   readonly integration: Integration;
-  /** What setting up an instance asks, for the catalogue to serve and the API to check against. */
-  readonly setup: IntegrationSetup;
+  /**
+   * What the owner may set on one of its devices - `options.json`, standard fields spelled out and
+   * `polling` as the `pollInterval` option - for the catalogue to serve and the API to check.
+   */
+  readonly options: SetupGroup;
+  /** The connections that reach its devices: every one that lists its transport. */
+  readonly connectionIds: readonly string[];
   /** Where it was read from, for a message that has to name it. */
   readonly directory: string;
   /** The template a Modbus driver reads its devices through, every entity with its id. */
@@ -3404,7 +6376,7 @@ type LoadedBundle = {
  * all: the vendors the hub is itself, `matter` and `mqtt`, built in code.
  */
 type BundleOrigin = 'development' | 'installed' | 'platform';
-/** Where a vendor's devices announce themselves, ready to listen to. */
+/** Where a connection's devices announce themselves, ready to listen to. */
 type LoadedListenSource = {
   readonly kind: 'mdns';
   readonly service: string;
@@ -3415,10 +6387,24 @@ type LoadedListenSource = {
   /** Whether it listens on the house's network, and is off where the hub cannot hear it. */
   readonly lan: boolean;
 };
-/** How a vendor's devices are found: its plan, checked against its drivers, and its sources. */
-type LoadedDiscovery = {
-  readonly plan: DiscoveryPlan;
+/** A connection that loaded: what adding a device through it asks, and how its devices are found. */
+type LoadedConnection = {
+  /** Its `connection.json`, as written. */
+  readonly file: ConnectionFile;
+  /** What the Add device wizard asks, standard fields spelled out. */
+  readonly fields: readonly SetupField[];
+  /** Values every device of the connection has, beside the fields. */
+  readonly constants: SetupGroup['constants'];
+  /** The transports it carries its devices on, by id: a broker connection's broker's. */
+  readonly transports: readonly string[];
+  /** The drivers that loaded whose devices it reaches. */
+  readonly driverIds: readonly string[];
+  /** Its discovery checked against those drivers; none for a service connection. */
+  readonly plan?: DiscoveryPlan;
+  /** Where its devices announce themselves: `find`, and a gateway's children's. */
   readonly sources: readonly LoadedListenSource[];
+  /** The module that recognises a device at an address, when `identify` names one. */
+  readonly identifyModule?: ConnectionModule;
   /** Its judge of who adds each device, when `adopt` names a module. */
   readonly judge?: AdoptionJudge;
 };
@@ -3427,15 +6413,21 @@ type LoadedAccount = {
   readonly declaration: AccountDeclaration;
   readonly module: AccountModule;
 };
-/** A vendor that loaded, with the drivers of it that did. */
+/** A dashboard card of the vendor's: its `card.json`, checked. Its code is the browser's. */
+type LoadedCard = {
+  readonly file: CardFile;
+  /** Its folder, for a message that has to name it. */
+  readonly directory: string;
+};
+/** A vendor that loaded, with the drivers and connections of it that did. */
 type LoadedVendor = {
   readonly manifest: VendorManifest;
   /** Which of the two places it was read from. */
   readonly origin: BundleOrigin;
   /** How the platform installed it, for one it did: its marker. */
   readonly install?: InstallMarker;
-  /** What setting the vendor up asks; empty groups when it asks for nothing. */
-  readonly setup: IntegrationSetup;
+  /** What setting the vendor up asks (`settings.json`); nothing when it has none. */
+  readonly settings: SetupGroup;
   /** The logo as an image data URL, when the bundle ships one. */
   readonly logo?: string;
   /** Every transport one of its drivers speaks, each once, in the drivers' order. */
@@ -3448,14 +6440,18 @@ type LoadedVendor = {
   readonly ownTransports: readonly Transport[];
   /** The stream sources the vendor ships, ready to register: `bambulab/camera`. */
   readonly streams: readonly StreamSource[];
+  /** The ways its devices are reached, in the order of their folders. */
+  readonly connections: readonly LoadedConnection[];
   readonly drivers: readonly LoadedBundle[];
-  /** How its devices are found, when it has a `discovery.json` that loaded. */
-  readonly discovery?: LoadedDiscovery;
   /**
    * The account its devices are reached through, when it has an `account.json` - what
    * signing in asks, and the module that signs in.
    */
   readonly account?: LoadedAccount;
+  /** Its dashboard cards. */
+  readonly cards: readonly LoadedCard[];
+  /** Whether it ships code of its own (`bundleHasCode`): what installing it has to trust. */
+  readonly hasCode: boolean;
   /** Where it was read from, for a message that has to name it. */
   readonly directory: string;
   /**
@@ -3473,4 +6469,4 @@ type BundleFailure = {
   readonly vendorId?: string;
 };
 //#endregion
-export { BluetoothProxyGattEvent as A, ReportedState as C, SerialLine as D, TransportSubscription as E, CapabilityName as M, CapabilityState as N, BluetoothAdvert as O, JsonObject as P, PastReadings as S, TransportRequest as T, UdpPeer as _, LoadedListenSource as a, HistoryRange as b, SightingIdentity as c, BundleSdk as d, ManagedSocketClose as f, PlatformServices as g, ManagedUdpSocketOptions as h, LoadedDiscovery as i, EntityId as j, BluetoothAdvertInput as k, TemplateValue as l, ManagedSocketOptions as m, LoadedAccount as n, LoadedVendor as o, ManagedSocketHeaders as p, LoadedBundle as r, Association as s, BundleFailure as t, BluetoothScannerOptions as u, Claim as v, Discovered as w, Integration as x, DeviceDescriptor as y };
+export { SerialLine as A, PastReadings as C, TransportSubscription as D, TransportRequest as E, CapabilityName as F, CapabilityState as I, JsonObject as L, BluetoothAdvertInput as M, BluetoothProxyGattEvent as N, ConnectionDevice as O, EntityId as P, Integration as S, Discovered as T, UdpPeer as _, LoadedListenSource as a, EntityIds as b, Association as c, BundleSdk as d, ManagedSocketClose as f, PlatformServices as g, ManagedUdpSocketOptions as h, LoadedConnection as i, BluetoothAdvert as j, ConnectionModuleStep as k, SightingIdentity as l, ManagedSocketOptions as m, LoadedAccount as n, LoadedVendor as o, ManagedSocketHeaders as p, LoadedBundle as r, TemplateValue as s, BundleFailure as t, BluetoothScannerOptions as u, Claim as v, ReportedState as w, HistoryRange as x, DeviceDescriptor as y };

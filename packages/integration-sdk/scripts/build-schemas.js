@@ -1,7 +1,7 @@
 /**
  * Writes the JSON Schemas of a bundle's files into `schemas/`, from the build's own zod schemas
- * (src/schemas.ts): `schemas/manifest.schema.json`, `driver`, `setup`, `profile`, `discovery`,
- * `account`. Run after tsdown, by `pnpm build`.
+ * (src/schemas.ts): `schemas/manifest.schema.json`, `settings`, `account`, `connection`, `driver`,
+ * `options`, `profile`, `card` and `modbus-template`. Run after tsdown, by `pnpm build`.
  */
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';

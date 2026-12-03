@@ -13,16 +13,23 @@ npm install --save-dev @nebulahome/integration-sdk
 
 ```
 integration-acme/
-├── package.json         the release's version
-├── src/                 the vendor directory, as the hub loads it
-│   ├── manifest.json    who the vendor is
+├── package.json             the release's version
+├── keys.lock.json           every entity key a release shipped (written by build)
+├── src/                     the vendor directory, as the hub loads it
+│   ├── manifest.json        who the vendor is
 │   ├── logo.svg
-│   ├── discovery.json   how its devices are found         (optional)
-│   ├── lan/transport.ts a transport of its own, in TypeScript (optional)
-│   └── panels/          one folder per driver
-│       ├── driver.json  the models it drives, the transport it speaks
-│       ├── setup.json   what adding a device asks
-│       └── profile.json what the device means           (or a module of code)
+│   ├── settings.json        what every device shares             (optional)
+│   ├── account.json         a cloud account or an API key        (optional)
+│   ├── connections/lan/     one folder per way devices are reached
+│   │   ├── connection.json  what adding asks, how devices are found and recognised
+│   │   └── transport.ts     a module it names, in TypeScript     (optional)
+│   ├── drivers/duo/         one folder per driver
+│   │   ├── driver.json      the models it drives, the transport it speaks
+│   │   ├── options.json     what the owner may set on a device   (optional)
+│   │   ├── profile.json     what the device means                (or index.ts, code)
+│   │   └── keys.ts          its entity keys                      (written by build)
+│   ├── cards/duo/card.json  a dashboard card, and its card.tsx   (optional)
+│   └── locales/it.json      the cards' translations              (optional)
 └── tests/
 ```
 
@@ -32,8 +39,10 @@ Every JSON file names its schema, so the editor checks it as it is typed:
 { "$schema": "../node_modules/@nebulahome/integration-sdk/schemas/manifest.schema.json" }
 ```
 
-`FILES.md`, beside this file, says what each of them holds in full - discovery, accounts, setup
-forms, the profile's grammar and its limits, firmware updates, serial and Bluetooth devices, IR
+The schemas are `manifest`, `settings`, `account`, `connection`, `driver`, `options`, `profile`,
+`card` and `modbus-template`. `FILES.md`, beside this file, says what each file holds in full -
+connections of every kind, recognition and pairing, fields, the profile's grammar and its limits,
+entity keys and `keys.lock.json`, cards, firmware updates, serial and Bluetooth devices, IR
 blasters and Bluetooth proxies, cameras and pictures.
 
 ## The command
@@ -44,34 +53,52 @@ nebulahome-integration build      # validate, build src/ into dist/<vendor>/, lo
 nebulahome-integration pack       # dist/<vendor>/ into <vendor>-<version>.tgz
 ```
 
-`validate` runs the hub's own loader over `src/`. `build` copies every file but code - the JSON
-without its `$schema`, the manifest with `version` (from `package.json`) and `sdk` (this SDK's
-range) written in - and builds every module the bundle names, where it names it, in one go:
-`./lan/transport.js` from `src/lan/transport.ts`, what they import bundled in, zod refused (a
-module uses `sdk.z`). `pack` writes the archive a GitHub release carries.
+`validate` runs the hub's own loader over `src/` - every file's schema and the rules across files
+(a driver no connection reaches, `twinsPrefer`, a service connection of one driver, `ask` fields,
+standard field ids) - then checks what a release has to keep: entity keys against
+`keys.lock.json` (a key the lock has and the driver dropped is refused, unless an entity is
+`renamedFrom` it), each driver's `keys.ts`, a gateway's pairing keys, the account a connection
+leans on, each card's `card.tsx` and device options.
+
+`build` writes each declarative driver's `keys.ts` and `keys.lock.json`, copies every file but
+code - the JSON without its `$schema`, the manifest with `version` (from `package.json`) and
+`sdk` (this SDK's range) written in, `card.json` and `locales/` - and builds every module the
+bundle names, where it names it, in one go: `./transport.js` from
+`src/connections/lan/transport.ts`, what they import bundled in, zod refused (a module uses
+`sdk.z`). The browser build of `cards/` is coming. `pack` writes the archive a GitHub release
+carries.
 
 ## Code
 
 A module default-exports a function of the SDK the hub hands over; the helpers only type it:
 
 ```ts
-import { defineTransportModule } from '@nebulahome/integration-sdk';
+import { defineConnectionModule } from '@nebulahome/integration-sdk';
 
-export default defineTransportModule((sdk) =>
-  sdk.defineTransport({
-    id: 'acme/lan',
-    configSchema: sdk.z.object({ host: sdk.z.string() }),
-    connectionKey: (config) => config.host,
-    connect: async (config, context) => {
-      /* … */
+export default defineConnectionModule((sdk) =>
+  sdk.defineConnection({
+    identify: async (values, { signal }) => {
+      const info = await askInfo(values.host, signal); // null when nothing answers
+
+      return info === null
+        ? {
+            kind: 'failed',
+            message: 'Nothing answered at this address.',
+            field: 'host',
+            canAddAnyway: true,
+          }
+        : { kind: 'connected', devices: [{ externalId: info.id, modelCode: info.model }] };
     },
-    async *scan() {},
+    answer: async (pending, answers, context) => {
+      /* … the device asked for more */
+    },
   }),
 );
 ```
 
-`defineDriverModule`, `defineDiscoveryModule`, `defineAdoptionModule`, `defineAccountModule` and
-`defineStreamModule` type the other modules the same way.
+`defineTransportModule`, `defineStreamModule`, `defineDiscoveryModule` (a connection's `find`
+listener), `defineAdoptionModule`, `defineAccountModule` and `defineDriverModule` type the other
+modules the same way.
 
 ## Tests
 
@@ -86,13 +113,23 @@ light.receive(stateJson); // → state reports
 light.command('light.device', 'on_off', { command: 'turn_on' }); // → the HTTP request
 ```
 
-`identify` says what discovery makes of a device heard, `identifyMatter` what the vendor's `matter`
-rules make of one of the house's Matter devices, `identifyMqtt` what its `mqtt` rules make of a
-device the house's MQTT broker hears, `identifyModbus`, `identifySerial` and `identifyBluetooth` the
-same of a Modbus server, a serial port and a Bluetooth advertisement, and `createFakeSdk` is the
-SDK handed to the code, recording what it logged and sent: its UDP sockets, WebSockets and serial
-ports connect to nothing, and a test opens, delivers to and drops them; a proxy's Bluetooth scanner
-keeps what it reported.
+`integration.connect(values, { connection, answer, answers })` runs a connection's pairing flow
+the way the wizard's Recognition step does - its identify rules, the probe answered by `answer`, a
+question answered with the next of `answers`; or its identify module - and returns every step:
+
+```ts
+await integration.connect({ host: '192.0.2.7' }, { answer: infoJson });
+// → [{ kind: 'connected', devices: [{ externalId: 'ac-1', modelCode: 'AP-D2', name: 'Studio' }] }]
+```
+
+`identify` says what discovery makes of a device heard by a connection's rules, `identifyMatter`
+what the vendor's `matter` connection makes of one of the house's Matter devices, `identifyMqtt`
+what its `mqtt` rules make of a device the house's MQTT broker hears, `identifyModbus`,
+`identifySerial` and `identifyBluetooth` the same of a Modbus server, a serial port and a Bluetooth
+advertisement - each takes the connection's id when the vendor has several - and `createFakeSdk`
+is the SDK handed to the code, recording what it logged and sent: its UDP sockets, WebSockets and
+serial ports connect to nothing, and a test opens, delivers to and drops them; a proxy's Bluetooth
+scanner keeps what it reported.
 
 ## Releasing
 
@@ -103,7 +140,7 @@ platform before it is released, copy the archive into the platform's local folde
 (`infra/local-integrations`) and install it from **Integrations → Install integration**.
 
 The SDK's version is the version of the integration contract the platform implements; a bundle
-built with it declares `^<major>.<minor>.0`. The full guide is `INTEGRATIONS_DOCS.md`.
+built with it declares `^<major>.<minor>.0`: `^2.0.0` for this one.
 
 ## Releasing the SDK
 

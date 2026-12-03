@@ -1,9 +1,10 @@
 /**
  * `@nebulahome/integration-sdk`: what an integration's own code is written against.
  *
- * An integration is a vendor directory the hub loads - `manifest.json`, a `driver.json` per
- * driver with its `setup.json` and its `profile.json` or code - and the code is a set of modules,
- * each default-exporting a function of the SDK the hub hands over (INTEGRATIONS_DOCS.md 5). This
+ * An integration is a vendor directory the hub loads - `manifest.json`, a `connection.json` per
+ * way its devices are reached, a `driver.json` per driver with its `profile.json` or code (see
+ * FILES.md) - and the code is a set of modules, each default-exporting a function of the SDK the
+ * hub hands over. This
  * entry point is the contract's types and the helpers that type those functions; it reads no file
  * and holds no state, because the build inlines what a module imports from it.
  *
@@ -19,6 +20,7 @@
 export {
   defineAccountModule,
   defineAdoptionModule,
+  defineConnectionModule,
   defineDiscoveryModule,
   defineDriverModule,
   defineStreamModule,
@@ -131,6 +133,8 @@ export type {
   DeviceDescriptor,
   DeviceInfo,
   EntityDescriptor,
+  EntityLookup,
+  EntityPlace,
   HistoryImport,
   HistoryRange,
   ImageBlob,
@@ -142,7 +146,18 @@ export type {
   StreamRequest,
 } from '@nebulahome/package-runtime';
 
-// Discovery: a listener of the vendor's own, and a judge of who adds each device.
+// A connection: the steps that recognise a device at an address.
+export type {
+  ConnectionDevice,
+  ConnectionFactory,
+  ConnectionModule,
+  ConnectionModuleStep,
+  ConnectionStepContext,
+  ModuleAskStep,
+  ModuleLinkStep,
+} from '@nebulahome/package-runtime';
+
+// Finding devices: a listener of the vendor's own, and a judge of who adds each device.
 export type {
   AdoptionJudge,
   AdoptionJudgeFactory,
