@@ -25,6 +25,7 @@ import { z } from 'zod';
 import { setupGroupSchema, type JsonObject, type SetupField } from '@nebulahome/contracts';
 
 import { bundlePathSchema } from './bundle.js';
+import type { ModuleAskStep, ModuleLinkStep } from './connection-module.js';
 import type { BundleSdk } from './sdk.js';
 
 /** The contents of `account.json`. */
@@ -75,7 +76,11 @@ export type AccountIdentity = {
   readonly label: string;
 };
 
-/** Where a sign-in stands, as the module answers it. */
+/**
+ * Where a sign-in stands, as the module answers it. `ask` and `link` are a connection module's
+ * (`connection-module.ts`): the one pairing engine of the hub runs both (ROOT
+ * PLAN_INTEGRATIONS_V2.md §5.7).
+ */
 export type AccountModuleStep =
   /** Done: who it is, and what to keep - tokens, a user id - for the next start. */
   | {
@@ -83,27 +88,16 @@ export type AccountModuleStep =
       readonly identity: AccountIdentity;
       readonly session: JsonObject;
     }
-  /**
-   * The cloud wants something more - a code it emailed, a second factor. `pending` is whatever
-   * the module needs to carry on; it comes back with the answers.
-   */
-  | {
-      readonly kind: 'ask';
-      readonly message: string;
-      readonly fields: readonly SetupField[];
-      readonly pending: JsonObject;
-    }
-  /** The owner approves on a page of the cloud's; asked again every `pollMs`. */
-  | {
-      readonly kind: 'link';
-      readonly message: string;
-      readonly url: string;
-      readonly code?: string;
-      readonly pollMs: number;
-      readonly pending: JsonObject;
-    }
+  | ModuleAskStep
+  | ModuleLinkStep
   /** It did not work, and why; `field` is the one to correct, when one is to blame. */
   | { readonly kind: 'failed'; readonly message: string; readonly field?: string };
+
+/** The connection field an account is asked to fill, and the connection it is of. */
+export type AccountFillRequest = {
+  readonly connectionId: string;
+  readonly field: SetupField;
+};
 
 /** What a sign-in step is handed beside its arguments. */
 export type AccountStepContext = {
@@ -143,6 +137,18 @@ export type AccountModule = {
    * Failing is not refusing - the account is forgotten here all the same.
    */
   readonly signOut?: (session: JsonObject, context: AccountStepContext) => Promise<void>;
+
+  /**
+   * Fills a connection field the owner chose to take from this account (`fromAccount`, §5.6):
+   * a device's local key the cloud knows, a token it hands out.
+   *
+   * @returns The value, or null when the account has none for it - the owner types it then.
+   */
+  readonly fill?: (
+    request: AccountFillRequest,
+    session: JsonObject,
+    context: AccountStepContext,
+  ) => Promise<string | null>;
 };
 
 /**

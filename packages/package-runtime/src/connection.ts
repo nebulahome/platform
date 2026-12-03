@@ -419,10 +419,11 @@ function brokerBlock(connection: BrokerConnection): Partial<VendorDiscovery> {
 
 /**
  * What a connection says about finding and recognising its devices, in the shape the matching
- * reads: `find` (and a gateway's children's) as where to listen, the identify rules' `match`,
- * `probe` and `identity`, a broker's rules as its block, `adopt`, and a gateway's pairing.
+ * reads: `find` as where to listen, the identify rules' `match`, `probe` and `identity`, a
+ * broker's rules as its block, `adopt`, and a gateway's pairing. A gateway's children are a plan
+ * of their own ({@link composeChildrenDiscovery}).
  *
- * A cloud's devices are added by themselves (D25) unless a judge of the vendor's decides.
+ * A cloud's devices are added by themselves (D25), whatever its `adopt` says.
  *
  * @param connection - The connection.
  * @returns The discovery; undefined for a service connection, which finds and recognises nothing.
@@ -444,7 +445,7 @@ export function composeDiscovery(connection: ConnectionFile): VendorDiscovery | 
         listen: connection.find,
         match: [],
         identity: MODULE_SIGHTING_IDENTITY,
-        adopt: typeof connection.adopt === 'string' ? 'automatic' : connection.adopt,
+        adopt: 'automatic',
       };
     case 'device':
     case 'gateway': {
@@ -453,13 +454,8 @@ export function composeDiscovery(connection: ConnectionFile): VendorDiscovery | 
           ? undefined
           : connection.identify;
 
-      // shortcut: a gateway and its children share one plan (one `adopt`, one identity) until the
-      // hub builds gateway children (F3).
       return {
-        listen: [
-          ...connection.find,
-          ...(connection.kind === 'gateway' ? connection.children.find : []),
-        ],
+        listen: connection.find,
         match: rules?.match ?? [],
         ...(rules?.probe === undefined ? {} : { probe: rules.probe }),
         identity: rules?.identity ?? MODULE_SIGHTING_IDENTITY,
@@ -470,6 +466,25 @@ export function composeDiscovery(connection: ConnectionFile): VendorDiscovery | 
       };
     }
   }
+}
+
+/**
+ * What a gateway says about finding its children, once it is in the house: its `children.find` as
+ * where to listen, each device read by the fields a module answers with, and every one added by
+ * itself (D25) - the owner added the gateway, and its devices with it.
+ *
+ * @param connection - The connection.
+ * @returns The children's discovery; undefined for a connection that is not a gateway.
+ */
+export function composeChildrenDiscovery(connection: ConnectionFile): VendorDiscovery | undefined {
+  return connection.kind === 'gateway'
+    ? {
+        listen: connection.children.find,
+        match: [],
+        identity: MODULE_SIGHTING_IDENTITY,
+        adopt: 'automatic',
+      }
+    : undefined;
 }
 
 /**

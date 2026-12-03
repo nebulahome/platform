@@ -1,0 +1,10 @@
+{
+  "id": "weather",
+  "name": "Forecast",
+  "kind": "service",
+  "transports": ["weather-api"],
+  "fields": [
+    { "key": "latitude", "use": "latitude", "isRequired": true },
+    { "key": "longitude", "use": "longitude", "isRequired": true }
+  ]
+}

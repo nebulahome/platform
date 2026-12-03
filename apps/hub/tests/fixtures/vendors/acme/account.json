@@ -1,0 +1,11 @@
+{
+  "name": "Acme account",
+  "fields": {
+    "fields": [
+      { "key": "email", "type": "text", "label": "Email", "isRequired": true },
+      { "key": "password", "type": "secret", "label": "Password", "isRequired": true }
+    ]
+  },
+  "identity": "email",
+  "module": "./sign-in.js"
+}

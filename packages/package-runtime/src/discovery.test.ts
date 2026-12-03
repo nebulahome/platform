@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { composeDiscovery, connectionFileSchema, MODULE_SIGHTING_IDENTITY } from './connection.js';
+import {
+  composeChildrenDiscovery,
+  composeDiscovery,
+  connectionFileSchema,
+  MODULE_SIGHTING_IDENTITY,
+} from './connection.js';
 import {
   adoptionVerdictSchema,
   associateBroker,
@@ -140,22 +145,39 @@ describe('composeDiscovery', () => {
 
     expect(discovery?.adopt).toBe('automatic');
     expect(discovery?.identity).toEqual(MODULE_SIGHTING_IDENTITY);
+    // Whatever the file says (D25).
+    expect(
+      composed({
+        id: 'cloud',
+        kind: 'cloud',
+        transports: ['acme/cloud'],
+        find: [{ module: './listener.js', lan: false }],
+        adopt: { module: './judge.js' },
+      })?.adopt,
+    ).toBe('automatic');
   });
 
-  it("listens for a gateway's children too, and carries its pairing", () => {
+  it("hears a gateway's children apart from the gateway, every one added by itself", () => {
     const pairing = { driver: 'bridge', open: 'permit', close: 'stop', state: 'pairing' };
-    const discovery = composed({
+    const gateway = connectionFileSchema.parse({
       ...LAN,
       kind: 'gateway',
       children: { find: [{ module: './children.js', lan: false }] },
       pairing,
     });
 
-    expect(discovery?.listen).toEqual([
-      { mdns: '_shelly._tcp' },
-      { module: './children.js', lan: false },
-    ]);
-    expect(discovery?.pairing).toEqual(pairing);
+    expect(composeDiscovery(gateway)).toMatchObject({
+      listen: [{ mdns: '_shelly._tcp' }],
+      adopt: 'owner',
+      pairing,
+    });
+    expect(composeChildrenDiscovery(gateway)).toEqual({
+      listen: [{ module: './children.js', lan: false }],
+      match: [],
+      identity: MODULE_SIGHTING_IDENTITY,
+      adopt: 'automatic',
+    });
+    expect(composeChildrenDiscovery(connectionFileSchema.parse(LAN))).toBeUndefined();
   });
 
   it('finds nothing for a service connection', () => {

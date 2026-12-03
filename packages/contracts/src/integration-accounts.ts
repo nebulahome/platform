@@ -17,18 +17,8 @@
  */
 import { z } from 'zod';
 
-import { setupFieldSchema, setupGroupSchema } from './integration-setup.js';
-import { jsonObjectSchema } from './json.js';
+import { setupGroupSchema } from './integration-setup.js';
 import { timestampSchema } from './timestamp.js';
-
-/** `svc.hub.account_begin`: sign in to a new account, or again to one that needs it. */
-export const HUB_ACCOUNT_BEGIN_METHOD = 'account_begin';
-
-/** `svc.hub.account_answer`: answer the question a flow's step asked. */
-export const HUB_ACCOUNT_ANSWER_METHOD = 'account_answer';
-
-/** `svc.hub.account_poll`: ask whether the page a flow sent the owner to was approved. */
-export const HUB_ACCOUNT_POLL_METHOD = 'account_poll';
 
 /** `svc.hub.account_sign_out`: forget an account. */
 export const HUB_ACCOUNT_SIGN_OUT_METHOD = 'account_sign_out';
@@ -84,66 +74,6 @@ export const integrationAccountViewSchema = z.object({
 
 /** One account, as the interface lists it. */
 export type IntegrationAccountView = z.output<typeof integrationAccountViewSchema>;
-
-/**
- * Where a sign-in stands: what the interface shows next.
- *
- * - `connected` - done; the account is listed, and its devices are added.
- * - `ask` - the cloud wants something more: a code it emailed, a second factor. The fields are
- *   the setup grammar's, and the answers go back under `flowId`.
- * - `link` - the owner approves on a page of the cloud's; the interface opens `url`, shows
- *   `code` when there is one, and asks again every `pollMs`.
- * - `failed` - it did not work, and why; `field` names the one to correct, when one is to blame.
- *   The flow is over: signing in starts again from the form.
- */
-export const accountStepSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('connected'), account: integrationAccountViewSchema }),
-  z.object({
-    kind: z.literal('ask'),
-    flowId: z.uuid(),
-    message: z.string().min(1).max(1024),
-    fields: z.array(setupFieldSchema).min(1).max(8),
-  }),
-  z.object({
-    kind: z.literal('link'),
-    flowId: z.uuid(),
-    message: z.string().min(1).max(1024),
-    url: z.url().max(2048),
-    code: z.string().max(64).optional(),
-    pollMs: z.int().min(1000).max(60_000),
-  }),
-  z.object({
-    kind: z.literal('failed'),
-    message: z.string().min(1).max(1024),
-    field: z.string().max(64).optional(),
-  }),
-]);
-
-/** Where a sign-in stands. */
-export type AccountStep = z.output<typeof accountStepSchema>;
-
-/** `svc.hub.account_begin`: which vendor, and what the owner typed. */
-export const accountBeginRequestSchema = z.strictObject({
-  vendorId: z.string().min(1).max(64),
-
-  /** The form's values, checked by `api` against the vendor's fields; secrets sealed. */
-  values: jsonObjectSchema,
-});
-
-/** `svc.hub.account_begin`. */
-export type AccountBeginRequest = z.output<typeof accountBeginRequestSchema>;
-
-/** `svc.hub.account_answer`: which flow, and the answers to what its step asked. */
-export const accountAnswerRequestSchema = z.strictObject({
-  flowId: z.uuid(),
-  answers: jsonObjectSchema,
-});
-
-/** `svc.hub.account_answer`. */
-export type AccountAnswerRequest = z.output<typeof accountAnswerRequestSchema>;
-
-/** `svc.hub.account_poll`: which flow. */
-export const accountPollRequestSchema = z.strictObject({ flowId: z.uuid() });
 
 /** `svc.hub.account_sign_out`: which account of which vendor. */
 export const accountSignOutRequestSchema = z.strictObject({

@@ -178,3 +178,42 @@ export async function loadExternalId(db: Database, instanceId: string): Promise<
 
   return row?.externalId ?? null;
 }
+
+/** A device as changing its connection reads it (ROOT PLAN_INTEGRATIONS_V2.md D13). */
+export type EditedDevice = {
+  /** Its public id: the slug. */
+  readonly deviceId: string;
+
+  /** Its driver, `vendor/driver`. */
+  readonly kind: string;
+
+  /** The connection it was added through; null for one added before connections were kept. */
+  readonly connectionId: string | null;
+  readonly externalId: string | null;
+  readonly name: string;
+};
+
+/**
+ * Reads the device whose connection the owner is changing.
+ *
+ * @param db - A connected database handle.
+ * @param deviceId - Its slug.
+ * @returns It, or undefined when no integration device has that id.
+ */
+export async function loadEditedDevice(
+  db: Database,
+  deviceId: string,
+): Promise<EditedDevice | undefined> {
+  const [row] = await db
+    .select({
+      kind: schema.registry.devices.kind,
+      connectionId: schema.registry.devices.connectionId,
+      externalId: schema.registry.devices.externalId,
+      name: schema.registry.devices.name,
+    })
+    .from(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, deviceId))
+    .limit(1);
+
+  return row?.kind == null ? undefined : { deviceId, ...row, kind: row.kind };
+}

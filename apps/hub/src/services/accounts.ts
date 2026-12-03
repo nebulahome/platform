@@ -2,13 +2,9 @@
  * Signing in to the accounts a vendor's devices are reached through (ARCHITECTURE.md 8.2).
  *
  * The vendor's bundle says what signing in asks (`account.json`) and ships the module that does
- * it; this service runs the module one step at a time, for `api`, and keeps what comes of it.
- *
- * **A flow is a conversation.** `begin` hands the module what the owner typed; the module answers
- * a step - connected, a question, a page to approve on, or why it failed - and a step that waits
- * on the owner is kept here under a `flowId`, with what the module needs to carry on and what the
- * owner typed. Nothing of it is written anywhere: it may hold the password, and a quarter of an
- * hour is longer than anybody takes to read an email and type a code.
+ * it. Signing in is a pairing flow (ROOT PLAN_INTEGRATIONS_V2.md §5.7): the pairing engine
+ * (`pairing.ts`) keeps the flow and times its steps, and this service is what runs them - the
+ * module's steps, through {@link AccountService.runner} - and keeps what comes of it.
  *
  * **An account signed in is kept** - the values typed, sealed by `api`, and the session the
  * cloud gave, sealed here - so a restart signs in with the session and does not ask the cloud,
@@ -20,61 +16,34 @@
  * (`event.integration.changed`), and one signed in or out restarts the vendor's instances and
  * asks its listener to look now, so the devices on an account appear the moment it is connected.
  */
-import { randomUUID } from 'node:crypto';
-
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import {
-  accountAnswerRequestSchema,
-  accountBeginRequestSchema,
-  accountPollRequestSchema,
   accountSignOutRequestSchema,
   accountsReplySchema,
   accountsRequestSchema,
   busSubjects,
-  HUB_ACCOUNT_ANSWER_METHOD,
-  HUB_ACCOUNT_BEGIN_METHOD,
-  HUB_ACCOUNT_POLL_METHOD,
   HUB_ACCOUNT_SIGN_OUT_METHOD,
   HUB_ACCOUNTS_METHOD,
   HUB_SERVICE,
   NotFoundError,
-  setupValueSchema,
   ValidationError,
-  type AccountStep,
   type IntegrationAccountView,
   type IntegrationEvent,
   type JsonObject,
-  type SetupField,
+  type PairingStep,
 } from '@nebulahome/contracts';
 import { openSecrets } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
-import type { AccountHandle, AccountModuleStep } from '@nebulahome/package-runtime';
+import type {
+  AccountFillRequest,
+  AccountHandle,
+  AccountModuleStep,
+} from '@nebulahome/package-runtime';
 
 import { accountViewOf, type AccountStore, type StoredAccount } from '../persistence/accounts.js';
 
 import type { LoadedAccount, LoadedVendor } from './bundles.js';
-
-/** How long a flow waits on the owner before it is forgotten. */
-export const FLOW_TTL_MS = 15 * 60_000;
-
-/** How long one step of the module may take. */
-const STEP_TIMEOUT_MS = 60_000;
-
-/** A flow waiting on the owner. */
-type Flow = {
-  readonly vendorId: string;
-
-  /** What the owner typed at the start, its secrets sealed as `api` sent them. */
-  readonly credentials: JsonObject;
-
-  /** What the module keeps between steps. */
-  readonly pending: JsonObject;
-
-  /** What its last step asked, which the answers are checked against. */
-  readonly fields: readonly SetupField[];
-  readonly kind: 'ask' | 'link';
-  readonly expiresAtMs: number;
-};
+import { STEP_TIMEOUT_MS, type OwnerStep, type PairingRunner } from './pairing.js';
 
 /** What the service needs. */
 export type AccountServiceOptions = {
@@ -102,15 +71,11 @@ export type AccountServiceOptions = {
    * @returns Once it is done.
    */
   readonly onSignedInOrOut: (vendorId: string) => Promise<void>;
-
-  /** The clock, in milliseconds; the wall clock when not said. */
-  readonly now?: () => number;
 };
 
 /** Runs sign-ins and keeps the accounts. */
 export class AccountService {
   readonly #options: AccountServiceOptions;
-  readonly #flows = new Map<string, Flow>();
 
   /**
    * Prepares the service without serving anything.
@@ -137,42 +102,6 @@ export class AccountService {
     const subject = (method: string): string => busSubjects.service(HUB_SERVICE, method);
 
     return [
-      client.serve(
-        subject(HUB_ACCOUNT_BEGIN_METHOD),
-        accountBeginRequestSchema,
-        /**
-         * Signs in with what the owner typed.
-         *
-         * @param request - Which vendor, and the values.
-         * @returns The first step.
-         */
-        async (request): Promise<AccountStep> => this.begin(request.vendorId, request.values),
-        { concurrency: 4 },
-      ),
-      client.serve(
-        subject(HUB_ACCOUNT_ANSWER_METHOD),
-        accountAnswerRequestSchema,
-        /**
-         * Answers a question.
-         *
-         * @param request - Which flow, and the answers.
-         * @returns The next step.
-         */
-        async (request): Promise<AccountStep> => this.answer(request.flowId, request.answers),
-        { concurrency: 4 },
-      ),
-      client.serve(
-        subject(HUB_ACCOUNT_POLL_METHOD),
-        accountPollRequestSchema,
-        /**
-         * Asks whether the owner approved.
-         *
-         * @param request - Which flow.
-         * @returns The next step.
-         */
-        async (request): Promise<AccountStep> => this.poll(request.flowId),
-        { concurrency: 4 },
-      ),
       client.serve(
         subject(HUB_ACCOUNT_SIGN_OUT_METHOD),
         accountSignOutRequestSchema,
@@ -236,84 +165,6 @@ export class AccountService {
   }
 
   /**
-   * Signs in with what the owner typed.
-   *
-   * @param vendorId - The vendor.
-   * @param values - The form's values, checked by `api`, secrets sealed.
-   * @returns The first step.
-   * @throws {NotFoundError} When the vendor is not loaded or has no account.
-   */
-  public async begin(vendorId: string, values: JsonObject): Promise<AccountStep> {
-    const account = this.#accountOf(vendorId);
-    const opened = openSecrets(values, this.#options.secretsKey);
-    const step = await this.#step(vendorId, async (signal) =>
-      account.module.signIn(opened, { signal }),
-    );
-
-    return this.#after(vendorId, values, step);
-  }
-
-  /**
-   * Carries a flow on with the answers to its question.
-   *
-   * @param flowId - The flow.
-   * @param answers - What the owner answered.
-   * @returns The next step.
-   * @throws {NotFoundError} When the flow is not there - over, or forgotten.
-   * @throws {ValidationError} When the answers are not what the question asked.
-   */
-  public async answer(flowId: string, answers: JsonObject): Promise<AccountStep> {
-    const flow = this.#flowOf(flowId);
-    const checked = setupValueSchema(
-      { constants: {}, fields: [...flow.fields] },
-      'complete',
-    ).safeParse(answers);
-
-    if (!checked.success) {
-      throw new ValidationError('The answers are not what the sign-in asked', {
-        details: {
-          issues: checked.error.issues.map((issue) => ({
-            path: ['answers', ...issue.path.map(String)].join('.'),
-            message: issue.message,
-          })),
-        },
-      });
-    }
-
-    this.#flows.delete(flowId);
-
-    const account = this.#accountOf(flow.vendorId);
-    const step = await this.#step(flow.vendorId, async (signal) =>
-      account.module.answer(flow.pending, checked.data, { signal }),
-    );
-
-    return this.#after(flow.vendorId, flow.credentials, step);
-  }
-
-  /**
-   * Asks whether the page a flow sent the owner to was approved.
-   *
-   * @param flowId - The flow.
-   * @returns The next step: `link` again while it was not.
-   * @throws {NotFoundError} When the flow is not there, or is not waiting on a page.
-   */
-  public async poll(flowId: string): Promise<AccountStep> {
-    const flow = this.#flowOf(flowId);
-    const account = this.#accountOf(flow.vendorId);
-    const { poll } = account.module;
-
-    if (flow.kind !== 'link' || poll === undefined) {
-      throw new NotFoundError('That sign-in is not waiting on a page', { details: { flowId } });
-    }
-
-    this.#flows.delete(flowId);
-
-    const step = await this.#step(flow.vendorId, async (signal) => poll(flow.pending, { signal }));
-
-    return this.#after(flow.vendorId, flow.credentials, step);
-  }
-
-  /**
    * Forgets an account, telling its cloud when the module can.
    *
    * @param vendorId - The vendor.
@@ -350,161 +201,155 @@ export class AccountService {
   }
 
   /**
-   * Runs one step of the module, within its time.
-   *
-   * @param vendorId - The vendor, for the log.
-   * @param run - The step.
-   * @returns What it answered; a failure, in words, when it threw.
-   */
-  async #step(
-    vendorId: string,
-    run: (signal: AbortSignal) => Promise<AccountModuleStep>,
-  ): Promise<AccountModuleStep> {
-    try {
-      return await run(AbortSignal.timeout(STEP_TIMEOUT_MS));
-    } catch (error: unknown) {
-      this.#options.logger.warn({ err: error, vendor: vendorId }, 'A sign-in step failed');
-
-      return {
-        kind: 'failed',
-        message: error instanceof Error ? error.message : 'The sign-in failed',
-      };
-    }
-  }
-
-  /**
-   * Turns what the module answered into what the interface is told, keeping what comes of it.
+   * What runs a sign-in to one of a vendor's accounts, for the pairing engine: the module's
+   * `signIn`, `answer` and `poll`. Once it connects, the account is kept - what the owner typed in
+   * the form, sealed, and the session the cloud gave - announced, and the vendor started again so
+   * its listener looks for the account's devices now. A sign-in that failed adds nothing anyway.
    *
    * @param vendorId - The vendor.
-   * @param credentials - What the owner typed at the start, sealed.
-   * @param step - What the module answered.
-   * @returns The step, as the interface shows it.
+   * @returns The runner.
+   * @throws {NotFoundError} When the vendor is not loaded or has no account.
    */
-  async #after(
-    vendorId: string,
-    credentials: JsonObject,
-    step: AccountModuleStep,
-  ): Promise<AccountStep> {
-    this.#forgetExpired();
+  public runner(vendorId: string): PairingRunner {
+    const { module, declaration } = this.#accountOf(vendorId);
+    const { poll } = module;
+    // The form's own fields: a code the cloud emailed was good once and is not kept.
+    const typed = new Set(declaration.fields.fields.map((field) => field.key));
 
-    switch (step.kind) {
-      case 'connected': {
-        const stored = await this.#options.store.saveSignedIn({
-          vendorId,
-          id: step.identity.id,
-          label: step.identity.label,
-          credentials,
-          session: step.session,
-        });
+    /**
+     * Turns what the module answered into the engine's step.
+     *
+     * @param step - What the module answered.
+     * @returns The step.
+     */
+    const ownerStep = (step: AccountModuleStep): OwnerStep => {
+      switch (step.kind) {
+        case 'connected': {
+          return {
+            kind: 'connected',
 
-        this.#announce(vendorId);
-        await this.#options.onSignedInOrOut(vendorId);
+            /**
+             * Keeps the account, with what was typed in the form.
+             *
+             * @param values - What was typed and answered, sealed.
+             * @returns The last step: the account.
+             */
+            finish: async (values: JsonObject): Promise<PairingStep> =>
+              this.#signedIn(
+                vendorId,
+                Object.fromEntries(Object.entries(values).filter(([key]) => typed.has(key))),
+                step,
+              ),
+          };
+        }
 
-        return { kind: 'connected', account: accountViewOf(stored) };
+        case 'failed': {
+          return { ...step, canAddAnyway: false };
+        }
+
+        default: {
+          return step;
+        }
       }
+    };
 
-      case 'ask': {
-        const flowId = this.#keep(vendorId, credentials, step.pending, step.fields, 'ask');
-
-        return { kind: 'ask', flowId, message: step.message, fields: [...step.fields] };
-      }
-
-      case 'link': {
-        const flowId = this.#keep(vendorId, credentials, step.pending, [], 'link');
-
-        return {
-          kind: 'link',
-          flowId,
-          message: step.message,
-          url: step.url,
-          ...(step.code === undefined ? {} : { code: step.code }),
-          pollMs: Math.min(60_000, Math.max(1000, step.pollMs)),
-        };
-      }
-
-      case 'failed': {
-        return {
-          kind: 'failed',
-          message: step.message.slice(0, 1024),
-          ...(step.field === undefined ? {} : { field: step.field }),
-        };
-      }
-    }
-  }
-
-  /**
-   * Keeps a flow that waits on the owner.
-   *
-   * @param vendorId - The vendor.
-   * @param credentials - What the owner typed at the start, sealed.
-   * @param pending - What the module keeps between steps.
-   * @param fields - What its step asked.
-   * @param kind - Whether it asked, or sent the owner to a page.
-   * @returns The flow's id.
-   */
-  #keep(
-    vendorId: string,
-    credentials: JsonObject,
-    pending: JsonObject,
-    fields: readonly SetupField[],
-    kind: Flow['kind'],
-  ): string {
-    const flowId = randomUUID();
-
-    this.#flows.set(flowId, {
+    return {
       vendorId,
+      canAddAnywayOnError: false,
+
+      /**
+       * Signs in with what the owner typed.
+       *
+       * @param values - The form, opened.
+       * @param signal - Ends the step.
+       * @returns Where it stands.
+       */
+      begin: async (values, signal) => ownerStep(await module.signIn(values, { signal })),
+
+      /**
+       * Carries the sign-in on after a question.
+       *
+       * @param pending - What the module kept.
+       * @param answers - The answers, opened.
+       * @param signal - Ends the step.
+       * @returns Where it stands.
+       */
+      answer: async (pending, answers, signal) =>
+        ownerStep(await module.answer(pending, answers, { signal })),
+      ...(poll === undefined
+        ? {}
+        : {
+            /**
+             * Asks whether the owner approved on the cloud's page.
+             *
+             * @param pending - What the module kept.
+             * @param signal - Ends the step.
+             * @returns Where it stands.
+             */
+            poll: async (pending: JsonObject, signal: AbortSignal) =>
+              ownerStep(await poll(pending, { signal })),
+          }),
+    };
+  }
+
+  /**
+   * What fills a connection's field from one of a vendor's accounts (`fromAccount`, §5.6): the
+   * account module's `fill`, handed the account's session - a device's local key the cloud knows.
+   *
+   * @param vendorId - The vendor.
+   * @param accountId - The account the owner chose.
+   * @returns The filler: the value, or null when the account has none for the field.
+   * @throws {NotFoundError} When the vendor has no account, or not that one.
+   * @throws {ValidationError} When the vendor's account fills no field.
+   */
+  public async filler(
+    vendorId: string,
+    accountId: string,
+  ): Promise<(request: AccountFillRequest, signal: AbortSignal) => Promise<string | null>> {
+    const { fill } = this.#accountOf(vendorId).module;
+
+    if (fill === undefined) {
+      throw new ValidationError("This integration's account fills no field", {
+        details: { vendorId },
+      });
+    }
+
+    const account = (await this.#load(vendorId)).find((each) => each.id === accountId);
+
+    if (account === undefined) {
+      throw new NotFoundError('No such account of this integration', {
+        details: { vendorId, accountId },
+      });
+    }
+
+    return async (request, signal) => fill(request, account.session, { signal });
+  }
+
+  /**
+   * Keeps an account the module signed in to, and says so.
+   *
+   * @param vendorId - The vendor.
+   * @param credentials - What the owner typed in the form, sealed.
+   * @param step - What the module connected with.
+   * @returns The last step: the account.
+   */
+  async #signedIn(
+    vendorId: string,
+    credentials: JsonObject,
+    step: Extract<AccountModuleStep, { kind: 'connected' }>,
+  ): Promise<PairingStep> {
+    const stored = await this.#options.store.saveSignedIn({
+      vendorId,
+      id: step.identity.id,
+      label: step.identity.label,
       credentials,
-      pending,
-      fields,
-      kind,
-      expiresAtMs: this.#now() + FLOW_TTL_MS,
+      session: step.session,
     });
 
-    return flowId;
-  }
+    this.#announce(vendorId);
+    await this.#options.onSignedInOrOut(vendorId);
 
-  /**
-   * A flow still waiting.
-   *
-   * @param flowId - The flow.
-   * @returns It.
-   * @throws {NotFoundError} When it is over or was forgotten.
-   */
-  #flowOf(flowId: string): Flow {
-    this.#forgetExpired();
-
-    const flow = this.#flows.get(flowId);
-
-    if (flow === undefined) {
-      throw new NotFoundError('That sign-in is over: start it again', { details: { flowId } });
-    }
-
-    return flow;
-  }
-
-  /**
-   * Forgets every sign-in of a vendor still waiting: the vendor is being replaced or removed, and
-   * the module that began them is not the one that would answer.
-   *
-   * @param vendorId - The vendor.
-   */
-  public forgetFlowsOf(vendorId: string): void {
-    for (const [flowId, flow] of this.#flows) {
-      if (flow.vendorId === vendorId) {
-        this.#flows.delete(flowId);
-      }
-    }
-  }
-
-  /** Forgets the flows nobody answered in time. */
-  #forgetExpired(): void {
-    const now = this.#now();
-
-    for (const [flowId, flow] of this.#flows) {
-      if (flow.expiresAtMs <= now) {
-        this.#flows.delete(flowId);
-      }
-    }
+    return { kind: 'connected', result: { type: 'account', account: accountViewOf(stored) } };
   }
 
   /**
@@ -602,14 +447,5 @@ export class AccountService {
     const payload: IntegrationEvent = { vendorId };
 
     this.#options.client.publish(busSubjects.integrationEvent(), payload);
-  }
-
-  /**
-   * The time now.
-   *
-   * @returns Milliseconds since the epoch.
-   */
-  #now(): number {
-    return (this.#options.now ?? Date.now)();
   }
 }

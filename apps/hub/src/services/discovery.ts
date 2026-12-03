@@ -17,7 +17,7 @@
  * not been identified yet - another device at an identified address still is. One not heard from
  * for a while is forgotten.
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 import { delay } from '@nebulahome/bus';
 import {
@@ -32,6 +32,7 @@ import {
   type DiscoverySource,
   type JsonObject,
   type PassedOverDevice,
+  type TwinFact,
   type VendorListener,
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
@@ -58,6 +59,7 @@ import {
   type PassedOverSighting,
   type Registry,
   type Sighting,
+  type SightingIdentity,
   type Transport,
 } from '@nebulahome/package-runtime';
 
@@ -81,40 +83,77 @@ export type ConnectionDiscovery = {
   readonly judge?: AdoptionJudge;
 };
 
+/** How the devices a plan hears came: listened for, listed by an account, reported by a gateway. */
+export type HeardOrigin = Extract<DiscoveredDevice['origin'], 'listen' | 'account' | 'gateway'>;
+
 /**
- * One connection of a vendor that can be discovered: the vendor's id - what everything heard is
- * keyed by - the connection's, and its loaded discovery.
+ * One plan of a vendor's connection that can be discovered: the vendor's id - what everything heard
+ * is keyed by - the connection's, and its loaded discovery.
  */
 export type DiscoveryVendor = {
   readonly id: string;
   readonly connectionId: string;
   readonly discovery: ConnectionDiscovery;
+
+  /** How its candidates came; `listen` when not said. */
+  readonly origin?: HeardOrigin;
+
+  /** What makes two of the vendor's devices one (its manifest's `twins`); none when not said. */
+  readonly twins?: readonly TwinFact[];
 };
 
 /**
- * Every connection of a vendor that finds or recognises devices, as discovery registers it: one
- * entry per connection, a service connection having none.
+ * Every plan of a vendor that finds or recognises devices, as discovery registers it: one per
+ * connection - a cloud's devices listed by its account - and one more for a gateway's children; a
+ * service connection has none.
  *
  * @param vendor - The vendor, loaded.
  * @returns Its entries.
  */
 export function discoveryVendorsOf(vendor: LoadedVendor): DiscoveryVendor[] {
-  return vendor.connections.flatMap((connection) =>
-    connection.plan === undefined
-      ? []
-      : [
-          {
-            id: vendor.manifest.id,
-            connectionId: connection.file.id,
-            discovery: {
-              plan: connection.plan,
-              sources: connection.sources,
-              ...(connection.judge === undefined ? {} : { judge: connection.judge }),
+  const twins = vendor.manifest.twins ?? [];
+
+  return vendor.connections.flatMap((connection): DiscoveryVendor[] => {
+    const base = { id: vendor.manifest.id, connectionId: connection.file.id, twins };
+    const { plan, children } = connection;
+
+    return [
+      ...(plan === undefined
+        ? []
+        : [
+            {
+              ...base,
+              origin: connection.file.kind === 'cloud' ? ('account' as const) : ('listen' as const),
+              discovery: {
+                plan,
+                sources: connection.sources,
+                ...(connection.judge === undefined ? {} : { judge: connection.judge }),
+              },
             },
-          },
-        ],
-  );
+          ]),
+      ...(children === undefined
+        ? []
+        : [{ ...base, origin: 'gateway' as const, discovery: { ...children } }]),
+    ];
+  });
 }
+
+/**
+ * A device recognised through a connection in the wizard, as {@link DiscoveryService.addTyped}
+ * keeps it: who it said it is, the driver and model that names, and how it is reached.
+ */
+export type TypedCandidate = {
+  readonly vendorId: string;
+  readonly connectionId: string;
+  readonly identity: SightingIdentity;
+  readonly association: Association;
+
+  /** How to reach it, without a secret: what the candidate lists. */
+  readonly transportConfig: JsonObject;
+
+  /** Everything it is added with - what was typed, constants, the module's own - secrets sealed. */
+  readonly adoptConfig: JsonObject;
+};
 
 /** Which driver and model a configuration being tried reaches. */
 export type Detected = {
@@ -296,6 +335,9 @@ type Candidate = {
   readonly device: DiscoveredDevice;
   readonly heardAtMs: number;
   readonly adoptConfig: JsonObject;
+
+  /** The serial it said, which a twin is told by beside its MAC; never listed. */
+  readonly serialNumber: string | null;
 };
 
 /** A device heard that no driver of its vendor takes, and when it was last heard. */
@@ -483,6 +525,17 @@ function isAborted(signal: AbortSignal): boolean {
  */
 function signatureOf(list: readonly PassedOverDevice[]): string {
   return JSON.stringify(list.map(({ id, name, model, reason }) => [id, name, model, reason]));
+}
+
+/**
+ * Whether two devices said the same MAC or serial.
+ *
+ * @param one - What one said; null when it said nothing.
+ * @param other - What the other said.
+ * @returns True when both said it, alike but for case.
+ */
+function isSameFact(one: string | null, other: string | null): boolean {
+  return one !== null && other !== null && one.toLowerCase() === other.toLowerCase();
 }
 
 /** The candidate fields its dismissal is kept by. */
@@ -989,6 +1042,112 @@ export class DiscoveryService {
   }
 
   /**
+   * Asks an address what a connection's identify rules say to ask it: the owner typed it in the
+   * wizard. Asked as discovery asks an address it heard, the vendor's settings beneath.
+   *
+   * @param vendorId - The vendor.
+   * @param probe - What to ask, through which transport.
+   * @param config - How to reach it: the connection's constants and what the owner typed.
+   * @param signal - Ends the question: the owner gave up, or the step took too long.
+   * @returns The first answer, or undefined when nothing answered.
+   */
+  public async probeAt(
+    vendorId: string,
+    probe: DiscoveryProbe,
+    config: JsonObject,
+    signal: AbortSignal,
+  ): Promise<Discovered | undefined> {
+    return this.#probe(vendorId, probe, config, signal);
+  }
+
+  /**
+   * Reads who a probed device is, and which driver takes it, by one connection's rules - the
+   * drivers' own claims having the last word, as for a device heard.
+   *
+   * @param vendorId - The vendor.
+   * @param connectionId - The connection whose rules read it.
+   * @param discovered - The probe's answer.
+   * @returns The identity, and the association or null when no driver takes it; undefined when
+   * the connection recognises nothing.
+   */
+  public recognise(
+    vendorId: string,
+    connectionId: string,
+    discovered: Discovered,
+  ): { readonly identity: SightingIdentity; readonly association: Association | null } | undefined {
+    const vendor = this.#options.vendors.find(
+      (each) =>
+        each.id === vendorId && each.connectionId === connectionId && each.origin !== 'gateway',
+    );
+
+    return vendor === undefined
+      ? undefined
+      : this.#associate(vendor, discovered.payload, discovered);
+  }
+
+  /**
+   * Keeps a device the owner typed the address of and recognised in the wizard, as a candidate
+   * of its own: in the same list as the devices heard, for as long, never shown in the Found list
+   * (`isListed: false`), and adopted the same way - what it is added with read once, sealed, by
+   * `svc.hub.discovered_config`.
+   *
+   * @param typed - The device, and how it is reached.
+   * @returns The candidate, with the device it already is or is a twin of.
+   */
+  public async addTyped(typed: TypedCandidate): Promise<DiscoveredDevice> {
+    const { vendorId, identity, association } = typed;
+
+    // Read now, not at the last change: "already in the house" is what the owner is told. Kept
+    // apart from what the list reads, which `release` compares with what it reads next.
+    const taken = await this.#options.taken();
+
+    const id = createHash('sha256')
+      .update(`typed\n${vendorId}\n${typed.connectionId}\n${identity.externalId ?? randomUUID()}`)
+      .digest('hex')
+      .slice(0, 16);
+    const nowMs = this.#now();
+    const candidate: Candidate = {
+      device: {
+        id,
+        vendorId,
+        driverId: association.driverId,
+        kind: `${vendorId}/${association.driverId}`,
+        // shortcut: `source` has no word for a typed address and `origin` says it; F4 may drop
+        // `source` for `origin`.
+        source: 'module',
+        address: addressOf(typed.transportConfig).slice(0, 256),
+        externalId: identity.externalId?.slice(0, 256) ?? null,
+        name: identity.name?.slice(0, 256) ?? null,
+        model: association.model,
+        modelChoices: association.modelChoices.slice(0, 64),
+        modelCode: identity.modelCode?.slice(0, 64) ?? null,
+        swVersion: identity.swVersion?.slice(0, 64) ?? null,
+        transportConfig: typed.transportConfig,
+        adoption: 'owner',
+        movedFrom: null,
+        mac: identity.mac,
+        notes: identity.needsPassword ? ['password'] : [],
+        isDismissed: false,
+        dismissedAt: null,
+        origin: 'typed',
+        connectionId: typed.connectionId,
+        twinOf: null,
+        existingDevice: null,
+        isListed: false,
+        firstSeenAt: new Date(nowMs),
+        lastSeenAt: new Date(nowMs),
+      },
+      heardAtMs: nowMs,
+      adoptConfig: typed.adoptConfig,
+      serialNumber: identity.serialNumber,
+    };
+
+    this.#candidates.set(id, candidate);
+
+    return this.#placed(candidate, taken).device;
+  }
+
+  /**
    * Asks mDNS now, and again along a ladder, unless discovery stops first.
    *
    * @param ladder - When to ask again, in milliseconds from now.
@@ -1153,7 +1312,7 @@ export class DiscoveryService {
       this.#options.logger.info({ vendor: vendorId, level: status.level }, message);
     }
 
-    this.#options.publishChanged(this.#visible().length);
+    this.#options.publishChanged(this.#listed().length);
   }
 
   /**
@@ -1178,7 +1337,7 @@ export class DiscoveryService {
     }
 
     this.#passedOver.set(vendorId, next);
-    this.#options.publishChanged(this.#visible().length);
+    this.#options.publishChanged(this.#listed().length);
   }
 
   /**
@@ -1411,6 +1570,7 @@ export class DiscoveryService {
    * @param vendorId - The vendor.
    * @param probe - What to ask, through which transport.
    * @param config - How to reach it.
+   * @param ended - Ends it sooner: the owner who typed the address gave up.
    * @returns The first answer, or undefined when there was none, the transport is not there, or
    * the probe failed - all of which are the ordinary outcome of something on the network not
    * being what it announced.
@@ -1419,6 +1579,7 @@ export class DiscoveryService {
     vendorId: string,
     probe: DiscoveryProbe,
     config: JsonObject,
+    ended?: AbortSignal,
   ): Promise<Discovered | undefined> {
     const { logger, transports } = this.#options;
     const transport = transports.get(probe.transport);
@@ -1430,7 +1591,11 @@ export class DiscoveryService {
     }
 
     const timeoutMs = probe.timeoutMs ?? this.#options.probeTimeoutMs ?? DEFAULT_PROBE_TIMEOUT_MS;
-    const signal = AbortSignal.any([this.#abort.signal, AbortSignal.timeout(timeoutMs)]);
+    const signal = AbortSignal.any([
+      this.#abort.signal,
+      AbortSignal.timeout(timeoutMs),
+      ...(ended === undefined ? [] : [ended]),
+    ]);
 
     try {
       const settings = await this.#settingsOf(vendorId);
@@ -1605,16 +1770,17 @@ export class DiscoveryService {
         ],
         isDismissed: false,
         dismissedAt: null,
-        // The connection, the twin and typed candidates come with the connections (F3).
-        origin: 'listen',
-        connectionId: null,
+        origin: vendor.origin ?? 'listen',
+        connectionId: vendor.connectionId,
         twinOf: null,
+        existingDevice: null,
         isListed: true,
         firstSeenAt: previous?.device.firstSeenAt ?? new Date(nowMs),
         lastSeenAt: new Date(nowMs),
       },
       heardAtMs: nowMs,
       adoptConfig: verdict?.adopt === 'automatic' ? verdict.config : {},
+      serialNumber: identity.serialNumber,
     });
 
     this.#publishIfChanged();
@@ -1878,14 +2044,16 @@ export class DiscoveryService {
           isDismissed: false,
           dismissedAt: null,
           origin: 'broker',
-          connectionId: null,
+          connectionId: chosen.vendor.connectionId,
           twinOf: null,
+          existingDevice: null,
           isListed: true,
           firstSeenAt: previous?.device.firstSeenAt ?? new Date(nowMs),
           lastSeenAt: new Date(nowMs),
         },
         heardAtMs: nowMs,
         adoptConfig: {},
+        serialNumber: null,
       });
     }
 
@@ -2037,6 +2205,15 @@ export class DiscoveryService {
       .flatMap((candidate): Candidate[] => {
         const { device } = candidate;
 
+        if (!device.isListed) {
+          // Typed in the wizard, it goes once it is added; until then the owner may adopt it
+          // whatever else is at its address.
+          return device.externalId !== null &&
+            externalIds.has(`${device.vendorId}\n${device.externalId}`)
+            ? []
+            : [candidate];
+        }
+
         if (
           device.source === 'matter' ||
           device.source === 'mqtt' ||
@@ -2082,20 +2259,84 @@ export class DiscoveryService {
               },
             ];
       })
+      .map((candidate) => this.#placed(candidate))
       .sort((a, b) => a.device.firstSeenAt.getTime() - b.device.firstSeenAt.getTime());
   }
 
-  /** Announces the proposals when they changed in anything but when they were last heard. */
+  /**
+   * The candidates the Found list shows: not added, and not typed in the wizard.
+   *
+   * @returns Them, oldest first.
+   */
+  #listed(): Candidate[] {
+    return this.#visible().filter(({ device }) => device.isListed);
+  }
+
+  /** Announces the Found list when it changed in anything but when each was last heard. */
   #publishIfChanged(): void {
-    const visible = this.#visible();
-    const signature = JSON.stringify(
-      visible.map(({ device }) => ({ ...device, lastSeenAt: null })),
-    );
+    const listed = this.#listed();
+    const signature = JSON.stringify(listed.map(({ device }) => ({ ...device, lastSeenAt: null })));
 
     if (signature !== this.#signature) {
       this.#signature = signature;
-      this.#options.publishChanged(visible.length);
+      this.#options.publishChanged(listed.length);
     }
+  }
+
+  /**
+   * A candidate with what the house already holds of it: the device it is on its own connection,
+   * and the device it is a twin of on another - the same MAC or serial, as far as the vendor says
+   * those make one device (its `twins`, every fact agreeing). A broker's devices are matched as
+   * twins by their broker's own rules (`link.matter`), not here.
+   *
+   * @param candidate - The candidate.
+   * @param taken - What the house holds; what was read last when not said.
+   * @returns It, with `existingDevice` and `twinOf` said.
+   */
+  #placed(candidate: Candidate, taken: TakenDevices = this.#taken): Candidate {
+    const { device } = candidate;
+
+    if (device.origin === 'broker') {
+      return candidate;
+    }
+
+    const devices = taken.devices.filter((each) => each.vendorId === device.vendorId);
+    // A device added before connections were kept may be on this one.
+    const existing =
+      device.externalId === null
+        ? undefined
+        : devices.find(
+            (each) =>
+              each.externalId === device.externalId &&
+              (each.connectionId === null || each.connectionId === device.connectionId),
+          );
+    const twins = this.#options.vendors.find((each) => each.id === device.vendorId)?.twins ?? [];
+    const twin =
+      twins.length === 0
+        ? undefined
+        : devices.find(
+            (each) =>
+              each.connectionId !== null &&
+              each.connectionId !== device.connectionId &&
+              twins.every((fact) =>
+                fact === 'mac'
+                  ? isSameFact(device.mac, each.mac)
+                  : isSameFact(candidate.serialNumber, each.serialNumber),
+              ),
+          );
+
+    return {
+      ...candidate,
+      device: {
+        ...device,
+        existingDevice:
+          existing === undefined
+            ? null
+            : { deviceId: existing.instanceId, name: existing.name.slice(0, 256) },
+        twinOf:
+          twin === undefined ? null : { deviceId: twin.instanceId, name: twin.name.slice(0, 256) },
+      },
+    };
   }
 
   /**

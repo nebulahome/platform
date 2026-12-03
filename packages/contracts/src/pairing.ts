@@ -97,10 +97,14 @@ export const pairingOwnerSchema = z.discriminatedUnion('owner', [
 /** Whose flow it is. */
 export type PairingOwner = z.output<typeof pairingOwnerSchema>;
 
-/** `svc.hub.pairing_begin`: whose flow, and what the owner typed (secrets sealed by `api`). */
+/**
+ * `svc.hub.pairing_begin`: whose flow, what the owner typed (secrets sealed by `api`), and the
+ * fields the owner chose to take from an account (`fromAccount`, §5.6), as field key to account id.
+ */
 export const pairingBeginRequestSchema = z.strictObject({
   target: pairingOwnerSchema,
   values: jsonObjectSchema,
+  fromAccount: z.record(z.string().min(1).max(64), z.string().min(1).max(256)).default({}),
 });
 
 /** `svc.hub.pairing_begin`. */

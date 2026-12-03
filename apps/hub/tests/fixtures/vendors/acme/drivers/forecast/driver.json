@@ -1,0 +1,9 @@
+{
+  "id": "forecast",
+  "name": "Forecast",
+  "transport": "weather-api",
+  "models": ["Forecast"],
+  "defaultIcon": "weather",
+  "kind": "declarative",
+  "profile": "./profile.json"
+}

@@ -4,11 +4,12 @@ import { z } from 'zod';
 import { BusClient } from '@nebulahome/bus';
 import { FakeTransport } from '@nebulahome/bus/testing';
 import {
-  accountStepSchema,
   busSubjects,
-  HUB_ACCOUNT_BEGIN_METHOD,
+  HUB_PAIRING_BEGIN_METHOD,
   HUB_SERVICE,
+  pairingStepSchema,
   type AccountStatus,
+  type PairingStep,
 } from '@nebulahome/contracts';
 import { sealSecrets, secretsKeyFrom } from '@nebulahome/db';
 import { createLogger } from '@nebulahome/logging';
@@ -20,8 +21,9 @@ import {
 
 import type { AccountStore, StoredAccount } from '../persistence/accounts.js';
 
-import { AccountService, FLOW_TTL_MS } from './accounts.js';
+import { AccountService } from './accounts.js';
 import type { LoadedVendor } from './bundles.js';
+import { PairingService } from './pairing.js';
 
 /** The installation's key, as the tests seal with it. */
 const KEY = secretsKeyFrom('0'.repeat(64));
@@ -72,6 +74,12 @@ function emailingCloud(seen: string[]): AccountModule {
 
       return Promise.resolve();
     },
+    fill: async (request, session) =>
+      Promise.resolve(
+        request.field.key === 'accessCode' && session['token'] === 'secret-token'
+          ? 'K3Y-0F-7H3-PR1N73R'
+          : null,
+      ),
   };
 }
 
@@ -126,13 +134,12 @@ function memoryStore(): { store: AccountStore; rows: Map<string, StoredAccount> 
 }
 
 /**
- * A service over a fake bus, one vendor with an account.
+ * A service over a fake bus, one vendor with an account, its sign-ins run by the pairing engine.
  *
  * @param module - How the vendor signs in.
- * @param now - The clock.
- * @returns The service and what to look at.
+ * @returns The service, the engine and what to look at.
  */
-function harness(module: AccountModule, now: () => number = Date.now) {
+function harness(module: AccountModule) {
   const transport = new FakeTransport();
   const logger = createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' });
   const client = new BusClient({ transport, source: 'hub', logger, requestTimeoutMs: 500 });
@@ -148,6 +155,7 @@ function harness(module: AccountModule, now: () => number = Date.now) {
           fields: [
             { key: 'email', type: 'text', label: 'Email', isRequired: true },
             { key: 'password', type: 'secret', label: 'Password', isRequired: true },
+            { key: 'country', type: 'text', label: 'Country' },
           ],
         },
         identity: 'email',
@@ -167,18 +175,52 @@ function harness(module: AccountModule, now: () => number = Date.now) {
 
       return Promise.resolve();
     },
-    now,
+  });
+  const pairing = new PairingService({
+    client,
+    logger,
+    secretsKey: KEY,
+    resolve: async (target) =>
+      Promise.resolve(service.runner('vendorId' in target ? target.vendorId : '')),
   });
 
-  return { service, caller, transport, rows, changed };
+  /**
+   * Signs in to acme's account with what the owner typed.
+   *
+   * @returns The first step.
+   */
+  const begin = async (): Promise<PairingStep> =>
+    pairing.begin({
+      target: { owner: 'account', vendorId: 'acme' },
+      values: TYPED,
+      fromAccount: {},
+    });
+
+  return { service, pairing, begin, caller, transport, rows, changed };
+}
+
+/**
+ * Signs in to acme's account with the emailed code.
+ *
+ * @param signIn - The harness.
+ * @returns Once the account is kept.
+ */
+async function signedIn(signIn: ReturnType<typeof harness>): Promise<void> {
+  const first = await signIn.begin();
+
+  if (first.kind !== 'ask') {
+    throw new Error('not asked');
+  }
+
+  await signIn.pairing.answer(first.flowId, { code: '123456' });
 }
 
 describe('AccountService', () => {
   it('asks for the emailed code, then keeps the account it signed in to', async () => {
     const seen: string[] = [];
-    const { service, rows, changed, transport } = harness(emailingCloud(seen));
+    const { begin, pairing, rows, changed, transport } = harness(emailingCloud(seen));
 
-    const first = await service.begin('acme', TYPED);
+    const first = await begin();
 
     // The module is handed the password opened, never the sealed marker.
     expect(seen).toEqual(['signIn "hunter2"']);
@@ -188,13 +230,22 @@ describe('AccountService', () => {
       throw new Error('not asked');
     }
 
-    const done = await service.answer(first.flowId, { code: '123456' });
+    const done = await pairing.answer(first.flowId, { code: '123456' });
 
     expect(done).toMatchObject({
       kind: 'connected',
-      account: { vendorId: 'acme', id: 'uid-42', label: 'owner@example.com', status: 'connected' },
+      result: {
+        type: 'account',
+        account: {
+          vendorId: 'acme',
+          id: 'uid-42',
+          label: 'owner@example.com',
+          status: 'connected',
+        },
+      },
     });
-    // What was typed is kept as `api` sealed it, and the session beside it.
+    // What was typed in the form is kept as `api` sealed it - the emailed code is not - and the
+    // session beside it.
     expect(rows.get('acme/uid-42')?.credentials).toEqual(TYPED);
     expect(rows.get('acme/uid-42')?.session).toEqual({ token: 'secret-token' });
     expect(changed).toEqual(['acme']);
@@ -203,72 +254,46 @@ describe('AccountService', () => {
     );
   });
 
-  it('refuses an answer to a flow that is over, and one that is not what was asked', async () => {
-    const { service } = harness(emailingCloud([]));
-    const first = await service.begin('acme', TYPED);
+  it('says a wrong code failed, naming the field, and adds nothing anyway', async () => {
+    const { begin, pairing } = harness(emailingCloud([]));
+    const first = await begin();
 
     if (first.kind !== 'ask') {
       throw new Error('not asked');
     }
 
-    await expect(service.answer(first.flowId, {})).rejects.toThrow('not what the sign-in asked');
-
-    await service.answer(first.flowId, { code: 'wrong' });
-
-    // A flow is answered once: a second answer finds it gone.
-    await expect(service.answer(first.flowId, { code: '123456' })).rejects.toThrow('is over');
-  });
-
-  it('says a wrong code failed, naming the field', async () => {
-    const { service } = harness(emailingCloud([]));
-    const first = await service.begin('acme', TYPED);
-
-    if (first.kind !== 'ask') {
-      throw new Error('not asked');
-    }
-
-    expect(await service.answer(first.flowId, { code: 'wrong' })).toEqual({
+    expect(await pairing.answer(first.flowId, { code: 'wrong' })).toEqual({
       kind: 'failed',
       message: 'The code was not taken',
       field: 'code',
+      canAddAnyway: false,
     });
   });
 
-  it('forgets a flow nobody answered within a quarter of an hour', async () => {
-    let now = 1_000_000;
-    const { service } = harness(emailingCloud([]), () => now);
-    const first = await service.begin('acme', TYPED);
-
-    if (first.kind !== 'ask') {
-      throw new Error('not asked');
-    }
-
-    now += FLOW_TTL_MS + 1;
-
-    await expect(service.answer(first.flowId, { code: '123456' })).rejects.toThrow('is over');
-  });
-
   it('turns a module that throws into a failed step, in its words', async () => {
-    const { service } = harness({
+    const { begin } = harness({
       signIn: async () => Promise.reject(new Error('The cloud is away')),
       answer: async () => Promise.reject(new Error('unused')),
     });
 
-    expect(await service.begin('acme', TYPED)).toEqual({
+    expect(await begin()).toEqual({
       kind: 'failed',
       message: 'The cloud is away',
+      canAddAnyway: false,
     });
   });
 
+  it('refuses a vendor without an account', () => {
+    const { service } = harness(emailingCloud([]));
+
+    expect(() => service.runner('nobody')).toThrow('No loaded integration has that account');
+  });
+
   it('hands a transport the account, renews its session and marks it for signing in again', async () => {
-    const { service, rows } = harness(emailingCloud([]));
-    const first = await service.begin('acme', TYPED);
+    const signIn = harness(emailingCloud([]));
+    const { service, rows } = signIn;
 
-    if (first.kind !== 'ask') {
-      throw new Error('not asked');
-    }
-
-    await service.answer(first.flowId, { code: '123456' });
+    await signedIn(signIn);
 
     const handle = await service.handleFor('acme', 'uid-42');
 
@@ -287,16 +312,34 @@ describe('AccountService', () => {
     expect(await service.handlesOf('acme')).toEqual([]);
   });
 
+  it('fills a connection field from an account with its session', async () => {
+    const signIn = harness(emailingCloud([]));
+    const field = {
+      key: 'accessCode',
+      type: 'secret',
+      label: 'Access code',
+      isRequired: true,
+      maxLength: 64,
+    } as const;
+
+    await signedIn(signIn);
+
+    const fill = await signIn.service.filler('acme', 'uid-42');
+    const signal = AbortSignal.timeout(1000);
+
+    expect(await fill({ connectionId: 'lan', field }, signal)).toBe('K3Y-0F-7H3-PR1N73R');
+    expect(await fill({ connectionId: 'lan', field: { ...field, key: 'other' } }, signal)).toBe(
+      null,
+    );
+    await expect(signIn.service.filler('acme', 'nobody')).rejects.toThrow('No such account');
+  });
+
   it('signs out at the cloud, forgets the account, and starts the vendor again', async () => {
     const seen: string[] = [];
-    const { service, rows, changed } = harness(emailingCloud(seen));
-    const first = await service.begin('acme', TYPED);
+    const signIn = harness(emailingCloud(seen));
+    const { service, rows, changed } = signIn;
 
-    if (first.kind !== 'ask') {
-      throw new Error('not asked');
-    }
-
-    await service.answer(first.flowId, { code: '123456' });
+    await signedIn(signIn);
 
     expect(await service.signOut('acme', 'uid-42')).toBe(true);
     expect(seen).toContain('signOut "secret-token"');
@@ -305,22 +348,22 @@ describe('AccountService', () => {
     expect(await service.signOut('acme', 'uid-42')).toBe(false);
   });
 
-  it('answers over the bus', async () => {
-    const { service, caller } = harness(emailingCloud([]));
-    const subscriptions = service.serve();
+  it('signs in over the bus, as a pairing flow', async () => {
+    const { service, pairing, caller } = harness(emailingCloud([]));
+    const subscriptions = [...service.serve(), ...pairing.serve()];
 
     const step = await caller.request(
-      busSubjects.service(HUB_SERVICE, HUB_ACCOUNT_BEGIN_METHOD),
-      { vendorId: 'acme', values: TYPED },
-      accountStepSchema,
+      busSubjects.service(HUB_SERVICE, HUB_PAIRING_BEGIN_METHOD),
+      { target: { owner: 'account', vendorId: 'acme' }, values: TYPED },
+      pairingStepSchema,
     );
 
     expect(step.kind).toBe('ask');
 
     await expect(
       caller.request(
-        busSubjects.service(HUB_SERVICE, HUB_ACCOUNT_BEGIN_METHOD),
-        { vendorId: 'nobody', values: {} },
+        busSubjects.service(HUB_SERVICE, HUB_PAIRING_BEGIN_METHOD),
+        { target: { owner: 'account', vendorId: 'nobody' }, values: {} },
         z.unknown(),
       ),
     ).rejects.toThrow();

@@ -23,6 +23,23 @@ export type TakenLocation = {
   readonly host: string;
 };
 
+/**
+ * One device in the house as a candidate is told apart from it: what says it is the same device
+ * on its connection (`externalId`), or the same hardware reached another way (`mac`, `serial`).
+ */
+export type TakenDevice = {
+  /** The instance, which is the device's id in the interface. */
+  readonly instanceId: string;
+  readonly vendorId: string;
+
+  /** The connection it was added through; null for a device added before connections. */
+  readonly connectionId: string | null;
+  readonly externalId: string | null;
+  readonly name: string;
+  readonly mac: string | null;
+  readonly serialNumber: string | null;
+};
+
 /** The instance a device of one of the platform's brokers was added as. */
 export type TakenMatter = { readonly instanceId: string; readonly kind: string };
 
@@ -64,6 +81,9 @@ export type TakenDevices = {
    * device, never proposed twice.
    */
   readonly bluetooth: ReadonlyMap<string, TakenMatter>;
+
+  /** Every integration device, for a candidate to say which it is or is a twin of. */
+  readonly devices: readonly TakenDevice[];
 };
 
 /** One instance, as far as recognising its device goes. */
@@ -82,6 +102,12 @@ export type TakenRow = {
 
   /** The transport the instance opens; absent where it does not matter. */
   readonly transport?: string;
+
+  /** What tells it apart as a device; absent where it does not matter. */
+  readonly name?: string;
+  readonly connectionId?: string | null;
+  readonly mac?: string | null;
+  readonly serialNumber?: string | null;
 };
 
 /** Nothing added. */
@@ -93,6 +119,7 @@ export const NOTHING_TAKEN: TakenDevices = {
   mqtt: new Map(),
   modbus: new Map(),
   bluetooth: new Map(),
+  devices: [],
 };
 
 /**
@@ -172,5 +199,15 @@ export function takenFrom(rows: readonly TakenRow[]): TakenDevices {
     }
   }
 
-  return { externalIds, hosts, locations, matter, mqtt, modbus, bluetooth };
+  const devices = rows.map((row): TakenDevice => ({
+    instanceId: row.id,
+    vendorId: row.kind.split('/')[0] ?? '',
+    connectionId: row.connectionId ?? null,
+    externalId: row.externalId,
+    name: row.name ?? row.id,
+    mac: row.mac ?? null,
+    serialNumber: row.serialNumber ?? null,
+  }));
+
+  return { externalIds, hosts, locations, matter, mqtt, modbus, bluetooth, devices };
 }

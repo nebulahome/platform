@@ -1,0 +1,8 @@
+{
+  "id": "remote",
+  "name": "Acme cloud",
+  "kind": "cloud",
+  "account": "required",
+  "transports": ["http"],
+  "find": [{ "module": "./listener.js", "lan": false }]
+}

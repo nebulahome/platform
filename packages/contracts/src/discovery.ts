@@ -127,11 +127,20 @@ export const discoveredDeviceSchema = z.object({
    */
   origin: z.enum(['listen', 'typed', 'account', 'gateway', 'broker']).default('listen'),
 
-  /** The connection of the vendor it came through. Set by the hub on every candidate (F3). */
-  connectionId: connectionIdSchema.nullable().default(null),
+  /** The connection of the vendor it came through. */
+  connectionId: connectionIdSchema,
 
   /** The device already in the house that is the same hardware, reached another way. */
   twinOf: z
+    .object({ deviceId: z.string().min(1).max(64), name: z.string().min(1).max(256) })
+    .nullable()
+    .default(null),
+
+  /**
+   * The device already in the house that this one is, on the same connection: what the wizard
+   * says ("Already in the house as …") instead of adding it twice. Null for a new device.
+   */
+  existingDevice: z
     .object({ deviceId: z.string().min(1).max(64), name: z.string().min(1).max(256) })
     .nullable()
     .default(null),

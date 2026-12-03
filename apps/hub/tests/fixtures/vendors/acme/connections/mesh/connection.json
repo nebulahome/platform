@@ -1,0 +1,9 @@
+{
+  "id": "mesh",
+  "name": "Mesh bridge",
+  "kind": "gateway",
+  "transports": ["http"],
+  "fields": [{ "key": "host", "use": "host", "isRequired": true }],
+  "identify": { "module": "./identify.js" },
+  "children": { "find": [{ "module": "./children.js", "lan": false }] }
+}

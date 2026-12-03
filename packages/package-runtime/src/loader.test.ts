@@ -670,6 +670,28 @@ describe('loadBundleDirectory', () => {
     ).resolves.toEqual({ kind: 'connected', devices: [{ externalId: 'a1', modelCode: null }] });
   });
 
+  it("hears a gateway's children through a plan of their own, every one added by itself", async () => {
+    await writeVendor('acme', VENDOR, {
+      ...LAN,
+      kind: 'gateway',
+      find: [{ mdns: '_acme._tcp' }],
+      children: { find: [{ module: './children.js', lan: false }] },
+    });
+    await write('acme/connections/lan', {
+      'children.js': 'export default () => ({ listen: async function* listen() {} });',
+    });
+
+    const { vendors, failures } = await loadBundleDirectory({ directory: root, ...options() });
+    const [lan] = vendors[0]?.connections ?? [];
+
+    expect(failures).toEqual([]);
+    expect(lan?.sources.map((source) => source.kind)).toEqual(['mdns']);
+    expect(lan?.plan?.discovery.adopt).toBe('owner');
+    expect(lan?.children?.sources.map((source) => source.kind)).toEqual(['module']);
+    expect(lan?.children?.plan.discovery.adopt).toBe('automatic');
+    expect(lan?.children?.plan.drivers.map((driver) => driver.id)).toEqual(['relay']);
+  });
+
   it('reports a connection whose module builds nothing, and loads the vendor without it', async () => {
     await writeVendor('acme', VENDOR, { ...LAN, identify: { module: './identify.js' } });
     await write('acme/connections/lan', { 'identify.js': 'export default () => ({});' });

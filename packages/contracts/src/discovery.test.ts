@@ -31,6 +31,7 @@ function candidate(): Record<string, unknown> {
     modelCode: 'S3SW-001P16EU',
     swVersion: '1.4.2',
     transportConfig: { host: '192.168.1.40' },
+    connectionId: 'lan',
     firstSeenAt: '2026-09-23T10:00:00.000Z',
     lastSeenAt: '2026-09-23T10:05:00.000Z',
   };

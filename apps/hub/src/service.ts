@@ -101,6 +101,7 @@ import {
   SERVICE_NAME,
   type HubConfig,
 } from './config.js';
+import { createPairingResolver } from './connections/resolver.js';
 import { createMdnsSource, type MdnsSource } from './discovery/mdns-source.js';
 import { DeviceBook, describeDevice, type DeviceBinding } from './domain/devices.js';
 import { SetUpWaits } from './domain/set-up-waits.js';
@@ -114,7 +115,13 @@ import { ModbusPool } from './modbus/client.js';
 import { MqttBroker } from './mqtt/broker.js';
 import { databaseAccountStore } from './persistence/accounts.js';
 import { databaseBluetoothStore, loadBluetoothInstances } from './persistence/bluetooth.js';
-import { configOf, loadBinding, loadDeviceName, loadExternalId } from './persistence/devices.js';
+import {
+  configOf,
+  loadBinding,
+  loadDeviceName,
+  loadEditedDevice,
+  loadExternalId,
+} from './persistence/devices.js';
 import { createDismissalStore } from './persistence/dismissed.js';
 import { databaseInfraredStore } from './persistence/infrared.js';
 import {
@@ -167,6 +174,7 @@ import { serveMatter } from './services/matter-management.js';
 import { serveModbus } from './services/modbus-management.js';
 import { serveMqtt } from './services/mqtt-management.js';
 import { PackageWatch, type WatchedVendor } from './services/package-watch.js';
+import { PairingService } from './services/pairing.js';
 import {
   platformBluetoothVendor,
   platformInfraredVendor,
@@ -274,6 +282,9 @@ export class HubService {
   readonly #importing = new Map<string, AbortController>();
   readonly #managementService: ManagementService;
   readonly #accounts: AccountService;
+
+  /** Every pairing flow: signing in, adding a device through a connection, changing one. */
+  readonly #pairing: PairingService;
   readonly #images: ImageStore;
   readonly #vendorContainers: VendorContainersService;
   readonly #packages: PackageWatch;
@@ -921,6 +932,36 @@ export class HubService {
       onSignedInOrOut: async (vendorId: string): Promise<void> =>
         this.#restartVendor(vendorId, 'an account of it signed in or out'),
     });
+    this.#pairing = new PairingService({
+      client: this.#client,
+      logger: options.logger,
+      secretsKey: this.#secretsKey,
+      resolve: createPairingResolver({
+        /**
+         * Lists the vendors loaded.
+         *
+         * @returns Every loaded vendor.
+         */
+        vendors: (): readonly LoadedVendor[] => this.#vendorList(),
+
+        /**
+         * Discovery, once it is built: it asks the addresses typed and keeps the candidates.
+         *
+         * @returns It, or undefined.
+         */
+        discovery: () => this.#discovery,
+        accounts: this.#accounts,
+        secretsKey: this.#secretsKey,
+
+        /**
+         * Reads a device whose connection is changed.
+         *
+         * @param deviceId - Its slug.
+         * @returns It, or undefined.
+         */
+        device: async (deviceId: string) => loadEditedDevice(options.db, deviceId),
+      }),
+    });
 
     const external = platformMqttOf(options.config);
     const mqtt = this.#mqtt;
@@ -1070,6 +1111,7 @@ export class HubService {
       this.#management = [
         ...this.#managementService.serve(),
         ...this.#accounts.serve(),
+        ...this.#pairing.serve(),
         this.#images.serve(this.#client),
         ...this.#cameras.serve(),
         ...serveMatter({
@@ -1512,7 +1554,7 @@ export class HubService {
       }
 
       this.#cameras.endVendor(vendorId);
-      this.#accounts.forgetFlowsOf(vendorId);
+      this.#pairing.forgetFlowsOf(vendorId);
       this.#unregisterVendor(current);
       await current.release().catch((error: unknown) => {
         logger.warn({ err: error, vendorId }, 'Could not release a replaced vendor');

@@ -1,0 +1,15 @@
+{
+  "id": "local",
+  "name": "Address",
+  "kind": "device",
+  "transports": ["http"],
+  "fields": [{ "key": "host", "use": "host", "isRequired": true }],
+  "identify": {
+    "probe": {
+      "transport": "http",
+      "op": "post",
+      "args": { "path": "/zeroconf/info", "body": { "deviceid": "", "data": {} } }
+    },
+    "identity": { "externalId": "data.deviceid", "swVersion": "data.fwVersion" }
+  }
+}

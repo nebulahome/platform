@@ -77,6 +77,7 @@ import {
 } from './bundle.js';
 import type { ConnectionModule } from './connection-module.js';
 import {
+  composeChildrenDiscovery,
   composeDiscovery,
   connectionFileSchema,
   connectionModulesOf,
@@ -226,8 +227,17 @@ export type LoadedConnection = {
   /** Its discovery checked against those drivers; none for a service connection. */
   readonly plan?: DiscoveryPlan;
 
-  /** Where its devices announce themselves: `find`, and a gateway's children's. */
+  /** Where its devices announce themselves: `find`. */
   readonly sources: readonly LoadedListenSource[];
+
+  /**
+   * A gateway's children, once the gateway is in the house: their plan, apart from the gateway's
+   * own since every child is added by itself (D25), and where they are heard.
+   */
+  readonly children?: {
+    readonly plan: DiscoveryPlan;
+    readonly sources: readonly LoadedListenSource[];
+  };
 
   /** The module that recognises a device at an address, when `identify` names one. */
   readonly identifyModule?: ConnectionModule;
@@ -400,6 +410,9 @@ export type ConnectionDeclaration = {
 
   /** What it says about finding and recognising its devices; none for a service connection. */
   readonly discovery?: VendorDiscovery;
+
+  /** What a gateway says about finding its children; none for any other connection. */
+  readonly childrenDiscovery?: VendorDiscovery;
 
   /** Each module it names - transports, streams, listeners, judge, identify - by the name written, found. */
   readonly modules: ReadonlyMap<string, string>;
@@ -1135,9 +1148,12 @@ function declareConnection(
   }
 
   const discovery = composeDiscovery(file);
+  const childrenDiscovery = composeChildrenDiscovery(file);
 
-  if (discovery !== undefined) {
-    planDiscovery(vendorId, discovery, reached);
+  for (const composed of [discovery, childrenDiscovery]) {
+    if (composed !== undefined) {
+      planDiscovery(vendorId, composed, reached);
+    }
   }
 
   return {
@@ -1145,6 +1161,7 @@ function declareConnection(
     transports: transportsOf(vendorId, file),
     driverIds: reached.map((driver) => driver.driverId),
     ...(discovery === undefined ? {} : { discovery }),
+    ...(childrenDiscovery === undefined ? {} : { childrenDiscovery }),
   };
 }
 
@@ -1501,10 +1518,14 @@ async function instantiateConnection(
   sdk: BundleSdk,
   importModule: (file: string) => Promise<unknown>,
 ): Promise<LoadedConnection> {
-  const { file, discovery } = connection;
+  const { file, discovery, childrenDiscovery } = connection;
   const reached = drivers.filter((driver) => connection.driverIds.includes(driver.driverId));
   // Again, against the drivers that loaded: a kind that did not is not proposed.
   const plan = discovery === undefined ? undefined : planDiscovery(vendorId, discovery, reached);
+  const childrenPlan =
+    childrenDiscovery === undefined
+      ? undefined
+      : planDiscovery(vendorId, childrenDiscovery, reached);
 
   /**
    * Builds one module of the connection: its default export, called with the SDK.
@@ -1543,29 +1564,42 @@ async function instantiateConnection(
     return built;
   };
 
-  const sources = await Promise.all(
-    (discovery?.listen ?? []).map(async (listened): Promise<LoadedListenSource> => {
-      if ('mdns' in listened) {
-        return { kind: 'mdns', service: listened.mdns };
-      }
+  /**
+   * Builds where a plan listens: the platform's mDNS browser, or a module of the vendor's.
+   *
+   * @param listen - Its sources, as written.
+   * @returns Them, ready to listen to.
+   */
+  const sourcesOf = async (listen: VendorDiscovery['listen']): Promise<LoadedListenSource[]> =>
+    Promise.all(
+      listen.map(async (listened): Promise<LoadedListenSource> => {
+        if ('mdns' in listened) {
+          return { kind: 'mdns', service: listened.mdns };
+        }
 
-      const source = await build(
-        listened.module,
-        'discovery module',
-        ['listen'],
-        'something to listen with',
-      );
+        const source = await build(
+          listened.module,
+          'discovery module',
+          ['listen'],
+          'something to listen with',
+        );
 
-      return {
-        kind: 'module',
-        file: listened.module,
-        source: source as DiscoverySource,
-        lan: listened.lan,
-      };
-    }),
-  );
+        return {
+          kind: 'module',
+          file: listened.module,
+          source: source as DiscoverySource,
+          lan: listened.lan,
+        };
+      }),
+    );
+  const sources = await sourcesOf(discovery?.listen ?? []);
+  const children =
+    childrenPlan === undefined
+      ? undefined
+      : { plan: childrenPlan, sources: await sourcesOf(childrenPlan.discovery.listen) };
+  // A cloud's devices are added by themselves whatever `adopt` says (D25): no judge to ask.
   const judge =
-    typeof file.adopt === 'string'
+    typeof file.adopt === 'string' || file.kind === 'cloud'
       ? undefined
       : ((await build(
           file.adopt.module,
@@ -1597,6 +1631,7 @@ async function instantiateConnection(
     driverIds: reached.map((driver) => driver.driverId),
     ...(plan === undefined ? {} : { plan }),
     sources,
+    ...(children === undefined ? {} : { children }),
     ...(identifyModule === undefined ? {} : { identifyModule }),
     ...(judge === undefined ? {} : { judge }),
   };

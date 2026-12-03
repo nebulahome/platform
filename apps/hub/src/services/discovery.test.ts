@@ -15,6 +15,9 @@ import type { DiscoveredDevice, JsonObject, MatterIdentity } from '@nebulahome/c
 import { createLogger, type PlatformLogger } from '@nebulahome/logging';
 import {
   bundleManifestSchema,
+  composeChildrenDiscovery,
+  composeDiscovery,
+  connectionFileSchema,
   createDeclarativeIntegration,
   defineTransport,
   integrationProfileSchema,
@@ -348,6 +351,7 @@ async function start(
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     },
     service: new DiscoveryService({
       vendors: [options.vendor ?? acme()],
@@ -684,6 +688,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.refresh();
     built.mdns.announce(heard('192.168.1.40'));
@@ -700,6 +705,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.refresh();
 
@@ -713,6 +719,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.refresh();
 
@@ -734,6 +741,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.refresh();
 
@@ -754,6 +762,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.refresh();
 
@@ -771,6 +780,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.release('acme');
 
@@ -847,6 +857,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.refresh();
     built.mdns.announce(heard('192.168.1.40'));
@@ -867,6 +878,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.refresh();
 
@@ -888,6 +900,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.refresh();
 
@@ -904,6 +917,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.release('acme');
 
@@ -921,6 +935,7 @@ describe('DiscoveryService', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     await built.service.refresh();
     built.mdns.announce(heard('192.168.1.40'));
@@ -957,6 +972,7 @@ describe('DiscoveryService', () => {
           mqtt: new Map(),
           modbus: new Map(),
           bluetooth: new Map(),
+          devices: [],
         }),
       publishChanged: () => undefined,
       queryIntervalMs: 60_000,
@@ -978,6 +994,7 @@ describe('DiscoveryService', () => {
         mqtt: new Map(),
         modbus: new Map(),
         bluetooth: new Map(),
+        devices: [],
       },
     };
     await service.start();
@@ -1018,6 +1035,7 @@ describe('DiscoveryService', () => {
           mqtt: new Map(),
           modbus: new Map(),
           bluetooth: new Map(),
+          devices: [],
         }),
       publishChanged: () => undefined,
       queryIntervalMs: 60_000,
@@ -1040,6 +1058,7 @@ describe('DiscoveryService', () => {
         mqtt: new Map(),
         modbus: new Map(),
         bluetooth: new Map(),
+        devices: [],
       },
     };
     await service.start();
@@ -1350,6 +1369,7 @@ describe('DiscoveryService and the Matter fabric', () => {
       mqtt: new Map(),
       modbus: new Map(),
       bluetooth: new Map(),
+      devices: [],
     };
     const service = new DiscoveryService({
       vendors: [acme],
@@ -1434,6 +1454,7 @@ describe('DiscoveryService and the Modbus broker', () => {
           mqtt: new Map(),
           modbus: new Map([['modbus-3', { instanceId: 'other', kind: 'modbus/generic' }]]),
           bluetooth: new Map(),
+          devices: [],
         }),
       publishChanged: () => undefined,
       queryIntervalMs: 60_000,
@@ -1519,6 +1540,7 @@ describe('DiscoveryService and the Bluetooth broker', () => {
           mqtt: new Map(),
           modbus: new Map(),
           bluetooth: new Map(),
+          devices: [],
         }),
       publishChanged: () => undefined,
       queryIntervalMs: 60_000,
@@ -1571,6 +1593,7 @@ describe('DiscoveryService and the Infrared broker', () => {
           mqtt: new Map(),
           modbus: new Map(),
           bluetooth: new Map(),
+          devices: [],
         }),
       publishChanged: () => undefined,
       queryIntervalMs: 60_000,
@@ -1594,5 +1617,171 @@ describe('DiscoveryService and the Infrared broker', () => {
     } finally {
       await service.stop();
     }
+  });
+});
+
+describe('typed candidates, twins and gateway children', () => {
+  /** A device the owner typed the address of, recognised in the wizard. */
+  const TYPED = {
+    vendorId: 'acme',
+    connectionId: 'lan',
+    identity: {
+      externalId: 'r7',
+      name: 'Garage',
+      modelCode: 'R-1',
+      swVersion: null,
+      mac: null,
+      serialNumber: null,
+      needsPassword: false,
+    },
+    association: { driverId: 'relay', model: 'Relay One', modelChoices: ['Relay One'] },
+    transportConfig: { host: '192.168.1.77' },
+    adoptConfig: { host: '192.168.1.77', password: { $sealed: 'v1:sealed' } },
+  } as const;
+
+  it('keeps a typed candidate out of the Found list until it is added, its config sealed', async () => {
+    const built = await start();
+    const { service, published } = built;
+    const candidate = await service.addTyped(TYPED);
+
+    expect(candidate).toMatchObject({
+      origin: 'typed',
+      isListed: false,
+      connectionId: 'lan',
+      kind: 'acme/relay',
+      existingDevice: null,
+    });
+    expect(service.list().map((device) => device.id)).toEqual([candidate.id]);
+    expect(service.adoptionConfig(candidate.id)?.config).toEqual(TYPED.adoptConfig);
+    // The Found list's badge does not count it.
+    expect(published).toEqual([]);
+
+    built.taken = { ...built.taken, externalIds: new Set(['acme\nr7']) };
+    await service.refresh();
+
+    expect(service.list()).toEqual([]);
+  });
+
+  it('says which device in the house a candidate heard is a twin of, by what the vendor says', async () => {
+    const vendor = {
+      ...acme({
+        listen: [{ mdns: '_acme._tcp' }],
+        probe: { transport: 'acme/rpc', op: 'call', args: { method: 'Device.Info' } },
+        identity: { externalId: 'id', name: 'name', model: 'model', mac: 'mac' },
+      }),
+      twins: ['mac'] as const,
+    };
+    const built = await start({ vendor });
+
+    built.taken = {
+      ...built.taken,
+      devices: [
+        {
+          instanceId: 'kitchen-matter',
+          vendorId: 'acme',
+          connectionId: 'matter',
+          externalId: '4:1',
+          name: 'Kitchen relay',
+          mac: 'aa:bb:cc:dd:ee:01',
+          serialNumber: null,
+        },
+      ],
+    };
+    await built.service.refresh();
+    ANSWERS.set('192.168.1.43', {
+      id: 'r3',
+      model: 'R-1',
+      kind: 'relay',
+      mac: 'AA:BB:CC:DD:EE:01',
+    });
+
+    try {
+      built.mdns.announce(heard('192.168.1.43'));
+      await until(() => built.service.list().length > 0);
+
+      expect(built.service.list()[0]).toMatchObject({
+        origin: 'listen',
+        connectionId: 'lan',
+        twinOf: { deviceId: 'kitchen-matter', name: 'Kitchen relay' },
+      });
+    } finally {
+      ANSWERS.delete('192.168.1.43');
+    }
+  });
+
+  it("hears a gateway's children through a plan of their own, every one added by itself", async () => {
+    const children: DiscoverySource = {
+      listen: async function* listen(signal): AsyncGenerator<Sighting> {
+        yield { config: {}, payload: { externalId: 'child-1', modelCode: 'R-2', name: 'Porch' } };
+        await new Promise<void>((resolve) => {
+          signal.addEventListener('abort', () => {
+            resolve();
+          });
+        });
+      },
+    };
+    const drivers = [
+      {
+        id: 'relay',
+        name: 'Relay',
+        transport: 'http',
+        models: ['Relay Two'],
+        modelCodes: { 'R-2': 'Relay Two' },
+      },
+    ];
+    const file = connectionFileSchema.parse({
+      id: 'bridge',
+      kind: 'gateway',
+      transports: ['http'],
+      identify: { probe: { transport: 'http', op: 'get' }, identity: { externalId: 'id' } },
+      children: { find: [{ module: './children.js', lan: false }] },
+    });
+    const own = composeDiscovery(file);
+    const heardChildren = composeChildrenDiscovery(file);
+    const entries = discoveryVendorsOf({
+      manifest: { id: 'acme' },
+      connections: [
+        {
+          file,
+          sources: [],
+          ...(own === undefined ? {} : { plan: resolveDiscovery('acme', own, drivers) }),
+          ...(heardChildren === undefined
+            ? {}
+            : {
+                children: {
+                  plan: resolveDiscovery('acme', heardChildren, drivers),
+                  sources: [
+                    { kind: 'module', file: './children.js', source: children, lan: false },
+                  ],
+                },
+              }),
+        },
+      ],
+    } as unknown as LoadedVendor);
+
+    expect(entries.map((entry) => [entry.connectionId, entry.origin])).toEqual([
+      ['bridge', 'listen'],
+      ['bridge', 'gateway'],
+    ]);
+
+    const [, gateway] = entries;
+
+    if (gateway === undefined) {
+      throw new Error('No plan for the children');
+    }
+
+    const { service } = await start({ vendor: gateway });
+
+    await until(() => service.list().length > 0);
+
+    expect(service.list()[0]).toMatchObject({
+      externalId: 'child-1',
+      name: 'Porch',
+      model: 'Relay Two',
+      origin: 'gateway',
+      connectionId: 'bridge',
+      adoption: 'automatic',
+      isListed: true,
+    });
   });
 });

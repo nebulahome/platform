@@ -301,7 +301,9 @@ function vendorOf(
     discoverySources: [
       ...new Set([
         ...vendor.connections.flatMap((connection) =>
-          connection.sources.map((source) => source.kind),
+          [...connection.sources, ...(connection.children?.sources ?? [])].map(
+            (source) => source.kind,
+          ),
         ),
         ...RULED_BROKERS.filter((broker) =>
           plans.some((plan) => plan.discovery[broker] !== undefined),

@@ -1,0 +1,17 @@
+{
+  "discovery": {
+    "claim": [{ "path": "temperature", "exists": true }],
+    "identity": { "externalId": "place" }
+  },
+  "entities": [
+    {
+      "domain": "sensor",
+      "key": "temperature",
+      "name": "Temperature",
+      "capabilities": { "sensor_numeric": {} },
+      "state": { "sensor_numeric": { "value": "temperature" } },
+      "unitOfMeasurement": "°C",
+      "deviceClass": "temperature"
+    }
+  ]
+}

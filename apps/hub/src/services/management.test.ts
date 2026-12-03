@@ -217,6 +217,7 @@ const PROPOSED: DiscoveredDevice = discoveredDeviceSchema.parse({
   modelCode: 'P1-EU',
   swVersion: null,
   transportConfig: { host: '192.168.1.70' },
+  connectionId: 'lan',
   firstSeenAt: '2026-09-23T10:00:00.000Z',
   lastSeenAt: '2026-09-23T10:00:00.000Z',
 });
