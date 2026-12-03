@@ -6,7 +6,11 @@ import { describe, expect, it } from 'vitest';
 
 import { formatEntityId } from '@nebulahome/contracts';
 
-import { createInfraredIntegration, type InfraredRemoteSnapshot } from './infrared-mapping.js';
+import {
+  createInfraredIntegration,
+  infraredButtonKeyOf,
+  type InfraredRemoteSnapshot,
+} from './infrared-mapping.js';
 import { EntityIds, type MappingContext } from './integration.js';
 
 const POWER = '0b6f2f4e-8a1d-4c55-9a3e-2f1c7d9e0a11';
@@ -17,8 +21,9 @@ const remote: InfraredRemoteSnapshot = {
   kind: 'infrared/remote',
   name: 'Living room TV',
   buttons: [
-    { id: POWER, name: 'Power', icon: 'power' },
-    { id: MUTE, name: 'Mute', icon: null },
+    { id: POWER, key: 'power', name: 'Power', icon: 'power' },
+    // Renamed since it was learned: its key stays.
+    { id: MUTE, key: 'mute', name: 'Silence', icon: null },
   ],
 };
 
@@ -54,7 +59,7 @@ describe('createInfraredIntegration', () => {
     expect(integration.claim({ deviceKey: 'x', payload: { name: 'TV' } }, {})).toBeNull();
   });
 
-  it('describes a button entity per button, keyed by its name, with its name and icon', () => {
+  it('describes a button entity per button, under its stored key, with its name and icon', () => {
     const claim = integration.claim({ deviceKey: remote.deviceKey, payload: remote }, {});
 
     expect(claim === null ? null : integration.describe(claim, {})).toEqual({
@@ -68,31 +73,9 @@ describe('createInfraredIntegration', () => {
           icon: 'power',
           capabilities: { button: {} },
         },
-        { domain: 'button', key: 'mute', name: 'Mute', capabilities: { button: {} } },
+        { domain: 'button', key: 'mute', name: 'Silence', capabilities: { button: {} } },
       ],
     });
-  });
-
-  it('indexes the buttons whose names give the same key, and keys any name', () => {
-    const buttons = ['Vol +', 'Vol -', '1', 'Channel 1', '!!'].map((name, at) => ({
-      id: `00000000-0000-4000-8000-00000000000${String(at)}`,
-      name,
-      icon: null,
-    }));
-    const keyed = { ...remote, buttons };
-    const claim = integration.claim({ deviceKey: keyed.deviceKey, payload: keyed }, {});
-
-    expect(
-      claim === null
-        ? null
-        : integration.describe(claim, {}).entities.map(({ key, index }) => ({ key, index })),
-    ).toEqual([
-      { key: 'vol', index: 1 },
-      { key: 'vol', index: 2 },
-      { key: 'e1', index: undefined },
-      { key: 'channel1', index: undefined },
-      { key: 'entity', index: undefined },
-    ]);
   });
 
   it('turns a press into the button the broker sends', () => {
@@ -134,5 +117,26 @@ describe('createInfraredIntegration', () => {
         contextOf(),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('infraredButtonKeyOf', () => {
+  it('keys any name, and numbers a key the remote holds already', () => {
+    const taken = new Set<string>();
+    const keys = ['Vol +', 'Vol -', 'Vol', '1', 'Channel 1', '!!'].map((name) => {
+      const key = infraredButtonKeyOf(name, taken);
+
+      taken.add(key);
+
+      return key;
+    });
+
+    expect(keys).toEqual(['vol', 'vol2', 'vol3', 'e1', 'channel1', 'entity']);
+  });
+
+  it('cuts a long key to leave room for the number, never leaving an index behind', () => {
+    const long = `${'a'.repeat(30)} b`;
+
+    expect(infraredButtonKeyOf(long, new Set([`${'a'.repeat(30)}_b`]))).toBe(`${'a'.repeat(30)}2`);
   });
 });

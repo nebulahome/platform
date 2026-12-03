@@ -225,6 +225,19 @@ describe('the firewall migration', () => {
   });
 });
 
+describe('the integrations v2 migration', () => {
+  const v2 = files.find(({ name }) => name === '0020_integrations_v2.sql')?.sql ?? '';
+
+  it('gives every infrared button a key unique in its remote, backfilled before it is required', () => {
+    // A rename must keep the button's entity, so the key is stored, not read off the name.
+    expect(v2).toContain('ADD CONSTRAINT infrared_buttons_key_unique UNIQUE (remote_id, key)');
+    expect(v2.indexOf('UPDATE registry.infrared_buttons SET key')).toBeLessThan(
+      v2.indexOf('ALTER COLUMN key SET NOT NULL'),
+    );
+    expect(v2).toContain('DROP FUNCTION registry.infrared_button_key(text);');
+  });
+});
+
 describe('the initial schema', () => {
   it('creates every object DATABASE.md defines', () => {
     expect(initialSql.match(/^CREATE TABLE /gm)).toHaveLength(45);

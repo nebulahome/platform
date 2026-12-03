@@ -3,7 +3,8 @@
 -- `registry.integrations` merges into `registry.devices`: one row per device. An integration
 -- device keeps a uuid id and gains `slug`, its public id (URLs, the API, entity ids), with the
 -- driver, its connection, its values and its runtime state. Entities gain their identity inside the
--- device, `key` and `index`, and lose `integration_id` and the generated `object_id`.
+-- device, `key` and `index`, and lose `integration_id` and the generated `object_id`. An infrared
+-- button keeps the key its entity has, fixed when it was learned, so a rename keeps its history.
 --
 -- No compatibility (user's decision, 2026-12-02): the integration devices added before this have
 -- no connection and their 1.x bundles do not load with the 2.0 SDK, so they are deleted with their
@@ -169,3 +170,68 @@ UPDATE registry.dashboards
 
 DROP FUNCTION registry.extension_cards(jsonb);
 DROP FUNCTION registry.extension_card(jsonb);
+
+-- 10. Infrared buttons: the key of the button's entity, written once when it is learned and never
+-- changed by a rename. Unique in a remote, so a button's entity needs no index: a name already
+-- taken gets the first free number joined to its key (`vol`, `vol2`). The hub writes it
+-- (`infraredButtonKeyOf` in package-runtime); the rows already there get it by the same rule, in
+-- the order they were learned.
+ALTER TABLE registry.infrared_buttons
+  ADD COLUMN key text;
+
+-- `entityKeyOf` of package-runtime: the name's slug, starting with a letter, at most 32 long
+-- (keeping its end), and no `_` before trailing digits, which would read as an index.
+CREATE FUNCTION registry.infrared_button_key(name text) RETURNS text
+LANGUAGE plpgsql IMMUTABLE AS $$
+DECLARE
+  slug text := regexp_replace(
+    regexp_replace(
+      lower(regexp_replace(normalize(name, NFKD), '[̀-ͯ]', '', 'g')),
+      '[^a-z0-9]+', '_', 'g'),
+    '^_+|_+$', '', 'g');
+  lettered text;
+  kept text;
+BEGIN
+  IF slug = '' THEN
+    RETURN 'entity';
+  END IF;
+  lettered := CASE WHEN slug ~ '^[a-z]' THEN slug ELSE 'e_' || slug END;
+  kept := CASE WHEN length(lettered) <= 32 THEN lettered
+    ELSE regexp_replace(right(lettered, 32), '^[^a-z]+', '') END;
+  IF kept = '' THEN
+    kept := 'e_' || regexp_replace(right(slug, 30), '^_+', '');
+  END IF;
+  RETURN regexp_replace(kept, '_(?=[0-9_]+$)', '', 'g');
+END;
+$$;
+
+DO $$
+DECLARE
+  button record;
+  base text;
+  candidate text;
+  number integer;
+BEGIN
+  FOR button IN
+    SELECT id, remote_id, name FROM registry.infrared_buttons ORDER BY remote_id, created_at, cell
+  LOOP
+    base := registry.infrared_button_key(button.name);
+    candidate := base;
+    number := 1;
+    WHILE EXISTS (
+      SELECT 1 FROM registry.infrared_buttons WHERE remote_id = button.remote_id AND key = candidate
+    ) LOOP
+      number := number + 1;
+      candidate := regexp_replace(left(base, 32 - length(number::text)), '_+$', '') || number;
+    END LOOP;
+    UPDATE registry.infrared_buttons SET key = candidate WHERE id = button.id;
+  END LOOP;
+END $$;
+
+DROP FUNCTION registry.infrared_button_key(text);
+
+ALTER TABLE registry.infrared_buttons
+  ALTER COLUMN key SET NOT NULL,
+  ADD CONSTRAINT infrared_buttons_key_format
+    CHECK (key ~ '^[a-z][a-z0-9_]{0,31}$' AND key !~ '_[0-9]+$'),
+  ADD CONSTRAINT infrared_buttons_key_unique UNIQUE (remote_id, key);

@@ -29,6 +29,7 @@ import type { DevicesContext } from './devices.js';
 function paired(id: string, name: string | null, adoption = 'automatic'): DiscoveredDevice {
   return discoveredDeviceSchema.parse({
     id,
+    connectionId: 'mqtt',
     vendorId: 'zigbee2mqtt',
     driverId: 'device',
     kind: 'zigbee2mqtt/device',

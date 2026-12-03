@@ -56,6 +56,7 @@ import { registerMapRoutes } from './routes/map.js';
 import { registerMetaRoutes } from './routes/meta.js';
 import { registerModbusRoutes } from './routes/modbus.js';
 import { registerPackageFileRoutes, registerPackageRoutes } from './routes/packages.js';
+import { registerPairingRoutes } from './routes/pairing.js';
 import { registerRegistryRoutes } from './routes/registry.js';
 import { registerRoleRoutes } from './routes/roles.js';
 import { registerSerialRoutes } from './routes/serial.js';
@@ -392,6 +393,7 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
   registerSerialRoutes(environment, context);
   registerInfraredRoutes(environment, context);
   registerIntegrationRoutes(environment, context);
+  registerPairingRoutes(environment, context);
   registerIconRoutes(environment, context);
   registerHistoryRoutes(environment, context);
   registerActivityRoutes(environment, context);

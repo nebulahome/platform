@@ -7,25 +7,26 @@
  * again on its own until it is; or the account, connected. A failure says why, under the field it
  * blames when it blames one, and the form keeps what was typed so only that is corrected.
  *
- * The flow itself lives in the hub, under the id each step carries; nothing typed here is kept in
- * the browser once the dialog shuts.
+ * The flow itself lives in the hub, under the id each step carries (a pairing flow, ROOT
+ * PLAN_INTEGRATIONS_V2.md §5.7); shutting the dialog midway cancels it, and nothing typed here is
+ * kept in the browser once it shuts.
  */
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type {
-  AccountStep,
   IntegrationAccountView,
   IntegrationVendorView,
   JsonObject,
+  PairingStep,
   SetupField,
   SetupGroup,
 } from '@nebulahome/contracts';
 import { AppIcon, Button, FormMessage, Modal } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
-import { answerAccountSignIn, beginAccountSignIn, pollAccountSignIn } from '@/library/api';
+import { answerPairing, beginAccountSignIn, cancelPairing, pollPairing } from '@/library/api';
 import {
   errorsByField,
   initialDraft,
@@ -64,7 +65,7 @@ type Stage =
       readonly kind: 'link';
       readonly flowId: string;
       readonly message: string;
-      readonly url: string;
+      readonly url: string | undefined;
       readonly code: string | undefined;
       readonly pollMs: number;
     }
@@ -111,13 +112,17 @@ export function AccountDialog(props: AccountDialogProps) {
    *
    * @param step - Its answer.
    */
-  const follow = (step: AccountStep): void => {
+  const follow = (step: PairingStep): void => {
     setProblem(null);
 
     switch (step.kind) {
       case 'connected': {
-        setStage({ kind: 'done', account: step.account });
-        onConnected(step.account);
+        // A sign-in ends in its account; no other result comes of an account's flow.
+        if (step.result.type === 'account') {
+          setStage({ kind: 'done', account: step.result.account });
+          onConnected(step.result.account);
+        }
+
         break;
       }
 
@@ -165,9 +170,9 @@ export function AccountDialog(props: AccountDialogProps) {
      * @param values - What was typed.
      * @returns The hub's answer.
      */
-    mutationFn: async (values: JsonObject): Promise<AccountStep> =>
+    mutationFn: async (values: JsonObject): Promise<PairingStep> =>
       stage.kind === 'ask'
-        ? answerAccountSignIn(vendorId, stage.flowId, values)
+        ? answerPairing(stage.flowId, values)
         : beginAccountSignIn(vendorId, values),
     onSuccess: follow,
 
@@ -202,7 +207,7 @@ export function AccountDialog(props: AccountDialogProps) {
 
     let isCurrent = true;
     const timer = setTimeout(() => {
-      pollAccountSignIn(vendorId, linkFlow)
+      pollPairing(linkFlow)
         .then((step) => {
           if (isCurrent) {
             follow(step);
@@ -222,7 +227,7 @@ export function AccountDialog(props: AccountDialogProps) {
     };
     // `follow` reads only state setters and props that do not change while the dialog is open.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
-  }, [linkFlow, linkEvery, vendorId]);
+  }, [linkFlow, linkEvery]);
 
   /** Reads what is on screen and sends it, when nothing is wrong. */
   const submit = (): void => {
@@ -251,12 +256,22 @@ export function AccountDialog(props: AccountDialogProps) {
     }
   };
 
+  /** Shuts the dialog, cancelling a flow still waiting so the hub forgets what it holds. */
+  const close = (): void => {
+    if (stage.kind === 'ask' || stage.kind === 'link') {
+      // Best effort: a flow the hub already forgot needs no cancelling.
+      cancelPairing(stage.flowId).catch(() => undefined);
+    }
+
+    onClose();
+  };
+
   const name = account?.name ?? 'account';
 
   return (
     <Modal
       isOpen={vendor !== null}
-      onClose={onClose}
+      onClose={close}
       title={
         again === undefined
           ? t('library.accountDialog.signInToYour', 'Sign in to your {{name}}', { name })
@@ -270,7 +285,7 @@ export function AccountDialog(props: AccountDialogProps) {
           <Button onClick={onClose}>{t('common.done', 'Done')}</Button>
         ) : (
           <>
-            <Button variant="ghost" onClick={onClose}>
+            <Button variant="ghost" onClick={close}>
               {t('common.cancel', 'Cancel')}
             </Button>
             {stage.kind === 'link' ? null : (
@@ -313,15 +328,17 @@ export function AccountDialog(props: AccountDialogProps) {
                 {stage.code}
               </p>
             )}
-            <a
-              href={stage.url}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 self-start text-ui text-primary underline-offset-2 hover:underline"
-            >
-              {t('library.accountDialog.openThePage', 'Open the page')}
-              <AppIcon id="external-link" size={14} />
-            </a>
+            {stage.url === undefined ? null : (
+              <a
+                href={stage.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1.5 self-start text-ui text-primary underline-offset-2 hover:underline"
+              >
+                {t('library.accountDialog.openThePage', 'Open the page')}
+                <AppIcon id="external-link" size={14} />
+              </a>
+            )}
             <p role="status" className="flex items-center gap-2 text-caption text-foreground-muted">
               <span aria-hidden="true" className="size-2 animate-pulse rounded-full bg-primary" />
               {t('library.accountDialog.waitingForItTo', 'Waiting for it to be approved…')}

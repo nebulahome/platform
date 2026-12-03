@@ -50,6 +50,7 @@ import {
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
 import {
+  infraredButtonKeyOf,
   withInfraredProtocol,
   type InfraredRemoteSnapshot,
   type LoadedVendor,
@@ -513,6 +514,7 @@ export class InfraredBroker {
     const saved = await this.#options.store.saveButton({
       id: previous?.id,
       remoteId: remote.id,
+      key: previous?.key ?? this.#keyFor(remote.id, request.name),
       name: request.name,
       icon: request.icon,
       cell: request.cell ?? previous?.cell ?? this.#freeCells(remote.id, 1)[0] ?? 0,
@@ -764,6 +766,7 @@ export class InfraredBroker {
         // eslint-disable-next-line no-await-in-loop -- see above
         const saved = await this.#options.store.saveButton({
           remoteId: remote.id,
+          key: this.#keyFor(remote.id, item.name),
           name: item.name,
           icon: item.icon,
           cell: cells[index] ?? 0,
@@ -1124,6 +1127,7 @@ export class InfraredBroker {
       name: remote.name,
       buttons: this.#buttonsOf(remote.id).map((button) => ({
         id: button.id,
+        key: button.key,
         name: button.name,
         icon: button.icon,
       })),
@@ -1227,6 +1231,17 @@ export class InfraredBroker {
     return [...this.#buttons.values()]
       .filter((button) => button.remoteId === remoteId)
       .sort((left, right) => left.cell - right.cell);
+  }
+
+  /**
+   * The key a new button of a remote gets: written once, so a rename never moves its entity.
+   *
+   * @param remoteId - The remote.
+   * @param name - The new button's name.
+   * @returns The key, unique in the remote.
+   */
+  #keyFor(remoteId: string, name: string): string {
+    return infraredButtonKeyOf(name, new Set(this.#buttonsOf(remoteId).map(({ key }) => key)));
   }
 
   /**

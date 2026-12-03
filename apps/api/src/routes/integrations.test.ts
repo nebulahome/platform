@@ -12,6 +12,7 @@ import {
   bearer,
   buildTestServer,
   emptyDatabase,
+  PAIRING_FLOW_ID,
   stopHub,
 } from '../testing/hub-harness.js';
 import { packetManagerRequests } from '../testing/packet-manager-fake.js';
@@ -106,6 +107,80 @@ describe('with the hub answering and nothing saved', () => {
     expect(sent.values['email']).toBe('owner@example.com');
     expect(JSON.stringify(sent.values)).not.toContain('hunter2');
     expect(sent.values['password']).toMatchObject({ $sealed: expect.any(String) as unknown });
+    expect(accountRequests.at(-1)?.payload).toMatchObject({
+      target: { owner: 'account', vendorId: 'cloudy' },
+      fromAccount: {},
+    });
+  });
+
+  it('carries the sign-in on under the permission it was begun with, until it is connected', async () => {
+    const url = `/api/v1/pairing/${PAIRING_FLOW_ID}`;
+    const forbidden = await server.inject({
+      method: 'POST',
+      url: `${url}/poll`,
+      headers: { authorization: await bearer('device:write') },
+    });
+    const polled = await server.inject({
+      method: 'POST',
+      url: `${url}/poll`,
+      headers: { authorization: await bearer('integration:configure') },
+    });
+    const answered = await server.inject({
+      method: 'POST',
+      url: `${url}/answer`,
+      headers: { authorization: await bearer('integration:configure') },
+      payload: { answers: { code: '123456' } },
+    });
+
+    expect(forbidden.statusCode).toBe(403);
+    expect(polled.statusCode).toBe(200);
+    expect(polled.json()).toMatchObject({ kind: 'link', flowId: PAIRING_FLOW_ID });
+    expect(answered.statusCode).toBe(200);
+    expect(answered.json()).toMatchObject({
+      kind: 'connected',
+      result: { type: 'account', account: { id: 'uid-42' } },
+    });
+    expect(accountRequests.at(-1)).toEqual({
+      method: 'pairing_answer',
+      payload: { flowId: PAIRING_FLOW_ID, answers: { code: '123456' } },
+    });
+
+    // Connected, the flow is over: it is not carried on again.
+    const after = await server.inject({
+      method: 'POST',
+      url: `${url}/poll`,
+      headers: { authorization: await bearer('integration:configure') },
+    });
+
+    expect(after.statusCode).toBe(404);
+  });
+
+  it('cancels a sign-in on the hub, and knows no flow it did not begin', async () => {
+    const unknown = await server.inject({
+      method: 'DELETE',
+      url: '/api/v1/pairing/0f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b',
+      headers: { authorization: await bearer('integration:configure') },
+    });
+
+    await server.inject({
+      method: 'POST',
+      url: '/api/v1/integrations/vendors/cloudy/accounts',
+      headers: { authorization: await bearer('integration:configure') },
+      payload: { values: { email: 'owner@example.com', password: 'hunter2' } },
+    });
+
+    const cancelled = await server.inject({
+      method: 'DELETE',
+      url: `/api/v1/pairing/${PAIRING_FLOW_ID}`,
+      headers: { authorization: await bearer('integration:configure') },
+    });
+
+    expect(unknown.statusCode).toBe(404);
+    expect(cancelled.statusCode).toBe(204);
+    expect(accountRequests.at(-1)).toEqual({
+      method: 'pairing_cancel',
+      payload: { flowId: PAIRING_FLOW_ID },
+    });
   });
 
   it('refuses to sign in to a vendor without an account, or for somebody who may not', async () => {

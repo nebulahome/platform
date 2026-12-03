@@ -53,11 +53,16 @@ import {
   type TriggerAutomationReply,
   type WebhookCallReply,
   type WebhookCallRequest,
-  accountBeginRequestSchema,
   accountSignOutRequestSchema,
-  HUB_ACCOUNT_BEGIN_METHOD,
   HUB_ACCOUNT_SIGN_OUT_METHOD,
-  type AccountStep,
+  HUB_PAIRING_ANSWER_METHOD,
+  HUB_PAIRING_BEGIN_METHOD,
+  HUB_PAIRING_CANCEL_METHOD,
+  HUB_PAIRING_POLL_METHOD,
+  pairingAnswerRequestSchema,
+  pairingBeginRequestSchema,
+  pairingFlowRequestSchema,
+  type PairingStep,
   BACKUP_METHODS,
   BACKUP_SERVICE,
   backupBrowseRequestSchema,
@@ -564,6 +569,7 @@ export const SYSTEM_SNAPSHOT: SystemMonitorSnapshot = {
 /** A printer the fake hub heard announce itself, identified and matched to its driver. */
 export const DISCOVERED_PRINTER: DiscoveredDevice = discoveredDeviceSchema.parse({
   id: '0123456789abcdef',
+  connectionId: 'lan',
   vendorId: 'bambu-lab',
   driverId: 'printer',
   kind: 'bambu-lab/printer',
@@ -596,8 +602,11 @@ export const probed: ProbeRequest[] = [];
 /** What the fake hub was asked to reload, in order. */
 export const reloaded: string[] = [];
 
-/** What the fake hub was asked to sign in with, in order. */
+/** What the fake hub was asked about accounts and their pairing flows, in order. */
 export const accountRequests: { method: string; payload: unknown }[] = [];
+
+/** The flow the fake hub's sign-in begins. */
+export const PAIRING_FLOW_ID = '8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b';
 
 /** Which vendors the hub was asked to look for, in order. */
 export const scanned: string[] = [];
@@ -1293,18 +1302,66 @@ export async function buildTestServer(
         };
       },
     ),
+    // A sign-in flow: begun, it asks for the code the cloud emailed; polled, it waits on a page
+    // with no address; answered, it is connected.
     hub.serve(
-      busSubjects.service(HUB_SERVICE, HUB_ACCOUNT_BEGIN_METHOD),
-      accountBeginRequestSchema,
-      (request): AccountStep => {
-        accountRequests.push({ method: HUB_ACCOUNT_BEGIN_METHOD, payload: request });
+      busSubjects.service(HUB_SERVICE, HUB_PAIRING_BEGIN_METHOD),
+      pairingBeginRequestSchema,
+      (request): PairingStep => {
+        accountRequests.push({ method: HUB_PAIRING_BEGIN_METHOD, payload: request });
 
         return {
           kind: 'ask',
-          flowId: '8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b',
+          flowId: PAIRING_FLOW_ID,
           message: 'Cloudy emailed a code',
           fields: [{ key: 'code', type: 'text', label: 'Code', isRequired: true, maxLength: 16 }],
         };
+      },
+    ),
+    hub.serve(
+      busSubjects.service(HUB_SERVICE, HUB_PAIRING_POLL_METHOD),
+      pairingFlowRequestSchema,
+      (request): PairingStep => {
+        accountRequests.push({ method: HUB_PAIRING_POLL_METHOD, payload: request });
+
+        return {
+          kind: 'link',
+          flowId: request.flowId,
+          message: 'Approve in the Cloudy app',
+          pollMs: 2000,
+        };
+      },
+    ),
+    hub.serve(
+      busSubjects.service(HUB_SERVICE, HUB_PAIRING_ANSWER_METHOD),
+      pairingAnswerRequestSchema,
+      (request): PairingStep => {
+        accountRequests.push({ method: HUB_PAIRING_ANSWER_METHOD, payload: request });
+
+        return {
+          kind: 'connected',
+          result: {
+            type: 'account',
+            account: {
+              vendorId: 'cloudy',
+              id: 'uid-42',
+              label: 'owner@example.com',
+              status: 'connected',
+              lastError: null,
+              connectedAt: new Date('2026-12-03T10:00:00Z'),
+              updatedAt: new Date('2026-12-03T10:00:00Z'),
+            },
+          },
+        };
+      },
+    ),
+    hub.serve(
+      busSubjects.service(HUB_SERVICE, HUB_PAIRING_CANCEL_METHOD),
+      pairingFlowRequestSchema,
+      (request): { wasWaiting: boolean } => {
+        accountRequests.push({ method: HUB_PAIRING_CANCEL_METHOD, payload: request });
+
+        return { wasWaiting: true };
       },
     ),
     hub.serve(

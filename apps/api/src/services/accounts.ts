@@ -1,22 +1,17 @@
 /**
  * The accounts an integration signs in with, as `api` serves them (API.md, "Integrations").
  *
- * The hub runs the sign-in and keeps the accounts; this file checks what the owner typed against
- * what the vendor's `account.json` asks, seals its secrets before they cross the bus, and hands
- * each step on. What is listed of an account is read here, from the registry, without what it
+ * The hub runs the sign-in, a pairing flow of owner `account`, and keeps the accounts; this file
+ * checks what the owner typed against what the vendor's `account.json` asks and seals its secrets
+ * before they cross the bus. Its later steps are any flow's (`pairing.ts`). What is listed of an account is read here, from the registry, without what it
  * signed in with - `credentials` and `session` never leave the row.
  */
 import { eq } from 'drizzle-orm';
-import { z } from 'zod';
 
 import {
-  accountStepSchema,
   accountSignOutReplySchema,
   busSubjects,
   ConflictError,
-  HUB_ACCOUNT_ANSWER_METHOD,
-  HUB_ACCOUNT_BEGIN_METHOD,
-  HUB_ACCOUNT_POLL_METHOD,
   HUB_ACCOUNT_SIGN_OUT_METHOD,
   HUB_SERVICE,
   NotFoundError,
@@ -24,26 +19,17 @@ import {
   setupValueSchema,
   ValidationError,
   type AccountStatus,
-  type AccountStep,
   type IntegrationAccountView,
   type IntegrationVendor,
-  type JsonObject,
+  type PairingStep,
 } from '@nebulahome/contracts';
 import { schema, sealSecrets, type Database } from '@nebulahome/db';
 
 import { busOf, listCatalogue, type IntegrationsContext } from './integrations.js';
+import { beginPairing } from './pairing.js';
 
-/**
- * How long a sign-in step may take across the bus: the hub gives the cloud a minute, and this
- * waits a little longer so the hub's own answer - a failure in words - arrives first.
- */
-const STEP_TIMEOUT_MS = 65_000;
-
-/** What starting a sign-in takes. */
-export const accountBeginBodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
-
-/** What answering a sign-in's question takes. */
-export const accountAnswerBodySchema = z.object({ answers: z.record(z.string(), z.unknown()) });
+/** How long signing out may take across the bus: the hub tells the cloud, a minute at most. */
+const SIGN_OUT_TIMEOUT_MS = 65_000;
 
 /**
  * Every account of every vendor, or of one, as the vendor's page lists them.
@@ -124,7 +110,7 @@ async function vendorWithAccount(
 }
 
 /**
- * Starts signing in: checks what was typed, seals its secrets, and asks the hub.
+ * Starts signing in: checks what was typed, seals its secrets, and begins the hub's flow.
  *
  * @param context - The request's collaborators.
  * @param vendorId - Which vendor.
@@ -136,7 +122,7 @@ export async function beginSignIn(
   context: IntegrationsContext,
   vendorId: string,
   values: Record<string, unknown>,
-): Promise<AccountStep> {
+): Promise<PairingStep> {
   const vendor = await vendorWithAccount(context, vendorId);
   const group = vendor.account.fields;
   const checked = setupValueSchema(group, 'complete').safeParse(values);
@@ -158,52 +144,11 @@ export async function beginSignIn(
     context.secretsKey,
   );
 
-  return busOf(context).request(
-    busSubjects.service(HUB_SERVICE, HUB_ACCOUNT_BEGIN_METHOD),
-    { vendorId, values: sealed },
-    accountStepSchema,
-    { traceId: context.traceId, timeoutMs: STEP_TIMEOUT_MS },
-  );
-}
-
-/**
- * Carries a sign-in on with the answers to its question.
- *
- * @param context - The request's collaborators.
- * @param flowId - The flow.
- * @param answers - What the owner answered.
- * @returns The next step.
- */
-export async function answerSignIn(
-  context: IntegrationsContext,
-  flowId: string,
-  answers: Record<string, unknown>,
-): Promise<AccountStep> {
-  return busOf(context).request(
-    busSubjects.service(HUB_SERVICE, HUB_ACCOUNT_ANSWER_METHOD),
-    { flowId, answers: answers as JsonObject },
-    accountStepSchema,
-    { traceId: context.traceId, timeoutMs: STEP_TIMEOUT_MS },
-  );
-}
-
-/**
- * Asks whether the page a sign-in sent the owner to was approved.
- *
- * @param context - The request's collaborators.
- * @param flowId - The flow.
- * @returns The next step.
- */
-export async function pollSignIn(
-  context: IntegrationsContext,
-  flowId: string,
-): Promise<AccountStep> {
-  return busOf(context).request(
-    busSubjects.service(HUB_SERVICE, HUB_ACCOUNT_POLL_METHOD),
-    { flowId },
-    accountStepSchema,
-    { traceId: context.traceId, timeoutMs: STEP_TIMEOUT_MS },
-  );
+  return beginPairing(context, {
+    target: { owner: 'account', vendorId },
+    values: sealed,
+    fromAccount: {},
+  });
 }
 
 /**
@@ -224,7 +169,7 @@ export async function signOutAccount(
     busSubjects.service(HUB_SERVICE, HUB_ACCOUNT_SIGN_OUT_METHOD),
     { vendorId, accountId },
     accountSignOutReplySchema,
-    { traceId: context.traceId, timeoutMs: STEP_TIMEOUT_MS },
+    { traceId: context.traceId, timeoutMs: SIGN_OUT_TIMEOUT_MS },
   );
 
   return reply.wasSignedIn;

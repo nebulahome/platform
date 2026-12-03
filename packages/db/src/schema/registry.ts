@@ -319,6 +319,12 @@ export const infraredButtons = registrySchema.table(
     remoteId: uuid('remote_id')
       .notNull()
       .references(() => infraredRemotes.id, { onDelete: 'cascade' }),
+
+    /**
+     * The key of its `button` entity, unique in the remote: written once when it is learned, from
+     * its name then, and never changed, so a rename keeps the entity and its history.
+     */
+    key: text('key').notNull(),
     name: text('name').notNull(),
     icon: text('icon'),
 
@@ -331,7 +337,10 @@ export const infraredButtons = registrySchema.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [unique('infrared_buttons_cell_unique').on(table.remoteId, table.cell)],
+  (table) => [
+    unique('infrared_buttons_cell_unique').on(table.remoteId, table.cell),
+    unique('infrared_buttons_key_unique').on(table.remoteId, table.key),
+  ],
 );
 
 /**

@@ -11,8 +11,9 @@ import {
 } from '@nebulahome/contracts';
 
 import {
-  answerAccountSignIn,
+  answerPairing,
   beginAccountSignIn,
+  cancelPairing,
   deleteDevice,
   previewDeviceRemoval,
   signOutOfAccount,
@@ -26,8 +27,9 @@ vi.mock('@/library/api', async (importOriginal) => ({
   // The query keys, and what the removal preview's modules read at load.
   ...(await importOriginal<object>()),
   beginAccountSignIn: vi.fn(),
-  answerAccountSignIn: vi.fn(),
-  pollAccountSignIn: vi.fn(),
+  answerPairing: vi.fn(),
+  pollPairing: vi.fn(),
+  cancelPairing: vi.fn(() => Promise.resolve()),
   signOutOfAccount: vi.fn(),
   deleteDevice: vi.fn(),
   previewDeviceRemoval: vi.fn(),
@@ -130,7 +132,8 @@ const NOTHING_ELSE: DeviceRemoval = {
 
 beforeEach(() => {
   vi.mocked(beginAccountSignIn).mockReset();
-  vi.mocked(answerAccountSignIn).mockReset();
+  vi.mocked(answerPairing).mockReset();
+  vi.mocked(cancelPairing).mockClear();
   vi.mocked(signOutOfAccount).mockReset();
   vi.mocked(deleteDevice).mockReset();
   vi.mocked(previewDeviceRemoval).mockReset().mockResolvedValue(NOTHING_ELSE);
@@ -144,7 +147,10 @@ describe('VendorAccounts', () => {
       message: 'ECOVACS emailed a code to ow…@example.com',
       fields: [{ key: 'code', type: 'text', label: 'Code', isRequired: true, maxLength: 16 }],
     });
-    vi.mocked(answerAccountSignIn).mockResolvedValue({ kind: 'connected', account: SIGNED_IN });
+    vi.mocked(answerPairing).mockResolvedValue({
+      kind: 'connected',
+      result: { type: 'account', account: SIGNED_IN },
+    });
     renderPanel(ecovacs());
 
     expect(screen.getByText(/No ECOVACS HOME account signed in yet/u)).toBeTruthy();
@@ -166,11 +172,35 @@ describe('VendorAccounts', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(await screen.findByText(/Signed in as owner@example.com/u)).toBeTruthy();
-    expect(answerAccountSignIn).toHaveBeenCalledWith(
-      'ecovacs',
-      '8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b',
-      { code: '123456' },
-    );
+    expect(answerPairing).toHaveBeenCalledWith('8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b', {
+      code: '123456',
+    });
+    expect(cancelPairing).not.toHaveBeenCalled();
+  });
+
+  it('cancels a sign-in shut while it waits on the owner', async () => {
+    vi.mocked(beginAccountSignIn).mockResolvedValue({
+      kind: 'link',
+      flowId: '8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b',
+      message: 'Approve in the ECOVACS app',
+      pollMs: 60_000,
+    });
+    renderPanel(ecovacs());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.change(await screen.findByLabelText(/Email/u), {
+      target: { value: 'owner@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/u), { target: { value: 'hunter2' } });
+    fireEvent.click(last(screen.getAllByRole('button', { name: 'Sign in' })));
+
+    // No page to open: the owner approves in the app.
+    expect(await screen.findByText('Approve in the ECOVACS app')).toBeTruthy();
+    expect(screen.queryByText('Open the page')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(cancelPairing).toHaveBeenCalledWith('8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b');
   });
 
   it('puts a failure under the field it blames, keeping what was typed', async () => {
@@ -178,6 +208,7 @@ describe('VendorAccounts', () => {
       kind: 'failed',
       message: 'ECOVACS does not know this password',
       field: 'password',
+      canAddAnyway: false,
     });
     renderPanel(ecovacs());
 

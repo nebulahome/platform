@@ -1,7 +1,7 @@
 /**
  * The Infrared broker's tables against a real database: what the store writes is what migration
- * 0003 made, a cell holds one button, a remote's buttons go with it, and a remote lets go of its
- * blaster with the blaster's instance.
+ * 0003 made, a cell holds one button, a button's key is written once, a remote's buttons go with
+ * it, and a remote lets go of its blaster with the blaster's instance.
  *
  * Requires the development stack, migrated:
  *
@@ -49,7 +49,7 @@ afterAll(async () => {
 });
 
 describe('the Infrared store', () => {
-  it('keeps a remote and its buttons, one a cell, and drops them together', async () => {
+  it('keeps a remote and its buttons, one a cell, each key fixed, and drops them together', async () => {
     const remote = await store.saveRemote({
       name: 'TV',
       kind: 'tv',
@@ -64,22 +64,36 @@ describe('the Infrared store', () => {
 
     const power = await store.saveButton({
       remoteId: remote.id,
+      key: 'power',
       name: 'Power',
       icon: 'power',
       cell: 0,
       code: CODE,
     });
 
-    expect(power).toMatchObject({ cell: 0, code: CODE, lastPressedAt: null });
+    expect(power).toMatchObject({ key: 'power', cell: 0, code: CODE, lastPressedAt: null });
     await expect(
-      store.saveButton({ remoteId: remote.id, name: 'Mute', icon: null, cell: 0, code: CODE }),
+      store.saveButton({
+        remoteId: remote.id,
+        key: 'mute',
+        name: 'Mute',
+        icon: null,
+        cell: 0,
+        code: CODE,
+      }),
     ).rejects.toThrow(ConflictError);
 
     const at = new Date('2026-10-27T21:00:00Z');
 
     await store.notePressed(power.id, at);
     expect(await store.buttons()).toEqual([{ ...power, lastPressedAt: at }]);
-    expect((await store.saveButton({ ...power, cell: 4 })).lastPressedAt).toEqual(at);
+    // A change keeps the key the button was learned with, whatever it is handed.
+    expect(
+      await store.saveButton({ ...power, key: 'on_off', name: 'On/Off', cell: 4 }),
+    ).toMatchObject({
+      key: 'power',
+      lastPressedAt: at,
+    });
 
     expect(await store.removeRemote(remote.id)).toBe(true);
     expect(await store.buttons()).toEqual([]);

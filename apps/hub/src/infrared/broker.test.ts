@@ -232,6 +232,27 @@ describe('the Infrared broker', () => {
     });
   });
 
+  it('keys a button once, when it is learned: a namesake is numbered, a rename keeps the key', async () => {
+    const { broker } = await rig();
+    const tv = await broker.saveRemote({ name: 'TV', kind: 'tv', blasterId: PRO, columns: 3 });
+    const power = await broker.saveButton({
+      remoteId: tv.id,
+      name: 'Power',
+      icon: null,
+      code: POWER,
+    });
+
+    await broker.saveButton({ remoteId: tv.id, name: 'Power', icon: null, code: GATE });
+    await broker.saveButton({ ...power, remoteId: tv.id, name: 'On/Off' });
+    await broker.importButtons(tv.id, [{ name: 'Power', icon: null, code: POWER }]);
+
+    expect(broker.devices()[0]?.device.buttons.map(({ key, name }) => ({ key, name }))).toEqual([
+      { key: 'power', name: 'On/Off' },
+      { key: 'power2', name: 'Power' },
+      { key: 'power3', name: 'Power' },
+    ]);
+  });
+
   it('learns a code: listening, then captured with its protocol', async () => {
     const { broker, sent, answers } = await rig();
     let hear: (code: unknown) => void = () => undefined;

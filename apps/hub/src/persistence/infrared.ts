@@ -37,6 +37,9 @@ export type StoredInfraredRemote = {
 export type StoredInfraredButton = {
   readonly id: string;
   readonly remoteId: string;
+
+  /** Its entity's key, unique in the remote: written when it is learned, never changed after. */
+  readonly key: string;
   readonly name: string;
   readonly icon: string | null;
   readonly cell: number;
@@ -47,7 +50,10 @@ export type StoredInfraredButton = {
 /** A remote to save: new when it has no id. */
 type NewRemote = Omit<StoredInfraredRemote, 'id'> & { readonly id?: string | undefined };
 
-/** A button to save: new when it has no id. Its last press is the broker's to note. */
+/**
+ * A button to save: new when it has no id. Its last press is the broker's to note; its key is
+ * written with a new button and left as it is by a change.
+ */
 type NewButton = Omit<StoredInfraredButton, 'id' | 'lastPressedAt'> & {
   readonly id?: string | undefined;
 };
@@ -126,6 +132,7 @@ function buttonOf(row: typeof buttons.$inferSelect): StoredInfraredButton | unde
     ? {
         id: row.id,
         remoteId: row.remoteId,
+        key: row.key,
         name: row.name,
         icon: iconIdSchema.safeParse(row.icon).success ? row.icon : null,
         cell: row.cell,
@@ -230,7 +237,10 @@ class DatabaseInfraredStore implements InfraredStore {
     try {
       [row] =
         button.id === undefined
-          ? await this.#db.insert(buttons).values(values).returning()
+          ? await this.#db
+              .insert(buttons)
+              .values({ ...values, key: button.key })
+              .returning()
           : await this.#db.update(buttons).set(values).where(eq(buttons.id, button.id)).returning();
     } catch (error: unknown) {
       throw isUniqueViolation(error) ? takenCellError(button) : error;
@@ -371,6 +381,7 @@ class MemoryInfraredStore implements InfraredStore {
     const saved = {
       ...button,
       id: button.id ?? randomUUID(),
+      key: previous?.key ?? button.key,
       lastPressedAt: previous?.lastPressedAt ?? null,
     };
 

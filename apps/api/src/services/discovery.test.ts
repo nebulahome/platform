@@ -21,6 +21,7 @@ import { adoptionOf } from './discovery.js';
 function candidate(change: Record<string, unknown> = {}): DiscoveredDevice {
   return discoveredDeviceSchema.parse({
     id: '0123456789abcdef',
+    connectionId: 'lan',
     vendorId: 'bambu-lab',
     driverId: 'printer',
     kind: 'bambu-lab/printer',

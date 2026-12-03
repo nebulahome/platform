@@ -98,9 +98,9 @@ import {
   MAX_PAGE_LIMIT,
   pageSchema,
   accountSignOutReplySchema,
-  accountStepSchema,
+  pairingStepSchema,
   triggerAutomationReplySchema,
-  type AccountStep,
+  type PairingStep,
   type TriggerAutomationReply,
 } from '@nebulahome/contracts';
 
@@ -1164,55 +1164,54 @@ export async function updateVendorConfig(
 }
 
 /**
- * Starts signing in to one of a vendor's accounts.
+ * Starts signing in to one of a vendor's accounts: a pairing flow, carried on by its id.
  *
  * @param vendorId - The vendor.
  * @param values - What the owner typed.
- * @returns The first step: connected, a question, a page to approve on, or why it failed.
+ * @returns The first step: connected, a question, something to do elsewhere, or why it failed.
  */
 export async function beginAccountSignIn(
   vendorId: string,
   values: JsonObject,
-): Promise<AccountStep> {
-  return apiRequest(`/integrations/vendors/${vendorId}/accounts`, accountStepSchema, {
+): Promise<PairingStep> {
+  return apiRequest(`/integrations/vendors/${vendorId}/accounts`, pairingStepSchema, {
     method: 'POST',
     body: { values },
   });
 }
 
 /**
- * Answers what a sign-in asked.
+ * Answers what a pairing flow asked.
  *
- * @param vendorId - The vendor.
- * @param flowId - The sign-in.
+ * @param flowId - The flow.
  * @param answers - What the owner answered.
  * @returns The next step.
  */
-export async function answerAccountSignIn(
-  vendorId: string,
-  flowId: string,
-  answers: JsonObject,
-): Promise<AccountStep> {
-  return apiRequest(
-    `/integrations/vendors/${vendorId}/accounts/flows/${flowId}`,
-    accountStepSchema,
-    { method: 'POST', body: { answers } },
-  );
+export async function answerPairing(flowId: string, answers: JsonObject): Promise<PairingStep> {
+  return apiRequest(`/pairing/${flowId}/answer`, pairingStepSchema, {
+    method: 'POST',
+    body: { answers },
+  });
 }
 
 /**
- * Asks whether the page a sign-in sent the owner to was approved.
+ * Asks whether what a pairing flow's `link` step waits for has happened.
  *
- * @param vendorId - The vendor.
- * @param flowId - The sign-in.
- * @returns The next step: the same page while it was not.
+ * @param flowId - The flow.
+ * @returns The next step: the same one while it has not.
  */
-export async function pollAccountSignIn(vendorId: string, flowId: string): Promise<AccountStep> {
-  return apiRequest(
-    `/integrations/vendors/${vendorId}/accounts/flows/${flowId}/poll`,
-    accountStepSchema,
-    { method: 'POST' },
-  );
+export async function pollPairing(flowId: string): Promise<PairingStep> {
+  return apiRequest(`/pairing/${flowId}/poll`, pairingStepSchema, { method: 'POST' });
+}
+
+/**
+ * Cancels a pairing flow, so the hub forgets what it holds.
+ *
+ * @param flowId - The flow.
+ * @returns A promise that settles once it is forgotten.
+ */
+export async function cancelPairing(flowId: string): Promise<void> {
+  await apiRequest(`/pairing/${flowId}`, z.undefined(), { method: 'DELETE' });
 }
 
 /**

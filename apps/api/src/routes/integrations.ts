@@ -16,7 +16,6 @@ import { z } from 'zod';
 
 import {
   accountSignOutReplySchema,
-  accountStepSchema,
   hubDetailSchema,
   integrationCatalogueQuerySchema,
   integrationInstallBodySchema,
@@ -26,7 +25,6 @@ import {
   integrationVendorConfigUpdateSchema,
   integrationVendorViewSchema,
   VENDOR_ID_PATTERN,
-  type AccountStep,
   type HubDetail,
   type IntegrationInstallReply,
   type IntegrationRemoved,
@@ -37,14 +35,7 @@ import {
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
-import {
-  accountAnswerBodySchema,
-  accountBeginBodySchema,
-  answerSignIn,
-  beginSignIn,
-  pollSignIn,
-  signOutAccount,
-} from '../services/accounts.js';
+import { signOutAccount } from '../services/accounts.js';
 import { audited, auditOrigin } from '../services/audit.js';
 import {
   installIntegration,
@@ -61,9 +52,6 @@ const vendorParamsSchema = z.object({ vendorId: z.string().min(1).max(64) });
 
 /** Which integration of the Hub a request is about: a vendor's id, as the Hub's paths take it. */
 const catalogueParamsSchema = z.object({ vendorId: z.string().regex(VENDOR_ID_PATTERN) });
-
-/** Which sign-in of which vendor a request is about. */
-const flowParamsSchema = vendorParamsSchema.extend({ flowId: z.uuid() });
 
 /** Which account of which vendor a request is about. */
 const accountParamsSchema = vendorParamsSchema.extend({
@@ -308,143 +296,6 @@ export function registerIntegrationRoutes(
       });
 
       return vendor;
-    },
-  );
-
-  /**
-   * Records a sign-in that ended connected in the audit log.
-   *
-   * @param route - The request.
-   * @param route.identity - Who signed in.
-   * @param route.request - Where from, and its trace.
-   * @param route.request.ip - The address.
-   * @param route.request.traceId - The trace.
-   * @param vendorId - Which vendor.
-   * @param step - What the hub answered.
-   * @returns Once it is recorded, when there was anything to record.
-   */
-  const auditConnected = async (
-    route: {
-      readonly identity: Parameters<typeof requirePermission>[0];
-      readonly request: { readonly ip: string; readonly traceId: string };
-    },
-    vendorId: string,
-    step: AccountStep,
-  ): Promise<void> => {
-    if (step.kind !== 'connected') {
-      return;
-    }
-
-    await context.audit.record({
-      action: 'integration.account.sign_in',
-      resourceType: 'integration',
-      resourceId: vendorId,
-      result: 'success',
-      ...auditOrigin(route),
-      details: { vendor: vendorId, account: step.account.id },
-    });
-  };
-
-  defineRoute(
-    environment,
-    {
-      method: 'POST',
-      url: '/integrations/vendors/:vendorId/accounts',
-      summary: "Start signing in to a vendor's account",
-      tag: 'Integrations',
-      permission: 'integration:configure',
-      params: vendorParamsSchema,
-      body: accountBeginBodySchema,
-      response: accountStepSchema,
-      successStatus: 200,
-    },
-
-    /**
-     * Signs in with what the owner typed.
-     *
-     * @param route - The values, the vendor and who is asking.
-     * @returns The first step: connected, a question, a page to approve on, or why it failed.
-     */
-    async (route): Promise<AccountStep> => {
-      requirePermission(route.identity, 'integration:configure');
-
-      const step = await beginSignIn(
-        forRequest(context, route.request.traceId),
-        route.params.vendorId,
-        route.body.values,
-      );
-
-      await auditConnected(route, route.params.vendorId, step);
-
-      return step;
-    },
-  );
-
-  defineRoute(
-    environment,
-    {
-      method: 'POST',
-      url: '/integrations/vendors/:vendorId/accounts/flows/:flowId',
-      summary: 'Answer what a sign-in asked',
-      tag: 'Integrations',
-      permission: 'integration:configure',
-      params: flowParamsSchema,
-      body: accountAnswerBodySchema,
-      response: accountStepSchema,
-      successStatus: 200,
-    },
-
-    /**
-     * Carries a sign-in on with the answers to its question.
-     *
-     * @param route - The answers, the flow and who is asking.
-     * @returns The next step.
-     */
-    async (route): Promise<AccountStep> => {
-      requirePermission(route.identity, 'integration:configure');
-
-      const step = await answerSignIn(
-        forRequest(context, route.request.traceId),
-        route.params.flowId,
-        route.body.answers,
-      );
-
-      await auditConnected(route, route.params.vendorId, step);
-
-      return step;
-    },
-  );
-
-  defineRoute(
-    environment,
-    {
-      method: 'POST',
-      url: '/integrations/vendors/:vendorId/accounts/flows/:flowId/poll',
-      summary: 'Ask whether a sign-in was approved',
-      tag: 'Integrations',
-      permission: 'integration:configure',
-      params: flowParamsSchema,
-      response: accountStepSchema,
-      successStatus: 200,
-    },
-
-    /**
-     * Asks whether the page a sign-in sent the owner to was approved.
-     *
-     * @param route - The flow and who is asking.
-     * @returns The next step: the same page again while it was not.
-     */
-    async (route): Promise<AccountStep> => {
-      requirePermission(route.identity, 'integration:configure');
-
-      const step = await pollSignIn(
-        forRequest(context, route.request.traceId),
-        route.params.flowId,
-      );
-
-      await auditConnected(route, route.params.vendorId, step);
-
-      return step;
     },
   );
 
