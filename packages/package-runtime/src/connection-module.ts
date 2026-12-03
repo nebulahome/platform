@@ -13,7 +13,10 @@ import type { JsonObject, SetupField } from '@nebulahome/contracts';
 
 import type { BundleSdk } from './sdk.js';
 
-/** A device a connection module recognised. */
+/**
+ * A device a connection module recognised. Also the payload every listener without identify rules
+ * reports a device in - a cloud's, a gateway's children's - so there is one device shape (`Sighting`).
+ */
 export type ConnectionDevice = {
   /** What makes it the same device next time: a MAC, a serial, the cloud's id for it. */
   readonly externalId: string;

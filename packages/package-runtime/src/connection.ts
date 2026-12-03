@@ -180,6 +180,12 @@ const brokerConnections = [
     kind: z.literal('broker'),
     use: z.literal('serial'),
     match: serialDiscoverySchema,
+
+    /**
+     * The transports spoken over the port the broker hands a device: its own declared here, by
+     * name and module, as a device connection declares one.
+     */
+    transports: z.array(connectionTransportSchema).min(1).max(8),
   }),
   z.strictObject({
     ...connectionBase,
@@ -330,39 +336,36 @@ export const MODULE_SIGHTING_IDENTITY: DiscoveryIdentity = {
 };
 
 /**
+ * The transport entries a connection lists, as written: every kind but a broker lists them, and so
+ * does the serial broker - what is spoken over the port it hands a device.
+ *
+ * @param connection - The connection.
+ * @returns Its entries; none for a broker of another kind, whose transport is the platform's.
+ */
+export function declaredTransportsOf(connection: ConnectionFile): readonly ConnectionTransport[] {
+  return connection.kind !== 'broker' || connection.use === 'serial' ? connection.transports : [];
+}
+
+/**
  * The transports a connection carries its devices on, by id: those it lists - its own qualified by
- * the vendor - or, for a broker connection, its broker's: the serial broker's are those of the
- * vendor's `serial` drivers, which it hands a port.
+ * the vendor - or, for a broker connection other than serial, its broker's.
  *
  * @param vendorId - The vendor, which qualifies a transport declared here.
  * @param connection - The connection.
- * @param drivers - The vendor's drivers, for the serial broker's.
  * @returns The ids, each once.
  */
-export function transportsOf(
-  vendorId: string,
-  connection: ConnectionFile,
-  drivers: readonly ConnectedDriver[],
-): string[] {
-  if (connection.kind !== 'broker') {
-    return [
-      ...new Set(
-        connection.transports.map((entry) =>
-          typeof entry === 'string' ? entry : `${vendorId}/${entry.name}`,
-        ),
-      ),
-    ];
+export function transportsOf(vendorId: string, connection: ConnectionFile): string[] {
+  if (connection.kind === 'broker' && connection.use !== 'serial') {
+    return [connection.use === 'infrared' ? INFRARED_TRANSPORT : BROKER_TRANSPORTS[connection.use]];
   }
 
-  if (connection.use === 'serial') {
-    return [
-      ...new Set(
-        drivers.filter((driver) => driver.kind === 'serial').map((driver) => driver.transport),
+  return [
+    ...new Set(
+      declaredTransportsOf(connection).map((entry) =>
+        typeof entry === 'string' ? entry : `${vendorId}/${entry.name}`,
       ),
-    ];
-  }
-
-  return [connection.use === 'infrared' ? INFRARED_TRANSPORT : BROKER_TRANSPORTS[connection.use]];
+    ),
+  ];
 }
 
 /**
@@ -387,7 +390,7 @@ export function listsDriver(
     return driver.kind === connection.use;
   }
 
-  return transportsOf(vendorId, connection, []).includes(driver.transport);
+  return transportsOf(vendorId, connection).includes(driver.transport);
 }
 
 /**
@@ -478,14 +481,17 @@ export function composeDiscovery(connection: ConnectionFile): VendorDiscovery | 
 export function connectionModulesOf(connection: ConnectionFile): string[] {
   const named: string[] = typeof connection.adopt === 'string' ? [] : [connection.adopt.module];
 
+  named.push(
+    ...declaredTransportsOf(connection).flatMap((entry) =>
+      typeof entry === 'string' ? [] : [entry.module],
+    ),
+  );
+
   if (connection.kind === 'broker') {
-    return named;
+    return [...new Set(named)];
   }
 
-  named.push(
-    ...connection.transports.flatMap((entry) => (typeof entry === 'string' ? [] : [entry.module])),
-    ...connection.streams.map((stream) => stream.module),
-  );
+  named.push(...connection.streams.map((stream) => stream.module));
 
   if (connection.kind === 'service') {
     return [...new Set(named)];

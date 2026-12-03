@@ -783,6 +783,13 @@ export function associateBroker(
  *
  * `config` is what reaches it in the transport's own terms - `{ host }` - and becomes the
  * device's connection once adopted. `payload` is what identity and match read.
+ *
+ * Which shape `payload` has depends on the connection that listens. A device or gateway connection
+ * with identify rules reads it by the paths of their `identity`. Every other listener - a cloud's,
+ * a gateway's children's, one of a connection recognised by a module - reports each device in the
+ * one shape a connection module answers `connected` with (`ConnectionDevice`): `externalId`,
+ * `modelCode`, and `name`, `mac`, `serialNumber` and `swVersion` when it knows them
+ * (`MODULE_SIGHTING_IDENTITY` in `connection.ts`).
  */
 export type Sighting = {
   readonly config: JsonObject;
@@ -845,7 +852,11 @@ export type DiscoveryListenContext = {
   readonly accounts?: () => Promise<readonly AccountHandle[]>;
 };
 
-/** A vendor's own listener, for a protocol the platform does not speak. */
+/**
+ * A vendor's own listener: a protocol the platform does not speak, a cloud's device list, a
+ * gateway's children. Each device it reports is a {@link Sighting}, its payload in the shape that
+ * says.
+ */
 export type DiscoverySource = {
   /**
    * Listens until the signal ends it, reporting every device heard.

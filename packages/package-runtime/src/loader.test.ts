@@ -608,6 +608,40 @@ describe('loadBundleDirectory', () => {
     expect(vendors[0]?.hasCode).toBe(true);
   });
 
+  it('takes the transport spoken over a serial port from the serial broker connection itself', async () => {
+    await write('acme', { 'manifest.json': VENDOR });
+    await write('acme/connections/usb', {
+      'connection.json': {
+        id: 'usb',
+        kind: 'broker',
+        use: 'serial',
+        match: { match: [{ path: 'vendorId', equals: '0665' }] },
+        transports: [{ name: 'line', module: './line.js' }],
+      },
+      'line.js': TRANSPORT.replace("'acme/wire'", "'acme/line'"),
+    });
+    await write('acme/drivers/ups', {
+      'driver.json': {
+        id: 'ups',
+        name: 'UPS',
+        transport: 'acme/line',
+        kind: 'serial',
+        serial: { baudRate: 2400 },
+        entry: './index.js',
+      },
+      'index.js': "export default { transport: 'acme/line' };",
+    });
+
+    const { vendors, failures } = await loadBundleDirectory({ directory: root, ...options() });
+
+    expect(failures).toEqual([]);
+    expect(vendors[0]?.ownTransports.map((transport) => transport.id)).toEqual(['acme/line']);
+    expect(vendors[0]?.connections.map(({ file, transports }) => [file.id, transports])).toEqual([
+      ['usb', ['acme/line']],
+    ]);
+    expect(vendors[0]?.drivers[0]?.connectionIds).toEqual(['usb']);
+  });
+
   it('loads each connection: its plan, where it listens, its judge and its identify module', async () => {
     await writeVendor('acme', VENDOR, {
       ...LAN,

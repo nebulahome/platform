@@ -136,7 +136,7 @@ describe('transportsOf and listsDriver', () => {
   it('qualifies a transport declared here, and reaches the drivers on what it lists', () => {
     const lan = parse(LAN);
 
-    expect(transportsOf('acme', lan, [])).toEqual(['http', 'acme/lan']);
+    expect(transportsOf('acme', lan)).toEqual(['http', 'acme/lan']);
     expect(listsDriver('acme', lan, { kind: 'declarative', transport: 'acme/lan' })).toBe(true);
     expect(listsDriver('acme', lan, { kind: 'declarative', transport: 'matter' })).toBe(false);
   });
@@ -153,17 +153,40 @@ describe('transportsOf and listsDriver', () => {
       kind: 'broker',
       use: 'serial',
       match: { match: [{ path: 'vendorId', equals: '10c4' }] },
+      transports: [{ name: 'line', module: './line.js' }],
     });
     const relay = { kind: 'serial', transport: 'acme/line' };
 
-    expect(transportsOf('acme', matter, [])).toEqual(['matter']);
+    expect(transportsOf('acme', matter)).toEqual(['matter']);
     expect(listsDriver('acme', matter, { kind: 'matter', transport: 'matter' })).toBe(true);
     expect(listsDriver('acme', serial, relay)).toBe(true);
     expect(listsDriver('acme', serial, { kind: 'code', transport: 'acme/line' })).toBe(false);
-    expect(transportsOf('acme', serial, [relay])).toEqual(['acme/line']);
-    expect(transportsOf('acme', parse({ id: 'ir', kind: 'broker', use: 'infrared' }), [])).toEqual([
+    expect(transportsOf('acme', serial)).toEqual(['acme/line']);
+    expect(transportsOf('acme', parse({ id: 'ir', kind: 'broker', use: 'infrared' }))).toEqual([
       'infrared',
     ]);
+  });
+
+  it('lets only the serial broker list transports: what is spoken over the port it hands', () => {
+    const usb = {
+      id: 'usb',
+      kind: 'broker',
+      use: 'serial',
+      match: { match: [{ path: 'vendorId', equals: '10c4' }] },
+    };
+
+    expect(problemsOf(usb)).not.toEqual([]);
+    expect(problemsOf({ ...usb, transports: [] })).not.toEqual([]);
+    expect(problemsOf({ ...usb, transports: ['acme/line'] })).toEqual([]);
+    expect(
+      problemsOf({
+        id: 'matter',
+        kind: 'broker',
+        use: 'matter',
+        match: { match: [{ path: 'vendorId', equals: 1 }] },
+        transports: ['matter'],
+      }),
+    ).not.toEqual([]);
   });
 });
 
@@ -180,5 +203,19 @@ describe('connectionModulesOf', () => {
         }),
       ),
     ).toEqual(['./listen.js', './transport.js', './camera.js', './identify.js']);
+  });
+
+  it("names the serial broker's own transport", () => {
+    expect(
+      connectionModulesOf(
+        parse({
+          id: 'usb',
+          kind: 'broker',
+          use: 'serial',
+          match: { match: [{ path: 'vendorId', equals: '10c4' }] },
+          transports: [{ name: 'line', module: './line.js' }],
+        }),
+      ),
+    ).toEqual(['./line.js']);
   });
 });

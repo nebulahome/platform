@@ -80,6 +80,7 @@ import {
   composeDiscovery,
   connectionFileSchema,
   connectionModulesOf,
+  declaredTransportsOf,
   listsDriver,
   transportsOf,
   type ConnectionFile,
@@ -1000,15 +1001,15 @@ function ownModulesOf(
 
   for (const connection of connections) {
     const { file } = connection;
-    const entries =
-      file.kind === 'broker'
-        ? []
-        : [
-            ...file.transports.flatMap((entry) =>
-              typeof entry === 'string' ? [] : [{ what: 'transport' as const, ...entry }],
-            ),
-            ...file.streams.map((stream) => ({ what: 'stream' as const, ...stream })),
-          ];
+    const entries = [
+      ...declaredTransportsOf(file).flatMap((entry) =>
+        typeof entry === 'string' ? [] : [{ what: 'transport' as const, ...entry }],
+      ),
+      ...(file.kind === 'broker' ? [] : file.streams).map((stream) => ({
+        what: 'stream' as const,
+        ...stream,
+      })),
+    ];
 
     for (const entry of entries) {
       const taken = declared[entry.what].get(entry.name);
@@ -1059,9 +1060,7 @@ function checkNamedTransports(
       ? file.identify.probe?.transport
       : undefined;
   const named = [
-    ...(file.kind === 'broker'
-      ? []
-      : file.transports.filter((entry): entry is string => typeof entry === 'string')),
+    ...declaredTransportsOf(file).filter((entry): entry is string => typeof entry === 'string'),
     ...(probe === undefined ? [] : [probe]),
   ];
 
@@ -1143,11 +1142,7 @@ function declareConnection(
 
   return {
     ...connection,
-    transports: transportsOf(
-      vendorId,
-      file,
-      reached.map((driver) => driver.manifest),
-    ),
+    transports: transportsOf(vendorId, file),
     driverIds: reached.map((driver) => driver.driverId),
     ...(discovery === undefined ? {} : { discovery }),
   };
