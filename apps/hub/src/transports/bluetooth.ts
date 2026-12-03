@@ -25,7 +25,7 @@ import {
 } from '@nebulahome/contracts';
 import {
   defineTransport,
-  type TransportConnection,
+  type TransportSession,
   type TransportContext,
   type TransportRequest,
   type TransportSubscription,
@@ -69,7 +69,7 @@ export function createBluetoothTransport(broker: BluetoothBroker) {
      *
      * @returns The one key.
      */
-    connectionKey: () => BLUETOOTH_TRANSPORT,
+    sessionKey: () => BLUETOOTH_TRANSPORT,
 
     /**
      * Delivers what the followed addresses advertise.
@@ -78,12 +78,12 @@ export function createBluetoothTransport(broker: BluetoothBroker) {
      * @param context - Where deliveries go.
      * @returns The connection.
      */
-    connect: (config, context: TransportContext): Promise<TransportConnection> => {
+    open: (config, context: TransportContext): Promise<TransportSession> => {
       let followed: ReadonlyMap<string, number | null> = new Map();
       const stop = broker.onAdvert((advert) => {
         if (followed.has(advert.address)) {
           context.deliver({
-            connectionKey: BLUETOOTH_TRANSPORT,
+            sessionKey: BLUETOOTH_TRANSPORT,
             deviceKey: advert.address,
             payload: jsonOf(advert),
           });
@@ -107,7 +107,7 @@ export function createBluetoothTransport(broker: BluetoothBroker) {
             request,
             (payload) => {
               context.deliver({
-                connectionKey: BLUETOOTH_TRANSPORT,
+                sessionKey: BLUETOOTH_TRANSPORT,
                 deviceKey: request.deviceKey,
                 payload,
               });

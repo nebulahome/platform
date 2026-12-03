@@ -115,7 +115,7 @@ export type {
 export type {
   Discovered,
   Transport,
-  TransportConnection,
+  TransportSession,
   TransportContext,
   TransportInbound,
   TransportLookContext,

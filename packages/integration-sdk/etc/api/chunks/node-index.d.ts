@@ -1436,7 +1436,7 @@ type TransportSubscription = {
 };
 /** Something a connection delivered without being asked. */
 type TransportInbound = {
-  readonly connectionKey: string;
+  readonly sessionKey: string;
   readonly deviceKey: string;
   /** Raw, as it arrived. Making sense of it is the integration's job. */
   readonly payload: unknown;
@@ -1481,7 +1481,7 @@ type TransportLookContext = {
   readonly account?: AccountHandle;
 };
 /** One live connection, shared by every instance whose configuration resolves to it. */
-type TransportConnection = {
+type TransportSession = {
   /** What this connection is shared under. */
   readonly key: string;
   /**
@@ -1535,7 +1535,7 @@ type Transport = {
    * @param config - The connection settings.
    * @returns The key this configuration's connection is shared under.
    */
-  connectionKey: (config: unknown) => string;
+  sessionKey: (config: unknown) => string;
   /**
    * Opens a connection.
    *
@@ -1543,7 +1543,7 @@ type Transport = {
    * @param context - Where inbound messages and status changes go.
    * @returns The connection, once it is usable.
    */
-  connect: (config: unknown, context: TransportContext) => Promise<TransportConnection>;
+  open: (config: unknown, context: TransportContext) => Promise<TransportSession>;
   /**
    * Looks for devices this transport can reach.
    *
@@ -1574,8 +1574,8 @@ type Transport = {
 type TransportSpec<TConfig> = {
   readonly id: string;
   readonly configSchema: z.ZodType<TConfig>;
-  connectionKey: (config: TConfig) => string;
-  connect: (config: TConfig, context: TransportContext) => Promise<TransportConnection>;
+  sessionKey: (config: TConfig) => string;
+  open: (config: TConfig, context: TransportContext) => Promise<TransportSession>;
   scan: (config: TConfig, scan: JsonObject, signal: AbortSignal, context?: TransportLookContext) => AsyncIterable<Discovered>;
   probe: (config: TConfig, signal: AbortSignal, context?: TransportLookContext) => Promise<string>;
 };
@@ -3661,7 +3661,7 @@ type AdoptionJudge = {
  * - a connection that listens without probing reads the model from the announcement;
  * - `ask` names only fields the connection has.
  */
-declare const connectionFileSchema: z.ZodUnion<readonly [z.ZodObject<{
+declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   find: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     mdns: z.ZodString;
   }, z.core.$strict>, z.ZodObject<{
@@ -3741,15 +3741,15 @@ declare const connectionFileSchema: z.ZodUnion<readonly [z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      matter: "matter";
-      modbus: "modbus";
-      mqtt: "mqtt";
-      serial: "serial";
       http: "http";
+      mqtt: "mqtt";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
+      modbus: "modbus";
+      matter: "matter";
       thread: "thread";
+      serial: "serial";
       ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
@@ -4059,15 +4059,15 @@ declare const connectionFileSchema: z.ZodUnion<readonly [z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      matter: "matter";
-      modbus: "modbus";
-      mqtt: "mqtt";
-      serial: "serial";
       http: "http";
+      mqtt: "mqtt";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
+      modbus: "modbus";
+      matter: "matter";
       thread: "thread";
+      serial: "serial";
       ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
@@ -4288,15 +4288,15 @@ declare const connectionFileSchema: z.ZodUnion<readonly [z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      matter: "matter";
-      modbus: "modbus";
-      mqtt: "mqtt";
-      serial: "serial";
       http: "http";
+      mqtt: "mqtt";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
+      modbus: "modbus";
+      matter: "matter";
       thread: "thread";
+      serial: "serial";
       ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
@@ -4523,15 +4523,15 @@ declare const connectionFileSchema: z.ZodUnion<readonly [z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      matter: "matter";
-      modbus: "modbus";
-      mqtt: "mqtt";
-      serial: "serial";
       http: "http";
+      mqtt: "mqtt";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
+      modbus: "modbus";
+      matter: "matter";
       thread: "thread";
+      serial: "serial";
       ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
@@ -4747,7 +4747,7 @@ declare const connectionFileSchema: z.ZodUnion<readonly [z.ZodObject<{
   }>, z.ZodObject<{
     module: z.ZodString;
   }, z.core.$strict>]>>;
-}, z.core.$strict>, z.ZodObject<{
+}, z.core.$strict>, z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
   kind: z.ZodLiteral<"broker">;
   use: z.ZodLiteral<"matter">;
   match: z.ZodObject<{
@@ -5506,15 +5506,15 @@ declare const connectionFileSchema: z.ZodUnion<readonly [z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      matter: "matter";
-      modbus: "modbus";
-      mqtt: "mqtt";
-      serial: "serial";
       http: "http";
+      mqtt: "mqtt";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
+      modbus: "modbus";
+      matter: "matter";
       thread: "thread";
+      serial: "serial";
       ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
@@ -6311,7 +6311,7 @@ declare const connectionFileSchema: z.ZodUnion<readonly [z.ZodObject<{
   }>, z.ZodObject<{
     module: z.ZodString;
   }, z.core.$strict>]>>;
-}, z.core.$strict>]>;
+}, z.core.$strict>], "use">], "kind">;
 /** A whole `connection.json`. */
 type ConnectionFile = z.output<typeof connectionFileSchema>;
 //#endregion

@@ -239,7 +239,7 @@ describe('subscriptions', () => {
 describe('toState', () => {
   it('maps a payload onto the canonical model', () => {
     const message = {
-      connectionKey: 'http:192.168.1.40',
+      sessionKey: 'http:192.168.1.40',
       deviceKey: '192.168.1.40',
       payload: { relay: { on: true, brightness: 40 } },
     };
@@ -256,7 +256,7 @@ describe('toState', () => {
     // Reports are partial by capability: a device that sent only its on/off state has not said
     // anything about brightness, and inventing a value would be worse than saying nothing.
     const message = {
-      connectionKey: 'http:192.168.1.40',
+      sessionKey: 'http:192.168.1.40',
       deviceKey: '192.168.1.40',
       payload: { relay: { on: true } },
     };
@@ -266,7 +266,7 @@ describe('toState', () => {
 
   it('says nothing at all about an entity the payload does not mention', () => {
     const message = {
-      connectionKey: 'http:192.168.1.40',
+      sessionKey: 'http:192.168.1.40',
       deviceKey: '192.168.1.40',
       payload: { unrelated: true },
     };
@@ -278,7 +278,7 @@ describe('toState', () => {
     // Firmware lies. A relay reporting `on` as the string "yes" must not put a malformed state
     // into the registry, and must not stop the rest of the payload being read either.
     const message = {
-      connectionKey: 'http:192.168.1.40',
+      sessionKey: 'http:192.168.1.40',
       deviceKey: '192.168.1.40',
       payload: { relay: { on: 'yes', brightness: 40 } },
     };
@@ -309,7 +309,7 @@ describe('toState', () => {
     );
     const mapping = { ...context(), entities: new EntityIds([[{ key: 'cover' }, cover]]) };
     const read = (payload: unknown): CapabilityState | undefined =>
-      shutter.toState({ connectionKey: 'c', deviceKey: 'd', payload }, mapping)[0]?.state;
+      shutter.toState({ sessionKey: 'c', deviceKey: 'd', payload }, mapping)[0]?.state;
 
     expect(read({ cover: { pos: 40, state: 'opening' } })).toEqual({
       cover: { position: 40, motion: 'opening' },
@@ -358,7 +358,7 @@ describe('toState with attributes', () => {
     const { integration: bridge, mapping } = pairing();
     const [report] = bridge.toState(
       {
-        connectionKey: 'c',
+        sessionKey: 'c',
         deviceKey: 'd',
         payload: { pairing: { state: 'enabled', endsAt: '2026-09-30T20:04:14.000Z' } },
       },
@@ -372,7 +372,7 @@ describe('toState with attributes', () => {
   it('leaves out an attribute no longer said, so it is gone rather than stale', () => {
     const { integration: bridge, mapping } = pairing();
     const [report] = bridge.toState(
-      { connectionKey: 'c', deviceKey: 'd', payload: { pairing: { state: 'disabled' } } },
+      { sessionKey: 'c', deviceKey: 'd', payload: { pairing: { state: 'disabled' } } },
       mapping,
     );
 
@@ -446,7 +446,7 @@ describe('toState for firmware', () => {
       read: (payload) =>
         new Map(
           built
-            .toState({ connectionKey: 'c', deviceKey: 'd', payload }, mapping)
+            .toState({ sessionKey: 'c', deviceKey: 'd', payload }, mapping)
             .map((report) => [report.entityId, report.state]),
         ),
     };
@@ -624,7 +624,7 @@ describe('toState for packed and moved readings', () => {
     return (payload) =>
       new Map(
         built
-          .toState({ connectionKey: 'c', deviceKey: 'd', payload }, mapping)
+          .toState({ sessionKey: 'c', deviceKey: 'd', payload }, mapping)
           .map((report) => [report.entityId, report.state]),
       );
   }
@@ -717,7 +717,7 @@ describe('an image entity', () => {
 
   it('reports which picture it is, and hands the picture over beside the state', () => {
     const [report] = imaging.toState(
-      { connectionKey: 'k', deviceKey: '192.168.1.40', payload: { map: { svg: '<svg/>' } } },
+      { sessionKey: 'k', deviceKey: '192.168.1.40', payload: { map: { svg: '<svg/>' } } },
       mapping,
     );
 
@@ -732,13 +732,13 @@ describe('an image entity', () => {
 
   it('changes its revision exactly when the picture changes, and says nothing without one', () => {
     const revisionOf = (svg: string): unknown =>
-      imaging.toState({ connectionKey: 'k', deviceKey: 'x', payload: { map: { svg } } }, mapping)[0]
+      imaging.toState({ sessionKey: 'k', deviceKey: 'x', payload: { map: { svg } } }, mapping)[0]
         ?.state.image?.revision;
 
     expect(revisionOf('<svg/>')).toBe(revisionOf('<svg/>'));
     expect(revisionOf('<svg/>')).not.toBe(revisionOf('<svg><g/></svg>'));
     expect(
-      imaging.toState({ connectionKey: 'k', deviceKey: 'x', payload: { other: 1 } }, mapping),
+      imaging.toState({ sessionKey: 'k', deviceKey: 'x', payload: { other: 1 } }, mapping),
     ).toEqual([]);
   });
 

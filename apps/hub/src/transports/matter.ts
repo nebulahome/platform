@@ -22,7 +22,7 @@ import {
   scopesOf,
   splitPath,
   type MatterInbound,
-  type TransportConnection,
+  type TransportSession,
   type TransportContext,
   type TransportRequest,
 } from '@nebulahome/package-runtime';
@@ -111,7 +111,7 @@ function deliverNode(
     };
 
     context.deliver({
-      connectionKey: MATTER_TRANSPORT,
+      sessionKey: MATTER_TRANSPORT,
       deviceKey: matterDeviceKey(nodeId, scope.endpoint),
       payload,
     });
@@ -134,7 +134,7 @@ export function createMatterTransport(broker: MatterBroker) {
      *
      * @returns The one key.
      */
-    connectionKey: () => MATTER_TRANSPORT,
+    sessionKey: () => MATTER_TRANSPORT,
 
     /**
      * Follows the fabric for every device on it.
@@ -144,7 +144,7 @@ export function createMatterTransport(broker: MatterBroker) {
      * @returns The connection.
      * @throws {Error} When the fabric is not open, with why.
      */
-    connect: (config, context): Promise<TransportConnection> => {
+    open: (config, context): Promise<TransportSession> => {
       broker.probe();
 
       const stop = broker.onNode((nodeId, paths) => {

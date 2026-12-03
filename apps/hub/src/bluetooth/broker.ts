@@ -204,7 +204,7 @@ export type BluetoothRoles = {
   ) => Promise<unknown>;
 
   /** The device a scanner names: its instance, by its connection and its device key. */
-  deviceOf: (connectionKey: string, deviceKey: string) => string | undefined;
+  deviceOf: (sessionKey: string, deviceKey: string) => string | undefined;
 };
 
 /** What the broker needs. */

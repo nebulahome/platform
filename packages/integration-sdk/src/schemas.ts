@@ -56,15 +56,17 @@ function withSchemaProperty(
   schema: Record<string, unknown>,
   defs: Record<string, Record<string, unknown>> = {},
 ): Record<string, unknown> {
-  const { properties, anyOf } = schema;
+  const { properties } = schema;
+  // A union is `anyOf`, or `oneOf` when keyed: a connection's kinds, and its brokers inside them.
+  const union = ['oneOf', 'anyOf'].find((key) => Array.isArray(schema[key]));
 
-  if (Array.isArray(anyOf)) {
+  if (union !== undefined) {
     const shared = (schema['$defs'] ?? defs) as Record<string, Record<string, unknown>>;
 
     return {
       ...schema,
       // Each member in place, since one written once in `$defs` could not allow `$schema`.
-      anyOf: anyOf.map((member: Record<string, unknown>) => {
+      [union]: (schema[union] as Record<string, unknown>[]).map((member) => {
         const ref = member['$ref'];
         const named = typeof ref === 'string' ? shared[ref.replace('#/$defs/', '')] : undefined;
 

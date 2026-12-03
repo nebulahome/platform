@@ -3,7 +3,7 @@
  *
  * Connections are shared - two integrations configured against the same MQTT broker get one
  * session - so the transport is told the whole set at once rather than one instance at a time.
- * That is what makes {@link TransportConnection.apply} a replacement rather than an addition: an
+ * That is what makes {@link TransportSession.apply} a replacement rather than an addition: an
  * instance stopping means recomputing the set without it and applying that, so the transport
  * never has to work out what to undo.
  *

@@ -924,11 +924,20 @@ describe('testing', () => {
     expect(text('profile')).toContain('"receives"');
     expect(text('connection')).toMatch(/"serial".*"bluetooth"/su);
     // Every kind of connection takes the `$schema` an editor reads, as every other file does.
-    expect(
-      (jsonSchemaOf('connection')['anyOf'] as { properties: object }[]).every(
-        (member) => '$schema' in member.properties,
-      ),
-    ).toBe(true);
+    type Member = { properties?: object; oneOf?: Member[] };
+
+    /**
+     * The members a file of one kind matches, the brokers' among them.
+     *
+     * @param member - A member of the union.
+     * @returns It, or the members of the union it is.
+     */
+    const leaves = (member: Member): Member[] => member.oneOf?.flatMap(leaves) ?? [member];
+
+    const kinds = leaves(jsonSchemaOf('connection'));
+
+    expect(kinds).toHaveLength(10);
+    expect(kinds.every((member) => '$schema' in (member.properties ?? {}))).toBe(true);
   });
 
   it('hands the code the infrared codec, a code written out and read back the same', () => {

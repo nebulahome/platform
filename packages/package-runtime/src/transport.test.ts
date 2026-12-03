@@ -13,8 +13,8 @@ function recorder(probed: unknown[]) {
   return defineTransport({
     id: 'fake',
     configSchema: z.object({ host: z.string().min(1) }),
-    connectionKey: (config) => `fake:${config.host}`,
-    connect: () => Promise.reject(new Error('not used here')),
+    sessionKey: (config) => `fake:${config.host}`,
+    open: () => Promise.reject(new Error('not used here')),
     scan: async function* scan() {
       yield* await Promise.resolve([]);
     },

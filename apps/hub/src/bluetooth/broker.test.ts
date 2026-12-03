@@ -12,7 +12,7 @@ import {
   resolveDiscovery,
   vendorDiscoverySchema,
   type LoadedVendor,
-  type TransportConnection,
+  type TransportSession,
   type TransportInbound,
 } from '@nebulahome/package-runtime';
 
@@ -475,7 +475,7 @@ describe('the Bluetooth broker', () => {
   it('asks the proxy hearing a followed device best to scan actively for 5 s when its refresh falls due', async () => {
     const { broker, clock, filters } = await rig({ isProxy: true, refreshMs: 20 });
     const proxy = broker.scanner('shelly', PROXY_KEY);
-    const connection = await createBluetoothTransport(broker).connect(
+    const connection = await createBluetoothTransport(broker).open(
       {},
       {
         logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
@@ -527,7 +527,7 @@ describe('the Bluetooth broker', () => {
     // No looks every so often: only the window's own timer can end it.
     const { broker, clock, filters } = await rig({ isProxy: true });
     const proxy = broker.scanner('shelly', PROXY_KEY);
-    const connection = await createBluetoothTransport(broker).connect(
+    const connection = await createBluetoothTransport(broker).open(
       {},
       {
         logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
@@ -798,8 +798,8 @@ describe('GATT through a proxy that connects', () => {
   const transportOf = async (
     broker: BluetoothBroker,
     delivered: TransportInbound[] = [],
-  ): Promise<TransportConnection> =>
-    createBluetoothTransport(broker).connect(
+  ): Promise<TransportSession> =>
+    createBluetoothTransport(broker).open(
       {},
       {
         logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
@@ -959,7 +959,7 @@ describe('GATT through a proxy that connects', () => {
     each.broker.scanner('shelly', { key: 'other', deviceKey: 'other' }).gatt(value);
     expect(delivered).toEqual([
       {
-        connectionKey: BLUETOOTH_TRANSPORT,
+        sessionKey: BLUETOOTH_TRANSPORT,
         deviceKey: BOT,
         payload: { service: SWITCHBOT.service, characteristic: SWITCHBOT.notify, data: '01ff' },
       },
@@ -1088,7 +1088,7 @@ describe('the bluetooth transport', () => {
     const { broker, host } = await rig();
     const delivered: TransportInbound[] = [];
     const transport = createBluetoothTransport(broker);
-    const connection = await transport.connect(
+    const connection = await transport.open(
       {},
       {
         logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
@@ -1103,7 +1103,7 @@ describe('the bluetooth transport', () => {
     // The same reading again within the minute is not delivered twice.
     host.hear(bthome(-71));
     expect(delivered).toMatchObject([
-      { connectionKey: BLUETOOTH_TRANSPORT, deviceKey: SENSOR, payload: { rssi: -70 } },
+      { sessionKey: BLUETOOTH_TRANSPORT, deviceKey: SENSOR, payload: { rssi: -70 } },
     ]);
 
     // Handed over as JSON, scanned or delivered: a driver's claim keeps the advertisement, and the

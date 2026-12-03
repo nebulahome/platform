@@ -133,8 +133,8 @@ function fakeTransport(passes: readonly Pass[], seen: Seen, probeFails?: Error):
   return defineTransport({
     id: 'fake',
     configSchema: z.object({}),
-    connectionKey: (): string => 'fake:one',
-    connect: (): never => {
+    sessionKey: (): string => 'fake:one',
+    open: (): never => {
       throw new Error('not used by identification');
     },
 

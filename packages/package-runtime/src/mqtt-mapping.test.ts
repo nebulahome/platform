@@ -289,7 +289,7 @@ describe('the driver', () => {
 
   it('reports only what a changed topic is read for, and publishes a command', () => {
     const inbound = (changed: string[] | null) => ({
-      connectionKey: 'mqtt-house',
+      sessionKey: 'mqtt-house',
       deviceKey: 'C82B96',
       payload: { device, texts: { 'stat/plug/POWER': 'ON' }, changed },
     });

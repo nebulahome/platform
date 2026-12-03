@@ -74,7 +74,7 @@ export default function wire(sdk) {
   return sdk.defineTransport({
     id: 'generic/wire',
     configSchema: sdk.z.object({ host: sdk.z.string() }),
-    connectionKey: (config) => config.host,
+    sessionKey: (config) => config.host,
     connect: () => Promise.reject(new Error('unused')),
     scan: async function* scan() {},
     probe: () => Promise.resolve(sdk.version),

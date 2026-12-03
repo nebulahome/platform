@@ -34,7 +34,7 @@ import {
   type CommandStep,
   type Integration,
   type ReportedState,
-  type TransportConnection,
+  type TransportSession,
   type TransportRequest,
 } from '@nebulahome/package-runtime';
 
@@ -51,7 +51,7 @@ export type InstanceServicesOptions = {
   readonly integration: Integration;
   readonly book: DeviceBook;
   readonly client: BusClient;
-  readonly connection: TransportConnection;
+  readonly session: TransportSession;
   readonly logger: PlatformLogger;
 
   /** How long a device has to accept a command before it is treated as unreachable. */
@@ -100,7 +100,7 @@ export function publishReports(client: BusClient, reports: readonly StateReport[
  * @throws {DeviceUnavailableError} When the deadline passed.
  */
 async function sendWithin(
-  connection: TransportConnection,
+  connection: TransportSession,
   request: TransportRequest,
   { signal, timeoutMs }: { readonly signal: AbortSignal; readonly timeoutMs: number },
   entityId: string,
@@ -184,7 +184,7 @@ export function startInstanceServices(options: InstanceServicesOptions): BusSubs
           }
 
           // eslint-disable-next-line no-await-in-loop -- each request waits for the one before
-          const answer = await sendWithin(options.connection, request, deadline, command.entityId);
+          const answer = await sendWithin(options.session, request, deadline, command.entityId);
           const step: CommandStep = { request, answer, index };
           let reports: ReportedState[] = [];
 

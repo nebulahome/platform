@@ -561,7 +561,7 @@ describe('the matter transport', () => {
     const { broker, fabric } = await started();
     const transport = createMatterTransport(broker);
     const delivered: TransportInbound[] = [];
-    const connection = await transport.connect(
+    const connection = await transport.open(
       {},
       {
         logger: silent(),

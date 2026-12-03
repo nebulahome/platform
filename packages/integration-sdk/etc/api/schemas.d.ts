@@ -478,7 +478,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     identity: z.ZodString;
     module: z.ZodString;
   }, z.core.$strict>;
-  readonly connection: z.ZodUnion<readonly [z.ZodObject<{
+  readonly connection: z.ZodDiscriminatedUnion<[z.ZodObject<{
     find: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       mdns: z.ZodString;
     }, z.core.$strict>, z.ZodObject<{
@@ -558,15 +558,15 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       name: z.ZodString;
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-        matter: "matter";
-        modbus: "modbus";
-        mqtt: "mqtt";
-        serial: "serial";
         http: "http";
+        mqtt: "mqtt";
         ble: "ble";
         zigbee: "zigbee";
         udp: "udp";
+        modbus: "modbus";
+        matter: "matter";
         thread: "thread";
+        serial: "serial";
         ir: "ir";
       }>>>;
     }, z.core.$strict>]>>;
@@ -876,15 +876,15 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       name: z.ZodString;
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-        matter: "matter";
-        modbus: "modbus";
-        mqtt: "mqtt";
-        serial: "serial";
         http: "http";
+        mqtt: "mqtt";
         ble: "ble";
         zigbee: "zigbee";
         udp: "udp";
+        modbus: "modbus";
+        matter: "matter";
         thread: "thread";
+        serial: "serial";
         ir: "ir";
       }>>>;
     }, z.core.$strict>]>>;
@@ -1105,15 +1105,15 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       name: z.ZodString;
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-        matter: "matter";
-        modbus: "modbus";
-        mqtt: "mqtt";
-        serial: "serial";
         http: "http";
+        mqtt: "mqtt";
         ble: "ble";
         zigbee: "zigbee";
         udp: "udp";
+        modbus: "modbus";
+        matter: "matter";
         thread: "thread";
+        serial: "serial";
         ir: "ir";
       }>>>;
     }, z.core.$strict>]>>;
@@ -1340,15 +1340,15 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       name: z.ZodString;
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-        matter: "matter";
-        modbus: "modbus";
-        mqtt: "mqtt";
-        serial: "serial";
         http: "http";
+        mqtt: "mqtt";
         ble: "ble";
         zigbee: "zigbee";
         udp: "udp";
+        modbus: "modbus";
+        matter: "matter";
         thread: "thread";
+        serial: "serial";
         ir: "ir";
       }>>>;
     }, z.core.$strict>]>>;
@@ -1564,7 +1564,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     }>, z.ZodObject<{
       module: z.ZodString;
     }, z.core.$strict>]>>;
-  }, z.core.$strict>, z.ZodObject<{
+  }, z.core.$strict>, z.ZodDiscriminatedUnion<readonly [z.ZodObject<{
     kind: z.ZodLiteral<"broker">;
     use: z.ZodLiteral<"matter">;
     match: z.ZodObject<{
@@ -2323,15 +2323,15 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       name: z.ZodString;
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-        matter: "matter";
-        modbus: "modbus";
-        mqtt: "mqtt";
-        serial: "serial";
         http: "http";
+        mqtt: "mqtt";
         ble: "ble";
         zigbee: "zigbee";
         udp: "udp";
+        modbus: "modbus";
+        matter: "matter";
         thread: "thread";
+        serial: "serial";
         ir: "ir";
       }>>>;
     }, z.core.$strict>]>>;
@@ -3128,7 +3128,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     }>, z.ZodObject<{
       module: z.ZodString;
     }, z.core.$strict>]>>;
-  }, z.core.$strict>]>;
+  }, z.core.$strict>], "use">], "kind">;
   readonly driver: z.ZodObject<{
     transport: z.ZodString;
     models: z.ZodDefault<z.ZodArray<z.ZodString>>;

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createLogger } from '@nebulahome/logging';
-import type { TransportConnection, TransportInbound } from '@nebulahome/package-runtime';
+import type { TransportSession, TransportInbound } from '@nebulahome/package-runtime';
 
 import type { ModbusBroker } from '../modbus/broker.js';
 import { ModbusPool } from '../modbus/client.js';
@@ -10,7 +10,7 @@ import { startModbusServer, type FakeModbusServer } from '../testing/modbus-serv
 import { createModbusTransport } from './modbus.js';
 
 let server: FakeModbusServer | undefined;
-let connection: TransportConnection | undefined;
+let connection: TransportSession | undefined;
 
 afterEach(async () => {
   await connection?.close();
@@ -34,7 +34,7 @@ async function open() {
   } as unknown as ModbusBroker;
   const transport = createModbusTransport(broker, new ModbusPool({ gapMs: 0 }));
 
-  connection = await transport.connect(
+  connection = await transport.open(
     {},
     {
       logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
@@ -74,7 +74,7 @@ describe('the modbus transport', () => {
     });
 
     expect(delivered[0]).toEqual({
-      connectionKey: 'modbus',
+      sessionKey: 'modbus',
       deviceKey: 'modbus-1',
       payload: { registers: { '1:0': 0, '1:1': 1, '3:10': 42 } },
     });

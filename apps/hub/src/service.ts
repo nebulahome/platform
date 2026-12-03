@@ -87,7 +87,7 @@ import {
   type Integration,
   type StreamSource,
   type Transport,
-  type TransportConnection,
+  type TransportSession,
   type TransportInbound,
   type TransportStatus,
 } from '@nebulahome/package-runtime';
@@ -151,7 +151,6 @@ import {
   type LoadedVendor,
 } from './services/bundles.js';
 import { CameraService, type CameraOwner } from './services/cameras.js';
-import { ConnectionPool } from './services/connections.js';
 import {
   discoveryVendorsOf,
   DiscoveryService,
@@ -176,6 +175,7 @@ import {
   platformMqttVendor,
 } from './services/platform-vendors.js';
 import { serveSerial } from './services/serial-management.js';
+import { SessionPool } from './services/sessions.js';
 import { serveThread } from './services/thread-management.js';
 import { VendorContainersService } from './services/vendor-containers.js';
 import { ThreadBroker } from './thread/broker.js';
@@ -222,7 +222,7 @@ type RunningInstance = {
   readonly instance: IntegrationInstance;
   readonly integration: Integration;
   readonly book: DeviceBook;
-  readonly connection: TransportConnection;
+  readonly session: TransportSession;
 
   /** Publishes and answers as the instance, which is who `core` expects to hear from. */
   readonly client: BusClient;
@@ -266,7 +266,7 @@ export class HubService {
 
   /** What the Brokers pages are told changed, a burst at a time. */
   readonly #brokerEvents: BrokerEvents;
-  readonly #pool: ConnectionPool;
+  readonly #pool: SessionPool;
   readonly #identification: IdentificationService;
   readonly #listening = new Map<string, Listening>();
 
@@ -475,14 +475,14 @@ export class HubService {
         /**
          * Finds the device a scanner names.
          *
-         * @param connectionKey - Its connection.
+         * @param sessionKey - Its connection.
          * @param deviceKey - The device, as that connection names it.
          * @returns Its instance, when one running is it.
          */
-        deviceOf: (connectionKey, deviceKey) =>
+        deviceOf: (sessionKey, deviceKey) =>
           [...this.#running.values()].find(
             (running) =>
-              running.connection.key === connectionKey &&
+              running.session.key === sessionKey &&
               running.book.claims().some((claim) => claim.deviceKey === deviceKey),
           )?.instance.id,
       },
@@ -687,7 +687,7 @@ export class HubService {
       requestTimeoutMs: options.config.HUB_COMMAND_TIMEOUT_MS,
     });
 
-    this.#pool = new ConnectionPool({
+    this.#pool = new SessionPool({
       transports: this.#transports,
       logger: options.logger,
 
@@ -1890,7 +1890,7 @@ export class HubService {
       throw new ConflictError(`${deviceId} is not running`, { details: { deviceId } });
     }
 
-    return running.connection.send(
+    return running.session.send(
       { deviceKey, op, args },
       typeof within === 'number' ? AbortSignal.timeout(within) : within,
     );
@@ -2117,7 +2117,7 @@ export class HubService {
     await this.#serial.stopped(id);
 
     const sharing = [...this.#running.values()].find(
-      (other) => other.connection.key === running.connection.key,
+      (other) => other.session.key === running.session.key,
     );
 
     if (sharing !== undefined) {
@@ -2176,7 +2176,7 @@ export class HubService {
         integration,
         book,
         client,
-        connection,
+        session: connection,
         logger,
         commandTimeoutMs: commandTimeoutOf(
           instance.transport,
@@ -2188,7 +2188,7 @@ export class HubService {
         instance,
         integration,
         book,
-        connection,
+        session: connection,
         client,
         subscriptions,
       });
@@ -2484,7 +2484,7 @@ export class HubService {
       integration: running.integration,
       context: running.book.contextFor(binding, running.instance.options),
       entityIds,
-      connection: running.connection,
+      connection: running.session,
       client: running.client,
       logger,
       signal: abort.signal,
@@ -2597,10 +2597,10 @@ export class HubService {
     }
 
     const sharing = [...this.#running.values()].filter(
-      (running) => running.connection.key === changed.connection.key,
+      (running) => running.session.key === changed.session.key,
     );
 
-    await changed.connection.apply(
+    await changed.session.apply(
       planSubscriptions(
         sharing.map((running) =>
           running.integration.subscriptions(running.book.claims(), running.instance.options),
@@ -2616,7 +2616,7 @@ export class HubService {
    */
   #connectionDropped(key: string): void {
     for (const running of this.#running.values()) {
-      if (running.connection.key !== key) {
+      if (running.session.key !== key) {
         continue;
       }
 
@@ -2635,7 +2635,7 @@ export class HubService {
    */
   #ingest(message: TransportInbound): void {
     for (const running of this.#running.values()) {
-      if (running.connection.key !== message.connectionKey) {
+      if (running.session.key !== message.sessionKey) {
         continue;
       }
 

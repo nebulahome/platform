@@ -2,7 +2,7 @@
  * The connections `hub` holds open, shared between the instances that need them.
  *
  * Two instances configured against the same MQTT broker get one session, not two. The transport
- * decides what "the same" means - {@link Transport.connectionKey} - because the answer differs by
+ * decides what "the same" means - {@link Transport.sessionKey} - because the answer differs by
  * protocol: MQTT shares by broker, HTTP shares nothing.
  *
  * Reference counted by holder rather than by a count, so that releasing the same instance twice
@@ -16,13 +16,13 @@ import type {
   AccountHandle,
   Registry,
   Transport,
-  TransportConnection,
+  TransportSession,
   TransportInbound,
   TransportStatus,
 } from '@nebulahome/package-runtime';
 
 /** What the pool needs. */
-export type ConnectionPoolOptions = {
+export type SessionPoolOptions = {
   /** The transports available to open. */
   readonly transports: Registry<Transport>;
 
@@ -51,22 +51,22 @@ export type ConnectionPoolOptions = {
  * instance asking while another is still connecting joins that attempt instead of opening its own.
  */
 type Entry = {
-  readonly opening: Promise<TransportConnection>;
-  connection?: TransportConnection;
+  readonly opening: Promise<TransportSession>;
+  connection?: TransportSession;
   readonly holders: Set<string>;
 };
 
 /** The connections `hub` holds open, shared between the instances that need them. */
-export class ConnectionPool {
+export class SessionPool {
   readonly #entries = new Map<string, Entry>();
-  readonly #options: ConnectionPoolOptions;
+  readonly #options: SessionPoolOptions;
 
   /**
    * Creates an empty pool.
    *
    * @param options - The transports, the logger, and where inbound messages go.
    */
-  public constructor(options: ConnectionPoolOptions) {
+  public constructor(options: SessionPoolOptions) {
     this.#options = options;
   }
 
@@ -86,9 +86,9 @@ export class ConnectionPool {
     transportId: string,
     config: JsonObject,
     holder: string,
-  ): Promise<TransportConnection> {
+  ): Promise<TransportSession> {
     const transport = this.#options.transports.require(transportId);
-    const key = transport.connectionKey(config);
+    const key = transport.sessionKey(config);
     const existing = this.#entries.get(key);
 
     if (existing !== undefined) {
@@ -134,7 +134,7 @@ export class ConnectionPool {
     transportId: string,
     config: JsonObject,
     key: string,
-  ): Promise<TransportConnection> {
+  ): Promise<TransportSession> {
     const vendorId = transportId.includes('/')
       ? transportId.slice(0, transportId.indexOf('/'))
       : null;
@@ -144,7 +144,7 @@ export class ConnectionPool {
         ? undefined
         : await this.#options.accountOf?.(vendorId, accountId);
 
-    return transport.connect(config, {
+    return transport.open(config, {
       logger: this.#options.logger,
       ...(account === undefined ? {} : { account }),
 
@@ -160,7 +160,7 @@ export class ConnectionPool {
           this.#options.onInbound?.(message);
         } catch (error: unknown) {
           this.#options.logger.error(
-            { err: error, connectionKey: key },
+            { err: error, sessionKey: key },
             'A message from a device could not be taken in and was dropped',
           );
         }
@@ -206,7 +206,7 @@ export class ConnectionPool {
    * @param key - What it is shared under.
    * @returns The connection, or undefined when nothing is open under that key.
    */
-  public get(key: string): TransportConnection | undefined {
+  public get(key: string): TransportSession | undefined {
     return this.#entries.get(key)?.connection;
   }
 

@@ -33,7 +33,7 @@ import type { JsonObject } from '@nebulahome/contracts';
 import { defineTransport } from '@nebulahome/package-runtime';
 import type {
   Discovered,
-  TransportConnection,
+  TransportSession,
   TransportContext,
   TransportRequest,
   TransportSubscription,
@@ -325,7 +325,7 @@ async function withDispatcher<T>(
  * it as digests, since a key ends up in logs - and in it at all, or two instances differing only by
  * them would share the first one's settings.
  */
-function connectionKey(config: HttpConfig): string {
+function sessionKey(config: HttpConfig): string {
   const [token, password] = [config.token, config.password].map((secret) =>
     secret === undefined ? '' : createHash('sha256').update(secret).digest('hex').slice(0, 16),
   );
@@ -349,8 +349,8 @@ function connectionKey(config: HttpConfig): string {
  * @param context - Where polled responses and status changes go.
  * @returns The connection.
  */
-function open(config: HttpConfig, context: TransportContext): Promise<TransportConnection> {
-  const key = connectionKey(config);
+function open(config: HttpConfig, context: TransportContext): Promise<TransportSession> {
+  const key = sessionKey(config);
   const timers = new Map<string, NodeJS.Timeout>();
   const polls = new Map<string, { readonly deviceKey: string; readonly poll: () => void }>();
   const dispatcher = dispatcherFor(config);
@@ -455,7 +455,7 @@ function open(config: HttpConfig, context: TransportContext): Promise<TransportC
               ),
             )
             .then((payload) => {
-              context.deliver({ connectionKey: key, deviceKey, payload });
+              context.deliver({ sessionKey: key, deviceKey, payload });
             })
             .catch((error: unknown) => {
               // A device that is off is the normal case for a house, not an incident. It is
@@ -617,8 +617,8 @@ async function probe(config: HttpConfig, signal: AbortSignal): Promise<string> {
 export const httpTransport = defineTransport({
   id: 'http',
   configSchema: httpConfigSchema,
-  connectionKey,
-  connect: open,
+  sessionKey,
+  open,
   scan,
   probe,
 });

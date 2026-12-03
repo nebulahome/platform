@@ -41,7 +41,7 @@ import type { JsonObject } from '@nebulahome/contracts';
 import { defineTransport } from '@nebulahome/package-runtime';
 import type {
   Discovered,
-  TransportConnection,
+  TransportSession,
   TransportContext,
   TransportRequest,
   TransportSubscription,
@@ -202,8 +202,8 @@ function clientOptions(config: MqttConfig): Parameters<typeof connectAsync>[1] {
  * @param context - Where messages and status changes go.
  * @returns The connection.
  */
-async function open(config: MqttConfig, context: TransportContext): Promise<TransportConnection> {
-  const key = connectionKey(config);
+async function open(config: MqttConfig, context: TransportContext): Promise<TransportSession> {
+  const key = sessionKey(config);
 
   const client: MqttClient = await connectAsync(config.url, {
     ...clientOptions(config),
@@ -265,7 +265,7 @@ async function open(config: MqttConfig, context: TransportContext): Promise<Tran
   };
 
   client.on('message', (topic, raw) => {
-    context.deliver({ connectionKey: key, deviceKey: topic, payload: inbound(topic, raw) });
+    context.deliver({ sessionKey: key, deviceKey: topic, payload: inbound(topic, raw) });
   });
 
   client.on('connect', () => {
@@ -409,7 +409,7 @@ async function open(config: MqttConfig, context: TransportContext): Promise<Tran
  * it as a digest, since a key ends up in logs, and so is the certificate check: two instances
  * differing only by either would otherwise share the first one's session.
  */
-function connectionKey(config: MqttConfig): string {
+function sessionKey(config: MqttConfig): string {
   const password =
     config.password === undefined
       ? ''
@@ -590,8 +590,8 @@ async function probe(config: MqttConfig, signal: AbortSignal): Promise<string> {
 export const mqttTransport = defineTransport({
   id: 'mqtt',
   configSchema: mqttConfigSchema,
-  connectionKey,
-  connect: open,
+  sessionKey,
+  open,
   scan,
   probe,
 });

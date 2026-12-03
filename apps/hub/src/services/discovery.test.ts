@@ -120,8 +120,8 @@ function fakeTransport(): FakeTransport {
       password: z.string().optional(),
       timeoutMs: z.int().optional(),
     }),
-    connectionKey: (config) => config.host,
-    connect: () => Promise.reject(new Error('unused')),
+    sessionKey: (config) => config.host,
+    open: () => Promise.reject(new Error('unused')),
     scan: async function* scan(config, terms): AsyncGenerator<Discovered> {
       scans.push({ config, terms });
       await Promise.resolve();

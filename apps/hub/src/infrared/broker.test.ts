@@ -355,7 +355,7 @@ describe('the Infrared broker', () => {
       icon: null,
       code: POWER,
     });
-    const connection = await createInfraredTransport(broker).connect(
+    const connection = await createInfraredTransport(broker).open(
       {},
       {
         logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
@@ -401,7 +401,7 @@ describe('the Infrared broker', () => {
       code: POWER,
     });
     const delivered: TransportInbound[] = [];
-    const connection = await createInfraredTransport(broker).connect(
+    const connection = await createInfraredTransport(broker).open(
       {},
       {
         logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
@@ -414,7 +414,7 @@ describe('the Infrared broker', () => {
 
     await connection.apply([]);
     expect(delivered.at(-1)).toEqual({
-      connectionKey: INFRARED_TRANSPORT,
+      sessionKey: INFRARED_TRANSPORT,
       deviceKey,
       payload: { isAvailable: true },
     });

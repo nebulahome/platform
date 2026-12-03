@@ -6,7 +6,7 @@ import { Writable } from 'node:stream';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { createLogger, type PlatformLogger } from '@nebulahome/logging';
-import type { TransportConnection, TransportInbound } from '@nebulahome/package-runtime';
+import type { TransportSession, TransportInbound } from '@nebulahome/package-runtime';
 
 import { httpTransport } from './http.js';
 
@@ -49,8 +49,8 @@ function silent(): PlatformLogger {
  * @param delivered - Where polled responses are recorded.
  * @returns The connection.
  */
-async function connect(delivered: TransportInbound[] = []): Promise<TransportConnection> {
-  return httpTransport.connect(
+async function connect(delivered: TransportInbound[] = []): Promise<TransportSession> {
+  return httpTransport.open(
     { host, isSecure: false, timeoutMs: 2000 },
     {
       logger: silent(),
@@ -185,7 +185,7 @@ describe('asking a device something', () => {
   it('carries the credentials the owner configured, which a profile never sees', async () => {
     seen.length = 0;
 
-    const connection = await httpTransport.connect(
+    const connection = await httpTransport.open(
       { host, isSecure: false, timeoutMs: 2000, username: 'admin', password: 'secret' },
       { logger: silent(), deliver: (): void => undefined, report: (): void => undefined },
     );
@@ -511,7 +511,7 @@ describe('a token instead of a password', () => {
   it('carries the token in the header the bundle names, and not in the address', async () => {
     // Plex takes `X-Plex-Token`, a Hue bridge `hue-application-key`: neither is basic auth.
     seen.length = 0;
-    const connection = await httpTransport.connect(
+    const connection = await httpTransport.open(
       { host, timeoutMs: 2000, token: 'plex-secret', tokenHeader: 'X-Plex-Token' },
       { logger: silent(), deliver: (): void => undefined, report: (): void => undefined },
     );
@@ -545,7 +545,7 @@ describe('a token instead of a password', () => {
   it('puts the token where the path prefix says, encoded, in front of every path', async () => {
     // A Nanoleaf takes its token as a path segment: `/api/v1/<token>/state`.
     seen.length = 0;
-    const connection = await httpTransport.connect(
+    const connection = await httpTransport.open(
       { host, timeoutMs: 2000, token: 'a/b c', pathPrefix: '/api/v1/{token}' },
       { logger: silent(), deliver: (): void => undefined, report: (): void => undefined },
     );
@@ -560,14 +560,14 @@ describe('a token instead of a password', () => {
   });
 
   it('keeps two configurations with different tokens apart', () => {
-    expect(
-      httpTransport.connectionKey({ host, token: 'one', tokenHeader: 'X-Plex-Token' }),
-    ).not.toBe(httpTransport.connectionKey({ host, token: 'two', tokenHeader: 'X-Plex-Token' }));
+    expect(httpTransport.sessionKey({ host, token: 'one', tokenHeader: 'X-Plex-Token' })).not.toBe(
+      httpTransport.sessionKey({ host, token: 'two', tokenHeader: 'X-Plex-Token' }),
+    );
   });
 
   it('keeps two configurations with different passwords apart', () => {
-    expect(httpTransport.connectionKey({ host, username: 'admin', password: 'one' })).not.toBe(
-      httpTransport.connectionKey({ host, username: 'admin', password: 'two' }),
+    expect(httpTransport.sessionKey({ host, username: 'admin', password: 'one' })).not.toBe(
+      httpTransport.sessionKey({ host, username: 'admin', password: 'two' }),
     );
   });
 });
@@ -617,7 +617,7 @@ describe('a device with a certificate of its own', () => {
   });
 
   it('reaches it when the bundle says the device signs its own, as a Hue bridge does', async () => {
-    const connection = await httpTransport.connect(
+    const connection = await httpTransport.open(
       { host: secureHost, isSecure: true, timeoutMs: 2000, shouldVerifyCertificate: false },
       { logger: silent(), deliver: (): void => undefined, report: (): void => undefined },
     );

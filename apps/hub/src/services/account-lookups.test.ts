@@ -34,8 +34,8 @@ function recording(seen: (TransportLookContext | undefined)[]): ReturnType<typeo
   return defineTransport({
     id: 'cloudy/cloud',
     configSchema: z.object({ account: z.string().optional() }),
-    connectionKey: () => 'cloudy',
-    connect: () => {
+    sessionKey: () => 'cloudy',
+    open: () => {
       throw new Error('unused');
     },
 

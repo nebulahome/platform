@@ -46,7 +46,7 @@ export type DriverHarnessOptions = {
   readonly deviceId?: string;
 
   /** The connection a message arrives on, as the transport would key it. */
-  readonly connectionKey?: string;
+  readonly sessionKey?: string;
 };
 
 /** A device added through the harness. */
@@ -172,7 +172,7 @@ export function driverHarness(
   const integration = 'integration' in driver ? driver.integration : driver;
   const options = integration.optionsSchema.parse(settings.options ?? {});
   const deviceId = settings.deviceId ?? 'device';
-  const connectionKey = settings.connectionKey ?? 'test';
+  const sessionKey = settings.sessionKey ?? 'test';
   const devices = new Map<string, HarnessDevice>();
   const lastStates = new Map<EntityId, CapabilityState>();
   let lastAdded: string | undefined;
@@ -302,7 +302,7 @@ export function driverHarness(
     receive: (payload, deviceKey) => {
       const device = deviceOf(deviceKey);
       const reports = integration.toState(
-        { connectionKey, deviceKey: device.claim.deviceKey, payload },
+        { sessionKey, deviceKey: device.claim.deviceKey, payload },
         contextFor(device),
       );
 

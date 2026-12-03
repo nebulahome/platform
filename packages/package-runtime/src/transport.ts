@@ -41,7 +41,7 @@ export type TransportSubscription = {
 
 /** Something a connection delivered without being asked. */
 export type TransportInbound = {
-  readonly connectionKey: string;
+  readonly sessionKey: string;
   readonly deviceKey: string;
 
   /** Raw, as it arrived. Making sense of it is the integration's job. */
@@ -96,7 +96,7 @@ export type TransportLookContext = {
 };
 
 /** One live connection, shared by every instance whose configuration resolves to it. */
-export type TransportConnection = {
+export type TransportSession = {
   /** What this connection is shared under. */
   readonly key: string;
 
@@ -156,7 +156,7 @@ export type Transport = {
    * @param config - The connection settings.
    * @returns The key this configuration's connection is shared under.
    */
-  connectionKey: (config: unknown) => string;
+  sessionKey: (config: unknown) => string;
 
   /**
    * Opens a connection.
@@ -165,7 +165,7 @@ export type Transport = {
    * @param context - Where inbound messages and status changes go.
    * @returns The connection, once it is usable.
    */
-  connect: (config: unknown, context: TransportContext) => Promise<TransportConnection>;
+  open: (config: unknown, context: TransportContext) => Promise<TransportSession>;
 
   /**
    * Looks for devices this transport can reach.
@@ -204,8 +204,8 @@ export type Transport = {
 export type TransportSpec<TConfig> = {
   readonly id: string;
   readonly configSchema: z.ZodType<TConfig>;
-  connectionKey: (config: TConfig) => string;
-  connect: (config: TConfig, context: TransportContext) => Promise<TransportConnection>;
+  sessionKey: (config: TConfig) => string;
+  open: (config: TConfig, context: TransportContext) => Promise<TransportSession>;
   scan: (
     config: TConfig,
     scan: JsonObject,
@@ -236,7 +236,7 @@ export function defineTransport<TConfig>(spec: TransportSpec<TConfig>): Transpor
      * @param config - What the owner configured.
      * @returns The connection key.
      */
-    connectionKey: (config: unknown): string => spec.connectionKey(spec.configSchema.parse(config)),
+    sessionKey: (config: unknown): string => spec.sessionKey(spec.configSchema.parse(config)),
 
     /**
      * Validates the settings, then opens the connection.
@@ -245,8 +245,8 @@ export function defineTransport<TConfig>(spec: TransportSpec<TConfig>): Transpor
      * @param context - Where inbound messages and status changes go.
      * @returns The connection.
      */
-    connect: async (config: unknown, context: TransportContext): Promise<TransportConnection> =>
-      spec.connect(spec.configSchema.parse(config), context),
+    open: async (config: unknown, context: TransportContext): Promise<TransportSession> =>
+      spec.open(spec.configSchema.parse(config), context),
 
     /**
      * Validates the settings, then scans.

@@ -25,7 +25,7 @@ import type {
   Integration,
   MappingContext,
   PastReading,
-  TransportConnection,
+  TransportSession,
 } from '@nebulahome/package-runtime';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -51,7 +51,7 @@ export type HistoryImportJob = {
   /** The entities `core` has just created: only their readings are imported. */
   readonly entityIds: ReadonlySet<EntityId>;
 
-  readonly connection: Pick<TransportConnection, 'send'>;
+  readonly connection: Pick<TransportSession, 'send'>;
 
   /** Asks `core`, as the instance. */
   readonly client: Pick<BusClient, 'request'>;

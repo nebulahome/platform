@@ -19,7 +19,7 @@ import { MODBUS_FRAMINGS, MODBUS_TRANSPORT } from '@nebulahome/contracts';
 import {
   defineTransport,
   modbusKeyOf,
-  type TransportConnection,
+  type TransportSession,
   type TransportContext,
   type TransportRequest,
   type TransportSubscription,
@@ -88,7 +88,7 @@ export function createModbusTransport(broker: ModbusBroker, pool: ModbusPool) {
      *
      * @returns The one key.
      */
-    connectionKey: () => MODBUS_TRANSPORT,
+    sessionKey: () => MODBUS_TRANSPORT,
 
     /**
      * Polls every device the instances on it ask for.
@@ -97,7 +97,7 @@ export function createModbusTransport(broker: ModbusBroker, pool: ModbusPool) {
      * @param context - Where deliveries go.
      * @returns The connection.
      */
-    connect: (config, context: TransportContext): Promise<TransportConnection> => {
+    open: (config, context: TransportContext): Promise<TransportSession> => {
       const running = new Map<string, Running>();
       const busy = new Set<string>();
 
@@ -152,7 +152,7 @@ export function createModbusTransport(broker: ModbusBroker, pool: ModbusPool) {
 
           broker.notePoll(poll.deviceKey, null);
           context.deliver({
-            connectionKey: MODBUS_TRANSPORT,
+            sessionKey: MODBUS_TRANSPORT,
             deviceKey: poll.deviceKey,
             payload: { registers },
           });
@@ -161,7 +161,7 @@ export function createModbusTransport(broker: ModbusBroker, pool: ModbusPool) {
 
           broker.notePoll(poll.deviceKey, message);
           context.deliver({
-            connectionKey: MODBUS_TRANSPORT,
+            sessionKey: MODBUS_TRANSPORT,
             deviceKey: poll.deviceKey,
             payload: { error: message },
           });

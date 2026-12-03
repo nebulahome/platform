@@ -960,7 +960,7 @@ port is spoken:
 - Adding a device asks for the port - the free ones, those the vendor's `serial` rules recognise
   first (above) - and the line, the driver's preselected, before the driver's own fields. The
   device's transport configuration then carries `serial: { portId, line }` beside what its
-  connection asks: the transport's `configSchema` takes it, its `connectionKey` is the port, and
+  connection asks: the transport's `configSchema` takes it, its `sessionKey` is the port, and
   it opens it with `sdk.openSerial(config.serial.portId, config.serial.line)`.
 - A port has one holder - a device, the Thread broker, the owner's console, a container - and the
   hub gives the device its port when its instance starts. One another holder has stays with it:
@@ -1398,7 +1398,7 @@ so a vendor whose credentials are turned down can close the socket and ask for a
 rather than retry for ever.
 
 The transport it returns is the one the platform's `http` and `mqtt` are:
-`connectionKey`, `connect`, `scan`, `probe`, and a `configSchema` for what the
+`sessionKey`, `connect`, `scan`, `probe`, and a `configSchema` for what the
 connection's fields ask. `scan` and `probe` take a last argument, `{ account }`: the account
 the configuration names, as `connect` is handed it in `context.account`. Its `id` must be `<vendor>/<name>`, or the loader refuses the vendor naming
 both. It is **code**, so the vendor sits at the tier a code driver does - reviewed before a

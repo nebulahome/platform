@@ -132,7 +132,7 @@ describe('identity from the topic', () => {
 describe('a state field that compares', () => {
   it('reads "on" as true', () => {
     const [report] = integration().toState(
-      { connectionKey: 'mqtt', deviceKey: DESCRIPTOR.topic, payload: DESCRIPTOR },
+      { sessionKey: 'mqtt', deviceKey: DESCRIPTOR.topic, payload: DESCRIPTOR },
       context(),
     );
 
@@ -142,7 +142,7 @@ describe('a state field that compares', () => {
   it('reads anything else as false', () => {
     const payload = { ...DESCRIPTOR, message: { light: { mode: 'flashing' } } };
     const [report] = integration().toState(
-      { connectionKey: 'mqtt', deviceKey: DESCRIPTOR.topic, payload },
+      { sessionKey: 'mqtt', deviceKey: DESCRIPTOR.topic, payload },
       context(),
     );
 
@@ -156,7 +156,7 @@ describe('a state field that compares', () => {
 
     expect(
       integration().toState(
-        { connectionKey: 'mqtt', deviceKey: DESCRIPTOR.topic, payload },
+        { sessionKey: 'mqtt', deviceKey: DESCRIPTOR.topic, payload },
         context(),
       ),
     ).toEqual([]);

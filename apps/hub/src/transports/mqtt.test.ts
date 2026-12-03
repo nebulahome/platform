@@ -41,11 +41,11 @@ describe('failureOf', () => {
   });
 });
 
-describe('mqttTransport.connectionKey', () => {
+describe('mqttTransport.sessionKey', () => {
   it('keeps two instances apart that differ only by password', () => {
     // Shared, the second would run on the first one's session and never sign in as itself.
     const key = (password: string): string =>
-      mqttTransport.connectionKey({ url: URL, username: 'hub', password });
+      mqttTransport.sessionKey({ url: URL, username: 'hub', password });
 
     expect(key('first')).not.toBe(key('second'));
     expect(key('first')).not.toContain('first');
@@ -62,7 +62,7 @@ describe('an MQTT session whose broker is away', () => {
     const report = vi.fn();
 
     vi.mocked(connectAsync).mockResolvedValue(client as unknown as MqttClient);
-    await mqttTransport.connect(
+    await mqttTransport.open(
       { url: URL },
       { logger: logger as unknown as BundleLogger, deliver: vi.fn(), report },
     );

@@ -60,8 +60,8 @@ function fakeTransport(probed: unknown[], outcome: () => Promise<string>): Trans
   return defineTransport({
     id: 'fake',
     configSchema: z.object({ url: z.string().min(1), password: z.string().optional() }),
-    connectionKey: (config): string => `fake:${config.url}`,
-    connect: (): never => {
+    sessionKey: (config): string => `fake:${config.url}`,
+    open: (): never => {
       throw new Error('not used by management');
     },
     scan: async function* scan(): AsyncGenerator<Discovered> {

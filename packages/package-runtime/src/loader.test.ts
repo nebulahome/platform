@@ -79,7 +79,7 @@ const TRANSPORT = `
 export default (sdk) => sdk.defineTransport({
   id: 'acme/wire',
   configSchema: sdk.z.object({}),
-  connectionKey: () => 'one',
+  sessionKey: () => 'one',
   connect: () => Promise.reject(new Error('unused')),
   scan: async function* scan() {},
 });

@@ -310,7 +310,7 @@ describe('the driver', () => {
   });
 
   it('reports what was read, and every entity unavailable when the device is silent', () => {
-    const message = { connectionKey: 'modbus', deviceKey: 'modbus-1' };
+    const message = { sessionKey: 'modbus', deviceKey: 'modbus-1' };
 
     expect(
       integration.toState({ ...message, payload: { registers: { '1:0': 1 } } }, context()),

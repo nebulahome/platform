@@ -157,7 +157,7 @@ type DriverHarnessOptions = {
   /** The device's id, which its entities' identifiers are made from: `device` when not said. */
   readonly deviceId?: string;
   /** The connection a message arrives on, as the transport would key it. */
-  readonly connectionKey?: string;
+  readonly sessionKey?: string;
 };
 /** A device added through the harness. */
 type HarnessDevice = {

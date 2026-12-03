@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { INFRARED_TRANSPORT } from '@nebulahome/contracts';
 import {
   defineTransport,
-  type TransportConnection,
+  type TransportSession,
   type TransportContext,
   type TransportRequest,
 } from '@nebulahome/package-runtime';
@@ -43,7 +43,7 @@ export function createInfraredTransport(broker: InfraredBroker) {
      *
      * @returns The one key.
      */
-    connectionKey: () => INFRARED_TRANSPORT,
+    sessionKey: () => INFRARED_TRANSPORT,
 
     /**
      * Says whether each remote's blaster can send, and hands the presses to the broker.
@@ -52,7 +52,7 @@ export function createInfraredTransport(broker: InfraredBroker) {
      * @param context - Where deliveries go.
      * @returns The connection.
      */
-    connect: (config, context: TransportContext): Promise<TransportConnection> => {
+    open: (config, context: TransportContext): Promise<TransportSession> => {
       /**
        * Tells one remote whether its blaster can send.
        *
@@ -60,7 +60,7 @@ export function createInfraredTransport(broker: InfraredBroker) {
        * @param isAvailable - Whether it can.
        */
       const deliver = (deviceKey: string, isAvailable: boolean): void => {
-        context.deliver({ connectionKey: INFRARED_TRANSPORT, deviceKey, payload: { isAvailable } });
+        context.deliver({ sessionKey: INFRARED_TRANSPORT, deviceKey, payload: { isAvailable } });
       };
       const stop = broker.onAvailability(deliver);
 

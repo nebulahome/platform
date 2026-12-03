@@ -322,7 +322,7 @@ describe('the Matter driver', () => {
     const device = own(plug);
     const reports = driver.toState(
       {
-        connectionKey: 'matter',
+        sessionKey: 'matter',
         deviceKey: '2',
         payload: { device, changed: ['1/144/8'] },
       },

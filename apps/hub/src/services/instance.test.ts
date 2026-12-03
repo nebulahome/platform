@@ -17,7 +17,7 @@ import {
   EntityIds,
   integrationProfileSchema,
   type Integration,
-  type TransportConnection,
+  type TransportSession,
   type TransportRequest,
 } from '@nebulahome/package-runtime';
 
@@ -104,7 +104,7 @@ function harness(
   const caller = new BusClient({ transport, source: 'core', logger, requestTimeoutMs: 500 });
 
   const sent: TransportRequest[] = [];
-  const connection: TransportConnection = {
+  const connection: TransportSession = {
     key: 'http:192.168.1.40',
     send: (request): Promise<unknown> => {
       sent.push(request);
@@ -134,7 +134,7 @@ function harness(
     integration,
     book,
     client,
-    connection,
+    session: connection,
     logger,
     commandTimeoutMs: 500,
   });
@@ -297,7 +297,7 @@ describe('startInstanceServices', () => {
         relay(),
         {},
         {
-          connectionKey: 'http:192.168.1.40',
+          sessionKey: 'http:192.168.1.40',
           deviceKey: '192.168.1.40',
           payload: { firmware: { ver: '1.0', offered: '1.1', installing } },
         },
@@ -321,7 +321,7 @@ describe('startInstanceServices', () => {
         relay(),
         {},
         {
-          connectionKey: 'http:192.168.1.40',
+          sessionKey: 'http:192.168.1.40',
           deviceKey: '192.168.1.40',
           payload: { relay: { on: true }, firmware: { ver } },
         },
@@ -349,7 +349,7 @@ describe('startInstanceServices', () => {
       book.infoOf(
         switching,
         {},
-        { connectionKey: 'http:192.168.1.40', deviceKey: '192.168.1.40', payload },
+        { sessionKey: 'http:192.168.1.40', deviceKey: '192.168.1.40', payload },
       );
 
     expect(said({ relay: { on: true } })).toBeUndefined();
@@ -401,7 +401,7 @@ describe('startInstanceServices', () => {
       relay(),
       {},
       {
-        connectionKey: 'http:192.168.1.40',
+        sessionKey: 'http:192.168.1.40',
         deviceKey: '192.168.1.40',
         payload: { relay: { on: true } },
       },

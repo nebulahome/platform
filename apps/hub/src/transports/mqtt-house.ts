@@ -19,7 +19,7 @@ import { MQTT_HOUSE_TRANSPORT } from '@nebulahome/contracts';
 import {
   defineTransport,
   type MqttInbound,
-  type TransportConnection,
+  type TransportSession,
   type TransportContext,
   type TransportRequest,
 } from '@nebulahome/package-runtime';
@@ -66,7 +66,7 @@ function deliver(
 
   const payload: MqttInbound = { device, texts: broker.textsOf(device), changed };
 
-  context.deliver({ connectionKey: MQTT_HOUSE_TRANSPORT, deviceKey, payload });
+  context.deliver({ sessionKey: MQTT_HOUSE_TRANSPORT, deviceKey, payload });
 }
 
 /**
@@ -85,7 +85,7 @@ export function createMqttHouseTransport(broker: MqttBroker) {
      *
      * @returns The one key.
      */
-    connectionKey: () => MQTT_HOUSE_TRANSPORT,
+    sessionKey: () => MQTT_HOUSE_TRANSPORT,
 
     /**
      * Follows the broker for every device it hears.
@@ -94,7 +94,7 @@ export function createMqttHouseTransport(broker: MqttBroker) {
      * @param context - Where deliveries go.
      * @returns The connection.
      */
-    connect: (config, context): Promise<TransportConnection> => {
+    open: (config, context): Promise<TransportSession> => {
       const stopDevices = broker.onDevice((deviceKey, changed) => {
         deliver(broker, context, deviceKey, changed);
       });

@@ -120,7 +120,7 @@ describe('createInfraredIntegration', () => {
 
   it('makes every button unavailable while the blaster cannot send', () => {
     const reports = integration.toState(
-      { connectionKey: 'infrared', deviceKey: remote.deviceKey, payload: { isAvailable: false } },
+      { sessionKey: 'infrared', deviceKey: remote.deviceKey, payload: { isAvailable: false } },
       contextOf(),
     );
 
@@ -130,7 +130,7 @@ describe('createInfraredIntegration', () => {
     ]);
     expect(
       integration.toState(
-        { connectionKey: 'infrared', deviceKey: remote.deviceKey, payload: 'garbage' },
+        { sessionKey: 'infrared', deviceKey: remote.deviceKey, payload: 'garbage' },
         contextOf(),
       ),
     ).toEqual([]);

@@ -57,8 +57,8 @@ describe('BundleSdk', () => {
       given.defineTransport({
         id: 'vendor/wire',
         configSchema: given.z.object({ host: given.z.string() }),
-        connectionKey: (config) => config.host,
-        connect: () => Promise.reject(new Error('unused')),
+        sessionKey: (config) => config.host,
+        open: () => Promise.reject(new Error('unused')),
         // eslint-disable-next-line @typescript-eslint/no-empty-function -- a scan that finds nothing
         scan: async function* scan() {},
         probe: () => Promise.resolve(given.version),
@@ -67,7 +67,7 @@ describe('BundleSdk', () => {
     const transport = factory(sdk);
 
     expect(transport.id).toBe('vendor/wire');
-    expect(transport.connectionKey({ host: 'a' })).toBe('a');
+    expect(transport.sessionKey({ host: 'a' })).toBe('a');
     await expect(transport.probe({ host: 'a' }, new AbortController().signal)).resolves.toBe(
       '1.0.0',
     );

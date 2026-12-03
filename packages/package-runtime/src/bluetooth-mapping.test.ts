@@ -137,7 +137,7 @@ describe('createBthomeIntegration', () => {
   it('reports each reading of an advertisement, converted, and an event only when one happened', () => {
     const reports = integration.toState(
       {
-        connectionKey: 'bluetooth',
+        sessionKey: 'bluetooth',
         deviceKey: ADDRESS,
         payload: advertOf('4000a3016304a08601452d003a003a02'),
       },
@@ -187,7 +187,7 @@ describe('createBthomeIntegration', () => {
     const events = (data: string) =>
       bthome
         .toState(
-          { connectionKey: 'bluetooth', deviceKey: ADDRESS, payload: advertOf(data) },
+          { sessionKey: 'bluetooth', deviceKey: ADDRESS, payload: advertOf(data) },
           contextOf(),
         )
         .filter((report) => 'event' in report.state);
@@ -202,12 +202,12 @@ describe('createBthomeIntegration', () => {
 
     expect(
       integration.toState(
-        { connectionKey: 'bluetooth', deviceKey: ADDRESS, payload: advertOf('41a1b2c3d4') },
+        { sessionKey: 'bluetooth', deviceKey: ADDRESS, payload: advertOf('41a1b2c3d4') },
         context,
       ),
     ).toEqual([]);
     expect(
-      integration.toState({ connectionKey: 'bluetooth', deviceKey: ADDRESS, payload: 42 }, context),
+      integration.toState({ sessionKey: 'bluetooth', deviceKey: ADDRESS, payload: 42 }, context),
     ).toEqual([]);
     expect(() =>
       integration.toCommand(

@@ -7,11 +7,11 @@ import {
   Registry,
   type Discovered,
   type Transport,
-  type TransportConnection,
+  type TransportSession,
   type TransportInbound,
 } from '@nebulahome/package-runtime';
 
-import { ConnectionPool } from './connections.js';
+import { SessionPool } from './sessions.js';
 
 /** What each fake connection recorded, so a test can see what the pool did. */
 type Journal = {
@@ -30,9 +30,9 @@ function fakeTransport(journal: Journal): Transport {
   return defineTransport({
     id: 'fake',
     configSchema: z.object({ host: z.string() }),
-    connectionKey: (config): string => `fake:${config.host}`,
+    sessionKey: (config): string => `fake:${config.host}`,
 
-    connect: (config): Promise<TransportConnection> => {
+    open: (config): Promise<TransportSession> => {
       const key = `fake:${config.host}`;
       journal.opened.push(key);
 
@@ -67,17 +67,17 @@ function fakeTransport(journal: Journal): Transport {
  *
  * @returns The pool and the journal its connections write to.
  */
-function pool(): { pool: ConnectionPool; journal: Journal } {
+function pool(): { pool: SessionPool; journal: Journal } {
   const journal: Journal = { opened: [], closed: [], applied: [] };
   const transports = new Registry<Transport>('transport');
   transports.register(fakeTransport(journal));
 
   const logger = createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' });
 
-  return { pool: new ConnectionPool({ transports, logger }), journal };
+  return { pool: new SessionPool({ transports, logger }), journal };
 }
 
-describe('ConnectionPool', () => {
+describe('SessionPool', () => {
   it('opens one connection for two instances pointing at the same place', async () => {
     // The reason the two layers were split. Without sharing, three integrations on one MQTT
     // broker would each grow their own session and their own reconnection logic.
@@ -154,8 +154,8 @@ describe('ConnectionPool', () => {
       defineTransport({
         id: 'acme/cloud',
         configSchema: z.object({ account: z.string() }),
-        connectionKey: (config): string => `acme:${config.account}`,
-        connect: (config, context): Promise<TransportConnection> => {
+        sessionKey: (config): string => `acme:${config.account}`,
+        open: (config, context): Promise<TransportSession> => {
           seen.push(context.account?.label ?? null);
 
           return Promise.resolve({
@@ -173,7 +173,7 @@ describe('ConnectionPool', () => {
     );
 
     const asked: string[] = [];
-    const pool = new ConnectionPool({
+    const pool = new SessionPool({
       transports,
       logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
       accountOf: async (vendorId, accountId) => {
@@ -215,8 +215,8 @@ describe('ConnectionPool', () => {
       defineTransport({
         id: 'slow',
         configSchema: z.object({ host: z.string() }),
-        connectionKey: (config): string => `slow:${config.host}`,
-        connect: async (config, context): Promise<TransportConnection> => {
+        sessionKey: (config): string => `slow:${config.host}`,
+        open: async (config, context): Promise<TransportSession> => {
           opened.push(config.host);
           deliver = context.deliver;
           await new Promise<void>((resolve) => {
@@ -241,7 +241,7 @@ describe('ConnectionPool', () => {
       }),
     );
 
-    const connections = new ConnectionPool({
+    const connections = new SessionPool({
       transports,
       logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
       onInbound: (): void => {
@@ -259,7 +259,7 @@ describe('ConnectionPool', () => {
     expect(opened).toEqual(['broker']);
     // A message that throws on its way in is dropped, not thrown at the transport.
     expect(() =>
-      deliver?.({ connectionKey: 'slow:broker', deviceKey: 'plug', payload: '{' }),
+      deliver?.({ sessionKey: 'slow:broker', deviceKey: 'plug', payload: '{' }),
     ).not.toThrow();
 
     await connections.release('first');

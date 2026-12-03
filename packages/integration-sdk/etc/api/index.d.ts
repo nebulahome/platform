@@ -1477,7 +1477,7 @@ type TransportSubscription = {
 };
 /** Something a connection delivered without being asked. */
 type TransportInbound = {
-  readonly connectionKey: string;
+  readonly sessionKey: string;
   readonly deviceKey: string;
   /** Raw, as it arrived. Making sense of it is the integration's job. */
   readonly payload: unknown;
@@ -1522,7 +1522,7 @@ type TransportLookContext = {
   readonly account?: AccountHandle;
 };
 /** One live connection, shared by every instance whose configuration resolves to it. */
-type TransportConnection = {
+type TransportSession = {
   /** What this connection is shared under. */
   readonly key: string;
   /**
@@ -1576,7 +1576,7 @@ type Transport = {
    * @param config - The connection settings.
    * @returns The key this configuration's connection is shared under.
    */
-  connectionKey: (config: unknown) => string;
+  sessionKey: (config: unknown) => string;
   /**
    * Opens a connection.
    *
@@ -1584,7 +1584,7 @@ type Transport = {
    * @param context - Where inbound messages and status changes go.
    * @returns The connection, once it is usable.
    */
-  connect: (config: unknown, context: TransportContext) => Promise<TransportConnection>;
+  open: (config: unknown, context: TransportContext) => Promise<TransportSession>;
   /**
    * Looks for devices this transport can reach.
    *
@@ -1615,8 +1615,8 @@ type Transport = {
 type TransportSpec<TConfig> = {
   readonly id: string;
   readonly configSchema: z.ZodType<TConfig>;
-  connectionKey: (config: TConfig) => string;
-  connect: (config: TConfig, context: TransportContext) => Promise<TransportConnection>;
+  sessionKey: (config: TConfig) => string;
+  open: (config: TConfig, context: TransportContext) => Promise<TransportSession>;
   scan: (config: TConfig, scan: JsonObject, signal: AbortSignal, context?: TransportLookContext) => AsyncIterable<Discovered>;
   probe: (config: TConfig, signal: AbortSignal, context?: TransportLookContext) => Promise<string>;
 };
@@ -2772,4 +2772,4 @@ export declare function defineConnectionModule(factory: ConnectionFactory): Conn
  */
 export declare function defineStreamModule(factory: StreamFactory): StreamFactory;
 //#endregion
-export type { AccountFactory, AccountHandle, AccountIdentity, AccountModule, AccountModuleStep, AccountStepContext, AdoptionJudge, AdoptionJudgeFactory, AdoptionVerdict, BluetoothAdvert, BluetoothAdvertInput, BluetoothGattDatabase, BluetoothProxyConnectArgs, BluetoothProxyConnectReply, BluetoothProxyExchangeArgs, BluetoothProxyFilterArgs, BluetoothProxyGattEvent, BluetoothProxyGattEventInput, BluetoothProxyInstallArgs, BluetoothProxyLinkArgs, BluetoothProxyNotifyArgs, BluetoothProxyProfile, BluetoothProxyReadArgs, BluetoothProxyState, BluetoothProxyWriteArgs, BluetoothScanMode, BluetoothScanner, BluetoothScannerOptions, BluetoothSighting, BundleBluetooth, BundleCodecs, BundleImages, BundleLogFn, BundleLogger, BundleSdk, Claim, CommandStep, CommandTarget, ConnectionDevice, ConnectionFactory, ConnectionModule, ConnectionModuleStep, ConnectionStepContext, DeviceDescriptor, DeviceInfo, Discovered, DiscoveryListenContext, DiscoverySource, DiscoverySourceFactory, EntityDescriptor, EntityLookup, EntityPlace, FlipperIrCode, FlipperIrFile, HistoryImport, HistoryRange, ImageBlob, InfraredCode, InfraredCodec, InfraredImportProblem, InfraredLearnArgs, InfraredProfile, InfraredProtocol, InfraredProtocolName, InfraredSendArgs, InfraredSignal, InfraredSweepArgs, InfraredSweepResult, Integration, IntegrationFactory, ListenerStatus, ManagedMqtt, ManagedMqttOptions, ManagedSocket, ManagedSocketClose, ManagedSocketHeaders, ManagedSocketOptions, ManagedUdpSocket, ManagedUdpSocketOptions, MappingContext, MdnsAnnouncement, ModuleAskStep, ModuleLinkStep, OpenMqtt, OpenRtsp, OpenSerial, OpenUdpSocket, OpenWebSocket, PaletteColour, PalettedPicture, PassedOverSighting, PastReading, PastReadings, PlatformMqtt, PlatformServices, ReportedState, RtspFrame, RtspOptions, SerialDeviceConfig, SerialLine, SerialLineInput, SerialSession, SerialSighting, Sighting, StreamFactory, StreamFrame, StreamRequest, StreamSink, StreamSource, StreamSourceSpec, StreamTrack, Transport, TransportConnection, TransportContext, TransportFactory, TransportInbound, TransportLookContext, TransportRequest, TransportSpec, TransportStatus, TransportSubscription, UdpPeer };
+export type { AccountFactory, AccountHandle, AccountIdentity, AccountModule, AccountModuleStep, AccountStepContext, AdoptionJudge, AdoptionJudgeFactory, AdoptionVerdict, BluetoothAdvert, BluetoothAdvertInput, BluetoothGattDatabase, BluetoothProxyConnectArgs, BluetoothProxyConnectReply, BluetoothProxyExchangeArgs, BluetoothProxyFilterArgs, BluetoothProxyGattEvent, BluetoothProxyGattEventInput, BluetoothProxyInstallArgs, BluetoothProxyLinkArgs, BluetoothProxyNotifyArgs, BluetoothProxyProfile, BluetoothProxyReadArgs, BluetoothProxyState, BluetoothProxyWriteArgs, BluetoothScanMode, BluetoothScanner, BluetoothScannerOptions, BluetoothSighting, BundleBluetooth, BundleCodecs, BundleImages, BundleLogFn, BundleLogger, BundleSdk, Claim, CommandStep, CommandTarget, ConnectionDevice, ConnectionFactory, ConnectionModule, ConnectionModuleStep, ConnectionStepContext, DeviceDescriptor, DeviceInfo, Discovered, DiscoveryListenContext, DiscoverySource, DiscoverySourceFactory, EntityDescriptor, EntityLookup, EntityPlace, FlipperIrCode, FlipperIrFile, HistoryImport, HistoryRange, ImageBlob, InfraredCode, InfraredCodec, InfraredImportProblem, InfraredLearnArgs, InfraredProfile, InfraredProtocol, InfraredProtocolName, InfraredSendArgs, InfraredSignal, InfraredSweepArgs, InfraredSweepResult, Integration, IntegrationFactory, ListenerStatus, ManagedMqtt, ManagedMqttOptions, ManagedSocket, ManagedSocketClose, ManagedSocketHeaders, ManagedSocketOptions, ManagedUdpSocket, ManagedUdpSocketOptions, MappingContext, MdnsAnnouncement, ModuleAskStep, ModuleLinkStep, OpenMqtt, OpenRtsp, OpenSerial, OpenUdpSocket, OpenWebSocket, PaletteColour, PalettedPicture, PassedOverSighting, PastReading, PastReadings, PlatformMqtt, PlatformServices, ReportedState, RtspFrame, RtspOptions, SerialDeviceConfig, SerialLine, SerialLineInput, SerialSession, SerialSighting, Sighting, StreamFactory, StreamFrame, StreamRequest, StreamSink, StreamSource, StreamSourceSpec, StreamTrack, Transport, TransportContext, TransportFactory, TransportInbound, TransportLookContext, TransportRequest, TransportSession, TransportSpec, TransportStatus, TransportSubscription, UdpPeer };

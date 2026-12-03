@@ -200,7 +200,7 @@ describe('DeviceBook', () => {
       relay(),
       {},
       {
-        connectionKey: 'http:192.168.1.40',
+        sessionKey: 'http:192.168.1.40',
         deviceKey: '192.168.1.40',
         payload: { relay: { on: true } },
       },
@@ -216,7 +216,7 @@ describe('DeviceBook', () => {
       relay(),
       {},
       {
-        connectionKey: 'http:192.168.1.40',
+        sessionKey: 'http:192.168.1.40',
         deviceKey: '192.168.1.99',
         payload: { relay: { on: true } },
       },
@@ -233,7 +233,7 @@ describe('DeviceBook', () => {
       relay(),
       {},
       {
-        connectionKey: 'http:192.168.1.40',
+        sessionKey: 'http:192.168.1.40',
         deviceKey: '192.168.1.40',
         payload: { relay: { on: true } },
       },
@@ -258,7 +258,7 @@ describe('DeviceBook', () => {
         relay(),
         {},
         {
-          connectionKey: 'http:x',
+          sessionKey: 'http:x',
           deviceKey,
           payload: { relay: { on: true } },
         },
@@ -282,7 +282,7 @@ describe('DeviceBook', () => {
     bound.ingest(
       relay(),
       {},
-      { connectionKey: 'http:x', deviceKey: '192.168.1.40', payload: { relay: { on: true } } },
+      { sessionKey: 'http:x', deviceKey: '192.168.1.40', payload: { relay: { on: true } } },
     );
 
     expect(bound.withAvailability(false)).toEqual([

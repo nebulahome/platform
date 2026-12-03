@@ -12,8 +12,8 @@ export default function lan(sdk: BundleSdk): Transport {
   return sdk.defineTransport({
     id: 'fixture/lan',
     configSchema: sdk.z.object({ host: sdk.z.string() }),
-    connectionKey: (config) => config.host,
-    connect: async () => Promise.reject(new Error('Not in the fixture')),
+    sessionKey: (config) => config.host,
+    open: async () => Promise.reject(new Error('Not in the fixture')),
     async *scan() {},
     probe: async (config) => {
       const socket = sdk.openUdpSocket({ onMessage: () => undefined });

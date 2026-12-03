@@ -17,7 +17,7 @@ import { connectAsync, type MqttClient } from 'mqtt';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 
 import { createLogger, type PlatformLogger } from '@nebulahome/logging';
-import type { TransportConnection, TransportInbound } from '@nebulahome/package-runtime';
+import type { TransportSession, TransportInbound } from '@nebulahome/package-runtime';
 
 import { mqttTransport } from '@/transports/mqtt.js';
 
@@ -26,7 +26,7 @@ const BROKER = inject('mqttUrl');
 
 let publisher: MqttClient;
 let logger: PlatformLogger;
-let connection: TransportConnection;
+let connection: TransportSession;
 let delivered: TransportInbound[] = [];
 
 /**
@@ -68,7 +68,7 @@ beforeAll(async () => {
   logger = silent();
   publisher = await connectAsync(BROKER, { reconnectPeriod: 0 });
 
-  connection = await mqttTransport.connect(
+  connection = await mqttTransport.open(
     { url: BROKER },
     {
       logger,
