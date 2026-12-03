@@ -11,7 +11,9 @@ import {
   CORE_REGISTER_METHOD,
   duplicateOf,
   CORE_SERVICE,
+  parseEntityId,
   registerDeviceRequestSchema,
+  type EntityId,
   type RegisterDeviceRequest,
 } from '@nebulahome/contracts';
 import { createLogger } from '@nebulahome/logging';
@@ -50,7 +52,6 @@ function relay(): Integration {
       transport: 'fake',
       kind: 'declarative',
       profile: './profile.json',
-      setup: './setup.json',
     }),
     integrationProfileSchema.parse({
       discovery: {
@@ -61,6 +62,7 @@ function relay(): Integration {
       entities: [
         {
           domain: 'switch',
+          key: 'switch',
           capabilities: { on_off: {} },
           state: { on_off: { isOn: 'relay.on' } },
           commands: { 'on_off.turn_on': { op: 'get', args: { path: '/relay/on' } } },
@@ -175,6 +177,7 @@ type Harness = {
  * @param options.inHouseAs - The device `core` says the hardware already is, when it does.
  * @param options.inHouseAs.id - Its id.
  * @param options.inHouseAs.name - Its name.
+ * @param options.keeps - The id `core` answers for the entity, when it already had one.
  * @returns The harness.
  */
 function harness(
@@ -185,6 +188,7 @@ function harness(
     lines?: string[];
     probeFails?: Error;
     inHouseAs?: { id: string; name: string };
+    keeps?: EntityId;
   } = {},
 ): Harness {
   const transport = new FakeTransport();
@@ -229,7 +233,7 @@ function harness(
 
         return {
           deviceId: '3f2504e0-4f89-11d3-9a0c-0305e82c3301',
-          entityIds: request.entities.map((entity) => entity.entityId),
+          entityIds: request.entities.map((entity) => options.keeps ?? entity.entityId),
         };
       },
     );
@@ -316,6 +320,17 @@ describe('IdentificationService', () => {
     expect(registered[0]?.entities.map((entity) => entity.entityId)).toEqual(['switch.relay_lab']);
     expect([...(found?.binding.entities.values() ?? [])]).toEqual(['switch.relay_lab']);
     expect(found?.entityIds).toEqual(['switch.relay_lab']);
+    stop();
+  });
+
+  it('binds the id core answers, which an entity found by a key it was renamed from keeps', async () => {
+    const kept = parseEntityId('switch.relay_lab_relay');
+    const { identification, instance, stop } = harness([findsBoth()], { keeps: kept });
+
+    const found = await identification.attempt(instance, new AbortController().signal);
+
+    expect(found?.binding.entities.get('switch')).toBe(kept);
+    expect(found?.entityIds).toEqual([kept]);
     stop();
   });
 

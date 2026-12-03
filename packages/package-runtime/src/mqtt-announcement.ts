@@ -20,6 +20,8 @@
 import { z } from 'zod';
 
 import {
+  entityIndexSchema,
+  entityKeySchema,
   isRecord,
   MQTT_COMPONENTS,
   mqttIdentitySchema,
@@ -28,6 +30,8 @@ import {
   type MqttIdentity,
   type MqttMapping,
 } from '@nebulahome/contracts';
+
+import { withPlaces } from './entity-places.js';
 
 /** A template, read: the path into the payload's JSON, or the payload itself when empty. */
 export type ValuePath = readonly string[];
@@ -147,8 +151,11 @@ export type MqttEntity = {
   /** Its name, the device's own when it announced none. */
   readonly name: string;
 
-  /** What tells it from its device's other entities: lower-case, digits and underscores. */
-  readonly objectId: string;
+  /**
+   * What tells it from its device's other entities: its unique id's tail, lower-case, digits and
+   * underscores. Its entity key and index are made of it, device by device.
+   */
+  readonly tail: string;
 
   readonly device: MqttAnnouncedDevice;
 
@@ -304,14 +311,14 @@ export function slugOf(text: string): string {
 }
 
 /**
- * An entity's object id: its unique id - or its announcement's - without the device's own
+ * An entity's tail: its unique id - or its announcement's - without the device's own
  * identifier in front, which every entity of the device repeats.
  *
  * @param base - The unique id, or what the topic says.
  * @param identifiers - The device's identifiers.
- * @returns The object id.
+ * @returns The tail.
  */
-function objectIdOf(base: string, identifiers: readonly string[]): string {
+function tailOf(base: string, identifiers: readonly string[]): string {
   const lower = base.toLowerCase();
   const prefix = [...identifiers]
     .sort((left, right) => right.length - left.length)
@@ -530,7 +537,7 @@ export function readAnnouncement(
           : `${device.name} ${ownName}`
         : device.name
       ).slice(0, 128),
-      objectId: objectIdOf(uniqueId ?? `${ids.join('_')}_${component}`, device.identifiers),
+      tail: tailOf(uniqueId ?? `${ids.join('_')}_${component}`, device.identifiers),
       device,
       // A JSON round trip: what is left is JSON, which a claim keeps.
       config: JSON.parse(JSON.stringify(config)) as Record<string, unknown>,
@@ -567,7 +574,7 @@ export function mqttEntityOfMapping(mapping: MqttMapping): MqttEntity {
     origin: 'mapping',
     component: mapping.component,
     name: mapping.name,
-    objectId: mapping.component,
+    tail: mapping.component,
     device: {
       id: `mapping-${mapping.id}`,
       name: mapping.name,
@@ -582,7 +589,8 @@ export function mqttEntityOfMapping(mapping: MqttMapping): MqttEntity {
 /** One entity of a device, as a claim keeps it. */
 export const mqttEntitySnapshotSchema = z.object({
   key: z.string().min(1),
-  objectId: z.string().min(1).max(64),
+  entityKey: entityKeySchema,
+  entityIndex: entityIndexSchema.optional(),
   name: z.string().max(128),
   component: z.enum(MQTT_COMPONENTS),
   config: z.record(z.string(), z.unknown()),
@@ -627,7 +635,7 @@ export function mqttDeviceSnapshotOf(
   }
 
   const { device } = first;
-  const objectIds = new Set<string>();
+  const seen = new Set<string>();
 
   return {
     deviceKey: device.id,
@@ -648,18 +656,21 @@ export function mqttDeviceSnapshotOf(
       originSwVersion: entities.map((each) => each.device.originSwVersion).find(Boolean) ?? null,
       components: [...new Set(entities.map((each) => each.component))],
     },
-    // Two entities of one object id would be one entity of the device: the second is left out.
-    entities: entities.flatMap((entity) => {
-      if (objectIds.has(entity.objectId)) {
+    // Two entities of one place would be one entity of the device: the second is left out.
+    entities: withPlaces(entities, (entity) => entity.tail).flatMap(([entity, place]) => {
+      const name = `${place.key}#${String(place.index)}`;
+
+      if (seen.has(name)) {
         return [];
       }
 
-      objectIds.add(entity.objectId);
+      seen.add(name);
 
       return [
         {
           key: entity.key,
-          objectId: entity.objectId,
+          entityKey: place.key,
+          ...(place.index === undefined ? {} : { entityIndex: place.index }),
           name: entity.name,
           component: entity.component,
           config: { ...entity.config },

@@ -87,7 +87,7 @@ describe('an announcement', () => {
       component: 'sensor',
       name: 'Kitchen Temperature',
       // The device's identifier, which every entity of it repeats, is left out.
-      objectId: 'temp',
+      tail: 'temp',
       device: {
         id: 'kitchen',
         name: 'Kitchen',
@@ -168,7 +168,12 @@ describe('a device', () => {
       identifiers: ['C82B96'],
       components: ['switch', 'sensor'],
     });
-    expect(device?.entities.map((entity) => entity.objectId)).toEqual(['rl_1', 'power']);
+    expect(
+      device?.entities.map(({ entityKey, entityIndex }) => ({ entityKey, entityIndex })),
+    ).toEqual([
+      { entityKey: 'rl', entityIndex: 1 },
+      { entityKey: 'power', entityIndex: undefined },
+    ]);
   });
 
   it('is mapped by hand as a device of its own, its path a template', () => {

@@ -56,7 +56,10 @@ export type BluetoothDeviceSnapshot = z.output<typeof bluetoothDeviceSnapshotSch
 
 /** One reading of an advertisement, and the entity it is. */
 type ReadingEntity = {
-  readonly objectId: string;
+  readonly key: string;
+
+  /** From 1, when the advertisement carries the key more than once. */
+  readonly index?: number;
   readonly name: string;
   readonly reading: BthomeReading;
 };
@@ -74,13 +77,19 @@ function snapshotOf(value: unknown): BluetoothDeviceSnapshot | undefined {
 }
 
 /**
- * The readings of an advertisement, each with the entity it is: the second of a key `_2`.
+ * The readings of an advertisement, each with the entity it is: a key the advertisement carries
+ * more than once is indexed from 1 (`button` 1, 2), one it carries once is not.
  *
  * @param advert - The advertisement.
+ * @param described - The one the device was described from, which says which keys repeat: a
+ *   later one may carry fewer of them. The advertisement itself when left out.
  * @returns Its packet's id, null when it sends none, and its readings, none when it carries no
  * BTHome or only encrypted.
  */
-function readingsOf(advert: BluetoothAdvert): {
+function readingsOf(
+  advert: BluetoothAdvert,
+  described: BluetoothAdvert = advert,
+): {
   packetId: number | null;
   entities: ReadingEntity[];
 } {
@@ -90,19 +99,27 @@ function readingsOf(advert: BluetoothAdvert): {
     return { packetId: null, entities: [] };
   }
 
+  const total = new Map<string, number>();
+  const counted =
+    described === advert
+      ? packet
+      : decodeBthome(described.serviceData?.[BTHOME_SERVICE_UUID] ?? '');
+
+  for (const reading of counted === null || counted.isEncrypted
+    ? packet.readings
+    : counted.readings) {
+    total.set(reading.key, (total.get(reading.key) ?? 0) + 1);
+  }
+
   const seen = new Map<string, number>();
-  const entities = packet.readings.map((reading) => {
-    const count = (seen.get(reading.key) ?? 0) + 1;
+  const entities = packet.readings.map((reading): ReadingEntity => {
+    const index = (seen.get(reading.key) ?? 0) + 1;
 
-    seen.set(reading.key, count);
+    seen.set(reading.key, index);
 
-    return count === 1
-      ? { objectId: reading.key, name: reading.name, reading }
-      : {
-          objectId: `${reading.key}_${String(count)}`,
-          name: `${reading.name} ${String(count)}`,
-          reading,
-        };
+    return (total.get(reading.key) ?? 0) <= 1
+      ? { key: reading.key, name: reading.name, reading }
+      : { key: reading.key, index, name: `${reading.name} ${String(index)}`, reading };
   });
 
   return { packetId: packet.packetId, entities };
@@ -111,16 +128,17 @@ function readingsOf(advert: BluetoothAdvert): {
 /**
  * A reading's entity as the house registers it.
  *
- * @param entity - The reading and its object id.
+ * @param entity - The reading and its key.
  * @returns Its descriptor.
  */
 function descriptorOf(entity: ReadingEntity): EntityDescriptor {
-  const { objectId, name, reading } = entity;
+  const { key, index, name, reading } = entity;
+  const place = index === undefined ? { key } : { key, index };
 
   if (reading.kind === 'binary') {
     return {
       domain: 'binary_sensor',
-      objectId,
+      ...place,
       name,
       capabilities: { sensor_binary: {} },
       ...(reading.deviceClass === undefined ? {} : { deviceClass: reading.deviceClass }),
@@ -130,7 +148,7 @@ function descriptorOf(entity: ReadingEntity): EntityDescriptor {
   if (reading.kind === 'event') {
     return {
       domain: 'event',
-      objectId,
+      ...place,
       name,
       capabilities: { event: { eventTypes: [...(reading.eventTypes ?? [])] } },
       ...(reading.key === 'button' ? { deviceClass: 'button' } : {}),
@@ -142,7 +160,7 @@ function descriptorOf(entity: ReadingEntity): EntityDescriptor {
 
   return {
     domain: 'sensor',
-    objectId,
+    ...place,
     name,
     capabilities: { sensor_numeric: {} },
     ...(unit === undefined ? {} : { unitOfMeasurement: unit }),
@@ -262,7 +280,10 @@ export function createBthomeIntegration(manifest: { readonly id: string }): Inte
         return [];
       }
 
-      const { packetId, entities } = readingsOf(advert.data);
+      const { packetId, entities } = readingsOf(
+        advert.data,
+        snapshotOf(context.claim.descriptor)?.advert,
+      );
       const isRepeat = packetId !== null && lastPackets.get(message.deviceKey) === packetId;
 
       if (packetId !== null) {
@@ -270,7 +291,7 @@ export function createBthomeIntegration(manifest: { readonly id: string }): Inte
       }
 
       return entities.flatMap((entity): ReportedState[] => {
-        const entityId = context.entities.get(entity.objectId);
+        const entityId = context.entities.get(entity.key, entity.index);
         const state = stateOf(entity.reading, advert.data.at);
 
         return entityId === undefined ||

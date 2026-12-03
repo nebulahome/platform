@@ -84,7 +84,7 @@ const BROKER_ENTITIES: readonly MqttEntity[] = [
     origin: 'broker',
     component: 'sensor',
     name: 'MQTT clients online',
-    objectId: 'clients',
+    tail: 'clients',
     device: BROKER_DEVICE,
     config: { state_topic: CLIENTS_TOPIC, state_class: 'measurement' },
   },
@@ -93,7 +93,7 @@ const BROKER_ENTITIES: readonly MqttEntity[] = [
     origin: 'broker',
     component: 'sensor',
     name: 'MQTT messages per second',
-    objectId: 'messages',
+    tail: 'messages',
     device: BROKER_DEVICE,
     config: {
       state_topic: MESSAGES_TOPIC,

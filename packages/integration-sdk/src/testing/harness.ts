@@ -19,18 +19,19 @@ import {
   type EntityId,
   type JsonObject,
 } from '@nebulahome/contracts';
-import type {
-  Claim,
-  DeviceDescriptor,
-  Discovered,
-  HistoryRange,
-  Integration,
-  LoadedBundle,
-  MappingContext,
-  PastReadings,
-  ReportedState,
-  TransportRequest,
-  TransportSubscription,
+import {
+  EntityIds,
+  type Claim,
+  type DeviceDescriptor,
+  type Discovered,
+  type HistoryRange,
+  type Integration,
+  type LoadedBundle,
+  type MappingContext,
+  type PastReadings,
+  type ReportedState,
+  type TransportRequest,
+  type TransportSubscription,
 } from '@nebulahome/package-runtime';
 
 /** The most requests one command may take, as the hub allows. */
@@ -55,8 +56,8 @@ export type HarnessDevice = {
   /** What the driver said the device is. */
   readonly device: DeviceDescriptor;
 
-  /** Each entity's identifier, by its descriptor's `objectId` - `''` for a device's only one. */
-  readonly entities: ReadonlyMap<string, EntityId>;
+  /** Each entity's identifier, by its descriptor's `key` and `index`: `entities.get('switch', 2)`. */
+  readonly entities: EntityIds;
 
   /** The identifiers, in the descriptor's order. */
   readonly entityIds: readonly EntityId[];
@@ -263,16 +264,15 @@ export function driverHarness(
       }
 
       const device = integration.describe(claim, options);
-      const entities = device.entities.map((entity) => ({
-        objectId: entity.objectId ?? '',
-        // The object id whole, as the hub composes it until the descriptors carry key and index (F2).
-        entityId: composeEntityId(entity.domain, deviceId, entity.objectId ?? entity.domain),
-      }));
+      const entities = device.entities.map(
+        (entity) =>
+          [entity, composeEntityId(entity.domain, deviceId, entity.key, entity.index)] as const,
+      );
       const added: HarnessDevice = {
         claim,
         device,
-        entities: new Map(entities.map((entity) => [entity.objectId, entity.entityId])),
-        entityIds: entities.map((entity) => entity.entityId),
+        entities: new EntityIds(entities),
+        entityIds: entities.map(([, entityId]) => entityId),
       };
 
       devices.set(claim.deviceKey, added);

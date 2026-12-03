@@ -31,6 +31,8 @@ import {
   ENTITY_STATE_CLASSES,
   capabilityNameSchema,
   declaredCapabilitiesSchema,
+  entityIndexSchema,
+  entityKeySchema,
   entityLinkHintSchema,
   iconIdSchema,
   infraredProfileSchema,
@@ -300,15 +302,18 @@ export const entityProfileSchema = z
     domain: z.enum(ENTITY_DOMAINS).exclude([...PLATFORM_ENTITY_DOMAINS]),
 
     /**
-     * Distinguishes this entity from the device's others.
+     * What the entity is on its device: `switch`, `power`; the domain for the device's main entity.
      *
      * A literal, not a path: the entities are fixed, so their identifiers are too. `hub`
-     * composes the entity id from the device and this. Omitted when a device exposes one entity.
+     * composes the entity id from the device, this and `index`, once, when the entity is created.
      */
-    objectId: z
-      .string()
-      .regex(/^[a-z][a-z0-9_]{0,31}$/, 'Must be a lower-case slug')
-      .optional(),
+    key: entityKeySchema,
+
+    /** Which repetition of the key, from 1: the human channel number. Only when the key repeats. */
+    index: entityIndexSchema.optional(),
+
+    /** The keys this entity had before: it keeps its id and its history under the new one. */
+    renamedFrom: z.array(entityKeySchema).max(16).optional(),
 
     name: z.string().min(1).max(128).optional(),
 
@@ -460,8 +465,31 @@ export const integrationProfileSchema = z.strictObject({
   /** Where the device's own reports say which firmware it runs now. */
   device: deviceInfoMappingSchema.optional(),
 
-  /** At least one: a profile that declares no entity describes nothing. */
-  entities: z.array(entityProfileSchema).min(1),
+  /**
+   * At least one: a profile that declares no entity describes nothing. A key appears once
+   * without an index, or repeats with distinct indexes; keys are unique whatever the domain.
+   */
+  entities: z
+    .array(entityProfileSchema)
+    .min(1)
+    .superRefine((entities, ctx) => {
+      const indexes = new Map<string, (number | undefined)[]>();
+
+      for (const { key, index } of entities) {
+        indexes.set(key, [...(indexes.get(key) ?? []), index]);
+      }
+
+      // The same rule as `entityKeysIssue`, which core applies per device; here per profile, so a
+      // bundle hears of it before a house does.
+      for (const [key, list] of indexes) {
+        if (list.length > 1 && (list.includes(undefined) || new Set(list).size !== list.length)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `Key ${key} repeats: give every one a distinct index`,
+          });
+        }
+      }
+    }),
 
   /**
    * That the device is an IR blaster the Infrared broker sends remotes' codes through: the

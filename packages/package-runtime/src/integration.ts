@@ -56,8 +56,17 @@ export type Claim = {
 export type EntityDescriptor = {
   readonly domain: EntityDomain;
 
-  /** Distinguishes it from the device's other entities. Omitted when it is the only one. */
-  readonly objectId?: string;
+  /**
+   * What the entity is on its device: `switch`, `power`. The device's main entity uses its domain.
+   * Unique on the device whatever the domain, and never ending in `_<digits>` (`entityKeySchema`).
+   */
+  readonly key: string;
+
+  /** Which repetition of the key, from 1: the human channel number. Only when the key repeats. */
+  readonly index?: number;
+
+  /** The keys this entity had before: it keeps its id and its history under the new one. */
+  readonly renamedFrom?: readonly string[];
 
   readonly name: string;
 
@@ -109,6 +118,69 @@ export type DeviceDescriptor = {
   readonly entities: readonly EntityDescriptor[];
 };
 
+/** Where an entity sits on its device: what it is, and which repetition. */
+export type EntityPlace = Pick<EntityDescriptor, 'key' | 'index'>;
+
+/**
+ * The entity identifiers of one device, found by where each entity sits. An id is composed once,
+ * when the entity is created, so a mapper never composes one: it asks here.
+ */
+export type EntityLookup = {
+  /**
+   * Finds the identifier of the entity at a place.
+   *
+   * @param key - The descriptor's `key`.
+   * @param index - The descriptor's `index`, when it has one.
+   * @returns The entity's identifier, or undefined when the device has no such entity.
+   */
+  get: (key: string, index?: number) => EntityId | undefined;
+};
+
+/** The {@link EntityLookup} `hub` and the test harness build from a device's registered entities. */
+export class EntityIds implements EntityLookup {
+  readonly #ids: ReadonlyMap<string, EntityId>;
+
+  /**
+   * Holds a device's identifiers.
+   *
+   * @param entries - Each entity's place and its identifier.
+   */
+  constructor(entries: Iterable<readonly [EntityPlace, EntityId]>) {
+    this.#ids = new Map([...entries].map(([place, id]) => [nameOf(place.key, place.index), id]));
+  }
+
+  /**
+   * Finds the identifier of the entity at a place.
+   *
+   * @param key - The descriptor's `key`.
+   * @param index - The descriptor's `index`, when it has one.
+   * @returns The entity's identifier, or undefined when the device has no such entity.
+   */
+  get(key: string, index?: number): EntityId | undefined {
+    return this.#ids.get(nameOf(key, index));
+  }
+
+  /**
+   * Lists the device's identifiers.
+   *
+   * @returns Every identifier of the device.
+   */
+  values(): IterableIterator<EntityId> {
+    return this.#ids.values();
+  }
+}
+
+/**
+ * One name per place, as `keys.lock.json` writes it: `key`, or `key#<index>`.
+ *
+ * @param key - The key.
+ * @param index - The index, when there is one.
+ * @returns The name.
+ */
+function nameOf(key: string, index: number | undefined): string {
+  return index === undefined ? key : `${key}#${String(index)}`;
+}
+
 /** What a mapper may look at besides its own arguments. */
 export type MappingContext = {
   /** The instance's own settings, already validated against the integration's schema. */
@@ -117,8 +189,8 @@ export type MappingContext = {
   /** The device being mapped. */
   readonly claim: Claim;
 
-  /** The entity identifiers `hub` gave this device, keyed by descriptor `objectId`. */
-  readonly entities: ReadonlyMap<string, EntityId>;
+  /** The entity identifiers `hub` gave this device, found by descriptor `key` and `index`. */
+  readonly entities: EntityLookup;
 
   /**
    * The last state `hub` published for an entity.

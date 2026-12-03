@@ -212,7 +212,7 @@ describe('the Infrared broker', () => {
     expect(remote).toMatchObject({ name: 'TV', blasterName: 'Living room RM4', canRf: true });
     expect(remote.deviceId).toMatch(/^tv-/u);
 
-    const power = await broker.saveButton({
+    await broker.saveButton({
       remoteId: remote.id,
       name: 'Power',
       icon: 'power',
@@ -228,7 +228,7 @@ describe('the Infrared broker', () => {
     expect(claim?.externalId).toBe(infraredDeviceKeyOf(remote.id));
     expect(claim === null ? undefined : integration.describe(claim, {})).toMatchObject({
       name: 'TV',
-      entities: [{ domain: 'button', objectId: power.id, name: 'Power', icon: 'power' }],
+      entities: [{ domain: 'button', key: 'power', name: 'Power', icon: 'power' }],
     });
   });
 

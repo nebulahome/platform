@@ -21,7 +21,7 @@
   "entities": [
     {
       "domain": "sensor",
-      "objectId": "nozzle_temperature",
+      "key": "nozzle_temperature",
       "name": "Nozzle temperature",
       "icon": "thermometer",
       "capabilities": { "sensor_numeric": {} },
@@ -32,7 +32,7 @@
     },
     {
       "domain": "sensor",
-      "objectId": "bed_temperature",
+      "key": "bed_temperature",
       "name": "Bed temperature",
       "icon": "thermometer",
       "capabilities": { "sensor_numeric": {} },

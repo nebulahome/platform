@@ -12,7 +12,7 @@ import {
   type ModbusEntity,
 } from '@nebulahome/contracts';
 
-import type { MappingContext } from './integration.js';
+import { EntityIds, type MappingContext } from './integration.js';
 import {
   createModbusIntegration,
   encodeModbusWrite,
@@ -229,12 +229,12 @@ describe('what a command writes', () => {
   });
 
   it('declares a number’s limits and a choice’s options', () => {
-    expect(modbusEntityDescriptorOf(setpoint!).capabilities).toEqual({
+    expect(modbusEntityDescriptorOf(setpoint!, { key: 'setpoint' }).capabilities).toEqual({
       number: { min: -20, max: 60, step: 1 },
     });
-    expect(modbusEntityDescriptorOf(mode!)).toMatchObject({
+    expect(modbusEntityDescriptorOf(mode!, { key: 'mode' })).toMatchObject({
       domain: 'select',
-      objectId: 'mode',
+      key: 'mode',
       capabilities: {
         select: {
           options: [
@@ -272,7 +272,7 @@ describe('the driver', () => {
   const context = (lastState?: CapabilityState): MappingContext => ({
     options: {},
     claim: claim ?? { deviceKey: '', externalId: '', descriptor: null },
-    entities: new Map([['relay_1', entityId]]),
+    entities: new EntityIds([[{ key: 'relay', index: 1 }, entityId]]),
     lastState: () => lastState,
   });
 
@@ -288,7 +288,7 @@ describe('the driver', () => {
       externalId: 'modbus-1',
       name: 'Garage relays',
       model: 'Board',
-      entities: [{ domain: 'switch', objectId: 'relay_1', name: 'Relay 1' }],
+      entities: [{ domain: 'switch', key: 'relay', index: 1, name: 'Relay 1' }],
     });
   });
 

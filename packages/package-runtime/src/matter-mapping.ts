@@ -137,7 +137,11 @@ export const MATTER_INFRASTRUCTURE_CLUSTERS: ReadonlySet<number> = new Set([
 
 /** One entity of a device, and how its state and commands are read. */
 type MatterEntity = {
-  readonly objectId: string;
+  /** What kind of entity it is: `light`, `temperature`. */
+  readonly key: string;
+
+  /** Which of the kind, when the device has it on more than one endpoint. */
+  readonly index?: number;
   readonly endpoint: number;
 
   /** The clusters whose attributes it is computed from: a change to one recomputes it. */
@@ -173,11 +177,9 @@ type MatterEntity = {
   ) => MatterRequest | undefined;
 };
 
-/** One entity before its object id is settled. */
-type Draft = Omit<MatterEntity, 'objectId' | 'descriptor'> & {
-  /** What kind of entity it is, which its object id is made of: `light`, `temperature`. */
-  readonly key: string;
-  readonly descriptor: Omit<EntityDescriptor, 'objectId'>;
+/** One entity before its index is settled. */
+type Draft = Omit<MatterEntity, 'index' | 'descriptor'> & {
+  readonly descriptor: Omit<EntityDescriptor, 'key' | 'index'>;
 };
 
 /**
@@ -1095,9 +1097,12 @@ function draftsOf(attributes: MatterAttributes, endpoint: number): Draft[] {
 /**
  * The entities of one device of a node.
  *
- * Object ids are the entity's kind - `light`, `temperature` - with the endpoint's number after it
- * when the kind is on more than one endpoint: `switch_1`, `switch_2`. They follow from the device's
- * structure alone, so they are the same at every start.
+ * Keys are the entity's kind - `light`, `temperature` - with the endpoint's number as the index
+ * when the kind is on more than one endpoint: `switch` 1, `switch` 2. They follow from the device's
+ * structure alone, so they are the same at every start. An index is 1 to 999, and endpoint 0 is
+ * the root node, which carries only the firmware: when a repeated kind sits on an endpoint outside
+ * that range (a bridge numbers its endpoints past 999 after many re-adds), that kind's entities
+ * are numbered 1, 2... in endpoint order instead.
  *
  * @param device - The device.
  * @returns Its entities.
@@ -1109,23 +1114,30 @@ export function matterEntitiesOf(device: MatterDeviceSnapshot): MatterEntity[] {
     drafts.push(firmwareEntity());
   }
 
-  const counts = new Map<string, number>();
+  const endpoints = new Map<string, number[]>();
 
   for (const draft of drafts) {
-    counts.set(draft.key, (counts.get(draft.key) ?? 0) + 1);
+    endpoints.set(draft.key, [...(endpoints.get(draft.key) ?? []), draft.endpoint]);
   }
 
-  return drafts.map(({ key, descriptor, ...rest }): MatterEntity => {
-    const isShared = (counts.get(key) ?? 0) > 1;
-    const objectId = isShared ? `${key}_${String(rest.endpoint)}` : key;
+  return drafts.map(({ descriptor, ...rest }): MatterEntity => {
+    const shared = endpoints.get(rest.key) ?? [];
+    const isShared = shared.length > 1;
+    const byEndpoint = shared.every((endpoint) => endpoint >= 1 && endpoint <= 999);
+    const index = !isShared
+      ? undefined
+      : byEndpoint
+        ? rest.endpoint
+        : shared.toSorted((a, b) => a - b).indexOf(rest.endpoint) + 1;
 
     return {
       ...rest,
-      objectId,
+      ...(index === undefined ? {} : { index }),
       descriptor: {
         ...descriptor,
-        objectId,
-        name: isShared ? `${descriptor.name} ${String(rest.endpoint)}` : descriptor.name,
+        key: rest.key,
+        ...(index === undefined ? {} : { index }),
+        name: index === undefined ? descriptor.name : `${descriptor.name} ${String(index)}`,
         // Where it sits, so the same reading of the device's own transport can be linked to it:
         // the first cluster it reads, and its attribute - 0 for an entity that reads several.
         link: {
@@ -1321,7 +1333,7 @@ export function createMatterIntegration(manifest: { readonly id: string }): Inte
       const { device, changed, update } = parsed.data;
 
       return matterEntitiesOf(device).flatMap((entity): ReportedState[] => {
-        const entityId = context.entities.get(entity.objectId);
+        const entityId = context.entities.get(entity.key, entity.index);
 
         if (entityId === undefined || !isTouched(entity, changed)) {
           return [];
@@ -1346,7 +1358,7 @@ export function createMatterIntegration(manifest: { readonly id: string }): Inte
     toCommand: (target: CommandTarget, context: MappingContext): TransportRequest => {
       const device = claimed(context);
       const entity = matterEntitiesOf(device).find(
-        (candidate) => context.entities.get(candidate.objectId) === target.entityId,
+        (candidate) => context.entities.get(candidate.key, candidate.index) === target.entityId,
       );
       const request = entity?.commandOf?.(target, context.lastState(target.entityId));
 

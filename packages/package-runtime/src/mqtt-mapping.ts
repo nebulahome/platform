@@ -72,6 +72,12 @@ export type MqttEntityShape = {
 export type MqttMessage = { readonly topic: string; readonly payload: string };
 
 /**
+ * What reading and commanding an entity looks at: its announcement, not its place on the device,
+ * so the hub hands an entity in here before it has one.
+ */
+export type MqttAnnounced = Pick<MqttEntitySnapshot, 'key' | 'name' | 'component' | 'config'>;
+
+/**
  * What the transport delivers for one device: the device whole, the last text of every topic its
  * entities read, and the topics that changed - none to say everything is to be read again.
  */
@@ -99,7 +105,7 @@ const STATE_CLASSES = ['measurement', 'total', 'total_increasing'] as const;
  * @param fallback - What it is when not announced.
  * @returns It.
  */
-function textSetting(entity: MqttEntitySnapshot, key: string, fallback: string): string {
+function textSetting(entity: MqttAnnounced, key: string, fallback: string): string {
   const value = entity.config[key];
 
   return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : fallback;
@@ -113,7 +119,7 @@ function textSetting(entity: MqttEntitySnapshot, key: string, fallback: string):
  * @param fallback - What it is when not announced.
  * @returns It.
  */
-function numberSetting(entity: MqttEntitySnapshot, key: string, fallback: number): number {
+function numberSetting(entity: MqttAnnounced, key: string, fallback: number): number {
   const value = entity.config[key];
   const number = typeof value === 'number' ? value : Number(value ?? Number.NaN);
 
@@ -127,7 +133,7 @@ function numberSetting(entity: MqttEntitySnapshot, key: string, fallback: number
  * @param key - Which: `state_topic`.
  * @returns It, when announced.
  */
-function topicOf(entity: MqttEntitySnapshot, key: string): string | undefined {
+function topicOf(entity: MqttAnnounced, key: string): string | undefined {
   return textOf(entity.config[key]);
 }
 
@@ -137,7 +143,7 @@ function topicOf(entity: MqttEntitySnapshot, key: string): string | undefined {
  * @param entity - The light.
  * @returns True for `schema: json`.
  */
-function isJsonLight(entity: MqttEntitySnapshot): boolean {
+function isJsonLight(entity: MqttAnnounced): boolean {
   return entity.component === 'light' && entity.config['schema'] === 'json';
 }
 
@@ -148,7 +154,7 @@ function isJsonLight(entity: MqttEntitySnapshot): boolean {
  * @param flag - `brightness`, `color_temp`.
  * @returns True when it does.
  */
-function jsonLightHas(entity: MqttEntitySnapshot, flag: 'brightness' | 'color_temp'): boolean {
+function jsonLightHas(entity: MqttAnnounced, flag: 'brightness' | 'color_temp'): boolean {
   if (entity.config[flag] === true) {
     return true;
   }
@@ -171,7 +177,7 @@ function jsonLightHas(entity: MqttEntitySnapshot, flag: 'brightness' | 'color_te
  * @param entity - The entity.
  * @returns True for one.
  */
-function isOptimistic(entity: MqttEntitySnapshot): boolean {
+function isOptimistic(entity: MqttAnnounced): boolean {
   return topicOf(entity, 'state_topic') === undefined && entity.component !== 'button';
 }
 
@@ -182,7 +188,7 @@ function isOptimistic(entity: MqttEntitySnapshot): boolean {
  * @param entity - The sensor.
  * @returns What it is registered with, and the unit its numbers are converted from.
  */
-function measurementOf(entity: MqttEntitySnapshot): {
+function measurementOf(entity: MqttAnnounced): {
   readonly fields: Pick<MqttEntityShape, 'unitOfMeasurement' | 'deviceClass' | 'stateClass'>;
   readonly conversion?: { readonly deviceClass: string; readonly unit: string };
 } {
@@ -235,7 +241,7 @@ function measurementOf(entity: MqttEntitySnapshot): {
  * @param entity - The entity.
  * @returns Its shape.
  */
-export function mqttShapeOf(entity: MqttEntitySnapshot): MqttEntityShape {
+export function mqttShapeOf(entity: MqttAnnounced): MqttEntityShape {
   const deviceClass = textOf(entity.config['device_class']);
   const withClass = deviceClass === undefined ? {} : { deviceClass };
   const precision = entity.config['suggested_display_precision'];
@@ -346,7 +352,7 @@ type Reader = { readonly topic: string; readonly reading: Reading; readonly path
  * @param key - The template's key.
  * @returns The path; the payload itself for none, or one that is not read.
  */
-function pathOf(entity: MqttEntitySnapshot, key: string): ValuePath {
+function pathOf(entity: MqttAnnounced, key: string): ValuePath {
   const template = readTemplate(textOf(entity.config[key]));
 
   return template.kind === 'path' ? template.path : [];
@@ -374,7 +380,7 @@ export function stateTemplateKeyOf(config: Readonly<Record<string, unknown>>): s
  * @returns The topics.
  */
 function availabilityOf(
-  entity: MqttEntitySnapshot,
+  entity: MqttAnnounced,
 ): { topic: string; available: string; notAvailable: string; path: ValuePath }[] {
   const shared = {
     available: textSetting(entity, 'payload_available', 'online'),
@@ -415,7 +421,7 @@ function availabilityOf(
  * @param entity - The entity.
  * @returns Them, each with what it carries.
  */
-function readersOf(entity: MqttEntitySnapshot): Reader[] {
+function readersOf(entity: MqttAnnounced): Reader[] {
   const optimistic = isOptimistic(entity);
   const readers: Reader[] = [];
 
@@ -468,7 +474,7 @@ function readersOf(entity: MqttEntitySnapshot): Reader[] {
  * @param entity - The entity.
  * @returns The topics, each once.
  */
-export function mqttTopicsOf(entity: MqttEntitySnapshot): string[] {
+export function mqttTopicsOf(entity: MqttAnnounced): string[] {
   return [...new Set(readersOf(entity).map((reader) => reader.topic))];
 }
 
@@ -534,7 +540,7 @@ function miredsOf(value: unknown): number | undefined {
  * @param text - What its state topic carried.
  * @returns True, false, or undefined for neither.
  */
-function isOnOf(entity: MqttEntitySnapshot, text: string | undefined): boolean | undefined {
+function isOnOf(entity: MqttAnnounced, text: string | undefined): boolean | undefined {
   const onPayload = textSetting(entity, 'payload_on', 'ON');
   const offPayload = textSetting(entity, 'payload_off', 'OFF');
   const on = isOptimistic(entity) ? onPayload : textSetting(entity, 'state_on', onPayload);
@@ -552,7 +558,7 @@ function isOnOf(entity: MqttEntitySnapshot, text: string | undefined): boolean |
  * @returns The capabilities it says, or nothing.
  */
 function jsonLightState(
-  entity: MqttEntitySnapshot,
+  entity: MqttAnnounced,
   text: string | undefined,
   previous: CapabilityState | undefined,
 ): Record<string, unknown> {
@@ -608,7 +614,7 @@ function jsonLightState(
  * @returns The cover's state.
  */
 function coverState(
-  entity: MqttEntitySnapshot,
+  entity: MqttAnnounced,
   stateText: string | undefined,
   position: unknown,
   previous: CapabilityState | undefined,
@@ -648,7 +654,7 @@ function coverState(
  * @returns Its state and whether it is there, or undefined while it has nothing to say.
  */
 export function mqttStateOf(
-  entity: MqttEntitySnapshot,
+  entity: MqttAnnounced,
   textOfTopic: (topic: string) => string | undefined,
   previous: CapabilityState | undefined,
 ): { readonly state: CapabilityState; readonly isAvailable: boolean } | undefined {
@@ -787,7 +793,7 @@ export function mqttStateOf(
  * @returns True when it is there.
  */
 function isAvailableOf(
-  entity: MqttEntitySnapshot,
+  entity: MqttAnnounced,
   textOfTopic: (topic: string) => string | undefined,
 ): boolean {
   const entries = availabilityOf(entity);
@@ -828,7 +834,7 @@ function textOfCommand(value: unknown): string {
  *   template the platform cannot render.
  */
 export function mqttCommandOf(
-  entity: MqttEntitySnapshot,
+  entity: MqttAnnounced,
   capability: CapabilityName,
   command: JsonObject,
   current: CapabilityState | undefined,
@@ -988,7 +994,12 @@ function deviceOf(value: unknown): MqttDeviceSnapshot | undefined {
  * @returns Its descriptor.
  */
 function entityDescriptorOf(entity: MqttEntitySnapshot): EntityDescriptor {
-  return { ...mqttShapeOf(entity), objectId: entity.objectId, name: entity.name };
+  return {
+    ...mqttShapeOf(entity),
+    key: entity.entityKey,
+    ...(entity.entityIndex === undefined ? {} : { index: entity.entityIndex }),
+    name: entity.name,
+  };
 }
 
 /**
@@ -1104,7 +1115,7 @@ export function createMqttIntegration(manifest: { readonly id: string }): Integr
       const textOfTopic = (topic: string): string | undefined => texts[topic];
 
       return device.entities.flatMap((entity): ReportedState[] => {
-        const entityId = context.entities.get(entity.objectId);
+        const entityId = context.entities.get(entity.entityKey, entity.entityIndex);
 
         if (
           entityId === undefined ||
@@ -1132,7 +1143,8 @@ export function createMqttIntegration(manifest: { readonly id: string }): Integr
     toCommand: (target: CommandTarget, context: MappingContext): TransportRequest => {
       const device = claimed(context);
       const entity = device.entities.find(
-        (candidate) => context.entities.get(candidate.objectId) === target.entityId,
+        (candidate) =>
+          context.entities.get(candidate.entityKey, candidate.entityIndex) === target.entityId,
       );
 
       if (entity === undefined) {

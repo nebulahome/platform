@@ -30,7 +30,7 @@ function sensor(key: string, deviceId: string): MqttEntity {
     origin: 'discovery',
     component: 'sensor',
     name: key,
-    objectId: key,
+    tail: key,
     device: device(deviceId),
     config: { state_topic: `state/${key}` },
   };

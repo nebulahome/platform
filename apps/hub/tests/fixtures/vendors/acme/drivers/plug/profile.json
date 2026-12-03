@@ -25,6 +25,7 @@
   "entities": [
     {
       "domain": "switch",
+      "key": "switch",
       "icon": "switch",
       "capabilities": { "on_off": {} },
       "state": { "on_off": { "isOn": { "path": "data.switch", "equals": "on" } } },

@@ -7,18 +7,18 @@
  * under one key, for exactly this read. An instance whose row has no claim yet listens for its
  * device instead.
  *
- * The entity identifiers are not stored. They are a pure function of the device id and the
- * descriptor the claim yields, computed the same way identification computed them, so a device
- * identified and a device restored bind to the same identifiers by construction.
+ * The entity identifiers are read from the device's entities, by key and index: an entity id is
+ * composed once, when the entity is created, and a renamed key keeps it, so composing them again
+ * would bind a renamed entity to an id it does not have.
  */
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 
-import { jsonValueSchema, type JsonObject } from '@nebulahome/contracts';
+import { entityIdSchema, jsonValueSchema, type JsonObject } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
-import type { Claim, Integration } from '@nebulahome/package-runtime';
+import { EntityIds, type Claim, type Integration } from '@nebulahome/package-runtime';
 
-import { describeDevice, type DeviceBinding } from '../domain/devices.js';
+import { bindingOf, type DeviceBinding } from '../domain/devices.js';
 
 /** A claim as it is written, which is a claim whose descriptor is JSON. */
 const persistedClaimSchema = z.object({
@@ -80,6 +80,7 @@ export async function loadBinding(
 ): Promise<RestoredBinding> {
   const [row] = await db
     .select({
+      id: schema.registry.devices.id,
       externalId: schema.registry.devices.externalId,
       config: schema.registry.devices.config,
     })
@@ -107,10 +108,36 @@ export async function loadBinding(
   }
 
   const { claim } = config.data;
+  const { entities } = schema.registry;
+  const rows = await db
+    .select({ entityId: entities.entityId, key: entities.key, index: entities.index })
+    .from(entities)
+    .where(eq(entities.deviceId, row.id));
+
+  const stored = new EntityIds(
+    rows.flatMap(({ entityId, key, index }) =>
+      key === null
+        ? []
+        : [
+            [
+              { key, ...(index === null ? {} : { index }) },
+              entityIdSchema.parse(entityId),
+            ] as const,
+          ],
+    ),
+  );
+
+  // Only the entities the driver still describes are bound: one it no longer does is `core`'s to
+  // remove when the device is identified again.
+  const places = integration.describe(claim, options).entities;
 
   return {
     status: 'bound',
-    binding: describeDevice(instanceId, integration, claim, options).binding,
+    binding: bindingOf(
+      claim,
+      places,
+      places.map(({ key, index }) => stored.get(key, index)),
+    ),
     externalId: row.externalId,
   };
 }

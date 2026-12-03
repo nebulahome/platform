@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { formatEntityId } from '@nebulahome/contracts';
 
 import { createBthomeIntegration, type BluetoothDeviceSnapshot } from './bluetooth-mapping.js';
-import type { MappingContext } from './integration.js';
+import { EntityIds, type MappingContext } from './integration.js';
 
 const ADDRESS = '7C:C6:B6:61:2A:10';
 
@@ -50,12 +50,12 @@ function contextOf(): MappingContext {
   return {
     options: {},
     claim: { deviceKey: ADDRESS, externalId: ADDRESS, descriptor: device },
-    entities: new Map([
-      ['battery', formatEntityId('sensor', 'h_t_battery')],
-      ['pressure', formatEntityId('sensor', 'h_t_pressure')],
-      ['temperature', formatEntityId('sensor', 'h_t_temperature')],
-      ['button', formatEntityId('event', 'h_t_button')],
-      ['button_2', formatEntityId('event', 'h_t_button_2')],
+    entities: new EntityIds([
+      [{ key: 'battery' }, formatEntityId('sensor', 'h_t_battery')],
+      [{ key: 'pressure' }, formatEntityId('sensor', 'h_t_pressure')],
+      [{ key: 'temperature' }, formatEntityId('sensor', 'h_t_temperature')],
+      [{ key: 'button', index: 1 }, formatEntityId('event', 'h_t_button_1')],
+      [{ key: 'button', index: 2 }, formatEntityId('event', 'h_t_button_2')],
     ]),
     lastState: () => undefined,
   };
@@ -74,7 +74,7 @@ describe('createBthomeIntegration', () => {
     ]);
   });
 
-  it('describes an entity per reading, in its class and canonical unit, a second key numbered', () => {
+  it('describes an entity per reading, in its class and canonical unit, a repeated key indexed', () => {
     const button = {
       domain: 'event',
       capabilities: {
@@ -101,7 +101,7 @@ describe('createBthomeIntegration', () => {
       entities: [
         {
           domain: 'sensor',
-          objectId: 'battery',
+          key: 'battery',
           name: 'Battery',
           capabilities: { sensor_numeric: {} },
           unitOfMeasurement: '%',
@@ -111,7 +111,7 @@ describe('createBthomeIntegration', () => {
         },
         {
           domain: 'sensor',
-          objectId: 'pressure',
+          key: 'pressure',
           name: 'Pressure',
           capabilities: { sensor_numeric: {} },
           unitOfMeasurement: 'Pa',
@@ -120,7 +120,7 @@ describe('createBthomeIntegration', () => {
         },
         {
           domain: 'sensor',
-          objectId: 'temperature',
+          key: 'temperature',
           name: 'Temperature',
           capabilities: { sensor_numeric: {} },
           unitOfMeasurement: '°C',
@@ -128,8 +128,8 @@ describe('createBthomeIntegration', () => {
           stateClass: 'measurement',
           displayPrecision: 1,
         },
-        { ...button, objectId: 'button', name: 'Button' },
-        { ...button, objectId: 'button_2', name: 'Button 2' },
+        { ...button, key: 'button', index: 1, name: 'Button 1' },
+        { ...button, key: 'button', index: 2, name: 'Button 2' },
       ],
     });
   });

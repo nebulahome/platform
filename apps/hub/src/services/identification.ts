@@ -30,7 +30,7 @@ import {
 import type { PlatformLogger } from '@nebulahome/logging';
 import type { Claim, Integration, Registry, Transport } from '@nebulahome/package-runtime';
 
-import { describeDevice, type DeviceBinding } from '../domain/devices.js';
+import { bindingOf, describeDevice, type DeviceBinding } from '../domain/devices.js';
 import { configOf } from '../persistence/devices.js';
 
 /** One started instance whose device is not bound yet, as identification needs to see it. */
@@ -277,21 +277,31 @@ export class IdentificationService {
       registerDeviceReplySchema,
     );
 
-    const composed = [...described.binding.entities.values()];
+    // `core` answers one id per entity, in the order sent: the one composed for a new entity, the
+    // one it already had for an entity it found by its key, or by a key it was renamed from.
+    const isAnswered = reply.entityIds.length === described.registrations.length;
 
-    if (reply.entityIds.length !== composed.length) {
-      // Sanity, not routing: the identifiers are composed here and `core` writes what it was
-      // sent, so the two can only disagree if one side changed. Binding uses what was composed.
+    if (!isAnswered) {
+      // Sanity: `core` refuses a request it cannot write whole, so this means one side changed.
+      // The composed ids are bound instead, which are right for every entity not renamed.
       logger.warn(
-        { instanceId: instance.instanceId, sent: composed.length, written: reply.entityIds.length },
+        {
+          instanceId: instance.instanceId,
+          sent: described.registrations.length,
+          written: reply.entityIds.length,
+        },
         'core wrote a different number of entities than were sent',
       );
     }
 
+    const entityIds = isAnswered
+      ? reply.entityIds
+      : described.registrations.map(({ entityId }) => entityId);
+
     return {
-      binding: described.binding,
+      binding: bindingOf(claimed, descriptor.entities, entityIds),
       externalId: descriptor.externalId,
-      entityIds: composed,
+      entityIds,
       createdEntityIds: reply.createdEntityIds,
     };
   }

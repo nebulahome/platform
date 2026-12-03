@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { formatEntityId, type CapabilityState, type EntityId } from '@nebulahome/contracts';
 
-import type { MappingContext } from './integration.js';
+import { EntityIds, type MappingContext } from './integration.js';
 import { type MqttEntitySnapshot } from './mqtt-announcement.js';
 import {
   createMqttIntegration,
@@ -27,7 +27,7 @@ function entity(
   component: MqttEntitySnapshot['component'],
   config: Record<string, unknown>,
 ): MqttEntitySnapshot {
-  return { key: `${component}-1`, objectId: component, name: 'Thing', component, config };
+  return { key: `${component}-1`, entityKey: component, name: 'Thing', component, config };
 }
 
 /**
@@ -256,7 +256,8 @@ describe('the driver', () => {
     entities: [
       {
         key: 'C82B96_RL_1',
-        objectId: 'rl_1',
+        entityKey: 'rl',
+        entityIndex: 1,
         name: 'Plug',
         component: 'switch' as const,
         config: { state_topic: 'stat/plug/POWER', command_topic: 'cmnd/plug/POWER' },
@@ -269,7 +270,7 @@ describe('the driver', () => {
   const context = (lastState?: CapabilityState): MappingContext => ({
     options: {},
     claim: claim ?? { deviceKey: '', externalId: '', descriptor: null },
-    entities: new Map([['rl_1', entityId]]),
+    entities: new EntityIds([[{ key: 'rl', index: 1 }, entityId]]),
     lastState: () => lastState,
   });
 
@@ -282,7 +283,7 @@ describe('the driver', () => {
       manufacturer: 'Itead',
       model: 'Sonoff S26',
       mac: 'aa:bb:cc:dd:ee:ff',
-      entities: [{ domain: 'switch', objectId: 'rl_1', capabilities: { on_off: {} } }],
+      entities: [{ domain: 'switch', key: 'rl', index: 1, capabilities: { on_off: {} } }],
     });
   });
 

@@ -22,6 +22,7 @@ function relayProfile(): Record<string, unknown> {
     entities: [
       {
         domain: 'switch',
+        key: 'switch',
         capabilities: { on_off: {} },
         state: { on_off: { isOn: 'relay.on' } },
         commands: {
@@ -106,6 +107,7 @@ describe('integrationProfileSchema', () => {
     const profile = relayProfile();
     const entity = {
       domain: 'cover',
+      key: 'cover',
       capabilities: { cover: {} },
       state: {
         cover: {
@@ -120,6 +122,22 @@ describe('integrationProfileSchema', () => {
         'motion'
       ],
     ).toEqual({ path: 'state', map: { opening: 'opening' }, default: 'stopped' });
+  });
+
+  it('takes a key once alone or repeated with distinct indexes, whatever the domain', () => {
+    const [relay] = relayProfile()['entities'] as Record<string, unknown>[];
+    const parses = (...places: Record<string, unknown>[]) =>
+      integrationProfileSchema.safeParse({
+        ...relayProfile(),
+        entities: places.map((place) => ({ ...relay, ...place })),
+      }).success;
+
+    expect(parses({ key: 'switch', index: 1 }, { key: 'switch', index: 2 })).toBe(true);
+    expect(parses({ key: 'switch' }, { key: 'switch', index: 2 })).toBe(false);
+    expect(parses({ key: 'switch', index: 1 }, { key: 'switch', index: 1 })).toBe(false);
+    expect(parses({ key: 'switch' }, { key: 'switch', domain: 'light' })).toBe(false);
+    expect(parses({ key: 'switch_1' })).toBe(false);
+    expect(parses({ key: 'switch', index: 0 })).toBe(false);
   });
 });
 

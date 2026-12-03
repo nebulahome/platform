@@ -1,21 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import {
-  entityKeysIssue,
-  parseEntityId,
-  type EntityDomain,
-  type EntityId,
-} from '@nebulahome/contracts';
+import { parseEntityId } from '@nebulahome/contracts';
 import {
   bundleManifestSchema,
   createDeclarativeIntegration,
   integrationProfileSchema,
+  EntityIds,
   type Claim,
-  type EntityDescriptor,
   type Integration,
 } from '@nebulahome/package-runtime';
 
-import { DeviceBook, describeDevice, placesOf } from './devices.js';
+import { bindingOf, DeviceBook, describeDevice } from './devices.js';
 
 const RELAY = parseEntityId('switch.relay_one');
 const OTHER = parseEntityId('switch.relay_two');
@@ -32,17 +27,7 @@ const OTHER = parseEntityId('switch.relay_two');
  */
 function relay(icon?: string, isEnabledByDefault?: boolean): Integration {
   return createDeclarativeIntegration(
-    bundleManifestSchema.parse({
-      id: 'generic/rest-relay',
-      version: '1.0.0',
-      sdk: '^1.0.0',
-      name: 'Generic REST relay',
-      vendor: { id: 'generic', name: 'Generic' },
-      transport: 'http',
-      kind: 'declarative',
-      profile: './profile.json',
-      setup: './setup.json',
-    }),
+    manifest(),
     integrationProfileSchema.parse({
       discovery: {
         claim: [{ path: 'relay', exists: true }],
@@ -51,6 +36,7 @@ function relay(icon?: string, isEnabledByDefault?: boolean): Integration {
       entities: [
         {
           domain: 'switch',
+          key: 'switch',
           ...(icon === undefined ? {} : { icon }),
           ...(isEnabledByDefault === undefined ? {} : { isEnabledByDefault }),
           capabilities: { on_off: {} },
@@ -60,6 +46,24 @@ function relay(icon?: string, isEnabledByDefault?: boolean): Integration {
       ],
     }),
   );
+}
+
+/**
+ * The manifest of a generic REST relay.
+ *
+ * @returns The manifest.
+ */
+function manifest(): ReturnType<typeof bundleManifestSchema.parse> {
+  return bundleManifestSchema.parse({
+    id: 'generic/rest-relay',
+    version: '1.0.0',
+    sdk: '^1.0.0',
+    name: 'Generic REST relay',
+    vendor: { id: 'generic', name: 'Generic' },
+    transport: 'http',
+    kind: 'declarative',
+    profile: './profile.json',
+  });
 }
 
 /**
@@ -83,13 +87,13 @@ function book(second = false): DeviceBook {
   const bound = new DeviceBook();
   bound.bind({
     claim: claim('192.168.1.40', 'relay-one'),
-    entities: new Map<string, EntityId>([['', RELAY]]),
+    entities: new EntityIds([[{ key: 'switch' }, RELAY]]),
   });
 
   if (second) {
     bound.bind({
       claim: claim('192.168.1.41', 'relay-two'),
-      entities: new Map<string, EntityId>([['', OTHER]]),
+      entities: new EntityIds([[{ key: 'switch' }, OTHER]]),
     });
   }
 
@@ -128,68 +132,65 @@ describe('describeDevice', () => {
   });
 });
 
-describe('placesOf', () => {
+describe('the entity ids', () => {
   /**
-   * Entities with these object ids, all sensors unless a domain is given.
+   * A relay with two channels, the second keyed `relay` before.
    *
-   * @param objectIds - The object ids, `undefined` for the main entity.
-   * @param domain - Their domain.
-   * @returns The descriptors.
+   * @returns The integration.
    */
-  function entities(
-    objectIds: readonly (string | undefined)[],
-    domain: EntityDomain = 'sensor',
-  ): EntityDescriptor[] {
-    return objectIds.map((objectId) => ({
-      domain,
-      ...(objectId === undefined ? {} : { objectId }),
-      name: objectId ?? domain,
-      capabilities: { sensor_numeric: {} },
-    }));
+  function twoChannels(): Integration {
+    const channel = (index: number) => ({
+      domain: 'switch',
+      key: 'switch',
+      index,
+      capabilities: { on_off: {} },
+      state: { on_off: { isOn: `relay${String(index)}.on` } },
+    });
+
+    return createDeclarativeIntegration(
+      manifest(),
+      integrationProfileSchema.parse({
+        discovery: {
+          claim: [{ path: 'relay', exists: true }],
+          identity: { externalId: 'device.id' },
+        },
+        entities: [channel(1), { ...channel(2), renamedFrom: ['relay'] }],
+      }),
+    );
   }
 
-  it('reads a key and an index off the object id', () => {
-    expect(placesOf(entities([undefined, 'power', 'switch_2', 'switch_1', 'phase_0']))).toEqual([
-      { key: 'sensor' },
-      { key: 'power' },
-      { key: 'switch', index: 2 },
-      { key: 'switch', index: 1 },
-      { key: 'phase0' },
-    ]);
-  });
-
-  it('cleans an object id the key rules refuse into one they take', () => {
-    const [uuid] = placesOf(entities(['3F2504E0-4F89-11D3-9A0C-0305E82C3301']));
-
-    expect(uuid).toEqual({ key: 'k3f2504e0_4f89_11d3_9a0c_0305e82' });
-  });
-
-  it('gives every entity of a clashing key a distinct index, keeping the ones it can', () => {
-    const places = placesOf(entities(['button', 'button_2', 'button_3', 'power']));
-
-    expect(places).toEqual([
-      { key: 'button', index: 1 },
-      { key: 'button', index: 2 },
-      { key: 'button', index: 3 },
-      { key: 'power' },
-    ]);
-    expect(
-      entityKeysIssue(
-        places.map((place, at) => ({
-          entityId: parseEntityId(`sensor.x_${String(at)}`),
-          ...place,
-        })),
-      ),
-    ).toBeUndefined();
-  });
-
-  it('registers the key and index, and keeps the entity id the object id gave', () => {
+  it('registers the main entity by its domain, composing the device id alone', () => {
     const described = describeDevice('relay_one', relay(), claim('192.168.1.40', 'relay-one'), {});
 
     expect(described.registrations[0]).toMatchObject({ entityId: RELAY, key: 'switch' });
     expect(described.registrations[0] !== undefined && 'index' in described.registrations[0]).toBe(
       false,
     );
+  });
+
+  it('composes a repeated key with its index, and says the keys an entity had', () => {
+    const described = describeDevice('lab', twoChannels(), claim('192.168.1.40', 'lab'), {});
+
+    expect(described.registrations).toMatchObject([
+      { entityId: 'switch.lab_switch_1', key: 'switch', index: 1 },
+      { entityId: 'switch.lab_switch_2', key: 'switch', index: 2, renamedFrom: ['relay'] },
+    ]);
+    expect(described.binding.entities.get('switch', 2)).toBe('switch.lab_switch_2');
+  });
+
+  it('binds the ids it is given, by key and index: a renamed entity keeps the one it had', () => {
+    const kept = parseEntityId('switch.lab_relay');
+    const binding = bindingOf(
+      claim('192.168.1.40', 'lab'),
+      [
+        { key: 'switch', index: 1 },
+        { key: 'switch', index: 2 },
+      ],
+      [parseEntityId('switch.lab_switch_1'), kept],
+    );
+
+    expect(binding.entities.get('switch', 2)).toBe(kept);
+    expect(binding.entities.get('switch')).toBeUndefined();
   });
 });
 

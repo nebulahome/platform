@@ -11,31 +11,30 @@
  */
 import {
   composeEntityId,
-  entityKeySchema,
   type CapabilityState,
   type EntityId,
-  type EntityDomain,
   type EntityRegistration,
   type JsonObject,
   type StateReport,
 } from '@nebulahome/contracts';
-import type {
-  Claim,
-  DeviceDescriptor,
-  DeviceInfo,
-  EntityDescriptor,
-  Integration,
-  MappingContext,
-  TransportInbound,
-  ReportedState,
+import {
+  EntityIds,
+  type Claim,
+  type DeviceDescriptor,
+  type DeviceInfo,
+  type EntityPlace,
+  type Integration,
+  type MappingContext,
+  type TransportInbound,
+  type ReportedState,
 } from '@nebulahome/package-runtime';
 
 /** One identified device and the identifiers its entities carry. */
 export type DeviceBinding = {
   readonly claim: Claim;
 
-  /** Keyed by the descriptor's `objectId`, or the empty string for a device with one entity. */
-  readonly entities: ReadonlyMap<string, EntityId>;
+  /** By the descriptor's `key` and `index`. */
+  readonly entities: EntityIds;
 };
 
 /** A claimed device, described: what to bind, and what to ask `core` to write. */
@@ -48,110 +47,40 @@ export type DescribedDevice = {
   readonly registrations: readonly EntityRegistration[];
 };
 
-/** What an entity is on its device: its key, and which repetition of it. */
-type EntityPlace = { readonly key: string; readonly index?: number };
-
-/** The longest a key is, as {@link entityKeySchema} has it. */
-const MAXIMUM_KEY_LENGTH = 32;
-
 /**
- * The key and index an entity is registered with, read off the runtime descriptor's object id.
+ * The binding of a device: each entity's id by its key and index.
  *
- * No object id is the device's main entity, keyed by its domain; `switch_2` is the second
- * `switch`. An object id the key rules refuse - an infrared button's uuid, Matter's `switch_0` -
- * is cleaned into one they take rather than failing the whole device's registration.
- *
- * @param domain - The entity's domain.
- * @param objectId - Its object id, when it has one.
- * @returns Where it sits on the device.
+ * @param claim - The device's claim.
+ * @param places - Its entities' keys and indexes, in the descriptor's order.
+ * @param entityIds - Their ids, in the same order; an entity without one is left out.
+ * @returns The binding.
  */
-function placeOf(domain: EntityDomain, objectId: string | undefined): EntityPlace {
-  if (objectId === undefined) {
-    return { key: domain };
-  }
+export function bindingOf(
+  claim: Claim,
+  places: readonly EntityPlace[],
+  entityIds: readonly (EntityId | undefined)[],
+): DeviceBinding {
+  return {
+    claim,
+    entities: new EntityIds(
+      places.flatMap((place, at) => {
+        const entityId = entityIds[at];
 
-  const repeated = /^(.+)_(\d+)$/u.exec(objectId);
-  const index = Number(repeated?.[2]);
-
-  if (
-    repeated?.[1] !== undefined &&
-    index >= 1 &&
-    index <= 999 &&
-    entityKeySchema.safeParse(repeated[1]).success
-  ) {
-    return { key: repeated[1], index };
-  }
-
-  if (entityKeySchema.safeParse(objectId).success) {
-    return { key: objectId };
-  }
-
-  const lower = objectId.toLowerCase().replaceAll(/[^a-z0-9_]+/gu, '_');
-  const lettered = /^[a-z]/u.test(lower) ? lower : `k${lower}`;
-
-  // Dropping the underscore before trailing digits keeps them part of the key, not an index.
-  return { key: lettered.slice(0, MAXIMUM_KEY_LENGTH).replace(/_+(\d+)$/u, '$1') };
-}
-
-/**
- * The key and index of every entity of one device, held to the key rules.
- *
- * Each entity is placed on its own first ({@link placeOf}). A key that repeats must repeat with
- * distinct indexes, and does not when the object ids were `button` next to `button_2`, or two
- * were cleaned into the same key: then each of its entities keeps its index when no other entity
- * of the key has it, and gets the lowest free one otherwise.
- *
- * @param entities - The device's entities, in the descriptor's order.
- * @returns Their places, in the same order.
- */
-export function placesOf(entities: readonly EntityDescriptor[]): EntityPlace[] {
-  const places = entities.map((entity) => placeOf(entity.domain, entity.objectId));
-
-  const perKey = new Map<string, number>();
-  const perPlace = new Map<string, number>();
-
-  for (const { key, index } of places) {
-    perKey.set(key, (perKey.get(key) ?? 0) + 1);
-    perPlace.set(`${key}#${String(index)}`, (perPlace.get(`${key}#${String(index)}`) ?? 0) + 1);
-  }
-
-  // An index no other entity of the key has is kept; the rest are handed the lowest free one.
-  const isKept = places.map(
-    ({ key, index }) => index !== undefined && perPlace.get(`${key}#${String(index)}`) === 1,
-  );
-  const used = new Map<string, Set<number>>();
-
-  places.forEach(({ key, index }, at) => {
-    if (index !== undefined && isKept[at] === true) {
-      used.set(key, (used.get(key) ?? new Set()).add(index));
-    }
-  });
-
-  return places.map((place, at) => {
-    if (perKey.get(place.key) === 1 || isKept[at] === true) {
-      return place;
-    }
-
-    const taken = used.get(place.key) ?? new Set<number>();
-    let index = 1;
-
-    while (taken.has(index)) {
-      index += 1;
-    }
-
-    used.set(place.key, taken.add(index));
-    return { key: place.key, index };
-  });
+        return entityId === undefined ? [] : [[place, entityId] as const];
+      }),
+    ),
+  };
 }
 
 /**
  * Describes a claimed device the one way, whether it was just identified or is being bound
  * again from its row.
  *
- * The entity identifiers are composed from the device id - the instance id - rather than from
- * the serial the hardware reports: `switch.relay_lab` reads as the device the owner named, and
- * a replaced relay keeps the automations that name it. Composed here, once, so that the
- * identifiers registered and the identifiers bound after a restart are the same by construction.
+ * The entity identifiers are composed from the device id - the instance id - and each entity's
+ * key and index, rather than from the serial the hardware reports: `switch.relay_lab` reads as the
+ * device the owner named, and a replaced relay keeps the automations that name it. They are what
+ * `core` creates a new entity with; one it already has keeps its own id (a renamed key), so
+ * identification binds with the ids `core` answers, and a restart with the ids it stored.
  *
  * @param deviceId - The device's slug, which is the instance id.
  * @param integration - The integration that claimed it.
@@ -167,28 +96,24 @@ export function describeDevice(
 ): DescribedDevice {
   const descriptor = integration.describe(claim, options);
 
-  // shortcut: key/index derived from objectId until the runtime descriptors carry them (F2)
-  const places = placesOf(descriptor.entities);
-  const entities = descriptor.entities.map((entity, at) => ({
+  const entities = descriptor.entities.map((entity) => ({
     entity,
-    place: places[at] ?? placeOf(entity.domain, entity.objectId),
-
-    // The object id whole, as before the key: the ids a device was bound to stay the same, and an
-    // index handed out to settle a clash (`button` next to `button_2`) does not move one.
-    entityId: composeEntityId(entity.domain, deviceId, entity.objectId ?? entity.domain),
+    entityId: composeEntityId(entity.domain, deviceId, entity.key, entity.index),
   }));
 
   return {
     claim,
     descriptor,
-    binding: {
+    binding: bindingOf(
       claim,
-      entities: new Map(entities.map(({ entity, entityId }) => [entity.objectId ?? '', entityId])),
-    },
-    registrations: entities.map(({ entity, place, entityId }) => ({
+      descriptor.entities,
+      entities.map(({ entityId }) => entityId),
+    ),
+    registrations: entities.map(({ entity, entityId }) => ({
       entityId,
-      key: place.key,
-      ...(place.index === undefined ? {} : { index: place.index }),
+      key: entity.key,
+      ...(entity.index === undefined ? {} : { index: entity.index }),
+      ...(entity.renamedFrom === undefined ? {} : { renamedFrom: [...entity.renamedFrom] }),
       name: entity.name,
       ...(entity.icon === undefined ? {} : { icon: entity.icon }),
       capabilities: entity.capabilities,
@@ -200,8 +125,7 @@ export function describeDevice(
       ...(entity.displayPrecision === undefined
         ? {}
         : { displayPrecision: entity.displayPrecision }),
-      // Only Matter's place: a code driver built before the key may still say `link.key`, which
-      // the registration no longer takes.
+      // Only Matter's place: a code driver may still say more, which the registration refuses.
       ...(entity.link?.matter === undefined ? {} : { link: { matter: entity.link.matter } }),
       ...(entity.isEnabledByDefault === undefined
         ? {}

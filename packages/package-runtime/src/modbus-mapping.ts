@@ -35,9 +35,11 @@ import {
   type ModbusWriteFunction,
 } from '@nebulahome/contracts';
 
+import { withPlaces } from './entity-places.js';
 import type {
   CommandTarget,
   EntityDescriptor,
+  EntityPlace,
   Integration,
   MappingContext,
   ReportedState,
@@ -379,13 +381,16 @@ function capabilityStateOf(
 }
 
 /**
- * An entity's identifier within its device: what stays when it is renamed.
+ * A template's entities, each with its key and index: its id - what stays when it is renamed -
+ * or the one its name gives; an id ending in `_<n>` is a key and an index (`relay_1` is `relay` 1).
  *
- * @param entity - The entity.
- * @returns Its id, or the one its name gives.
+ * @param entities - The template's entities.
+ * @returns Each with its place.
  */
-export function modbusObjectIdOf(entity: ModbusEntity): string {
-  return entity.id ?? modbusEntityIdOf(entity.name);
+export function modbusEntityPlacesOf(
+  entities: readonly ModbusEntity[],
+): (readonly [ModbusEntity, EntityPlace])[] {
+  return withPlaces(entities, (entity) => entity.id ?? modbusEntityIdOf(entity.name));
 }
 
 /**
@@ -415,9 +420,13 @@ function paramsOf(capability: ModbusCapability, map: ModbusCapabilityMap): JsonO
  * An entity of a template as the house registers it.
  *
  * @param entity - The template's entity.
+ * @param place - Its key and index, from {@link modbusEntityPlacesOf}.
  * @returns Its descriptor.
  */
-export function modbusEntityDescriptorOf(entity: ModbusEntity): EntityDescriptor {
+export function modbusEntityDescriptorOf(
+  entity: ModbusEntity,
+  place: EntityPlace,
+): EntityDescriptor {
   const capabilities = Object.fromEntries(
     Object.entries(entity.capabilities).map(([capability, map]) => [
       capability,
@@ -428,7 +437,7 @@ export function modbusEntityDescriptorOf(entity: ModbusEntity): EntityDescriptor
 
   return {
     domain: entity.domain,
-    objectId: modbusObjectIdOf(entity),
+    ...place,
     name: entity.name,
     capabilities,
     ...(entity.icon === undefined ? {} : { icon: entity.icon }),
@@ -781,7 +790,9 @@ export function createModbusIntegration(manifest: { readonly id: string }): Inte
         externalId: claim.externalId,
         name: device.name,
         model: (template.device === '' ? template.name : template.device).slice(0, 128),
-        entities: template.entities.map(modbusEntityDescriptorOf),
+        entities: modbusEntityPlacesOf(template.entities).map(([entity, place]) =>
+          modbusEntityDescriptorOf(entity, place),
+        ),
       };
     },
 
@@ -801,28 +812,32 @@ export function createModbusIntegration(manifest: { readonly id: string }): Inte
         return [];
       }
 
-      return device.template.entities.flatMap((entity): ReportedState[] => {
-        const entityId = context.entities.get(modbusObjectIdOf(entity));
+      return modbusEntityPlacesOf(device.template.entities).flatMap(
+        ([entity, place]): ReportedState[] => {
+          const entityId = context.entities.get(place.key, place.index);
 
-        if (entityId === undefined) {
-          return [];
-        }
+          if (entityId === undefined) {
+            return [];
+          }
 
-        const previous = context.lastState(entityId);
+          const previous = context.lastState(entityId);
 
-        if ('error' in parsed.data) {
-          return [{ entityId, state: previous ?? {}, attributes: {}, isAvailable: false }];
-        }
+          if ('error' in parsed.data) {
+            return [{ entityId, state: previous ?? {}, attributes: {}, isAvailable: false }];
+          }
 
-        const state = modbusEntityStateOf(
-          entity,
-          device.template.wordOrder,
-          parsed.data.registers,
-          previous,
-        );
+          const state = modbusEntityStateOf(
+            entity,
+            device.template.wordOrder,
+            parsed.data.registers,
+            previous,
+          );
 
-        return state === undefined ? [] : [{ entityId, state, attributes: {}, isAvailable: true }];
-      });
+          return state === undefined
+            ? []
+            : [{ entityId, state, attributes: {}, isAvailable: true }];
+        },
+      );
     },
 
     /**
@@ -836,9 +851,10 @@ export function createModbusIntegration(manifest: { readonly id: string }): Inte
      */
     toCommand: (target: CommandTarget, context: MappingContext): TransportRequest => {
       const device = claimed(context);
-      const entity = device.template.entities.find(
-        (candidate) => context.entities.get(modbusObjectIdOf(candidate)) === target.entityId,
-      );
+      const [entity] =
+        modbusEntityPlacesOf(device.template.entities).find(
+          ([, place]) => context.entities.get(place.key, place.index) === target.entityId,
+        ) ?? [];
 
       if (entity === undefined) {
         throw new ValidationError(`${manifest.id} has no entity ${target.entityId}`, {

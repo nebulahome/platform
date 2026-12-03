@@ -55,9 +55,6 @@ import type {
   TransportSubscription,
 } from './transport.js';
 
-/** The key an entity without an `objectId` is held under, since a device may have only one. */
-const SOLE_ENTITY = '';
-
 /** What filling leaves out: an optional reference that found nothing. */
 const OMIT: unique symbol = Symbol('omit');
 
@@ -169,16 +166,6 @@ function fillArgs(template: RequestTemplate, source: unknown): JsonObject {
       .map(([key, value]) => [key, fill(value, source)] as const)
       .filter(([, value]) => value !== OMIT),
   ) as JsonObject;
-}
-
-/**
- * The key an entity profile's identifier is held under in {@link MappingContext.entities}.
- *
- * @param entity - The entity profile.
- * @returns Its key.
- */
-function keyOf(entity: EntityProfile): string {
-  return entity.objectId ?? SOLE_ENTITY;
 }
 
 /**
@@ -475,7 +462,7 @@ export function createDeclarativeIntegration(
    */
   const entityFor = (entityId: EntityId, context: MappingContext): EntityProfile => {
     const found = profile.entities.find(
-      (entity) => context.entities.get(keyOf(entity)) === entityId,
+      (entity) => context.entities.get(entity.key, entity.index) === entityId,
     );
 
     if (found === undefined) {
@@ -600,7 +587,9 @@ export function createDeclarativeIntegration(
 
         return {
           domain: entity.domain,
-          ...(entity.objectId === undefined ? {} : { objectId: entity.objectId }),
+          key: entity.key,
+          ...(entity.index === undefined ? {} : { index: entity.index }),
+          ...(entity.renamedFrom === undefined ? {} : { renamedFrom: entity.renamedFrom }),
           name: entity.name ?? name ?? claimed.externalId,
           ...(entity.icon === undefined ? {} : { icon: entity.icon }),
           capabilities: entity.capabilities,
@@ -642,7 +631,7 @@ export function createDeclarativeIntegration(
       const reports: ReportedState[] = [];
 
       for (const entity of profile.entities) {
-        const entityId = context.entities.get(keyOf(entity));
+        const entityId = context.entities.get(entity.key, entity.index);
 
         if (entityId !== undefined && entity.image !== undefined) {
           const report = imageReportOf(entityId, entity.image, message.payload);
@@ -722,7 +711,7 @@ export function createDeclarativeIntegration(
      */
     streamOf: (entityId: EntityId, context: MappingContext): StreamRequest | undefined => {
       const entity = profile.entities.find(
-        (candidate) => context.entities.get(keyOf(candidate)) === entityId,
+        (candidate) => context.entities.get(candidate.key, candidate.index) === entityId,
       );
 
       return entity?.stream === undefined

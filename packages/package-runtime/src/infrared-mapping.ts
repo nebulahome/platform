@@ -3,7 +3,7 @@
  *
  * A remote is a device of the platform's own `infrared` vendor (driver `infrared/remote`), reached
  * over the platform transport `infrared` with the device key `infrared-<remoteId>`. Each learned
- * button is a `button` entity, by the button's id so a rename keeps it, with the button's name and
+ * button is a `button` entity, keyed by the slug of the button's name, with the button's name and
  * icon; pressing it asks the transport to `press` that button, and the Infrared broker sends the
  * button's code through the remote's blaster. A remote whose blaster is gone or offline keeps its
  * buttons, unavailable.
@@ -21,8 +21,10 @@ import {
   ValidationError,
 } from '@nebulahome/contracts';
 
+import { entityKeyOf } from './entity-places.js';
 import type {
   EntityDescriptor,
+  EntityPlace,
   Integration,
   MappingContext,
   ReportedState,
@@ -66,16 +68,48 @@ function snapshotOf(descriptor: unknown): InfraredRemoteSnapshot | undefined {
   return parsed.success ? parsed.data : undefined;
 }
 
+/** A button of a remote. */
+type InfraredButton = InfraredRemoteSnapshot['buttons'][number];
+
+/**
+ * A remote's buttons, each with its key: the slug of its name (`Vol +` is `vol`). Buttons whose
+ * names give the same key are indexed 1, 2... in the remote's order, since a key is never both
+ * alone and repeated.
+ *
+ * shortcut: the key follows the name the button has now, so renaming a button makes it a new
+ * entity; keep the key a button was created with in the Infrared store when renames must keep
+ * history.
+ *
+ * @param remote - The remote.
+ * @returns Each button with its place.
+ */
+function buttonPlacesOf(
+  remote: InfraredRemoteSnapshot,
+): (readonly [InfraredButton, EntityPlace])[] {
+  const keys = remote.buttons.map((button) => entityKeyOf(button.name));
+  const seen = new Map<string, number>();
+
+  return remote.buttons.map((button, at) => {
+    const key = keys[at] ?? 'entity';
+    const index = (seen.get(key) ?? 0) + 1;
+
+    seen.set(key, index);
+
+    return [button, keys.indexOf(key) === keys.lastIndexOf(key) ? { key } : { key, index }];
+  });
+}
+
 /**
  * A button of a remote as the house registers it.
  *
  * @param button - The button.
+ * @param place - Its key and index.
  * @returns Its descriptor.
  */
-function buttonDescriptorOf(button: InfraredRemoteSnapshot['buttons'][number]): EntityDescriptor {
+function buttonDescriptorOf(button: InfraredButton, place: EntityPlace): EntityDescriptor {
   return {
     domain: 'button',
-    objectId: button.id,
+    ...place,
     name: button.name,
     capabilities: { button: {} },
     ...(button.icon === null ? {} : { icon: button.icon }),
@@ -155,7 +189,9 @@ export function createInfraredIntegration(manifest: { readonly id: string }): In
       return {
         externalId: claim.externalId,
         name: remote.name,
-        entities: remote.buttons.map(buttonDescriptorOf),
+        entities: buttonPlacesOf(remote).map(([button, place]) =>
+          buttonDescriptorOf(button, place),
+        ),
       };
     },
 
@@ -174,8 +210,8 @@ export function createInfraredIntegration(manifest: { readonly id: string }): In
         return [];
       }
 
-      return remote.buttons.flatMap((button): ReportedState[] => {
-        const entityId = context.entities.get(button.id);
+      return buttonPlacesOf(remote).flatMap(([, place]): ReportedState[] => {
+        const entityId = context.entities.get(place.key, place.index);
 
         return entityId === undefined
           ? []
@@ -200,9 +236,10 @@ export function createInfraredIntegration(manifest: { readonly id: string }): In
      */
     toCommand: (target, context) => {
       const remote = claimed(context);
-      const button = remote.buttons.find(
-        (candidate) => context.entities.get(candidate.id) === target.entityId,
-      );
+      const [button] =
+        buttonPlacesOf(remote).find(
+          ([, place]) => context.entities.get(place.key, place.index) === target.entityId,
+        ) ?? [];
 
       if (button === undefined || target.capability !== 'button') {
         throw new ValidationError(`${manifest.id} has no button ${target.entityId}`, {

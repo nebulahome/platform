@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { CapabilityState, EntityId } from '@nebulahome/contracts';
 
-import type { MappingContext } from './integration.js';
+import { EntityIds, type MappingContext } from './integration.js';
 import { createMatterIntegration, matterEntitiesOf, unmappedClustersOf } from './matter-mapping.js';
 import {
   deviceSnapshotOf,
@@ -136,10 +136,10 @@ function contextOf(
   device: ReturnType<typeof own>,
   last: Readonly<Record<string, CapabilityState>> = {},
 ): MappingContext {
-  const entities = new Map<string, EntityId>(
+  const entities = new EntityIds(
     matterEntitiesOf(device).map((entity) => [
-      entity.objectId,
-      `${entity.descriptor.domain}.dev_${entity.objectId}` as EntityId,
+      entity,
+      `${entity.descriptor.domain}.dev_${entity.key}${entity.index === undefined ? '' : `_${String(entity.index)}`}` as EntityId,
     ]),
   );
 
@@ -202,7 +202,7 @@ describe('the Matter mapping', () => {
 
     expect(entities.map((entity) => entity.descriptor)).toEqual([
       expect.objectContaining({
-        objectId: 'light',
+        key: 'light',
         domain: 'light',
         capabilities: {
           on_off: {},
@@ -211,7 +211,7 @@ describe('the Matter mapping', () => {
           color_temp: { minMireds: 153, maxMireds: 500 },
         },
       }),
-      expect.objectContaining({ objectId: 'firmware', domain: 'update' }),
+      expect.objectContaining({ key: 'firmware', domain: 'update' }),
     ]);
     expect(entities[0]?.stateOf(lamp.attributes, undefined)).toEqual({
       on_off: { isOn: true },
@@ -237,12 +237,7 @@ describe('the Matter mapping', () => {
   it('maps a plug onto a switch and its measurements in the units the platform keeps', () => {
     const entities = matterEntitiesOf(own(plug));
 
-    expect(entities.map((entity) => entity.objectId)).toEqual([
-      'switch',
-      'power',
-      'voltage',
-      'energy',
-    ]);
+    expect(entities.map((entity) => entity.key)).toEqual(['switch', 'power', 'voltage', 'energy']);
     expect(
       entities.map((entity) => [
         entity.descriptor.unitOfMeasurement,
@@ -259,22 +254,48 @@ describe('the Matter mapping', () => {
 
   it('reads a contact sensor as a door that is on when open, and its battery', () => {
     const entities = matterEntitiesOf(own(door));
-    const contact = entities.find((entity) => entity.objectId === 'contact');
-    const battery = entities.find((entity) => entity.objectId === 'battery');
+    const contact = entities.find((entity) => entity.key === 'contact');
+    const battery = entities.find((entity) => entity.key === 'battery');
 
-    expect(contact?.descriptor).toMatchObject({ objectId: 'contact', domain: 'binary_sensor' });
+    expect(contact?.descriptor).toMatchObject({ key: 'contact', domain: 'binary_sensor' });
     expect(contact?.stateOf(door.attributes, undefined)).toEqual({
       sensor_binary: { isOn: false },
     });
     expect(battery?.stateOf(door.attributes, undefined)).toEqual({ sensor_numeric: { value: 75 } });
   });
 
-  it('numbers the entities of a kind on more than one endpoint', () => {
-    expect(
-      matterEntitiesOf(own(relays)).map((entity) => [entity.objectId, entity.descriptor.name]),
-    ).toEqual([
-      ['switch_1', 'Switch 1'],
-      ['switch_2', 'Switch 2'],
+  it('indexes the entities of a kind on more than one endpoint by the endpoint', () => {
+    const placesOf = (of: MatterNodeSnapshot) =>
+      matterEntitiesOf(own(of)).map(({ descriptor }) => [
+        descriptor.key,
+        descriptor.index,
+        descriptor.name,
+      ]);
+
+    expect(placesOf(relays)).toEqual([
+      ['switch', 1, 'Switch 1'],
+      ['switch', 2, 'Switch 2'],
+    ]);
+    expect(placesOf(plug).map(([key, index]) => [key, index])).toEqual([
+      ['switch', undefined],
+      ['power', undefined],
+      ['voltage', undefined],
+      ['energy', undefined],
+    ]);
+  });
+
+  it('counts a kind from 1 when one of its endpoints is past 999', () => {
+    const far = node('6', {
+      ...descriptor(0, [22], [29, 40], [3, 1200]),
+      ...descriptor(3, [266], [6, 29]),
+      '3/6/0': true,
+      ...descriptor(1200, [266], [6, 29]),
+      '1200/6/0': false,
+    });
+
+    expect(matterEntitiesOf(own(far)).map(({ key, index }) => [key, index])).toEqual([
+      ['switch', 1],
+      ['switch', 2],
     ]);
   });
 });
