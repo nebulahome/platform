@@ -222,16 +222,25 @@ function housePickerCache(): QueryClient {
   return client;
 }
 
-/** What a Shelly driver asks: the address, and a password when the device has one. */
-const SHELLY_SETUP: IntegrationKind['setup'] = {
-  transport: {
-    constants: {},
-    fields: [
-      { key: 'host', type: 'text', label: 'Address', isRequired: true, maxLength: 256 },
-      { key: 'password', type: 'secret', label: 'Password', isRequired: false, maxLength: 512 },
-    ],
-  },
-  options: { constants: {}, fields: [] },
+/** The sample vendor's drivers. */
+const SHELLY_DRIVER_IDS = ['switch', 'switch-pm', 'plug', 'dimmer-pm'];
+
+/** How a Shelly is reached: the address, and a password when the device has one. */
+const SHELLY_LAN: IntegrationVendorView['connections'][number] = {
+  id: 'lan',
+  kind: 'device',
+  name: null,
+  isAddable: true,
+  account: null,
+  broker: null,
+  fields: [
+    { key: 'host', type: 'text', label: 'Address', isRequired: true, maxLength: 256 },
+    { key: 'password', type: 'secret', label: 'Password', isRequired: false, maxLength: 512 },
+  ],
+  constants: {},
+  transports: ['shelly/rpc'],
+  driverIds: SHELLY_DRIVER_IDS,
+  adoption: 'owner',
 };
 
 /**
@@ -251,7 +260,7 @@ function shellyDriver(driverId: string, name: string, models: string[]): Integra
     transport: 'shelly/rpc',
     models,
     defaultIcon: 'relay',
-    setup: SHELLY_SETUP,
+    options: { constants: {}, fields: [] },
     webPagePort: 80,
   };
 }
@@ -270,7 +279,6 @@ const SAMPLE_VENDOR: IntegrationVendorView = {
   transports: ['shelly/rpc'],
   wires: ['http'],
   discoverySources: ['mdns'],
-  adoption: 'owner',
   twins: [],
   twinsPrefer: [],
   pairing: null,
@@ -285,7 +293,10 @@ const SAMPLE_VENDOR: IntegrationVendorView = {
   update: null,
   containers: [],
   containerStatuses: [],
-  setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+  settings: { constants: {}, fields: [] },
+  connections: [SHELLY_LAN],
+  cards: [],
+  ui: null,
   drivers: [
     shellyDriver('switch', 'Relay', ['1 Gen3', '1 Mini Gen3', '1 Gen4', '1 Mini Gen4']),
     shellyDriver('switch-pm', 'Relay with power metering', [
@@ -311,7 +322,19 @@ const SILENT_ZIGBEE: IntegrationVendorView = {
   ...SAMPLE_VENDOR,
   id: 'zigbee2mqtt',
   name: 'Zigbee2MQTT',
-  adoption: 'automatic',
+  connections: [
+    {
+      ...SHELLY_LAN,
+      id: 'bridge',
+      kind: 'broker',
+      isAddable: false,
+      broker: 'mqtt',
+      fields: [],
+      transports: ['mqtt'],
+      driverIds: ['bridge'],
+      adoption: 'automatic',
+    },
+  ],
   pairing: {
     driverId: 'bridge',
     openObjectId: 'permit_join',

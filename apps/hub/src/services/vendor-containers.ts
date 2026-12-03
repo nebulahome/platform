@@ -13,7 +13,6 @@
  */
 import type { BusClient } from '@nebulahome/bus';
 import {
-  asksAnythingRequired,
   busSubjects,
   ensureRequestSchema,
   managedReplySchema,
@@ -26,9 +25,9 @@ import {
 import type { PlatformLogger } from '@nebulahome/logging';
 import { renderContainers, type VendorValues } from '@nebulahome/package-runtime';
 
-import type { VendorSettings } from '../domain/vendors.js';
+import { needsSetup, type VendorSettings } from '../domain/vendors.js';
 
-import { vendorSetupOf, type LoadedVendor } from './bundles.js';
+import type { LoadedVendor } from './bundles.js';
 
 /** How long the supervisor has to take the declarations; the pulls go on after it answers. */
 const SUPERVISOR_TIMEOUT_MS = 10_000;
@@ -84,10 +83,7 @@ export function declaredContainers(
 ): VendorContainers {
   const vendorId = vendor.manifest.id;
 
-  if (
-    vendor.manifest.containers.length === 0 ||
-    (saved === undefined && asksAnythingRequired(vendorSetupOf(vendor)))
-  ) {
+  if (vendor.manifest.containers.length === 0 || needsSetup(vendor.settings, saved)) {
     return { vendorId, containers: [] };
   }
 

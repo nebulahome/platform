@@ -25,6 +25,7 @@ import { z } from 'zod';
 import {
   BLUETOOTH_TRANSPORT,
   bluetoothProxyProfileSchema,
+  CARD_SIZES,
   connectionIdSchema,
   declaredFieldSchema,
   iconIdSchema,
@@ -636,9 +637,6 @@ export const settingsFileSchema = z.strictObject({
 
 /** `settings.json`. */
 export type SettingsFile = z.output<typeof settingsFileSchema>;
-
-/** The sizes a dashboard card may take. */
-export const CARD_SIZES = ['small', 'wide', 'medium', 'large'] as const;
 
 /**
  * `cards/<id>/card.json`: a dashboard card the vendor draws, its options asked in the setup

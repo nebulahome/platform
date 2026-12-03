@@ -18,7 +18,7 @@ import {
   previewDeviceRemoval,
   signOutOfAccount,
 } from '@/library/api';
-import { aDevice } from '@/testing/fixtures';
+import { aConnection, aDevice } from '@/testing/fixtures';
 import { VENDORS } from '@/testing/printer-fixtures';
 
 import { VendorAccounts } from './vendor-accounts';
@@ -67,7 +67,9 @@ function ecovacs(accounts: IntegrationAccountView[] = []): IntegrationVendorView
     ...base,
     id: 'ecovacs',
     name: 'Ecovacs',
-    adoption: 'automatic',
+    connections: [
+      aConnection({ kind: 'cloud', account: 'required', fields: [], adoption: 'automatic' }),
+    ],
     account: {
       name: 'ECOVACS HOME account',
       fields: {

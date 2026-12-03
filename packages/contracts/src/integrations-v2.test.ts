@@ -19,10 +19,14 @@ describe('connectionViewSchema', () => {
       account: null,
       broker: null,
       fields: [],
+      constants: { port: 80 },
       transports: ['http'],
+      driverIds: ['plug'],
+      adoption: 'owner',
     });
 
     expect(parsed.kind).toBe('device');
+    expect(parsed.constants).toEqual({ port: 80 });
   });
 
   it('refuses an id that is not a lower-case slug, and a connection with no transport', () => {
@@ -36,9 +40,33 @@ describe('connectionViewSchema', () => {
         account: 'required',
         broker: null,
         fields: [],
+        constants: {},
         transports: [],
+        driverIds: [],
+        adoption: 'automatic',
       }).success,
     ).toBe(false);
+  });
+
+  it('says who adds what a connection finds, the owner or the platform', () => {
+    const view = {
+      id: 'cloud',
+      kind: 'cloud',
+      name: null,
+      isAddable: true,
+      account: 'required',
+      broker: null,
+      fields: [],
+      constants: {},
+      transports: ['http'],
+      driverIds: ['plug'],
+    };
+
+    expect(connectionViewSchema.parse({ ...view, adoption: 'automatic' }).adoption).toBe(
+      'automatic',
+    );
+    expect(connectionViewSchema.safeParse({ ...view, adoption: 'judge' }).success).toBe(false);
+    expect(connectionViewSchema.safeParse(view).success).toBe(false);
   });
 });
 

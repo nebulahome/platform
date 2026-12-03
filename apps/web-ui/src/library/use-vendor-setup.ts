@@ -9,7 +9,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import type { IntegrationVendorView, JsonObject } from '@nebulahome/contracts';
+import type { IntegrationSetup, IntegrationVendorView, JsonObject } from '@nebulahome/contracts';
 
 import { isApiError } from '@/lib/api-error';
 import { toMessage } from '@/lib/error-message';
@@ -48,8 +48,8 @@ type Values = {
 
 /** The form's state, and what it can do. */
 export type VendorSetup = {
-  /** What the vendor declares: the two groups of fields. */
-  readonly setup: IntegrationVendorView['setup'];
+  /** What the vendor declares: its `settings.json` as the transport group, no options. */
+  readonly setup: IntegrationSetup;
   readonly drafts: VendorSetupDrafts;
   readonly errors: VendorSetupErrors;
 
@@ -111,8 +111,9 @@ export function useVendorSetup(
   vendor: IntegrationVendorView | null,
   onSaved: (vendor: IntegrationVendorView) => void,
 ): VendorSetup {
-  const setup = vendor?.setup ?? {
-    transport: { constants: {}, fields: [] },
+  // A vendor's settings are one group; the saved row keeps its two documents, options empty.
+  const setup: IntegrationSetup = {
+    transport: vendor?.settings ?? { constants: {}, fields: [] },
     options: { constants: {}, fields: [] },
   };
   const mode = vendor?.isConfigured === true ? 'partial' : 'complete';

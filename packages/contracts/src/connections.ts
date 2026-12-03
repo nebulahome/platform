@@ -61,8 +61,23 @@ export const connectionViewSchema = z.object({
   /** What the Fields step asks, spelled out (standard fields resolved). */
   fields: z.array(setupFieldSchema).max(16),
 
+  /**
+   * Values every device of the connection has beside the fields, stored with them: scalars, as a
+   * setup group's constants are, so the two make one group.
+   */
+  constants: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()])),
+
   /** The transports it covers; a driver belongs to every connection that lists its transport. */
   transports: z.array(z.string().min(1).max(64)).min(1),
+
+  /** The drivers it reaches, by id: what a model picked on this connection is looked up in. */
+  driverIds: z.array(z.string().min(1).max(64)),
+
+  /**
+   * Who adds what it finds: the owner, from the Found list, or the platform on its own (a cloud,
+   * a gateway's children, a judge that adopted). Gateway children are always added on their own.
+   */
+  adoption: z.enum(['owner', 'automatic']),
 });
 
 /** A connection, as the interface lists it. */

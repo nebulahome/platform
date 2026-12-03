@@ -84,6 +84,8 @@ import {
   catalogueIfUp,
   checkModel,
   driverIdOf,
+  connectionOf,
+  deviceSetupOf,
   forStorage,
   integrationDeviceColumns,
   isIntegrationDevice,
@@ -998,8 +1000,10 @@ function iconFor(
  * @param caller - The request's collaborators.
  * @param body - What the form collected.
  * @param adopted - When the device was adopted from discovery: the id it reported, which
- * identification must then find, or null when it keeps its id until it is set up.
+ * identification must then find, or null when it keeps its id until it is set up; and the
+ * connection it was found on.
  * @param adopted.expectedExternalId - That id.
+ * @param adopted.connectionId - That connection; absent, the first that reaches the driver.
  * @returns The device as it now stands, its state as the hub reported it.
  * @throws {NotFoundError} When the kind is not loaded.
  * @throws {ConflictError} When the vendor still needs setting up, or a device already has
@@ -1010,14 +1014,18 @@ function iconFor(
 export async function createDevice(
   caller: DevicesContext,
   body: DeviceCreate,
-  adopted: { readonly expectedExternalId: string | null } = { expectedExternalId: null },
+  adopted: { readonly expectedExternalId: string | null; readonly connectionId?: string } = {
+    expectedExternalId: null,
+  },
 ): Promise<DeviceView> {
   const context = withCatalogueOnce(caller);
   const { vendor, driver } = await kindOf(context, body.kind);
   const model = checkModel(vendor, driver.id, body.model);
+  const connection = connectionOf(vendor, driver, adopted.connectionId);
+  const setup = deviceSetupOf(connection, driver);
   const { rest, serial } = splitSerial(driver, body.transportConfig, true);
-  const values = validateSetup(driver.setup, { ...body, transportConfig: rest }, 'complete');
-  const stored = withSerial(forStorage(driver.setup, values, context.secretsKey), serial);
+  const values = validateSetup(setup, { ...body, transportConfig: rest }, 'complete');
+  const stored = withSerial(forStorage(setup, values, context.secretsKey), serial);
   const icon = iconFor(context, body.icon, driver);
 
   if (body.areaId !== undefined) {
@@ -1027,7 +1035,7 @@ export async function createDevice(
   // A broker's device is reached through the house's fabric, broker, Modbus client, Bluetooth or
   // an infrared blaster, not the vendor's account or setup.
   if (!BROKER_TRANSPORTS.has(driver.transport)) {
-    await requireVendorSetup(context, vendor);
+    await requireVendorSetup(context, vendor, connection);
   }
 
   const [existing] = await context.db
@@ -1068,9 +1076,7 @@ export async function createDevice(
           kind: driver.id,
           kindVersion: vendor.version,
           model,
-          // shortcut: connection id = the transport's name (`shelly/rpc` -> `rpc`), a valid id, until
-          // connections land (F2/F4)
-          connectionId: driver.transport.slice(driver.transport.indexOf('/') + 1),
+          connectionId: connection.id,
           transport: driver.transport,
           transportConfig: stored.transportConfig,
           options: stored.options,
@@ -1111,6 +1117,7 @@ export async function createDevice(
 /** What the connection half holds that a change is merged over. */
 type StoredRow = {
   readonly kind: string;
+  readonly connectionId: string;
   readonly transportConfig: unknown;
   readonly options: unknown;
 };
@@ -1123,27 +1130,30 @@ type StoredRow = {
  * way through. A secret field sent again is sealed afresh; one left out keeps its marker.
  *
  * @param context - The request's collaborators.
- * @param driver - The driver the row's kind names.
- * @param current - The row's documents.
+ * @param found - The driver the row's kind names, and its vendor.
+ * @param found.vendor - The vendor.
+ * @param found.driver - The driver.
+ * @param current - The row's documents, and the connection it is reached through.
  * @param body - The change.
  * @returns The two documents to store.
  */
 function mergedForStorage(
   context: DevicesContext,
-  driver: IntegrationKind,
+  { vendor, driver }: { readonly vendor: IntegrationVendor; readonly driver: IntegrationKind },
   current: StoredRow,
   body: DeviceUpdate,
 ): SetupValues {
+  const setup = deviceSetupOf(connectionOf(vendor, driver, current.connectionId), driver);
   const { rest, serial } = splitSerial(driver, body.transportConfig ?? {}, false);
   const change = validateSetup(
-    driver.setup,
+    setup,
     { transportConfig: rest, options: body.options ?? {} },
     'partial',
   );
 
   return withSerial(
     forStorage(
-      driver.setup,
+      setup,
       {
         transportConfig: { ...asObject(current.transportConfig), ...change.transportConfig },
         options: { ...asObject(current.options), ...change.options },
@@ -1251,6 +1261,7 @@ export async function updateDevice(
     .select({
       rowId: schema.registry.devices.id,
       kind: integrationDeviceColumns.kind,
+      connectionId: integrationDeviceColumns.connectionId,
       model: schema.registry.devices.model,
       isEnabled: schema.registry.devices.isEnabled,
       transportConfig: schema.registry.devices.transportConfig,
@@ -1281,7 +1292,7 @@ export async function updateDevice(
       : checkModel(found.vendor, found.driver.id, body.model);
   const stored =
     isSendingConfig && found !== undefined
-      ? mergedForStorage(context, found.driver, current, body)
+      ? mergedForStorage(context, found, current, body)
       : undefined;
 
   // After every check: it writes at once, and a change refused after it would be half made.
@@ -1752,28 +1763,28 @@ export async function probeDevice(
   body: DeviceProbeRequest,
 ): Promise<DeviceProbeReply> {
   const { vendor, driver } = await kindOf(context, body.kind);
+  const stored =
+    body.deviceId === undefined ? undefined : await storedSecrets(context, body.deviceId);
+  const setup = deviceSetupOf(connectionOf(vendor, driver, stored?.connectionId), driver);
   const typed = validateSetup(
-    driver.setup,
+    setup,
     { transportConfig: body.transportConfig, options: {} },
     body.deviceId === undefined ? 'complete' : 'partial',
   );
-  const kept = body.deviceId === undefined ? {} : await storedSecrets(context, body.deviceId);
 
   // Read only when the vendor has anything to layer: for the rest there is no row to read and
   // nothing it could hold.
   const saved =
-    vendor.setup.transport.fields.length === 0
-      ? undefined
-      : await vendorRowOf(context.db, vendor.id);
+    vendor.settings.fields.length === 0 ? undefined : await vendorRowOf(context.db, vendor.id);
 
   return busOf(context).request(
     busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
     {
       kind: driver.id,
       transportConfig: layeredTransportConfig(
-        driver.setup.transport.constants,
+        setup.transport.constants,
         asObject(saved?.transportConfig),
-        kept,
+        stored?.secrets ?? {},
         typed.transportConfig,
       ),
       timeoutMs: PROBE_TIMEOUT_MS,
@@ -1784,19 +1795,26 @@ export async function probeDevice(
 }
 
 /**
- * The sealed values one device's row holds, to stand in for the blanks of a probe.
+ * The sealed values one device's row holds, to stand in for the blanks of a probe, and the
+ * connection it is reached through, whose fields the probe is checked against.
  *
  * Only the sealed ones: everything else the form has and sends, and a plain value from the row
  * would override what was just typed.
  *
  * @param context - The request's collaborators.
  * @param id - Which device.
- * @returns Its sealed transport values, by key.
+ * @returns Its sealed transport values, by key, and its connection.
  * @throws {NotFoundError} When no device has that id.
  */
-async function storedSecrets(context: DevicesContext, id: string): Promise<JsonObject> {
+async function storedSecrets(
+  context: DevicesContext,
+  id: string,
+): Promise<{ readonly secrets: JsonObject; readonly connectionId: string | null }> {
   const [row] = await context.db
-    .select({ transportConfig: schema.registry.devices.transportConfig })
+    .select({
+      transportConfig: schema.registry.devices.transportConfig,
+      connectionId: schema.registry.devices.connectionId,
+    })
     .from(schema.registry.devices)
     .where(eq(schema.registry.devices.slug, id))
     .limit(1);
@@ -1805,7 +1823,10 @@ async function storedSecrets(context: DevicesContext, id: string): Promise<JsonO
     throw new NotFoundError('No device has that id', { details: { id } });
   }
 
-  return Object.fromEntries(
-    Object.entries(asObject(row.transportConfig)).filter(([, value]) => isSealed(value)),
-  );
+  return {
+    secrets: Object.fromEntries(
+      Object.entries(asObject(row.transportConfig)).filter(([, value]) => isSealed(value)),
+    ),
+    connectionId: row.connectionId,
+  };
 }

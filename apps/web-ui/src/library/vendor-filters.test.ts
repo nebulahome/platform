@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { IntegrationVendorView } from '@nebulahome/contracts';
 
+import { aConnection } from '@/testing/fixtures';
+
 import {
   countStatuses,
   matchesVendorFilter,
@@ -34,7 +36,6 @@ function vendor(overrides: Partial<IntegrationVendorView> = {}): IntegrationVend
     transports: ['http'],
     wires: ['http'],
     discoverySources: [],
-    adoption: 'owner',
     twins: [],
     twinsPrefer: [],
     pairing: null,
@@ -49,7 +50,10 @@ function vendor(overrides: Partial<IntegrationVendorView> = {}): IntegrationVend
     update: null,
     containers: [],
     containerStatuses: [],
-    setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+    settings: { constants: {}, fields: [] },
+    connections: [aConnection({ transports: ['http'], driverIds: ['1pm-mini-g3'] })],
+    cards: [],
+    ui: null,
     drivers: [
       {
         id: 'shelly/1pm-mini-g3',
@@ -58,7 +62,7 @@ function vendor(overrides: Partial<IntegrationVendorView> = {}): IntegrationVend
         name: '1PM Mini Gen3',
         transport: 'http',
         models: ['S3SW-001P8EU'],
-        setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+        options: { constants: {}, fields: [] },
       },
     ],
     needsSetup: false,

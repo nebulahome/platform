@@ -16,6 +16,9 @@
  * Nothing here touches the registry directly. The API owns writes, the service that runs
  * instances owns the reload and the forget, and this class only routes between the bus and it.
  */
+import { readdir, stat } from 'node:fs/promises';
+import path from 'node:path';
+
 import { z } from 'zod';
 
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
@@ -39,16 +42,21 @@ import {
   HUB_SERVICE,
   HUB_VENDOR_CHANGED_METHOD,
   HUB_VENDOR_LOAD_METHOD,
+  HUB_VENDOR_UI_METHOD,
   INGRESS_PREFIX,
   managedName,
   NotFoundError,
   probeRequestSchema,
   reloadRequestSchema,
+  resolveField,
   secretKeysOf,
   vendorChangedRequestSchema,
   vendorLoadRequestSchema,
+  vendorUiRequestSchema,
   type BundleFailureView,
+  type CardView,
   type CatalogueReply,
+  type ConnectionView,
   type DiscoveredConfigReply,
   type DiscoveredConfigRequest,
   type DiscoveredDevice,
@@ -67,18 +75,15 @@ import {
   type VendorChangedRequest,
   type VendorLoadReply,
   type VendorLoadRequest,
+  type VendorUiReply,
+  type VendorUiRequest,
 } from '@nebulahome/contracts';
 import type { JsonObject } from '@nebulahome/contracts';
 import { openSecrets, sealSecrets } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
-import {
-  vendorAdoption,
-  type DiscoveryPlan,
-  type Registry,
-  type Transport,
-} from '@nebulahome/package-runtime';
+import { vendorAdoption, type Registry, type Transport } from '@nebulahome/package-runtime';
 
-import { driverSetupOf, vendorSetupOf, type LoadedBundle, type LoadedVendor } from './bundles.js';
+import type { LoadedBundle, LoadedCard, LoadedConnection, LoadedVendor } from './bundles.js';
 import type { Detected, VendorHearing } from './discovery.js';
 
 /** What the service needs. */
@@ -114,11 +119,12 @@ export type ManagementServiceOptions = {
    * None when not said, as in tests.
    *
    * @param id - The candidate.
-   * @returns Its driver and that configuration, secrets open; null when it is no longer heard.
+   * @returns Its driver, its connection and that configuration, secrets open; null when it is no
+   * longer heard.
    */
   readonly adoptionConfig?: (
     id: string,
-  ) => { readonly kind: string; readonly config: JsonObject } | null;
+  ) => { readonly kind: string; readonly connectionId: string; readonly config: JsonObject } | null;
 
   /** Sets found devices aside, or brings them back; how many discovery still had. */
   readonly dismiss: (ids: readonly string[], isDismissed: boolean) => Promise<number>;
@@ -223,14 +229,16 @@ function detailOf(error: unknown): string {
 /** The brokers whose rules a connection's plan may hold, as the vendor's card lists them. */
 const RULED_BROKERS = ['matter', 'mqtt', 'modbus', 'serial', 'bluetooth'] as const;
 
+/** The folder of a vendor's built browser files, beside its manifest. */
+const UI_DIRECTORY = 'ui';
+
 /**
  * What the interface lists a driver by.
  *
- * @param vendor - Its vendor, whose connection says what reaching it asks.
  * @param bundle - As the loader produced it.
  * @returns The catalogue entry.
  */
-function kindOf(vendor: LoadedVendor, bundle: LoadedBundle): IntegrationKind {
+function kindOf(bundle: LoadedBundle): IntegrationKind {
   const { manifest } = bundle;
 
   return {
@@ -242,11 +250,95 @@ function kindOf(vendor: LoadedVendor, bundle: LoadedBundle): IntegrationKind {
     models: manifest.models,
     ...(manifest.modelSeries === undefined ? {} : { modelSeries: manifest.modelSeries }),
     ...(manifest.defaultIcon === undefined ? {} : { defaultIcon: manifest.defaultIcon }),
-    setup: driverSetupOf(vendor, bundle),
+    options: bundle.options,
     ...(manifest.serial === undefined ? {} : { serial: manifest.serial }),
     ...(manifest.webPagePort === undefined ? {} : { webPagePort: manifest.webPagePort }),
     ...(manifest.webPagePath === undefined ? {} : { webPagePath: manifest.webPagePath }),
   };
+}
+
+/**
+ * What the interface lists a connection by.
+ *
+ * @param connection - As the loader produced it.
+ * @returns The view.
+ */
+function connectionOf(connection: LoadedConnection): ConnectionView {
+  const { file, plan } = connection;
+
+  return {
+    id: file.id,
+    kind: file.kind,
+    name: file.name ?? null,
+    isAddable: file.isAddable,
+    // A cloud is reached through its account whether or not its file says so (D29).
+    account: file.kind === 'cloud' ? 'required' : (file.account ?? null),
+    broker: file.kind === 'broker' ? file.use : null,
+    fields: [...connection.fields],
+    constants: { ...connection.constants },
+    transports: [...connection.transports],
+    driverIds: [...connection.driverIds],
+    // A cloud's plan is `automatic` already; a judge decides device by device, so the owner adds.
+    adoption:
+      plan !== undefined && vendorAdoption(plan.discovery) === 'automatic' ? 'automatic' : 'owner',
+  };
+}
+
+/**
+ * What the Add card picker lists a card by.
+ *
+ * @param card - As the loader produced it.
+ * @param card.file - Its `card.json`, checked.
+ * @returns The view, standard option fields spelled out.
+ */
+function cardOf({ file }: LoadedCard): CardView {
+  return {
+    id: file.id,
+    name: file.name,
+    description: file.description ?? null,
+    icon: file.icon,
+    sizes: [...file.sizes],
+    padding: file.padding,
+    options: file.options.map(resolveField),
+    preview: file.preview?.options ?? null,
+  };
+}
+
+/**
+ * The build a vendor's cards' browser files are served under: the installed build, or for a
+ * folder the platform did not install, one named after its newest file, so that a rebuild changes
+ * the URL the browser caches for good.
+ *
+ * @param vendor - The vendor.
+ * @returns The build; null for a vendor without cards, without a built `ui/index.js`, or the
+ * platform's own.
+ */
+async function uiBuildOf(vendor: LoadedVendor): Promise<string | null> {
+  if (vendor.cards.length === 0 || vendor.origin === 'platform') {
+    return null;
+  }
+
+  const root = path.join(vendor.directory, UI_DIRECTORY);
+  // Missing until the vendor's cards are built: no build to serve, not an error.
+  const files = await readdir(root, { recursive: true, withFileTypes: true }).catch(() => []);
+
+  if (
+    !files.some((file) => file.isFile() && file.parentPath === root && file.name === 'index.js')
+  ) {
+    return null;
+  }
+
+  if (vendor.install !== undefined) {
+    return vendor.install.build;
+  }
+
+  const times = await Promise.all(
+    files
+      .filter((file) => file.isFile())
+      .map(async (file) => (await stat(path.join(file.parentPath, file.name))).mtimeMs),
+  );
+
+  return `dev-${Math.trunc(Math.max(...times)).toString(36)}`;
 }
 
 /**
@@ -255,12 +347,14 @@ function kindOf(vendor: LoadedVendor, bundle: LoadedBundle): IntegrationKind {
  * @param vendor - As the loader produced it.
  * @param hearing - How its devices are being heard now.
  * @param packageProblems - What it needs and is not running, in sentences.
+ * @param build - The build its cards are served under; null for none.
  * @returns The catalogue entry, drivers included.
  */
 function vendorOf(
   vendor: LoadedVendor,
   hearing: VendorHearing,
   packageProblems: readonly string[],
+  build: string | null,
 ): IntegrationVendor {
   const { manifest } = vendor;
   const plans = vendor.connections.flatMap((connection) =>
@@ -286,7 +380,10 @@ function vendorOf(
     ...(vendor.roles === undefined || vendor.roles.length === 0
       ? {}
       : { roles: [...vendor.roles] }),
-    setup: vendorSetupOf(vendor),
+    settings: vendor.settings,
+    connections: vendor.connections.map(connectionOf),
+    cards: vendor.cards.map(cardOf),
+    ui: build === null ? null : { build },
     account:
       vendor.account === undefined
         ? null
@@ -310,7 +407,6 @@ function vendorOf(
         ),
       ]),
     ],
-    adoption: adoptionOf(plans),
     twins: manifest.twins ?? [],
     twinsPrefer: manifest.twinsPrefer ?? [],
     pairing:
@@ -322,7 +418,7 @@ function vendorOf(
             closeObjectId: pairing.close,
             stateObjectId: pairing.state,
           },
-    drivers: vendor.drivers.map((bundle) => kindOf(vendor, bundle)),
+    drivers: vendor.drivers.map(kindOf),
     containers: manifest.containers.map((container) => ({
       id: container.id,
       name: container.name,
@@ -338,20 +434,6 @@ function vendorOf(
     listener: hearing.listener,
     passedOver: hearing.passedOver,
   };
-}
-
-/**
- * Who adds a vendor's devices, as its page says it: `automatic` when every connection that finds
- * devices adds them by itself, the owner otherwise.
- *
- * @param plans - The plans of its connections.
- * @returns Who adds them.
- */
-function adoptionOf(plans: readonly DiscoveryPlan[]): 'owner' | 'automatic' {
-  // shortcut: one adoption per vendor until the API serves it per connection (F4).
-  return plans.length > 0 && plans.every((plan) => vendorAdoption(plan.discovery) === 'automatic')
-    ? 'automatic'
-    : 'owner';
 }
 
 /** Answers the interface's questions about bundles and configurations. */
@@ -372,19 +454,37 @@ export class ManagementService {
    *
    * @returns Every vendor with its drivers, and what setting up each asks.
    */
-  public catalogue(): CatalogueReply {
+  public async catalogue(): Promise<CatalogueReply> {
     return {
-      vendors: this.#options
-        .vendors()
-        .map((vendor) =>
-          vendorOf(
-            vendor,
-            this.#options.hearing(vendor.manifest.id),
-            this.#options.packageProblems?.(vendor.manifest.id) ?? [],
+      vendors: await Promise.all(
+        this.#options
+          .vendors()
+          .map(async (vendor) =>
+            vendorOf(
+              vendor,
+              this.#options.hearing(vendor.manifest.id),
+              this.#options.packageProblems?.(vendor.manifest.id) ?? [],
+              await uiBuildOf(vendor),
+            ),
           ),
-        ),
+      ),
       failures: [...(this.#options.failures?.() ?? [])],
     };
+  }
+
+  /**
+   * Where one vendor's built browser files are, for the API to serve its cards from.
+   *
+   * @param request - Which vendor.
+   * @returns The build and the folder; null for a vendor not loaded, or without cards built.
+   */
+  public async vendorUi(request: VendorUiRequest): Promise<VendorUiReply> {
+    const vendor = this.#options.vendors().find((each) => each.manifest.id === request.vendorId);
+    const build = vendor === undefined ? null : await uiBuildOf(vendor);
+
+    return vendor === undefined || build === null
+      ? null
+      : { build, root: path.join(vendor.directory, UI_DIRECTORY) };
   }
 
   /**
@@ -425,30 +525,30 @@ export class ManagementService {
   }
 
   /**
-   * What one found device is added with beyond what it lists, with the fields its driver's setup
+   * What one found device is added with beyond what it lists, with the fields its connection
    * declares secret sealed: they cross the bus only that way.
    *
    * @param id - The candidate.
-   * @returns The configuration; empty when it is no longer heard or its driver is not loaded.
+   * @returns The configuration; empty when it is no longer heard or its connection is not loaded.
    */
   #adoptionConfig(id: string): DiscoveredConfigReply {
     const found = this.#options.adoptionConfig?.(id) ?? null;
-    const vendor =
+    const connection =
       found === null
         ? undefined
         : this.#options
             .vendors()
-            .find((each) => each.drivers.some((driver) => driver.manifest.id === found.kind));
-    const bundle = vendor?.drivers.find((each) => each.manifest.id === found?.kind);
+            .find((each) => each.drivers.some((driver) => driver.manifest.id === found.kind))
+            ?.connections.find((each) => each.file.id === found.connectionId);
 
-    if (found === null || vendor === undefined || bundle === undefined) {
+    if (found === null || connection === undefined) {
       return { transportConfig: {} };
     }
 
     return {
       transportConfig: sealSecrets(
         found.config,
-        secretKeysOf(driverSetupOf(vendor, bundle).transport),
+        secretKeysOf({ constants: connection.constants, fields: [...connection.fields] }),
         this.#options.secretsKey,
       ),
     };
@@ -493,7 +593,20 @@ export class ManagementService {
          *
          * @returns Every vendor, its drivers, and their setup declarations.
          */
-        (): CatalogueReply => this.catalogue(),
+        async (): Promise<CatalogueReply> => this.catalogue(),
+      ),
+
+      client.serve(
+        busSubjects.service(HUB_SERVICE, HUB_VENDOR_UI_METHOD),
+        vendorUiRequestSchema,
+
+        /**
+         * Says where one vendor's built browser files are.
+         *
+         * @param request - Which vendor.
+         * @returns The build and the folder; null for none.
+         */
+        async (request: VendorUiRequest): Promise<VendorUiReply> => this.vendorUi(request),
       ),
 
       client.serve(

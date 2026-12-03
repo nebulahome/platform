@@ -1,4 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { mkdir, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { afterEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import { BusClient } from '@nebulahome/bus';
@@ -19,10 +23,12 @@ import {
   HUB_PROBE_METHOD,
   HUB_RELOAD_METHOD,
   HUB_SERVICE,
+  HUB_VENDOR_UI_METHOD,
   setupGroupSchema,
   NotFoundError,
   probeReplySchema,
   reloadReplySchema,
+  vendorUiReplySchema,
   type DiscoveredDevice,
   type JsonObject,
   type DiscoverReply,
@@ -33,11 +39,14 @@ import { isSealed, openSecrets, sealSecrets, secretsKeyFrom } from '@nebulahome/
 import { createLogger } from '@nebulahome/logging';
 import {
   bundleManifestSchema,
+  cardFileSchema,
+  composeDiscovery,
   connectionFileSchema,
   createDeclarativeIntegration,
   defineTransport,
   integrationProfileSchema,
   Registry,
+  resolveDiscovery,
   type Discovered,
   type Transport,
 } from '@nebulahome/package-runtime';
@@ -125,13 +134,23 @@ function printerBundle(): LoadedBundle {
   };
 }
 
+/** The printer's cloud: a second way in, whose secret is not the local one's. */
+const CLOUD = connectionFileSchema.parse({
+  id: 'cloud',
+  kind: 'cloud',
+  transports: ['fake'],
+  find: [{ module: './devices.js', lan: false }],
+});
+
 /**
  * The vendor that ships the fake printer, asking for an account key of its own.
  *
+ * @param overrides - What a test changes of it.
  * @returns The vendor, as the loader would have produced it.
  */
-function printerVendor(): LoadedVendor {
+function printerVendor(overrides: Partial<LoadedVendor> = {}): LoadedVendor {
   const driver = printerBundle();
+  const cloudDiscovery = composeDiscovery(CLOUD);
 
   return {
     manifest: {
@@ -175,12 +194,35 @@ function printerVendor(): LoadedVendor {
         driverIds: [driver.driverId],
         sources: [],
       },
+      {
+        file: CLOUD,
+        ...setupGroupSchema.parse({
+          fields: [{ key: 'token', type: 'secret', label: 'Token', isRequired: true }],
+        }),
+        transports: ['fake'],
+        driverIds: [driver.driverId],
+        ...(cloudDiscovery === undefined
+          ? {}
+          : {
+              plan: resolveDiscovery('acme', cloudDiscovery, [
+                {
+                  id: driver.driverId,
+                  name: driver.driverName,
+                  kind: 'declarative',
+                  transport: 'fake',
+                  models: ['P1'],
+                },
+              ]),
+            }),
+        sources: [],
+      },
     ],
     drivers: [driver],
     cards: [],
     hasCode: false,
     directory: '/bundles/acme',
     release: () => Promise.resolve(),
+    ...overrides,
   };
 }
 
@@ -199,7 +241,14 @@ type Harness = {
 type DiscoveryAnswers = {
   readonly detect?: () => Promise<Detected | undefined>;
   readonly discovered?: readonly DiscoveredDevice[];
-  readonly adoptionConfig?: { readonly kind: string; readonly config: JsonObject };
+  readonly adoptionConfig?: {
+    readonly kind: string;
+    readonly connectionId: string;
+    readonly config: JsonObject;
+  };
+
+  /** The vendor the bundles hold; the printer's when not said. */
+  readonly vendor?: LoadedVendor;
 };
 
 /** A printer discovery proposed. */
@@ -251,7 +300,7 @@ function harness(
     transports,
     logger,
     secretsKey: KEY,
-    vendors: (): readonly LoadedVendor[] => [printerVendor()],
+    vendors: (): readonly LoadedVendor[] => [answers.vendor ?? printerVendor()],
     discovered: (): readonly DiscoveredDevice[] => answers.discovered ?? [],
     adoptionConfig: (id) => (id === PROPOSED.id ? (answers.adoptionConfig ?? null) : null),
     hearing: () => ({ listener: null, passedOver: [] }),
@@ -320,7 +369,7 @@ describe('the catalogue', () => {
       internetRequired: true,
       transports: ['fake'],
     });
-    expect(reply.vendors[0]?.setup.transport.fields.map((field) => field.key)).toEqual(['apiKey']);
+    expect(reply.vendors[0]?.settings.fields.map((field) => field.key)).toEqual(['apiKey']);
     expect(reply.vendors[0]?.drivers[0]).toMatchObject({
       id: 'acme/fake-printer',
       vendorId: 'acme',
@@ -333,12 +382,207 @@ describe('the catalogue', () => {
       webPagePort: 8080,
       webPagePath: '/web',
     });
-    expect(reply.vendors[0]?.drivers[0]?.setup.transport.constants).toEqual({ username: 'bblp' });
-    expect(reply.vendors[0]?.drivers[0]?.setup.transport.fields.map((field) => field.key)).toEqual([
-      'url',
-      'password',
+    expect(reply.vendors[0]?.drivers[0]?.options).toEqual({ constants: {}, fields: [] });
+    expect(reply.vendors[0]).not.toHaveProperty('adoption');
+    stop();
+  });
+
+  it('lists each connection with what adding through it asks, and who adds what it finds', async () => {
+    const { caller, stop } = harness();
+
+    const reply = await caller.request(
+      busSubjects.service(HUB_SERVICE, HUB_CATALOGUE_METHOD),
+      {},
+      catalogueReplySchema,
+    );
+
+    expect(reply.vendors[0]?.connections).toEqual([
+      {
+        id: 'lan',
+        kind: 'device',
+        name: null,
+        isAddable: false,
+        account: null,
+        broker: null,
+        fields: [
+          expect.objectContaining({ key: 'url', type: 'text' }),
+          expect.objectContaining({ key: 'password', type: 'secret' }),
+        ],
+        constants: { username: 'bblp' },
+        transports: ['fake'],
+        driverIds: ['fake-printer'],
+        adoption: 'owner',
+      },
+      {
+        id: 'cloud',
+        kind: 'cloud',
+        name: null,
+        isAddable: true,
+        // A cloud needs its account even when its file does not say so (D29).
+        account: 'required',
+        broker: null,
+        fields: [expect.objectContaining({ key: 'token', type: 'secret' })],
+        constants: {},
+        transports: ['fake'],
+        driverIds: ['fake-printer'],
+        // Every device on the account is added by itself (D25).
+        adoption: 'automatic',
+      },
     ]);
     stop();
+  });
+});
+
+describe('the cards', () => {
+  let root = '';
+
+  afterEach(async () => {
+    if (root !== '') {
+      await rm(root, { recursive: true, force: true });
+      root = '';
+    }
+  });
+
+  /** A card that shows one printer, its device option a standard field. */
+  const CARD = cardFileSchema.parse({
+    id: 'nozzle',
+    name: 'Nozzle',
+    description: 'How hot the nozzle is',
+    icon: 'printer',
+    sizes: ['small', 'wide'],
+    options: [{ key: 'device', type: 'device', label: 'Printer', isRequired: true }],
+    preview: { options: { device: 'workshop' } },
+    component: './card.js',
+  });
+
+  /**
+   * A vendor folder with the card, and its browser files when told.
+   *
+   * @param files - The `ui/` files, relative to it, with their contents.
+   * @returns The folder.
+   */
+  async function vendorFolder(files: Readonly<Record<string, string>>): Promise<string> {
+    root = await mkdtemp(path.join(tmpdir(), 'hub-ui-'));
+
+    for (const [file, contents] of Object.entries(files)) {
+      await mkdir(path.dirname(path.join(root, 'ui', file)), { recursive: true });
+      await writeFile(path.join(root, 'ui', file), contents);
+    }
+
+    return root;
+  }
+
+  /**
+   * Asks the catalogue and where the vendor's browser files are.
+   *
+   * @param vendor - The vendor the bundles hold.
+   * @returns Both answers.
+   */
+  async function ask(vendor: LoadedVendor) {
+    const { caller, stop } = harness(undefined, { vendor });
+    const catalogue = await caller.request(
+      busSubjects.service(HUB_SERVICE, HUB_CATALOGUE_METHOD),
+      {},
+      catalogueReplySchema,
+    );
+    const ui = await caller.request(
+      busSubjects.service(HUB_SERVICE, HUB_VENDOR_UI_METHOD),
+      { vendorId: 'acme' },
+      vendorUiReplySchema,
+    );
+
+    stop();
+
+    return { vendor: catalogue.vendors[0], ui };
+  }
+
+  it('lists each card with its options spelled out', async () => {
+    const directory = await vendorFolder({});
+    const { vendor } = await ask(
+      printerVendor({
+        directory,
+        cards: [{ file: CARD, directory: path.join(directory, 'nozzle') }],
+      }),
+    );
+
+    expect(vendor?.cards).toEqual([
+      {
+        id: 'nozzle',
+        name: 'Nozzle',
+        description: 'How hot the nozzle is',
+        icon: 'printer',
+        sizes: ['small', 'wide'],
+        padding: 'default',
+        options: [expect.objectContaining({ key: 'device', type: 'device', label: 'Printer' })],
+        preview: { device: 'workshop' },
+      },
+    ]);
+  });
+
+  it('serves no build for cards whose browser files are not built yet', async () => {
+    const directory = await vendorFolder({ 'chunks/a.js': '' });
+    const { vendor, ui } = await ask(
+      printerVendor({
+        directory,
+        cards: [{ file: CARD, directory: path.join(directory, 'nozzle') }],
+      }),
+    );
+
+    expect(vendor?.ui).toBeNull();
+    expect(ui).toBeNull();
+  });
+
+  it('serves an installed vendor under its build, from its folder', async () => {
+    const directory = await vendorFolder({ 'index.js': 'export {};' });
+    const { vendor, ui } = await ask(
+      printerVendor({
+        directory,
+        cards: [{ file: CARD, directory: path.join(directory, 'nozzle') }],
+        install: {
+          build: '1.2.0-abc',
+          version: '1.2.0',
+          source: 'index',
+          artifactSha256: '0'.repeat(64),
+          installedAt: '2026-12-03T10:00:00.000Z',
+          installedBy: null,
+        },
+      }),
+    );
+
+    expect(vendor?.ui).toEqual({ build: '1.2.0-abc' });
+    expect(ui).toEqual({ build: '1.2.0-abc', root: path.join(directory, 'ui') });
+  });
+
+  it('names a development build after its newest file: the same until a file changes', async () => {
+    const directory = await vendorFolder({ 'index.js': 'export {};', 'chunks/a.js': '' });
+    const vendor = printerVendor({
+      origin: 'development',
+      directory,
+      cards: [{ file: CARD, directory: path.join(directory, 'nozzle') }],
+    });
+
+    const first = await ask(vendor);
+    const again = await ask(vendor);
+
+    await utimes(
+      path.join(directory, 'ui', 'chunks', 'a.js'),
+      new Date(),
+      new Date(Date.now() + 60_000),
+    );
+    const rebuilt = await ask(vendor);
+
+    expect(first.vendor?.ui).toEqual(again.vendor?.ui);
+    expect(first.ui?.build).toBe(first.vendor?.ui?.build);
+    expect(rebuilt.vendor?.ui?.build).not.toBe(first.vendor?.ui?.build);
+  });
+
+  it('serves nothing for a vendor without cards, built files or not', async () => {
+    const directory = await vendorFolder({ 'index.js': 'export {};' });
+    const { vendor, ui } = await ask(printerVendor({ directory }));
+
+    expect(vendor?.cards).toEqual([]);
+    expect(vendor?.ui).toBeNull();
+    expect(ui).toBeNull();
   });
 });
 
@@ -485,10 +729,11 @@ describe('the devices discovery proposes', () => {
     stop();
   });
 
-  it("says what a judge gave one to be added with, sealing what the driver's setup keeps secret", async () => {
+  it('says what a judge gave one to be added with, sealing what its connection keeps secret', async () => {
     const { caller, stop } = harness(undefined, {
       adoptionConfig: {
         kind: 'acme/fake-printer',
+        connectionId: 'lan',
         config: { url: 'mqtts://192.168.1.70:8883', password: '12345678' },
       },
     });
@@ -505,6 +750,26 @@ describe('the devices discovery proposes', () => {
     expect(isSealed(reply.transportConfig['password'])).toBe(true);
     expect(openSecrets(reply.transportConfig, KEY)['password']).toBe('12345678');
     expect(await ask('fedcba9876543210')).toEqual({ transportConfig: {} });
+    stop();
+  });
+
+  it("seals the secrets of the candidate's own connection, not of the first one", async () => {
+    const { caller, stop } = harness(undefined, {
+      adoptionConfig: {
+        kind: 'acme/fake-printer',
+        connectionId: 'cloud',
+        config: { token: 't-1', password: 'not-a-secret-here' },
+      },
+    });
+
+    const reply = await caller.request(
+      busSubjects.service(HUB_SERVICE, HUB_DISCOVERED_CONFIG_METHOD),
+      { id: PROPOSED.id },
+      discoveredConfigReplySchema,
+    );
+
+    expect(isSealed(reply.transportConfig['token'])).toBe(true);
+    expect(reply.transportConfig['password']).toBe('not-a-secret-here');
     stop();
   });
 

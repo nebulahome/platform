@@ -41,6 +41,7 @@ import { absoluteTime } from '@/lib/format-time';
 import { useVendorUpdate } from '@/library/use-integration-install';
 import { modelOf } from '@/library/vendor-device-filters';
 import {
+  addsDevicesByItself,
   connectionHealth,
   devicesHealth,
   runtimeHealth,
@@ -310,7 +311,7 @@ export function VendorOverview(props: VendorOverviewProps) {
       <Section title={t('library.vendorOverview.devices', 'Devices')} actions={addButton}>
         {rows.length === 0 ? (
           <EmptyNote>
-            {vendor.adoption === 'automatic'
+            {addsDevicesByItself(vendor)
               ? t(
                   'library.vendorOverview.nothingYetADevice',
                   'Nothing yet. A device paired with {{name}} is added here on its own.',
@@ -381,7 +382,7 @@ export function VendorOverview(props: VendorOverviewProps) {
               label: t('library.vendorOverview.discovery', 'Discovery'),
               value:
                 vendor.discoverySources.length === 0
-                  ? vendor.adoption === 'automatic'
+                  ? addsDevicesByItself(vendor)
                     ? t('library.vendorOverview.pairedOnTheBridge', 'Paired on the bridge')
                     : t('library.vendorOverview.byAddress', 'By address')
                   : vendor.discoverySources.includes('mdns')

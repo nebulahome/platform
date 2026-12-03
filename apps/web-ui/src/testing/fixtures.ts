@@ -7,6 +7,7 @@
 import {
   entityIdSchema,
   type AreaView,
+  type ConnectionView,
   type DeviceView,
   type EntityView,
   type IntegrationVendorView,
@@ -173,6 +174,29 @@ export function aTag(key: string, overrides: Partial<TagView> = {}): TagView {
 }
 
 /**
+ * A connection: the local network, each device added by its address.
+ *
+ * @param overrides - What differs.
+ * @returns The connection.
+ */
+export function aConnection(overrides: Partial<ConnectionView> = {}): ConnectionView {
+  return {
+    id: 'lan',
+    kind: 'device',
+    name: null,
+    isAddable: true,
+    account: null,
+    broker: null,
+    fields: [{ key: 'host', type: 'text', label: 'Address', isRequired: true, maxLength: 256 }],
+    constants: {},
+    transports: ['shelly/rpc'],
+    driverIds: [],
+    adoption: 'owner',
+    ...overrides,
+  };
+}
+
+/**
  * An integration, installed and set up, with no driver of its own.
  *
  * @param overrides - What differs.
@@ -194,7 +218,6 @@ export function aVendor(overrides: Partial<IntegrationVendorView> = {}): Integra
     transports: ['shelly/rpc'],
     wires: [],
     discoverySources: [],
-    adoption: 'owner',
     twins: ['mac'],
     twinsPrefer: [],
     pairing: null,
@@ -209,7 +232,10 @@ export function aVendor(overrides: Partial<IntegrationVendorView> = {}): Integra
     update: null,
     containers: [],
     containerStatuses: [],
-    setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+    settings: { constants: {}, fields: [] },
+    connections: [aConnection()],
+    cards: [],
+    ui: null,
     drivers: [],
     needsSetup: false,
     isConfigured: true,

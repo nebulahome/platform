@@ -17,6 +17,7 @@ import type {
 
 import { ApiError } from '@/lib/api-error';
 import { adoptDiscovered, fetchAreas, fetchIcons, fetchTags } from '@/library/api';
+import { aConnection } from '@/testing/fixtures';
 
 import { AdoptDialog, type AdoptDialogTarget } from './adopt-dialog';
 
@@ -46,7 +47,6 @@ const BAMBU: IntegrationVendorView = {
   transports: ['mqtt'],
   wires: ['mqtt'],
   discoverySources: [],
-  adoption: 'owner',
   twins: [],
   twinsPrefer: [],
   pairing: null,
@@ -61,7 +61,27 @@ const BAMBU: IntegrationVendorView = {
   update: null,
   containers: [],
   containerStatuses: [],
-  setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+  settings: { constants: {}, fields: [] },
+  connections: [
+    aConnection({
+      constants: { username: 'bblp' },
+      transports: ['mqtt'],
+      driverIds: ['printer'],
+      fields: [
+        { key: 'url', type: 'text', label: 'Printer address', isRequired: true, maxLength: 512 },
+        {
+          key: 'password',
+          type: 'secret',
+          label: 'Access code',
+          isRequired: true,
+          minLength: 8,
+          maxLength: 8,
+        },
+      ],
+    }),
+  ],
+  cards: [],
+  ui: null,
   drivers: [
     {
       id: 'bambu-lab/printer',
@@ -71,29 +91,7 @@ const BAMBU: IntegrationVendorView = {
       transport: 'mqtt',
       models: ['X1C', 'P1S'],
       defaultIcon: 'printer',
-      setup: {
-        transport: {
-          constants: { username: 'bblp' },
-          fields: [
-            {
-              key: 'url',
-              type: 'text',
-              label: 'Printer address',
-              isRequired: true,
-              maxLength: 512,
-            },
-            {
-              key: 'password',
-              type: 'secret',
-              label: 'Access code',
-              isRequired: true,
-              minLength: 8,
-              maxLength: 8,
-            },
-          ],
-        },
-        options: { constants: {}, fields: [] },
-      },
+      options: { constants: {}, fields: [] },
     },
   ],
   needsSetup: false,

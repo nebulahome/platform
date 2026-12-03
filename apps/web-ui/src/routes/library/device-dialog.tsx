@@ -46,6 +46,8 @@ import {
   suggestDeviceId,
   type DeviceProbeReply,
   type DeviceView,
+  type IntegrationKind,
+  type IntegrationSetup,
   type IntegrationVendorView,
   type JsonObject,
   type ModelChoice,
@@ -174,6 +176,32 @@ function initialChoice(
 }
 
 /**
+ * What a device of a driver is asked: its connection's fields as the transport group, the
+ * driver's options as the options group.
+ *
+ * @param vendor - The driver's vendor.
+ * @param driver - The driver.
+ * @param stored - The row being edited, whose connection is kept when the vendor still has it.
+ * @returns Both groups.
+ */
+function setupOf(
+  vendor: IntegrationVendorView,
+  driver: IntegrationKind,
+  stored: DeviceView | undefined,
+): IntegrationSetup {
+  // shortcut: create picks the first connection reaching the driver until F4 adoption names it
+  const connection =
+    vendor.connections.find((each) => each.id === stored?.connectionId) ??
+    vendor.connections.find((each) => each.driverIds.includes(driver.driverId));
+
+  return {
+    // The API stores the connection's constants itself; the form only asks the fields.
+    transport: { constants: {}, fields: [...(connection?.fields ?? [])] },
+    options: driver.options,
+  };
+}
+
+/**
  * The drafts a dialog starts from.
  *
  * @param vendor - The vendor whose driver's form is shown.
@@ -192,9 +220,11 @@ function draftsFor(
     return { transport: {}, options: {} };
   }
 
+  const setup = setupOf(vendor, driver, stored);
+
   return {
-    transport: initialDraft(driver.setup.transport, stored?.transportConfig),
-    options: initialDraft(driver.setup.options, stored?.options),
+    transport: initialDraft(setup.transport, stored?.transportConfig),
+    options: initialDraft(setup.options, stored?.options),
   };
 }
 
@@ -275,6 +305,8 @@ export function DeviceDialog(props: DeviceDialogProps) {
       initialChoice(choices, existing),
   );
   const driver = vendor?.drivers.find((each) => each.id === choice?.kind);
+  const setup =
+    vendor === undefined || driver === undefined ? undefined : setupOf(vendor, driver, existing);
   // A serial driver's device is put on a port of the Serial broker, with its line.
   const [serial, setSerial] = useState<SerialDeviceConfig | null>(() => {
     const held = serialDeviceConfigSchema.safeParse(existing?.transportConfig['serial']);
@@ -316,10 +348,10 @@ export function DeviceDialog(props: DeviceDialogProps) {
   const mode = existing === undefined ? 'complete' : 'partial';
   const kept = {
     transport: keptSecrets(
-      driver?.setup.transport ?? { constants: {}, fields: [] },
+      setup?.transport ?? { constants: {}, fields: [] },
       existing?.transportConfig,
     ),
-    options: keptSecrets(driver?.setup.options ?? { constants: {}, fields: [] }, existing?.options),
+    options: keptSecrets(setup?.options ?? { constants: {}, fields: [] }, existing?.options),
   };
 
   /**
@@ -328,12 +360,12 @@ export function DeviceDialog(props: DeviceDialogProps) {
    * @returns The values to send, or null when a field stopped them.
    */
   const read = (): Values | null => {
-    if (driver === undefined) {
+    if (setup === undefined) {
       return null;
     }
 
-    const transport = toValues(driver.setup.transport, drafts.transport, mode);
-    const options = toValues(driver.setup.options, drafts.options, mode);
+    const transport = toValues(setup.transport, drafts.transport, mode);
+    const options = toValues(setup.options, drafts.options, mode);
     const isIdValid = existing !== undefined || integrationIdSchema.safeParse(id).success;
     const isNameValid = name.trim() !== '';
     const isPortMissing = serialConfig !== null && serialConfig.portId === '';
@@ -849,17 +881,17 @@ export function DeviceDialog(props: DeviceDialogProps) {
             </div>
           ) : null}
 
-          {driver === undefined || isLinked ? null : (
+          {setup === undefined || isLinked ? null : (
             <>
               <SetupForm
-                group={driver.setup.transport}
+                group={setup.transport}
                 draft={drafts.transport}
                 errors={errors.transport}
                 kept={kept.transport}
                 onChange={change('transport')}
               />
               <SetupForm
-                group={driver.setup.options}
+                group={setup.options}
                 draft={drafts.options}
                 errors={errors.options}
                 kept={kept.options}

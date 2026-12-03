@@ -111,6 +111,25 @@ function leftToAsk(group: SetupGroup, filled: JsonObject): SetupGroup {
 }
 
 /**
+ * What a found device's connection asks, beside the driver's options.
+ *
+ * @param device - The device, which names its connection.
+ * @param vendor - Its vendor.
+ * @returns The connection's constants and fields; nothing when the vendor no longer has it.
+ */
+function connectionGroupOf(
+  device: Pick<DiscoveredDevice, 'connectionId'>,
+  vendor: IntegrationVendorView | undefined,
+): SetupGroup {
+  const connection = vendor?.connections.find((each) => each.id === device.connectionId);
+
+  return connection === undefined
+    ? EMPTY_GROUP
+    : // The API stores the connection's constants itself; the form only asks the fields.
+      { constants: {}, fields: connection.fields };
+}
+
+/**
  * Whether a found device cannot be adopted without the dialog: it says it has a password, or
  * its driver asks for something required that discovery did not fill and has no default.
  *
@@ -121,8 +140,8 @@ function leftToAsk(group: SetupGroup, filled: JsonObject): SetupGroup {
 export function needsSettings(device: DiscoveredDevice, vendor: IntegrationVendorView): boolean {
   const driver = vendor.drivers.find((each) => each.id === device.kind);
   const groups = [
-    leftToAsk(driver?.setup.transport ?? EMPTY_GROUP, device.transportConfig),
-    driver?.setup.options ?? EMPTY_GROUP,
+    leftToAsk(connectionGroupOf(device, vendor), device.transportConfig),
+    driver?.options ?? EMPTY_GROUP,
   ];
 
   return (
@@ -155,11 +174,11 @@ export function AdoptDialog(props: AdoptDialogProps) {
   const vendor = target?.vendor;
   const driver = vendor?.drivers.find((each) => each.id === device?.kind);
   const choices = device?.modelChoices ?? [];
-  const transportGroup = leftToAsk(
-    driver?.setup.transport ?? EMPTY_GROUP,
-    device?.transportConfig ?? {},
-  );
-  const optionsGroup = driver?.setup.options ?? EMPTY_GROUP;
+  const transportGroup =
+    device === undefined
+      ? EMPTY_GROUP
+      : leftToAsk(connectionGroupOf(device, vendor), device.transportConfig);
+  const optionsGroup = driver?.options ?? EMPTY_GROUP;
 
   const [model, setModel] = useState(() => device?.model ?? choices[0] ?? '');
   const [name, setName] = useState(() => device?.name ?? device?.model ?? model);

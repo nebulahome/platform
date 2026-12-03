@@ -19,6 +19,7 @@ import {
   setupValueSchema,
   ValidationError,
   type AccountStatus,
+  type ConnectionView,
   type IntegrationAccountView,
   type IntegrationVendor,
   type PairingStep,
@@ -62,27 +63,33 @@ export async function listAccountViews(
 }
 
 /**
- * Refuses to add a device of a vendor whose account nobody signed in to.
+ * Refuses to add a device through a connection that requires an account nobody signed in to
+ * (D29): an `optional` account only fills fields, and is never waited for.
  *
  * @param context - The request's collaborators.
  * @param vendor - The vendor.
- * @returns Once it is known the vendor needs no account, or has one signed in.
- * @throws {ConflictError} `needs-account`, when it has an account and none is signed in.
+ * @param connection - The connection the device is added through.
+ * @returns Once it is known the connection needs no account, or the vendor has one signed in.
+ * @throws {ConflictError} `needs-account`, when it requires one and none is signed in.
  */
-export async function requireVendorAccount(
+export async function requireConnectionAccount(
   context: IntegrationsContext,
   vendor: IntegrationVendor,
+  connection: ConnectionView,
 ): Promise<void> {
-  if (vendor.account === null) {
+  if (connection.account !== 'required') {
     return;
   }
 
   const accounts = await listAccountViews(context.db, vendor.id);
 
   if (!accounts.some((account) => account.status === 'connected')) {
-    throw new ConflictError(`Sign in to a ${vendor.account.name} first`, {
-      details: { vendorId: vendor.id, reason: 'needs-account' },
-    });
+    throw new ConflictError(
+      `Sign in to a ${vendor.account?.name ?? `${vendor.name} account`} first`,
+      {
+        details: { vendorId: vendor.id, reason: 'needs-account' },
+      },
+    );
   }
 }
 

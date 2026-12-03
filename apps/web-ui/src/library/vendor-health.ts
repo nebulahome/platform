@@ -14,6 +14,20 @@ import type { HealthTone } from '@nebulahome/ui';
 import { translate } from '@/i18n/messages';
 import { vendorStatusOf } from '@/library/vendor-status';
 
+/**
+ * Whether a vendor adds its devices by itself: every one of its connections is automatic (a
+ * cloud, a bridge's children), so the owner never adds one by hand.
+ *
+ * @param vendor - The vendor.
+ * @returns True when no connection waits on the owner.
+ */
+export function addsDevicesByItself(vendor: Pick<IntegrationVendorView, 'connections'>): boolean {
+  return (
+    vendor.connections.length > 0 &&
+    vendor.connections.every((connection) => connection.adoption === 'automatic')
+  );
+}
+
 /** One card of the strip, before it is drawn. */
 export type HealthLine = {
   readonly tone: HealthTone;
@@ -75,7 +89,7 @@ export function connectionHealth(vendor: IntegrationVendorView): HealthLine {
     ? translate('library.vendorHealth.discoveryOverMdns', 'Discovery over mDNS')
     : vendor.discoverySources.includes('module')
       ? translate('library.vendorHealth.findsItsDevicesBy', 'Finds its devices by its own scan')
-      : vendor.adoption === 'automatic'
+      : addsDevicesByItself(vendor)
         ? translate(
             'library.vendorHealth.itsDevicesArePaired',
             'Its devices are paired on the bridge',
@@ -108,7 +122,7 @@ export function connectionHealth(vendor: IntegrationVendorView): HealthLine {
  * @returns The Devices card.
  */
 export function devicesHealth(
-  vendor: Pick<IntegrationVendorView, 'adoption'>,
+  vendor: Pick<IntegrationVendorView, 'connections'>,
   devices: readonly Pick<DeviceView, 'state'>[],
   foundCount: number,
 ): HealthLine {
@@ -120,7 +134,7 @@ export function devicesHealth(
       value: translate('library.vendorHealth.noneYet', 'None yet'),
       detail:
         found ??
-        (vendor.adoption === 'automatic'
+        (addsDevicesByItself(vendor)
           ? translate(
               'library.vendorHealth.devicePairedOnThe',
               'A device paired on the bridge appears here',

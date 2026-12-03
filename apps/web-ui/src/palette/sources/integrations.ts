@@ -6,6 +6,7 @@
 import type { IntegrationVendorView } from '@nebulahome/contracts';
 
 import { defineMessage, text, translate } from '@/i18n/messages';
+import { addsDevicesByItself } from '@/library/vendor-health';
 import type { PaletteItem } from '@/palette/palette-types';
 import { goTo, HINTS, makeItem } from '@/palette/sources/make-item';
 
@@ -22,7 +23,7 @@ const KIND = defineMessage('palette.kinds.integration', 'Integration');
 export function canAddDeviceThrough(vendor: IntegrationVendorView, canWrite: boolean): boolean {
   return (
     canWrite &&
-    vendor.adoption !== 'automatic' &&
+    !addsDevicesByItself(vendor) &&
     !vendor.needsSetup &&
     !vendor.needsAccount &&
     !vendor.needsPackage

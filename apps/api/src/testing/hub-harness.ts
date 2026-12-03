@@ -156,6 +156,7 @@ import {
   unregisterDeviceRequestSchema,
   type CapabilityCommandRequest,
   type CatalogueReply,
+  type ConnectionView,
   type CommandAck,
   type ContainerListReply,
   type ContainerSummary,
@@ -242,6 +243,37 @@ export const PRINTER_SETUP = {
   options: { constants: {}, fields: [] },
 } satisfies IntegrationSetup;
 
+/**
+ * A way in to a vendor's devices, as the hub lists it.
+ *
+ * @param fields - What differs: its id, what it asks, the drivers it reaches.
+ * @returns The connection.
+ */
+function connection(
+  fields: Partial<ConnectionView> & Pick<ConnectionView, 'transports' | 'driverIds'>,
+): ConnectionView {
+  return {
+    id: 'lan',
+    kind: 'device',
+    name: null,
+    isAddable: true,
+    account: null,
+    broker: null,
+    fields: [],
+    constants: {},
+    adoption: 'owner',
+    ...fields,
+  };
+}
+
+/** The printer's local way in: what {@link PRINTER_SETUP} asks of its transport. */
+const PRINTER_LAN = connection({
+  constants: PRINTER_SETUP.transport.constants,
+  fields: PRINTER_SETUP.transport.fields,
+  transports: ['mqtt'],
+  driverIds: ['printer'],
+});
+
 /** What the fake hub says it has loaded: a local vendor, and a cloud one that wants a key. */
 export const CATALOGUE: CatalogueReply = {
   failures: [],
@@ -258,7 +290,6 @@ export const CATALOGUE: CatalogueReply = {
       transports: ['mqtt'],
       wires: ['mqtt'],
       discoverySources: [],
-      adoption: 'owner',
       twins: [],
       twinsPrefer: [],
       pairing: null,
@@ -268,7 +299,10 @@ export const CATALOGUE: CatalogueReply = {
       packageProblems: [],
       account: null,
       containers: [],
-      setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+      settings: { constants: {}, fields: [] },
+      connections: [PRINTER_LAN],
+      cards: [],
+      ui: null,
       drivers: [
         {
           id: 'bambu-lab/printer',
@@ -278,7 +312,7 @@ export const CATALOGUE: CatalogueReply = {
           transport: 'mqtt',
           models: ['X1C', 'P1S'],
           defaultIcon: 'printer',
-          setup: PRINTER_SETUP,
+          options: PRINTER_SETUP.options,
         },
       ],
     },
@@ -294,7 +328,6 @@ export const CATALOGUE: CatalogueReply = {
       transports: ['mqtt'],
       wires: ['mqtt'],
       discoverySources: [],
-      adoption: 'owner',
       twins: [],
       twinsPrefer: [],
       pairing: null,
@@ -304,15 +337,15 @@ export const CATALOGUE: CatalogueReply = {
       packageProblems: [],
       account: null,
       containers: [],
-      setup: {
-        transport: {
-          constants: {},
-          fields: [
-            { key: 'apiKey', type: 'secret', label: 'API key', isRequired: true, maxLength: 512 },
-          ],
-        },
-        options: { constants: {}, fields: [] },
+      settings: {
+        constants: {},
+        fields: [
+          { key: 'apiKey', type: 'secret', label: 'API key', isRequired: true, maxLength: 512 },
+        ],
       },
+      connections: [PRINTER_LAN],
+      cards: [],
+      ui: null,
       drivers: [
         {
           id: 'acme/printer',
@@ -321,7 +354,7 @@ export const CATALOGUE: CatalogueReply = {
           name: 'Printer',
           transport: 'mqtt',
           models: [],
-          setup: PRINTER_SETUP,
+          options: PRINTER_SETUP.options,
         },
       ],
     },
@@ -337,7 +370,6 @@ export const CATALOGUE: CatalogueReply = {
       transports: ['cloudy/cloud'],
       wires: ['http'],
       discoverySources: ['module'],
-      adoption: 'automatic',
       twins: [],
       twinsPrefer: [],
       pairing: null,
@@ -363,7 +395,27 @@ export const CATALOGUE: CatalogueReply = {
         identity: 'email',
       },
       containers: [],
-      setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+      settings: { constants: {}, fields: [] },
+      connections: [
+        connection({
+          id: 'cloud',
+          kind: 'cloud',
+          account: 'required',
+          transports: ['cloudy/cloud'],
+          driverIds: ['robot'],
+          adoption: 'automatic',
+        }),
+        connection({
+          id: 'matter',
+          kind: 'broker',
+          broker: 'matter',
+          transports: ['matter'],
+          driverIds: ['matter'],
+          adoption: 'automatic',
+        }),
+      ],
+      cards: [],
+      ui: null,
       drivers: [
         {
           id: 'cloudy/robot',
@@ -372,10 +424,7 @@ export const CATALOGUE: CatalogueReply = {
           name: 'Robot',
           transport: 'cloudy/cloud',
           models: [],
-          setup: {
-            transport: { constants: {}, fields: [] },
-            options: { constants: {}, fields: [] },
-          },
+          options: { constants: {}, fields: [] },
         },
         {
           id: 'cloudy/matter',
@@ -384,10 +433,7 @@ export const CATALOGUE: CatalogueReply = {
           name: 'Matter device',
           transport: 'matter',
           models: [],
-          setup: {
-            transport: { constants: {}, fields: [] },
-            options: { constants: {}, fields: [] },
-          },
+          options: { constants: {}, fields: [] },
         },
       ],
     },
@@ -403,7 +449,6 @@ export const CATALOGUE: CatalogueReply = {
       transports: ['mqtt'],
       wires: ['mqtt'],
       discoverySources: [],
-      adoption: 'owner',
       twins: [],
       twinsPrefer: [],
       pairing: null,
@@ -413,7 +458,19 @@ export const CATALOGUE: CatalogueReply = {
       packageProblems: ['Relay needs the MQTT package, which is not running'],
       account: null,
       containers: [],
-      setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+      settings: { constants: {}, fields: [] },
+      connections: [
+        connection({ transports: ['mqtt'], driverIds: ['switch'] }),
+        connection({
+          id: 'serial',
+          kind: 'broker',
+          broker: 'serial',
+          transports: ['relay/line'],
+          driverIds: ['meter'],
+        }),
+      ],
+      cards: [],
+      ui: null,
       drivers: [
         {
           id: 'relay/switch',
@@ -422,10 +479,7 @@ export const CATALOGUE: CatalogueReply = {
           name: 'Switch',
           transport: 'mqtt',
           models: [],
-          setup: {
-            transport: { constants: {}, fields: [] },
-            options: { constants: {}, fields: [] },
-          },
+          options: { constants: {}, fields: [] },
         },
         {
           // A `serial` driver: its devices are added on a port of the Serial broker.
@@ -436,10 +490,7 @@ export const CATALOGUE: CatalogueReply = {
           transport: 'relay/line',
           models: [],
           serial: { baudRate: 2400, dataBits: 8, parity: 'none', stopBits: 1, flowControl: 'none' },
-          setup: {
-            transport: { constants: {}, fields: [] },
-            options: { constants: {}, fields: [] },
-          },
+          options: { constants: {}, fields: [] },
         },
       ],
     },

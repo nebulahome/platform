@@ -21,6 +21,7 @@ import {
   fetchVendors,
 } from '@/library/api';
 import { searchIntegrationCatalogue } from '@/library/integration-catalogue-api';
+import { aConnection } from '@/testing/fixtures';
 
 import { IntegrationsPage } from './integrations-page';
 
@@ -116,7 +117,6 @@ function vendor(overrides: Partial<IntegrationVendorView>): IntegrationVendorVie
     transports: ['http'],
     wires: ['http'],
     discoverySources: [],
-    adoption: 'owner',
     twins: [],
     twinsPrefer: [],
     pairing: null,
@@ -131,7 +131,10 @@ function vendor(overrides: Partial<IntegrationVendorView>): IntegrationVendorVie
     update: null,
     containers: [],
     containerStatuses: [],
-    setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+    settings: { constants: {}, fields: [] },
+    connections: [aConnection()],
+    cards: [],
+    ui: null,
     drivers: [],
     needsSetup: false,
     isConfigured: false,
@@ -190,7 +193,6 @@ describe('the integrations grid', () => {
         transports: ['mqtt'],
         wires: ['mqtt'],
         discoverySources: [],
-        adoption: 'owner',
         pairing: null,
         listener: null,
         passedOver: [],

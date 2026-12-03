@@ -15,9 +15,10 @@
  */
 import { z } from 'zod';
 
+import { connectionViewSchema } from './connections.js';
 import { iconIdSchema } from './icons.js';
 import { vendorAccountSchema } from './integration-accounts.js';
-import { integrationSetupSchema } from './integration-setup.js';
+import { setupFieldSchema, setupGroupSchema } from './integration-setup.js';
 import { jsonObjectSchema } from './json.js';
 import { PACKAGE_ID_PATTERN } from './package-id.js';
 import { packageRequiresSchema } from './package-requires.js';
@@ -359,8 +360,11 @@ export const integrationKindSchema = z.object({
    */
   defaultIcon: iconIdSchema.optional(),
 
-  /** What setting up an instance asks. */
-  setup: integrationSetupSchema,
+  /**
+   * The device's options, beside what its connection asks: `options.json`, with the polling
+   * interval as a field when the driver polls.
+   */
+  options: setupGroupSchema,
 
   /**
    * A `serial` driver's line, which the add dialog preselects: such a device is added on a port
@@ -439,6 +443,50 @@ export const passedOverDeviceSchema = z.object({
 /** A device the hub heard of a vendor and did not add. */
 export type PassedOverDevice = z.output<typeof passedOverDeviceSchema>;
 
+/** The sizes a dashboard card may take. */
+export const CARD_SIZES = ['small', 'wide', 'medium', 'large'] as const;
+
+/** A dashboard card an integration draws, as the Add card picker and its settings read it. */
+export const cardViewSchema = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/),
+  name: z.string().min(1).max(64),
+  description: z.string().max(256).nullable(),
+  icon: iconIdSchema,
+  sizes: z.array(z.enum(CARD_SIZES)).min(1),
+  padding: z.enum(['default', 'none']),
+
+  /** What its settings ask, spelled out (standard fields resolved); `device` fields among them. */
+  options: z.array(setupFieldSchema).max(16),
+
+  /** The options its preview in the picker is drawn with, when it has one. */
+  preview: jsonObjectSchema.nullable(),
+});
+
+/** A dashboard card an integration draws. */
+export type CardView = z.output<typeof cardViewSchema>;
+
+/** `svc.hub.vendor_ui`: where a vendor's built browser files are. */
+export const HUB_VENDOR_UI_METHOD = 'vendor_ui';
+
+/** `svc.hub.vendor_ui`: which vendor. */
+export const vendorUiRequestSchema = z.strictObject({
+  vendorId: z.string().regex(VENDOR_ID_PATTERN),
+});
+
+/** `svc.hub.vendor_ui`: which vendor. */
+export type VendorUiRequest = z.output<typeof vendorUiRequestSchema>;
+
+/**
+ * `svc.hub.vendor_ui`: the build its cards are served under and the folder of its `ui/` files on
+ * the hub's disk, which `api` reads them from; null for a vendor without cards.
+ */
+export const vendorUiReplySchema = z
+  .object({ build: z.string().regex(/^[0-9A-Za-z.+-]{1,96}$/), root: z.string().min(1).max(4096) })
+  .nullable();
+
+/** `svc.hub.vendor_ui`. */
+export type VendorUiReply = z.output<typeof vendorUiReplySchema>;
+
 /**
  * One vendor `hub` loaded: who they are, what every device of theirs shares, and its drivers.
  *
@@ -492,8 +540,23 @@ export const integrationVendorSchema = z.object({
    */
   wires: z.array(z.enum(TRANSPORT_WIRES)).default([]),
 
-  /** What setting the vendor up asks; empty groups for a vendor that needs nothing. */
-  setup: integrationSetupSchema,
+  /** What every device of the vendor shares and is not a credential: `settings.json`. */
+  settings: setupGroupSchema,
+
+  /** The ways its devices are reached and added, in folder order. */
+  connections: z.array(connectionViewSchema),
+
+  /** The dashboard cards it draws. */
+  cards: z.array(cardViewSchema).max(16).default([]),
+
+  /**
+   * The build its cards' browser files are served under
+   * (`/api/v1/integrations/vendors/:vendorId/ui/:build/*`); null for a vendor without cards.
+   */
+  ui: z
+    .object({ build: z.string().regex(/^[0-9A-Za-z.+-]{1,96}$/) })
+    .nullable()
+    .default(null),
 
   /**
    * What signing in to the vendor's account asks, for a vendor whose devices are reached through
@@ -507,9 +570,6 @@ export const integrationVendorSchema = z.object({
    */
   discoverySources: z.array(z.enum(DISCOVERY_SOURCES)).default([]),
 
-  /** Who adds what discovery finds: the owner, or the platform on its own. */
-  adoption: z.enum(DEVICE_ADOPTIONS).default('owner'),
-
   /** What its devices can be for the brokers, each once; absent or empty for most vendors. */
   roles: z.array(z.enum(VENDOR_ROLES)).max(VENDOR_ROLES.length).optional(),
 
@@ -519,7 +579,7 @@ export const integrationVendorSchema = z.object({
    */
   twins: z.array(z.enum(TWIN_FACTS)).max(TWIN_FACTS.length).default([]),
 
-  /** Which way into a linked device is read first, by transport, best first; empty when it says none. */
+  /** Which way into a linked device is read first, by connection id, best first; empty for none. */
   twinsPrefer: z.array(z.string().min(1).max(64)).max(8).default([]),
 
   /** The entities pairing is run by, for a vendor whose devices are paired through one of its own. */

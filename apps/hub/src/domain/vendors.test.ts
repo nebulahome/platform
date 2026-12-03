@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { integrationSetupSchema, type IntegrationSetup } from '@nebulahome/contracts';
+import { setupGroupSchema, type SetupGroup } from '@nebulahome/contracts';
 
 import { needsSetup, withVendorSettings, type VendorSettings } from './vendors.js';
 
@@ -16,13 +16,13 @@ const INSTANCE = {
 };
 
 /** A vendor that asks for an API key. */
-const KEYED: IntegrationSetup = integrationSetupSchema.parse({
-  transport: { fields: [{ key: 'apiKey', type: 'secret', label: 'API key', isRequired: true }] },
+const KEYED: SetupGroup = setupGroupSchema.parse({
+  fields: [{ key: 'apiKey', type: 'secret', label: 'API key', isRequired: true }],
 });
 
 /** A vendor that asks for nothing anybody has to answer. */
-const OPTIONAL: IntegrationSetup = integrationSetupSchema.parse({
-  transport: { fields: [{ key: 'region', type: 'text', label: 'Region' }] },
+const OPTIONAL: SetupGroup = setupGroupSchema.parse({
+  fields: [{ key: 'region', type: 'text', label: 'Region' }],
 });
 
 /** What the owner saved for the keyed vendor, secrets already opened. */

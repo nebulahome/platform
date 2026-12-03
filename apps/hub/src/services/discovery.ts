@@ -1792,14 +1792,20 @@ export class DiscoveryService {
    * What a found device is added with beyond what it lists: what its vendor's judge gave it.
    *
    * @param id - The candidate.
-   * @returns Its driver and that configuration, or null when it is no longer heard.
+   * @returns Its driver, its connection and that configuration, or null when it is no longer heard.
    */
-  public adoptionConfig(id: string): { readonly kind: string; readonly config: JsonObject } | null {
+  public adoptionConfig(
+    id: string,
+  ): { readonly kind: string; readonly connectionId: string; readonly config: JsonObject } | null {
     const candidate = this.#candidates.get(id);
 
     return candidate === undefined
       ? null
-      : { kind: candidate.device.kind, config: candidate.adoptConfig };
+      : {
+          kind: candidate.device.kind,
+          connectionId: candidate.device.connectionId,
+          config: candidate.adoptConfig,
+        };
   }
 
   /**

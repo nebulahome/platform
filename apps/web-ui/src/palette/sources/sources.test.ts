@@ -6,7 +6,7 @@ import { integrationItems } from '@/palette/sources/integrations';
 import { pageItems } from '@/palette/sources/pages';
 import { settingItems } from '@/palette/sources/settings';
 import { reachableTree } from '@/routes/settings/settings-tree';
-import { aDevice, anEntity, aTag, aVendor } from '@/testing/fixtures';
+import { aConnection, aDevice, anEntity, aTag, aVendor } from '@/testing/fixtures';
 
 /**
  * A permission check that holds only the keys given, with the scopes given (none: everywhere).
@@ -71,8 +71,13 @@ describe('entityItems', () => {
 describe('integrationItems', () => {
   it('offers Add device only where devices are added by hand and nothing is left to set up', () => {
     const vendors = [
-      aVendor({ id: 'ready', adoption: 'owner' }),
-      aVendor({ id: 'automatic', adoption: 'automatic' }),
+      aVendor({ id: 'ready' }),
+      aVendor({
+        id: 'automatic',
+        connections: [
+          aConnection({ kind: 'cloud', account: 'required', fields: [], adoption: 'automatic' }),
+        ],
+      }),
       aVendor({ id: 'setup', needsSetup: true }),
       aVendor({ id: 'account', needsAccount: true }),
       aVendor({ id: 'package', needsPackage: true }),

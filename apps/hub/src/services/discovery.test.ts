@@ -599,6 +599,7 @@ describe('DiscoveryService', () => {
     expect(JSON.stringify(service.list())).not.toContain('the-secret');
     expect(service.adoptionConfig(found?.id ?? '')).toEqual({
       kind: 'acme/relay',
+      connectionId: 'lan',
       config: { key: 'the-secret' },
     });
 

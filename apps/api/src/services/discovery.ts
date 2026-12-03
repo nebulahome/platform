@@ -228,6 +228,7 @@ export async function adoptDiscovered(
   const adoption = adoptionOf(candidate, body, await judgedOn(context, candidate));
   const device = await createDevice(context, adoption.create, {
     expectedExternalId: adoption.expectedExternalId,
+    connectionId: candidate.connectionId,
   });
 
   return { device, candidate };
@@ -326,6 +327,7 @@ export async function adoptMany(
       // eslint-disable-next-line no-await-in-loop -- one at a time, each taking an id the next cannot
       const device = await createDevice(context, adoption.create, {
         expectedExternalId: adoption.expectedExternalId,
+        connectionId: candidate.connectionId,
       });
 
       taken.add(device.id);

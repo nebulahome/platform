@@ -18,7 +18,6 @@ const CATALOGUE: IntegrationVendor[] = [
     transports: ['mqtt'],
     wires: ['mqtt'],
     discoverySources: [],
-    adoption: 'owner',
     twins: [],
     twinsPrefer: [],
     pairing: null,
@@ -28,7 +27,24 @@ const CATALOGUE: IntegrationVendor[] = [
     packageProblems: [],
     account: null,
     containers: [],
-    setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+    settings: { constants: {}, fields: [] },
+    connections: [
+      {
+        id: 'lan',
+        kind: 'device',
+        name: null,
+        isAddable: true,
+        account: null,
+        broker: null,
+        fields: [],
+        constants: {},
+        transports: ['mqtt'],
+        driverIds: ['printer'],
+        adoption: 'owner',
+      },
+    ],
+    cards: [],
+    ui: null,
     drivers: [
       {
         id: 'bambu-lab/printer',
@@ -38,7 +54,7 @@ const CATALOGUE: IntegrationVendor[] = [
         transport: 'mqtt',
         models: ['X1C'],
         modelSeries: { X1C: 'X series' },
-        setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+        options: { constants: {}, fields: [] },
       },
     ],
   },
@@ -56,7 +72,7 @@ function row(fields: Partial<DeviceRow> = {}): DeviceRow {
     kind: 'bambu-lab/printer',
     kindVersion: '1.0.0',
     pickedModel: 'X1C',
-    connectionId: 'mqtt',
+    connectionId: 'lan',
     transport: 'mqtt',
     transportConfig: { url: 'mqtts://192.168.1.60:8883', password: { $sealed: 'v1:aa:bb' } },
     options: {},
@@ -111,7 +127,7 @@ describe('toDeviceView', () => {
 
     expect(reported.model).toBe('X1C');
     expect(reported.reportedModel).toBe('S3SW-001P8EU');
-    expect(reported.connectionId).toBe('mqtt');
+    expect(reported.connectionId).toBe('lan');
   });
 
   it('says the series of the model picked, and none for a model the driver puts in none', () => {

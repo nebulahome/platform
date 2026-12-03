@@ -149,7 +149,6 @@ import {
   loadBundles,
   loadVendor,
   mergeBundleResults,
-  vendorSetupOf,
   type BundleFailure,
   type BundleOrigin,
   type HubPlatform,
@@ -2590,7 +2589,7 @@ export class HubService {
   /**
    * Puts the vendor's shared settings under an instance's own.
    *
-   * The kind names the vendor; the vendor's `setup.json` says whether anything is required of
+   * The kind names the vendor; the vendor's `settings.json` says whether anything is required of
    * the owner; the row, if any, holds what they answered. An instance of a vendor that asks for
    * a key nobody has given cannot connect, and says so as its failure rather than as a
    * transport error about a missing header three layers down.
@@ -2617,7 +2616,7 @@ export class HubService {
 
     const saved = await loadVendorSettings(this.#options.db, vendorId, this.#secretsKey);
 
-    return withVendorSettings(instance, vendor.manifest.name, vendorSetupOf(vendor), saved);
+    return withVendorSettings(instance, vendor.manifest.name, vendor.settings, saved);
   }
 
   /**

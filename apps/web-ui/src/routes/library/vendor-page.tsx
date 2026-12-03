@@ -41,6 +41,7 @@ import { useAddressOnce } from '@/lib/use-address-once';
 import { useTab } from '@/lib/use-tab';
 import { fetchDevices, fetchDiscovered, fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { LINK_QUERY_KEYS } from '@/library/links-api';
+import { addsDevicesByItself } from '@/library/vendor-health';
 import { vendorStatusOf } from '@/library/vendor-status';
 import { useInstalledPackages } from '@/packages/use-packages';
 import { AdoptDialog } from '@/routes/library/adopt-dialog';
@@ -146,7 +147,7 @@ export function VendorPage() {
 
   const found = vendor.data;
   // A vendor that adds its own devices has nothing to propose, and nothing to look for.
-  const isAutomatic = found?.adoption === 'automatic';
+  const isAutomatic = found !== undefined && addsDevicesByItself(found);
   const foundDevices = (discovered.data ?? []).filter(
     (each) => each.vendorId === vendorId && !each.isDismissed,
   );
@@ -158,9 +159,7 @@ export function VendorPage() {
   const devices = (all.data ?? []).filter((each) => each.vendorId === vendorId);
   const pairing = usePairing(found, devices);
   const hasPairing = found?.pairing != null;
-  const hasSetupFields =
-    found !== undefined &&
-    found.setup.transport.fields.length + found.setup.options.fields.length > 0;
+  const hasSetupFields = found !== undefined && found.settings.fields.length > 0;
   const hasContainers = found !== undefined && found.containers.length > 0;
   // The page of the one container the platform serves one of; only who may configure opens it.
   const webPage =

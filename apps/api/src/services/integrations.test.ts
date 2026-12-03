@@ -17,6 +17,8 @@ import { isSealed, openSecrets, secretsKeyFrom } from '@nebulahome/db';
 
 import {
   checkModel,
+  connectionOf,
+  deviceSetupOf,
   forStorage,
   layeredTransportConfig,
   listCatalogue,
@@ -45,16 +47,33 @@ const SETUP = integrationSetupSchema.parse({
   },
 });
 
+/** A way in to the vendor's devices, as the hub lists it. */
+const CONNECTION = {
+  id: 'lan',
+  kind: 'device',
+  name: null,
+  isAddable: true,
+  account: null,
+  broker: null,
+  constants: { region: 'eu' },
+  fields: [{ key: 'host', type: 'text', label: 'Address', isRequired: true }],
+  transports: ['http'],
+  driverIds: ['plug', 'bulb'],
+  adoption: 'owner',
+};
+
 /**
  * A cloud vendor as the hub lists it: one API key to give once, one driver of two models.
  *
- * @param setup - What the vendor asks, when not the key.
+ * @param settings - What the vendor asks, when not the key.
+ * @param connections - Its ways in, when not the local one.
  * @returns The catalogue entry.
  */
 function vendor(
-  setup: unknown = {
-    transport: { fields: [{ key: 'apiKey', type: 'secret', label: 'API key', isRequired: true }] },
+  settings: unknown = {
+    fields: [{ key: 'apiKey', type: 'secret', label: 'API key', isRequired: true }],
   },
+  connections: readonly unknown[] = [CONNECTION],
 ): IntegrationVendor {
   return integrationVendorSchema.parse({
     id: 'acme',
@@ -62,7 +81,8 @@ function vendor(
     name: 'ACME',
     internetRequired: true,
     transports: ['http'],
-    setup,
+    settings,
+    connections,
     drivers: [
       {
         id: 'acme/plug',
@@ -71,12 +91,7 @@ function vendor(
         name: 'Plug',
         transport: 'http',
         models: ['Plug S', 'Plug XL'],
-        setup: {
-          transport: {
-            constants: { region: 'eu' },
-            fields: [{ key: 'host', type: 'text', label: 'Address', isRequired: true }],
-          },
-        },
+        options: { fields: [{ key: 'pollMs', type: 'number', label: 'Poll', default: 5000 }] },
       },
       {
         id: 'acme/bulb',
@@ -85,7 +100,7 @@ function vendor(
         name: 'Bulb',
         transport: 'http',
         models: [],
-        setup: { transport: { fields: [] } },
+        options: { fields: [] },
       },
     ],
   });
@@ -100,7 +115,7 @@ describe('vendorViewOf', () => {
 
   it('serves what was saved with its secrets withheld, and counts what came in', () => {
     const saved = forStorage(
-      vendor().setup,
+      { transport: vendor().settings, options: { constants: {}, fields: [] } },
       { transportConfig: { apiKey: 'k-123' }, options: {} },
       KEY,
     );
@@ -118,12 +133,59 @@ describe('vendorViewOf', () => {
 
   it('never says a vendor that asks for nothing required needs setting up', () => {
     const view = vendorViewOf(
-      vendor({ transport: { fields: [{ key: 'region', type: 'text', label: 'Region' }] } }),
+      vendor({ fields: [{ key: 'region', type: 'text', label: 'Region' }] }),
       undefined,
       { devices: 0, entities: 0 },
     );
 
     expect(view.needsSetup).toBe(false);
+  });
+
+  it('needs an account only when a way in requires one and none is signed in', () => {
+    const cloud = { ...CONNECTION, id: 'cloud', kind: 'cloud', account: 'required' };
+    const optional = { ...CONNECTION, id: 'lan', account: 'optional' };
+    const counts = { devices: 0, entities: 0 };
+    const signedIn = {
+      vendorId: 'acme',
+      id: 'me@example.com',
+      label: 'me@example.com',
+      status: 'connected',
+      lastError: null,
+      connectedAt: new Date('2026-12-01T10:00:00Z'),
+      updatedAt: new Date('2026-12-01T10:00:00Z'),
+    } as const;
+
+    expect(vendorViewOf(vendor(undefined, [optional]), undefined, counts).needsAccount).toBe(false);
+    expect(vendorViewOf(vendor(undefined, [optional, cloud]), undefined, counts).needsAccount).toBe(
+      true,
+    );
+    expect(
+      vendorViewOf(vendor(undefined, [cloud]), undefined, counts, [], [signedIn]).needsAccount,
+    ).toBe(false);
+  });
+});
+
+describe('connectionOf', () => {
+  it('takes the connection named, or the first that reaches the driver', () => {
+    const second = { ...CONNECTION, id: 'cloud', kind: 'cloud', account: 'required' };
+    const both = vendor(undefined, [{ ...CONNECTION, driverIds: ['bulb'] }, second]);
+    const plug = both.drivers[0];
+
+    expect(plug === undefined ? undefined : connectionOf(both, plug).id).toBe('cloud');
+    expect(plug === undefined ? undefined : connectionOf(both, plug, 'cloud').id).toBe('cloud');
+    expect(() => (plug === undefined ? undefined : connectionOf(both, plug, 'lan'))).toThrow(
+      ValidationError,
+    );
+  });
+
+  it('asks what the connection asks, and what the driver offers as options', () => {
+    const one = vendor();
+    const plug = one.drivers[0];
+    const setup = plug === undefined ? undefined : deviceSetupOf(connectionOf(one, plug), plug);
+
+    expect(setup?.transport.constants).toEqual({ region: 'eu' });
+    expect(setup?.transport.fields.map((field) => field.key)).toEqual(['host']);
+    expect(setup?.options.fields.map((field) => field.key)).toEqual(['pollMs']);
   });
 });
 

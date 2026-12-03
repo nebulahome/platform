@@ -29,8 +29,8 @@ export function integrationDevice(
     ...fields,
     name: fields.name ?? fields.slug,
     transport,
-    // As `api` writes it until connections land (F2/F4): the transport's name.
-    connectionId: fields.connectionId ?? transport.slice(transport.indexOf('/') + 1),
+    // The local way in most vendors call `lan`, as the fake hub's catalogue does.
+    connectionId: fields.connectionId ?? 'lan',
   };
 }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  cardViewSchema,
   catalogueReplySchema,
   forgetReplySchema,
   forgetRequestSchema,
@@ -14,6 +15,8 @@ import {
   probeReplySchema,
   probeRequestSchema,
   reloadReplySchema,
+  vendorUiReplySchema,
+  vendorUiRequestSchema,
   type IntegrationVendor,
 } from './integrations.js';
 import { packageIdSchema } from './package-manifest.js';
@@ -31,7 +34,8 @@ function vendor(): IntegrationVendor {
     name: 'Bambu Lab',
     internetRequired: false,
     transports: ['mqtt'],
-    setup: { transport: { fields: [] } },
+    settings: { fields: [] },
+    connections: [],
     drivers: [
       {
         id: 'bambu-lab/printer',
@@ -41,7 +45,7 @@ function vendor(): IntegrationVendor {
         transport: 'mqtt',
         models: ['X1C', 'P1S'],
         modelSeries: { X1C: 'X series' },
-        setup: { transport: { fields: [] } },
+        options: { fields: [] },
       },
       {
         id: 'bambu-lab/scanner',
@@ -50,7 +54,7 @@ function vendor(): IntegrationVendor {
         name: 'Scanner',
         transport: 'mqtt',
         models: [],
-        setup: { transport: { fields: [] } },
+        options: { fields: [] },
       },
     ],
   });
@@ -138,7 +142,22 @@ describe('the management methods', () => {
           name: 'Bambu Lab',
           internetRequired: false,
           transports: ['mqtt'],
-          setup: { transport: { fields: [] } },
+          settings: { fields: [] },
+          connections: [
+            {
+              id: 'lan',
+              kind: 'device',
+              name: null,
+              isAddable: true,
+              account: null,
+              broker: null,
+              constants: { username: 'bblp' },
+              fields: [{ key: 'url', type: 'text', label: 'Printer address', isRequired: true }],
+              transports: ['mqtt'],
+              driverIds: ['printer'],
+              adoption: 'owner',
+            },
+          ],
           drivers: [
             {
               id: 'bambu-lab/printer',
@@ -147,13 +166,8 @@ describe('the management methods', () => {
               name: 'Printer',
               transport: 'mqtt',
               models: ['P1S'],
-              setup: {
-                transport: {
-                  constants: { username: 'bblp' },
-                  fields: [
-                    { key: 'url', type: 'text', label: 'Printer address', isRequired: true },
-                  ],
-                },
+              options: {
+                fields: [{ key: 'night', type: 'boolean', label: 'Night mode', default: false }],
               },
             },
           ],
@@ -161,8 +175,49 @@ describe('the management methods', () => {
       ],
     });
 
-    expect(reply.vendors[0]?.drivers[0]?.setup.transport.fields[0]?.key).toBe('url');
-    expect(reply.vendors[0]?.drivers[0]?.setup.options.fields).toEqual([]);
+    expect(reply.vendors[0]?.connections[0]?.fields[0]?.key).toBe('url');
+    expect(reply.vendors[0]?.drivers[0]?.options.fields[0]?.key).toBe('night');
+    expect(reply.vendors[0]?.settings).toEqual({ constants: {}, fields: [] });
+    expect(reply.vendors[0]?.cards).toEqual([]);
+    expect(reply.vendors[0]?.ui).toBeNull();
+  });
+
+  it('lists the cards a vendor draws, and the build their files are served under', () => {
+    const card = {
+      id: 'nozzle',
+      name: 'Nozzle',
+      description: null,
+      icon: 'printer',
+      sizes: ['small'],
+      padding: 'default',
+      options: [{ key: 'device', type: 'device', label: 'Printer', isRequired: true }],
+      preview: null,
+    };
+    const parsed = integrationVendorSchema.parse({
+      ...vendor(),
+      cards: [card],
+      ui: { build: '1.0.0-abc' },
+    });
+
+    expect(parsed.cards[0]?.options[0]?.type).toBe('device');
+    expect(parsed.ui).toEqual({ build: '1.0.0-abc' });
+    expect(cardViewSchema.safeParse({ ...card, sizes: ['huge'] }).success).toBe(false);
+    expect(cardViewSchema.safeParse({ ...card, sizes: [] }).success).toBe(false);
+    expect(integrationVendorSchema.safeParse({ ...vendor(), ui: { build: '../x' } }).success).toBe(
+      false,
+    );
+  });
+
+  it("asks where a vendor's browser files are, and hears none for a vendor without cards", () => {
+    expect(vendorUiRequestSchema.parse({ vendorId: 'bambu-lab' })).toEqual({
+      vendorId: 'bambu-lab',
+    });
+    expect(vendorUiRequestSchema.safeParse({ vendorId: 'Bambu' }).success).toBe(false);
+    expect(vendorUiReplySchema.parse(null)).toBeNull();
+    expect(
+      vendorUiReplySchema.parse({ build: 'dev-abc', root: '/data/hub/integrations/x/ui' }),
+    ).toEqual({ build: 'dev-abc', root: '/data/hub/integrations/x/ui' });
+    expect(vendorUiReplySchema.safeParse({ build: 'a b', root: '/x' }).success).toBe(false);
   });
 
   it('carries a logo only as a data URL of an image', () => {

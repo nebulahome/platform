@@ -228,10 +228,7 @@ function serialDriver(
     name,
     transport: `${vendorId}/serial`,
     models: [model],
-    setup: {
-      transport: { constants: {}, fields: [] },
-      options: { constants: {}, fields: [] },
-    },
+    options: { constants: {}, fields: [] },
     serial: { baudRate, ...LINE_8N1 },
   };
 }

@@ -36,6 +36,7 @@ import {
 } from '@/library/api';
 import { removeIntegration } from '@/library/integration-catalogue-api';
 import { adoptFound, dismissFound, fetchFound } from '@/library/links-api';
+import { aConnection } from '@/testing/fixtures';
 
 import { VendorPage } from './vendor-page';
 
@@ -147,7 +148,6 @@ const BAMBU: IntegrationVendorView = {
   transports: ['mqtt'],
   wires: ['mqtt'],
   discoverySources: [],
-  adoption: 'owner',
   twins: [],
   twinsPrefer: [],
   pairing: null,
@@ -162,7 +162,18 @@ const BAMBU: IntegrationVendorView = {
   update: null,
   containers: [],
   containerStatuses: [],
-  setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+  settings: { constants: {}, fields: [] },
+  connections: [
+    aConnection({
+      transports: ['mqtt'],
+      driverIds: ['printer'],
+      fields: [
+        { key: 'url', type: 'text', label: 'Printer address', isRequired: true, maxLength: 512 },
+      ],
+    }),
+  ],
+  cards: [],
+  ui: null,
   drivers: [
     {
       id: 'bambu-lab/printer',
@@ -171,21 +182,7 @@ const BAMBU: IntegrationVendorView = {
       name: 'Printer',
       transport: 'mqtt',
       models: ['X1C', 'P1S'],
-      setup: {
-        transport: {
-          constants: {},
-          fields: [
-            {
-              key: 'url',
-              type: 'text',
-              label: 'Printer address',
-              isRequired: true,
-              maxLength: 512,
-            },
-          ],
-        },
-        options: { constants: {}, fields: [] },
-      },
+      options: { constants: {}, fields: [] },
     },
   ],
   needsSetup: false,
@@ -203,14 +200,9 @@ const ACME: IntegrationVendorView = {
   id: 'acme',
   name: 'ACME',
   internetRequired: true,
-  setup: {
-    transport: {
-      constants: {},
-      fields: [
-        { key: 'apiKey', type: 'secret', label: 'API key', isRequired: true, maxLength: 512 },
-      ],
-    },
-    options: { constants: {}, fields: [] },
+  settings: {
+    constants: {},
+    fields: [{ key: 'apiKey', type: 'secret', label: 'API key', isRequired: true, maxLength: 512 }],
   },
   needsSetup: true,
   entityCount: 0,
@@ -725,7 +717,17 @@ describe('a vendor that adds its own devices', () => {
     id: 'zigbee2mqtt',
     name: 'Zigbee2MQTT',
     discoverySources: ['module'],
-    adoption: 'automatic',
+    connections: [
+      aConnection({
+        id: 'bridge',
+        kind: 'broker',
+        isAddable: false,
+        broker: 'mqtt',
+        fields: [],
+        transports: ['mqtt'],
+        adoption: 'automatic',
+      }),
+    ],
     pairing: {
       driverId: 'bridge',
       openObjectId: 'permit_join',

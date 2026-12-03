@@ -61,10 +61,7 @@ const VENDOR: Pick<IntegrationVendorView, 'drivers'> = {
     name,
     transport: 'mqtt',
     models: [],
-    setup: {
-      transport: { constants: {}, fields: [] },
-      options: { constants: {}, fields: [] },
-    },
+    options: { constants: {}, fields: [] },
   })),
 };
 

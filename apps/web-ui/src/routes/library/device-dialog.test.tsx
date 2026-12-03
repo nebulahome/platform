@@ -17,7 +17,6 @@ import {
   type DeviceRemoval,
   type DeviceView,
   type IconView,
-  type IntegrationSetup,
   type IntegrationVendorView,
 } from '@nebulahome/contracts';
 
@@ -32,6 +31,7 @@ import {
   probeDevice,
   updateDevice,
 } from '@/library/api';
+import { aConnection } from '@/testing/fixtures';
 
 import { DeviceDialog } from './device-dialog';
 
@@ -120,24 +120,23 @@ const EXTERIOR = {
   entityCount: 0,
 } as const;
 
-/** What the printer driver asks. */
-const PRINTER_SETUP = {
-  transport: {
-    constants: { username: 'bblp' },
-    fields: [
-      { key: 'url', type: 'text', label: 'Printer address', isRequired: true, maxLength: 512 },
-      {
-        key: 'password',
-        type: 'secret',
-        label: 'Access code',
-        isRequired: true,
-        minLength: 8,
-        maxLength: 8,
-      },
-    ],
-  },
-  options: { constants: {}, fields: [] },
-} satisfies IntegrationSetup;
+/** How the printer is reached: what its connection asks. */
+const PRINTER_LAN = aConnection({
+  constants: { username: 'bblp' },
+  transports: ['mqtt'],
+  driverIds: ['printer'],
+  fields: [
+    { key: 'url', type: 'text', label: 'Printer address', isRequired: true, maxLength: 512 },
+    {
+      key: 'password',
+      type: 'secret',
+      label: 'Access code',
+      isRequired: true,
+      minLength: 8,
+      maxLength: 8,
+    },
+  ],
+});
 
 /** Bambu Lab, as the vendors list serves it: one driver, two printers to choose between. */
 const BAMBU: IntegrationVendorView = {
@@ -152,7 +151,6 @@ const BAMBU: IntegrationVendorView = {
   transports: ['mqtt'],
   wires: ['mqtt'],
   discoverySources: [],
-  adoption: 'owner',
   twins: [],
   twinsPrefer: [],
   pairing: null,
@@ -167,7 +165,10 @@ const BAMBU: IntegrationVendorView = {
   update: null,
   containers: [],
   containerStatuses: [],
-  setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+  settings: { constants: {}, fields: [] },
+  connections: [PRINTER_LAN],
+  cards: [],
+  ui: null,
   drivers: [
     {
       id: 'bambu-lab/printer',
@@ -177,7 +178,7 @@ const BAMBU: IntegrationVendorView = {
       transport: 'mqtt',
       models: ['X1C', 'P1S'],
       defaultIcon: 'printer',
-      setup: PRINTER_SETUP,
+      options: { constants: {}, fields: [] },
     },
   ],
   needsSetup: false,
@@ -197,7 +198,13 @@ const SHELLY: IntegrationVendorView = {
   transports: ['http'],
   wires: ['http'],
   discoverySources: [],
-  adoption: 'owner',
+  connections: [
+    aConnection({
+      transports: ['http'],
+      driverIds: ['1pm-mini-g3'],
+      fields: [{ key: 'host', type: 'text', label: 'Address', isRequired: true, maxLength: 512 }],
+    }),
+  ],
   pairing: null,
   listener: null,
   passedOver: [],
@@ -219,15 +226,7 @@ const SHELLY: IntegrationVendorView = {
       transport: 'http',
       models: [],
       defaultIcon: 'relay',
-      setup: {
-        transport: {
-          constants: {},
-          fields: [
-            { key: 'host', type: 'text', label: 'Address', isRequired: true, maxLength: 512 },
-          ],
-        },
-        options: { constants: {}, fields: [] },
-      },
+      options: { constants: {}, fields: [] },
     },
   ],
 };
@@ -636,6 +635,7 @@ describe('what the device says it is', () => {
 
     const shelly: IntegrationVendorView = {
       ...SHELLY,
+      connections: SHELLY.connections.map((each) => ({ ...each, driverIds: ['switch', 'plug'] })),
       drivers: [
         { ...relay, id: 'shelly/switch', driverId: 'switch', models: ['1 Gen3'] },
         { ...relay, id: 'shelly/plug', driverId: 'plug', models: ['Plug S Gen3'] },
@@ -851,7 +851,7 @@ describe('a Matter device', () => {
         name: 'Matter device',
         transport: 'matter',
         models: [],
-        setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+        options: { constants: {}, fields: [] },
       },
     ],
   };

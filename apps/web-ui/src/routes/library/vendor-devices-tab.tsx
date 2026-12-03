@@ -54,6 +54,7 @@ import {
   VENDOR_DEVICE_FILTER_CODEC,
   type DeviceSort,
 } from '@/library/vendor-device-filters';
+import { addsDevicesByItself } from '@/library/vendor-health';
 import { devicePath } from '@/routes/library/device/device-path';
 import { DeviceIcon, useDeviceIcons } from '@/routes/library/device-icon';
 import { MatterTag } from '@/routes/library/matter-tag';
@@ -143,7 +144,7 @@ export function VendorDevicesTab(props: VendorDevicesTabProps) {
   const { t } = useTranslation();
 
   const { vendor, devices, addButton, onConfigure, foundCount = 0, onShowFound } = props;
-  const isAutomatic = vendor.adoption === 'automatic';
+  const isAutomatic = addsDevicesByItself(vendor);
   const [filter, setFilter] = useListState(VENDOR_DEVICE_FILTER_CODEC);
   const icons = useDeviceIcons(devices);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());

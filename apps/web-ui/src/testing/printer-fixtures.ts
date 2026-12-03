@@ -10,6 +10,8 @@ import {
   type IntegrationVendorView,
 } from '@nebulahome/contracts';
 
+import { aConnection } from '@/testing/fixtures';
+
 /** A tag the owner made, on the nozzle. */
 export const EXTERIOR = {
   id: '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f',
@@ -105,7 +107,6 @@ export const VENDORS: IntegrationVendorView[] = ['bambu-lab', 'shelly'].map((id)
   transports: [],
   wires: [],
   discoverySources: [],
-  adoption: 'owner',
   twins: [],
   twinsPrefer: [],
   pairing: null,
@@ -120,7 +121,10 @@ export const VENDORS: IntegrationVendorView[] = ['bambu-lab', 'shelly'].map((id)
   update: null,
   containers: [],
   containerStatuses: [],
-  setup: { transport: { constants: {}, fields: [] }, options: { constants: {}, fields: [] } },
+  settings: { constants: {}, fields: [] },
+  connections: [aConnection({ transports: ['mqtt'] })],
+  cards: [],
+  ui: null,
   drivers: [],
   needsSetup: false,
   isConfigured: false,

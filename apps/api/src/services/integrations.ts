@@ -23,7 +23,6 @@ import { and, eq, isNotNull, like, or, sql } from 'drizzle-orm';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
-  asksAnythingRequired,
   busSubjects,
   catalogueReplySchema,
   ConflictError,
@@ -42,6 +41,7 @@ import {
   setupValueSchema,
   ValidationError,
   vendorChangedReplySchema,
+  type ConnectionView,
   type IntegrationKind,
   type IntegrationSetup,
   type IntegrationAccountView,
@@ -56,7 +56,7 @@ import {
 import { maskSealed, schema, sealSecrets, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
-import { listAccountViews, requireVendorAccount } from './accounts.js';
+import { listAccountViews, requireConnectionAccount } from './accounts.js';
 import { requireBus } from './ask-service.js';
 import { containerStatusesOf } from './containers.js';
 
@@ -196,6 +196,65 @@ function isMask(value: unknown): boolean {
 }
 
 /**
+ * The connection a device of a driver is reached through.
+ *
+ * @param vendor - The driver's vendor.
+ * @param driver - The driver.
+ * @param connectionId - The connection, when known: a device's row, a candidate's; absent, the
+ * first of the vendor's connections that reaches the driver.
+ * @returns The connection.
+ * @throws {ValidationError} When no connection of the vendor by that id reaches the driver.
+ */
+export function connectionOf(
+  vendor: IntegrationVendor,
+  driver: IntegrationKind,
+  connectionId?: string | null,
+): ConnectionView {
+  // shortcut: create picks the first connection reaching the driver until F4 adoption names it
+  const connection = vendor.connections.find(
+    (each) =>
+      (connectionId === undefined || connectionId === null || each.id === connectionId) &&
+      each.driverIds.includes(driver.driverId),
+  );
+
+  if (connection === undefined) {
+    throw new ValidationError('No connection of the integration reaches that driver', {
+      details: { kind: driver.id, connectionId: connectionId ?? null },
+    });
+  }
+
+  return connection;
+}
+
+/**
+ * What a device asks, as one declaration: what its connection asks as the transport group, its
+ * driver's options as the options group.
+ *
+ * @param connection - The connection it is reached through.
+ * @param driver - Its driver.
+ * @returns The declaration {@link validateSetup} and {@link forStorage} read.
+ */
+export function deviceSetupOf(
+  connection: ConnectionView,
+  driver: IntegrationKind,
+): IntegrationSetup {
+  return {
+    transport: { constants: connection.constants, fields: connection.fields },
+    options: driver.options,
+  };
+}
+
+/**
+ * Whether a vendor's settings ask anything the owner must answer.
+ *
+ * @param vendor - The vendor.
+ * @returns True when `settings.json` has a required field.
+ */
+function asksForSettings(vendor: IntegrationVendor): boolean {
+  return vendor.settings.fields.some((field) => field.isRequired);
+}
+
+/**
  * Checks two documents against a declaration.
  *
  * @param setup - What the bundle asks.
@@ -321,7 +380,7 @@ export function vendorViewOf(
 ): IntegrationVendorView {
   return integrationVendorViewSchema.parse({
     ...vendor,
-    needsSetup: saved === undefined && asksAnythingRequired(vendor.setup),
+    needsSetup: saved === undefined && asksForSettings(vendor),
     isConfigured: saved !== undefined,
     transportConfig: servedConfig(saved?.transportConfig),
     options: servedConfig(saved?.options),
@@ -330,8 +389,10 @@ export function vendorViewOf(
     entityCount: counts.entities,
     containerStatuses,
     accounts,
+    // Accounts are per connection now (D29): a vendor needs one when a way in requires it.
     needsAccount:
-      vendor.account !== null && !accounts.some((account) => account.status === 'connected'),
+      vendor.connections.some((connection) => connection.account === 'required') &&
+      !accounts.some((account) => account.status === 'connected'),
     needsPackage: vendor.packageProblems.length > 0,
     update:
       update === undefined
@@ -553,13 +614,14 @@ export async function vendorRowOf(db: Database, vendorId: string): Promise<Vendo
 
 /**
  * Refuses to add a device of a vendor that is not ready for one: a package it needs does not
- * run, no account of it is signed in, or nobody has set it up.
+ * run, the connection requires an account and none is signed in, or nobody has set it up.
  *
  * The setup is only asked of a vendor that asks for something required: for the rest there is
  * nothing to refuse over, and the row is never read.
  *
  * @param context - The request's collaborators.
  * @param vendor - The vendor.
+ * @param connection - The connection the device is added through: whether it needs an account.
  * @returns A promise that settles when the vendor is ready for a device.
  * @throws {ConflictError} `needs-package` when a package it needs does not run, naming it;
  * `needs-account`, `needs-setup` when those are missing.
@@ -567,6 +629,7 @@ export async function vendorRowOf(db: Database, vendorId: string): Promise<Vendo
 export async function requireVendorSetup(
   context: IntegrationsContext,
   vendor: IntegrationVendor,
+  connection: ConnectionView,
 ): Promise<void> {
   if (vendor.packageProblems.length > 0) {
     throw new ConflictError(vendor.packageProblems.join('; '), {
@@ -574,9 +637,9 @@ export async function requireVendorSetup(
     });
   }
 
-  await requireVendorAccount(context, vendor);
+  await requireConnectionAccount(context, vendor, connection);
 
-  if (!asksAnythingRequired(vendor.setup)) {
+  if (!asksForSettings(vendor)) {
     return;
   }
 
@@ -804,13 +867,18 @@ export async function updateVendorConfig(
 ): Promise<IntegrationVendorView> {
   const vendor = await vendorOf(context, vendorId);
   const current = await vendorRowOf(context.db, vendorId);
+  // Vendor settings are one group, `settings.json`, kept in the row's transport half.
+  const setup: IntegrationSetup = {
+    transport: vendor.settings,
+    options: { constants: {}, fields: [] },
+  };
   const change = validateSetup(
-    vendor.setup,
+    setup,
     { transportConfig: body.transportConfig ?? {}, options: body.options ?? {} },
     current === undefined ? 'complete' : 'partial',
   );
   const stored = forStorage(
-    vendor.setup,
+    setup,
     {
       transportConfig: { ...asObject(current?.transportConfig), ...change.transportConfig },
       options: { ...asObject(current?.options), ...change.options },
