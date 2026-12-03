@@ -60,6 +60,9 @@ type WayRow = {
   readonly name: string;
   readonly model: string | null;
   readonly kind: string;
+
+  /** The integration's connection it was added through; twins are ranked by it. */
+  readonly connectionId: string | null;
   readonly transport: string;
   readonly areaName: string | null;
   readonly createdAt: Date;
@@ -79,6 +82,10 @@ type EntityRow = {
   readonly deviceRowId: string | null;
   readonly integrationId: string | null;
   readonly domain: string | null;
+
+  /** Its key and channel on its device: two ways' entities with both alike read the same thing. */
+  readonly key: string | null;
+  readonly index: number | null;
   readonly deviceClass: string | null;
   readonly unit: string | null;
   readonly stateClass: string | null;
@@ -108,6 +115,7 @@ function wayColumns() {
     // What the hardware reports first: two ways in are matched on it (`twinReasons`).
     model: sql<string | null>`coalesce(${devices.reportedModel}, ${devices.model})`,
     kind: integrationDeviceColumns.kind,
+    connectionId: devices.connectionId,
     transport: integrationDeviceColumns.transport,
     areaName: areas.name,
     createdAt: devices.createdAt,
@@ -200,6 +208,8 @@ async function entitiesOf(db: Database, deviceRowIds: readonly string[]): Promis
         deviceRowId: entities.deviceId,
         integrationId: devices.slug,
         domain: entities.domain,
+        key: entities.key,
+        index: entities.index,
         deviceClass: entities.deviceClass,
         unit: entities.unitOfMeasurement,
         stateClass: entities.stateClass,
@@ -266,7 +276,6 @@ async function capabilitiesOf(
  */
 function toMatch(row: EntityRow, capabilities: readonly string[]): MatchEntity {
   const value = row.value === null ? Number.NaN : Number(row.value);
-  const hint = linkHintOf(row.config);
 
   return {
     rowId: row.rowId,
@@ -276,9 +285,10 @@ function toMatch(row: EntityRow, capabilities: readonly string[]): MatchEntity {
     deviceClass: row.deviceClass,
     unit: row.unit,
     stateClass: row.stateClass,
-    matter: hint.matter,
+    matter: linkHintOf(row.config).matter,
     isMatter: row.instanceTransport === MATTER_TRANSPORT,
-    key: hint.key,
+    key: row.key,
+    index: row.index,
     value: Number.isFinite(value) ? value : null,
   };
 }
@@ -680,7 +690,7 @@ async function planDeviceLink(
 
 /**
  * The way a linked device is read through first: the one already preferred, unless the vendor
- * ranks the joining way's transport higher (`twinsPrefer`).
+ * ranks the joining way's connection higher (`twinsPrefer`).
  *
  * @param context - The request's collaborators.
  * @param current - The way preferred now.
@@ -700,26 +710,26 @@ async function preferredWayOf(
 }
 
 /**
- * Of two ways, the one whose transport the vendor ranks higher; the current one on a tie.
+ * Of two ways, the one whose connection the vendor ranks higher; the current one on a tie.
  *
  * @param current - The way preferred now.
  * @param joining - The way being linked.
- * @param prefer - The vendor's transports, best first.
+ * @param prefer - The vendor's connection ids, best first.
  * @returns The way to prefer.
  */
-export function rankedWay<T extends Pick<WayRow, 'transport'>>(
+export function rankedWay<T extends Pick<WayRow, 'connectionId'>>(
   current: T,
   joining: T,
   prefer: readonly string[],
 ): T {
   /**
-   * Where a way's transport stands in the vendor's order.
+   * Where a way's connection stands in the vendor's order.
    *
    * @param way - The way.
    * @returns Its place; infinity when the vendor does not rank it.
    */
   const rank = (way: T): number => {
-    const index = prefer.indexOf(way.transport);
+    const index = way.connectionId === null ? -1 : prefer.indexOf(way.connectionId);
 
     return index === -1 ? Number.POSITIVE_INFINITY : index;
   };
@@ -1304,6 +1314,49 @@ export function twinReasons(
   return reasons.length === 0 ? null : reasons;
 }
 
+/** One way in, as far as finding twins reads it. */
+type TwinWay = Pick<WayRow, 'kind' | 'connectionId' | 'mac' | 'serialNumber' | 'model'>;
+
+/**
+ * The pairs of ways that look like one device reached two ways: the same vendor, which names the
+ * facts that must agree, over two of its connections.
+ *
+ * @param ways - The ways not linked yet.
+ * @param vendors - Each vendor that links twins, with the facts that must agree.
+ * @returns Each pair once, with what the two have alike.
+ */
+export function twinPairs<T extends TwinWay>(
+  ways: readonly T[],
+  vendors: ReadonlyMap<string, IntegrationVendor['twins']>,
+): { vendorId: string; a: T; b: T; reasons: LinkReason[] }[] {
+  const pairs: { vendorId: string; a: T; b: T; reasons: LinkReason[] }[] = [];
+
+  for (const [index, a] of ways.entries()) {
+    for (const b of ways.slice(index + 1)) {
+      const vendorId = vendorIdOf(a.kind);
+      const twins = vendors.get(vendorId);
+
+      // One device two ways: the same vendor, but not the same connection twice (two connections
+      // may share a transport: a LAN and a cloud both over HTTP).
+      if (
+        twins === undefined ||
+        vendorId !== vendorIdOf(b.kind) ||
+        a.connectionId === b.connectionId
+      ) {
+        continue;
+      }
+
+      const reasons = twinReasons(a, b, twins);
+
+      if (reasons !== null) {
+        pairs.push({ vendorId, a, b, reasons });
+      }
+    }
+  }
+
+  return pairs;
+}
+
 /**
  * Finds the devices that look like one device reached two ways, and offers each pair once.
  *
@@ -1333,25 +1386,7 @@ export async function offerTwins(context: IntegrationsContext): Promise<number> 
       or(isNotNull(schema.registry.devices.mac), isNotNull(schema.registry.devices.serialNumber)),
     ) ?? sql`true`,
   );
-  const fresh: { vendorId: string; a: WayRow; b: WayRow; reasons: LinkReason[] }[] = [];
-
-  for (const [index, a] of ways.entries()) {
-    for (const b of ways.slice(index + 1)) {
-      const vendorId = vendorIdOf(a.kind);
-      const twins = vendors.get(vendorId);
-
-      // One device two ways: the same vendor, but not the same way in twice.
-      if (twins === undefined || vendorId !== vendorIdOf(b.kind) || a.transport === b.transport) {
-        continue;
-      }
-
-      const reasons = twinReasons(a, b, twins);
-
-      if (reasons !== null) {
-        fresh.push({ vendorId, a, b, reasons });
-      }
-    }
-  }
+  const fresh = twinPairs(ways, vendors);
 
   if (fresh.length === 0) {
     return 0;

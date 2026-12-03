@@ -25,6 +25,8 @@ import {
   PACKAGE_STATES,
   packageEntityTypeSchema,
   packageUiSchema,
+  type PackageRuntime,
+  type PackageUi,
 } from './package-manifest.js';
 import { packageRequiresSchema, packageServiceNameSchema } from './package-requires.js';
 import { semverSchema } from './semver.js';
@@ -64,6 +66,12 @@ export const PACKET_MANAGER_METHODS = {
   /** Updates a package to a newer release. */
   packageUpdate: 'package_update',
 
+  /**
+   * What the release a package's install or update would take holds, for the owner's trust
+   * (ROOT PLAN_INTEGRATIONS_V2.md §5.12): resolved as the install or update resolves it.
+   */
+  packageReleaseFacts: 'package_release_facts',
+
   /** Removes a package. */
   packageRemove: 'package_remove',
 
@@ -88,6 +96,12 @@ export const PACKET_MANAGER_METHODS = {
 
   /** Installs, updates or reinstalls an integration's bundle, and has `hub` load it. */
   integrationInstall: 'integration_install',
+
+  /**
+   * What the release an integration's install would take holds, for the owner's trust
+   * (ROOT PLAN_INTEGRATIONS_V2.md §5.12): resolved as the install resolves it.
+   */
+  integrationReleaseFacts: 'integration_release_facts',
 
   /** Removes an installed integration's bundle, and has `hub` let go of it. */
   integrationRemove: 'integration_remove',
@@ -458,6 +472,57 @@ export const packagePlanReplySchema = z.object({
 /** What installing would take. */
 export type PackagePlanReply = z.output<typeof packagePlanReplySchema>;
 
+/** `svc.packet-manager.package_release_facts`: which package, which release, install or update. */
+export const packageReleaseFactsRequestSchema = packagePlanRequestSchema.extend({
+  /** Whether the release is the one an update takes (`package_update`), not an install. */
+  isUpdate: z.boolean().default(false),
+});
+
+/** Which release of a package to describe. */
+export type PackageReleaseFactsRequest = z.output<typeof packageReleaseFactsRequestSchema>;
+
+/**
+ * What a release holds that the owner is asked to trust its publisher for (ROOT
+ * PLAN_INTEGRATIONS_V2.md §5.12): whether the Community Hub marks it official, whether it runs
+ * code of its own, and the dashboard cards it draws.
+ */
+export const releaseFactsSchema = z.object({
+  /** The release an install or update would take. */
+  version: semverSchema,
+
+  /** Whether the Community Hub marks it official; never a file of the local folder. */
+  isOfficial: z.boolean(),
+  hasCode: z.boolean(),
+
+  /** Its cards' ids. */
+  cards: z.array(z.string().min(1).max(64)).max(16),
+});
+
+/** What a release holds that the owner is asked to trust. */
+export type ReleaseFacts = z.output<typeof releaseFactsSchema>;
+
+/**
+ * What of a package the trust rule reads: it has code when it runs a module of its own (`node`,
+ * its `server`) or draws in the interface (`ui`), whose module runs in every owner's browser; its
+ * cards are `ui.cards`' ids. A package of containers alone, or of entity types alone, has none.
+ *
+ * @param manifest - Its manifest, or an installed package as the list says it.
+ * @param manifest.runtime - What runs it.
+ * @param manifest.ui - What it adds to the interface; none when null or not said.
+ * @returns Whether it has code, and its cards' ids.
+ */
+export function packageTrustFactsOf(manifest: {
+  readonly runtime: PackageRuntime;
+  readonly ui?: PackageUi | null | undefined;
+}): { hasCode: boolean; cards: string[] } {
+  const ui = manifest.ui ?? null;
+
+  return {
+    hasCode: manifest.runtime === 'node' || ui !== null,
+    cards: ui?.cards.map((card) => card.id) ?? [],
+  };
+}
+
 /** What an install did: the packages installed, the one asked for last. */
 export const packageInstallReplySchema = z.object({
   installed: z.array(installedPackageSchema).min(1),
@@ -645,6 +710,11 @@ export const packageInstallBodySchema = z.strictObject({
    */
   trustPublisher: z.boolean().default(false),
 });
+
+/** `POST /packages/:id/update`: whether the owner trusts the publisher; no body is not trusting. */
+export const packageUpdateBodySchema = packageInstallBodySchema
+  .pick({ trustPublisher: true })
+  .default({ trustPublisher: false });
 
 /** `PUT /packages/:id/config`: the setup form's two groups, as a vendor's settings are sent. */
 export const packageConfigBodySchema = z

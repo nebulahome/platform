@@ -4,6 +4,8 @@ import { wsClientMessageSchema } from './api-ws.js';
 import { isPackageServiceAllowed } from './package-id.js';
 import {
   packageAnnounceRequestSchema,
+  packageTrustFactsOf,
+  packageUpdateBodySchema,
   hubLogoReplySchema,
   packageListingSchema,
   packageLiveInboxSchema,
@@ -190,5 +192,43 @@ describe('a search of the Community Hub', () => {
     expect(
       hubLogoReplySchema.safeParse({ contentType: 'image/png', data: 'A'.repeat(400_000) }).success,
     ).toBe(false);
+  });
+});
+
+describe('packageTrustFactsOf', () => {
+  it('takes a package that runs a module or draws in the interface for code, with its cards', () => {
+    expect(packageTrustFactsOf({ runtime: 'node' })).toEqual({ hasCode: true, cards: [] });
+    expect(packageTrustFactsOf({ runtime: 'container', ui: null })).toEqual({
+      hasCode: false,
+      cards: [],
+    });
+    expect(
+      packageTrustFactsOf({
+        runtime: 'none',
+        ui: {
+          entry: './ui/index.js',
+          page: false,
+          cards: [
+            {
+              id: 'now',
+              name: 'Now',
+              icon: 'clock',
+              sizes: ['medium'],
+              options: [],
+              padding: 'default',
+            },
+          ],
+          entityViews: [],
+          background: null,
+        },
+      }),
+    ).toEqual({ hasCode: true, cards: ['now'] });
+  });
+
+  it('reads an update without a body as not trusting the publisher', () => {
+    expect(packageUpdateBodySchema.parse(undefined)).toEqual({ trustPublisher: false });
+    expect(packageUpdateBodySchema.parse({ trustPublisher: true })).toEqual({
+      trustPublisher: true,
+    });
   });
 });

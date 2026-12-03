@@ -211,6 +211,7 @@ export function registerIntegrationRoutes(
             route.params.vendorId,
             route.body.version,
             route.identity.userId,
+            route.body.trustPublisher,
           ),
         (reply) => ({
           action: reply.action,

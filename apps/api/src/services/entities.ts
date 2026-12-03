@@ -225,22 +225,17 @@ async function readLinked(db: Database, rowIds: readonly string[]): Promise<Link
 }
 
 /**
- * What an entity's bundle said links it to its twin: its key, and where it sits in Matter.
+ * What an entity's bundle said links it to its Matter twin: where it sits in Matter. Its twin over
+ * another of the vendor's connections is found by its own `key` and `index`.
  *
  * @param config - The entity's `config`.
  * @returns The hint, with nothing for an entity whose bundle said nothing.
  */
-export function linkHintOf(config: unknown): {
-  key: string | null;
-  matter: MatterReference | null;
-} {
-  const link = (config as { link?: { key?: unknown; matter?: unknown } } | null)?.link;
+export function linkHintOf(config: unknown): { matter: MatterReference | null } {
+  const link = (config as { link?: { matter?: unknown } } | null)?.link;
   const parsed = matterReferenceSchema.safeParse(link?.matter);
 
-  return {
-    key: typeof link?.key === 'string' ? link.key : null,
-    matter: parsed.success ? parsed.data : null,
-  };
+  return { matter: parsed.success ? parsed.data : null };
 }
 
 /**
@@ -286,7 +281,13 @@ function linkViewOf(row: EntityRow, linked: readonly EntityRow[]): EntityLinkVie
           deviceId: each.integrationId,
           vendorId: (each.kind ?? '').split('/')[0] ?? '',
           transport,
-          key: transport === MATTER_TRANSPORT ? null : hint.key,
+          key:
+            transport === MATTER_TRANSPORT || each.key === null
+              ? null
+              : // The form `keys.lock.json` writes: `switch#2` for a channel.
+                each.index === null
+                ? each.key
+                : `${each.key}#${String(each.index)}`,
           // Its own place in Matter, for a Matter source; another's twin is not where it sits.
           matter: transport === MATTER_TRANSPORT ? hint.matter : null,
           isActive,

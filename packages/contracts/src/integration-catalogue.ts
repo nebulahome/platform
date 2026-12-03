@@ -130,6 +130,17 @@ export const integrationInstallRequestSchema = z.strictObject({
 /** Which vendor, which release. */
 export type IntegrationInstallRequest = z.output<typeof integrationInstallRequestSchema>;
 
+/**
+ * `svc.packet-manager.integration_release_facts`: which vendor, which release - the one the
+ * install would take when not said. The reply is `releaseFactsSchema` (`packet-manager.ts`).
+ */
+export const integrationReleaseFactsRequestSchema = integrationInstallRequestSchema.omit({
+  requestedBy: true,
+});
+
+/** Which release of a vendor to describe. */
+export type IntegrationReleaseFactsRequest = z.output<typeof integrationReleaseFactsRequestSchema>;
+
 /** What an install did. */
 export const INTEGRATION_INSTALL_ACTIONS = ['installed', 'updated', 'reinstalled'] as const;
 

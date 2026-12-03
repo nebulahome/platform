@@ -31,6 +31,7 @@ import {
   hubLogoParamsSchema,
   packageIdSchema,
   packageInstallBodySchema,
+  packageUpdateBodySchema,
   packagePlanReplySchema,
   packageRpcBodySchema,
   packageRpcReplySchema,
@@ -426,6 +427,7 @@ export function registerPackageRoutes(environment: RouteEnvironment, context: Ap
               route.params.packageId,
               route.body.version,
               route.identity.userId,
+              route.body.trustPublisher,
             ),
         ),
       };
@@ -442,13 +444,14 @@ export function registerPackageRoutes(environment: RouteEnvironment, context: Ap
       permission: 'package:install',
       successStatus: 200,
       params: packageParamsSchema,
+      body: packageUpdateBodySchema,
       response: packageReplySchema,
     },
 
     /**
      * Updates a package.
      *
-     * @param route - Who is asking, and which package.
+     * @param route - Who is asking, which package, and whether they trust its publisher.
      * @returns It, as it now stands.
      */
     async (route): Promise<{ package: InstalledPackage }> => {
@@ -460,7 +463,11 @@ export function registerPackageRoutes(environment: RouteEnvironment, context: Ap
           route,
           packageEntry('update', route.params.packageId),
           async () =>
-            updatePackage(packagesContext(context, route.request.traceId), route.params.packageId),
+            updatePackage(
+              packagesContext(context, route.request.traceId),
+              route.params.packageId,
+              route.body.trustPublisher,
+            ),
         ),
       };
     },

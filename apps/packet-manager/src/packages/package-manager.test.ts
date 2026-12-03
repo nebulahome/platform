@@ -247,12 +247,14 @@ async function setUp(options: SetUpOptions = {}): Promise<{
               items: HUB_ITEMS.filter((item) => q === null || item.slug.includes(q)),
               nextCursor: q === null ? 'page-2' : null,
             })
-          : asked === `https://hub.example/v1/assets/${HUB_LOGO_SHA}`
-            ? new Response(new Uint8Array(HUB_LOGO), { headers: { 'content-type': 'image/png' } })
-            : Response.json(
-                { error: { code: 'NOT_FOUND', message: 'No such item' } },
-                { status: 404 },
-              ),
+          : asked.startsWith('https://hub.example/v1/packages/zigbee-tools')
+            ? Response.json({ official: true })
+            : asked === `https://hub.example/v1/assets/${HUB_LOGO_SHA}`
+              ? new Response(new Uint8Array(HUB_LOGO), { headers: { 'content-type': 'image/png' } })
+              : Response.json(
+                  { error: { code: 'NOT_FOUND', message: 'No such item' } },
+                  { status: 404 },
+                ),
       );
     }
 
@@ -555,6 +557,41 @@ describe('the packet-manager', () => {
       hasNewBuild: false,
       latest: { source: 'index' },
     });
+  });
+
+  it("says what the release an install or update takes holds, for the owner's trust", async () => {
+    const { manager, work } = await setUp();
+
+    await manager.start();
+
+    // Of the index, read out of its archive: the Hub marks it official, and it draws in the
+    // interface.
+    expect(await manager.releaseFacts('zigbee-tools', undefined, false)).toEqual({
+      version: '2.1.0',
+      isOfficial: true,
+      hasCode: true,
+      cards: [],
+    });
+    await expect(manager.releaseFacts('watcher', undefined, false)).rejects.toThrow(
+      /object-detection/u,
+    );
+
+    await manager.install('clock');
+    await putLocal(work, {
+      ...CLOCK,
+      version: '1.1.0',
+      ui: { entry: './ui/index.js', cards: [{ id: 'now', name: 'Now', icon: 'clock' }] },
+    });
+
+    expect(await manager.releaseFacts('clock', undefined, true)).toEqual({
+      version: '1.1.0',
+      isOfficial: false,
+      hasCode: true,
+      cards: ['now'],
+    });
+    await expect(manager.releaseFacts('zigbee-tools', undefined, true)).rejects.toThrow(
+      /zigbee-tools/u,
+    );
   });
 
   it('installs a local file, and another build of its version over it', async () => {

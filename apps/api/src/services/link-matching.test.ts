@@ -21,6 +21,7 @@ function entity(rowId: string, fields: Partial<MatchEntity> = {}): MatchEntity {
     matter: null,
     isMatter: false,
     key: null,
+    index: null,
     value: null,
     ...fields,
   };
@@ -43,6 +44,18 @@ describe('matchEntities', () => {
     ]);
   });
 
+  it('links channels of the vendor ways by key and index, never one of another channel', () => {
+    const relay = { domain: 'switch', capabilities: ['on_off'], key: 'switch' } as const;
+    const cloudOne = entity('c-1', { ...relay, index: 1 });
+    const cloudTwo = entity('c-2', { ...relay, index: 2 });
+    const bleTwo = entity('b-2', { ...relay, index: 2 });
+    const bleThree = entity('b-3', { ...relay, index: 3 });
+
+    const result = matchEntities([cloudOne, cloudTwo], [bleThree, bleTwo]);
+
+    expect(result.pairs.map((pair) => [pair.a.rowId, pair.b.rowId])).toEqual([['c-2', 'b-2']]);
+  });
+
   it('links two controls of the vendor ways by their key, never one of another domain', () => {
     const cloud = entity('cloud', { domain: 'cover', capabilities: ['cover'], key: 'cover' });
     const ble = entity('ble', { domain: 'cover', capabilities: ['cover'], key: 'cover' });
@@ -61,11 +74,11 @@ describe('matchEntities', () => {
   });
 
   it('does not link a Matter entity by its key alone', () => {
-    const relay = entity('relay', { domain: 'switch', capabilities: ['on_off'], key: 'switch:0' });
+    const relay = entity('relay', { domain: 'switch', capabilities: ['on_off'], key: 'switch' });
     const matterRelay = entity('m-relay', {
       domain: 'switch',
       capabilities: ['on_off'],
-      key: 'switch:0',
+      key: 'switch',
       isMatter: true,
     });
 

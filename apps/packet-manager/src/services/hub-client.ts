@@ -63,6 +63,7 @@ const hubPageSchema = z.looseObject({
 
 /** One item, as the Hub's `GET /v1/<kind>s/:slug` says it (its `itemDetailSchema`). */
 const hubItemDetailSchema = z.looseObject({
+  official: z.boolean().optional(),
   repository: z.string().max(201).nullable().optional(),
   homepageUrl: z.string().max(1024).nullable().optional(),
   models: z.array(z.string().max(256)).max(4096).optional(),
@@ -138,6 +139,9 @@ export type HubSearchPage = {
 
 /** What the Hub says of one item beyond its search row. */
 export type HubItemDetail = {
+  /** Whether the Hub marks it official: a release of it then asks no trust of the owner. */
+  readonly isOfficial: boolean;
+
   /** Its repository's owner on GitHub. */
   readonly owner: string | null;
   readonly homepageUrl: string | null;
@@ -369,6 +373,7 @@ export class CommunityHubClient {
           : [...new Set(item.transports)].slice(0, 32);
 
     return {
+      isOfficial: item.official ?? false,
       owner: item.repository?.split('/')[0] ?? null,
       homepageUrl: item.homepageUrl ?? null,
       models: (item.models ?? []).slice(0, 256),

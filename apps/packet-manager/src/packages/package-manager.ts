@@ -30,6 +30,7 @@
  * Operations are queued one after another: two installs racing over one row are not a case to
  * handle, only to rule out.
  */
+import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -58,6 +59,7 @@ import {
   PACKAGE_SETTINGS_METHOD,
   packageIdSchema,
   packageManifestSchema,
+  packageTrustFactsOf,
   planInstall,
   semverSchema,
   startOrder,
@@ -87,6 +89,9 @@ import {
   type PackageSearchReply,
   type HubSearchRequest,
   type PackageState,
+  type PackageManifest,
+  type ReleaseFacts,
+  ValidationError,
 } from '@nebulahome/contracts';
 import { maskSealed, openSecrets } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
@@ -106,8 +111,9 @@ import type { PackageRow, PackageStore } from '../persistence/packages.js';
 import type { CommunityHubClient, HubItem } from '../services/hub-client.js';
 import type { InstallReporter } from '../services/hub-reporter.js';
 import type { PackageIndexRead, PackageIndexClient } from '../services/index-client.js';
-import { installPackageRelease } from '../services/installer.js';
-import { readPackageFiles, type PackageFiles } from '../services/package-files.js';
+import { downloadArtifact, installPackageRelease } from '../services/installer.js';
+import { manifestIn } from '../services/local-releases.js';
+import { MANIFEST_FILE, readPackageFiles, type PackageFiles } from '../services/package-files.js';
 
 import { PackageProcess, type ProcessState } from './package-process.js';
 
@@ -665,18 +671,7 @@ export class PackageManager {
   ): Promise<InstalledPackage[]> {
     return this.#serially(async () => {
       const read = await this.#options.index.read(true);
-      const plan = this.#planWith(read.index, packageId, version);
-      const names = this.#namesFrom(read.index);
-
-      if (plan.problems.length > 0) {
-        throw new ConflictError(
-          plan.problems
-            .map((problem) => describeDependencyProblem(problem, (id) => names.get(id) ?? id))
-            .join('; '),
-          { details: { reason: 'cannot-install', packageId } },
-        );
-      }
-
+      const plan = this.#installablePlan(read.index, packageId, version);
       const installed: Entry[] = [];
 
       for (const candidate of plan.install) {
@@ -719,42 +714,16 @@ export class PackageManager {
     return this.#serially(async () => {
       const entry = this.#require(packageId);
       const read = await this.#options.index.read(isIndexReadAgain);
-      const dependents = await this.#dependents();
-      const release = this.#newestRelease(read.index, packageId, dependents);
-      const rebuilt = this.#newBuild(read.index, entry.row);
+      const { release, isRebuild } = this.#updateRelease(
+        entry,
+        read.index,
+        await this.#dependents(),
+      );
 
-      if (
-        rebuilt !== undefined &&
-        (release === undefined || compareVersions(release.version, entry.row.version) <= 0)
-      ) {
-        await this.#whileUpdating(entry, async () => this.#reinstall(entry, rebuilt));
+      if (isRebuild) {
+        await this.#whileUpdating(entry, async () => this.#reinstall(entry, release));
 
         return this.#viewOf(entry, await this.#vendors());
-      }
-
-      // shortcut: a house moved to a narrower channel keeps a newer prerelease until a release of
-      // its channel passes it; offer a downgrade here if owners ask for one.
-      if (release === undefined || compareVersions(release.version, entry.row.version) <= 0) {
-        const newest = this.#newestRelease(read.index, packageId);
-
-        // A newer release is out, and something needing this package would not take it.
-        if (newest !== undefined && compareVersions(newest.version, entry.row.version) > 0) {
-          throw new ConflictError(
-            blockedUpdate(packageId, newest.version, dependents, satisfies)
-              .map((problem) => describeDependencyProblem(problem))
-              .join('; '),
-            {
-              details: { reason: 'required-by', packageId },
-            },
-          );
-        }
-
-        throw new ConflictError(
-          `${entry.files.manifest.name} ${entry.row.version} is the newest release`,
-          {
-            details: { reason: 'up-to-date', packageId },
-          },
-        );
       }
 
       const files = await installPackageRelease(
@@ -801,6 +770,58 @@ export class PackageManager {
 
       return this.#viewOf(entry, await this.#vendors());
     });
+  }
+
+  /**
+   * What the release an install or update would take holds, for the owner's trust (ROOT
+   * PLAN_INTEGRATIONS_V2.md §5.12): the release {@link install} or {@link update} takes, from the
+   * index read again as they read it. Only the package asked for is described, not what it needs
+   * first. Whether it is official is the Community Hub's word, asked now; a file of the local
+   * folder, or a Hub that does not answer, is not official.
+   *
+   * @param packageId - The package.
+   * @param version - For an install, a release; the newest that fits when not said.
+   * @param isUpdate - Whether the release is the one an update takes.
+   * @returns The release, whether it is official, whether it has code, and its cards.
+   * @throws {ConflictError} As the install or update would, before anything is installed.
+   * @throws {NotFoundError} For an update of a package not installed.
+   */
+  public async releaseFacts(
+    packageId: string,
+    version: string | undefined,
+    isUpdate: boolean,
+  ): Promise<ReleaseFacts> {
+    const read = await this.#options.index.read(true);
+    let release: PackageRelease;
+
+    if (isUpdate) {
+      ({ release } = this.#updateRelease(
+        this.#require(packageId),
+        read.index,
+        await this.#dependents(),
+      ));
+    } else {
+      const planned = this.#installablePlan(read.index, packageId, version).install.find(
+        (candidate) => candidate.id === packageId,
+      );
+
+      release = this.#releaseIn(read.index, packageId, planned?.version ?? '');
+    }
+
+    const entry = this.#entries.get(packageId);
+    // The bytes installed: their manifest is at hand, and nothing is downloaded.
+    const manifest =
+      entry?.row.artifactSha256 === release.artifact.sha256
+        ? entry.files.manifest
+        : await this.#manifestOf(packageId, release);
+    const isOfficial =
+      sourceOf(release.artifact.url) === 'index' &&
+      (await this.#options.hub.detail('package', packageId).then(
+        (detail) => detail.isOfficial,
+        () => false,
+      ));
+
+    return { version: release.version, isOfficial, ...packageTrustFactsOf(manifest) };
   }
 
   /**
@@ -1678,6 +1699,150 @@ export class PackageManager {
   }
 
   /**
+   * Plans an install that can be done.
+   *
+   * @param index - The index; null when it could not be read.
+   * @param packageId - The package.
+   * @param version - A release, or the newest.
+   * @returns The plan, without problems.
+   * @throws {ConflictError} When it cannot be installed, saying why.
+   */
+  #installablePlan(
+    index: PackageIndex | null,
+    packageId: string,
+    version: string | undefined,
+  ): ReturnType<typeof planInstall> {
+    const plan = this.#planWith(index, packageId, version);
+
+    if (plan.problems.length > 0) {
+      const names = this.#namesFrom(index);
+
+      throw new ConflictError(
+        plan.problems
+          .map((problem) => describeDependencyProblem(problem, (id) => names.get(id) ?? id))
+          .join('; '),
+        { details: { reason: 'cannot-install', packageId } },
+      );
+    }
+
+    return plan;
+  }
+
+  /**
+   * One release of the index.
+   *
+   * @param index - The index.
+   * @param packageId - The package.
+   * @param version - The release.
+   * @returns It.
+   * @throws {NotFoundError} When the index does not have it.
+   */
+  #releaseIn(index: PackageIndex | null, packageId: string, version: string): PackageRelease {
+    const release = index?.packages
+      .find((entry) => entry.id === packageId)
+      ?.versions.find((each) => each.version === version);
+
+    if (release === undefined) {
+      throw new NotFoundError(`The index has no ${packageId} ${version}`);
+    }
+
+    return release;
+  }
+
+  /**
+   * The manifest of a release not installed, read out of its archive.
+   *
+   * @param packageId - The package.
+   * @param release - The release.
+   * @returns Its manifest.
+   * @throws {ValidationError} When the archive is not the one the index names, or has no manifest
+   *   that holds together.
+   */
+  async #manifestOf(packageId: string, release: PackageRelease): Promise<PackageManifest> {
+    // shortcut: the package index names neither code nor cards, so the archive is downloaded here
+    // and again by the install; drop once the index carries them as the integrations index does.
+    const file = path.join(
+      this.#options.cacheDir,
+      `${packageId}-${release.version}-${randomUUID()}.tgz`,
+    );
+
+    await mkdir(this.#options.cacheDir, { recursive: true });
+
+    try {
+      await downloadArtifact(release.artifact, file, {
+        timeoutMs: this.#options.config.PACKET_MANAGER_DOWNLOAD_TIMEOUT_MS,
+        ...this.#fetchOption(),
+      });
+
+      const parsed = packageManifestSchema.safeParse(await manifestIn(file, MANIFEST_FILE));
+
+      if (!parsed.success) {
+        throw new ValidationError(
+          `${packageId} ${release.version} has no ${MANIFEST_FILE} that holds together`,
+        );
+      }
+
+      return parsed.data;
+    } finally {
+      await rm(file, { force: true });
+    }
+  }
+
+  /**
+   * The release an update takes: another build of the version installed, unless a newer release
+   * everything needing the package accepts is out; else that newer release.
+   *
+   * @param entry - The package.
+   * @param index - The index.
+   * @param dependents - The packages and vendors whose ranges it must be in.
+   * @returns The release, and whether it is a rebuild of the version installed.
+   * @throws {ConflictError} When there is no newer release, or a dependent's range excludes it.
+   */
+  #updateRelease(
+    entry: Entry,
+    index: PackageIndex | null,
+    dependents: readonly Dependent[],
+  ): { release: PackageRelease; isRebuild: boolean } {
+    const packageId = entry.row.id;
+    const release = this.#newestRelease(index, packageId, dependents);
+    const rebuilt = this.#newBuild(index, entry.row);
+
+    if (
+      rebuilt !== undefined &&
+      (release === undefined || compareVersions(release.version, entry.row.version) <= 0)
+    ) {
+      return { release: rebuilt, isRebuild: true };
+    }
+
+    // shortcut: a house moved to a narrower channel keeps a newer prerelease until a release of
+    // its channel passes it; offer a downgrade here if owners ask for one.
+    if (release === undefined || compareVersions(release.version, entry.row.version) <= 0) {
+      const newest = this.#newestRelease(index, packageId);
+
+      // A newer release is out, and something needing this package would not take it.
+      if (newest !== undefined && compareVersions(newest.version, entry.row.version) > 0) {
+        throw new ConflictError(
+          blockedUpdate(packageId, newest.version, dependents, satisfies)
+            .map((problem) => describeDependencyProblem(problem))
+            .join('; '),
+          {
+            details: { reason: 'required-by', packageId },
+          },
+        );
+      }
+
+      throw new ConflictError(
+        `${entry.files.manifest.name} ${entry.row.version} is the newest release`,
+        {
+          details: { reason: 'up-to-date', packageId },
+        },
+      );
+    }
+
+    return { release, isRebuild: false };
+  }
+
+  /**
    * Installs one release of a plan: downloads, checks, unpacks and records it.
    *
    * @param index - The index it is in.
@@ -1691,13 +1856,7 @@ export class PackageManager {
     candidate: Candidate,
     requestedBy: string | undefined,
   ): Promise<Entry> {
-    const release = index?.packages
-      .find((entry) => entry.id === candidate.id)
-      ?.versions.find((each) => each.version === candidate.version);
-
-    if (release === undefined) {
-      throw new NotFoundError(`The index has no ${candidate.id} ${candidate.version}`);
-    }
+    const release = this.#releaseIn(index, candidate.id, candidate.version);
 
     const files = await installPackageRelease(
       { id: candidate.id, version: candidate.version, artifact: release.artifact },

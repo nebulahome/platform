@@ -13,6 +13,7 @@ import {
   hubLogoRequestSchema,
   hubSearchRequestSchema,
   integrationInstallRequestSchema,
+  integrationReleaseFactsRequestSchema,
   integrationRemoveRequestSchema,
   integrationUpdatesRequestSchema,
   PACKET_MANAGER_METHODS,
@@ -24,6 +25,7 @@ import {
   packageInstallRequestSchema,
   packageLogsRequestSchema,
   packagePlanRequestSchema,
+  packageReleaseFactsRequestSchema,
   packageRemoveRequestSchema,
   packetManagerEmptyRequestSchema,
   runUpdatesRequestSchema,
@@ -111,6 +113,13 @@ export function servePacketManager(
       async (request) => ({ package: await packages.update(request.packageId) }),
     ),
     client.serve(
+      subject(PACKET_MANAGER_METHODS.packageReleaseFacts),
+      packageReleaseFactsRequestSchema,
+      async (request) =>
+        packages.releaseFacts(request.packageId, request.version, request.isUpdate),
+      reads,
+    ),
+    client.serve(
       subject(PACKET_MANAGER_METHODS.packageRemove),
       packageRemoveRequestSchema,
       async (request) => {
@@ -168,6 +177,12 @@ export function servePacketManager(
       integrationInstallRequestSchema,
       async (request) =>
         integrations.install(request.vendorId, request.version, request.requestedBy),
+    ),
+    client.serve(
+      subject(PACKET_MANAGER_METHODS.integrationReleaseFacts),
+      integrationReleaseFactsRequestSchema,
+      async (request) => integrations.releaseFacts(request.vendorId, request.version),
+      reads,
     ),
     client.serve(
       subject(PACKET_MANAGER_METHODS.integrationRemove),

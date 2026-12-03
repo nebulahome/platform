@@ -332,6 +332,32 @@ describe('installing integrations from the Community Hub', () => {
     expect((asked?.payload as { requestedBy?: string }).requestedBy).toEqual(expect.any(String));
   });
 
+  it('installs code of a publisher that is not official only once the owner trusts it', async () => {
+    const authorization = await bearer('integration:install');
+    const refused = await server.inject({
+      method: 'POST',
+      url: '/api/v1/integrations/vendors/coded/install',
+      headers: { authorization },
+      payload: {},
+    });
+    const trusted = await server.inject({
+      method: 'POST',
+      url: '/api/v1/integrations/vendors/coded/install',
+      headers: { authorization },
+      payload: { trustPublisher: true },
+    });
+
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
+      error: { details: { reason: 'trust-required', reasons: ['code'] } },
+    });
+    expect(trusted.statusCode).toBe(200);
+    expect(packetManagerRequests.at(-1)).toMatchObject({
+      method: 'integration_install',
+      payload: { vendorId: 'coded' },
+    });
+  });
+
   it('removes one the platform installed, and refuses a copy under development', async () => {
     const authorization = await bearer('integration:install');
     const removed = await server.inject({

@@ -21,6 +21,7 @@ import {
   hubLogoRequestSchema,
   hubSearchRequestSchema,
   integrationInstallRequestSchema,
+  integrationReleaseFactsRequestSchema,
   integrationRemoveRequestSchema,
   NotFoundError,
   PACKAGE_RPC_METHOD,
@@ -29,6 +30,7 @@ import {
   packageConfigureRequestSchema,
   packageIdRequestSchema,
   packageInstallRequestSchema,
+  packageReleaseFactsRequestSchema,
   packageRemoveRequestSchema,
   packageRpcRequestSchema,
   type InstalledPackage,
@@ -263,6 +265,37 @@ export function servePacketManagerFake(
           installed: [{ ...MQTT_PACKAGE, id: request.packageId, source: 'index' as const }],
         };
       },
+    ),
+    // What a release holds, for the owner's trust: `nvr` is official, every package has code.
+    packetManager.serve(
+      subject(PACKET_MANAGER_METHODS.packageReleaseFacts),
+      packageReleaseFactsRequestSchema,
+      (request) => {
+        if (request.packageId === 'watcher') {
+          throw new ConflictError(
+            'Watcher needs a package that provides object-detection, and none does',
+            { details: { reason: 'cannot-install' } },
+          );
+        }
+
+        return {
+          version: request.version ?? '1.0.0',
+          isOfficial: request.packageId === 'nvr',
+          hasCode: true,
+          cards: [],
+        };
+      },
+    ),
+    // `coded` runs code of its own; every other vendor is declarative.
+    packetManager.serve(
+      subject(PACKET_MANAGER_METHODS.integrationReleaseFacts),
+      integrationReleaseFactsRequestSchema,
+      (request) => ({
+        version: request.version ?? '1.1.0',
+        isOfficial: false,
+        hasCode: request.vendorId === 'coded',
+        cards: [],
+      }),
     ),
     packetManager.serve(
       subject(PACKET_MANAGER_METHODS.packageSearch),

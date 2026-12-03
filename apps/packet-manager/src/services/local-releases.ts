@@ -113,6 +113,20 @@ async function readArchive(file: string, names: ReadonlySet<string>): Promise<Ma
 }
 
 /**
+ * The manifest of an archive - at its root, or in its one folder - read without unpacking it.
+ *
+ * @param file - The archive.
+ * @param manifestFile - The manifest's name: `nebula.package.json`.
+ * @returns Its JSON; undefined when the archive has none.
+ */
+export async function manifestIn(file: string, manifestFile: string): Promise<unknown> {
+  const texts = await readArchive(file, new Set([manifestFile]));
+  const found = [...texts].find(([name]) => isManifestEntry(name, manifestFile));
+
+  return found === undefined ? undefined : jsonOf(found[1]);
+}
+
+/**
  * A file's JSON, without the `$schema` an editor reads at its top.
  *
  * @param text - The file.

@@ -117,6 +117,34 @@ describe('changing what is installed', () => {
   });
 });
 
+describe("trusting a package's publisher", () => {
+  it('installs code of a publisher that is not official only once the owner trusts it', async () => {
+    const authorization = await bearer('package:install');
+    const refused = await server.inject({
+      method: 'POST',
+      url: '/api/v1/packages/clock/install',
+      headers: { authorization },
+      payload: {},
+    });
+    const trusted = await server.inject({
+      method: 'POST',
+      url: '/api/v1/packages/clock/install',
+      headers: { authorization },
+      payload: { trustPublisher: true },
+    });
+
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
+      error: { details: { reason: 'trust-required', reasons: ['code'] } },
+    });
+    expect(trusted.statusCode).toBe(200);
+    expect(packetManagerRequests.at(-1)).toMatchObject({
+      method: 'package_install',
+      payload: { packageId: 'clock' },
+    });
+  });
+});
+
 describe("a package's settings", () => {
   it('are checked against its setup, merged over what is saved, and sealed before they leave', async () => {
     const authorization = await bearer('package:configure');

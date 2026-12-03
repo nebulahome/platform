@@ -38,6 +38,7 @@ import {
   integrationDeviceColumns,
   type IntegrationsContext,
 } from './integrations.js';
+import { assertIntegrationTrusted } from './trust.js';
 
 /** How long a search may take: the packet-manager asks the Hub, and maybe reads the index again. */
 const SEARCH_TIMEOUT_MS = 30_000;
@@ -122,21 +123,27 @@ export async function readHubDetail(
 }
 
 /**
- * Installs, updates or reinstalls an integration's bundle.
+ * Installs, updates or reinstalls an integration's bundle, once the owner trusts its publisher
+ * when the release asks it (`trust.ts`).
  *
  * @param context - The request's collaborators.
  * @param vendorId - The vendor.
  * @param version - A release; the newest that fits when not said.
  * @param requestedBy - Who asked.
+ * @param trustPublisher - Whether the owner said they trust the publisher.
  * @returns What was done, and the build `hub` runs.
- * @throws {ConflictError} When no release fits, or the build did not load.
+ * @throws {ConflictError} When no release fits, the owner's trust is needed and not given
+ *   (`trust-required`), or the build did not load.
  */
 export async function installIntegration(
   context: IntegrationsContext,
   vendorId: string,
   version: string | undefined,
   requestedBy: string | undefined,
+  trustPublisher = false,
 ): Promise<IntegrationInstallReply> {
+  await assertIntegrationTrusted(context, vendorId, version, trustPublisher);
+
   return ask(
     context,
     PACKET_MANAGER_METHODS.integrationInstall,

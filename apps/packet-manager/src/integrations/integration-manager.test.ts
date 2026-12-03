@@ -295,6 +295,45 @@ describe('installing integrations', { timeout: 30_000 }, () => {
     expect((await manager.search({ q: 'acme' })).items[0]?.installedVersion).toBe('1.0.0');
   });
 
+  it("says what the release an install takes holds, for the owner's trust", async () => {
+    const { manager, work, localDir } = await setUp();
+    const card = {
+      id: 'duo',
+      name: 'Duo',
+      icon: 'light',
+      sizes: ['small'],
+      component: './card.js',
+    };
+
+    await packVendor(work, path.join(localDir, 'acme-1.0.0.tgz'), { id: 'acme', version: '1.0.0' });
+    await packVendor(
+      work,
+      path.join(localDir, 'acme-1.1.0.tgz'),
+      { id: 'acme', version: '1.1.0' },
+      'carded',
+      { 'cards/duo/card.json': card },
+    );
+
+    // A file of the local folder is never official, whatever it holds.
+    await expect(manager.releaseFacts('acme')).resolves.toEqual({
+      version: '1.1.0',
+      isOfficial: false,
+      hasCode: true,
+      cards: ['duo'],
+    });
+    await expect(manager.releaseFacts('acme', '1.0.0')).resolves.toEqual({
+      version: '1.0.0',
+      isOfficial: false,
+      hasCode: false,
+      cards: [],
+    });
+
+    await manager.install('acme');
+
+    // Refused as the install would be: nothing newer than what is installed.
+    await expect(manager.releaseFacts('acme')).rejects.toThrow('Acme 1.1.0 is the newest release');
+  });
+
   it('takes away a build hub did not load, and leaves the one before current', async () => {
     let isBroken = false;
     const { manager, work, integrationsDir, localDir } = await setUp({
@@ -474,6 +513,10 @@ describe('installing integrations', { timeout: 30_000 }, () => {
         );
       }
 
+      if (url.startsWith('https://hub.example/v1/integrations/acme')) {
+        return Promise.resolve(Response.json({ official: true, transports: [] }));
+      }
+
       return Promise.resolve(
         url === artifactUrl && served.archive !== undefined
           ? new Response(new Uint8Array(served.archive.bytes))
@@ -503,6 +546,14 @@ describe('installing integrations', { timeout: 30_000 }, () => {
         latest: { version: '2.0.0', source: 'index' },
       },
     ]);
+
+    // The Hub marks it official: its release asks no trust.
+    await expect(manager.releaseFacts('acme')).resolves.toEqual({
+      version: '2.0.0',
+      isOfficial: true,
+      hasCode: false,
+      cards: [],
+    });
 
     const installed = await manager.install('acme');
 

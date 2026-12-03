@@ -43,6 +43,7 @@ import {
   type IntegrationRemoveReply,
   type IntegrationSearchReply,
   type HubSearchRequest,
+  type ReleaseFacts,
   type VendorLoadReply,
   type VendorLoadRequest,
 } from '@nebulahome/contracts';
@@ -288,16 +289,7 @@ export class IntegrationManager {
     return this.#serially(async () => {
       const { integrationsDir, logger } = this.#options;
       const read = await this.#options.index.read(isIndexReadAgain);
-      const entry = read.index?.integrations.find((each) => each.id === vendorId);
-
-      if (entry === undefined) {
-        throw new NotFoundError(
-          read.error === null
-            ? `The integrations index has no ${vendorId}`
-            : `The integrations index could not be read: ${read.error}`,
-        );
-      }
-
+      const entry = entryIn(read, vendorId);
       const previous = await readMarker(integrationsDir, vendorId);
       const release = this.#releaseToInstall(entry, read, previous, version);
       const source = sourceOf(release.artifact.url);
@@ -373,6 +365,42 @@ export class IntegrationManager {
 
       return { vendorId, action, install, warnings: reply.failures };
     });
+  }
+
+  /**
+   * What the release an install would take holds, for the owner's trust (ROOT
+   * PLAN_INTEGRATIONS_V2.md §5.12): the same release {@link install} takes, from the index read
+   * again as it reads it. Whether it is official is the Community Hub's word, asked now; a file of
+   * the local folder, or a Hub that does not answer, is not official.
+   *
+   * @param vendorId - The vendor.
+   * @param version - A release; the one an install takes when not said.
+   * @returns The release, whether it is official, whether it has code, and its cards.
+   * @throws {NotFoundError} As {@link install} does.
+   * @throws {ConflictError} As {@link install} does, before downloading anything.
+   */
+  public async releaseFacts(vendorId: string, version?: string): Promise<ReleaseFacts> {
+    const read = await this.#options.index.read(true);
+    const entry = entryIn(read, vendorId);
+    const release = this.#releaseToInstall(
+      entry,
+      read,
+      await readMarker(this.#options.integrationsDir, vendorId),
+      version,
+    );
+    const isOfficial =
+      sourceOf(release.artifact.url) === 'index' &&
+      (await this.#options.hub.detail('integration', vendorId).then(
+        (detail) => detail.isOfficial,
+        () => false,
+      ));
+
+    return {
+      version: release.version,
+      isOfficial,
+      hasCode: release.bundleKind === 'code',
+      cards: release.cards,
+    };
   }
 
   /**
@@ -649,6 +677,28 @@ export class IntegrationManager {
 
     return next;
   }
+}
+
+/**
+ * An integration of the index.
+ *
+ * @param read - The index, as read.
+ * @param vendorId - The vendor.
+ * @returns What the index says of it.
+ * @throws {NotFoundError} When the index and the local folder have no such integration.
+ */
+function entryIn(read: IntegrationIndexRead, vendorId: string): IntegrationIndexEntry {
+  const entry = read.index?.integrations.find((each) => each.id === vendorId);
+
+  if (entry === undefined) {
+    throw new NotFoundError(
+      read.error === null
+        ? `The integrations index has no ${vendorId}`
+        : `The integrations index could not be read: ${read.error}`,
+    );
+  }
+
+  return entry;
 }
 
 /**

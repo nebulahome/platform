@@ -109,7 +109,10 @@ export const entitySourceSchema = z.object({
   vendorId: z.string(),
   transport: z.string(),
 
-  /** Its key in its transport, `switch:0`, when the integration names one. */
+  /**
+   * Its key on its device, with its channel when it has one - `switch`, `switch#2` - for a source
+   * that is not Matter.
+   */
   key: z.string().nullable(),
 
   /** Where it sits in Matter, for a Matter source. */

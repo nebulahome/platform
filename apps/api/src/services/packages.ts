@@ -56,6 +56,7 @@ import { maskSealed, schema, sealSecrets, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import { validateSetup } from './integrations.js';
+import { assertPackageTrusted } from './trust.js';
 
 /** How long a read may take. */
 const READ_TIMEOUT_MS = 10_000;
@@ -331,20 +332,27 @@ export async function planPackage(
 }
 
 /**
- * Installs a package and what it needs.
+ * Installs a package and what it needs, once the owner trusts its publisher when the release asks
+ * it (`trust.ts`).
  *
  * @param context - The request's collaborators.
  * @param packageId - The package.
  * @param version - A release, or the newest.
  * @param requestedBy - Who asked, kept with each package it installs.
+ * @param trustPublisher - Whether the owner said they trust the publisher.
  * @returns What was installed.
+ * @throws {ConflictError} When it cannot be installed, or the owner's trust is needed and not
+ *   given (`trust-required`).
  */
 export async function installPackage(
   context: PackagesContext,
   packageId: string,
   version: string | undefined,
   requestedBy: string,
+  trustPublisher = false,
 ): Promise<InstalledPackage[]> {
+  await assertPackageTrusted(context, packageId, { isUpdate: false, version }, trustPublisher);
+
   const reply = await ask(
     context,
     PACKET_MANAGER_METHODS.packageInstall,
@@ -357,16 +365,22 @@ export async function installPackage(
 }
 
 /**
- * Updates a package.
+ * Updates a package, once the owner trusts its publisher when the release asks it (`trust.ts`).
  *
  * @param context - The request's collaborators.
  * @param packageId - The package.
+ * @param trustPublisher - Whether the owner said they trust the publisher.
  * @returns It.
+ * @throws {ConflictError} When there is no newer release, or the owner's trust is needed and not
+ *   given (`trust-required`).
  */
 export async function updatePackage(
   context: PackagesContext,
   packageId: string,
+  trustPublisher = false,
 ): Promise<InstalledPackage> {
+  await assertPackageTrusted(context, packageId, { isUpdate: true }, trustPublisher);
+
   return (
     await ask(
       context,
