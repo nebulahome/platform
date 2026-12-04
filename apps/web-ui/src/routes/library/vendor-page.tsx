@@ -34,6 +34,7 @@ import { AppIcon, Button, DetailHero, HeroFact, Pill, TabPanel, Tabs, toast } fr
 import { useAppWindows } from '@/app-windows/app-windows-store';
 import { ensureIngressSession } from '@/app-windows/session';
 import { useSession } from '@/auth/session-store';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -43,7 +44,6 @@ import { fetchDevices, fetchDiscovered, fetchVendor, LIBRARY_QUERY_KEYS } from '
 import { LINK_QUERY_KEYS } from '@/library/links-api';
 import { addsDevicesByItself } from '@/library/vendor-health';
 import { vendorStatusOf } from '@/library/vendor-status';
-import { useInstalledPackages } from '@/packages/use-packages';
 import { AdoptDialog } from '@/routes/library/adopt-dialog';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { DeviceDialog, type DeviceDialogTarget } from '@/routes/library/device-dialog';

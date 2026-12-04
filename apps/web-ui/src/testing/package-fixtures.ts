@@ -109,3 +109,15 @@ export function aListing(overrides: Partial<PackageListing> = {}): PackageListin
     ...overrides,
   };
 }
+
+/**
+ * A package as the extension loader reads it.
+ *
+ * @param overrides - What differs.
+ * @returns The package, marked as one.
+ */
+export function aPackageExtension(
+  overrides: Partial<ApiPackage> = {},
+): ApiPackage & { readonly kind: 'package' } {
+  return { kind: 'package', ...aPackage(overrides) };
+}

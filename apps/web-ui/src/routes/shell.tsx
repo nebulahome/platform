@@ -10,11 +10,11 @@ import { PageHeader } from '@nebulahome/ui';
 
 import { AppWindowsLayer } from '@/app-windows/app-windows-layer';
 import { Sidebar } from '@/components/sidebar';
+import { FloatingLayer } from '@/extensions/floating/floating-layer';
+import { PackageBackgrounds } from '@/extensions/package-backgrounds';
 import { useBackTrail } from '@/lib/back-trail';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { useLiveChannel } from '@/live/use-live-channel';
-import { FloatingLayer } from '@/packages/floating/floating-layer';
-import { PackageBackgrounds } from '@/packages/package-backgrounds';
 import { CommandPalette } from '@/palette/command-palette';
 import { usePaletteShortcut } from '@/palette/use-palette-shortcut';
 import { FirewallToasts } from '@/routes/firewall/firewall-toasts';

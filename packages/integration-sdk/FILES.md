@@ -36,7 +36,8 @@ integration-acme/
     ├── cards/
     │   └── duo/
     │       ├── card.json     a dashboard card                          ← one per card
-    │       └── card.tsx      its component
+    │       ├── card.tsx      its component
+    │       └── *.css         its stylesheets                           ← optional
     └── locales/
         └── <lang>.json       the cards' translations                   ← optional
 ```
@@ -1334,16 +1335,64 @@ A vendor may ship up to 16 dashboard cards, each a folder with its `card.json` a
 - `preview` - `{ options }` the card picker previews it with.
 - `component` - always `./card.js`, built from `card.tsx`.
 
-`validate` checks `card.json` and that `card.tsx` is there, and the build copies `card.json`.
-**Coming:** the browser build of `cards/` - `card.tsx` into the vendor's `ui/` - and the
-`@nebulahome/integration-sdk/ui` and `/components` it is written against, shared with the package
-SDK. Until then a card is declared and checked, not drawn.
+`card.tsx` default-exports the card's component, written with `@nebulahome/integration-sdk/ui`
+(the hooks: `useDevice`, `useEntity`, `useCommand`, `useTranslation`…, and `CardProps`) and
+`@nebulahome/integration-sdk/components` (the interface's `Panel`, `Button`, `Figure`…), which
+forward to the interface at run time; React is the interface's own:
+
+```tsx
+import { useDevice, type CardProps } from '@nebulahome/integration-sdk/ui';
+import { Panel, Figure } from '@nebulahome/integration-sdk/components';
+import { KEYS } from '../../drivers/duo/keys.js';
+
+export default function DuoCard({ options }: CardProps<{ device: string }>) {
+  const duo = useDevice(options.device);
+
+  if (duo === undefined) {
+    return null; // the interface draws the "device removed" placeholder
+  }
+
+  const temperature = duo.entity(KEYS.temperature)?.state.sensor_numeric?.value;
+
+  return (
+    <Panel title={duo.name}>
+      <Figure value={temperature === undefined ? '-' : String(temperature)} unit="°C" />
+    </Panel>
+  );
+}
+```
+
+`useDevice(id)` reads the device an option picked, and its entities by their key and index
+(`duo.entity(KEYS.power, 2)`, `duo.entities(KEYS.outlet)`). A card may not import
+`@nebulahome/package-sdk`, nor `/testing`.
+
+**Tailwind:** a card's stylesheet, imported by its component (`import './card.css'`), may use
+Tailwind's utilities in the interface's tokens; the build writes only those the cards use:
+
+```css
+@reference '@nebulahome/integration-sdk/styles.css';
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './';
+```
+
+Tailwind and Vite are the SDK's own: the vendor's repository installs neither, and has no Vite
+config.
+
+`validate` checks `card.json`, and that `card.tsx` is there and default-exports something. The
+build writes the cards for the browser into the vendor's `ui/` - `index.js`, a chunk per card and
+per catalogue in `ui/chunks/`, and `ui/index.css`, every rule applying only inside the vendor's
+cards - and copies `card.json`, which the hub reads; a vendor without cards has no `ui/`.
 
 ## `locales/<lang>.json` - the cards' translations
 
 The cards' words in other languages, one file per language (`it.json`), in the format a
-package's locales use; the build copies them as they are. The vendor's own files - connections,
-drivers, fields - are written in English, and the platform translates its standard fields.
+package's locales use: a JSON object of strings nested as the keys are dotted -
+`{ "duo": { "title": "Presa" } }` for `t('duo.title', 'Plug')` - with i18next's plural suffixes
+(`_one`, `_other`) and `{{placeholders}}`. English needs no file: it is each string's own
+fallback. `validate` refuses a catalogue that does not hold; the build bundles each into the
+cards' `ui/`, loaded only for a viewer who reads that language, and says the strings a catalogue
+lacks and the keys no card says. The vendor's own files - connections, drivers, fields - are
+written in English, and the platform translates its standard fields.
 
 ## A transport of the vendor's own
 

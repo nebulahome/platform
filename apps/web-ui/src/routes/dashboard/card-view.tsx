@@ -13,14 +13,14 @@ import { ClockCard } from '@/routes/dashboard/cards/clock-card';
 import { CompareCard } from '@/routes/dashboard/cards/compare-card';
 import { EnergyCard } from '@/routes/dashboard/cards/energy/energy-card';
 import { EntityCard } from '@/routes/dashboard/cards/entity-card';
+import { ExtensionCard } from '@/routes/dashboard/cards/extension-card';
 import { ListCard } from '@/routes/dashboard/cards/list-card';
-import { PackageCard } from '@/routes/dashboard/cards/package-card';
 import { RoomCard } from '@/routes/dashboard/cards/room-card';
 import { SceneCard } from '@/routes/dashboard/cards/scene-card';
 import { ShortcutCard } from '@/routes/dashboard/cards/shortcut-card';
 import { SummaryCard, summaryName } from '@/routes/dashboard/cards/summary-card';
 import { TogetherCard } from '@/routes/dashboard/cards/together-card';
-import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
+import { declaredCardOf, type DashboardData } from '@/routes/dashboard/use-dashboard-data';
 
 /** What drawing a card needs. */
 export type CardViewProps = {
@@ -50,7 +50,7 @@ export function CardView(props: CardViewProps) {
     case 'energy':
       return <EnergyCard card={card} data={data} />;
     case 'extension':
-      return <PackageCard card={card} isEditing={isEditing} />;
+      return <ExtensionCard card={card} isEditing={isEditing} onEdit={data.editCard} />;
     case 'together':
       return <TogetherCard card={card} data={data} />;
     case 'summary':
@@ -95,14 +95,7 @@ export function cardTitle(card: DashboardCard, data: DashboardData): string {
     case 'energy':
       return card.title ?? 'Energy';
     case 'extension':
-      return (
-        card.title ??
-        (card.source.kind === 'package'
-          ? data.packageById.get(card.source.id)?.ui?.cards.find((each) => each.id === card.cardId)
-              ?.name
-          : undefined) ??
-        `${card.source.id} · ${card.cardId}`
-      );
+      return card.title ?? declaredCardOf(card, data)?.name ?? `${card.source.id} · ${card.cardId}`;
     case 'together':
       return (
         card.title ??

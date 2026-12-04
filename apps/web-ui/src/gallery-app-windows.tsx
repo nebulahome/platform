@@ -13,8 +13,8 @@ import { Button, toast } from '@nebulahome/ui';
 import { AppWindowsLayer } from '@/app-windows/app-windows-layer';
 import { useAppWindows } from '@/app-windows/app-windows-store';
 import { ingressSession } from '@/app-windows/session';
-import { FloatingLayer } from '@/packages/floating/floating-layer';
-import { FloatingWindow } from '@/packages/floating/floating-window';
+import { FloatingLayer } from '@/extensions/floating/floating-layer';
+import { FloatingWindow } from '@/extensions/floating/floating-window';
 
 /** No session in the gallery: there is no cookie to lay, and the sample pages need none. */
 ingressSession.open = async (): Promise<void> => {

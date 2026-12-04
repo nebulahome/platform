@@ -2737,10 +2737,14 @@
         "play": "Riproduci",
         "next": "Successivo"
       },
-      "packageCard": {
+      "extensionCard": {
         "cardOfThePackageid": "Una scheda del pacchetto {{packageId}}, che non è installato.",
+        "deviceRemoved": "Il dispositivo mostrato da questa scheda è stato rimosso.",
+        "editCard": "Modifica scheda",
         "hasFailed": "{{name}} non è riuscito a partire.",
         "hasNotStartedYet": "{{name}} non è ancora partito.",
+        "integrationSCardWhich": "La scheda di un'integrazione, che il tuo ruolo non mostra.",
+        "isNotInstalled": "{{name}} non è installato.",
         "isStarting": "{{name}} si sta avviando.",
         "isStopped": "{{name}} è fermo.",
         "isSwitchedOff": "{{name}} è disattivato.",
@@ -3337,11 +3341,11 @@
       "whatThePanelsProduce": "Quello che producono adesso i pannelli: un misuratore di potenza, in W o kW.",
       "whichEntityIsThe": "Quale entità è il misuratore di {{label}}?"
     },
-    "packageCardSettings": {
+    "extensionCardSettings": {
       "emptyForItsOwnName": "Vuoto per il suo nome.",
       "emptyForName": "Vuoto per {{name}}.",
+      "isNotInstalled": "{{name}} non è installato: le impostazioni di questa scheda sono conservate per quando lo sarà.",
       "nameVersionNoLonger": "{{name}} {{version}} non ha più questa scheda.",
-      "packageidPackageIsNot": "Il pacchetto {{packageId}} non è installato: le impostazioni di questa scheda sono conservate per quando lo sarà.",
       "title": "Titolo"
     },
     "cardSettings": {
@@ -6676,12 +6680,6 @@
       "versionInstalled": "È installata la versione <0>{{version}}</0>.",
       "workingOutWhatIt": "Calcolo di cosa gli serve…"
     },
-    "loader": {
-      "idPackageAddsNothing": "Il pacchetto {{id}} non aggiunge niente all'interfaccia",
-      "idPackageSModule": "Il modulo del pacchetto {{id}} per questo non è un componente",
-      "packageidPackageNeedsPackage": "Il pacchetto {{packageId}} è stato compilato per il contratto d'interfaccia {{needed}}; questa interfaccia implementa il {{version}}",
-      "packageidPackageSInterface": "L'interfaccia del pacchetto {{packageId}} non è stata compilata con @nebulahome/package-sdk"
-    },
     "package": {
       "buildInTheLocal": "La build nella cartella locale",
       "configuration": "Configurazione",
@@ -6848,6 +6846,17 @@
     },
     "sdkUi": {
       "packageHookWasCalled": "Un hook di un pacchetto è stato chiamato fuori da un componente del pacchetto"
+    }
+  },
+  "extensions": {
+    "loader": {
+      "addsNothing": "{{id}} non aggiunge niente all'interfaccia",
+      "notAComponent": "Il modulo di {{id}} per questo non è un componente",
+      "notBuiltWithSdk": "L'interfaccia di {{id}} non è stata compilata con un SDK di NebulaHome",
+      "otherContract": "L'interfaccia di {{id}} è stata compilata per il contratto d'interfaccia {{needed}}; questa interfaccia implementa il {{version}}"
+    },
+    "sdkUi": {
+      "hookOutsideExtension": "Un hook di un'estensione è stato chiamato fuori da un componente dell'estensione"
     }
   },
   "password": {

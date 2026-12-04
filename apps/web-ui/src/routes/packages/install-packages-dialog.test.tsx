@@ -12,12 +12,12 @@ import {
   installPackage,
   planPackage,
   searchCatalogue,
-} from '@/packages/api';
+} from '@/extensions/api';
 import { aListing, aPackage } from '@/testing/package-fixtures';
 
 import { InstallPackagesDialog } from './install-packages-dialog';
 
-vi.mock('@/packages/api', () => ({
+vi.mock('@/extensions/api', () => ({
   searchCatalogue: vi.fn(),
   planPackage: vi.fn(),
   installPackage: vi.fn(),

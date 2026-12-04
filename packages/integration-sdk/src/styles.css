@@ -1,0 +1,9 @@
+/*
+ * @nebulahome/integration-sdk/styles.css: @reference it; it draws nothing.
+ *
+ * Tailwind's theme and the interface's tokens, for a card's stylesheet to know the classes the
+ * interface draws with. The build (scripts/build-styles.js) writes the interface's theme into the
+ * published copy in place of its import: `@nebulahome/ui` is not published.
+ */
+@import 'tailwindcss/theme.css' layer(theme);
+@import '@nebulahome/ui/theme.css';

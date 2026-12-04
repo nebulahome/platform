@@ -6,8 +6,10 @@
 import { cp, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import * as React from 'react';
+import * as JsxRuntime from 'react/jsx-runtime';
 import { list } from 'tar';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
@@ -346,8 +348,8 @@ describe('build', () => {
       'utf8',
     );
 
-    // manifest, logo, connection, driver, options, profile, card.json, locales/en.json.
-    expect([result.files, result.modules]).toEqual([8, 1]);
+    // manifest, logo, connection, driver, options, profile, card.json.
+    expect([result.files, result.modules]).toEqual([7, 1]);
     expect(Object.keys(manifest).slice(0, 3)).toEqual(['id', 'version', 'sdk']);
     expect([manifest['version'], manifest['$schema'], driver['$schema']]).toEqual([
       '0.2.0',
@@ -390,13 +392,6 @@ describe('build', () => {
     );
     // What it wrote is what validate asks for.
     await expect(checkIntegration({ root })).resolves.toBeDefined();
-    // A card's code is not built yet; its card.json is copied, as the locales are.
-    await expect(readdir(path.join(root, 'dist/fixture/cards/light'))).resolves.toEqual([
-      'card.json',
-    ]);
-    await expect(readJson('dist/fixture/locales/en.json')).resolves.toEqual({
-      'cards.light.on': 'On',
-    });
   });
 
   it("refuses code that brings a zod of its own instead of the hub's", async () => {
@@ -436,6 +431,93 @@ ${await readFile(file, 'utf8')}`,
   });
 });
 
+describe('cards', () => {
+  afterEach(() => {
+    Reflect.deleteProperty(globalThis, '__nebula');
+  });
+
+  it('builds them into ui/, loadable with the interface’s React, scoped to the vendor', async () => {
+    await buildIntegration({ root });
+
+    const ui = path.join(root, 'dist/fixture/ui');
+
+    // What the hub reads of a card is its card.json; its code and the catalogues are in ui/.
+    await expect(readdir(path.join(root, 'dist/fixture/cards/light'))).resolves.toEqual([
+      'card.json',
+    ]);
+    await expect(readdir(path.join(root, 'dist/fixture'))).resolves.not.toContain('locales');
+    expect((await readdir(ui)).sort()).toEqual(['chunks', 'index.css', 'index.js']);
+
+    Reflect.set(globalThis, '__nebula', {
+      contract: '2.0',
+      modules: { react: React, 'react/jsx-runtime': JsxRuntime },
+    });
+
+    const entry = (await import(pathToFileURL(path.join(ui, 'index.js')).href)) as {
+      default: Record<string, unknown>;
+    };
+    const cards = entry.default['cards'] as Record<string, () => Promise<unknown>>;
+    const locales = entry.default['locales'] as Record<string, () => Promise<{ default: unknown }>>;
+
+    expect(entry.default).toMatchObject({ kind: 'nebula.ui', contract: '2.0' });
+    expect(Object.keys(cards)).toEqual(['light']);
+    expect(typeof (await cards['light']?.())).toBe('function');
+    expect((await locales['en']?.())?.default).toEqual({ cards: { light: { on: 'On' } } });
+
+    const chunks = await readdir(path.join(ui, 'chunks'));
+    const code = (
+      await Promise.all(
+        [path.join(ui, 'index.js'), ...chunks.map((chunk) => path.join(ui, 'chunks', chunk))].map(
+          async (file) => readFile(file, 'utf8'),
+        ),
+      )
+    ).join('\n');
+
+    // React is the interface's, never bundled, and the author's disk is not named.
+    expect(code).not.toContain('react.transitional.element');
+    expect(code).not.toContain(root.replaceAll('\\', '/'));
+    expect(await readFile(path.join(ui, 'index.css'), 'utf8')).toContain(
+      ':where([data-nebula-extension="integration:fixture"]) .flex',
+    );
+  });
+
+  it('writes no ui/ for a vendor without cards', async () => {
+    await rm(path.join(root, 'src/cards'), { recursive: true });
+    await buildIntegration({ root });
+
+    await expect(readdir(path.join(root, 'dist/fixture'))).resolves.not.toContain('ui');
+  });
+
+  it("refuses a card that imports a package's SDK", async () => {
+    const file = path.join(root, 'src/cards/light/card.tsx');
+
+    await writeFile(
+      file,
+      // Used, or the import is dropped as a type's before anything resolves it.
+      `import { usePackage } from '@nebulahome/package-sdk/ui';
+export const usedPackage = usePackage;
+${await readFile(file, 'utf8')}`,
+    );
+
+    expect((await problemsOf(buildIntegration({ root })))[0]).toMatch(
+      /The cards do not build: .*@nebulahome\/package-sdk\/ui is not for a card/su,
+    );
+  });
+
+  it('refuses a card without a default export, and a catalogue that does not hold', async () => {
+    await writeFile(
+      path.join(root, 'src/cards/light/card.tsx'),
+      'export function LightCard() {\n  return <p>light</p>;\n}\n',
+    );
+    await writeFile(path.join(root, 'src/locales/it.json'), '{ "cards.light.on": "Acceso" }');
+
+    expect(await problemsOf(checkIntegration({ root }))).toEqual([
+      "src/cards/light: card.tsx has no default export: it default-exports the card's component",
+      'src/locales/it.json: cards.light.on: a key has no dots of its own - nest it instead',
+    ]);
+  });
+});
+
 describe('pack', () => {
   it('packs the vendor folder into <vendor>-<version>.tgz, the same bytes every time', async () => {
     await buildIntegration({ root });
@@ -450,6 +532,7 @@ describe('pack', () => {
     expect(second.sha256).toBe(first.sha256);
     expect(entries).toContain('fixture/manifest.json');
     expect(entries).toContain('fixture/drivers/light/driver.json');
+    expect(entries).toContain('fixture/ui/index.js');
     expect(entries.every((entry) => entry.startsWith('fixture/'))).toBe(true);
   });
 

@@ -1,0 +1,4 @@
+/* The card's Tailwind utilities, in the interface's tokens: only those the card uses. */
+@reference '@nebulahome/integration-sdk/styles.css';
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@source './';

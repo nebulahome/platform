@@ -16,16 +16,16 @@ import type { ApiPackage, SceneView } from '@nebulahome/contracts';
 import { isPermitted, useSession } from '@/auth/session-store';
 import { Sidebar } from '@/components/sidebar';
 import type * as ContainersApi from '@/containers/api';
+import type * as PackagesApi from '@/extensions/api';
+import { fetchAvailablePackages, fetchPackages } from '@/extensions/api';
 import type * as LibraryApi from '@/library/api';
 import { fetchScenes, fetchVendors } from '@/library/api';
-import type * as PackagesApi from '@/packages/api';
-import { fetchAvailablePackages, fetchPackages } from '@/packages/api';
 import { toUsername } from '@/routes/first-run';
 import { usePreferences } from '@/settings/preferences';
 import { aVendor } from '@/testing/fixtures';
 import { anOffer, aPackage } from '@/testing/package-fixtures';
 
-vi.mock('@/packages/api', async (original) => ({
+vi.mock('@/extensions/api', async (original) => ({
   ...(await original<typeof PackagesApi>()),
   fetchPackages: vi.fn(async () => Promise.resolve([])),
   fetchAvailablePackages: vi.fn(async () =>

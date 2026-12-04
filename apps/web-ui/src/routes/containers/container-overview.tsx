@@ -33,10 +33,10 @@ import {
   containerUsedByHealth,
   type OwnerStanding,
 } from '@/containers/container-health';
+import { fetchPackage, PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import { absoluteTime } from '@/lib/format-time';
 import { fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { vendorStatusOf } from '@/library/vendor-status';
-import { fetchPackage, PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { composePath } from '@/routes/containers/container-card';
 import { ContainerUsage } from '@/routes/containers/container-usage';
 

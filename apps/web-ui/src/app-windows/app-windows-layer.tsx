@@ -29,11 +29,11 @@ import {
 } from '@/app-windows/geometry';
 import { LimitDialog } from '@/app-windows/limit-dialog';
 import { SnapZone } from '@/app-windows/snap-zone';
+import { useFloatingLayer } from '@/extensions/floating/floating-layer';
+import { WIDE_QUERY } from '@/extensions/floating/floating-window';
+import { CORNER_INSET_PX, PEEK_PX } from '@/extensions/floating/spring';
 import { useElementSize } from '@/lib/use-element-size';
 import { useMediaQuery } from '@/lib/use-media-query';
-import { useFloatingLayer } from '@/packages/floating/floating-layer';
-import { WIDE_QUERY } from '@/packages/floating/floating-window';
-import { CORNER_INSET_PX, PEEK_PX } from '@/packages/floating/spring';
 
 /** How wide a tab is drawn to have its window hide into it. */
 const TAB_WIDTH_PX = 180;

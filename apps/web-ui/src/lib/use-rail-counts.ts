@@ -19,6 +19,8 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useSession } from '@/auth/session-store';
 import { CONTAINER_QUERY_KEYS, fetchContainers } from '@/containers/api';
+import { fetchAvailablePackages, PACKAGE_QUERY_KEYS } from '@/extensions/api';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { signalled } from '@/lib/signalled';
 import {
   fetchAliases,
@@ -30,8 +32,6 @@ import {
   fetchVendors,
   LIBRARY_QUERY_KEYS,
 } from '@/library/api';
-import { fetchAvailablePackages, PACKAGE_QUERY_KEYS } from '@/packages/api';
-import { useInstalledPackages } from '@/packages/use-packages';
 
 /** What a count is kept for before it is asked again. */
 const COUNT_STALE_MS = 60_000;

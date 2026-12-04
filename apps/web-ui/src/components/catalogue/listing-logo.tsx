@@ -2,7 +2,7 @@
  * A listing's logo in an install dialog: the Community Hub's, relayed by the API, or a monogram in
  * its colour.
  */
-import { catalogueLogoUrl } from '@/packages/api';
+import { catalogueLogoUrl } from '@/extensions/api';
 import { VendorLogo } from '@/routes/library/vendor-card';
 
 /** What the logo needs. */

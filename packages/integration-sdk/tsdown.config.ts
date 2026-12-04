@@ -6,7 +6,10 @@
  * development dependency, bundled where it is used, its types written into the declarations: an
  * integration's author installs this package and nothing of the platform's. zod is a dependency,
  * not bundled: its types are the SDK's (`sdk.z`), and the hub hands its own copy at run time.
- * rolldown, which builds an integration's code, ships a native binary and cannot be bundled.
+ * rolldown, which builds an integration's code, ships a native binary and cannot be bundled; Vite
+ * and Tailwind, which build its cards, are dependencies too. `@nebulahome/ui-contract`, what the
+ * cards are written with and the core that builds them, is bundled like the platform's other
+ * private packages, types and all. React is the interface's, never bundled.
  */
 import type { Plugin } from 'rolldown';
 import { defineConfig, type UserConfig } from 'tsdown';
@@ -55,16 +58,30 @@ const shared: UserConfig = {
   hash: false,
   fixedExtension: false,
   deps: {
-    neverBundle: [/^node:/u, 'zod', /^zod\//u, 'rolldown', /^rolldown\//u],
+    neverBundle: [
+      /^node:/u,
+      'zod',
+      /^zod\//u,
+      'rolldown',
+      /^rolldown\//u,
+      'vite',
+      /^vite\//u,
+      '@tailwindcss/vite',
+      'tailwindcss',
+      'react',
+      'react-dom',
+      /^react\//u,
+    ],
   },
 };
 
 export default defineConfig([
   {
     ...shared,
-    // What an integration's own code imports: types, and functions that only type it. Nothing
-    // here may read a file or import zod - it is bundled into the integration's modules.
-    entry: { index: 'src/index.ts' },
+    // What an integration's own code imports: types, and functions that only type it - and what
+    // its cards import, the forwarders to the interface. Nothing here may read a file or import
+    // zod - it is bundled into the integration's modules and cards.
+    entry: { index: 'src/index.ts', ui: 'src/ui.ts', components: 'src/components.ts' },
     platform: 'neutral',
     plugins: [importsNothing()],
     clean: true,

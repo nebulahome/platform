@@ -18,7 +18,7 @@ import {
   useFramePageScheme,
   useFramePageScroller,
   useFrameUnsavedGuard,
-} from '@/packages/page-frame';
+} from '@/extensions/page-frame';
 import { PackagePageFrame } from '@/routes/packages/package-page-frame';
 
 /**

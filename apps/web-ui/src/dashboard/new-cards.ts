@@ -169,13 +169,16 @@ export function containerCard(title: string): DashboardContainerCard {
 }
 
 /**
- * A new card of a package's, at the size its manifest adds it at.
+ * A new card of a package's or an integration's, at the size it declares it is added at.
  *
- * @param packageId - The package.
- * @param declared - The card, as its manifest declares it.
+ * @param source - The package or the integration.
+ * @param declared - The card, as it declares it.
  * @returns The card, with the defaults its options declare.
  */
-export function packageCardFor(packageId: string, declared: PackageCard): DashboardExtensionCard {
+export function extensionCardFor(
+  source: DashboardExtensionCard['source'],
+  declared: Pick<PackageCard, 'id' | 'sizes' | 'options'>,
+): DashboardExtensionCard {
   const [size = CARD_SIZES.extension.preferred] = packageCardSizes(declared.sizes);
   const options: DashboardExtensionCard['options'] = {};
 
@@ -191,7 +194,7 @@ export function packageCardFor(packageId: string, declared: PackageCard): Dashbo
     x: 0,
     y: 0,
     ...size,
-    source: { kind: 'package', id: packageId },
+    source,
     cardId: declared.id,
     title: null,
     options,

@@ -9,11 +9,12 @@
  *
  * Then what only a release has to keep (ROOT PLAN_INTEGRATIONS_V2.md §5.3, §5.5, §5.11): entity
  * keys against `keys.lock.json`, each driver's `keys.ts`, a gateway's pairing keys, the account a
- * connection leans on, and each card's code and device options.
+ * connection leans on, each card's code and device options, and the cards' translation catalogues.
  */
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { parseAst } from 'rolldown/parseAst';
 import type { z } from 'zod';
 
 import {
@@ -33,6 +34,7 @@ import {
   settingsFileSchema,
   type VendorDeclaration,
 } from '@nebulahome/package-runtime';
+import { catalogueProblems, findCatalogues } from '@nebulahome/ui-contract/vite';
 
 import {
   driverKeysOf,
@@ -70,6 +72,9 @@ export type CheckResult = {
   readonly declaration: VendorDeclaration;
   readonly keys: GeneratedKeys;
 };
+
+/** A card's component, in its folder. */
+export const CARD_COMPONENT = 'card.tsx';
 
 /** The most cards one integration ships, as for a package. */
 const MAXIMUM_CARDS = 16;
@@ -350,7 +355,38 @@ function checkAccounts(project: IntegrationProject, declaration: VendorDeclarati
 }
 
 /**
- * Checks the cards: how many, their code, and the devices their options pick.
+ * Says what is wrong with a card's component, read without building it: it must default-export
+ * the component the interface draws.
+ *
+ * @param file - `card.tsx`.
+ * @returns The problem, or undefined when there is none.
+ */
+async function componentProblem(file: string): Promise<string | undefined> {
+  let program: ReturnType<typeof parseAst>;
+
+  try {
+    program = parseAst(await readFile(file, 'utf8'), { lang: 'tsx' }, file);
+  } catch (error: unknown) {
+    return `${CARD_COMPONENT} does not parse: ${error instanceof Error ? error.message : String(error)}`;
+  }
+
+  const isDefault = program.body.some(
+    (node) =>
+      node.type === 'ExportDefaultDeclaration' ||
+      (node.type === 'ExportNamedDeclaration' &&
+        node.specifiers.some(
+          (specifier) =>
+            specifier.exported.type === 'Identifier' && specifier.exported.name === 'default',
+        )),
+  );
+
+  return isDefault
+    ? undefined
+    : `${CARD_COMPONENT} has no default export: it default-exports the card's component`;
+}
+
+/**
+ * Checks the cards: how many, their code, the devices their options pick, and their catalogues.
  *
  * @param project - The project.
  * @param declaration - What the sources declare.
@@ -371,9 +407,16 @@ async function checkCards(
   for (const card of declaration.cards) {
     const at = where(project, card.directory);
 
-    // eslint-disable-next-line no-await-in-loop -- one file per card, in order
-    if (!(await isFile(path.join(card.directory, 'card.tsx')))) {
-      problems.push(`${at}: card.tsx is missing: a card's component is built from it`);
+    const component = path.join(card.directory, CARD_COMPONENT);
+
+    /* eslint-disable no-await-in-loop -- one file per card, in order */
+    const problem = (await isFile(component))
+      ? await componentProblem(component)
+      : `${CARD_COMPONENT} is missing: a card's component is built from it`;
+    /* eslint-enable no-await-in-loop */
+
+    if (problem !== undefined) {
+      problems.push(`${at}: ${problem}`);
     }
 
     for (const option of card.file.options) {
@@ -396,6 +439,14 @@ async function checkCards(
       }
     }
   }
+
+  const source = project.sourceDirectory;
+
+  problems.push(
+    ...(await catalogueProblems(await findCatalogues(source), source)).map(
+      (problem) => `${SOURCE_DIRECTORY}/${problem}`,
+    ),
+  );
 
   return problems;
 }

@@ -31,8 +31,15 @@ with this SDK after moving its files (FILES.md says each in full).
   entity is `renamedFrom` it.
 - **Fields:** standard fields by `use` (`host`, `port`, `username`, `password`, `token`, `apiKey`,
   `serial`, `unitId`, `latitude`, `longitude`), `fromAccount`, and `device` options for cards.
-- **Cards:** `cards/<id>/card.json` declares a dashboard card, checked by `validate` and copied by
-  `build` with `locales/`. The browser build of `card.tsx` is coming.
+- **Cards:** `cards/<id>/card.json` declares a dashboard card and `card.tsx` its component,
+  written with the new entry points `@nebulahome/integration-sdk/ui` (the hooks the interface
+  lends, `useDevice` among them, and `CardProps`) and `/components` (its design system), the same
+  a package's interface uses. `build` writes the cards for the browser into `dist/<vendor>/ui/` -
+  `index.js`, `chunks/`, `index.css` scoped to the vendor's cards - running Vite and Tailwind
+  itself, with the catalogues of `locales/`, which are no longer copied; `/styles.css` holds the
+  interface's tokens for a card's stylesheet to `@reference`. `validate` checks that `card.tsx`
+  default-exports the component and that the catalogues hold; a card may not import
+  `@nebulahome/package-sdk` or `/testing`.
 - **validate** says what a connection of its kind or a field gets wrong, rather than "Invalid
   input", and checks the account a connection leans on, a gateway's pairing keys, and each card's
   code and device options.

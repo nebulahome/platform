@@ -4,7 +4,7 @@
  * with the packages' floating windows and the toasts. Pure: every size is the layer's, in pixels,
  * from its top-left; the layer is the page's box beside the sidebar.
  */
-import { PEEK_PX, type Size, type Vector } from '@/packages/floating/spring';
+import { PEEK_PX, type Size, type Vector } from '@/extensions/floating/spring';
 
 /** A rectangle in the layer. */
 export type Rect = {

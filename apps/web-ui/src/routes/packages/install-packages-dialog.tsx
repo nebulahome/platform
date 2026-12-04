@@ -20,13 +20,13 @@ import { CatalogueDialog } from '@/components/catalogue/catalogue-dialog';
 import { CatalogueChip, CatalogueItem, CatalogueStat } from '@/components/catalogue/catalogue-item';
 import { CatalogueRow, Installs, Stars } from '@/components/catalogue/catalogue-row';
 import { ListingLogo } from '@/components/catalogue/listing-logo';
+import { fetchPackageCatalogueDetail, PACKAGE_QUERY_KEYS, searchCatalogue } from '@/extensions/api';
+import { usePackageInstall } from '@/extensions/use-package-install';
 import { toMessage } from '@/lib/error-message';
 import { shortCount } from '@/lib/format-count';
 import { relativeTime } from '@/lib/format-time';
 import { packageEffects } from '@/lib/install-effects';
 import { useCatalogueSearch } from '@/lib/use-catalogue-search';
-import { fetchPackageCatalogueDetail, PACKAGE_QUERY_KEYS, searchCatalogue } from '@/packages/api';
-import { usePackageInstall } from '@/packages/use-package-install';
 
 /** What the results page needs. */
 type ResultsProps = {

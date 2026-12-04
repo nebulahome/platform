@@ -8,8 +8,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { spotRect, transformOver, type Rect, type Spot } from '@/app-windows/geometry';
+import { type Size } from '@/extensions/floating/spring';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { type Size } from '@/packages/floating/spring';
 
 /** What the zone needs. */
 export type SnapZoneProps = {

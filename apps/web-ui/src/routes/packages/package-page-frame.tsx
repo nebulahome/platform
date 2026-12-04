@@ -26,14 +26,14 @@ import { Link } from 'react-router';
 
 import { AppIcon, cn, DetailPlaceholder, PageHeader, Refusal } from '@nebulahome/ui';
 
-import { toMessage } from '@/lib/error-message';
 import {
   layoutOf,
   PageFrameProvider,
   schemeOf,
   usePageDeclarations,
   type PageFrame,
-} from '@/packages/page-frame';
+} from '@/extensions/page-frame';
+import { toMessage } from '@/lib/error-message';
 
 /** What the frame needs. */
 export type PackagePageFrameProps = {

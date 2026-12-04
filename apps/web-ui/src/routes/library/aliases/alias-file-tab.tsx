@@ -25,10 +25,10 @@ import {
 } from '@nebulahome/contracts';
 import { AppIcon, Button, Card, copyText, GroupLabel, TabPanel, Tabs, toast } from '@nebulahome/ui';
 
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { relativeTime } from '@/lib/format-time';
 import { codeEntityReads } from '@/library/alias-model';
 import { saveJsonFile } from '@/library/library-file';
-import { useInstalledPackages } from '@/packages/use-packages';
 import type { AliasDraft } from '@/routes/library/aliases/alias-page';
 import { Ent } from '@/routes/library/aliases/alias-text';
 import { ChangeLine } from '@/routes/library/aliases/change-line';

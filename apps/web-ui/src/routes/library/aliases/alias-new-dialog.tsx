@@ -31,6 +31,7 @@ import {
   toast,
 } from '@nebulahome/ui';
 
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import {
@@ -43,7 +44,6 @@ import {
   uiIcon,
 } from '@/library/alias-model';
 import { createAlias, fetchAliasDevices, fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { useInstalledPackages } from '@/packages/use-packages';
 import { AreaKeyField } from '@/routes/library/area-key-field';
 import { EntityField } from '@/routes/library/entity-field';
 import { NameIconField } from '@/routes/library/name-icon-field';

@@ -26,6 +26,7 @@ import {
   toast,
 } from '@nebulahome/ui';
 
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { codeEntityReads, typeLabel, typeOf } from '@/library/alias-model';
@@ -37,7 +38,6 @@ import {
   LIBRARY_QUERY_KEYS,
   updateAlias,
 } from '@/library/api';
-import { useInstalledPackages } from '@/packages/use-packages';
 import { AliasMark } from '@/routes/library/aliases/alias-new-dialog';
 import { UsedByRows, usedByCount } from '@/routes/library/aliases/used-by-rows';
 import { EntityField } from '@/routes/library/entity-field';

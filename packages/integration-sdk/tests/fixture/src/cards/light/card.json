@@ -5,6 +5,14 @@
   "description": "One light, on and off.",
   "icon": "light",
   "sizes": ["small"],
-  "options": [{ "key": "device", "type": "device", "label": "Light", "drivers": ["light"], "isRequired": true }],
+  "options": [
+    {
+      "key": "device",
+      "type": "device",
+      "label": "Light",
+      "drivers": ["light"],
+      "isRequired": true
+    }
+  ],
   "component": "./card.js"
 }

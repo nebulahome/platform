@@ -50,7 +50,7 @@ import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
 import { cardTitle } from '@/routes/dashboard/card-view';
 import { EnergySettings } from '@/routes/dashboard/energy-settings';
-import { PackageCardSettings } from '@/routes/dashboard/package-card-settings';
+import { ExtensionCardSettings } from '@/routes/dashboard/extension-card-settings';
 import { ActionsSettings } from '@/routes/dashboard/settings/actions-settings';
 import { ActivitySettings } from '@/routes/dashboard/settings/activity-settings';
 import { AutomationSettings } from '@/routes/dashboard/settings/automation-settings';
@@ -638,7 +638,7 @@ export function CardSettings(props: CardSettingsProps) {
             <span className="text-caption text-foreground-subtle">
               {t('dashboard.cardSettings.askedByThePackage', 'Asked by the package')}
             </span>
-            <PackageCardSettings key={card.id} card={card} data={data} onChange={change} />
+            <ExtensionCardSettings key={card.id} card={card} data={data} onChange={change} />
           </div>
         ) : null}
 

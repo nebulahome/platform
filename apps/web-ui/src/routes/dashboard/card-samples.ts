@@ -179,6 +179,7 @@ export function sampleDashboardData(
     entityById: new Map(entities.map((entity) => [entity.entityId, entity])),
     sceneById: new Map(SAMPLE_SCENES.map((scene) => [scene.id, scene])),
     packageById: new Map(),
+    vendorById: new Map(),
     icons: new Map(),
     readings: {},
 

@@ -13,8 +13,8 @@ import { Link } from 'react-router';
 import type { ApiPackage, PackageState } from '@nebulahome/contracts';
 import { AppIcon, Pill, Tile, TILE_FRAME, type BadgeTone, type PillTone } from '@nebulahome/ui';
 
+import { packageLogoUrl } from '@/extensions/api';
 import { defineMessage, type Message, text } from '@/i18n/messages';
-import { packageLogoUrl } from '@/packages/api';
 import { VendorLogo } from '@/routes/library/vendor-card';
 
 /** What each state reads as, and its colour. */

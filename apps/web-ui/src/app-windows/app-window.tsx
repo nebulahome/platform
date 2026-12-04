@@ -39,9 +39,6 @@ import {
 import { ensureIngressSession } from '@/app-windows/session';
 import { useSession } from '@/auth/session-store';
 import { controlContainer } from '@/containers/api';
-import { toMessage } from '@/lib/error-message';
-import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
 import {
   AT_REST,
   throwVelocity,
@@ -49,7 +46,10 @@ import {
   THROW_WINDOW_MS,
   type PointerSample,
   type Size,
-} from '@/packages/floating/spring';
+} from '@/extensions/floating/spring';
+import { toMessage } from '@/lib/error-message';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { VendorLogo } from '@/routes/library/vendor-card';
 
 /** How the window is drawn: free over the page, over the whole screen on a phone, or hidden. */

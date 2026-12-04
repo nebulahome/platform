@@ -16,8 +16,8 @@ import { AppWindowsLayer } from '@/app-windows/app-windows-layer';
 import { useAppWindows, type AppPage } from '@/app-windows/app-windows-store';
 import { useSession } from '@/auth/session-store';
 import { openIngressSession } from '@/containers/api';
+import { FloatingLayer } from '@/extensions/floating/floating-layer';
 import { fetchVendor } from '@/library/api';
-import { FloatingLayer } from '@/packages/floating/floating-layer';
 
 vi.mock('@/containers/api', async (original) => ({
   ...(await original<object>()),

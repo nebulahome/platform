@@ -356,33 +356,33 @@ type EntityStateClass = (typeof ENTITY_STATE_CLASSES)[number];
  */
 declare const declaredCapabilitiesSchema: z.ZodRecord<z.ZodEnum<{
   number: "number";
-  on_off: "on_off";
+  date: "date";
+  custom: "custom";
+  cover: "cover";
+  lock: "lock";
+  media_player: "media_player";
+  camera: "camera";
+  button: "button";
+  event: "event";
+  update: "update";
+  lawn_mower: "lawn_mower";
+  select: "select";
+  calendar: "calendar";
+  vacuum: "vacuum";
+  fan: "fan";
+  image: "image";
+  datetime: "datetime";
   level: "level";
+  on_off: "on_off";
   color_hs: "color_hs";
   color_temp: "color_temp";
   effect: "effect";
-  cover: "cover";
-  lock: "lock";
   thermostat: "thermostat";
   sensor_numeric: "sensor_numeric";
   sensor_binary: "sensor_binary";
   sensor_text: "sensor_text";
-  media_player: "media_player";
-  camera: "camera";
-  button: "button";
-  update: "update";
-  lawn_mower: "lawn_mower";
-  select: "select";
   time_of_day: "time_of_day";
-  date: "date";
-  datetime: "datetime";
-  calendar: "calendar";
-  event: "event";
-  vacuum: "vacuum";
-  fan: "fan";
   location: "location";
-  image: "image";
-  custom: "custom";
 }> & z.core.$partial, z.ZodType<JsonObject, unknown, z.core.$ZodTypeInternals<JsonObject, unknown>>>;
 /** What an entity declares it can do, with the device's own limits for each. */
 type DeclaredCapabilities = z.output<typeof declaredCapabilitiesSchema>;
@@ -817,28 +817,28 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"entity">;
   domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
     number: "number";
+    custom: "custom";
+    light: "light";
+    switch: "switch";
     sensor: "sensor";
     binary_sensor: "binary_sensor";
-    device_tracker: "device_tracker";
-    geo_location: "geo_location";
-    switch: "switch";
-    light: "light";
-    fan: "fan";
     cover: "cover";
     lock: "lock";
-    button: "button";
-    event: "event";
-    select: "select";
+    climate: "climate";
     media_player: "media_player";
     camera: "camera";
-    image: "image";
-    vacuum: "vacuum";
-    lawn_mower: "lawn_mower";
+    button: "button";
+    event: "event";
     update: "update";
-    custom: "custom";
-    alias: "alias";
+    lawn_mower: "lawn_mower";
+    select: "select";
     time: "time";
-    climate: "climate";
+    vacuum: "vacuum";
+    fan: "fan";
+    device_tracker: "device_tracker";
+    geo_location: "geo_location";
+    image: "image";
+    alias: "alias";
   }>>>;
   capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
   key: z.ZodString;
@@ -998,28 +998,28 @@ declare const setupGroupSchema: z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -1095,8 +1095,8 @@ declare const integrationInstallSchema: z.ZodObject<{
   build: z.ZodString;
   version: z.ZodString;
   source: z.ZodEnum<{
-    local: "local";
     index: "index";
+    local: "local";
   }>;
   artifactSha256: z.ZodString;
   installedAt: z.ZodISODateTime;
@@ -1129,10 +1129,10 @@ declare const modbusTemplateSchema: z.ZodObject<{
     icon: z.ZodOptional<z.ZodString>;
     domain: z.ZodEnum<{
       number: "number";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      switch: "switch";
-      light: "light";
       button: "button";
       select: "select";
     }>;
@@ -1205,97 +1205,6 @@ declare const serialLineSchema: z.ZodObject<{
 type SerialLineInput = z.input<typeof serialLineSchema>;
 /** How a port is spoken. */
 type SerialLine = z.output<typeof serialLineSchema>;
-//#endregion
-//#region ../package-runtime/dist/connection-module.d.ts
-/**
- * A device a connection module recognised. Also the payload every listener without identify rules
- * reports a device in - a cloud's, a gateway's children's - so there is one device shape (`Sighting`).
- */
-type ConnectionDevice = {
-  /** What makes it the same device next time: a MAC, a serial, the cloud's id for it. */
-  readonly externalId: string;
-  /** What the hardware calls its model, looked up in the drivers' `modelCodes`; null when it does not say. */
-  readonly modelCode: string | null;
-  readonly name?: string;
-  readonly mac?: string;
-  readonly serialNumber?: string;
-  readonly swVersion?: string;
-  /** What the device is added with beyond what was typed: a key the module was handed. */
-  readonly values?: JsonObject;
-};
-/**
- * The device wants something more - a password, a user - asked with these fields. `pending` is
- * whatever the module needs to carry on; it comes back with the answers.
- */
-type ModuleAskStep = {
-  readonly kind: 'ask';
-  readonly message: string;
-  readonly fields: readonly SetupField[];
-  readonly pending: JsonObject;
-};
-/**
- * Something to do elsewhere - press the bridge's button, approve on a page - asked again every
- * `pollMs`; `url` when there is a page to open, `code` when there is one to show.
- */
-type ModuleLinkStep = {
-  readonly kind: 'link';
-  readonly message: string;
-  readonly url?: string;
-  readonly code?: string;
-  readonly pollMs: number;
-  readonly pending: JsonObject;
-};
-/** Where a recognition stands, as the module answers it. */
-type ConnectionModuleStep = ModuleAskStep | ModuleLinkStep |
-/** Done: the device at the address, or the gateway and nothing else yet. */
-{
-  readonly kind: 'connected';
-  readonly devices: readonly ConnectionDevice[];
-} |
-/**
- * It did not work, and why: `field` is the one to correct, when one is to blame;
- * `canAddAnyway` when the device did not answer and may only be asleep.
- */
-{
-  readonly kind: 'failed';
-  readonly message: string;
-  readonly field?: string;
-  readonly canAddAnyway: boolean;
-};
-/** What a step is handed beside its arguments. */
-type ConnectionStepContext = {
-  /** Ends the step: the owner gave up, or it took too long. */
-  readonly signal: AbortSignal;
-};
-/** What recognising a device of a connection does, as its module writes it. */
-type ConnectionModule = {
-  /**
-   * Recognises the device with what the owner typed, secrets opened.
-   *
-   * @returns Where it stands.
-   */
-  readonly identify: (values: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
-  /**
-   * Carries on after a question, with its answers.
-   *
-   * @returns Where it stands now; the same question again, with why, for a wrong answer.
-   */
-  readonly answer: (pending: JsonObject, answers: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
-  /**
-   * Asks whether what a `link` step waits for has happened.
-   *
-   * @returns `link` again while it has not.
-   */
-  readonly poll?: (pending: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
-};
-/**
- * Declares how a connection's devices are recognised. The identity function, as `defineAccount`
- * is: what it adds is the type, for a module written in JavaScript.
- *
- * @param module - The steps.
- * @returns The same steps.
- */
-declare function defineConnection(module: ConnectionModule): ConnectionModule;
 declare namespace infrared_codes_d_exports {
   export { BROADLINK_TICK_US, DEFAULT_IR_CARRIER_HZ, FlipperIrCode, FlipperIrFile, InfraredImportProblem, decodeBroadlink, decodeInfraredProtocol, decodePronto, decodeRawTimings, encodeBroadlink, encodeInfraredProtocol, encodePronto, encodeRawTimings, parseFlipperIr, withInfraredProtocol };
 }
@@ -2435,6 +2344,97 @@ type BundleSdk = {
   readonly images: BundleImages;
 };
 //#endregion
+//#region ../package-runtime/dist/connection-module.d.ts
+/**
+ * A device a connection module recognised. Also the payload every listener without identify rules
+ * reports a device in - a cloud's, a gateway's children's - so there is one device shape (`Sighting`).
+ */
+type ConnectionDevice = {
+  /** What makes it the same device next time: a MAC, a serial, the cloud's id for it. */
+  readonly externalId: string;
+  /** What the hardware calls its model, looked up in the drivers' `modelCodes`; null when it does not say. */
+  readonly modelCode: string | null;
+  readonly name?: string;
+  readonly mac?: string;
+  readonly serialNumber?: string;
+  readonly swVersion?: string;
+  /** What the device is added with beyond what was typed: a key the module was handed. */
+  readonly values?: JsonObject;
+};
+/**
+ * The device wants something more - a password, a user - asked with these fields. `pending` is
+ * whatever the module needs to carry on; it comes back with the answers.
+ */
+type ModuleAskStep = {
+  readonly kind: 'ask';
+  readonly message: string;
+  readonly fields: readonly SetupField[];
+  readonly pending: JsonObject;
+};
+/**
+ * Something to do elsewhere - press the bridge's button, approve on a page - asked again every
+ * `pollMs`; `url` when there is a page to open, `code` when there is one to show.
+ */
+type ModuleLinkStep = {
+  readonly kind: 'link';
+  readonly message: string;
+  readonly url?: string;
+  readonly code?: string;
+  readonly pollMs: number;
+  readonly pending: JsonObject;
+};
+/** Where a recognition stands, as the module answers it. */
+type ConnectionModuleStep = ModuleAskStep | ModuleLinkStep |
+/** Done: the device at the address, or the gateway and nothing else yet. */
+{
+  readonly kind: 'connected';
+  readonly devices: readonly ConnectionDevice[];
+} |
+/**
+ * It did not work, and why: `field` is the one to correct, when one is to blame;
+ * `canAddAnyway` when the device did not answer and may only be asleep.
+ */
+{
+  readonly kind: 'failed';
+  readonly message: string;
+  readonly field?: string;
+  readonly canAddAnyway: boolean;
+};
+/** What a step is handed beside its arguments. */
+type ConnectionStepContext = {
+  /** Ends the step: the owner gave up, or it took too long. */
+  readonly signal: AbortSignal;
+};
+/** What recognising a device of a connection does, as its module writes it. */
+type ConnectionModule = {
+  /**
+   * Recognises the device with what the owner typed, secrets opened.
+   *
+   * @returns Where it stands.
+   */
+  readonly identify: (values: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+  /**
+   * Carries on after a question, with its answers.
+   *
+   * @returns Where it stands now; the same question again, with why, for a wrong answer.
+   */
+  readonly answer: (pending: JsonObject, answers: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+  /**
+   * Asks whether what a `link` step waits for has happened.
+   *
+   * @returns `link` again while it has not.
+   */
+  readonly poll?: (pending: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+};
+/**
+ * Declares how a connection's devices are recognised. The identity function, as `defineAccount`
+ * is: what it adds is the type, for a module written in JavaScript.
+ *
+ * @param module - The steps.
+ * @returns The same steps.
+ */
+declare function defineConnection(module: ConnectionModule): ConnectionModule;
+//#endregion
 //#region ../package-runtime/dist/account.d.ts
 /** The contents of `account.json`. */
 declare const accountDeclarationSchema: z.ZodObject<{
@@ -2552,28 +2552,28 @@ declare const accountDeclarationSchema: z.ZodObject<{
       type: z.ZodLiteral<"entity">;
       domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         number: "number";
+        custom: "custom";
+        light: "light";
+        switch: "switch";
         sensor: "sensor";
         binary_sensor: "binary_sensor";
-        device_tracker: "device_tracker";
-        geo_location: "geo_location";
-        switch: "switch";
-        light: "light";
-        fan: "fan";
         cover: "cover";
         lock: "lock";
-        button: "button";
-        event: "event";
-        select: "select";
+        climate: "climate";
         media_player: "media_player";
         camera: "camera";
-        image: "image";
-        vacuum: "vacuum";
-        lawn_mower: "lawn_mower";
+        button: "button";
+        event: "event";
         update: "update";
-        custom: "custom";
-        alias: "alias";
+        lawn_mower: "lawn_mower";
+        select: "select";
         time: "time";
-        climate: "climate";
+        vacuum: "vacuum";
+        fan: "fan";
+        device_tracker: "device_tracker";
+        geo_location: "geo_location";
+        image: "image";
+        alias: "alias";
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
@@ -2631,38 +2631,28 @@ type AccountIdentity = {
   /** What its card calls it: the email it was made with. */
   readonly label: string;
 };
-/** Where a sign-in stands, as the module answers it. */
+/**
+ * Where a sign-in stands, as the module answers it. `ask` and `link` are a connection module's
+ * (`connection-module.ts`): the one pairing engine of the hub runs both (ROOT
+ * PLAN_INTEGRATIONS_V2.md §5.7).
+ */
 type AccountModuleStep =
 /** Done: who it is, and what to keep - tokens, a user id - for the next start. */
 {
   readonly kind: 'connected';
   readonly identity: AccountIdentity;
   readonly session: JsonObject;
-} |
-/**
- * The cloud wants something more - a code it emailed, a second factor. `pending` is whatever
- * the module needs to carry on; it comes back with the answers.
- */
-{
-  readonly kind: 'ask';
-  readonly message: string;
-  readonly fields: readonly SetupField[];
-  readonly pending: JsonObject;
-} |
-/** The owner approves on a page of the cloud's; asked again every `pollMs`. */
-{
-  readonly kind: 'link';
-  readonly message: string;
-  readonly url: string;
-  readonly code?: string;
-  readonly pollMs: number;
-  readonly pending: JsonObject;
-} |
+} | ModuleAskStep | ModuleLinkStep |
 /** It did not work, and why; `field` is the one to correct, when one is to blame. */
 {
   readonly kind: 'failed';
   readonly message: string;
   readonly field?: string;
+};
+/** The connection field an account is asked to fill, and the connection it is of. */
+type AccountFillRequest = {
+  readonly connectionId: string;
+  readonly field: SetupField;
 };
 /** What a sign-in step is handed beside its arguments. */
 type AccountStepContext = {
@@ -2694,6 +2684,13 @@ type AccountModule = {
    * Failing is not refusing - the account is forgotten here all the same.
    */
   readonly signOut?: (session: JsonObject, context: AccountStepContext) => Promise<void>;
+  /**
+   * Fills a connection field the owner chose to take from this account (`fromAccount`, §5.6):
+   * a device's local key the cloud knows, a token it hands out.
+   *
+   * @returns The value, or null when the account has none for it - the owner types it then.
+   */
+  readonly fill?: (request: AccountFillRequest, session: JsonObject, context: AccountStepContext) => Promise<string | null>;
 };
 /**
  * Declares what signing in to a vendor's account does. The identity function, as
@@ -2930,15 +2927,15 @@ declare const cardFileSchema: z.ZodObject<{
   options: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -3054,28 +3051,28 @@ declare const cardFileSchema: z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -3741,16 +3738,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      http: "http";
-      mqtt: "mqtt";
-      ble: "ble";
-      zigbee: "zigbee";
       udp: "udp";
-      modbus: "modbus";
       matter: "matter";
-      thread: "thread";
+      mqtt: "mqtt";
+      modbus: "modbus";
       serial: "serial";
       ir: "ir";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      thread: "thread";
     }>>>;
   }, z.core.$strict>]>>;
   streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -3764,15 +3761,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -3888,28 +3885,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -4059,16 +4056,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      http: "http";
-      mqtt: "mqtt";
-      ble: "ble";
-      zigbee: "zigbee";
       udp: "udp";
-      modbus: "modbus";
       matter: "matter";
-      thread: "thread";
+      mqtt: "mqtt";
+      modbus: "modbus";
       serial: "serial";
       ir: "ir";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      thread: "thread";
     }>>>;
   }, z.core.$strict>]>>;
   streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -4082,15 +4079,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -4206,28 +4203,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -4288,16 +4285,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      http: "http";
-      mqtt: "mqtt";
-      ble: "ble";
-      zigbee: "zigbee";
       udp: "udp";
-      modbus: "modbus";
       matter: "matter";
-      thread: "thread";
+      mqtt: "mqtt";
+      modbus: "modbus";
       serial: "serial";
       ir: "ir";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      thread: "thread";
     }>>>;
   }, z.core.$strict>]>>;
   streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -4311,15 +4308,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -4435,28 +4432,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -4523,16 +4520,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      http: "http";
-      mqtt: "mqtt";
-      ble: "ble";
-      zigbee: "zigbee";
       udp: "udp";
-      modbus: "modbus";
       matter: "matter";
-      thread: "thread";
+      mqtt: "mqtt";
+      modbus: "modbus";
       serial: "serial";
       ir: "ir";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      thread: "thread";
     }>>>;
   }, z.core.$strict>]>>;
   streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -4546,15 +4543,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -4670,28 +4667,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -4782,15 +4779,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -4906,28 +4903,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -5018,15 +5015,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -5142,28 +5139,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -5272,15 +5269,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -5396,28 +5393,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -5506,16 +5503,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     name: z.ZodString;
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
-      http: "http";
-      mqtt: "mqtt";
-      ble: "ble";
-      zigbee: "zigbee";
       udp: "udp";
-      modbus: "modbus";
       matter: "matter";
-      thread: "thread";
+      mqtt: "mqtt";
+      modbus: "modbus";
       serial: "serial";
       ir: "ir";
+      http: "http";
+      ble: "ble";
+      zigbee: "zigbee";
+      thread: "thread";
     }>>>;
   }, z.core.$strict>]>>;
   id: z.ZodString;
@@ -5524,15 +5521,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -5648,28 +5645,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -5900,15 +5897,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -6024,28 +6021,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -6110,15 +6107,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      host: "host";
+      serial: "serial";
       latitude: "latitude";
       longitude: "longitude";
-      username: "username";
       password: "password";
-      serial: "serial";
-      apiKey: "apiKey";
-      token: "token";
+      host: "host";
       port: "port";
+      username: "username";
+      token: "token";
+      apiKey: "apiKey";
       unitId: "unitId";
     }>;
     help: z.ZodOptional<z.ZodString>;
@@ -6234,28 +6231,28 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"entity">;
     domains: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       number: "number";
+      custom: "custom";
+      light: "light";
+      switch: "switch";
       sensor: "sensor";
       binary_sensor: "binary_sensor";
-      device_tracker: "device_tracker";
-      geo_location: "geo_location";
-      switch: "switch";
-      light: "light";
-      fan: "fan";
       cover: "cover";
       lock: "lock";
-      button: "button";
-      event: "event";
-      select: "select";
+      climate: "climate";
       media_player: "media_player";
       camera: "camera";
-      image: "image";
-      vacuum: "vacuum";
-      lawn_mower: "lawn_mower";
+      button: "button";
+      event: "event";
       update: "update";
-      custom: "custom";
-      alias: "alias";
+      lawn_mower: "lawn_mower";
+      select: "select";
       time: "time";
-      climate: "climate";
+      vacuum: "vacuum";
+      fan: "fan";
+      device_tracker: "device_tracker";
+      geo_location: "geo_location";
+      image: "image";
+      alias: "alias";
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
@@ -6401,8 +6398,16 @@ type LoadedConnection = {
   readonly driverIds: readonly string[];
   /** Its discovery checked against those drivers; none for a service connection. */
   readonly plan?: DiscoveryPlan;
-  /** Where its devices announce themselves: `find`, and a gateway's children's. */
+  /** Where its devices announce themselves: `find`. */
   readonly sources: readonly LoadedListenSource[];
+  /**
+   * A gateway's children, once the gateway is in the house: their plan, apart from the gateway's
+   * own since every child is added by itself (D25), and where they are heard.
+   */
+  readonly children?: {
+    readonly plan: DiscoveryPlan;
+    readonly sources: readonly LoadedListenSource[];
+  };
   /** The module that recognises a device at an address, when `identify` names one. */
   readonly identifyModule?: ConnectionModule;
   /** Its judge of who adds each device, when `adopt` names a module. */
@@ -6469,4 +6474,4 @@ type BundleFailure = {
   readonly vendorId?: string;
 };
 //#endregion
-export { SerialLine as A, PastReadings as C, TransportSubscription as D, TransportRequest as E, CapabilityName as F, CapabilityState as I, JsonObject as L, BluetoothAdvertInput as M, BluetoothProxyGattEvent as N, ConnectionDevice as O, EntityId as P, Integration as S, Discovered as T, UdpPeer as _, LoadedListenSource as a, EntityIds as b, Association as c, BundleSdk as d, ManagedSocketClose as f, PlatformServices as g, ManagedUdpSocketOptions as h, LoadedConnection as i, BluetoothAdvert as j, ConnectionModuleStep as k, SightingIdentity as l, ManagedSocketOptions as m, LoadedAccount as n, LoadedVendor as o, ManagedSocketHeaders as p, LoadedBundle as r, TemplateValue as s, BundleFailure as t, BluetoothScannerOptions as u, Claim as v, ReportedState as w, HistoryRange as x, DeviceDescriptor as y };
+export { SerialLine as A, HistoryRange as C, Discovered as D, ReportedState as E, CapabilityName as F, CapabilityState as I, JsonObject as L, BluetoothAdvertInput as M, BluetoothProxyGattEvent as N, TransportRequest as O, EntityId as P, EntityIds as S, PastReadings as T, ManagedUdpSocketOptions as _, LoadedListenSource as a, Claim as b, Association as c, ConnectionModuleStep as d, BluetoothScannerOptions as f, ManagedSocketOptions as g, ManagedSocketHeaders as h, LoadedConnection as i, BluetoothAdvert as j, TransportSubscription as k, SightingIdentity as l, ManagedSocketClose as m, LoadedAccount as n, LoadedVendor as o, BundleSdk as p, LoadedBundle as r, TemplateValue as s, BundleFailure as t, ConnectionDevice as u, PlatformServices as v, Integration as w, DeviceDescriptor as x, UdpPeer as y };

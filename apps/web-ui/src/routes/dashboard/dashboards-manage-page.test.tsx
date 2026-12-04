@@ -53,6 +53,7 @@ vi.mock('@/library/api', () => ({
   fetchIcons: vi.fn(),
   fetchScenes: vi.fn(),
   fetchTags: vi.fn(),
+  fetchVendors: vi.fn(),
   LIBRARY_QUERY_KEYS: {
     areas: ['library', 'areas'],
     devices: ['library', 'devices'],

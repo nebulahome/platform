@@ -25,17 +25,17 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { CONTAINER_QUERY_KEYS, fetchContainers } from '@/containers/api';
-import { defineMessage, type Message, text } from '@/i18n/messages';
-import { absoluteTime } from '@/lib/format-time';
-import { signalled } from '@/lib/signalled';
-import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import {
   packageNeedsHealth,
   packageRuntimeHealth,
   packageUpdatesHealth,
   packageUsedByHealth,
-} from '@/packages/package-health';
-import { useInstalledPackages } from '@/packages/use-packages';
+} from '@/extensions/package-health';
+import { useInstalledPackages } from '@/extensions/use-packages';
+import { defineMessage, type Message, text } from '@/i18n/messages';
+import { absoluteTime } from '@/lib/format-time';
+import { signalled } from '@/lib/signalled';
+import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { ContainerBadges } from '@/routes/containers/container-parts';
 import { devicePath } from '@/routes/library/device/device-path';
 import { DeviceIcon, useDeviceIcons } from '@/routes/library/device-icon';

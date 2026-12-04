@@ -852,9 +852,18 @@ importers:
 
   packages/integration-sdk:
     dependencies:
+      '@tailwindcss/vite':
+        specifier: ^4.3.3
+        version: 4.3.3(vite@8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.0))
       rolldown:
         specifier: ^1.2.7
         version: 1.2.7
+      tailwindcss:
+        specifier: ^4.3.3
+        version: 4.3.3
+      vite:
+        specifier: ^8.2.2
+        version: 8.2.2(@types/node@22.20.1)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.0)
       zod:
         specifier: ^4.5.4
         version: 4.5.4
@@ -874,15 +883,27 @@ importers:
       '@nebulahome/tsconfig':
         specifier: workspace:*
         version: link:../tsconfig
+      '@nebulahome/ui':
+        specifier: workspace:*
+        version: link:../ui
+      '@nebulahome/ui-contract':
+        specifier: workspace:*
+        version: link:../ui-contract
       '@types/node':
         specifier: ^22.20.1
         version: 22.20.1
+      '@types/react':
+        specifier: ^19.2.18
+        version: 19.2.18
       '@types/semver':
         specifier: ^7.7.1
         version: 7.8.0
       publint:
         specifier: ^0.3.25
         version: 0.3.25
+      react:
+        specifier: ^19.2.8
+        version: 19.2.8
       semver:
         specifier: ^7.8.5
         version: 7.8.5

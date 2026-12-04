@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 
 import { useSession } from '@/auth/session-store';
 import { DASHBOARD_QUERY_KEYS, fetchDashboards } from '@/dashboard/api';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { signalled } from '@/lib/signalled';
 import {
   fetchAreas,
@@ -23,7 +24,6 @@ import {
   fetchVendors,
   LIBRARY_QUERY_KEYS,
 } from '@/library/api';
-import { useInstalledPackages } from '@/packages/use-packages';
 import type { PaletteGroupId, PaletteItem } from '@/palette/palette-types';
 import { actionItems } from '@/palette/sources/actions';
 import { automationItems } from '@/palette/sources/automations';

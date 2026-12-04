@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import type { ApiPackageDetail, InstalledPackage } from '@nebulahome/contracts';
 import { Button, Card, Section, toast } from '@nebulahome/ui';
 
-import { usePackageSetup } from '@/packages/use-package-setup';
+import { usePackageSetup } from '@/extensions/use-package-setup';
 import { VendorSetupFields } from '@/routes/library/vendor-setup-dialog';
 
 /** What the tab needs. */

@@ -55,6 +55,8 @@ import { AppIcon, CatalogueIcon, cn, Kbd, Logo, type UiIconId } from '@nebulahom
 
 import { useSession } from '@/auth/session-store';
 import { Avatar } from '@/components/avatar';
+import { packageAppPath } from '@/extensions/package-paths';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { roleName } from '@/lib/role-names';
 import { useMediaQuery } from '@/lib/use-media-query';
@@ -65,8 +67,6 @@ import {
   type RailCountKey,
 } from '@/lib/use-rail-counts';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { packageAppPath } from '@/packages/package-paths';
-import { useInstalledPackages } from '@/packages/use-packages';
 import { usePaletteStore } from '@/palette/palette-store';
 import { paletteShortcutLabel } from '@/palette/use-palette-shortcut';
 import { useCatalogueIcons } from '@/routes/library/device-icon';

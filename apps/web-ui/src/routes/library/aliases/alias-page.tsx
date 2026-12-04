@@ -39,13 +39,13 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { useTab } from '@/lib/use-tab';
 import { aliasDefs, typeLabel, typeOf, uiIcon } from '@/library/alias-model';
 import { fetchAlias, LIBRARY_QUERY_KEYS, updateAlias } from '@/library/api';
 import { readingOf } from '@/library/entity-reading';
-import { useInstalledPackages } from '@/packages/use-packages';
 import { useStateChanges } from '@/routes/dashboard/cards/use-card-history';
 import {
   AliasCodeTab,

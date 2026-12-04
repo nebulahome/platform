@@ -9,6 +9,8 @@ import {
   type AreaView,
   type ConnectionView,
   type DeviceView,
+  type DeviceWay,
+  type EntitySource,
   type EntityView,
   type IntegrationVendorView,
   type TagView,
@@ -245,5 +247,54 @@ export function aVendor(overrides: Partial<IntegrationVendorView> = {}): Integra
     deviceCount: 0,
     entityCount: 0,
     ...overrides,
+  };
+}
+
+/**
+ * One way into a linked device.
+ *
+ * @param deviceId - The way's own device.
+ * @param vendorId - Its vendor.
+ * @returns The way.
+ */
+export function aDeviceWay(deviceId: string, vendorId: string): DeviceWay {
+  return {
+    deviceId,
+    kind: `${vendorId}/duo`,
+    vendorId,
+    transport: vendorId === 'matter' ? 'matter' : 'http',
+    driverName: 'Duo',
+    state: 'running',
+    isAvailable: true,
+    isPreferred: vendorId !== 'matter',
+    externalId: null,
+    address: null,
+    nodeId: null,
+    swVersion: null,
+    lastUpdatedAt: null,
+    createdAt: new Date('2026-12-01T08:00:00.000Z'),
+  };
+}
+
+/**
+ * One source of a linked entity.
+ *
+ * @param deviceId - The way it comes through.
+ * @param key - Its key there, as `switch#2`.
+ * @returns The source.
+ */
+export function anEntitySource(deviceId: string, key: string): EntitySource {
+  return {
+    entityId: anEntity().entityId,
+    deviceId,
+    vendorId: deviceId.split('-')[0] ?? '',
+    transport: 'http',
+    key,
+    matter: null,
+    isActive: true,
+    isAvailable: true,
+    state: null,
+    lastUpdated: null,
+    origin: null,
   };
 }

@@ -60,13 +60,13 @@ standard field ids) - then checks what a release has to keep: entity keys agains
 `renamedFrom` it), each driver's `keys.ts`, a gateway's pairing keys, the account a connection
 leans on, each card's `card.tsx` and device options.
 
-`build` writes each declarative driver's `keys.ts` and `keys.lock.json`, copies every file but
-code - the JSON without its `$schema`, the manifest with `version` (from `package.json`) and
-`sdk` (this SDK's range) written in, `card.json` and `locales/` - and builds every module the
-bundle names, where it names it, in one go: `./transport.js` from
-`src/connections/lan/transport.ts`, what they import bundled in, zod refused (a module uses
-`sdk.z`). The browser build of `cards/` is coming. `pack` writes the archive a GitHub release
-carries.
+`build` writes each declarative driver's `keys.ts` and `keys.lock.json`, copies every file the
+hub reads - the JSON without its `$schema`, the manifest with `version` (from `package.json`) and
+`sdk` (this SDK's range) written in, each card's `card.json` - and builds every module the bundle
+names, where it names it, in one go: `./transport.js` from `src/connections/lan/transport.ts`,
+what they import bundled in, zod refused (a module uses `sdk.z`). Then it builds the cards for
+the browser into `dist/<vendor>/ui/`, with the translations of `locales/`. `pack` writes the
+archive a GitHub release carries.
 
 ## Code
 
@@ -99,6 +99,26 @@ export default defineConnectionModule((sdk) =>
 `defineTransportModule`, `defineStreamModule`, `defineDiscoveryModule` (a connection's `find`
 listener), `defineAdoptionModule`, `defineAccountModule` and `defineDriverModule` type the other
 modules the same way.
+
+## Cards
+
+A card is `card.json` and its component, `card.tsx`, written with two entry points the interface
+lends at run time - React included:
+
+```tsx
+import { useDevice, type CardProps } from '@nebulahome/integration-sdk/ui';
+import { Panel } from '@nebulahome/integration-sdk/components';
+
+export default function DuoCard({ options }: CardProps<{ device: string }>) {
+  const duo = useDevice(options.device); // the device the card's `device` option picked
+
+  return duo === undefined ? null : <Panel title={duo.name}>…</Panel>;
+}
+```
+
+The build runs Vite and Tailwind itself: a card's stylesheet `@reference`s
+`@nebulahome/integration-sdk/styles.css` for the interface's tokens (FILES.md, cards). The
+repository needs `react` and `@types/react` only to type-check its cards.
 
 ## Tests
 

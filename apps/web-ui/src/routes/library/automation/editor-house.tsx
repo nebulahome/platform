@@ -19,6 +19,7 @@ import type {
   SceneView,
 } from '@nebulahome/contracts';
 
+import { fetchPackages, PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import type { BlockNames } from '@/lib/block-summary';
 import { signalled } from '@/lib/signalled';
 import {
@@ -28,7 +29,6 @@ import {
   LIBRARY_QUERY_KEYS,
 } from '@/library/api';
 import { capabilityStateOf, isPasswordText } from '@/library/entity-control';
-import { fetchPackages, PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { CALENDAR_QUERY_KEYS, fetchCalendars } from '@/routes/calendar/api';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';

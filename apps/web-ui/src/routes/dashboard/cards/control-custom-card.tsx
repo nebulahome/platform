@@ -12,10 +12,10 @@ import { useTranslation } from 'react-i18next';
 import type { PackageEntityField } from '@nebulahome/contracts';
 import { cn } from '@nebulahome/ui';
 
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { numberFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
-import { useInstalledPackages } from '@/packages/use-packages';
 import { Caption, CardHead } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { StatCell } from '@/routes/dashboard/cards/control-parts';

@@ -20,14 +20,14 @@ import { PACKAGE_STATES, type PackageState } from '@nebulahome/contracts';
 import { AppIcon, BrowseTile, Button, EmptyState, NoMatches, TILE_GRID } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { fetchAvailablePackages, PACKAGE_QUERY_KEYS } from '@/extensions/api';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { text, translate } from '@/i18n/messages';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { matchesQuery } from '@/lib/search-text';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { OPEN_PACKAGE_FILTER, packageFilterCodec } from '@/library/list-filters';
-import { fetchAvailablePackages, PACKAGE_QUERY_KEYS } from '@/packages/api';
-import { useInstalledPackages } from '@/packages/use-packages';
 import { FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryPage } from '@/routes/library/library-page';
 import { StateFacet, SearchWithInstall } from '@/routes/packages/catalogue-tools';

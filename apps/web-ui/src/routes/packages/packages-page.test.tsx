@@ -8,12 +8,12 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSession } from '@/auth/session-store';
-import { fetchAvailablePackages, fetchPackages, searchCatalogue } from '@/packages/api';
+import { fetchAvailablePackages, fetchPackages, searchCatalogue } from '@/extensions/api';
 import { aListing, aPackage, anOffer } from '@/testing/package-fixtures';
 
 import { PackagesPage } from './packages-page';
 
-vi.mock('@/packages/api', () => ({
+vi.mock('@/extensions/api', () => ({
   fetchPackages: vi.fn(),
   fetchAvailablePackages: vi.fn(),
   searchCatalogue: vi.fn(),

@@ -40,7 +40,7 @@ import {
   containerCard,
   entityCardFor,
   listCard,
-  packageCardFor,
+  extensionCardFor,
   pendingCardFor,
   roomCardFor,
   sceneCardFor,
@@ -48,10 +48,10 @@ import {
   summaryCardFor,
   togetherCardFor,
 } from '@/dashboard/new-cards';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
-import { useInstalledPackages } from '@/packages/use-packages';
 import { CardPreview } from '@/routes/dashboard/card-preview';
 import { SAMPLE_ENTITIES, sampleDashboardData } from '@/routes/dashboard/card-samples';
 import { SAMPLE_CARDS } from '@/routes/dashboard/samples/cards';
@@ -645,14 +645,20 @@ export function AddCardDialog(props: AddCardDialogProps) {
       preview:
         declared.preview === undefined
           ? null
-          : { ...packageCardFor(found.id, declared), options: declared.preview.options },
+          : {
+              ...extensionCardFor({ kind: 'package', id: found.id }, declared),
+              options: declared.preview.options,
+            },
       packageName: found.name,
       /**
        * The package's card, with the defaults its options declare.
        *
        * @returns The card.
        */
-      make: () => ({ card: packageCardFor(found.id, declared), pendingKind: null }),
+      make: () => ({
+        card: extensionCardFor({ kind: 'package', id: found.id }, declared),
+        pendingKind: null,
+      }),
     })),
   );
   const tiles = tilesOf({

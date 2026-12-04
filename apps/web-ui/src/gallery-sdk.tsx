@@ -66,11 +66,11 @@ import {
 } from '@nebulahome/package-sdk/ui';
 import { Toaster } from '@nebulahome/ui';
 
+import { FloatingLayer } from '@/extensions/floating/floating-layer';
+import { PageActionsProvider } from '@/extensions/page-actions';
+import { ExtensionScope } from '@/extensions/sdk-ui';
+import { installPackageHost } from '@/extensions/shared-modules';
 import { applyLanguage } from '@/i18n/language';
-import { FloatingLayer } from '@/packages/floating/floating-layer';
-import { PageActionsProvider } from '@/packages/page-actions';
-import { PackageScope } from '@/packages/sdk-ui';
-import { installPackageHost } from '@/packages/shared-modules';
 import { LAB_ICONS, labCache } from '@/testing/entity-lab/lab-cache';
 
 import './styles/globals.css';
@@ -109,7 +109,12 @@ async function previewFetch(input: RequestInfo | URL, init?: RequestInit): Promi
 globalThis.fetch = previewFetch;
 
 /** The package the page pretends to be, for what asks whose component it is. */
-const PREVIEW_PACKAGE = { id: 'demo.preview', version: '1.0.0', name: 'Preview' };
+const PREVIEW_PACKAGE = {
+  kind: 'package' as const,
+  id: 'demo.preview',
+  version: '1.0.0',
+  name: 'Preview',
+};
 
 /** One export's examples. */
 type Entry = {
@@ -1727,7 +1732,7 @@ function SdkPreview() {
   return (
     <QueryClientProvider client={cache}>
       <MemoryRouter>
-        <PackageScope value={PREVIEW_PACKAGE} portal={null}>
+        <ExtensionScope value={PREVIEW_PACKAGE} portal={null}>
           <div className="min-h-screen bg-canvas text-foreground">
             <header className="sticky top-0 z-20 border-b border-border bg-canvas/85 backdrop-blur-xl">
               <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-5 gap-y-2 px-8 py-3.5">
@@ -1772,7 +1777,7 @@ function SdkPreview() {
               </main>
             </div>
           </div>
-        </PackageScope>
+        </ExtensionScope>
       </MemoryRouter>
     </QueryClientProvider>
   );

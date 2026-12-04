@@ -14,9 +14,13 @@ import { createContext, useContext, useMemo } from 'react';
 
 import type {
   ApiPackage,
+  CardView,
+  DashboardExtensionCard,
   DashboardLayout,
   EntityView,
   IconView,
+  IntegrationVendorView,
+  PackageCard,
   SceneView,
 } from '@nebulahome/contracts';
 
@@ -24,11 +28,12 @@ import { useSession } from '@/auth/session-store';
 import { allowedSizes, CARD_SIZES, packageCardSizes } from '@/dashboard/card-sizes';
 import { allCards, type SizesOf } from '@/dashboard/dashboard-layout';
 import { entityTitle } from '@/dashboard/entity-title';
+import { useInstalledPackages } from '@/extensions/use-packages';
+import { useInstalledVendors } from '@/extensions/use-vendors';
 import { signalled } from '@/lib/signalled';
 import { fetchScenes, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { entityScopesOf, isCommandable } from '@/library/entity-control';
 import type { LiveReading } from '@/live/live-store';
-import { useInstalledPackages } from '@/packages/use-packages';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
 import { useTags } from '@/routes/library/use-tags';
@@ -43,6 +48,18 @@ export type DashboardData = {
 
   /** Every installed package, by id: whose cards the page draws. None for a role without them. */
   readonly packageById: ReadonlyMap<string, ApiPackage>;
+
+  /**
+   * Every installed integration, by id, on a dashboard with one of their cards: whose cards the
+   * page draws. None otherwise, or for a role without them.
+   */
+  readonly vendorById: ReadonlyMap<string, IntegrationVendorView>;
+
+  /**
+   * Opens a card's settings in the editor, for a card that cannot be drawn until they change; not
+   * given where the dashboard cannot be edited.
+   */
+  readonly editCard?: ((cardId: string) => void) | undefined;
 
   /** The catalogue's drawings for every icon on the page, by id. */
   readonly icons: ReadonlyMap<string, IconView>;
@@ -77,6 +94,28 @@ export type DashboardData = {
  * draws the editor with sample data under it. Empty everywhere else.
  */
 export const DashboardDataContext = createContext<DashboardData | null>(null);
+
+/** A card of the dashboard as its package or integration declares it. */
+export type DeclaredExtensionCard = PackageCard | CardView;
+
+/**
+ * The card an extension's card of the layout shows, as its package or integration declares it.
+ *
+ * @param card - The card of the layout.
+ * @param data - The installed packages and integrations.
+ * @returns The declaration; undefined when its extension is not installed or no longer has it.
+ */
+export function declaredCardOf(
+  card: Pick<DashboardExtensionCard, 'source' | 'cardId'>,
+  data: Pick<DashboardData, 'packageById' | 'vendorById'>,
+): DeclaredExtensionCard | undefined {
+  const cards: readonly DeclaredExtensionCard[] | undefined =
+    card.source.kind === 'package'
+      ? data.packageById.get(card.source.id)?.ui?.cards
+      : data.vendorById.get(card.source.id)?.cards;
+
+  return cards?.find((each) => each.id === card.cardId);
+}
 
 /**
  * Reads what a dashboard's cards need.
@@ -116,6 +155,16 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
     () => new Map(packages.map((found) => [found.id, found])),
     [packages],
   );
+  const { vendors } = useInstalledVendors(
+    layout !== undefined &&
+      allCards(layout).some(
+        (card) => card.type === 'extension' && card.source.kind === 'integration',
+      ),
+  );
+  const vendorById = useMemo(
+    () => new Map(vendors.map((vendor) => [vendor.id, vendor])),
+    [vendors],
+  );
   const wantedIcons = useMemo(
     () => [
       ...(layout === undefined ? [] : allCards(layout)).map((card) =>
@@ -147,6 +196,7 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
       entityById,
       sceneById,
       packageById,
+      vendorById,
       icons,
 
       /**
@@ -188,18 +238,14 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
 
       /**
        * The sizes a card may take: those of the kind of card its entity is drawn as, or those its
-       * package's manifest names.
+       * package or integration declares.
        *
        * @param card - The card.
        * @returns Its sizes.
        */
       sizesOf: (card) => {
         if (card.type === 'extension') {
-          // shortcut: integration cards render in F6, until then they take any extension size
-          const declared =
-            card.source.kind === 'package'
-              ? packageById.get(card.source.id)?.ui?.cards.find((each) => each.id === card.cardId)
-              : undefined;
+          const declared = declaredCardOf(card, { packageById, vendorById });
 
           return declared === undefined
             ? CARD_SIZES.extension.sizes
@@ -216,7 +262,7 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
       },
       isPending,
     };
-  }, [entityById, sceneById, packageById, icons, deviceById, tags, can, isPending]);
+  }, [entityById, sceneById, packageById, vendorById, icons, deviceById, tags, can, isPending]);
   const data = useMemo(
     (): DashboardData => ({ ...settled, readings: directory.readings }),
     [settled, directory.readings],

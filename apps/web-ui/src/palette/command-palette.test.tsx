@@ -8,9 +8,9 @@ import { copyText, Modal } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { DASHBOARD_QUERY_KEYS } from '@/dashboard/api';
+import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import type * as LibraryApi from '@/library/api';
 import { applyScene, LIBRARY_QUERY_KEYS, updateAutomation } from '@/library/api';
-import { PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { CommandPalette } from '@/palette/command-palette';
 import { usePaletteStore } from '@/palette/palette-store';
 import { SAMPLE_OWNER } from '@/testing/backup-samples';

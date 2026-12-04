@@ -39,10 +39,6 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { LogViewer } from '@/components/log-viewer';
-import { text } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
-import { signalled } from '@/lib/signalled';
-import { useTab } from '@/lib/use-tab';
 import {
   controlPackage,
   fetchAvailablePackages,
@@ -51,9 +47,13 @@ import {
   PACKAGE_QUERY_KEYS,
   removePackage,
   updatePackage,
-} from '@/packages/api';
-import { listed } from '@/packages/package-health';
-import { packageAppPath } from '@/packages/package-paths';
+} from '@/extensions/api';
+import { listed } from '@/extensions/package-health';
+import { packageAppPath } from '@/extensions/package-paths';
+import { text } from '@/i18n/messages';
+import { toMessage } from '@/lib/error-message';
+import { signalled } from '@/lib/signalled';
+import { useTab } from '@/lib/use-tab';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { PackageConfiguration } from '@/routes/packages/package-configuration';
 import { PackageOverview } from '@/routes/packages/package-overview';

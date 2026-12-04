@@ -5,16 +5,17 @@
  * 1. `validate`'s checks: nothing is written for sources that would not load. Then the entity
  *    keys are written into the sources: each declarative driver's `keys.ts`, and
  *    `keys.lock.json` with every key a driver declares (ROOT PLAN_INTEGRATIONS_V2.md §5.5).
- * 2. Every file that is not code is copied - `card.json` and `locales/` among them: the JSON with
- *    its `$schema` dropped - an editor's, not the bundle's - and the manifest with the release's
- *    version and runtime range written in. A card's `card.tsx` is not built yet: the browser
- *    build of `cards/` comes with the shared card module.
+ * 2. Every file that is not code is copied - `card.json` among them: the JSON with its `$schema`
+ *    dropped - an editor's, not the bundle's - and the manifest with the release's version and
+ *    runtime range written in. What only the cards' build reads - `locales/`, a card's
+ *    stylesheets - is not: the hub never reads it.
  * 3. Every module the bundle names - its transports, streams, account, connection modules, code
  *    drivers - is built in one go, each where the bundle names it (`./lan/transport.js`), what
  *    they share in `_chunks/`, what they import bundled in: an installed bundle has no
  *    `node_modules`. Node's own modules stay imports. zod is refused: a module validates with
  *    `sdk.z`, the hub's own, never a copy of its own.
- * 4. The build is loaded back the way `hub` loads it, its code handed a fake SDK.
+ * 4. The cards are built for the browser into `ui/` (`buildCards`).
+ * 5. The build is loaded back the way `hub` loads it, its code handed a fake SDK.
  */
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { builtinModules } from 'node:module';
@@ -24,12 +25,16 @@ import { pathToFileURL } from 'node:url';
 import { rolldown, type Plugin } from 'rolldown';
 
 import {
+  CARD_FILE,
+  CARDS_DIRECTORY,
   instantiateVendor,
   MANIFEST_FILE,
   readVendorDirectory,
   type VendorDeclaration,
 } from '@nebulahome/package-runtime';
+import { LOCALES_FOLDER } from '@nebulahome/ui-contract/vite';
 
+import { buildCards } from './cards.js';
 import { checkIntegration, type GeneratedKeys } from './check.js';
 import { KEYS_LOCK_FILE } from './keys.js';
 import { IntegrationError, runtimeVersion, type IntegrationProject } from './project.js';
@@ -153,7 +158,24 @@ function refusedImports(): Plugin {
 }
 
 /**
- * Copies every file of the sources that is not code: the JSON without its `$schema`, the manifest
+ * Whether a file of the sources is the hub's to read: not code, nor what only the cards' build
+ * reads - the catalogues, and a card's files but its `card.json`.
+ *
+ * @param relative - Its path under `src/`.
+ * @returns True when it is copied.
+ */
+function isCopied(relative: string): boolean {
+  const [top, , name] = relative.split(path.sep);
+
+  return (
+    !CODE_EXTENSIONS.has(path.extname(relative).toLowerCase()) &&
+    top !== LOCALES_FOLDER &&
+    (top !== CARDS_DIRECTORY || name === CARD_FILE)
+  );
+}
+
+/**
+ * Copies every file of the sources the hub reads: the JSON without its `$schema`, the manifest
  * with the release's version and runtime range.
  *
  * @param project - The project.
@@ -168,11 +190,7 @@ async function copyFiles(project: IntegrationProject): Promise<number> {
       const source = path.join(entry.parentPath, entry.name);
       const relative = path.relative(project.sourceDirectory, source);
 
-      if (
-        !entry.isFile() ||
-        entry.name.startsWith('.') ||
-        CODE_EXTENSIONS.has(path.extname(entry.name).toLowerCase())
-      ) {
+      if (!entry.isFile() || entry.name.startsWith('.') || !isCopied(relative)) {
         return;
       }
 
@@ -361,6 +379,7 @@ export async function buildIntegration(options: { readonly root: string }): Prom
   const files = await copyFiles(project);
 
   await buildModules(project, modules);
+  await buildCards(project, declaration);
   await loadBack(project);
 
   return { project, outputDirectory: project.outputDirectory, files, modules: modules.length };

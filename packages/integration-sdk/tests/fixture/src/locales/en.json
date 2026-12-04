@@ -1,3 +1,7 @@
 {
-  "cards.light.on": "On"
+  "cards": {
+    "light": {
+      "on": "On"
+    }
+  }
 }

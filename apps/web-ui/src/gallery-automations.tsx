@@ -15,8 +15,8 @@ import {
   type SceneView,
 } from '@nebulahome/contracts';
 
+import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
-import { PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { AliasesPage } from '@/routes/library/aliases/aliases-page';
 import { AutomationEditor } from '@/routes/library/automation-editor';
 import { AutomationsPage } from '@/routes/library/automations-page';

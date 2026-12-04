@@ -12,10 +12,10 @@ import { useTranslation } from 'react-i18next';
 import type { PackageEntityField, PackageEntityType } from '@nebulahome/contracts';
 import { Button } from '@nebulahome/ui';
 
+import { PackageSlot } from '@/extensions/extension-slot';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { absoluteTime } from '@/lib/format-time';
 import { paramsOf } from '@/library/entity-control';
-import { PackageSlot } from '@/packages/package-slot';
-import { useInstalledPackages } from '@/packages/use-packages';
 import {
   ControlBlock,
   isBusy,

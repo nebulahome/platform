@@ -102,13 +102,13 @@ import { LogViewer } from '@/components/log-viewer';
 import { PasswordField } from '@/components/password-field';
 import { Sidebar } from '@/components/sidebar';
 import { CONTAINER_QUERY_KEYS } from '@/containers/api';
+import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import { AppWindowsSample } from '@/gallery-app-windows';
 import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
-import { PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { AuthLayout } from '@/routes/auth-layout';
 import { EnergyCard } from '@/routes/dashboard/cards/energy/energy-card';
 import {

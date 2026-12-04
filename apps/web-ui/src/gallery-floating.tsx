@@ -8,9 +8,9 @@ import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 
 import { Button, cn, toast } from '@nebulahome/ui';
 
-import { FloatingLayer } from '@/packages/floating/floating-layer';
-import { FloatingWindow } from '@/packages/floating/floating-window';
-import { packageAppPath } from '@/packages/package-paths';
+import { FloatingLayer } from '@/extensions/floating/floating-layer';
+import { FloatingWindow } from '@/extensions/floating/floating-window';
+import { packageAppPath } from '@/extensions/package-paths';
 
 /** The sample player's package. */
 const PLAYER_ID = 'demo.player';

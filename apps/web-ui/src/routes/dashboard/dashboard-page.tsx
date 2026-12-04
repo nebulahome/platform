@@ -8,7 +8,7 @@
  * button here that leads there.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
@@ -21,6 +21,7 @@ import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { DashboardDialog } from '@/routes/dashboard/dashboard-dialog';
+import { useDashboardDraft } from '@/routes/dashboard/dashboard-draft';
 import { DashboardGrid } from '@/routes/dashboard/dashboard-grid';
 import { DashboardTabs } from '@/routes/dashboard/dashboard-tabs';
 import { useDashboardData, type DashboardData } from '@/routes/dashboard/use-dashboard-data';
@@ -78,7 +79,33 @@ export function DashboardPage() {
   const current = list.find((dashboard) => dashboard.id === dashboardId);
   // Read beside the dashboards rather than once one is open: the cards' entities, devices, rooms,
   // tags and scenes do not wait for the list of dashboards to come back first.
-  const data = useDashboardData(current?.layout);
+  const read = useDashboardData(current?.layout);
+  const data = useMemo(
+    (): DashboardData =>
+      canManage && current !== undefined
+        ? {
+            ...read,
+
+            /**
+             * Opens the editor with one card's settings open: an edit already under way on this
+             * dashboard is kept, anything else begun afresh.
+             *
+             * @param cardId - The card.
+             */
+            editCard: (cardId) => {
+              const draft = useDashboardDraft.getState();
+
+              if (draft.dashboardId !== current.id || draft.layout === null) {
+                draft.begin(current.id, current.layout);
+              }
+
+              draft.select(cardId);
+              void navigate(`${DASHBOARDS_CONFIGURATION_PATH}/${current.id}/edit`);
+            },
+          }
+        : read,
+    [read, canManage, current, navigate],
+  );
   const manageLink = canManage ? (
     <Button
       variant="ghost"

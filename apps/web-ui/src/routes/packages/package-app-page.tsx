@@ -14,9 +14,9 @@ import { useNavigate, useParams } from 'react-router';
 
 import { Button, Panel, PanelNote } from '@nebulahome/ui';
 
-import { PackageSlot } from '@/packages/package-slot';
-import { PageActionsProvider } from '@/packages/page-actions';
-import { useInstalledPackages } from '@/packages/use-packages';
+import { PackageSlot } from '@/extensions/extension-slot';
+import { PageActionsProvider } from '@/extensions/page-actions';
+import { useInstalledPackages } from '@/extensions/use-packages';
 import { PackagePageFrame } from '@/routes/packages/package-page-frame';
 
 /**

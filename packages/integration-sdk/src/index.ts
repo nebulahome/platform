@@ -8,7 +8,8 @@
  * entry point is the contract's types and the helpers that type those functions; it reads no file
  * and holds no state, because the build inlines what a module imports from it.
  *
- * The rest of the SDK: `@nebulahome/integration-sdk/testing` for tests, the
+ * The rest of the SDK: `@nebulahome/integration-sdk/ui` and `/components` for the cards,
+ * `@nebulahome/integration-sdk/testing` for tests, the
  * `nebulahome-integration` command to check, build and pack a release, and
  * `@nebulahome/integration-sdk/schemas/*.schema.json` for the editor.
  *

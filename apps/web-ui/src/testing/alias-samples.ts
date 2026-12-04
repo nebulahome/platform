@@ -20,8 +20,8 @@ import type {
 import { entityIdSchema } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
+import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
-import { PACKAGE_QUERY_KEYS } from '@/packages/api';
 import { anArea, anEntity } from '@/testing/fixtures';
 
 /** The moment the samples end at. */

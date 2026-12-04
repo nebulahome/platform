@@ -158,6 +158,7 @@ export function energySample(
       entityById: new Map(entities.map((entity) => [entity.entityId, entity])),
       sceneById: new Map(),
       packageById: new Map(),
+      vendorById: new Map(),
       icons: new Map(),
       readings: {},
       /**
