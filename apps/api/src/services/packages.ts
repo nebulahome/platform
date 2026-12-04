@@ -71,13 +71,13 @@ const CONTROL_TIMEOUT_MS = 60_000;
 const RPC_TIMEOUT_MS = 30_000;
 
 /** How long what is known of a package's folder is trusted, for the files it serves. */
-const FOLDER_TRUST_MS = 10_000;
+export const FOLDER_TRUST_MS = 10_000;
 
 /**
  * How long after the packet-manager answered a build other than the one known is refused without
  * asking again: anyone may ask for a package's files, under any build.
  */
-const REFUSED_BUILD_MS = 2000;
+export const REFUSED_BUILD_MS = 2000;
 
 /** What reaching the packet-manager needs. */
 export type PackagesContext = {
@@ -698,22 +698,35 @@ export async function readPackageUiFile(
     known.build === build || Date.now() - known.askedMs < REFUSED_BUILD_MS
       ? known
       : await folderOf(context, packageId, true);
-  const contentType = CONTENT_TYPES[path.extname(file).toLowerCase()];
 
-  if (folder.uiDir === null || folder.build !== build || contentType === undefined) {
+  if (folder.uiDir === null || folder.build !== build) {
     throw new NotFoundError('No such file', { details: { packageId, build, file } });
   }
 
-  const resolved = path.resolve(folder.uiDir, file);
+  return readUiFile(folder.uiDir, file);
+}
 
-  if (!resolved.startsWith(folder.uiDir + path.sep)) {
-    throw new NotFoundError('No such file', { details: { packageId, file } });
+/**
+ * One file under a folder of browser files: a package's interface, an integration's cards. Only
+ * of a type such a folder may serve, and never outside the folder, whatever `..` the address holds.
+ *
+ * @param directory - The folder, absolute.
+ * @param file - The file, relative to it.
+ * @returns Its bytes and type.
+ * @throws {NotFoundError} When there is no such file, of a type it may serve, inside the folder.
+ */
+export async function readUiFile(directory: string, file: string): Promise<PackageFile> {
+  const contentType = CONTENT_TYPES[path.extname(file).toLowerCase()];
+  const resolved = path.resolve(directory, file);
+
+  if (contentType === undefined || !resolved.startsWith(path.resolve(directory) + path.sep)) {
+    throw new NotFoundError('No such file', { details: { file } });
   }
 
   try {
     return { bytes: await readFile(resolved), contentType };
   } catch {
-    throw new NotFoundError('No such file', { details: { packageId, file } });
+    throw new NotFoundError('No such file', { details: { file } });
   }
 }
 

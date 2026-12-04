@@ -3,8 +3,7 @@
  *
  * The database is a stub that rejects everything - or, when asked, one with nothing in it -
  * which is exactly right for what the route tests assert: a configuration is checked against
- * the bundle before a row is touched, a probe never touches one at all, and the catalogue comes
- * from the hub. What the hub is given and what comes back from it is the whole of the interest.
+ * the bundle before a row is touched, and the catalogue comes from the hub. What the hub is given and what comes back from it is the whole of the interest.
  */
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
@@ -127,6 +126,7 @@ import {
   ConflictError,
   containerControlRequestSchema,
   containerRemoveRequestSchema,
+  discoveredConfigRequestSchema,
   discoveredDeviceSchema,
   discoveredRequestSchema,
   discoverRequestSchema,
@@ -138,20 +138,21 @@ import {
   syncEntityRequestSchema,
   HUB_CATALOGUE_METHOD,
   HUB_DISCOVER_METHOD,
+  HUB_DISCOVERED_CONFIG_METHOD,
   HUB_DISCOVERED_METHOD,
+  HUB_VENDOR_UI_METHOD,
   HUB_ENTITY_IMAGE_METHOD,
   HUB_FORGET_METHOD,
-  HUB_PROBE_METHOD,
   HUB_RELOAD_METHOD,
   HUB_SERVICE,
   ingressRequestSchema,
   managedRequestSchema,
   NotFoundError,
-  probeRequestSchema,
   SUPERVISOR_METHODS,
   SUPERVISOR_SERVICE,
   supervisorEmptyRequestSchema,
   reloadRequestSchema,
+  vendorUiRequestSchema,
   systemMonitorRequestSchema,
   unregisterDeviceRequestSchema,
   type CapabilityCommandRequest,
@@ -162,6 +163,7 @@ import {
   type ContainerSummary,
   type IngressReply,
   type ManagedReply,
+  type DiscoveredConfigReply,
   type DiscoveredDevice,
   type DiscoveredReply,
   type DiscoverReply,
@@ -170,8 +172,6 @@ import {
   type ForgetReply,
   type ForgetRequest,
   type IntegrationSetup,
-  type ProbeReply,
-  type ProbeRequest,
   type ReloadReply,
   type ReloadRequest,
   type RemoveAliasReply,
@@ -183,9 +183,10 @@ import {
   type SystemMonitorSnapshot,
   type UnregisterDeviceReply,
   type UnregisterDeviceRequest,
+  type VendorUiReply,
   type BackupStatus,
 } from '@nebulahome/contracts';
-import { schema, secretsKeyFrom } from '@nebulahome/db';
+import { schema, sealSecret, secretsKeyFrom } from '@nebulahome/db';
 import { createLogger } from '@nebulahome/logging';
 
 import { Authenticator } from '../auth/authenticator.js';
@@ -647,8 +648,44 @@ export const DISCOVERED_ACME: DiscoveredDevice = discoveredDeviceSchema.parse({
   modelChoices: ['Printer'],
 });
 
-/** What the fake hub was asked to try, in order; cleared by whoever asserts on it. */
-export const probed: ProbeRequest[] = [];
+/**
+ * A printer recognised in the wizard at a typed address, by a code no driver claims: no model,
+ * a driver that is only the hub's guess - one the vendor does not even have - and never listed.
+ */
+export const TYPED_PRINTER: DiscoveredDevice = discoveredDeviceSchema.parse({
+  ...DISCOVERED_PRINTER,
+  id: 'abcdef0123456789',
+  driverId: 'ghost',
+  kind: 'bambu-lab/ghost',
+  source: null,
+  origin: 'typed',
+  isListed: false,
+  address: '192.168.1.80',
+  externalId: '01P00A000000009',
+  name: null,
+  model: null,
+  modelChoices: ['X1C', 'P1S'],
+  modelCode: 'BL-P999',
+  transportConfig: { url: 'mqtts://192.168.1.80:8883' },
+});
+
+/** The access code typed for {@link TYPED_PRINTER}, which the fake hub keeps sealed. */
+export const TYPED_ACCESS_CODE = '87654321';
+
+/** What the fake hub keeps of each candidate beyond what it lists, by id. */
+const DISCOVERED_CONFIGS: Readonly<Record<string, Record<string, unknown>>> = {
+  [TYPED_PRINTER.id]: {
+    username: 'bblp',
+    shouldVerifyCertificate: false,
+    url: 'mqtts://192.168.1.80:8883',
+    password: sealSecret(TYPED_ACCESS_CODE, secretsKeyFrom(ENVIRONMENT.NEBULA_SECRETS_KEY)),
+    // What the vendor's module handed over: no field of the connection.
+    region: 'eu',
+  },
+};
+
+/** Where the fake hub says each vendor's card files are; none unless a test puts one. */
+export const vendorUis = new Map<string, NonNullable<VendorUiReply>>();
 
 /** What the fake hub was asked to reload, in order. */
 export const reloaded: string[] = [];
@@ -658,6 +695,12 @@ export const accountRequests: { method: string; payload: unknown }[] = [];
 
 /** The flow the fake hub's sign-in begins. */
 export const PAIRING_FLOW_ID = '8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b';
+
+/** The flow the fake hub's check of a changed connection begins: it asks the access code. */
+export const EDIT_FLOW_ID = '9a1f3d2b-4c5e-4f60-9b1c-2d3e4f5a6b7c';
+
+/** The devices whose changed connection the fake hub was asked to check, by flow. */
+const editedBy = new Map<string, string>();
 
 /** Which vendors the hub was asked to look for, in order. */
 export const scanned: string[] = [];
@@ -1354,12 +1397,32 @@ export async function buildTestServer(
       },
     ),
     // A sign-in flow: begun, it asks for the code the cloud emailed; polled, it waits on a page
-    // with no address; answered, it is connected.
+    // with no address; answered, it is connected. A device typed through a connection is
+    // recognised at once as the typed printer; a changed connection asks the access code first,
+    // and answered, it is the same hardware.
     hub.serve(
       busSubjects.service(HUB_SERVICE, HUB_PAIRING_BEGIN_METHOD),
       pairingBeginRequestSchema,
       (request): PairingStep => {
         accountRequests.push({ method: HUB_PAIRING_BEGIN_METHOD, payload: request });
+
+        if (request.target.owner === 'connection') {
+          return {
+            kind: 'connected',
+            result: { type: 'candidates', candidates: [TYPED_PRINTER] },
+          };
+        }
+
+        if (request.target.owner === 'edit') {
+          editedBy.set(EDIT_FLOW_ID, request.target.deviceId);
+
+          return {
+            kind: 'ask',
+            flowId: EDIT_FLOW_ID,
+            message: 'The printer asks for its access code',
+            fields: [...PRINTER_SETUP.transport.fields].filter((field) => field.key === 'password'),
+          };
+        }
 
         return {
           kind: 'ask',
@@ -1388,6 +1451,12 @@ export async function buildTestServer(
       pairingAnswerRequestSchema,
       (request): PairingStep => {
         accountRequests.push({ method: HUB_PAIRING_ANSWER_METHOD, payload: request });
+
+        const edited = editedBy.get(request.flowId);
+
+        if (edited !== undefined) {
+          return { kind: 'connected', result: { type: 'updated', deviceId: edited } };
+        }
 
         return {
           kind: 'connected',
@@ -1441,7 +1510,20 @@ export async function buildTestServer(
     hub.serve(
       busSubjects.service(HUB_SERVICE, HUB_DISCOVERED_METHOD),
       discoveredRequestSchema,
-      (): DiscoveredReply => ({ items: [DISCOVERED_PRINTER, DISCOVERED_ACME] }),
+      (): DiscoveredReply => ({ items: [DISCOVERED_PRINTER, DISCOVERED_ACME, TYPED_PRINTER] }),
+    ),
+    hub.serve(
+      busSubjects.service(HUB_SERVICE, HUB_DISCOVERED_CONFIG_METHOD),
+      discoveredConfigRequestSchema,
+      (request): DiscoveredConfigReply => ({
+        transportConfig: (DISCOVERED_CONFIGS[request.id] ??
+          {}) as DiscoveredConfigReply['transportConfig'],
+      }),
+    ),
+    hub.serve(
+      busSubjects.service(HUB_SERVICE, HUB_VENDOR_UI_METHOD),
+      vendorUiRequestSchema,
+      (request): VendorUiReply => vendorUis.get(request.vendorId) ?? null,
     ),
     hub.serve(
       busSubjects.service(HUB_SERVICE, HUB_DISCOVER_METHOD),
@@ -1667,27 +1749,6 @@ export async function buildTestServer(
         mqttRequests.push(`unmap ${request.id}`);
 
         return { isRemoved: request.id === 'garden-1' };
-      },
-    ),
-    hub.serve(
-      busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-      probeRequestSchema,
-      (request: ProbeRequest): ProbeReply => {
-        probed.push(request);
-
-        const url = request.transportConfig['url'];
-
-        if (url === 'mqtt://detected:1883') {
-          return {
-            isReachable: true,
-            detail: 'Connected to mqtt://detected:1883',
-            detected: { kind: 'bambu-lab/printer', model: 'P1S', modelChoices: ['P1S'] },
-          };
-        }
-
-        return url === 'mqtt://nowhere:1'
-          ? { isReachable: false, detail: 'mqtt://nowhere:1 did not answer: ECONNREFUSED' }
-          : { isReachable: true, detail: `Connected to ${typeof url === 'string' ? url : '?'}` };
       },
     ),
   ];

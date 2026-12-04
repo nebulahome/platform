@@ -12,8 +12,6 @@ import {
   integrationKindSchema,
   integrationVendorSchema,
   modelChoicesOf,
-  probeReplySchema,
-  probeRequestSchema,
   reloadReplySchema,
   vendorUiReplySchema,
   vendorUiRequestSchema,
@@ -230,26 +228,6 @@ describe('the management methods', () => {
       integrationVendorSchema.safeParse({ ...vendor(), logo: 'https://example.com/logo.svg' })
         .success,
     ).toBe(false);
-  });
-
-  it('bounds a probe even when the caller says nothing', () => {
-    expect(
-      probeRequestSchema.parse({ kind: 'bambu-lab/printer', transportConfig: {} }).timeoutMs,
-    ).toBe(8000);
-    expect(
-      probeRequestSchema.safeParse({
-        kind: 'bambu-lab/printer',
-        transportConfig: {},
-        timeoutMs: 120_000,
-      }).success,
-    ).toBe(false);
-  });
-
-  it('answers a probe with a verdict and a sentence, never a throw', () => {
-    expect(probeReplySchema.parse({ isReachable: false, detail: 'ECONNREFUSED' })).toEqual({
-      isReachable: false,
-      detail: 'ECONNREFUSED',
-    });
   });
 
   it('asks the hub to forget an instance by id, and hears whether it was running', () => {

@@ -47,7 +47,6 @@ vi.mock('@/library/api', () => ({
   updateDevice: vi.fn(),
   createDevice: vi.fn(),
   deleteDevice: vi.fn(),
-  probeDevice: vi.fn(),
   commandEntity: vi.fn(),
   LIBRARY_QUERY_KEYS: {
     activity: ['library', 'activity'],

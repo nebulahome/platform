@@ -1,11 +1,11 @@
 /**
  * Devices: one resource for the thing an owner adds, names, configures, lists and removes.
  *
- * Six routes around one form. The list shows every device with where it stands and what it
- * exposes; create writes the instance that reaches the device and the row that names it, and
- * asks the hub to start listening for it; change touches whichever half the change belongs to;
- * the probe says whether what was typed works, before anything is written; remove has the hub
- * let go and `core` release the rows. Everything that touches a configuration needs the hub,
+ * Five routes around one device. The list shows every device with where it stands and what it
+ * exposes; create is "Add it anyway", for a device that did not answer when it was recognised
+ * (every other device is adopted, `routes/discovery.ts`); change touches whichever half the
+ * change belongs to, never the connection, which a pairing changes (`routes/pairing.ts`); remove
+ * has the hub let go and `core` release the rows. Everything that touches a configuration needs the hub,
  * because the hub holds the bundles and the bundles hold the shape of what is being written -
  * and while the bus is away those routes say so rather than storing what nothing could check.
  */
@@ -13,14 +13,11 @@ import { z } from 'zod';
 
 import {
   deviceCreateSchema,
-  deviceProbeReplySchema,
-  deviceProbeRequestSchema,
   deviceRemovalPreviewRequestSchema,
   deviceRemovalSchema,
   deviceUpdateSchema,
   deviceViewSchema,
   integrationIdSchema,
-  type DeviceProbeReply,
   type DeviceRemoval,
   type DeviceView,
 } from '@nebulahome/contracts';
@@ -34,7 +31,6 @@ import {
   createDevice,
   deleteDevice,
   listDevices,
-  probeDevice,
   readDevice,
   updateDevice,
   type DevicesContext,
@@ -123,7 +119,7 @@ export function registerDeviceRoutes(environment: RouteEnvironment, context: Api
     {
       method: 'POST',
       url: '/devices',
-      summary: 'Add a device',
+      summary: 'Add a device that did not answer when recognised ("Add it anyway")',
       tag: 'Devices',
       permission: 'device:write',
       body: deviceCreateSchema,
@@ -152,7 +148,8 @@ export function registerDeviceRoutes(environment: RouteEnvironment, context: Api
         details: {
           kind: device.kind,
           model: device.model,
-          fields: Object.keys(route.body.transportConfig),
+          connectionId: route.body.connectionId,
+          fields: Object.keys(route.body.values),
           options: Object.keys(route.body.options),
         },
       });
@@ -184,35 +181,6 @@ export function registerDeviceRoutes(environment: RouteEnvironment, context: Api
       requirePermission(route.identity, 'device:read');
 
       return previewRemoval(forRequest(context, route.request.traceId), route.body.deviceIds);
-    },
-  );
-
-  defineRoute(
-    environment,
-    {
-      method: 'POST',
-      url: '/devices/probe',
-      summary: 'Try a device configuration without saving it',
-      tag: 'Devices',
-      permission: 'device:write',
-      body: deviceProbeRequestSchema,
-      response: deviceProbeReplySchema,
-      successStatus: 200,
-    },
-
-    /**
-     * Tries a configuration and reports the verdict.
-     *
-     * A configuration that does not work is a `200` with `isReachable: false`: the owner pressed
-     * the button to learn exactly that, and it is not an error in the request.
-     *
-     * @param route - The body and who is asking.
-     * @returns The verdict and the hub's sentence about it.
-     */
-    async (route): Promise<DeviceProbeReply> => {
-      requirePermission(route.identity, 'device:write');
-
-      return probeDevice(forRequest(context, route.request.traceId), route.body);
     },
   );
 

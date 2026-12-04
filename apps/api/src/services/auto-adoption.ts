@@ -5,8 +5,8 @@
  * whose devices were already chosen somewhere the owner set up - a Zigbee device paired with
  * Zigbee2MQTT - says so (`"adopt": "automatic"` in its `discovery.json`), and asking again would
  * only be a second step to forget. Those are added here as soon as the hub proposes them: named
- * as they named themselves, with the id the add form would have suggested, the way the owner
- * adopting them would have added them, through the same `createDevice`.
+ * as they named themselves, the way the owner adopting them would have added them, through the
+ * same `adoptDiscovered`.
  *
  * The hub's list is read whenever it says it changed, and once a minute besides - `api` may have
  * started after the hub proposed them, and an event missed is a device never added. A device that
@@ -21,16 +21,13 @@ import {
   BUS_PATTERNS,
   discoveryEventSchema,
   duplicateOf,
-  suggestDeviceId,
   type DiscoveredDevice,
 } from '@nebulahome/contracts';
-import { schema } from '@nebulahome/db';
 
 import type { AuditLog } from './audit.js';
 import { rehomeBrokerDevices } from './brokers.js';
 import type { DevicesContext } from './devices.js';
 import { adoptDiscovered, listDiscovered } from './discovery.js';
-import { integrationDeviceColumns, isIntegrationDevice } from './integrations.js';
 import { offerTwins } from './links.js';
 
 /** How often the list is read without being told it changed. */
@@ -57,9 +54,6 @@ export type AutoAdoptionOptions = {
   /** Adds one device found; `adoptDiscovered` when not said. */
   readonly adopt?: typeof adoptDiscovered;
 
-  /** Reads the device ids already in use; the registry's when not said. */
-  readonly takenIds?: (context: DevicesContext) => Promise<string[]>;
-
   /** Hands brokers' devices to the integration installed since; `rehomeBrokerDevices` when not said. */
   readonly rehome?: typeof rehomeBrokerDevices;
 
@@ -72,21 +66,6 @@ const REHOME_FAILURE = 'matter';
 
 /** The key a failure to look for twins is said once under. */
 const TWINS_FAILURE = 'twins';
-
-/**
- * The device ids already in use.
- *
- * @param context - The collaborators.
- * @returns Every device's id.
- */
-async function registryIds(context: DevicesContext): Promise<string[]> {
-  const rows = await context.db
-    .select({ id: integrationDeviceColumns.id })
-    .from(schema.registry.devices)
-    .where(isIntegrationDevice);
-
-  return rows.map((row) => row.id);
-}
 
 /**
  * The name a device found is added under: what it called itself, else its model, else the driver.
@@ -289,11 +268,7 @@ export class AutoAdoption {
    * @param context - The pass's collaborators.
    */
   async #adopt(context: DevicesContext): Promise<void> {
-    const {
-      list = listDiscovered,
-      adopt = adoptDiscovered,
-      takenIds = registryIds,
-    } = this.#options;
+    const { list = listDiscovered, adopt = adoptDiscovered } = this.#options;
     const candidates = (await list(context)).filter(
       (candidate) => candidate.adoption === 'automatic' && candidate.movedFrom === null,
     );
@@ -302,24 +277,19 @@ export class AutoAdoption {
       return;
     }
 
-    const taken = await takenIds(context);
-
     for (const candidate of candidates) {
       const name = nameOf(candidate);
-      const id = suggestDeviceId(candidate.vendorId, name, taken);
 
       try {
         // One after the other, by design: each takes an id the next must not.
         // eslint-disable-next-line no-await-in-loop -- see above
         const { device } = await adopt(context, candidate.id, {
-          id,
           name,
           transportConfig: {},
           options: {},
           tagIds: [],
         });
 
-        taken.push(device.id);
         this.#failures.delete(candidate.id);
         context.logger.info(
           { deviceId: device.id, kind: device.kind, externalId: candidate.externalId },
@@ -338,7 +308,7 @@ export class AutoAdoption {
             adoption: 'automatic',
             kind: device.kind,
             model: device.model,
-            source: candidate.source,
+            origin: candidate.origin,
           },
         });
       } catch (error: unknown) {

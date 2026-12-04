@@ -24,7 +24,6 @@ import {
   type DiscoverReply,
   type DiscoveryAdoptManyReply,
 } from '@nebulahome/contracts';
-import { schema } from '@nebulahome/db';
 
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
@@ -38,7 +37,6 @@ import {
   listDiscovered,
   requestScan,
 } from '../services/discovery.js';
-import { integrationDeviceColumns, isIntegrationDevice } from '../services/integrations.js';
 
 import { forRequest } from './devices.js';
 
@@ -67,7 +65,7 @@ export function registerDiscoveryRoutes(environment: RouteEnvironment, context: 
     },
 
     /**
-     * Lists what the hub proposes.
+     * Lists what the hub proposes, not the candidates typed in the wizard.
      *
      * @param route - Who is asking.
      * @returns Every device heard and not yet added; none when the hub is not there.
@@ -113,7 +111,7 @@ export function registerDiscoveryRoutes(environment: RouteEnvironment, context: 
     {
       method: 'POST',
       url: '/discovery/:candidateId/adopt',
-      summary: 'Add a device found on the network',
+      summary: 'Add a device found on the network or recognised in the wizard',
       tag: 'Devices',
       permission: 'device:write',
       params: candidateParamsSchema,
@@ -122,35 +120,38 @@ export function registerDiscoveryRoutes(environment: RouteEnvironment, context: 
     },
 
     /**
-     * Adds a device the hub found, with what it found filled in.
+     * Adds a candidate - found, recognised in the wizard, listed by an account - with what the
+     * hub knows of it filled in.
      *
-     * @param route - Which device, what the owner decided, and who is asking.
-     * @returns The device as it now stands.
+     * @param route - Which candidate, what the owner decided, and who is asking.
+     * @returns The device as it now stands: for a second way in, the device it joined.
      */
     async (route): Promise<DeviceView> => {
       requirePermission(route.identity, 'device:write');
 
-      const { device, candidate } = await adoptDiscovered(
+      const { deviceId, kind, model, device, candidate } = await adoptDiscovered(
         forRequest(context, route.request.traceId),
         route.params.candidateId,
         route.body,
       );
 
       // As `POST /devices` records it, with where it came from: the field names only, since a
-      // transport configuration carries credentials.
+      // transport configuration carries credentials. A second way in is the device it joined.
       await context.audit.record({
         action: 'device.create',
         resourceType: 'device',
-        resourceId: device.id,
+        resourceId: deviceId,
         result: 'success',
         ...auditOrigin(route),
         details: {
           via: 'discovery',
-          kind: device.kind,
-          model: device.model,
-          source: candidate.source,
+          kind,
+          model,
+          origin: candidate.origin,
+          connectionId: candidate.connectionId,
           fields: Object.keys(route.body.transportConfig),
           options: Object.keys(route.body.options),
+          ...(route.body.asTwinOf === undefined ? {} : { asTwinOf: route.body.asTwinOf }),
         },
       });
 
@@ -206,16 +207,7 @@ export function registerDiscoveryRoutes(environment: RouteEnvironment, context: 
     async (route): Promise<DiscoveryAdoptManyReply> => {
       requirePermission(route.identity, 'device:write');
 
-      const devices = forRequest(context, route.request.traceId);
-      const taken = await context.db
-        .select({ id: integrationDeviceColumns.id })
-        .from(schema.registry.devices)
-        .where(isIntegrationDevice);
-      const items = await adoptMany(
-        devices,
-        route.body.ids,
-        taken.map((row) => row.id),
-      );
+      const items = await adoptMany(forRequest(context, route.request.traceId), route.body.ids);
 
       for (const item of items) {
         if (item.deviceId !== null) {

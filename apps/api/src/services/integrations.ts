@@ -200,30 +200,61 @@ function isMask(value: unknown): boolean {
  *
  * @param vendor - The driver's vendor.
  * @param driver - The driver.
- * @param connectionId - The connection, when known: a device's row, a candidate's; absent, the
- * first of the vendor's connections that reaches the driver.
+ * @param connectionId - The connection: a device's row, a candidate's, a request's.
  * @returns The connection.
  * @throws {ValidationError} When no connection of the vendor by that id reaches the driver.
  */
 export function connectionOf(
   vendor: IntegrationVendor,
   driver: IntegrationKind,
-  connectionId?: string | null,
+  connectionId: string,
 ): ConnectionView {
-  // shortcut: create picks the first connection reaching the driver until F4 adoption names it
   const connection = vendor.connections.find(
-    (each) =>
-      (connectionId === undefined || connectionId === null || each.id === connectionId) &&
-      each.driverIds.includes(driver.driverId),
+    (each) => each.id === connectionId && each.driverIds.includes(driver.driverId),
   );
 
   if (connection === undefined) {
-    throw new ValidationError('No connection of the integration reaches that driver', {
-      details: { kind: driver.id, connectionId: connectionId ?? null },
+    throw new ValidationError('No connection of the integration by that id reaches that driver', {
+      details: { kind: driver.id, connectionId },
     });
   }
 
   return connection;
+}
+
+/**
+ * The driver a model is added as through a connection: the first of the connection's drivers
+ * that lists it. What a device recognised without a model, or added anyway, is added as - never
+ * the driver a candidate guessed.
+ *
+ * @param vendor - The vendor.
+ * @param connection - The connection.
+ * @param model - The model picked.
+ * @returns The driver.
+ * @throws {ValidationError} Naming `model` and listing the connection's models, when none lists it.
+ */
+export function driverOfModel(
+  vendor: IntegrationVendor,
+  connection: ConnectionView,
+  model: string,
+): IntegrationKind {
+  const choices = modelChoicesOf(vendor).filter((choice) =>
+    connection.driverIds.includes(choice.driverId),
+  );
+  const driver = connection.driverIds
+    .map((driverId) => vendor.drivers.find((each) => each.driverId === driverId))
+    .find((each) => choices.some((choice) => choice.kind === each?.id && choice.model === model));
+
+  if (driver === undefined) {
+    throw new ValidationError('The model is not one this connection reaches', {
+      details: {
+        issues: [{ path: 'model', message: 'Not a model of this connection' }],
+        choices: choices.map((choice) => choice.model),
+      },
+    });
+  }
+
+  return driver;
 }
 
 /**
@@ -260,6 +291,7 @@ function asksForSettings(vendor: IntegrationVendor): boolean {
  * @param setup - What the bundle asks.
  * @param values - What the client sent.
  * @param mode - Whole configuration or change.
+ * @param group - What the client called the transport values, for the path of an issue.
  * @returns The values, typed and - for a whole configuration - with declared defaults filled.
  * @throws {ValidationError} With one issue per offending field, its path naming the group, so a
  * form can put the message under the right control.
@@ -268,18 +300,17 @@ export function validateSetup(
   setup: IntegrationSetup,
   values: SetupValues,
   mode: SetupValueMode,
+  group = 'transportConfig',
 ): SetupValues {
   const transport = setupValueSchema(setup.transport, mode).safeParse(values.transportConfig);
   const options = setupValueSchema(setup.options, mode).safeParse(values.options);
 
   if (!transport.success || !options.success) {
     const issues = [
-      ...(transport.success
-        ? []
-        : transport.error.issues.map((issue) => ['transportConfig', issue] as const)),
+      ...(transport.success ? [] : transport.error.issues.map((issue) => [group, issue] as const)),
       ...(options.success ? [] : options.error.issues.map((issue) => ['options', issue] as const)),
-    ].map(([group, issue]) => ({
-      path: [group, ...issue.path.map(String)].join('.'),
+    ].map(([name, issue]) => ({
+      path: [name, ...issue.path.map(String)].join('.'),
       message: issue.message,
     }));
 
@@ -321,28 +352,6 @@ export function forStorage(
       secretsKey,
     ),
   };
-}
-
-/**
- * What a probe is sent, from what it is made of.
- *
- * Lowest to highest: what the driver fixes for every device, what the owner gave the vendor
- * once, what this instance already has sealed, and what the form just sent. The same order the
- * hub uses when it starts an instance, so what is tried is what would run.
- *
- * @param constants - The driver's transport constants.
- * @param vendor - The vendor's saved transport settings, sealed values and all.
- * @param kept - The instance's sealed secrets, for the blanks the form left.
- * @param typed - What the form sent, checked.
- * @returns The transport configuration to try.
- */
-export function layeredTransportConfig(
-  constants: JsonObject,
-  vendor: JsonObject,
-  kept: JsonObject,
-  typed: JsonObject,
-): JsonObject {
-  return { ...constants, ...vendor, ...kept, ...typed };
 }
 
 /** What the vendor's row holds, as this service reads it. */
@@ -555,7 +564,7 @@ export async function catalogueIfUp(context: IntegrationsContext): Promise<Integ
  * @returns The vendor.
  * @throws {NotFoundError} When the hub has no such vendor loaded.
  */
-async function vendorOf(
+export async function vendorOf(
   context: IntegrationsContext,
   vendorId: string,
 ): Promise<IntegrationVendor> {

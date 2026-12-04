@@ -19,8 +19,8 @@ import {
   checkModel,
   connectionOf,
   deviceSetupOf,
+  driverOfModel,
   forStorage,
-  layeredTransportConfig,
   listCatalogue,
   servedConfig,
   validateSetup,
@@ -166,12 +166,11 @@ describe('vendorViewOf', () => {
 });
 
 describe('connectionOf', () => {
-  it('takes the connection named, or the first that reaches the driver', () => {
+  it('takes the connection named, when it reaches the driver', () => {
     const second = { ...CONNECTION, id: 'cloud', kind: 'cloud', account: 'required' };
     const both = vendor(undefined, [{ ...CONNECTION, driverIds: ['bulb'] }, second]);
     const plug = both.drivers[0];
 
-    expect(plug === undefined ? undefined : connectionOf(both, plug).id).toBe('cloud');
     expect(plug === undefined ? undefined : connectionOf(both, plug, 'cloud').id).toBe('cloud');
     expect(() => (plug === undefined ? undefined : connectionOf(both, plug, 'lan'))).toThrow(
       ValidationError,
@@ -181,11 +180,31 @@ describe('connectionOf', () => {
   it('asks what the connection asks, and what the driver offers as options', () => {
     const one = vendor();
     const plug = one.drivers[0];
-    const setup = plug === undefined ? undefined : deviceSetupOf(connectionOf(one, plug), plug);
+    const setup =
+      plug === undefined ? undefined : deviceSetupOf(connectionOf(one, plug, 'lan'), plug);
 
     expect(setup?.transport.constants).toEqual({ region: 'eu' });
     expect(setup?.transport.fields.map((field) => field.key)).toEqual(['host']);
     expect(setup?.options.fields.map((field) => field.key)).toEqual(['pollMs']);
+  });
+});
+
+describe('driverOfModel', () => {
+  it("takes the connection's first driver that lists the model", () => {
+    const one = vendor();
+    const lan = one.connections[0];
+
+    expect(lan === undefined ? undefined : driverOfModel(one, lan, 'Plug XL').id).toBe('acme/plug');
+    expect(lan === undefined ? undefined : driverOfModel(one, lan, 'Bulb').id).toBe('acme/bulb');
+  });
+
+  it("refuses a model none of the connection's drivers lists", () => {
+    const one = vendor(undefined, [{ ...CONNECTION, driverIds: ['bulb'] }]);
+    const lan = one.connections[0];
+
+    expect(() => (lan === undefined ? undefined : driverOfModel(one, lan, 'Plug XL'))).toThrow(
+      ValidationError,
+    );
   });
 });
 
@@ -213,27 +232,6 @@ describe('checkModel', () => {
     expect(caught instanceof ValidationError ? caught.details : undefined).toEqual({
       issues: [{ path: 'model', message: expect.any(String) as string }],
       choices: ['Plug S', 'Plug XL'],
-    });
-  });
-});
-
-describe('layeredTransportConfig', () => {
-  it('stacks the driver constants, the vendor settings, the kept secrets and what was typed', () => {
-    // Lowest to highest: what the bundle fixes for every device, what the owner gave the vendor
-    // once, what this instance already has sealed, and what the form just sent.
-    const layered = layeredTransportConfig(
-      { region: 'eu', shouldVerifyCertificate: false },
-      { apiKey: { $sealed: 'v1.abc' }, region: 'us' },
-      { password: { $sealed: 'v1.def' } },
-      { host: '192.168.1.40', region: 'de' },
-    );
-
-    expect(layered).toEqual({
-      shouldVerifyCertificate: false,
-      apiKey: { $sealed: 'v1.abc' },
-      password: { $sealed: 'v1.def' },
-      host: '192.168.1.40',
-      region: 'de',
     });
   });
 });

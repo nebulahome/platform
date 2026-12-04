@@ -76,7 +76,6 @@ vi.mock('@/library/api', () => ({
   fetchIcons: vi.fn(),
   createDevice: vi.fn(),
   updateDevice: vi.fn(),
-  probeDevice: vi.fn(),
   deleteDevice: vi.fn(),
   updateVendorConfig: vi.fn(),
   fetchTags: vi.fn(() => Promise.resolve([])),

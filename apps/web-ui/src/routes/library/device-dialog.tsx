@@ -1,24 +1,20 @@
 /**
  * Adding a device, or changing one: what to call it and its icon, the tags on it, which model,
- * the form its driver asks for, a Test, a Save, and - for one that exists - a Remove.
+ * the form its driver asks for, a Save, and - for one that exists - a Remove. (The add wizard of
+ * ROOT PLAN_INTEGRATIONS_V2.md §5.9 replaces the adding half; until then it is "Add it anyway".)
  *
  * The vendor's drivers - served by the hub through the vendors list - say what may be picked
  * and which fields each pick brings; nothing here knows what an MQTT broker or a printer wants.
  * A vendor with one model to offer is not asked which: the choice is made silently and the form
- * is the driver's. The name starts as the model and the id follows the name until it is typed
- * by hand; the icon starts as the driver's default and is picked from the catalogue. The name
- * and the tags come before the model because they are what a row is recognised by, and they are
- * the same two fields an entity has, drawn by the same two components. What is typed is checked
- * against the same schema the API runs, so a wrong value is underlined before a round trip and
- * the message is the one the server would have sent.
+ * is the driver's. The name starts as the model, and the server makes the device's id from it;
+ * the icon starts as the driver's default and is picked from the catalogue. The name and the tags
+ * come before the model because they are what a row is recognised by, and they are the same two
+ * fields an entity has, drawn by the same two components. What is typed is checked against the
+ * same schema the API runs, so a wrong value is underlined before a round trip and the message is
+ * the one the server would have sent.
  *
- * **Test** opens the transport once with what is typed and reports the verdict in a sentence:
- * "Connected to mqtts://… as bblp", or "did not answer: ECONNREFUSED". It saves nothing. A secret
- * left blank while editing is filled from the one kept, so testing a changed address does not
- * mean typing the password again. When the vendor's discovery can tell which model answered, a
- * device being added takes that model - and its driver, keeping what was typed into the fields
- * the two drivers share - so the owner who picked a relay for what turns out to be a plug does
- * not have to find that out from a device that never reports.
+ * A device that exists keeps its connection here: the address and its credentials are changed
+ * through a pairing, which checks the same hardware answers there first.
  *
  * **Save** writes the row and the hub is asked to match it at once; the row comes back with the
  * state the hub reported, and the page shows it. What takes effect takes effect now.
@@ -43,8 +39,7 @@ import {
   MQTT_HOUSE_TRANSPORT,
   modelChoicesOf,
   serialDeviceConfigSchema,
-  suggestDeviceId,
-  type DeviceProbeReply,
+  type ConnectionView,
   type DeviceView,
   type IntegrationKind,
   type IntegrationSetup,
@@ -53,20 +48,11 @@ import {
   type ModelChoice,
   type SerialDeviceConfig,
 } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  Button,
-  FormMessage,
-  Modal,
-  Segmented,
-  SelectField,
-  TextField,
-} from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, Modal, Segmented, SelectField } from '@nebulahome/ui';
 
-import { listFormat } from '@/i18n/formatters';
 import { roomChoices } from '@/lib/area-tree';
 import { toMessage } from '@/lib/error-message';
-import { createDevice, deleteDevice, probeDevice, updateDevice } from '@/library/api';
+import { createDevice, deleteDevice, updateDevice } from '@/library/api';
 import {
   errorsByField,
   initialDraft,
@@ -92,9 +78,6 @@ export type DeviceDialogTarget =
   | {
       readonly mode: 'create';
       readonly vendor: IntegrationVendorView;
-
-      /** The ids already taken, so the one suggested is free. */
-      readonly existingIds: readonly string[];
 
       /** The driver to start at: Serial's Use with… names the one picked. */
       readonly kind?: string;
@@ -176,6 +159,27 @@ function initialChoice(
 }
 
 /**
+ * The connection a device of a driver is reached through.
+ *
+ * @param vendor - The driver's vendor.
+ * @param driver - The driver.
+ * @param stored - The row being edited, whose connection is kept when the vendor still has it.
+ * @returns The connection, or undefined for a vendor that has none reaching the driver.
+ */
+function connectionFor(
+  vendor: IntegrationVendorView,
+  driver: IntegrationKind,
+  stored: DeviceView | undefined,
+): ConnectionView | undefined {
+  // shortcut: a new device is added through the first connection reaching its driver, as this
+  // dialog has no connection to pick; the add wizard (F6) asks it.
+  return (
+    vendor.connections.find((each) => each.id === stored?.connectionId) ??
+    vendor.connections.find((each) => each.driverIds.includes(driver.driverId))
+  );
+}
+
+/**
  * What a device of a driver is asked: its connection's fields as the transport group, the
  * driver's options as the options group.
  *
@@ -189,10 +193,7 @@ function setupOf(
   driver: IntegrationKind,
   stored: DeviceView | undefined,
 ): IntegrationSetup {
-  // shortcut: create picks the first connection reaching the driver until F4 adoption names it
-  const connection =
-    vendor.connections.find((each) => each.id === stored?.connectionId) ??
-    vendor.connections.find((each) => each.driverIds.includes(driver.driverId));
+  const connection = connectionFor(vendor, driver, stored);
 
   return {
     // The API stores the connection's constants itself; the form only asks the fields.
@@ -229,27 +230,6 @@ function draftsFor(
 }
 
 /**
- * A draft of another form, with what was typed wherever the two share a field.
- *
- * @param from - What was typed.
- * @param into - The draft the other form starts from.
- * @returns `into`, with what was typed carried over.
- */
-function carriedOver(from: SetupDraft, into: SetupDraft): SetupDraft {
-  const carried: SetupDraft = { ...into };
-
-  for (const key of Object.keys(into)) {
-    const typed = from[key];
-
-    if (typed !== undefined) {
-      carried[key] = typed;
-    }
-  }
-
-  return carried;
-}
-
-/**
  * Renders the dialog.
  *
  * Mounted fresh each time it opens - the page gives it a key - so every piece of state below
@@ -272,7 +252,6 @@ export function DeviceDialog(props: DeviceDialogProps) {
   // The platform's own devices - the machine, a container - have no connection to set: only
   // what they are called, their icon, their tags and their room.
   const isSystem = existing !== undefined && existing.origin !== 'integration';
-  const taken = target?.mode === 'create' ? target.existingIds : [];
   // A broker's device is added by its broker, never by hand, and one added stays on its broker.
   /**
    * The broker a transport is, if it is one.
@@ -318,14 +297,6 @@ export function DeviceDialog(props: DeviceDialogProps) {
 
   const [name, setName] = useState(() => existing?.name ?? choice?.model ?? '');
   const [isNameEdited, setNameEdited] = useState(false);
-  const [id, setId] = useState(
-    () =>
-      existing?.id ??
-      (vendor === undefined || choice === undefined
-        ? ''
-        : suggestDeviceId(vendor.id, choice.model, taken)),
-  );
-  const [isIdEdited, setIdEdited] = useState(false);
   const [icon, setIcon] = useState<string | null>(
     () => existing?.icon ?? driver?.defaultIcon ?? null,
   );
@@ -343,7 +314,6 @@ export function DeviceDialog(props: DeviceDialogProps) {
     vendor === undefined ? { transport: {}, options: {} } : draftsFor(vendor, choice, existing),
   );
   const [errors, setErrors] = useState<Errors>(NO_ERRORS);
-  const [verdict, setVerdict] = useState<DeviceProbeReply | null>(null);
 
   const mode = existing === undefined ? 'complete' : 'partial';
   const kept = {
@@ -366,9 +336,10 @@ export function DeviceDialog(props: DeviceDialogProps) {
 
     const transport = toValues(setup.transport, drafts.transport, mode);
     const options = toValues(setup.options, drafts.options, mode);
-    const isIdValid = existing !== undefined || integrationIdSchema.safeParse(id).success;
     const isNameValid = name.trim() !== '';
-    const isPortMissing = serialConfig !== null && serialConfig.portId === '';
+    // A device that exists keeps its port: it is changed with its connection.
+    const isPortMissing =
+      existing === undefined && serialConfig !== null && serialConfig.portId === '';
 
     setErrors({
       transport: transport.errors,
@@ -377,16 +348,10 @@ export function DeviceDialog(props: DeviceDialogProps) {
         ? t('library.deviceDialog.deviceNeedsAName', 'The device needs a name.')
         : isPortMissing
           ? t('library.deviceDialog.pickAPort', 'Pick the serial port it is on.')
-          : isIdValid
-            ? undefined
-            : t(
-                'library.deviceDialog.idMustBeLowercase',
-                'The id must be lowercase letters, digits and dashes, starting with a letter.',
-              ),
+          : undefined,
     });
 
     const isClean =
-      isIdValid &&
       isNameValid &&
       !isPortMissing &&
       Object.keys(transport.errors).length === 0 &&
@@ -412,7 +377,8 @@ export function DeviceDialog(props: DeviceDialogProps) {
     const issues = serverIssuesOf(error);
 
     setErrors({
-      transport: errorsByField(issues, 'transportConfig'),
+      // "Add it anyway" names the connection's values `values`.
+      transport: errorsByField(issues, 'values'),
       options: errorsByField(issues, 'options'),
       general:
         issues.length > 0 && issues.every((issue) => issue.path.includes('.'))
@@ -420,44 +386,6 @@ export function DeviceDialog(props: DeviceDialogProps) {
           : toMessage(error),
     });
   };
-
-  const probe = useMutation({
-    /**
-     * Tries what is typed.
-     *
-     * @param values - The two documents, as read.
-     * @returns The verdict.
-     */
-    mutationFn: async (values: Values) =>
-      probeDevice({
-        kind: choice?.kind ?? '',
-        transportConfig: values.transportConfig,
-        ...(existing === undefined ? {} : { deviceId: existing.id }),
-      }),
-    /**
-     * Shows the verdict.
-     *
-     * @param reply - What the hub said.
-     */
-    onSuccess: (reply): void => {
-      setVerdict(reply);
-
-      const detected = reply.detected;
-
-      if (existing === undefined && detected !== undefined) {
-        const found = choices.find(
-          (each) =>
-            each.kind === detected.kind &&
-            each.model === (detected.model ?? detected.modelChoices[0]),
-        );
-
-        if (found !== undefined) {
-          choose(found, 'detected');
-        }
-      }
-    },
-    onError: remember,
-  });
 
   const save = useMutation({
     /**
@@ -471,15 +399,18 @@ export function DeviceDialog(props: DeviceDialogProps) {
         ? updateDevice(existing.id, { name: name.trim(), icon, tagIds: [...tagIds], areaId })
         : existing === undefined
           ? createDevice({
-              id,
-              kind: choice?.kind ?? '',
+              vendorId: vendor?.id ?? '',
+              connectionId:
+                vendor === undefined || driver === undefined
+                  ? ''
+                  : (connectionFor(vendor, driver, undefined)?.id ?? ''),
               model: choice?.model ?? '',
               name: name.trim(),
               ...(icon === null ? {} : { icon }),
-              isEnabled,
               tagIds: [...tagIds],
               ...(areaId === null ? {} : { areaId }),
-              ...values,
+              values: values.transportConfig,
+              options: values.options,
             })
           : updateDevice(existing.id, {
               name: name.trim(),
@@ -491,7 +422,7 @@ export function DeviceDialog(props: DeviceDialogProps) {
               ...(isLinked && preferred !== null && preferred !== existing.linked?.preferred
                 ? { preferredTransport: integrationIdSchema.parse(preferred) }
                 : {}),
-              ...values,
+              options: values.options,
             }),
     /**
      * Hands the written device back to the page.
@@ -530,10 +461,10 @@ export function DeviceDialog(props: DeviceDialogProps) {
     },
   });
 
-  const isBusy = probe.isPending || save.isPending || removal.isPending;
+  const isBusy = save.isPending || removal.isPending;
 
   /**
-   * Changes one field of one group, and forgets the last verdict: it was about other values.
+   * Changes one field of one group.
    *
    * @param group - Which group.
    * @returns The change handler the form calls.
@@ -542,52 +473,30 @@ export function DeviceDialog(props: DeviceDialogProps) {
     (group: 'transport' | 'options') =>
     (key: string, value: DraftValue): void => {
       setDrafts((current) => ({ ...current, [group]: { ...current[group], [key]: value } }));
-      setVerdict(null);
     };
 
   /**
    * Takes another model, and with it perhaps another driver and another form.
    *
    * @param next - The model and its driver.
-   * @param how - `picked` by the owner, or `detected` by a Test: a pick forgets the verdict, which
-   * was about the model before it, and starts the new driver's form afresh; a detection keeps the
-   * verdict it came with, and what was typed wherever the two forms share a field - it is the
-   * same device at the same address.
    */
-  const choose = (next: ModelChoice, how: 'picked' | 'detected'): void => {
+  const choose = (next: ModelChoice): void => {
     if (vendor === undefined || (next.kind === choice?.kind && next.model === choice.model)) {
       return;
     }
 
     setChoice(next);
 
-    if (how === 'picked') {
-      setVerdict(null);
-    }
-
     if (next.kind !== choice?.kind) {
       // Another driver is another form: what was typed for the old one names fields the new
       // one may not have.
-      const fresh = draftsFor(vendor, next, existing);
-
-      setDrafts(
-        how === 'picked'
-          ? fresh
-          : {
-              transport: carriedOver(drafts.transport, fresh.transport),
-              options: carriedOver(drafts.options, fresh.options),
-            },
-      );
+      setDrafts(draftsFor(vendor, next, existing));
       setErrors(NO_ERRORS);
     }
 
     if (existing === undefined && !isNameEdited) {
-      // The name still reads as the model, so it follows the pick - and the id follows the name.
+      // The name still reads as the model, so it follows the pick.
       setName(next.model);
-
-      if (!isIdEdited) {
-        setId(suggestDeviceId(vendor.id, next.model, taken));
-      }
     }
 
     if (existing === undefined && icon === (driver?.defaultIcon ?? null)) {
@@ -599,17 +508,13 @@ export function DeviceDialog(props: DeviceDialogProps) {
   };
 
   /**
-   * Renames the device, and moves the suggested id with it while nobody has typed one.
+   * Renames the device.
    *
    * @param value - What was typed.
    */
   const rename = (value: string): void => {
     setName(value);
     setNameEdited(true);
-
-    if (existing === undefined && !isIdEdited && vendor !== undefined) {
-      setId(suggestDeviceId(vendor.id, value, taken));
-    }
   };
 
   const title =
@@ -646,11 +551,10 @@ export function DeviceDialog(props: DeviceDialogProps) {
             'library.deviceDialog.whichModelAndWhat',
             'Which model, and what it needs to be reached.',
           )
-        : t(
-            'library.deviceDialog.overTransport',
-            '{{model}}, over {{transport}}. Test tries the address before anything is saved.',
-            { model: choice?.series ?? driver.name, transport: driver.transport },
-          );
+        : t('library.deviceDialog.modelOverTransport', '{{model}}, over {{transport}}.', {
+            model: choice?.series ?? driver.name,
+            transport: driver.transport,
+          });
 
   /** Saves the System device: its name, icon, tags and room, and no connection. */
   const saveSystem = (): void => {
@@ -700,7 +604,7 @@ export function DeviceDialog(props: DeviceDialogProps) {
               vendor={vendor}
               disabled={isBusy}
               onPick={(next) => {
-                choose(next, 'picked');
+                choose(next);
               }}
             />
           ) : undefined
@@ -725,22 +629,6 @@ export function DeviceDialog(props: DeviceDialogProps) {
               <span />
             )}
             <span className="flex flex-wrap items-center justify-end gap-2.5">
-              {isSystem ? null : (
-                <Button
-                  variant="ghost"
-                  isBusy={probe.isPending}
-                  disabled={isBusy || driver === undefined}
-                  onClick={() => {
-                    const values = read();
-
-                    if (values !== null) {
-                      probe.mutate(values);
-                    }
-                  }}
-                >
-                  {t('library.deviceDialog.test', 'Test')}
-                </Button>
-              )}
               <Button variant={isLinked ? 'bare' : 'ghost'} onClick={onClose}>
                 {t('common.cancel', 'Cancel')}
               </Button>
@@ -768,10 +656,12 @@ export function DeviceDialog(props: DeviceDialogProps) {
         }
       >
         <div className="flex flex-col gap-4">
-          {serialConfig === null || vendor === undefined || driver?.serial === undefined ? null : (
+          {existing !== undefined ||
+          serialConfig === null ||
+          vendor === undefined ||
+          driver?.serial === undefined ? null : (
             <SerialPortFields
               vendorId={vendor.id}
-              deviceId={existing?.id}
               driverLine={driver.serial}
               value={serialConfig}
               onChange={setSerial}
@@ -832,22 +722,7 @@ export function DeviceDialog(props: DeviceDialogProps) {
             }}
           />
 
-          {existing === undefined ? (
-            <TextField
-              label={t('library.deviceDialog.id', 'Id')}
-              size="medium"
-              hint={t(
-                'library.deviceDialog.lowercaseLettersDigitsAnd',
-                'Lowercase letters, digits and dashes. It is what every entity of this device carries as its source.',
-              )}
-              value={id}
-              required
-              onChange={(event) => {
-                setId(event.target.value);
-                setIdEdited(true);
-              }}
-            />
-          ) : driver === undefined && !isSystem && !isLinked ? (
+          {existing !== undefined && driver === undefined && !isSystem && !isLinked ? (
             <FormMessage>
               {t(
                 'library.deviceDialog.hubNoLongerHas',
@@ -883,13 +758,16 @@ export function DeviceDialog(props: DeviceDialogProps) {
 
           {setup === undefined || isLinked ? null : (
             <>
-              <SetupForm
-                group={setup.transport}
-                draft={drafts.transport}
-                errors={errors.transport}
-                kept={kept.transport}
-                onChange={change('transport')}
-              />
+              {/* A device that exists keeps its connection here: a pairing changes it. */}
+              {existing === undefined ? (
+                <SetupForm
+                  group={setup.transport}
+                  draft={drafts.transport}
+                  errors={errors.transport}
+                  kept={kept.transport}
+                  onChange={change('transport')}
+                />
+              ) : null}
               <SetupForm
                 group={setup.options}
                 draft={drafts.options}
@@ -912,27 +790,6 @@ export function DeviceDialog(props: DeviceDialogProps) {
                 setEnabled(value === 'on');
               }}
             />
-          )}
-
-          {verdict === null ? null : verdict.isReachable ? (
-            <p role="status" className="flex items-start gap-2 text-ui text-success">
-              <AppIcon id="check" size={16} className="mt-0.5 shrink-0" />
-              <span>
-                {verdict.detail}
-                {verdict.detected === undefined || existing !== undefined
-                  ? null
-                  : ` ${t('library.deviceDialog.itSaysItIs', 'It says it is a {{model}}.', {
-                      model:
-                        verdict.detected.model ??
-                        listFormat({ type: 'disjunction' }).format(verdict.detected.modelChoices),
-                    })}`}
-              </span>
-            </p>
-          ) : (
-            <p role="alert" className="flex items-start gap-2 text-ui text-danger">
-              <AppIcon id="triangle-alert" size={16} className="mt-0.5 shrink-0" />
-              <span>{verdict.detail}</span>
-            </p>
           )}
 
           {errors.general === undefined ? null : <FormMessage>{errors.general}</FormMessage>}

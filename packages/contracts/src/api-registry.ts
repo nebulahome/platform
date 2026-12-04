@@ -19,14 +19,12 @@ import { integrationAccountViewSchema } from './integration-accounts.js';
 import {
   INTEGRATION_STATES,
   integrationIdSchema,
-  integrationKindIdSchema,
   integrationVendorSchema,
-  probeReplySchema,
+  VENDOR_ID_PATTERN,
 } from './integrations.js';
 import { jsonObjectSchema } from './json.js';
 import { deviceLinkViewSchema, suggestedLinkSchema } from './links.js';
 import { managedStatusSchema } from './supervisor.js';
-import { isReservedDeviceId } from './system-monitor.js';
 import { TAGS_PER_ROW_MAXIMUM } from './tags.js';
 import { timestampSchema } from './timestamp.js';
 
@@ -247,41 +245,21 @@ export const deviceRemovalSchema = z.object({
 export type DeviceRemoval = z.output<typeof deviceRemovalSchema>;
 
 /**
- * What adding a device accepts.
+ * What the owner decides about a device being added, however it is added (the wizard's Details
+ * step): its name and icon, its room and tags, and its driver's options.
  *
- * The owner chooses the id: it becomes every entity's `source` and the token `core` addresses
- * commands to, so it has to be something a person can read in a log - the form suggests one
- * from the name. `kindVersion` and `transport` are not accepted: they come from the bundle the
- * kind names, and a client that could set them could pair a profile with a transport it was
- * never written for.
+ * Never its id: the API makes the slug from the name (ROOT PLAN_INTEGRATIONS_V2.md D3), with
+ * `-2`, `-3` for a name already taken, so it reads in a log and nobody types one.
  */
-export const deviceCreateSchema = z.object({
-  id: integrationIdSchema.refine((id) => !isReservedDeviceId(id), {
-    message: 'Reserved for the platform',
-  }),
-
-  /** Which driver, as `vendor/driver`, from the drivers `GET /integrations/vendors` lists. */
-  kind: integrationKindIdSchema,
-
-  /**
-   * Which model, from the choices the driver offers. Required: the pick is what the row shows,
-   * and a driver serving six printers says nothing on its own.
-   */
-  model: z.string().min(1).max(64),
-
+const deviceDetailsSchema = z.object({
   /** What the owner calls it; the form starts it from the model. */
   name: z.string().trim().min(1).max(128),
 
   /** A catalogue icon; the driver's default when omitted. */
   icon: iconIdSchema.optional(),
 
-  /** The values the kind's `setup.transport` fields collected. */
-  transportConfig: jsonObjectSchema,
-
-  /** The values its `setup.options` fields collected. */
+  /** The values its driver's `options.json` fields collected. */
   options: jsonObjectSchema.default({}),
-
-  isEnabled: z.boolean().default(true),
 
   /** The room to put it in as it is added; none by default. */
   areaId: z.uuid().optional(),
@@ -290,26 +268,58 @@ export const deviceCreateSchema = z.object({
   tagIds: z.array(z.uuid()).max(TAGS_PER_ROW_MAXIMUM).default([]),
 });
 
-/** What adding a device accepts. */
+/**
+ * What adding a device by hand accepts: "Add it anyway" (ROOT PLAN_INTEGRATIONS_V2.md §5.8), for a
+ * device that did not answer when it was recognised. It is saved with no hardware id and stays
+ * `identifying` until it answers. Every other device is added by adopting its candidate.
+ *
+ * The driver is the connection's driver that lists the model. `kindVersion` and `transport` are
+ * not accepted: they come from the bundle, and a client that could set them could pair a driver
+ * with a transport it was never written for.
+ */
+export const deviceCreateSchema = deviceDetailsSchema.extend({
+  vendorId: z.string().regex(VENDOR_ID_PATTERN),
+
+  /** Which of the vendor's connections reaches it. */
+  connectionId: connectionIdSchema,
+
+  /** Which model, from the models of the connection's drivers: it decides the driver. */
+  model: z.string().min(1).max(64),
+
+  /** What the connection's fields collected. */
+  values: jsonObjectSchema,
+});
+
+/** What adding a device by hand accepts. */
 export type DeviceCreate = z.output<typeof deviceCreateSchema>;
 
 /**
- * What adopting a discovered device accepts: what the owner decides, and nothing the device said.
+ * What adopting a candidate accepts: what the owner decides, and nothing the device said.
  *
- * The driver and the address come from the candidate, and the API reads them from the hub rather
- * than from this body, so a client cannot adopt a device as another kind or point it elsewhere.
- * `model` is needed only when the candidate names a family rather than one model, and
- * `transportConfig` and `options` only for what discovery could not fill - a token, a password.
+ * The driver, the connection and the address come from the candidate, and the API reads them from
+ * the hub rather than from this body, so a client cannot adopt a device as another kind or point
+ * it elsewhere.
  */
-export const discoveryAdoptSchema = deviceCreateSchema
-  .omit({ kind: true, model: true, transportConfig: true, isEnabled: true })
-  .extend({
-    /** Which of the candidate's model choices, when it offers more than one. */
-    model: z.string().min(1).max(64).optional(),
+export const discoveryAdoptSchema = deviceDetailsSchema.extend({
+  /**
+   * Which model: one of the candidate's choices when it offers more than one, and required when
+   * its `model` is null - the driver is then the connection's driver that lists it.
+   */
+  model: z.string().min(1).max(64).optional(),
 
-    /** The fields of the driver's setup discovery left empty; the address is not among them. */
-    transportConfig: jsonObjectSchema.default({}),
-  });
+  /**
+   * For a device heard on the network: the fields of its connection discovery left empty - a
+   * password. Refused for a candidate recognised in the wizard or added by the platform, whose
+   * values the hub keeps.
+   */
+  transportConfig: jsonObjectSchema.default({}),
+
+  /**
+   * The device already in the house this one is a second way into (D12, the candidate's
+   * `twinOf`): the new device is linked to it.
+   */
+  asTwinOf: integrationIdSchema.optional(),
+});
 
 /** What adopting a discovered device accepts. */
 export type DiscoveryAdopt = z.output<typeof discoveryAdoptSchema>;
@@ -323,9 +333,10 @@ export type DiscoveryAdopt = z.output<typeof discoveryAdoptSchema>;
  * reason: changing either makes it a different device, and the honest way to express that is a
  * new device beside the old one.
  *
- * `transportConfig` and `options` are opaque here. Which host, which broker, which credentials
- * is the bundle's vocabulary, declared in its `setup.json`, and the API checks a change against
- * that declaration once it has fetched it from the hub.
+ * `options` is opaque here: the driver's vocabulary, declared in its `options.json`, which the API
+ * checks a change against once it has fetched it from the hub. The connection - the address and
+ * its credentials - is not changed here: the same hardware must answer at the new one first
+ * (D13), so it is changed through a pairing flow.
  */
 export const deviceUpdateSchema = z
   .object({
@@ -340,10 +351,12 @@ export const deviceUpdateSchema = z
     /** A corrected pick; checked against the driver's list, as on create. */
     model: z.string().min(1).max(64),
 
-    /** The transport's own configuration, checked by the transport rather than here. */
-    transportConfig: jsonObjectSchema,
+    /** Refused, with where it is changed instead. */
+    transportConfig: z.never({
+      message: 'Changed through POST /api/v1/devices/:deviceId/connection/pairing',
+    }),
 
-    /** Anything the bundle itself takes. */
+    /** Anything the driver takes. */
     options: jsonObjectSchema,
 
     /** The room to put it in, or null to take it out of the one it is in. */
@@ -360,28 +373,6 @@ export const deviceUpdateSchema = z
 
 /** What changing a device accepts. */
 export type DeviceUpdate = z.output<typeof deviceUpdateSchema>;
-
-/**
- * What trying a configuration accepts.
- *
- * `deviceId` names a device being edited: a secret field left blank in the form is filled
- * from what that device has sealed, so testing after changing the address does not mean
- * typing the password again.
- */
-export const deviceProbeRequestSchema = z.object({
-  kind: integrationKindIdSchema,
-  transportConfig: jsonObjectSchema,
-  deviceId: integrationIdSchema.optional(),
-});
-
-/** What trying a configuration accepts. */
-export type DeviceProbeRequest = z.output<typeof deviceProbeRequestSchema>;
-
-/** What trying a configuration found out, exactly as the hub reported it. */
-export const deviceProbeReplySchema = probeReplySchema;
-
-/** What trying a configuration found out. */
-export type DeviceProbeReply = z.output<typeof deviceProbeReplySchema>;
 
 /** One entity's target state inside a scene. */
 export const sceneMemberSchema = z.object({

@@ -126,14 +126,14 @@ function packageEntry(
 }
 
 /**
- * Sends one of a package's files.
+ * Sends one public file: a package's, an integration's card's.
  *
  * @param reply - Where it goes.
  * @param file - Its bytes and type.
  * @param cacheControl - How long it may be kept.
  * @returns The bytes.
  */
-function sendFile(reply: FastifyReply, file: PackageFile, cacheControl: string): Buffer {
+export function sendFile(reply: FastifyReply, file: PackageFile, cacheControl: string): Buffer {
   void reply
     .type(file.contentType)
     .header('cache-control', cacheControl)

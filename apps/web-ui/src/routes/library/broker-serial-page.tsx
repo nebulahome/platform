@@ -19,7 +19,6 @@ import { useSession } from '@/auth/session-store';
 import { toastFailure } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
-import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { BROKER_FALLBACK_MS, BROKER_QUERY_KEYS, BROKER_REFRESH_MS } from '@/library/brokers-api';
 import {
   fetchSerialDevices,
@@ -103,10 +102,6 @@ export function SerialBrokerPage() {
     queryFn: signalled(fetchSerialDevices),
   });
   const { roomOf } = useAreas();
-  const houseDevices = useQuery({
-    queryKey: LIBRARY_QUERY_KEYS.devices,
-    queryFn: signalled(fetchDevices),
-  });
 
   /** Reads the broker again. */
   const refresh = (): void => {
@@ -362,7 +357,6 @@ export function SerialBrokerPage() {
               target={{
                 mode: 'create',
                 vendor: open.vendor,
-                existingIds: (houseDevices.data ?? []).map((device) => device.id),
                 kind: open.driverKind,
                 serial: { portId: open.port.id, line: open.line },
               }}

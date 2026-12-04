@@ -23,7 +23,6 @@ import {
   automationRunSchema,
   automationTestReplySchema,
   automationViewSchema,
-  deviceProbeReplySchema,
   deviceRemovalSchema,
   deviceViewSchema,
   discoveredReplySchema,
@@ -63,8 +62,6 @@ import {
   type AutomationView,
   type CapabilityName,
   type DeviceCreate,
-  type DeviceProbeReply,
-  type DeviceProbeRequest,
   type DeviceUpdate,
   type DeviceRemoval,
   type DeviceView,
@@ -370,9 +367,11 @@ export async function fetchDevice(deviceId: string, signal?: AbortSignal): Promi
 }
 
 /**
- * Adds a device: the instance that reaches it and the row that names it, under one id.
+ * Adds a device by hand - "Add it anyway" - through one of its vendor's connections, as the
+ * connection's driver of the model picked. The server makes its id from its name.
  *
- * @param request - The id, the kind, the model, the name, the icon and what its form collected.
+ * @param request - The vendor and connection, the model, the name, the icon and what the form
+ * collected.
  * @returns The device as it now stands, its state as the hub reported it.
  */
 export async function createDevice(request: DeviceCreate): Promise<DeviceView> {
@@ -380,21 +379,30 @@ export async function createDevice(request: DeviceCreate): Promise<DeviceView> {
 }
 
 /**
- * Tries a configuration without saving it.
+ * Starts changing a device's connection: the hub checks the same hardware answers at the new
+ * values, and the server saves them when it does. A pairing flow, carried on by its id.
  *
- * @param request - Which kind, what was typed, and which device the blanks come from.
- * @returns The verdict and the hub's sentence about it. A configuration that does not work is a
- * reply, not a failure: `isReachable` is false and `detail` says why.
+ * @param deviceId - The device.
+ * @param values - What changed; a blank keeps what the device has.
+ * @returns The first step: connected and saved, a question, something to do elsewhere, or why
+ * it failed.
  */
-export async function probeDevice(request: DeviceProbeRequest): Promise<DeviceProbeReply> {
-  return apiRequest('/devices/probe', deviceProbeReplySchema, { method: 'POST', body: request });
+export async function beginConnectionEdit(
+  deviceId: string,
+  values: JsonObject,
+): Promise<PairingStep> {
+  return apiRequest(`/devices/${deviceId}/connection/pairing`, pairingStepSchema, {
+    method: 'POST',
+    body: { values },
+  });
 }
 
 /**
- * Changes a device: its name and icon, or its configuration.
+ * Changes a device: its name, icon, room, tags and options. Its connection is changed through
+ * {@link beginConnectionEdit}.
  *
- * `transportConfig` is merged by the server rather than replacing what is there, which is what
- * lets a form that was served a configuration without its secrets save without deleting them.
+ * `options` is merged by the server rather than replacing what is there, which is what lets a
+ * form that was served them without their secrets save without deleting them.
  *
  * @param deviceId - Which one.
  * @param request - The fields to change.
@@ -435,7 +443,8 @@ export async function previewDeviceRemoval(
 
 /**
  * Lists the devices the hub found on the network and nobody has added yet: the ones for the owner
- * to adopt. A device its vendor adds on its own is left out - it is being added, not proposed.
+ * to adopt. A device its vendor adds on its own is left out - it is being added, not proposed -
+ * and so is one recognised in the add wizard, which is the wizard's to adopt.
  *
  * @param signal - Cancels the request.
  * @returns Every device found for the owner to adopt, oldest first; none when the hub is away.
@@ -445,7 +454,7 @@ export async function fetchDiscovered(signal?: AbortSignal): Promise<DiscoveredD
     signal,
   });
 
-  return items.filter((item) => item.adoption === 'owner');
+  return items.filter((item) => item.adoption === 'owner' && item.isListed);
 }
 
 /**
@@ -466,8 +475,8 @@ export async function scanNetwork(vendorId: string): Promise<DiscoverReply> {
  * Adds a device the hub found, with what it found filled in.
  *
  * @param candidateId - Which device, as the list named it.
- * @param request - What the owner decided: the id, the name, the icon, the room, the tags, and
- * whatever the driver asks that discovery could not fill.
+ * @param request - What the owner decided: the name, the icon, the room, the tags, and whatever
+ * the driver asks that discovery could not fill.
  * @returns The device as it now stands.
  */
 export async function adoptDiscovered(

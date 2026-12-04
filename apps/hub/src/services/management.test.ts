@@ -3,7 +3,6 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { z } from 'zod';
 
 import { BusClient } from '@nebulahome/bus';
 import { FakeTransport } from '@nebulahome/bus/testing';
@@ -20,13 +19,10 @@ import {
   HUB_DISCOVERED_CONFIG_METHOD,
   HUB_DISCOVERED_METHOD,
   HUB_FORGET_METHOD,
-  HUB_PROBE_METHOD,
   HUB_RELOAD_METHOD,
   HUB_SERVICE,
   HUB_VENDOR_UI_METHOD,
   setupGroupSchema,
-  NotFoundError,
-  probeReplySchema,
   reloadReplySchema,
   vendorUiReplySchema,
   type DiscoveredDevice,
@@ -35,7 +31,7 @@ import {
   type ForgetReply,
   type ReloadReply,
 } from '@nebulahome/contracts';
-import { isSealed, openSecrets, sealSecrets, secretsKeyFrom } from '@nebulahome/db';
+import { isSealed, openSecrets, secretsKeyFrom } from '@nebulahome/db';
 import { createLogger } from '@nebulahome/logging';
 import {
   bundleManifestSchema,
@@ -43,46 +39,15 @@ import {
   composeDiscovery,
   connectionFileSchema,
   createDeclarativeIntegration,
-  defineTransport,
   integrationProfileSchema,
-  Registry,
   resolveDiscovery,
-  type Discovered,
-  type Transport,
 } from '@nebulahome/package-runtime';
 
 import type { LoadedBundle, LoadedVendor } from './bundles.js';
-import type { Detected } from './discovery.js';
 import { ManagementService } from './management.js';
 
 /** The sealing key the API and the hub would share. */
 const KEY = secretsKeyFrom('ab'.repeat(32));
-
-/**
- * A transport whose probe records what it was given and answers as told.
- *
- * @param probed - Where the configurations it saw are collected.
- * @param outcome - What the probe does: succeed with a sentence, or throw.
- * @returns The transport.
- */
-function fakeTransport(probed: unknown[], outcome: () => Promise<string>): Transport {
-  return defineTransport({
-    id: 'fake',
-    configSchema: z.object({ url: z.string().min(1), password: z.string().optional() }),
-    sessionKey: (config): string => `fake:${config.url}`,
-    open: (): never => {
-      throw new Error('not used by management');
-    },
-    scan: async function* scan(): AsyncGenerator<Discovered> {
-      yield* await Promise.resolve([]);
-    },
-    probe: async (config): Promise<string> => {
-      probed.push(config);
-
-      return outcome();
-    },
-  });
-}
 
 /**
  * A loaded bundle on the fake transport, asking for an address and a password.
@@ -229,8 +194,6 @@ function printerVendor(overrides: Partial<LoadedVendor> = {}): LoadedVendor {
 /** Everything one test needs. */
 type Harness = {
   readonly caller: BusClient;
-  readonly probed: unknown[];
-  readonly detected: { kind: string; transportConfig: unknown }[];
   readonly reloaded: string[];
   readonly forgotten: string[];
   readonly rescanned: string[];
@@ -239,7 +202,6 @@ type Harness = {
 
 /** What discovery answers, as a test varies it. */
 type DiscoveryAnswers = {
-  readonly detect?: () => Promise<Detected | undefined>;
   readonly discovered?: readonly DiscoveredDevice[];
   readonly adoptionConfig?: {
     readonly kind: string;
@@ -272,32 +234,22 @@ const PROPOSED: DiscoveredDevice = discoveredDeviceSchema.parse({
 });
 
 /**
- * Serves management over a fake bus, with a fake transport and one bundle.
+ * Serves management over a fake bus, with one bundle.
  *
- * @param outcome - What the transport's probe does.
  * @param answers - What discovery answers.
  * @returns The harness.
  */
-function harness(
-  outcome: () => Promise<string> = () => Promise.resolve('fake answered'),
-  answers: DiscoveryAnswers = {},
-): Harness {
+function harness(answers: DiscoveryAnswers = {}): Harness {
   const transport = new FakeTransport();
   const logger = createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' });
   const client = new BusClient({ transport, source: 'hub', logger, requestTimeoutMs: 500 });
   const caller = new BusClient({ transport, source: 'api', logger, requestTimeoutMs: 500 });
 
-  const probed: unknown[] = [];
-  const transports = new Registry<Transport>('transport');
-  transports.register(fakeTransport(probed, outcome));
-
   const reloaded: string[] = [];
   const forgotten: string[] = [];
   const rescanned: string[] = [];
-  const detected: { kind: string; transportConfig: unknown }[] = [];
   const service = new ManagementService({
     client,
-    transports,
     logger,
     secretsKey: KEY,
     vendors: (): readonly LoadedVendor[] => [answers.vendor ?? printerVendor()],
@@ -310,11 +262,6 @@ function harness(
       return vendorId === 'acme'
         ? { vendors: ['acme'], lookingForMs: 24_000 }
         : { vendors: [], lookingForMs: 0 };
-    },
-    detect: (kind, transportConfig): Promise<Detected | undefined> => {
-      detected.push({ kind, transportConfig });
-
-      return answers.detect?.() ?? Promise.resolve(undefined);
     },
     reload: (integrationId): Promise<ReloadReply> => {
       reloaded.push(integrationId);
@@ -333,8 +280,6 @@ function harness(
 
   return {
     caller,
-    probed,
-    detected,
     reloaded,
     forgotten,
     rescanned,
@@ -479,7 +424,7 @@ describe('the cards', () => {
    * @returns Both answers.
    */
   async function ask(vendor: LoadedVendor) {
-    const { caller, stop } = harness(undefined, { vendor });
+    const { caller, stop } = harness({ vendor });
     const catalogue = await caller.request(
       busSubjects.service(HUB_SERVICE, HUB_CATALOGUE_METHOD),
       {},
@@ -586,138 +531,9 @@ describe('the cards', () => {
   });
 });
 
-describe('trying a configuration', () => {
-  it('hands the configuration to the bundle transport and reports what it said', async () => {
-    const { caller, probed, stop } = harness();
-
-    const reply = await caller.request(
-      busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-      { kind: 'acme/fake-printer', transportConfig: { url: 'fake://1', password: 'pw' } },
-      probeReplySchema,
-    );
-
-    expect(reply).toEqual({ isReachable: true, detail: 'fake answered' });
-    expect(probed).toEqual([{ url: 'fake://1', password: 'pw' }]);
-    stop();
-  });
-
-  it('opens a sealed secret first, so an instance can be tested without retyping it', async () => {
-    const { caller, probed, stop } = harness();
-    const stored = sealSecrets({ url: 'fake://1', password: 'pw' }, ['password'], KEY);
-
-    await caller.request(
-      busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-      { kind: 'acme/fake-printer', transportConfig: stored },
-      probeReplySchema,
-    );
-
-    expect(probed).toEqual([{ url: 'fake://1', password: 'pw' }]);
-    stop();
-  });
-
-  it('reports a configuration that does not work as a verdict, not an error', async () => {
-    const { caller, stop } = harness(() =>
-      Promise.reject(new Error('fake://1 did not answer: ECONNREFUSED')),
-    );
-
-    const reply = await caller.request(
-      busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-      { kind: 'acme/fake-printer', transportConfig: { url: 'fake://1' } },
-      probeReplySchema,
-    );
-
-    expect(reply).toEqual({ isReachable: false, detail: 'fake://1 did not answer: ECONNREFUSED' });
-    stop();
-  });
-
-  it('names the field when the transport refuses the shape of the configuration', async () => {
-    const { caller, probed, stop } = harness();
-
-    const reply = await caller.request(
-      busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-      { kind: 'acme/fake-printer', transportConfig: { url: '' } },
-      probeReplySchema,
-    );
-
-    expect(reply.isReachable).toBe(false);
-    expect(reply.detail).toMatch(/url/u);
-    expect(probed).toEqual([]);
-    stop();
-  });
-
-  it('refuses a kind that is not loaded', async () => {
-    const { caller, stop } = harness();
-
-    await expect(
-      caller.request(
-        busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-        { kind: 'nothing/installed', transportConfig: {} },
-        probeReplySchema,
-      ),
-    ).rejects.toBeInstanceOf(NotFoundError);
-    stop();
-  });
-});
-
-describe('what the device says it is', () => {
-  it('says which driver and model the device is, when discovery can tell', async () => {
-    // The add form's Test preselects what the device reported, so the owner does not have to
-    // know that the box says P1 and the firmware says P1-EU.
-    const { caller, detected, stop } = harness(undefined, {
-      detect: () =>
-        Promise.resolve({ kind: 'acme/fake-printer', model: 'P1', modelChoices: ['P1'] }),
-    });
-    const stored = sealSecrets({ url: 'fake://1', password: 'pw' }, ['password'], KEY);
-
-    const reply = await caller.request(
-      busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-      { kind: 'acme/fake-printer', transportConfig: stored },
-      probeReplySchema,
-    );
-
-    expect(reply.detected).toEqual({
-      kind: 'acme/fake-printer',
-      model: 'P1',
-      modelChoices: ['P1'],
-    });
-    expect(detected).toEqual([
-      { kind: 'acme/fake-printer', transportConfig: { url: 'fake://1', password: 'pw' } },
-    ]);
-    stop();
-  });
-
-  it('still gives the verdict when discovery cannot tell, or fails', async () => {
-    const { caller, stop } = harness(undefined, {
-      detect: () => Promise.reject(new Error('the probe timed out')),
-    });
-
-    const reply = await caller.request(
-      busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-      { kind: 'acme/fake-printer', transportConfig: { url: 'fake://1' } },
-      probeReplySchema,
-    );
-
-    expect(reply).toEqual({ isReachable: true, detail: 'fake answered' });
-    stop();
-  });
-
-  it('does not ask what a device is at an address that did not answer', async () => {
-    const { caller, detected, stop } = harness(() => Promise.reject(new Error('ECONNREFUSED')));
-
-    await caller.request(
-      busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-      { kind: 'acme/fake-printer', transportConfig: { url: 'fake://1' } },
-      probeReplySchema,
-    );
-
-    expect(detected).toEqual([]);
-    stop();
-  });
-});
-
 describe('the devices discovery proposes', () => {
   it('lists them, as discovery holds them', async () => {
-    const { caller, stop } = harness(undefined, { discovered: [PROPOSED] });
+    const { caller, stop } = harness({ discovered: [PROPOSED] });
 
     const reply = await caller.request(
       busSubjects.service(HUB_SERVICE, HUB_DISCOVERED_METHOD),
@@ -730,7 +546,7 @@ describe('the devices discovery proposes', () => {
   });
 
   it('says what a judge gave one to be added with, sealing what its connection keeps secret', async () => {
-    const { caller, stop } = harness(undefined, {
+    const { caller, stop } = harness({
       adoptionConfig: {
         kind: 'acme/fake-printer',
         connectionId: 'lan',
@@ -754,7 +570,7 @@ describe('the devices discovery proposes', () => {
   });
 
   it("seals the secrets of the candidate's own connection, not of the first one", async () => {
-    const { caller, stop } = harness(undefined, {
+    const { caller, stop } = harness({
       adoptionConfig: {
         kind: 'acme/fake-printer',
         connectionId: 'cloud',

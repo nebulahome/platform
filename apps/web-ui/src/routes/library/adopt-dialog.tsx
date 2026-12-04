@@ -23,7 +23,6 @@ import { useTranslation } from 'react-i18next';
 
 import {
   isFieldShown,
-  suggestDeviceId,
   type DeviceView,
   type DiscoveredDevice,
   type IntegrationVendorView,
@@ -56,9 +55,6 @@ export type AdoptDialogTarget = {
 
   /** Its vendor, whose driver says what else the device needs. */
   readonly vendor: IntegrationVendorView;
-
-  /** The ids already taken, so the one made from the name is free. */
-  readonly existingIds: readonly string[];
 };
 
 /** What the dialog needs. */
@@ -203,7 +199,6 @@ export function AdoptDialog(props: AdoptDialogProps) {
      */
     mutationFn: async (values: { transportConfig: JsonObject; options: JsonObject }) =>
       adoptDiscovered(device?.id ?? '', {
-        id: suggestDeviceId(vendor?.id ?? '', name.trim(), target?.existingIds ?? []),
         name: name.trim(),
         ...(icon === null ? {} : { icon }),
         ...(choices.length > 1 ? { model } : {}),

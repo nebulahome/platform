@@ -11,7 +11,11 @@
  * packages' catalogue is `package:read`), and a vendor's bundle installed, updated or removed
  * (`integration:install`). Removing takes everything that came in through the vendor with it -
  * its devices, its accounts, its settings - and each install and removal is audited.
+ *
+ * And the files a vendor's dashboard cards are made of: public, as a package's interface files
+ * are - code, not the house's data, imported by the browser with no way to add a token.
  */
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import {
@@ -44,8 +48,10 @@ import {
   searchIntegrations,
 } from '../services/integration-install.js';
 import { listVendors, readVendor, updateVendorConfig } from '../services/integrations.js';
+import { readVendorUiFile } from '../services/vendor-ui.js';
 
 import { forRequest } from './devices.js';
+import { sendFile } from './packages.js';
 
 /** Which vendor a request is about. */
 const vendorParamsSchema = z.object({ vendorId: z.string().min(1).max(64) });
@@ -337,6 +343,50 @@ export function registerIntegrationRoutes(
       });
 
       return { wasSignedIn };
+    },
+  );
+}
+
+/**
+ * Registers the files a vendor's cards are made of: public, cached for good under their build.
+ *
+ * @param server - The server.
+ * @param context - The service's collaborators.
+ * @param basePath - The versioned prefix.
+ */
+export function registerVendorFileRoutes(
+  server: FastifyInstance,
+  context: ApiContext,
+  basePath: string,
+): void {
+  const fileParamsSchema = z.object({
+    vendorId: z.string().regex(VENDOR_ID_PATTERN),
+
+    /** Its build: a new one is another address, never a stale cache. */
+    build: z.string().regex(/^[0-9A-Za-z.+-]{1,96}$/),
+    '*': z.string().min(1).max(512),
+  });
+
+  server.get(
+    `${basePath}/integrations/vendors/:vendorId/ui/:build/*`,
+
+    /**
+     * Serves one file of a vendor's cards.
+     *
+     * @param request - Which vendor, which build, which file.
+     * @param reply - Where it goes.
+     * @returns The file.
+     */
+    async (request: FastifyRequest, reply: FastifyReply): Promise<Buffer> => {
+      const params = fileParamsSchema.parse(request.params);
+      const file = await readVendorUiFile(
+        forRequest(context, request.traceId),
+        params.vendorId,
+        params.build,
+        params['*'],
+      );
+
+      return sendFile(reply, file, 'public, max-age=31536000, immutable');
     },
   );
 }

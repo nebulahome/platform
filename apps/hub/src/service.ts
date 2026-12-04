@@ -160,7 +160,6 @@ import { CameraService, type CameraOwner } from './services/cameras.js';
 import {
   discoveryVendorsOf,
   DiscoveryService,
-  type Detected,
   type DiscoveryVendor,
 } from './services/discovery.js';
 import { importHistory } from './services/history-import.js';
@@ -785,7 +784,6 @@ export class HubService {
 
     this.#managementService = new ManagementService({
       client: this.#client,
-      transports: this.#transports,
       logger: options.logger,
       secretsKey: this.#secretsKey,
 
@@ -845,16 +843,6 @@ export class HubService {
        */
       rescan: (vendorId: string): DiscoverReply =>
         this.#discovery?.rescan(vendorId) ?? { vendors: [], lookingForMs: 0 },
-
-      /**
-       * Says which driver and model a configuration being tried reaches.
-       *
-       * @param kind - The driver the form is on.
-       * @param transportConfig - The configuration, secrets opened.
-       * @returns The driver and model, or undefined when discovery cannot tell.
-       */
-      detect: async (kind: string, transportConfig: JsonObject): Promise<Detected | undefined> =>
-        this.#discovery?.detect(kind, transportConfig),
 
       /**
        * Matches one instance to its registry row.

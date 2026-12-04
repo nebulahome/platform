@@ -155,13 +155,6 @@ export type TypedCandidate = {
   readonly adoptConfig: JsonObject;
 };
 
-/** Which driver and model a configuration being tried reaches. */
-export type Detected = {
-  readonly kind: string;
-  readonly model: string | null;
-  readonly modelChoices: readonly string[];
-};
-
 /** What discovery needs. */
 export type DiscoveryServiceOptions = {
   readonly vendors: readonly DiscoveryVendor[];
@@ -999,49 +992,6 @@ export class DiscoveryService {
   }
 
   /**
-   * Says which driver and model a configuration being tried reaches.
-   *
-   * What the add form's Test asks, so that it can preselect the model the device says it is. Only
-   * for a vendor whose discovery probes: the address is asked exactly as discovery would ask it.
-   *
-   * @param kind - The driver the form is on, which names the vendor.
-   * @param transportConfig - The configuration being tried, complete.
-   * @returns The driver and model, or undefined when the vendor does not probe or nothing takes
-   * the device.
-   */
-  public async detect(kind: string, transportConfig: JsonObject): Promise<Detected | undefined> {
-    const [vendorId = '', driverId = ''] = kind.split('/');
-    // The vendor's connection that probes and reaches the driver: a vendor has one entry each.
-    const vendor = this.#options.vendors.find(
-      (candidate) =>
-        candidate.id === vendorId &&
-        candidate.discovery.plan.discovery.probe !== undefined &&
-        candidate.discovery.plan.drivers.some((driver) => driver.id === driverId),
-    );
-    const probe = vendor?.discovery.plan.discovery.probe;
-
-    if (vendor === undefined || probe === undefined) {
-      return undefined;
-    }
-
-    const found = await this.#probe(vendor.id, probe, transportConfig);
-
-    if (found === undefined) {
-      return undefined;
-    }
-
-    const association = this.#associate(vendor, found.payload, found).association;
-
-    return association === null
-      ? undefined
-      : {
-          kind: `${vendor.id}/${association.driverId}`,
-          model: association.model,
-          modelChoices: association.modelChoices,
-        };
-  }
-
-  /**
    * Asks an address what a connection's identify rules say to ask it: the owner typed it in the
    * wizard. Asked as discovery asks an address it heard, the vendor's settings beneath.
    *
@@ -1112,9 +1062,8 @@ export class DiscoveryService {
         vendorId,
         driverId: association.driverId,
         kind: `${vendorId}/${association.driverId}`,
-        // shortcut: `source` has no word for a typed address and `origin` says it; F4 may drop
-        // `source` for `origin`.
-        source: 'module',
+        // Nothing heard it: `origin` says it was typed.
+        source: null,
         address: addressOf(typed.transportConfig).slice(0, 256),
         externalId: identity.externalId?.slice(0, 256) ?? null,
         name: identity.name?.slice(0, 256) ?? null,

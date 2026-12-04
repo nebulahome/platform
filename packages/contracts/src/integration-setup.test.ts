@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  asksAnythingRequired,
   integrationSetupSchema,
   isFieldShown,
   pollIntervalMsOf,
@@ -354,38 +353,6 @@ describe('secretKeysOf', () => {
   it('lists the fields whose values must never be stored or shown as typed', () => {
     expect(secretKeysOf(integrationSetupSchema.parse(printer()).transport)).toEqual(['password']);
     expect(secretKeysOf(everyKind().transport)).toEqual([]);
-  });
-});
-
-describe('asksAnythingRequired', () => {
-  it('is true when either group has a field the owner must answer', () => {
-    expect(asksAnythingRequired(integrationSetupSchema.parse(printer()))).toBe(true);
-    expect(
-      asksAnythingRequired(
-        integrationSetupSchema.parse({
-          transport: { fields: [] },
-          options: {
-            fields: [{ key: 'account', type: 'text', label: 'Account', isRequired: true }],
-          },
-        }),
-      ),
-    ).toBe(true);
-  });
-
-  it('is false for a declaration of optional fields, constants, or nothing at all', () => {
-    // What decides whether a vendor "needs setting up" before its devices can connect. A
-    // constant is the bundle's answer, not the owner's, and an optional field can wait.
-    expect(
-      asksAnythingRequired(
-        integrationSetupSchema.parse({
-          transport: {
-            constants: { region: 'eu' },
-            fields: [{ key: 'label', type: 'text', label: 'Label' }],
-          },
-        }),
-      ),
-    ).toBe(false);
-    expect(asksAnythingRequired(integrationSetupSchema.parse({ transport: {} }))).toBe(false);
   });
 });
 

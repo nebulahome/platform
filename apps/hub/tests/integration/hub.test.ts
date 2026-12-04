@@ -31,11 +31,9 @@ import {
   CORE_UNREGISTER_METHOD,
   forgetReplySchema,
   HUB_FORGET_METHOD,
-  HUB_PROBE_METHOD,
   HUB_RELOAD_METHOD,
   HUB_SERVICE,
   NotFoundError,
-  probeReplySchema,
   registerDeviceRequestSchema,
   reloadReplySchema,
   unregisterDeviceRequestSchema,
@@ -735,35 +733,6 @@ describe('matching an instance to its row on request', () => {
         .update(schema.registry.devices)
         .set({ isEnabled: false })
         .where(eq(schema.registry.devices.slug, printer));
-      await stop();
-    }
-  }, 30_000);
-
-  it('tries a sealed configuration against the broker and says it connected', async () => {
-    const { stop } = await startHub();
-    const caller = new BusClient({
-      transport: bus.transport,
-      source: 'api',
-      logger,
-      requestTimeoutMs: 15_000,
-    });
-
-    try {
-      const [row] = await loadInstances(database.db).then((instances) =>
-        instances.filter((instance) => instance.id === printer),
-      );
-
-      const reply = await caller.request(
-        busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-        { kind: 'acme/printer', transportConfig: row?.transportConfig ?? {}, timeoutMs: 5000 },
-        probeReplySchema,
-      );
-
-      expect(reply).toEqual({
-        isReachable: true,
-        detail: `Connected to ${BROKER} as bblp`,
-      });
-    } finally {
       await stop();
     }
   }, 30_000);

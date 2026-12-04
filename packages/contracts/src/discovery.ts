@@ -63,7 +63,8 @@ export const discoveredDeviceSchema = z.object({
   /** The driver, as `vendor/driver`: what adopting it adds. */
   kind: integrationKindIdSchema,
 
-  source: z.enum(DISCOVERY_SOURCES),
+  /** How it was heard; null for one nothing heard, recognised in the wizard (`origin: typed`). */
+  source: z.enum(DISCOVERY_SOURCES).nullable(),
 
   /** Where it is, as the card shows it: the host, with a port when it is not the usual one. */
   address: z.string().min(1).max(256),

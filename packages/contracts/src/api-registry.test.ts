@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import {
   deviceCreateSchema,
-  deviceProbeRequestSchema,
   deviceUpdateSchema,
   deviceViewSchema,
   integrationVendorConfigUpdateSchema,
@@ -94,126 +93,57 @@ describe('deviceViewSchema', () => {
   });
 });
 
+/** "Add it anyway" as the wizard sends it, for tests that vary one field. */
+const ADD_ANYWAY = {
+  vendorId: 'bambu-lab',
+  connectionId: 'lan',
+  model: 'X1C',
+  name: 'X1C',
+  values: { url: 'mqtts://192.168.1.60:8883', password: '12345678' },
+};
+
 describe('deviceCreateSchema', () => {
-  it('needs an id, a kind, a model, a name and a transport configuration, and switches the device on', () => {
-    const parsed = deviceCreateSchema.parse({
-      id: 'bambu-lab-x1c',
-      kind: 'bambu-lab/printer',
-      model: 'X1C',
-      name: 'X1C',
-      transportConfig: { url: 'mqtts://192.168.1.60:8883', password: '12345678' },
-    });
+  it('needs a vendor, a connection, a model, a name and the values; no id, no kind', () => {
+    const parsed = deviceCreateSchema.parse({ ...ADD_ANYWAY, id: 'mine', kind: 'bambu-lab/x' });
 
-    expect([parsed.isEnabled, parsed.options, parsed.icon]).toEqual([true, {}, undefined]);
+    expect([parsed.options, parsed.icon, parsed.tagIds, 'id' in parsed, 'kind' in parsed]).toEqual([
+      {},
+      undefined,
+      [],
+      false,
+      false,
+    ]);
   });
 
-  it('holds the id to the instance id pattern', () => {
-    expect(
-      deviceCreateSchema.safeParse({
-        id: 'Bambu Lab',
-        kind: 'bambu-lab/printer',
-        model: 'X1C',
-        name: 'X1C',
-        transportConfig: {},
-      }).success,
-    ).toBe(false);
-  });
-
-  it.each(['system', 'derived'])('refuses the id %s, which the platform keeps for itself', (id) => {
-    // The id becomes every entity's source, and these two are the sources of the entities the
-    // platform produces: a device called `system` would answer for the machine's own readings.
-    expect(
-      deviceCreateSchema.safeParse({
-        id,
-        kind: 'bambu-lab/printer',
-        model: 'X1C',
-        name: 'X1C',
-        transportConfig: {},
-      }).success,
-    ).toBe(false);
-  });
-
-  it('holds the kind to vendor/driver', () => {
-    expect(
-      deviceCreateSchema.safeParse({
-        id: 'bambu-lab-x1c',
-        kind: 'bambu-lab',
-        model: 'X1C',
-        name: 'X1C',
-        transportConfig: {},
-      }).success,
-    ).toBe(false);
+  it('holds the vendor and the connection to their id patterns', () => {
+    expect(deviceCreateSchema.safeParse({ ...ADD_ANYWAY, vendorId: 'Bambu Lab' }).success).toBe(
+      false,
+    );
+    expect(deviceCreateSchema.safeParse({ ...ADD_ANYWAY, connectionId: 'L A N' }).success).toBe(
+      false,
+    );
   });
 
   it('requires a name, trimmed', () => {
     // The name is what both pages show for the row. A blank one would be a device listed as
     // nothing, and a padded one would sort apart from its neighbours.
-    expect(
-      deviceCreateSchema.safeParse({
-        id: 'bambu-lab-x1c',
-        kind: 'bambu-lab/printer',
-        model: 'X1C',
-        name: '   ',
-        transportConfig: {},
-      }).success,
-    ).toBe(false);
-    expect(
-      deviceCreateSchema.parse({
-        id: 'bambu-lab-x1c',
-        kind: 'bambu-lab/printer',
-        model: 'X1C',
-        name: '  Studio printer ',
-        transportConfig: {},
-      }).name,
-    ).toBe('Studio printer');
+    expect(deviceCreateSchema.safeParse({ ...ADD_ANYWAY, name: '   ' }).success).toBe(false);
+    expect(deviceCreateSchema.parse({ ...ADD_ANYWAY, name: '  Studio printer ' }).name).toBe(
+      'Studio printer',
+    );
   });
 
   it('holds the icon to the catalogue id shape', () => {
-    expect(
-      deviceCreateSchema.safeParse({
-        id: 'bambu-lab-x1c',
-        kind: 'bambu-lab/printer',
-        model: 'X1C',
-        name: 'X1C',
-        icon: 'Printer Icon',
-        transportConfig: {},
-      }).success,
-    ).toBe(false);
+    expect(deviceCreateSchema.safeParse({ ...ADD_ANYWAY, icon: 'Printer Icon' }).success).toBe(
+      false,
+    );
   });
-});
 
-describe('deviceCreateSchema room', () => {
-  it('lets a device be added straight into a room', () => {
-    const areaId = '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f';
+  it('lets a device be added straight into a room, tagged', () => {
+    const id = '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f';
+    const parsed = deviceCreateSchema.parse({ ...ADD_ANYWAY, areaId: id, tagIds: [id] });
 
-    expect(
-      deviceCreateSchema.parse({
-        id: 'bambu-lab-x1c',
-        kind: 'bambu-lab/printer',
-        model: 'X1C',
-        name: 'X1C',
-        transportConfig: {},
-        areaId,
-      }).areaId,
-    ).toBe(areaId);
-  });
-});
-
-describe('deviceCreateSchema tags', () => {
-  it('lets a device be tagged as it is added, and starts it untagged otherwise', () => {
-    const request = {
-      id: 'shelly-bench',
-      kind: 'shelly/1pm-mini-g3',
-      model: '1PM Mini Gen3',
-      name: 'Bench relay',
-      transportConfig: { host: '192.168.1.40' },
-    };
-
-    expect(deviceCreateSchema.parse(request).tagIds).toEqual([]);
-    expect(
-      deviceCreateSchema.parse({ ...request, tagIds: ['018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f'] })
-        .tagIds,
-    ).toEqual(['018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f']);
+    expect([parsed.areaId, parsed.tagIds]).toEqual([id, [id]]);
   });
 });
 
@@ -226,6 +156,12 @@ describe('deviceUpdateSchema', () => {
     expect(deviceUpdateSchema.parse({ name: 'Studio printer' })).toEqual({
       name: 'Studio printer',
     });
+  });
+
+  it('refuses a transport configuration, naming the route that changes it', () => {
+    const parsed = deviceUpdateSchema.safeParse({ transportConfig: { host: '192.168.1.2' } });
+
+    expect(parsed.error?.issues[0]?.message).toContain('/connection/pairing');
   });
 
   it('lets the owner clear the icon', () => {
@@ -250,24 +186,6 @@ describe('deviceUpdateSchema', () => {
     expect(deviceUpdateSchema.parse({ tagIds }).tagIds).toEqual(tagIds);
     expect(deviceUpdateSchema.parse({ tagIds: [] }).tagIds).toEqual([]);
     expect(deviceUpdateSchema.safeParse({ tagIds: ['exterior'] }).success).toBe(false);
-  });
-});
-
-describe('deviceProbeRequestSchema', () => {
-  it('names the device being edited, so its kept secrets can stand in for the blanks', () => {
-    const parsed = deviceProbeRequestSchema.parse({
-      kind: 'bambu-lab/printer',
-      transportConfig: { url: 'mqtts://192.168.1.60:8883' },
-      deviceId: 'bambu-lab-x1c',
-    });
-
-    expect(parsed.deviceId).toBe('bambu-lab-x1c');
-  });
-
-  it('works for a device that does not exist yet', () => {
-    expect(
-      deviceProbeRequestSchema.parse({ kind: 'bambu-lab/printer', transportConfig: {} }).deviceId,
-    ).toBeUndefined();
   });
 });
 

@@ -5,8 +5,8 @@
  * what they check and blind to two things only a row can show. What the driver hands back for
  * `lastUpdatedAt`: an aggregate over `entity_states` is not a column, and comes back as
  * Postgres' own text unless the query says otherwise. And what a save changes: the form sends
- * the whole connection half back with a rename, and only a difference from the row may cost the
- * hub a restart.
+ * its options back with a rename, and only a difference from the row may cost the hub a restart;
+ * a changed connection is saved once the hub found the same hardware answering at it.
  *
  * Needs the development stack: `pnpm infra:up` and
  * `pnpm db:migrate`. Every row is scoped to an id unique to the run and removed afterwards.
@@ -18,15 +18,24 @@ import { and, eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { ConflictError, deviceViewSchema } from '@nebulahome/contracts';
-import { createDatabase, schema, sealSecret, secretsKeyFrom, type Database } from '@nebulahome/db';
+import { ConflictError, deviceViewSchema, type JsonObject } from '@nebulahome/contracts';
+import {
+  createDatabase,
+  openSecrets,
+  schema,
+  sealSecret,
+  secretsKeyFrom,
+  type Database,
+} from '@nebulahome/db';
 import { createLogger, type PlatformLogger } from '@nebulahome/logging';
 
 import { listDevices, type DevicesContext } from '@/services/devices.js';
 import {
   bearer,
+  accountRequests,
   buildTestServer,
   DISCOVERED_PRINTER,
+  EDIT_FLOW_ID,
   forgotten,
   makeCoreRefuse,
   reloaded,
@@ -357,13 +366,12 @@ describe('changing a device through the route', () => {
   it('renames without a restart when the connection half comes back unchanged', async () => {
     reloaded.length = 0;
 
-    // What the form sends: everything it holds, the secret left blank to keep the saved one.
+    // What the form sends: everything it holds.
     const { status, body } = await patch({
       name: 'Studio printer',
       icon: 'printer',
       isEnabled: true,
       model: 'X1C',
-      transportConfig: { url: 'mqtts://192.168.1.60:8883' },
       options: {},
     });
 
@@ -372,18 +380,67 @@ describe('changing a device through the route', () => {
     expect(reloaded).toEqual([]);
   });
 
-  it('asks the hub to start the instance again when the address differs', async () => {
+  it('saves a changed address once the same printer answered there, with the code it asked', async () => {
     reloaded.length = 0;
 
-    const { status } = await patch({
-      name: 'Studio printer',
-      isEnabled: true,
-      transportConfig: { url: 'mqtts://192.168.1.61:8883' },
-      options: {},
+    const authorization = await bearer('device:write');
+    const begun = await server.inject({
+      method: 'POST',
+      url: `/api/v1/devices/${instanceId}/connection/pairing`,
+      headers: { authorization },
+      payload: { values: { url: 'mqtts://192.168.1.61:8883' } },
     });
+    // The hub is sent the device's own values beneath what changed: its kept code among them.
+    const sent = accountRequests.at(-1)?.payload as { values: Record<string, unknown> };
 
-    expect(status).toBe(200);
+    expect(begun.statusCode).toBe(200);
+    expect(begun.json()).toMatchObject({ kind: 'ask', flowId: EDIT_FLOW_ID });
+    expect(openSecrets(sent.values as JsonObject, SECRETS_KEY)).toMatchObject({
+      url: 'mqtts://192.168.1.61:8883',
+      password: '12345678',
+    });
+    expect(reloaded).toEqual([]);
+
+    const answered = await server.inject({
+      method: 'POST',
+      url: `/api/v1/pairing/${EDIT_FLOW_ID}/answer`,
+      headers: { authorization },
+      payload: { answers: { password: '87654321' } },
+    });
+    const [row] = await database.db
+      .select({ transportConfig: schema.registry.devices.transportConfig })
+      .from(schema.registry.devices)
+      .where(eq(schema.registry.devices.slug, instanceId));
+    const stored = row?.transportConfig as JsonObject;
+
+    expect(answered.statusCode).toBe(200);
+    expect(answered.json()).toMatchObject({
+      kind: 'connected',
+      result: { type: 'updated', deviceId: instanceId },
+    });
+    expect(stored['password']).toMatchObject({ $sealed: expect.any(String) as unknown });
+    expect(openSecrets(stored, SECRETS_KEY)).toEqual({
+      url: 'mqtts://192.168.1.61:8883',
+      username: 'bblp',
+      shouldVerifyCertificate: false,
+      password: '87654321',
+    });
     expect(reloaded).toEqual([instanceId]);
+
+    const audited = await database.db
+      .select({ details: schema.system.auditLog.details })
+      .from(schema.system.auditLog)
+      .where(
+        and(
+          eq(schema.system.auditLog.action, 'device.update'),
+          eq(schema.system.auditLog.resourceId, instanceId),
+        ),
+      );
+
+    expect(audited.map((entry) => entry.details)).toContainEqual({
+      via: 'pairing',
+      changed: ['url', 'password'],
+    });
   });
 
   it('asks again when the device is switched off, and for nothing else', async () => {
@@ -689,11 +746,7 @@ describe('a device part of another', () => {
       method: 'POST',
       url: `/api/v1/discovery/${DISCOVERED_PRINTER.id}/adopt`,
       headers: { authorization: await bearer('device:write') },
-      payload: {
-        id: `${instanceId}-again`,
-        name: 'Workshop again',
-        transportConfig: { password: '12345678' },
-      },
+      payload: { name: 'Workshop again', transportConfig: { password: '12345678' } },
     });
 
     expect(response.statusCode).toBe(409);

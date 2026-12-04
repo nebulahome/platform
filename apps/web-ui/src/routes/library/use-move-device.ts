@@ -3,9 +3,9 @@
  *
  * A device whose lease changed answers at an address its row does not name, and discovery
  * proposes it as moved rather than following it: a device on the network claiming another's id
- * is not proof that it is that device. The owner who recognises it moves it here, which is an
- * ordinary edit of the device's address - the rest of its settings, secrets included, merge
- * back as they were - and the hub reconnects it at the new one.
+ * is not proof that it is that device. The owner who recognises it moves it here, which is a
+ * change of the device's connection: the hub checks the same hardware answers at the new address,
+ * the rest of its settings - secrets included - are kept, and it reconnects there.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -14,7 +14,7 @@ import { toast } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
-import { LIBRARY_QUERY_KEYS, updateDevice } from '@/library/api';
+import { beginConnectionEdit, cancelPairing, fetchDevice, LIBRARY_QUERY_KEYS } from '@/library/api';
 
 /** What a page gets to move devices with. */
 export type MoveDevice = {
@@ -38,7 +38,7 @@ export function useMoveDevice(): MoveDevice {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     /**
-     * Writes the found address over the device's own.
+     * Changes the device's connection to the found address.
      *
      * @param found - The found device.
      * @returns The device as it now stands.
@@ -48,7 +48,19 @@ export function useMoveDevice(): MoveDevice {
         throw new Error('This device is not one already added');
       }
 
-      return updateDevice(found.movedFrom.deviceId, { transportConfig: found.transportConfig });
+      const step = await beginConnectionEdit(found.movedFrom.deviceId, found.transportConfig);
+
+      if (step.kind === 'connected') {
+        return fetchDevice(found.movedFrom.deviceId);
+      }
+
+      // shortcut: a device that asks something more at its new address is not moved here; the
+      // edit-connection steps of the add wizard (F6) answer it.
+      if (step.kind === 'ask' || step.kind === 'link') {
+        await cancelPairing(step.flowId);
+      }
+
+      throw new Error(step.message);
     },
 
     /**

@@ -3,32 +3,42 @@
  * its own permission, and the three that carry any flow on by its id - answer, poll, cancel -
  * under the permission it was begun with.
  *
- * Only an account's sign-in begins here so far; the device and changed-connection flows add their
- * begin routes the same way, with `device:write` (F4).
+ * Three flows begin here: an account's sign-in (`integration:configure`), a device recognised
+ * through a connection, and a device's changed connection (both `device:write`). A changed
+ * connection the hub found to be the same hardware is saved here, as `services/devices.ts`
+ * `saveEditedConnection` writes it.
  */
 import { z } from 'zod';
 
-import { pairingStepSchema, type PairingStep } from '@nebulahome/contracts';
+import { connectionIdSchema, pairingStepSchema, type PairingStep } from '@nebulahome/contracts';
 
 import { requirePermission } from '../auth/permissions.js';
 import type { ApiContext } from '../context.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
 import { beginSignIn } from '../services/accounts.js';
 import { auditOrigin, type AuditRoute } from '../services/audit.js';
+import { saveEditedConnection } from '../services/devices.js';
 import {
   answerPairing,
+  beginConnectionPairing,
+  beginEditPairing,
   cancelPairing,
+  devicePairingBodySchema,
   pairingAnswerBodySchema,
   pairingBeginBodySchema,
   PairingFlows,
   pollPairing,
+  withAnswers,
   type PairingFlow,
 } from '../services/pairing.js';
 
-import { forRequest } from './devices.js';
+import { deviceParamsSchema, forRequest } from './devices.js';
 
 /** Which vendor a request is about. */
 const vendorParamsSchema = z.object({ vendorId: z.string().min(1).max(64) });
+
+/** Which connection of which vendor a request is about. */
+const connectionParamsSchema = vendorParamsSchema.extend({ connectionId: connectionIdSchema });
 
 /** Which flow a request is about. */
 const flowParamsSchema = z.object({ flowId: z.uuid() });
@@ -43,10 +53,12 @@ export function registerPairingRoutes(environment: RouteEnvironment, context: Ap
   const flows = new PairingFlows(context.now);
 
   /**
-   * Notes a step of a flow, and records in the audit log what one that ended connected did.
+   * Notes a step of a flow; saves a changed connection the hub found to be the same hardware;
+   * and records in the audit log what a flow that ended connected did. Candidates recognised are
+   * not audited: adopting one is.
    *
-   * @param route - Who asked, and from where.
-   * @param flow - The flow's permission and owner.
+   * @param route - Who asked, from where, under which trace.
+   * @param flow - The flow's permission and owner, and for a changed connection what to save.
    * @param step - What the hub answered.
    * @param flowId - The flow, when it was carried on rather than begun.
    * @returns The step, to answer with.
@@ -58,6 +70,30 @@ export function registerPairingRoutes(environment: RouteEnvironment, context: Ap
     flowId?: string,
   ): Promise<PairingStep> => {
     flows.note(step, flow, flowId);
+
+    if (
+      step.kind === 'connected' &&
+      step.result.type === 'updated' &&
+      flow.target.owner === 'edit' &&
+      flow.values !== undefined
+    ) {
+      // The device the flow was begun for, whatever the hub's answer names.
+      const device = await saveEditedConnection(
+        forRequest(context, route.request.traceId),
+        flow.target.deviceId,
+        flow.values,
+      );
+
+      // The field names, not the values: a connection carries credentials.
+      await context.audit.record({
+        action: 'device.update',
+        resourceType: 'device',
+        resourceId: device.id,
+        result: 'success',
+        ...auditOrigin(route),
+        details: { via: 'pairing', changed: Object.keys(flow.values) },
+      });
+    }
 
     if (step.kind === 'connected' && step.result.type === 'account') {
       const vendorId = flow.target.owner === 'account' ? flow.target.vendorId : '';
@@ -119,6 +155,94 @@ export function registerPairingRoutes(environment: RouteEnvironment, context: Ap
     environment,
     {
       method: 'POST',
+      url: '/integrations/vendors/:vendorId/connections/:connectionId/pairing',
+      summary: 'Start recognising a device at what the owner typed, through a connection',
+      tag: 'Pairing',
+      permission: 'device:write',
+      params: connectionParamsSchema,
+      body: devicePairingBodySchema,
+      response: pairingStepSchema,
+      successStatus: 200,
+    },
+
+    /**
+     * Recognises the device at what the owner typed.
+     *
+     * @param route - The values, the vendor and connection, and who is asking.
+     * @returns The first step: the candidates recognised, a question, something to do elsewhere,
+     * or why it failed.
+     */
+    async (route): Promise<PairingStep> => {
+      requirePermission(route.identity, 'device:write');
+
+      const step = await beginConnectionPairing(
+        forRequest(context, route.request.traceId),
+        route.params.vendorId,
+        route.params.connectionId,
+        route.body,
+      );
+
+      return stepped(
+        route,
+        {
+          permission: 'device:write',
+          target: {
+            owner: 'connection',
+            vendorId: route.params.vendorId,
+            connectionId: route.params.connectionId,
+          },
+        },
+        step,
+      );
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'POST',
+      url: '/devices/:deviceId/connection/pairing',
+      summary: "Change a device's connection, once the same hardware answers at it",
+      tag: 'Pairing',
+      permission: 'device:write',
+      params: deviceParamsSchema,
+      body: devicePairingBodySchema,
+      response: pairingStepSchema,
+      successStatus: 200,
+    },
+
+    /**
+     * Checks what answers at the changed values, and saves them when it is the same device.
+     *
+     * @param route - What changed, the device, and who is asking.
+     * @returns The first step: connected and saved, a question, something to do elsewhere, or
+     * why it failed - another device answering among the reasons.
+     */
+    async (route): Promise<PairingStep> => {
+      requirePermission(route.identity, 'device:write');
+
+      const { step, values } = await beginEditPairing(
+        forRequest(context, route.request.traceId),
+        route.params.deviceId,
+        route.body,
+      );
+
+      return stepped(
+        route,
+        {
+          permission: 'device:write',
+          target: { owner: 'edit', deviceId: route.params.deviceId },
+          values,
+        },
+        step,
+      );
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'POST',
       url: '/pairing/:flowId/answer',
       summary: 'Answer what a pairing asked; needs the permission it was begun with',
       tag: 'Pairing',
@@ -143,7 +267,12 @@ export function registerPairingRoutes(environment: RouteEnvironment, context: Ap
         route.body.answers,
       );
 
-      return stepped(route, flow, step, route.params.flowId);
+      return stepped(
+        route,
+        withAnswers(flow, route.body.answers, context.secretsKey),
+        step,
+        route.params.flowId,
+      );
     },
   );
 

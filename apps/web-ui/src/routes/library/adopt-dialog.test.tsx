@@ -233,7 +233,7 @@ function renderDialog(target: AdoptDialogTarget) {
 
 describe('AdoptDialog', () => {
   it('starts from what the device said, and asks only for what discovery could not fill', () => {
-    renderDialog({ device: found(), vendor: BAMBU, existingIds: [] });
+    renderDialog({ device: found(), vendor: BAMBU });
 
     expect(screen.getByRole('dialog', { name: 'Adopt Workshop' })).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Workshop');
@@ -242,12 +242,11 @@ describe('AdoptDialog', () => {
     expect(screen.queryByLabelText('Model')).toBeNull();
   });
 
-  it('adds the device under an id made from its name, with what was typed', async () => {
+  it('adds the device under its name, with what was typed; the server makes its id', async () => {
     vi.mocked(adoptDiscovered).mockResolvedValue(ADOPTED);
     const { onAdopted } = renderDialog({
       device: found(),
       vendor: BAMBU,
-      existingIds: ['bambu-lab-workshop'],
     });
 
     fireEvent.change(screen.getByLabelText('Access code'), { target: { value: '12345678' } });
@@ -257,7 +256,6 @@ describe('AdoptDialog', () => {
       expect(onAdopted).toHaveBeenCalledWith(ADOPTED);
     });
     expect(adoptDiscovered).toHaveBeenCalledWith('0123456789abcdef', {
-      id: 'bambu-lab-workshop-2',
       name: 'Workshop',
       icon: 'printer',
       tagIds: [],
@@ -267,7 +265,7 @@ describe('AdoptDialog', () => {
   });
 
   it('stops at a field the driver needs and nobody filled, before asking the server', () => {
-    renderDialog({ device: found(), vendor: BAMBU, existingIds: [] });
+    renderDialog({ device: found(), vendor: BAMBU });
 
     fireEvent.click(screen.getByRole('button', { name: 'Adopt' }));
 
@@ -279,7 +277,6 @@ describe('AdoptDialog', () => {
     renderDialog({
       device: found({ name: null, model: null, modelChoices: ['X1C', 'P1S'] }),
       vendor: BAMBU,
-      existingIds: [],
     });
 
     fireEvent.click(screen.getByLabelText('Model'));
@@ -290,7 +287,7 @@ describe('AdoptDialog', () => {
     await waitFor(() => {
       expect(adoptDiscovered).toHaveBeenCalledWith(
         '0123456789abcdef',
-        expect.objectContaining({ model: 'P1S', name: 'P1S', id: 'bambu-lab-p1s' }),
+        expect.objectContaining({ model: 'P1S', name: 'P1S' }),
       );
     });
   });
@@ -303,7 +300,7 @@ describe('AdoptDialog', () => {
         message: 'The hub does not propose that device, or no longer does',
       }),
     );
-    renderDialog({ device: found(), vendor: BAMBU, existingIds: [] });
+    renderDialog({ device: found(), vendor: BAMBU });
 
     fireEvent.change(screen.getByLabelText('Access code'), { target: { value: '12345678' } });
     fireEvent.click(screen.getByRole('button', { name: 'Adopt' }));

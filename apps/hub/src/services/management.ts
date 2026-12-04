@@ -1,13 +1,11 @@
 /**
- * What the interface needs from `hub` to configure an instance: the catalogue, a probe, a
- * reload, a forget, and the devices discovery proposes.
+ * What the interface needs from `hub` to configure an instance: the catalogue, a reload, a
+ * forget, and the devices discovery proposes.
  *
- * Six questions, one bus subject each. *What can I install?* is answered from the bundles on
+ * Five questions, one bus subject each. *What can I install?* is answered from the bundles on
  * disk, with what each asks at setup, so the form is built from the bundle's own words and the
- * interface never reads a file. *Does this configuration work?* opens the transport once and
- * lets go, keeping nothing - the answer is a verdict and a sentence, because a configuration
- * that does not work is the expected outcome of trying one; when the vendor's discovery can tell
- * which model answered, the answer says so too. *I saved it; match it* re-reads one row of the
+ * interface never reads a file. Whether an address reaches a device is a pairing flow's question
+ * (`services/pairing.ts`), not this file's. *I saved it; match it* re-reads one row of the
  * registry and starts, restarts or stops the instance to fit. *I am deleting it; let go* stops the
  * instance without reading anything, because the row is about to be gone. *What is out there?*
  * lists the devices discovery heard and nobody has added. *Look now* asks discovery to ask the
@@ -18,8 +16,6 @@
  */
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
-
-import { z } from 'zod';
 
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import {
@@ -37,7 +33,6 @@ import {
   HUB_DISCOVERY_DISMISS_METHOD,
   type DiscoveryDismissRequest,
   HUB_FORGET_METHOD,
-  HUB_PROBE_METHOD,
   HUB_RELOAD_METHOD,
   HUB_SERVICE,
   HUB_VENDOR_CHANGED_METHOD,
@@ -45,8 +40,6 @@ import {
   HUB_VENDOR_UI_METHOD,
   INGRESS_PREFIX,
   managedName,
-  NotFoundError,
-  probeRequestSchema,
   reloadRequestSchema,
   resolveField,
   secretKeysOf,
@@ -67,8 +60,6 @@ import {
   type ForgetRequest,
   type IntegrationKind,
   type IntegrationVendor,
-  type ProbeReply,
-  type ProbeRequest,
   type ReloadReply,
   type ReloadRequest,
   type VendorChangedReply,
@@ -79,24 +70,21 @@ import {
   type VendorUiRequest,
 } from '@nebulahome/contracts';
 import type { JsonObject } from '@nebulahome/contracts';
-import { openSecrets, sealSecrets } from '@nebulahome/db';
+import { sealSecrets } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
-import { vendorAdoption, type Registry, type Transport } from '@nebulahome/package-runtime';
+import { vendorAdoption } from '@nebulahome/package-runtime';
 
 import type { LoadedBundle, LoadedCard, LoadedConnection, LoadedVendor } from './bundles.js';
-import type { Detected, VendorHearing } from './discovery.js';
+import type { VendorHearing } from './discovery.js';
 
 /** What the service needs. */
 export type ManagementServiceOptions = {
   /** Serves the subjects, as `hub`. */
   readonly client: BusClient;
 
-  /** The transports a probe may open. */
-  readonly transports: Registry<Transport>;
-
   readonly logger: PlatformLogger;
 
-  /** Opens the secrets a probe request carries sealed. */
+  /** Seals the secrets of what a found device is added with, before they cross the bus. */
   readonly secretsKey: Buffer;
 
   /**
@@ -155,15 +143,6 @@ export type ManagementServiceOptions = {
   readonly rescan: (vendorId: string) => DiscoverReply;
 
   /**
-   * Says which driver and model a configuration that answered reaches.
-   *
-   * @param kind - The driver the form is on.
-   * @param transportConfig - The configuration, secrets opened.
-   * @returns The driver and model, or undefined when discovery cannot tell.
-   */
-  readonly detect: (kind: string, transportConfig: JsonObject) => Promise<Detected | undefined>;
-
-  /**
    * Matches one instance to its registry row.
    *
    * @param integrationId - Which instance.
@@ -204,27 +183,6 @@ export type ManagementServiceOptions = {
    */
   readonly vendorLoad?: (request: VendorLoadRequest) => Promise<VendorLoadReply>;
 };
-
-/** How many Tests may be waiting on their devices at once. */
-const PROBE_CONCURRENCY = 4;
-
-/**
- * Says why a probe failed, in one sentence the owner can act on.
- *
- * @param error - What the attempt threw.
- * @returns The transport's own words for anything it reported; for a configuration the transport
- * would not even take, the fields it objected to - `url: Too small` says more than a JSON dump
- * of the same.
- */
-function detailOf(error: unknown): string {
-  if (error instanceof z.ZodError) {
-    return error.issues
-      .map((issue) => `${issue.path.map(String).join('.') || 'configuration'}: ${issue.message}`)
-      .join('; ');
-  }
-
-  return error instanceof Error ? error.message : String(error);
-}
 
 /** The brokers whose rules a connection's plan may hold, as the vendor's card lists them. */
 const RULED_BROKERS = ['matter', 'mqtt', 'modbus', 'serial', 'bluetooth'] as const;
@@ -488,43 +446,6 @@ export class ManagementService {
   }
 
   /**
-   * Tries a configuration against the world and lets go.
-   *
-   * @param request - Which bundle, and the configuration as the form built it.
-   * @returns A verdict and a sentence. A configuration that does not work is reported, not
-   * thrown: it is the outcome the owner pressed the button to learn.
-   * @throws {NotFoundError} When no loaded bundle has that kind, which is not a verdict on the
-   * configuration but on the request.
-   */
-  public async probe(request: ProbeRequest): Promise<ProbeReply> {
-    const bundle = this.#options
-      .vendors()
-      .flatMap((vendor) => vendor.drivers)
-      .find((each) => each.manifest.id === request.kind);
-
-    if (bundle === undefined) {
-      throw new NotFoundError('No loaded bundle has that kind', {
-        details: { kind: request.kind },
-      });
-    }
-
-    try {
-      const transport = this.#options.transports.require(bundle.manifest.transport);
-      const config = openSecrets(request.transportConfig, this.#options.secretsKey);
-      const detail = await transport.probe(config, AbortSignal.timeout(request.timeoutMs));
-      const detected = await this.#detect(request.kind, config);
-
-      return { isReachable: true, detail, ...(detected === undefined ? {} : { detected }) };
-    } catch (error: unknown) {
-      const detail = detailOf(error);
-
-      this.#options.logger.info({ kind: request.kind, detail }, 'A configuration did not probe');
-
-      return { isReachable: false, detail };
-    }
-  }
-
-  /**
    * What one found device is added with beyond what it lists, with the fields its connection
    * declares secret sealed: they cross the bus only that way.
    *
@@ -552,27 +473,6 @@ export class ManagementService {
         this.#options.secretsKey,
       ),
     };
-  }
-
-  /**
-   * Asks discovery which model answered, without letting its failure spoil the verdict.
-   *
-   * @param kind - The driver the form is on.
-   * @param config - The configuration, secrets opened.
-   * @returns The driver and model, or undefined when discovery cannot tell or failed.
-   */
-  async #detect(kind: string, config: JsonObject): Promise<ProbeReply['detected']> {
-    try {
-      const detected = await this.#options.detect(kind, config);
-
-      return detected === undefined
-        ? undefined
-        : { ...detected, modelChoices: [...detected.modelChoices] };
-    } catch (error: unknown) {
-      this.#options.logger.debug({ err: error, kind }, 'Could not tell which model answered');
-
-      return undefined;
-    }
   }
 
   /**
@@ -607,23 +507,6 @@ export class ManagementService {
          * @returns The build and the folder; null for none.
          */
         async (request: VendorUiRequest): Promise<VendorUiReply> => this.vendorUi(request),
-      ),
-
-      client.serve(
-        busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-        probeRequestSchema,
-
-        /**
-         * Tries one configuration.
-         *
-         * @param request - Which bundle and what to try.
-         * @returns The verdict.
-         */
-        async (request: ProbeRequest): Promise<ProbeReply> => this.probe(request),
-
-        // A Test waits on a device for up to its timeout; two owners testing two devices, or one
-        // device that does not answer, need not queue behind each other.
-        { concurrency: PROBE_CONCURRENCY },
       ),
 
       client.serve(

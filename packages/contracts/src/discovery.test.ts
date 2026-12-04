@@ -9,7 +9,6 @@ import {
   discoveryEventSchema,
   HUB_DISCOVERED_METHOD,
 } from './discovery.js';
-import { probeReplySchema } from './integrations.js';
 
 /**
  * A Shelly heard over mDNS and identified by its probe.
@@ -74,10 +73,13 @@ describe('discoveredDeviceSchema', () => {
     );
   });
 
-  it('names how the device was heard', () => {
+  it('names how the device was heard, or nothing for one typed in the wizard', () => {
     expect(discoveredDeviceSchema.safeParse({ ...candidate(), source: 'module' }).success).toBe(
       true,
     );
+    expect(
+      discoveredDeviceSchema.parse({ ...candidate(), source: null, origin: 'typed' }).source,
+    ).toBeNull();
     expect(discoveredDeviceSchema.safeParse({ ...candidate(), source: 'sweep' }).success).toBe(
       false,
     );
@@ -97,24 +99,9 @@ describe('the discovered method and event', () => {
   });
 });
 
-describe('probeReplySchema', () => {
-  it('may say which driver and model the probe found, for the form to preselect', () => {
-    const parsed = probeReplySchema.parse({
-      isReachable: true,
-      detail: '192.168.1.40 answered: S3SW-001P16EU',
-      detected: { kind: 'shelly/switch-pm', model: '1PM Gen3', modelChoices: ['1PM Gen3'] },
-    });
-
-    expect(parsed.detected?.kind).toBe('shelly/switch-pm');
-    expect(probeReplySchema.parse({ isReachable: false, detail: 'timed out' }).detected).toBe(
-      undefined,
-    );
-  });
-});
-
 describe('discoveryAdoptSchema', () => {
-  it('asks only what the owner decides: the id, the name, the room, the tags', () => {
-    const parsed = discoveryAdoptSchema.parse({ id: 'shelly-kitchen', name: 'Kitchen' });
+  it('asks only what the owner decides: the name, the room, the tags', () => {
+    const parsed = discoveryAdoptSchema.parse({ name: 'Kitchen' });
 
     expect([parsed.transportConfig, parsed.options, parsed.tagIds, parsed.model]).toEqual([
       {},
@@ -124,18 +111,23 @@ describe('discoveryAdoptSchema', () => {
     ]);
   });
 
-  it('refuses an id the platform keeps for itself', () => {
-    expect(discoveryAdoptSchema.safeParse({ id: 'system', name: 'Kitchen' }).success).toBe(false);
-  });
-
-  it('takes no kind: the candidate says which driver it is', () => {
+  it('takes no id and no kind: the API makes the one, the candidate says the other', () => {
     const parsed = discoveryAdoptSchema.parse({
       id: 'shelly-kitchen',
       name: 'Kitchen',
       kind: 'bambu-lab/printer',
     });
 
-    expect('kind' in parsed).toBe(false);
+    expect(['id' in parsed, 'kind' in parsed]).toEqual([false, false]);
+  });
+
+  it('names the device it is a second way into by its id', () => {
+    expect(discoveryAdoptSchema.parse({ name: 'Plug', asTwinOf: 'shelly-plug' }).asTwinOf).toBe(
+      'shelly-plug',
+    );
+    expect(discoveryAdoptSchema.safeParse({ name: 'Plug', asTwinOf: 'Shelly Plug' }).success).toBe(
+      false,
+    );
   });
 });
 

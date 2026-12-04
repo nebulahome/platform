@@ -189,9 +189,6 @@ export const HUB_SERVICE = 'hub';
 /** Lists the vendors `hub` has loaded, with their drivers and what each asks at setup. */
 export const HUB_CATALOGUE_METHOD = 'catalogue';
 
-/** Tries a configuration against the world without keeping it. */
-export const HUB_PROBE_METHOD = 'probe';
-
 /** Re-reads one instance from the registry and starts, restarts or stops it to match. */
 export const HUB_RELOAD_METHOD = 'reload';
 
@@ -311,9 +308,6 @@ export type VendorLoadReply = z.output<typeof vendorLoadReplySchema>;
  * `core` deletes the rows, so that nothing is still reporting into a device that is gone.
  */
 export const HUB_FORGET_METHOD = 'forget';
-
-/** How long a probe may take when the caller does not say. */
-const DEFAULT_PROBE_TIMEOUT_MS = 8000;
 
 /** Asks `hub` what it has loaded. */
 export const catalogueRequestSchema = z.object({});
@@ -669,60 +663,6 @@ export const catalogueReplySchema = z.object({
 
 /** What `hub` has loaded. */
 export type CatalogueReply = z.output<typeof catalogueReplySchema>;
-
-/**
- * Asks `hub` to try a configuration.
- *
- * The configuration is complete - constants applied, secrets either typed or still sealed - and
- * nothing about it is kept. Sealed values are accepted so that an owner can test an instance
- * they are editing without typing its password again.
- */
-export const probeRequestSchema = z.object({
-  /** Which driver, and so which transport. */
-  kind: integrationKindIdSchema,
-
-  transportConfig: jsonObjectSchema,
-
-  /**
-   * How long the whole attempt may take, connection included.
-   *
-   * Bounded above because a probe holds a socket and a bus request open for its whole length,
-   * and the interface is waiting on the other end of both.
-   */
-  timeoutMs: z.int().min(1000).max(30_000).default(DEFAULT_PROBE_TIMEOUT_MS),
-});
-
-/** Asks `hub` to try a configuration. */
-export type ProbeRequest = z.output<typeof probeRequestSchema>;
-
-/**
- * What trying a configuration found out.
- *
- * A verdict and a sentence, never an error: a configuration that does not work is the expected
- * outcome of a probe, and it is reported the way a working one is so the interface shows the
- * reason in the same place either way.
- */
-export const probeReplySchema = z.object({
-  isReachable: z.boolean(),
-
-  /** What happened, in one sentence the owner can act on. */
-  detail: z.string().min(1).max(1024),
-
-  /**
-   * Which driver and model the answer says the device is, when the vendor's discovery probes
-   * and a driver took what came back. The form preselects it; the owner may still pick another.
-   */
-  detected: z
-    .object({
-      kind: integrationKindIdSchema,
-      model: z.string().min(1).max(64).nullable(),
-      modelChoices: z.array(z.string().min(1).max(64)).min(1).max(64),
-    })
-    .optional(),
-});
-
-/** What trying a configuration found out. */
-export type ProbeReply = z.output<typeof probeReplySchema>;
 
 /** Asks `hub` to re-read one instance and match it. */
 export const reloadRequestSchema = z.object({ integrationId: integrationIdSchema });

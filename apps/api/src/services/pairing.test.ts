@@ -3,9 +3,15 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { NotFoundError, type Identity, type PairingStep } from '@nebulahome/contracts';
+import {
+  NotFoundError,
+  setupFieldSchema,
+  type Identity,
+  type PairingStep,
+} from '@nebulahome/contracts';
+import { isSealed, openSecrets, secretsKeyFrom } from '@nebulahome/db';
 
-import { PAIRING_FLOW_TTL_MS, PairingFlows } from './pairing.js';
+import { PAIRING_FLOW_TTL_MS, PairingFlows, withAnswers } from './pairing.js';
 
 const FLOW = '8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b';
 const ASK: PairingStep = { kind: 'ask', flowId: FLOW, message: 'Code?', fields: [] };
@@ -34,7 +40,8 @@ describe('PairingFlows', () => {
 
     flows.note(ASK, flow);
 
-    expect(flows.require(FLOW, holding('device:write'))).toEqual(flow);
+    // With what its question asked, which its answers are checked and sealed by.
+    expect(flows.require(FLOW, holding('device:write'))).toEqual({ ...flow, asked: [] });
     expect(() => flows.require(FLOW, holding('integration:configure'))).toThrow(
       'requires device:write',
     );
@@ -45,5 +52,34 @@ describe('PairingFlows', () => {
     flows.note(ASK, flow);
     now = PAIRING_FLOW_TTL_MS;
     expect(() => flows.require(FLOW, holding('device:write'))).toThrow(NotFoundError);
+  });
+});
+
+describe('withAnswers', () => {
+  const key = secretsKeyFrom('22'.repeat(32));
+  const asked = setupFieldSchema.array().parse([
+    { key: 'password', type: 'secret', label: 'Code', isRequired: true },
+    { key: 'channel', type: 'number', label: 'Channel' },
+  ]);
+
+  it('keeps the answers of a changed connection beside what was sent, the secret sealed', () => {
+    const edit = { ...flow, values: { host: '192.168.1.9' }, asked };
+    const answered = withAnswers(edit, { password: 'hunter22', channel: 2 }, key);
+
+    expect(isSealed(answered.values?.['password'])).toBe(true);
+    expect(openSecrets(answered.values ?? {}, key)).toEqual({
+      host: '192.168.1.9',
+      password: 'hunter22',
+      channel: 2,
+    });
+  });
+
+  it('keeps nothing for a flow that saves nothing', () => {
+    const signIn = {
+      permission: 'integration:configure',
+      target: { owner: 'account', vendorId: 'cloudy' },
+    } as const;
+
+    expect(withAnswers(signIn, { code: '123456' }, key)).toBe(signIn);
   });
 });

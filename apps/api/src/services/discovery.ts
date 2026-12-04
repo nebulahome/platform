@@ -1,15 +1,16 @@
 /**
- * The devices the hub heard announce themselves, and adopting one.
+ * The candidates the hub has - devices heard on the network, recognised in the wizard, listed by
+ * an account or a gateway, handed over by a broker - and adopting one (ROOT
+ * PLAN_INTEGRATIONS_V2.md §5.8).
  *
- * The hub holds the list; `api` reads it and adds what the owner adopts. Adopting is adding a
- * device - the same `createDevice`, the same checks against the bundle, the same reload - with
- * the answers discovery already has filled in: the driver, the model, the address. What the owner
- * decides comes from the body; what the device said comes from the hub, read again at the moment
- * of adopting, so a client can neither adopt a device as another kind nor point it elsewhere.
+ * The hub holds the list; `api` reads it and adds what the owner adopts, through the same
+ * `addDevice` "Add it anyway" uses. What the owner decides comes from the body; what the device
+ * said - its connection, its driver, its address - comes from the hub, read again at the moment of
+ * adopting, so a client can neither adopt a device as another kind nor point it elsewhere.
  *
- * One thing is added beyond a device typed in by hand: the id the device reported, written as
- * the one identification must find. An adopted Shelly at an address that changed hands in the
- * meantime is then refused by the hub rather than silently taken over.
+ * One thing is added beyond a device added anyway: the id the device reported, written as the one
+ * identification must find. An adopted Shelly at an address that changed hands in the meantime
+ * is then refused by the hub rather than silently taken over.
  */
 import {
   busSubjects,
@@ -25,28 +26,48 @@ import {
   HUB_DISCOVERY_DISMISS_METHOD,
   HUB_SERVICE,
   NotFoundError,
-  suggestDeviceId,
   ValidationError,
-  type DeviceCreate,
+  type ConnectionView,
   type DeviceView,
   type DiscoveredDevice,
   type DiscoverReply,
   type DiscoveryAdopt,
   type DiscoveryAdoptManyReply,
   type DiscoveryDismissRequest,
+  type IntegrationKind,
+  type IntegrationVendor,
   type JsonObject,
 } from '@nebulahome/contracts';
-import { openSecrets } from '@nebulahome/db';
 
-import { createDevice, type DevicesContext } from './devices.js';
-import { busOf, withCatalogueOnce, type IntegrationsContext } from './integrations.js';
+import { addDevice, checkedForStorage, type DevicesContext } from './devices.js';
+import {
+  busOf,
+  connectionOf,
+  deviceSetupOf,
+  driverOfModel,
+  forStorage,
+  validateSetup,
+  vendorOf,
+  withCatalogueOnce,
+  type IntegrationsContext,
+  type SetupValues,
+} from './integrations.js';
 
-/** What adopting a device adds, and which device identification must find. */
+/** The driver and connection a candidate is adopted through, and the model it is added as. */
 export type Adoption = {
-  readonly create: DeviceCreate;
+  readonly driver: IntegrationKind;
+  readonly connection: ConnectionView;
+  readonly model: string;
+};
 
-  /** The id the device reported, or null when it keeps its id until it is set up. */
-  readonly expectedExternalId: string | null;
+/** A candidate adopted: the new device's id, driver and model, and the device as it now stands. */
+export type Adopted = {
+  readonly deviceId: string;
+  readonly kind: string;
+  readonly model: string;
+
+  /** For a second way in, the device it joined: one way into a linked device reads as it. */
+  readonly device: DeviceView;
 };
 
 /**
@@ -76,45 +97,150 @@ function modelOf(candidate: DiscoveredDevice, picked: string | undefined): strin
 }
 
 /**
- * Composes what adopting a device adds, out of what the device said and what the owner decided.
+ * Decides what a candidate is adopted as: its connection, its model, and the driver of that
+ * model. A candidate recognised without a model names a driver only as a guess (the connection's
+ * first), so the model picked decides it then; one recognised with a model keeps its driver.
  *
- * @param candidate - What discovery heard.
- * @param body - What the owner decided.
- * @param judged - What the vendor's judge gave the device beyond what it lists - a key it knows -
- * secrets open; empty when none spoke for it.
- * @returns The device to add, and which device identification must find.
- * @throws {ValidationError} When the model cannot be decided.
+ * @param vendor - The candidate's vendor.
+ * @param candidate - What was recognised.
+ * @param picked - The model the owner picked, if any.
+ * @returns The driver, the connection and the model.
+ * @throws {ValidationError} When the model cannot be decided, or the candidate's connection does
+ * not reach its driver.
+ * @throws {NotFoundError} When the vendor no longer has the candidate's connection or driver.
  */
 export function adoptionOf(
+  vendor: IntegrationVendor,
   candidate: DiscoveredDevice,
-  body: DiscoveryAdopt,
-  judged: JsonObject = {},
+  picked: string | undefined,
 ): Adoption {
-  return {
-    create: {
-      id: body.id,
-      kind: candidate.kind,
-      model: modelOf(candidate, body.model),
-      name: body.name,
-      ...(body.icon === undefined ? {} : { icon: body.icon }),
+  const model = modelOf(candidate, picked);
+  const connection = vendor.connections.find((each) => each.id === candidate.connectionId);
+  const driver =
+    connection === undefined
+      ? undefined
+      : candidate.model === null
+        ? driverOfModel(vendor, connection, model)
+        : vendor.drivers.find((each) => each.id === candidate.kind);
 
-      // The candidate's last: what the device announced it is reached at is not the body's to
-      // change, and the body fills only what discovery could not - a token, a password.
-      transportConfig: { ...body.transportConfig, ...candidate.transportConfig, ...judged },
-      options: body.options,
-      isEnabled: true,
-      ...(body.areaId === undefined ? {} : { areaId: body.areaId }),
-      tagIds: body.tagIds,
-    },
-    expectedExternalId: candidate.externalId,
-  };
+  if (connection === undefined || driver === undefined) {
+    throw new NotFoundError('The integration no longer has what the device was found through', {
+      details: { connectionId: candidate.connectionId, kind: candidate.kind },
+    });
+  }
+
+  return { driver, connection: connectionOf(vendor, driver, connection.id), model };
 }
 
 /**
- * Reads what the hub proposes.
+ * Whether the hub keeps what a candidate is added with: one recognised in the wizard, whose
+ * typed values it holds, or one the platform adds, whose vendor's judge or account gave it more
+ * than it lists. Such a candidate is added with exactly that, never with what a client sends.
+ *
+ * @param candidate - The candidate.
+ * @returns True when the hub keeps it.
+ */
+function isHeldByHub(candidate: DiscoveredDevice): boolean {
+  return candidate.adoption === 'automatic' || candidate.origin === 'typed';
+}
+
+/**
+ * Reads what the hub keeps of a candidate beyond what it lists, its secrets sealed.
  *
  * @param context - The request's collaborators.
- * @returns Every device heard and not yet added.
+ * @param candidate - The candidate.
+ * @returns The values.
+ * @throws {DeviceUnavailableError} When the bus is not reachable or the hub did not answer.
+ */
+async function heldOn(context: DevicesContext, candidate: DiscoveredDevice): Promise<JsonObject> {
+  const reply = await busOf(context).request(
+    busSubjects.service(HUB_SERVICE, HUB_DISCOVERED_CONFIG_METHOD),
+    { id: candidate.id },
+    discoveredConfigReplySchema,
+    { traceId: context.traceId },
+  );
+
+  return reply.transportConfig;
+}
+
+/**
+ * Adopts one candidate the hub still has.
+ *
+ * What the hub keeps of a candidate is stored as the hub sealed it, trusted as the hub's own:
+ * the connection's constants and a module's values are not fields a client could send, so only
+ * the options are checked. A device heard on the network is added with what it listed and what
+ * the owner filled in, both checked.
+ *
+ * @param context - The request's collaborators, the catalogue asked once.
+ * @param candidate - The candidate.
+ * @param body - What the owner decided.
+ * @returns The new device's id, driver and model, and the device as it now stands.
+ */
+async function adoptCandidate(
+  context: DevicesContext,
+  candidate: DiscoveredDevice,
+  body: DiscoveryAdopt,
+): Promise<Adopted> {
+  const vendor = await vendorOf(context, candidate.vendorId);
+  const { driver, connection, model } = adoptionOf(vendor, candidate, body.model);
+  let stored: SetupValues;
+
+  if (isHeldByHub(candidate)) {
+    if (Object.keys(body.transportConfig).length > 0) {
+      throw new ValidationError('The hub keeps what this device is reached with', {
+        details: { issues: [{ path: 'transportConfig', message: 'Not taken for this device' }] },
+      });
+    }
+
+    const setup = deviceSetupOf(connection, driver);
+    const { options } = validateSetup(
+      { transport: { constants: {}, fields: [] }, options: setup.options },
+      { transportConfig: {}, options: body.options },
+      'complete',
+    );
+
+    stored = forStorage(
+      setup,
+      {
+        transportConfig: { ...candidate.transportConfig, ...(await heldOn(context, candidate)) },
+        options,
+      },
+      context.secretsKey,
+    );
+  } else {
+    // The candidate's last: what the device announced it is reached at is not the body's to
+    // change, and the body fills only what discovery could not - a token, a password.
+    stored = checkedForStorage(
+      context,
+      connection,
+      driver,
+      {
+        transportConfig: { ...body.transportConfig, ...candidate.transportConfig },
+        options: body.options,
+      },
+      'transportConfig',
+    );
+  }
+
+  const added = await addDevice(context, {
+    vendor,
+    driver,
+    connection,
+    model,
+    details: body,
+    stored,
+    expectedExternalId: candidate.externalId,
+    asTwinOf: body.asTwinOf,
+  });
+
+  return { ...added, kind: driver.id, model };
+}
+
+/**
+ * Reads what the hub proposes, candidates typed in the wizard among them.
+ *
+ * @param context - The request's collaborators.
+ * @returns Every candidate not yet added.
  * @throws {DeviceUnavailableError} When the bus is not reachable or the hub did not answer.
  */
 async function discoveredOn(context: IntegrationsContext): Promise<DiscoveredDevice[]> {
@@ -129,34 +255,13 @@ async function discoveredOn(context: IntegrationsContext): Promise<DiscoveredDev
 }
 
 /**
- * Reads what the vendor's judge gave one found device beyond what it lists, secrets opened. Asked
- * only of a device the platform adds on its own: nothing else has a judge's answer.
- *
- * @param context - The request's collaborators.
- * @param candidate - The device found.
- * @returns The configuration; empty for a device the owner adopts.
- * @throws {DeviceUnavailableError} When the bus is not reachable or the hub did not answer.
- */
-async function judgedOn(context: DevicesContext, candidate: DiscoveredDevice): Promise<JsonObject> {
-  if (candidate.adoption !== 'automatic') {
-    return {};
-  }
-
-  const reply = await busOf(context).request(
-    busSubjects.service(HUB_SERVICE, HUB_DISCOVERED_CONFIG_METHOD),
-    { id: candidate.id },
-    discoveredConfigReplySchema,
-    { traceId: context.traceId },
-  );
-
-  return openSecrets(reply.transportConfig, context.secretsKey);
-}
-
-/**
  * Lists what the hub proposes, or nothing when it is not there to ask.
  *
  * A page that shows the proposals is a page that shows everything else too; a hub that is
  * restarting must not turn it into an error.
+ *
+ * A candidate recognised in the wizard (`isListed: false`) is not listed: it is the wizard's to
+ * adopt, by its id, and the Found list and the platform's own adding never see it.
  *
  * @param context - The request's collaborators.
  * @returns Every device heard and not yet added; none when the hub did not answer.
@@ -167,7 +272,7 @@ export async function listDiscovered(context: IntegrationsContext): Promise<Disc
   }
 
   try {
-    return await discoveredOn(context);
+    return (await discoveredOn(context)).filter((candidate) => candidate.isListed);
   } catch (error: unknown) {
     context.logger.warn({ err: error }, 'The hub did not answer for what it discovered');
 
@@ -201,22 +306,24 @@ export async function requestScan(
 }
 
 /**
- * Adopts one discovered device.
+ * Adopts one candidate: heard on the network, recognised in the wizard, or listed by an account.
  *
- * @param context - The request's collaborators.
- * @param candidateId - Which device, as the hub listed it.
+ * @param caller - The request's collaborators.
+ * @param candidateId - Which, as the hub listed it.
  * @param body - What the owner decided.
- * @returns The device added, and the candidate it was adopted from.
+ * @returns The new device's id, driver and model, the device as it now stands - for a second way
+ * in, the device it joined - and the candidate it was adopted from.
  * @throws {NotFoundError} When the hub no longer proposes that device.
- * @throws {ConflictError} When the vendor still needs setting up, or a device already has the id.
+ * @throws {ConflictError} When the vendor still needs setting up, or the hardware is in the house.
  * @throws {ValidationError} When the model cannot be decided, or what the driver asks is missing.
  * @throws {DeviceUnavailableError} When the hub cannot be asked.
  */
 export async function adoptDiscovered(
-  context: DevicesContext,
+  caller: DevicesContext,
   candidateId: string,
   body: DiscoveryAdopt,
-): Promise<{ readonly device: DeviceView; readonly candidate: DiscoveredDevice }> {
+): Promise<Adopted & { readonly candidate: DiscoveredDevice }> {
+  const context = withCatalogueOnce(caller);
   const candidate = (await discoveredOn(context)).find((each) => each.id === candidateId);
 
   if (candidate === undefined) {
@@ -225,13 +332,7 @@ export async function adoptDiscovered(
     });
   }
 
-  const adoption = adoptionOf(candidate, body, await judgedOn(context, candidate));
-  const device = await createDevice(context, adoption.create, {
-    expectedExternalId: adoption.expectedExternalId,
-    connectionId: candidate.connectionId,
-  });
-
-  return { device, candidate };
+  return { ...(await adoptCandidate(context, candidate, body)), candidate };
 }
 
 /**
@@ -245,6 +346,7 @@ export async function foundOf(
   context: IntegrationsContext,
   vendorId: string,
 ): Promise<DiscoveredDevice[]> {
+  // Listed ones only (`listDiscovered`): a candidate typed in the wizard is not found.
   return (await listDiscovered(context)).filter(
     (candidate) => candidate.vendorId === vendorId && candidate.adoption === 'owner',
   );
@@ -291,19 +393,16 @@ export function adoptedNameOf(candidate: DiscoveredDevice): string {
  *
  * @param caller - The request's collaborators.
  * @param ids - The found devices.
- * @param takenIds - The device ids already in use.
  * @returns What became of each.
  * @throws {DeviceUnavailableError} When the hub cannot be asked.
  */
 export async function adoptMany(
   caller: DevicesContext,
   ids: readonly string[],
-  takenIds: readonly string[],
 ): Promise<DiscoveryAdoptManyReply['items']> {
   // One catalogue for every device added, rather than two questions to the hub for each.
   const context = withCatalogueOnce(caller);
   const candidates = await discoveredOn(context);
-  const taken = new Set(takenIds);
   const results: DiscoveryAdoptManyReply['items'] = [];
 
   for (const id of ids) {
@@ -315,22 +414,15 @@ export async function adoptMany(
     }
 
     const name = adoptedNameOf(candidate);
-    const deviceId = suggestDeviceId(candidate.vendorId, name, [...taken]);
 
     try {
-      const adoption = adoptionOf(
-        candidate,
-        discoveryAdoptSchema.parse({ id: deviceId, name }),
-        // eslint-disable-next-line no-await-in-loop -- one at a time, like the device it is for
-        await judgedOn(context, candidate),
-      );
       // eslint-disable-next-line no-await-in-loop -- one at a time, each taking an id the next cannot
-      const device = await createDevice(context, adoption.create, {
-        expectedExternalId: adoption.expectedExternalId,
-        connectionId: candidate.connectionId,
-      });
+      const { device } = await adoptCandidate(
+        context,
+        candidate,
+        discoveryAdoptSchema.parse({ name }),
+      );
 
-      taken.add(device.id);
       results.push({ id, deviceId: device.id, name: device.name, error: null });
     } catch (error: unknown) {
       const duplicate = duplicateOf(error);

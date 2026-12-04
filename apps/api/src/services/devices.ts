@@ -43,7 +43,6 @@ import {
   type DeviceWay,
   forgetReplySchema,
   HUB_FORGET_METHOD,
-  HUB_PROBE_METHOD,
   HUB_SERVICE,
   BLUETOOTH_TRANSPORT,
   INFRARED_TRANSPORT,
@@ -53,27 +52,20 @@ import {
   NotFoundError,
   PACKAGE_DEVICE_PREFIX,
   packageDeviceId,
-  probeReplySchema,
   serialDeviceConfigSchema,
   SYSTEM_DEVICE_ID,
+  suggestDeviceId,
   unregisterDeviceReplySchema,
   ValidationError,
   type DeviceCreate,
-  type DeviceProbeReply,
-  type DeviceProbeRequest,
   type DeviceUpdate,
+  type ConnectionView,
   type DeviceView,
   type IntegrationKind,
   type IntegrationVendor,
   type JsonObject,
 } from '@nebulahome/contracts';
-import {
-  deviceWithIdentity,
-  isSealed,
-  isUniqueViolation,
-  lockDeviceIdentity,
-  schema,
-} from '@nebulahome/db';
+import { deviceWithIdentity, isUniqueViolation, lockDeviceIdentity, schema } from '@nebulahome/db';
 
 import { checkRoom } from './areas.js';
 import { checkIcon, type IconLookup } from './icon-lookup.js';
@@ -84,19 +76,19 @@ import {
   catalogueIfUp,
   checkModel,
   driverIdOf,
+  driverOfModel,
   connectionOf,
   deviceSetupOf,
   forStorage,
   integrationDeviceColumns,
   isIntegrationDevice,
   kindOf,
-  layeredTransportConfig,
   reloadOnHub,
   requireVendorSetup,
   servedConfig,
   validateSetup,
   vendorIdOf,
-  vendorRowOf,
+  vendorOf,
   withCatalogueOnce,
   type IntegrationsContext,
   type SetupValues,
@@ -109,12 +101,6 @@ export type DevicesContext = IntegrationsContext & {
   /** The icon catalogue, to check what a device is given. */
   readonly icons: IconLookup;
 };
-
-/** How long a probe may take, end to end, on the hub's side. */
-const PROBE_TIMEOUT_MS = 8000;
-
-/** The margin the bus request waits beyond the probe itself. */
-const PROBE_MARGIN_MS = 2000;
 
 /** The two halves as they join, before the catalogue names the driver. */
 export type DeviceRow = {
@@ -994,42 +980,112 @@ function iconFor(
   return driver.defaultIcon;
 }
 
-/**
- * Adds a device: writes both halves and asks the hub to start listening for it.
- *
- * @param caller - The request's collaborators.
- * @param body - What the form collected.
- * @param adopted - When the device was adopted from discovery: the id it reported, which
- * identification must then find, or null when it keeps its id until it is set up; and the
- * connection it was found on.
- * @param adopted.expectedExternalId - That id.
- * @param adopted.connectionId - That connection; absent, the first that reaches the driver.
- * @returns The device as it now stands, its state as the hub reported it.
- * @throws {NotFoundError} When the kind is not loaded.
- * @throws {ConflictError} When the vendor still needs setting up, or a device already has
- * that id.
- * @throws {ValidationError} When the model is not one the driver offers, the icon is not in
- * the catalogue, or the configuration is not what the driver asks.
- */
-export async function createDevice(
-  caller: DevicesContext,
-  body: DeviceCreate,
-  adopted: { readonly expectedExternalId: string | null; readonly connectionId?: string } = {
-    expectedExternalId: null,
-  },
-): Promise<DeviceView> {
-  const context = withCatalogueOnce(caller);
-  const { vendor, driver } = await kindOf(context, body.kind);
-  const model = checkModel(vendor, driver.id, body.model);
-  const connection = connectionOf(vendor, driver, adopted.connectionId);
-  const setup = deviceSetupOf(connection, driver);
-  const { rest, serial } = splitSerial(driver, body.transportConfig, true);
-  const values = validateSetup(setup, { ...body, transportConfig: rest }, 'complete');
-  const stored = withSerial(forStorage(setup, values, context.secretsKey), serial);
-  const icon = iconFor(context, body.icon, driver);
+/** A device about to be added: its driver, its connection and what its row holds, decided. */
+export type NewDevice = {
+  readonly vendor: IntegrationVendor;
+  readonly driver: IntegrationKind;
+  readonly connection: ConnectionView;
+  readonly model: string;
 
-  if (body.areaId !== undefined) {
-    await checkRoom(context.db, body.areaId);
+  /** What the owner decided: its name, icon, room and tags. */
+  readonly details: Pick<DeviceCreate, 'name' | 'icon' | 'areaId' | 'tagIds'>;
+
+  /** The two documents to store: constants added, secrets sealed. */
+  readonly stored: SetupValues;
+
+  /** The id the device reported, which identification must then find; null to take what answers. */
+  readonly expectedExternalId: string | null;
+
+  /** The device it is a second way into, by id (D12); absent for a device of its own. */
+  readonly asTwinOf?: string | undefined;
+};
+
+/**
+ * What a client sent for a new device, as its row holds it: checked against the connection and
+ * the driver, constants added, secrets sealed. A `serial` driver's port and line ride beside the
+ * connection's own fields.
+ *
+ * @param context - The request's collaborators.
+ * @param connection - The connection it is reached through.
+ * @param driver - Its driver.
+ * @param sent - What the client sent.
+ * @param group - What the client called the transport values: `values` or `transportConfig`.
+ * @returns The two documents to store.
+ * @throws {ValidationError} When the values are not what the connection and the driver ask.
+ */
+export function checkedForStorage(
+  context: IntegrationsContext,
+  connection: ConnectionView,
+  driver: IntegrationKind,
+  sent: SetupValues,
+  group: string,
+): SetupValues {
+  const setup = deviceSetupOf(connection, driver);
+  const { rest, serial } = splitSerial(driver, sent.transportConfig, group);
+  const values = validateSetup(
+    setup,
+    { transportConfig: rest, options: sent.options },
+    'complete',
+    group,
+  );
+
+  return withSerial(forStorage(setup, values, context.secretsKey), serial);
+}
+
+/**
+ * The device a new way into a device is linked to: the one the house shows for it.
+ *
+ * @param context - The request's collaborators.
+ * @param vendor - The new device's vendor: only its own devices are ways into one.
+ * @param id - The device named, by its id.
+ * @returns Its row, or the row of the device it is itself a way into.
+ * @throws {ValidationError} When no device of the vendor has that id.
+ */
+async function twinHolderOf(
+  context: DevicesContext,
+  vendor: IntegrationVendor,
+  id: string,
+): Promise<string> {
+  const { devices } = schema.registry;
+  const [way] = await context.db
+    .select({ rowId: devices.id, kind: integrationDeviceColumns.kind, linkedTo: devices.linkedTo })
+    .from(devices)
+    .where(and(eq(devices.slug, id), isIntegrationDevice))
+    .limit(1);
+
+  if (way === undefined || vendorIdOf(way.kind) !== vendor.id) {
+    throw new ValidationError('No device of this integration has that id', {
+      details: { issues: [{ path: 'asTwinOf', message: 'Not a device of this integration' }] },
+    });
+  }
+
+  return way.linkedTo ?? way.rowId;
+}
+
+/**
+ * Adds a device - "Add it anyway", a candidate adopted - and asks the hub to start it.
+ *
+ * Its id is made from its name (D3): the vendor and the name, `-2`, `-3` when taken.
+ *
+ * @param context - The request's collaborators.
+ * @param device - The device, decided.
+ * @returns Its id, and the device as it now stands - for a second way in, the device it is one
+ * more way into.
+ * @throws {ConflictError} When the vendor still needs setting up, the hardware is already in the
+ * house, or another device took the id at the same moment.
+ * @throws {ValidationError} When the model is not one the driver offers, the icon is not in the
+ * catalogue, or the device to add a way into is not one of the vendor's.
+ */
+export async function addDevice(
+  context: DevicesContext,
+  device: NewDevice,
+): Promise<{ readonly deviceId: string; readonly device: DeviceView }> {
+  const { vendor, driver, connection, details } = device;
+  const model = checkModel(vendor, driver.id, device.model);
+  const icon = iconFor(context, details.icon, driver);
+
+  if (details.areaId !== undefined) {
+    await checkRoom(context.db, details.areaId);
   }
 
   // A broker's device is reached through the house's fabric, broker, Modbus client, Bluetooth or
@@ -1038,80 +1094,130 @@ export async function createDevice(
     await requireVendorSetup(context, vendor, connection);
   }
 
-  const [existing] = await context.db
-    .select({ id: schema.registry.devices.id })
+  const holder =
+    device.asTwinOf === undefined ? null : await twinHolderOf(context, vendor, device.asTwinOf);
+  const taken = await context.db
+    .select({ id: integrationDeviceColumns.id })
     .from(schema.registry.devices)
-    .where(eq(schema.registry.devices.slug, body.id))
-    .limit(1);
-
-  if (existing !== undefined) {
-    throw new ConflictError('A device already has that id', { details: { id: body.id } });
-  }
+    .where(isIntegrationDevice);
+  const slug = suggestDeviceId(
+    vendor.id,
+    details.name,
+    taken.map((row) => row.id),
+  );
 
   // The device and its tags, or neither.
   await context.db
     .transaction(async (tx) => {
-      const expected = adopted.expectedExternalId;
+      const expected = device.expectedExternalId;
 
       // Found with its id known: hardware already in the house is refused before it is added. One
-      // typed in is checked by `core` once identified, under the same lock.
+      // added anyway is checked by `core` once identified, under the same lock.
       if (expected !== null) {
-        await lockDeviceIdentity(tx, vendorIdOf(driver.id), expected);
+        await lockDeviceIdentity(tx, vendor.id, expected);
 
-        const taken = await deviceWithIdentity(tx, vendorIdOf(driver.id), expected);
+        const duplicate = await deviceWithIdentity(tx, vendor.id, expected);
 
-        if (taken !== undefined) {
+        if (duplicate !== undefined) {
           throw new ConflictError('That hardware is already in the house as another device', {
-            details: { reason: 'duplicate', duplicateOf: taken },
+            details: { reason: 'duplicate', duplicateOf: duplicate },
           });
         }
       }
 
-      // `model` is the one the owner picked; what the hardware reports, once it has, goes in
+      // `model` is the one picked or recognised; what the hardware reports, once it has, goes in
       // `reportedModel`, and the view shows whichever it has.
       const [identity] = await tx
         .insert(schema.registry.devices)
         .values({
-          slug: body.id,
+          slug,
           kind: driver.id,
           kindVersion: vendor.version,
           model,
           connectionId: connection.id,
           transport: driver.transport,
-          transportConfig: stored.transportConfig,
-          options: stored.options,
-          isEnabled: body.isEnabled,
-          // Null for a device typed in by hand; for one adopted, the id it reported, which the hub
+          transportConfig: device.stored.transportConfig,
+          options: device.stored.options,
+          // Null for a device added anyway; for one adopted, the id it reported, which the hub
           // then insists on hearing from rather than taking whatever answers at the address.
-          externalId: adopted.expectedExternalId,
-          name: body.name,
+          externalId: expected,
+          name: details.name,
           icon,
-          areaId: body.areaId ?? null,
+          areaId: details.areaId ?? null,
           manufacturer: vendor.name,
           config: {},
+          // A second way in: its entities are linked to the holder's once `core` registered them
+          // (`described-devices.ts`).
+          ...(holder === null ? {} : { linkedTo: holder, linkedAt: new Date() }),
         })
         .returning({ id: schema.registry.devices.id });
 
-      if (identity !== undefined && body.tagIds.length > 0) {
-        await assertTagsExist(tx, body.tagIds);
-        await replaceDeviceTags(tx, identity.id, body.tagIds);
+      if (identity !== undefined && details.tagIds.length > 0) {
+        await assertTagsExist(tx, details.tagIds);
+        await replaceDeviceTags(tx, identity.id, details.tagIds);
       }
     })
     .catch((error: unknown) => {
-      // Two adds racing for one id: the check above let both through, the slug's index one.
+      // Two adds racing for one id: both read it free, the slug's index let one through.
       if (isUniqueViolation(error)) {
-        throw new ConflictError('A device already has that id', {
+        throw new ConflictError('Another device took that id at the same moment: try again', {
           cause: error,
-          details: { id: body.id },
+          details: { id: slug },
         });
       }
 
       throw error;
     });
 
-  await reloadOnHub(context, body.id);
+  await reloadOnHub(context, slug);
 
-  return readDevice(context, body.id);
+  return { deviceId: slug, device: await readDevice(context, slug) };
+}
+
+/**
+ * Adds a device by hand: "Add it anyway", for one that did not answer when recognised. It has no
+ * hardware id and stays `identifying` until it answers.
+ *
+ * @param caller - The request's collaborators.
+ * @param body - What the wizard collected.
+ * @returns The device as it now stands, its state as the hub reported it.
+ * @throws {NotFoundError} When the vendor or the connection is not loaded.
+ * @throws {ConflictError} When the vendor still needs setting up.
+ * @throws {ValidationError} When the model is not one of the connection's, the icon is not in the
+ * catalogue, or the values are not what the connection and the driver ask.
+ */
+export async function createDevice(
+  caller: DevicesContext,
+  body: DeviceCreate,
+): Promise<DeviceView> {
+  const context = withCatalogueOnce(caller);
+  const vendor = await vendorOf(context, body.vendorId);
+  const connection = vendor.connections.find((each) => each.id === body.connectionId);
+
+  if (connection === undefined) {
+    throw new NotFoundError('The integration has no such connection', {
+      details: { vendorId: body.vendorId, connectionId: body.connectionId },
+    });
+  }
+
+  const driver = driverOfModel(vendor, connection, body.model);
+  const added = await addDevice(context, {
+    vendor,
+    driver,
+    connection,
+    model: body.model,
+    details: body,
+    stored: checkedForStorage(
+      context,
+      connection,
+      driver,
+      { transportConfig: body.values, options: body.options },
+      'values',
+    ),
+    expectedExternalId: null,
+  });
+
+  return added.device;
 }
 
 /** What the connection half holds that a change is merged over. */
@@ -1123,45 +1229,95 @@ type StoredRow = {
 };
 
 /**
- * A change checked against the driver and merged over what the row holds.
+ * A change merged over what the row holds, as the row stores it.
  *
  * Merged rather than replaced. The caller was served a configuration with its secrets withheld,
  * so a whole-document write would send back what it was given and delete the password on the
- * way through. A secret field sent again is sealed afresh; one left out keeps its marker.
+ * way through. A secret sent again is sealed afresh; one left out keeps its marker. Options come
+ * from a client and are checked here; transport values were checked when their pairing began.
  *
  * @param context - The request's collaborators.
  * @param found - The driver the row's kind names, and its vendor.
  * @param found.vendor - The vendor.
  * @param found.driver - The driver.
  * @param current - The row's documents, and the connection it is reached through.
- * @param body - The change.
+ * @param change - What changes.
+ * @param change.transportConfig - Transport values, checked and sealed already.
+ * @param change.options - Options, as the client sent them.
  * @returns The two documents to store.
+ * @throws {ValidationError} When the options are not what the driver asks.
  */
 function mergedForStorage(
   context: DevicesContext,
   { vendor, driver }: { readonly vendor: IntegrationVendor; readonly driver: IntegrationKind },
   current: StoredRow,
-  body: DeviceUpdate,
+  change: { readonly transportConfig?: JsonObject; readonly options?: JsonObject },
 ): SetupValues {
   const setup = deviceSetupOf(connectionOf(vendor, driver, current.connectionId), driver);
-  const { rest, serial } = splitSerial(driver, body.transportConfig ?? {}, false);
-  const change = validateSetup(
+  const { options } = validateSetup(
     setup,
-    { transportConfig: rest, options: body.options ?? {} },
+    { transportConfig: {}, options: change.options ?? {} },
     'partial',
   );
 
-  return withSerial(
-    forStorage(
-      setup,
-      {
-        transportConfig: { ...asObject(current.transportConfig), ...change.transportConfig },
-        options: { ...asObject(current.options), ...change.options },
-      },
-      context.secretsKey,
-    ),
-    serial,
+  return forStorage(
+    setup,
+    {
+      transportConfig: { ...asObject(current.transportConfig), ...change.transportConfig },
+      options: { ...asObject(current.options), ...options },
+    },
+    context.secretsKey,
   );
+}
+
+/**
+ * Saves a device's changed connection once the same hardware answered at it (D13): the hub
+ * checks, this writes - the values the owner typed, and what they answered along the way - and
+ * the hub starts the device again with them.
+ *
+ * @param caller - The request's collaborators.
+ * @param id - Which device.
+ * @param change - What the pairing was sent and answered, checked and sealed.
+ * @returns The device as it now stands.
+ * @throws {NotFoundError} When no integration device has that id, or its kind is not loaded.
+ */
+export async function saveEditedConnection(
+  caller: DevicesContext,
+  id: string,
+  change: JsonObject,
+): Promise<DeviceView> {
+  const context = withCatalogueOnce(caller);
+  const [current] = await context.db
+    .select({
+      rowId: schema.registry.devices.id,
+      kind: integrationDeviceColumns.kind,
+      connectionId: integrationDeviceColumns.connectionId,
+      transportConfig: schema.registry.devices.transportConfig,
+      options: schema.registry.devices.options,
+    })
+    .from(schema.registry.devices)
+    .where(and(eq(schema.registry.devices.slug, id), isIntegrationDevice))
+    .limit(1);
+
+  if (current === undefined) {
+    throw new NotFoundError('No integration device has that id', { details: { id } });
+  }
+
+  const found = await kindOf(context, current.kind);
+  const fields = new Set(
+    connectionOf(found.vendor, found.driver, current.connectionId).fields.map((field) => field.key),
+  );
+  // An answer that is no field of the connection - a code the device showed - is not kept.
+  const kept = Object.fromEntries(Object.entries(change).filter(([key]) => fields.has(key)));
+  const stored = mergedForStorage(context, found, current, { transportConfig: kept });
+
+  await context.db
+    .update(schema.registry.devices)
+    .set({ transportConfig: stored.transportConfig, updatedAt: new Date() })
+    .where(eq(schema.registry.devices.id, current.rowId));
+  await reloadOnHub(context, id);
+
+  return readDevice(context, id);
 }
 
 /** The transports of the platform's brokers: their devices need no vendor account or setup. */
@@ -1179,32 +1335,27 @@ const BROKER_TRANSPORTS: ReadonlySet<string> = new Set([
  *
  * @param driver - The driver; one without a `serial` line keeps `serial` as an unknown field.
  * @param transportConfig - What the form sent.
- * @param isRequired - Whether a device without a port is refused: on create, not on a change.
+ * @param group - What the form called it, for the path of an issue.
  * @returns The rest, for the driver's own fields, and the port and line, checked.
  * @throws {ValidationError} When the port or line is not one.
  */
 function splitSerial(
   driver: IntegrationKind,
   transportConfig: JsonObject,
-  isRequired: boolean,
+  group: string,
 ): { readonly rest: JsonObject; readonly serial: JsonObject | undefined } {
   if (driver.serial === undefined) {
     return { rest: transportConfig, serial: undefined };
   }
 
   const { serial, ...rest } = transportConfig;
-
-  if (serial === undefined && !isRequired) {
-    return { rest, serial: undefined };
-  }
-
   const parsed = serialDeviceConfigSchema.safeParse(serial);
 
   if (!parsed.success) {
     throw new ValidationError('The device needs a serial port and how it is spoken', {
       details: {
         issues: parsed.error.issues.map((issue) => ({
-          path: ['transportConfig', 'serial', ...issue.path.map(String)].join('.'),
+          path: [group, 'serial', ...issue.path.map(String)].join('.'),
           message: issue.message,
         })),
       },
@@ -1228,8 +1379,10 @@ function withSerial(stored: SetupValues, serial: JsonObject | undefined): SetupV
 }
 
 /**
- * Changes a device: its name and icon on the identity half, its configuration on the
- * connection half - and asks the hub to match the connection half when that changed.
+ * Changes a device: its name and icon on the identity half, its options, model and switch on the
+ * connection half - and asks the hub to match the connection half when that changed. Its address
+ * and credentials are changed through a pairing, which checks the same hardware answers first
+ * (`saveEditedConnection`).
  *
  * `state`, `lastError` and `lastStartedAt` belong to the hub and are never written here.
  *
@@ -1283,16 +1436,15 @@ export async function updateDevice(
     await checkRoom(context.db, body.areaId);
   }
 
-  const isSendingConfig = body.transportConfig !== undefined || body.options !== undefined;
-  const needsBundle = isSendingConfig || body.model !== undefined;
+  const needsBundle = body.options !== undefined || body.model !== undefined;
   const found = needsBundle ? await kindOf(context, current.kind) : undefined;
   const model =
     body.model === undefined || found === undefined
       ? undefined
       : checkModel(found.vendor, found.driver.id, body.model);
   const stored =
-    isSendingConfig && found !== undefined
-      ? mergedForStorage(context, found, current, body)
+    body.options !== undefined && found !== undefined
+      ? mergedForStorage(context, found, current, { options: body.options })
       : undefined;
 
   // After every check: it writes at once, and a change refused after it would be half made.
@@ -1300,17 +1452,12 @@ export async function updateDevice(
     await preferWay(context, id, body.preferredTransport);
   }
 
-  // The form sends the whole connection half back with every save, a rename included. What
-  // decides whether the hub is asked to start the instance again is whether any of it differs
-  // from the row - a kept secret merges back to the same sealed value, so it does not.
+  // The form sends the options back with every save, a rename included. What decides whether
+  // the hub is asked to start the instance again is whether any of it differs from the row.
   const isChangingConnection =
     (body.isEnabled !== undefined && body.isEnabled !== current.isEnabled) ||
     (model !== undefined && model !== current.model) ||
-    (stored !== undefined &&
-      !(
-        isDeepStrictEqual(stored.transportConfig, current.transportConfig) &&
-        isDeepStrictEqual(stored.options, current.options)
-      ));
+    (stored !== undefined && !isDeepStrictEqual(stored.options, current.options));
 
   await context.db.transaction(async (tx) => {
     if (body.name !== undefined || body.icon !== undefined || body.areaId !== undefined) {
@@ -1336,9 +1483,7 @@ export async function updateDevice(
         .set({
           ...(body.isEnabled === undefined ? {} : { isEnabled: body.isEnabled }),
           ...(model === undefined ? {} : { model }),
-          ...(stored === undefined
-            ? {}
-            : { transportConfig: stored.transportConfig, options: stored.options }),
+          ...(stored === undefined ? {} : { options: stored.options }),
           updatedAt: new Date(),
         })
         .where(eq(schema.registry.devices.id, current.rowId));
@@ -1399,7 +1544,7 @@ async function preferWay(context: DevicesContext, id: string, way: string): Prom
 }
 
 /** The fields of a change that belong to a connection, which the system device does not have. */
-const CONNECTION_FIELDS = ['isEnabled', 'model', 'transportConfig', 'options'] as const;
+const CONNECTION_FIELDS = ['isEnabled', 'model', 'options'] as const;
 
 /**
  * Changes a device the platform keeps for itself - the system device, a container's, a virtual
@@ -1742,91 +1887,4 @@ async function releaseOne(context: DevicesContext, id: string): Promise<string[]
   );
 
   return released.entityIds;
-}
-
-/**
- * Tries a configuration against the world, keeping nothing.
- *
- * For a device being edited, a secret left blank in the form is filled from what the row has
- * sealed - the hub opens it - so testing a changed address does not mean typing the password
- * again. The driver's constants and the vendor's saved settings are added the way they would
- * be when the instance starts, so what is tried is what would run.
- *
- * @param context - The request's collaborators.
- * @param body - Which driver, what to try, and which device the blanks come from.
- * @returns The hub's verdict and its sentence.
- * @throws {NotFoundError} When the kind is not loaded, or the named device does not exist.
- * @throws {ValidationError} When the configuration is not what the driver asks.
- */
-export async function probeDevice(
-  context: DevicesContext,
-  body: DeviceProbeRequest,
-): Promise<DeviceProbeReply> {
-  const { vendor, driver } = await kindOf(context, body.kind);
-  const stored =
-    body.deviceId === undefined ? undefined : await storedSecrets(context, body.deviceId);
-  const setup = deviceSetupOf(connectionOf(vendor, driver, stored?.connectionId), driver);
-  const typed = validateSetup(
-    setup,
-    { transportConfig: body.transportConfig, options: {} },
-    body.deviceId === undefined ? 'complete' : 'partial',
-  );
-
-  // Read only when the vendor has anything to layer: for the rest there is no row to read and
-  // nothing it could hold.
-  const saved =
-    vendor.settings.fields.length === 0 ? undefined : await vendorRowOf(context.db, vendor.id);
-
-  return busOf(context).request(
-    busSubjects.service(HUB_SERVICE, HUB_PROBE_METHOD),
-    {
-      kind: driver.id,
-      transportConfig: layeredTransportConfig(
-        setup.transport.constants,
-        asObject(saved?.transportConfig),
-        stored?.secrets ?? {},
-        typed.transportConfig,
-      ),
-      timeoutMs: PROBE_TIMEOUT_MS,
-    },
-    probeReplySchema,
-    { traceId: context.traceId, timeoutMs: PROBE_TIMEOUT_MS + PROBE_MARGIN_MS },
-  );
-}
-
-/**
- * The sealed values one device's row holds, to stand in for the blanks of a probe, and the
- * connection it is reached through, whose fields the probe is checked against.
- *
- * Only the sealed ones: everything else the form has and sends, and a plain value from the row
- * would override what was just typed.
- *
- * @param context - The request's collaborators.
- * @param id - Which device.
- * @returns Its sealed transport values, by key, and its connection.
- * @throws {NotFoundError} When no device has that id.
- */
-async function storedSecrets(
-  context: DevicesContext,
-  id: string,
-): Promise<{ readonly secrets: JsonObject; readonly connectionId: string | null }> {
-  const [row] = await context.db
-    .select({
-      transportConfig: schema.registry.devices.transportConfig,
-      connectionId: schema.registry.devices.connectionId,
-    })
-    .from(schema.registry.devices)
-    .where(eq(schema.registry.devices.slug, id))
-    .limit(1);
-
-  if (row === undefined) {
-    throw new NotFoundError('No device has that id', { details: { id } });
-  }
-
-  return {
-    secrets: Object.fromEntries(
-      Object.entries(asObject(row.transportConfig)).filter(([, value]) => isSealed(value)),
-    ),
-    connectionId: row.connectionId,
-  };
 }

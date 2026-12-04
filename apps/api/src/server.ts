@@ -15,7 +15,12 @@ import rateLimit from '@fastify/rate-limit';
 import websocket from '@fastify/websocket';
 import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 
-import { CURRENT_API_VERSION, INGRESS_PREFIX, MaintenanceError } from '@nebulahome/contracts';
+import {
+  CURRENT_API_VERSION,
+  INGRESS_PREFIX,
+  MaintenanceError,
+  VENDOR_ID_PATTERN,
+} from '@nebulahome/contracts';
 import { normalizeIp } from '@nebulahome/geoip';
 
 import { readBearer } from './auth/authenticator.js';
@@ -50,7 +55,7 @@ import { registerIconRoutes } from './routes/icons.js';
 import { registerImageRoutes } from './routes/images.js';
 import { registerInfraredRoutes } from './routes/infrared.js';
 import { registerIngressRoutes, registerIngressSessionRoute } from './routes/ingress.js';
-import { registerIntegrationRoutes } from './routes/integrations.js';
+import { registerIntegrationRoutes, registerVendorFileRoutes } from './routes/integrations.js';
 import { registerLinkRoutes } from './routes/links.js';
 import { registerMapRoutes } from './routes/map.js';
 import { registerMetaRoutes } from './routes/meta.js';
@@ -110,16 +115,20 @@ const SOCKET_PATHS = [
 ];
 
 /**
- * The files packages serve the interface: their modules and their logos, public as the
- * interface's own files are - code rather than the house's data, and imported by the browser with
- * no way to add a header - and the logos the Community Hub showed in a search, by digest, under
- * `/catalogue/` for packages and integrations alike. Exact shapes, so nothing else under
- * `/packages/` is public by accident.
+ * The files packages and integrations serve the interface: a package's modules and logo, an
+ * integration's card files, public as the interface's own files are - code rather than the house's
+ * data, and imported by the browser with no way to add a header - and the logos the Community Hub
+ * showed in a search, by digest, under `/catalogue/` for packages and integrations alike. Exact
+ * shapes, so nothing else under `/packages/` or `/integrations/` is public by accident.
  */
-const PACKAGE_FILE_PATHS = [
+const PUBLIC_FILE_PATHS = [
   new RegExp(`^/api/${CURRENT_API_VERSION}/packages/[a-z0-9][a-z0-9-]{1,63}/ui/[^/]+/.+$`, 'u'),
   new RegExp(`^/api/${CURRENT_API_VERSION}/packages/[a-z0-9][a-z0-9-]{1,63}/logo$`, 'u'),
   new RegExp(`^/api/${CURRENT_API_VERSION}/catalogue/logos/[^/]+$`, 'u'),
+  new RegExp(
+    `^/api/${CURRENT_API_VERSION}/integrations/vendors/${VENDOR_ID_PATTERN.source.slice(1, -1)}/ui/[^/]+/.+$`,
+    'u',
+  ),
 ];
 
 /** A webhook's address: its id is its credential, which the route checks (`routes/webhooks.ts`). */
@@ -155,7 +164,7 @@ function isPublicPath(url: string): boolean {
   return (
     PUBLIC_PATHS.has(path) ||
     SOCKET_PATHS.some((socket) => socket.test(path)) ||
-    PACKAGE_FILE_PATHS.some((file) => file.test(path)) ||
+    PUBLIC_FILE_PATHS.some((file) => file.test(path)) ||
     HOOK_PATH.test(path) ||
     CALENDAR_FEED_PATH.test(path) ||
     // A container's page: its cookie is checked by the route (`routes/ingress.ts`).
@@ -414,6 +423,7 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
   registerCalendarFeedRoute(server, context);
   await registerIngressRoutes(server, context);
   registerPackageFileRoutes(server, context, environment.basePath);
+  registerVendorFileRoutes(server, context, environment.basePath);
   registerMapRoutes(server, context, environment.basePath);
   registerCameraRoutes(server, context, environment.basePath);
   registerImageRoutes(server, context, environment.basePath);

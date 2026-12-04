@@ -2072,11 +2072,7 @@ function Gallery() {
       <QueryClientProvider client={pickerCache}>
         <DeviceDialog
           key={openModal === 'device' ? 'device-open' : 'device-shut'}
-          target={
-            openModal === 'device'
-              ? { mode: 'create', vendor: SAMPLE_VENDOR, existingIds: [] }
-              : null
-          }
+          target={openModal === 'device' ? { mode: 'create', vendor: SAMPLE_VENDOR } : null}
           onClose={() => {
             setOpenModal(null);
           }}

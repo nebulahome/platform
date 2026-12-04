@@ -1,6 +1,6 @@
 /**
- * The dialog around the form: which model, what to call it, its icon, what Test sends, what
- * Save sends, and what comes back.
+ * The dialog around the form: which model, what to call it, its icon, what Save sends, and what
+ * comes back.
  *
  * The API module is stood in for, because the interest is in what the dialog asks of it - the
  * values as typed, the kept secret left out, the driver's kind, the model, the name and the icon
@@ -28,7 +28,6 @@ import {
   fetchIcons,
   fetchTags,
   previewDeviceRemoval,
-  probeDevice,
   updateDevice,
 } from '@/library/api';
 import { aConnection } from '@/testing/fixtures';
@@ -37,7 +36,6 @@ import { DeviceDialog } from './device-dialog';
 
 vi.mock('@/library/api', () => ({
   fetchVendors: vi.fn(() => Promise.resolve([])),
-  probeDevice: vi.fn(),
   createDevice: vi.fn(),
   updateDevice: vi.fn(),
   deleteDevice: vi.fn(),
@@ -352,16 +350,17 @@ function fillPrinter(url = 'mqtts://192.168.1.60:8883'): void {
 }
 
 describe('adding a device', () => {
-  it('offers every model the vendor has, names the device after the one picked, and suggests an id from the name', () => {
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+  it('offers every model the vendor has, names the device after the one picked, and asks no id', () => {
+    renderDialog({ mode: 'create', vendor: BAMBU });
 
+    // The server makes the id from the name.
     expect(screen.getByRole('option', { selected: true }).textContent).toBe('X1C');
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('X1C');
-    expect(screen.getByLabelText<HTMLInputElement>('Id').value).toBe('bambu-lab-x1c');
+    expect(screen.queryByLabelText('Id')).toBeNull();
   });
 
   it('lists the models down the side, and a pick from the list renames the device', () => {
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+    renderDialog({ mode: 'create', vendor: BAMBU });
 
     const models = screen.getByRole('listbox', { name: 'Model' });
 
@@ -376,7 +375,7 @@ describe('adding a device', () => {
   });
 
   it('moves the pick with the arrow keys, as a listbox does', () => {
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+    renderDialog({ mode: 'create', vendor: BAMBU });
 
     fireEvent.keyDown(screen.getByRole('listbox', { name: 'Model' }), { key: 'ArrowDown' });
 
@@ -387,56 +386,33 @@ describe('adding a device', () => {
     expect(screen.getByRole('option', { selected: true }).textContent).toBe('X1C');
   });
 
-  it('follows the name into the id until the id is typed by hand', () => {
-    // The id is what every entity carries as its source, so it should read as the device the
-    // owner named - and stop moving once the owner has decided what it is.
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
-
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Studio printer' } });
-
-    expect(screen.getByLabelText<HTMLInputElement>('Id').value).toBe('bambu-lab-studio-printer');
-
-    fireEvent.change(screen.getByLabelText('Id'), { target: { value: 'studio' } });
-    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Office printer' } });
-
-    expect(screen.getByLabelText<HTMLInputElement>('Id').value).toBe('studio');
-  });
-
   it('asks for no model when the vendor offers only one, and takes it silently', async () => {
     vi.mocked(createDevice).mockResolvedValue(EXISTING);
-    renderDialog({ mode: 'create', vendor: SHELLY, existingIds: [] });
+    renderDialog({ mode: 'create', vendor: SHELLY });
 
     expect(screen.queryByLabelText('Model')).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('1PM Mini Gen3');
-    expect(screen.getByLabelText<HTMLInputElement>('Id').value).toBe('shelly-1pm-mini-gen3');
 
     fireEvent.change(screen.getByLabelText('Address'), { target: { value: '192.168.1.40' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
       expect(createDevice).toHaveBeenCalledWith({
-        id: 'shelly-1pm-mini-gen3',
-        kind: 'shelly/1pm-mini-g3',
+        vendorId: 'shelly',
+        connectionId: 'lan',
         model: '1PM Mini Gen3',
         name: '1PM Mini Gen3',
         icon: 'relay',
-        isEnabled: true,
         tagIds: [],
-        transportConfig: { host: '192.168.1.40' },
+        values: { host: '192.168.1.40' },
         options: {},
       });
     });
   });
 
-  it('suggests an id nobody has yet', () => {
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: ['bambu-lab-x1c'] });
-
-    expect(screen.getByLabelText<HTMLInputElement>('Id').value).toBe('bambu-lab-x1c-2');
-  });
-
   it("starts from the driver's icon, and lets another be picked from the catalogue", async () => {
     vi.mocked(createDevice).mockResolvedValue(EXISTING);
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+    renderDialog({ mode: 'create', vendor: BAMBU });
 
     await waitFor(() => {
       expect(screen.getByRole('button', { name: /change icon/iu }).textContent).toContain(
@@ -464,42 +440,23 @@ describe('adding a device', () => {
     });
   });
 
-  it('tries what was typed, with the kind, and shows the verdict', async () => {
-    vi.mocked(probeDevice).mockResolvedValue({
-      isReachable: true,
-      detail: 'Connected to mqtts://192.168.1.60:8883 as bblp',
-    });
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
-
-    fillPrinter();
-    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
-
-    await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toContain('Connected to');
-    });
-    expect(probeDevice).toHaveBeenCalledWith({
-      kind: 'bambu-lab/printer',
-      transportConfig: { url: 'mqtts://192.168.1.60:8883', password: '12345678' },
-    });
-  });
-
   it('underlines the field that is wrong instead of asking the server', () => {
-    vi.mocked(probeDevice).mockClear();
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+    vi.mocked(createDevice).mockClear();
+    renderDialog({ mode: 'create', vendor: BAMBU });
 
     fireEvent.change(screen.getByLabelText('Printer address'), {
       target: { value: 'mqtts://192.168.1.60:8883' },
     });
     fireEvent.change(screen.getByLabelText('Access code'), { target: { value: '1234' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(screen.getByLabelText('Access code').getAttribute('aria-invalid')).toBe('true');
-    expect(probeDevice).not.toHaveBeenCalled();
+    expect(createDevice).not.toHaveBeenCalled();
   });
 
-  it('saves the id, the kind, the model, the name, the icon and the values, and hands back what came back', async () => {
+  it('saves the vendor, the connection, the model, the name, the icon and the values, and hands back what came back', async () => {
     vi.mocked(createDevice).mockResolvedValue({ ...EXISTING, state: 'identifying' });
-    const { onSaved } = renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+    const { onSaved } = renderDialog({ mode: 'create', vendor: BAMBU });
 
     fillPrinter();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -508,20 +465,19 @@ describe('adding a device', () => {
       expect(onSaved).toHaveBeenCalledWith({ ...EXISTING, state: 'identifying' });
     });
     expect(createDevice).toHaveBeenCalledWith({
-      id: 'bambu-lab-x1c',
-      kind: 'bambu-lab/printer',
+      vendorId: 'bambu-lab',
+      connectionId: 'lan',
       model: 'X1C',
       name: 'X1C',
       icon: 'printer',
-      isEnabled: true,
       tagIds: [],
-      transportConfig: { url: 'mqtts://192.168.1.60:8883', password: '12345678' },
+      values: { url: 'mqtts://192.168.1.60:8883', password: '12345678' },
       options: {},
     });
   });
 
   it('puts the name and its icon first, the tags under them, and the models in a card of their own', () => {
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+    renderDialog({ mode: 'create', vendor: BAMBU });
 
     const name = screen.getByLabelText('Name');
     const tags = screen.getByRole('combobox', { name: 'Tags' });
@@ -547,7 +503,6 @@ describe('adding a device', () => {
         ...BAMBU,
         drivers: [{ ...printer, models: ['X1C', 'X1E', 'P1S', 'P1P', 'A1', 'A1 mini', 'H2D'] }],
       },
-      existingIds: [],
     });
 
     fireEvent.change(screen.getByLabelText('Search models'), { target: { value: 'a1' } });
@@ -564,14 +519,14 @@ describe('adding a device', () => {
   });
 
   it('offers no search when the models are few enough to read at a glance', () => {
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+    renderDialog({ mode: 'create', vendor: BAMBU });
 
     expect(screen.queryByLabelText('Search models')).toBeNull();
   });
 
   it('puts a tag on the device as it is added', async () => {
     vi.mocked(createDevice).mockResolvedValue({ ...EXISTING, state: 'identifying' });
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+    renderDialog({ mode: 'create', vendor: BAMBU });
 
     fillPrinter();
     fireEvent.focus(screen.getByRole('combobox', { name: 'Tags' }));
@@ -592,7 +547,7 @@ describe('adding a device', () => {
         details: { vendorId: 'bambu-lab', reason: 'needs-setup' },
       }),
     );
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
+    renderDialog({ mode: 'create', vendor: BAMBU });
 
     fillPrinter();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -603,101 +558,17 @@ describe('adding a device', () => {
   });
 });
 
-describe('what the device says it is', () => {
-  it('picks the model the Test found, and the name and id follow it', async () => {
-    vi.mocked(probeDevice).mockResolvedValue({
-      isReachable: true,
-      detail: 'Connected to mqtts://192.168.1.60:8883 as bblp',
-      detected: { kind: 'bambu-lab/printer', model: 'P1S', modelChoices: ['P1S'] },
-    });
-    renderDialog({ mode: 'create', vendor: BAMBU, existingIds: [] });
-
-    fillPrinter();
-    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
-
-    await waitFor(() => {
-      expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('P1S');
-    });
-    expect(screen.getByRole('option', { selected: true }).textContent).toBe('P1S');
-    expect(screen.getByLabelText<HTMLInputElement>('Id').value).toBe('bambu-lab-p1s');
-    expect(screen.getByRole('status').textContent).toContain('Connected');
-    expect(screen.getByRole('status').textContent).toContain('P1S');
-  });
-
-  it('keeps what was typed when the model it found belongs to another driver', async () => {
-    // A Shelly picked as a relay that turns out to be a plug: a different driver, but the address
-    // it answered at is the same address.
-    const [relay] = SHELLY.drivers;
-
-    if (relay === undefined) {
-      throw new Error('The Shelly fixture has a driver');
-    }
-
-    const shelly: IntegrationVendorView = {
-      ...SHELLY,
-      connections: SHELLY.connections.map((each) => ({ ...each, driverIds: ['switch', 'plug'] })),
-      drivers: [
-        { ...relay, id: 'shelly/switch', driverId: 'switch', models: ['1 Gen3'] },
-        { ...relay, id: 'shelly/plug', driverId: 'plug', models: ['Plug S Gen3'] },
-      ],
-    };
-
-    vi.mocked(probeDevice).mockResolvedValue({
-      isReachable: true,
-      detail: '192.168.1.41 answered',
-      detected: { kind: 'shelly/plug', model: 'Plug S Gen3', modelChoices: ['Plug S Gen3'] },
-    });
-    renderDialog({ mode: 'create', vendor: shelly, existingIds: [] });
-
-    fireEvent.change(screen.getByLabelText('Address'), { target: { value: '192.168.1.41' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
-
-    await waitFor(() => {
-      expect(screen.getByRole('option', { selected: true }).textContent).toBe('Plug S Gen3');
-    });
-    expect(screen.getByLabelText<HTMLInputElement>('Address').value).toBe('192.168.1.41');
-  });
-
-  it('leaves the pick alone when the device being changed says something else', async () => {
-    vi.mocked(probeDevice).mockResolvedValue({
-      isReachable: true,
-      detail: 'Connected',
-      detected: { kind: 'bambu-lab/printer', model: 'P1S', modelChoices: ['P1S'] },
-    });
-    renderDialog({ mode: 'edit', vendor: BAMBU, device: EXISTING });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
-
-    await waitFor(() => {
-      expect(screen.getByRole('status').textContent).toContain('Connected');
-    });
-    expect(screen.getByRole('option', { selected: true }).textContent).toBe('X1C');
-  });
-});
-
 describe('changing a device', () => {
-  it('is titled by the name, leaves a blank secret out so the one kept stays, and names the device to the probe', async () => {
-    vi.mocked(probeDevice).mockResolvedValue({ isReachable: true, detail: 'Connected' });
+  it('is titled by the name, keeps the connection to its pairing, and saves the rest', async () => {
     vi.mocked(updateDevice).mockResolvedValue(EXISTING);
     const { onSaved } = renderDialog({ mode: 'edit', vendor: BAMBU, device: EXISTING });
 
     expect(screen.getByRole('heading', { name: 'Configure Studio printer' })).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Studio printer');
     expect(screen.queryByLabelText('Id')).toBeNull();
-    expect(screen.getByLabelText('Access code').getAttribute('placeholder')).toMatch(/kept/iu);
-
-    fireEvent.change(screen.getByLabelText('Printer address'), {
-      target: { value: 'mqtts://192.168.1.61:8883' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Test' }));
-
-    await waitFor(() => {
-      expect(probeDevice).toHaveBeenCalledWith({
-        kind: 'bambu-lab/printer',
-        transportConfig: { url: 'mqtts://192.168.1.61:8883' },
-        deviceId: 'bambu-lab-x1c',
-      });
-    });
+    // The address and the code are changed through a pairing, which checks the printer first.
+    expect(screen.queryByLabelText('Printer address')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Test' })).toBeNull();
 
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Office printer' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -712,7 +583,6 @@ describe('changing a device', () => {
       tagIds: [],
       areaId: null,
       model: 'X1C',
-      transportConfig: { url: 'mqtts://192.168.1.61:8883' },
       options: {},
     });
   });
@@ -857,7 +727,7 @@ describe('a Matter device', () => {
   };
 
   it('is not offered when a device is added by hand: the Brokers page adds it', () => {
-    renderDialog({ mode: 'create', vendor: WITH_MATTER, existingIds: [] });
+    renderDialog({ mode: 'create', vendor: WITH_MATTER });
 
     const models = screen.getByRole('listbox', { name: 'Model' });
 

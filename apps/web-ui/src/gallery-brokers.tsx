@@ -402,7 +402,7 @@ export function BrokerGallery() {
               />
             ) : name === 'Serial device' && VICTRON !== undefined ? (
               <DeviceDialog
-                target={{ mode: 'create', vendor: VICTRON, existingIds: [] }}
+                target={{ mode: 'create', vendor: VICTRON }}
                 onClose={close}
                 onSaved={close}
               />

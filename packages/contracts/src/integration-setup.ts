@@ -686,17 +686,3 @@ export function setupValueSchema(group: SetupGroup, mode: SetupValueMode): z.Zod
 export function secretKeysOf(group: SetupGroup): string[] {
   return group.fields.filter((field) => field.type === 'secret').map((field) => field.key);
 }
-
-/**
- * Whether a declaration has anything the owner must answer before it is complete.
- *
- * What decides whether a vendor needs setting up before a device of theirs can be added: a
- * vendor whose fields are all optional, or all constants, never does. Constants are the
- * bundle's answers, not the owner's, so they never count.
- *
- * @param setup - The declaration.
- * @returns True when either group has a required field.
- */
-export function asksAnythingRequired(setup: IntegrationSetup): boolean {
-  return [...setup.transport.fields, ...setup.options.fields].some((field) => field.isRequired);
-}

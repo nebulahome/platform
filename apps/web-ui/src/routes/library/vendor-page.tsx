@@ -217,7 +217,6 @@ export function VendorPage() {
       setOpen({
         mode: 'create',
         vendor: found,
-        existingIds: (all.data ?? []).map((each) => each.id),
       });
     }
   });
@@ -245,7 +244,6 @@ export function VendorPage() {
           setOpen({
             mode: 'create',
             vendor: found,
-            existingIds: (all.data ?? []).map((each) => each.id),
           });
         }}
       >
@@ -591,7 +589,6 @@ export function VendorPage() {
             : {
                 device: adopting,
                 vendor: found,
-                existingIds: (all.data ?? []).map((each) => each.id),
               }
         }
         canCreateTags={canCreateTags}

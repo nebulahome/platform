@@ -1278,27 +1278,6 @@ describe('DiscoveryService', () => {
   });
 });
 
-describe('DiscoveryService.detect', () => {
-  it('says which driver and model a configuration being tried reaches', async () => {
-    // The Test button of the add form: the owner typed an address, and the form preselects
-    // the model the device says it is.
-    const { service } = await start();
-
-    await expect(service.detect('acme/relay', { host: '192.168.1.40' })).resolves.toEqual({
-      kind: 'acme/relay',
-      model: 'Relay Two',
-      modelChoices: ['Relay Two'],
-    });
-  });
-
-  it('detects nothing for a vendor that does not probe, or a device nothing takes', async () => {
-    const { service } = await start();
-
-    await expect(service.detect('acme/relay', { host: '192.168.1.42' })).resolves.toBeUndefined();
-    await expect(service.detect('other/thing', { host: '192.168.1.40' })).resolves.toBeUndefined();
-  });
-});
-
 describe('DiscoveryService and the Matter fabric', () => {
   /**
    * A Matter device, as the broker lists it.

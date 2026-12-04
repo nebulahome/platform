@@ -3,8 +3,7 @@
  *
  * The database is a stub that rejects everything, which is exactly right for what is asserted:
  * a configuration is checked against the bundle before a row is touched, an icon against the
- * catalogue, a probe never touches a row at all. What the hub is given and what comes back
- * from it is the whole of the interest here.
+ * catalogue. What the hub is given and what comes back from it is the whole of the interest here.
  */
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,20 +13,19 @@ import {
   buildTestServer,
   emptyDatabase,
   forgotten,
-  probed,
   stopHub,
   unregistered,
 } from '../testing/hub-harness.js';
 
 let server: FastifyInstance;
 
-/** A device as the form sends it, for tests that vary one field. */
+/** "Add it anyway" as the wizard sends it, for tests that vary one field. */
 const NEW_PRINTER = {
-  id: 'bambu-lab-x1c',
-  kind: 'bambu-lab/printer',
+  vendorId: 'bambu-lab',
+  connectionId: 'lan',
   model: 'X1C',
   name: 'X1C',
-  transportConfig: { url: 'mqtt://localhost:1883', password: '12345678' },
+  values: { url: 'mqtt://localhost:1883', password: '12345678' },
 };
 
 describe('with the hub answering', () => {
@@ -64,7 +62,7 @@ describe('with the hub answering', () => {
     expect(response.statusCode).toBe(400);
   });
 
-  it('refuses a model the driver does not offer before touching the database', async () => {
+  it("refuses a model none of the connection's drivers offers before touching the database", async () => {
     const response = await server.inject({
       method: 'POST',
       url: '/api/v1/devices',
@@ -104,7 +102,7 @@ describe('with the hub answering', () => {
       headers: { authorization: await bearer('device:write') },
       payload: {
         ...NEW_PRINTER,
-        transportConfig: { url: 'mqtt://localhost:1883', password: 'short', username: 'me' },
+        values: { url: 'mqtt://localhost:1883', password: 'short', username: 'me' },
       },
     });
 
@@ -113,81 +111,43 @@ describe('with the hub answering', () => {
     const body = response.json<{ error: { details: { issues: { path: string }[] } } }>();
 
     expect(body.error.details.issues.map((issue) => issue.path).sort()).toEqual([
-      'transportConfig',
-      'transportConfig.password',
+      'values',
+      'values.password',
     ]);
   });
 
-  it('tries a configuration with the constants added and reports the verdict', async () => {
-    probed.length = 0;
-
+  it('says when the vendor has no such connection', async () => {
     const response = await server.inject({
       method: 'POST',
-      url: '/api/v1/devices/probe',
+      url: '/api/v1/devices',
       headers: { authorization: await bearer('device:write') },
-      payload: {
-        kind: 'bambu-lab/printer',
-        transportConfig: { url: 'mqtt://localhost:1883', password: '12345678' },
-      },
+      payload: { ...NEW_PRINTER, connectionId: 'cloud' },
     });
 
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({
-      isReachable: true,
-      detail: 'Connected to mqtt://localhost:1883',
-    });
-    expect(probed[0]?.transportConfig).toEqual({
-      url: 'mqtt://localhost:1883',
-      password: '12345678',
-      username: 'bblp',
-      shouldVerifyCertificate: false,
-    });
+    expect(response.statusCode).toBe(404);
   });
 
-  it('reports a configuration that does not work as a verdict, not an error', async () => {
+  it("refuses a device's transport configuration, naming the route that changes it", async () => {
     const response = await server.inject({
-      method: 'POST',
-      url: '/api/v1/devices/probe',
+      method: 'PATCH',
+      url: '/api/v1/devices/bambu-lab-x1c',
       headers: { authorization: await bearer('device:write') },
-      payload: {
-        kind: 'bambu-lab/printer',
-        transportConfig: { url: 'mqtt://nowhere:1', password: '12345678' },
-      },
-    });
-
-    expect(response.statusCode).toBe(200);
-    expect(response.json()).toMatchObject({ isReachable: false });
-  });
-
-  it('refuses a configuration that is not what the bundle asks, naming the field', async () => {
-    probed.length = 0;
-
-    const response = await server.inject({
-      method: 'POST',
-      url: '/api/v1/devices/probe',
-      headers: { authorization: await bearer('device:write') },
-      payload: { kind: 'bambu-lab/printer', transportConfig: { url: 'mqtt://localhost:1883' } },
+      payload: { name: 'Workshop', transportConfig: { url: 'mqtt://10.0.0.2:1883' } },
     });
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({
       error: {
-        code: 'VALIDATION',
-        details: { issues: [{ path: 'transportConfig.password' }] },
+        details: {
+          issues: [
+            {
+              path: 'transportConfig',
+              message: 'Changed through POST /api/v1/devices/:deviceId/connection/pairing',
+            },
+          ],
+        },
       },
     });
-    expect(probed).toEqual([]);
-  });
-
-  it('says when the kind is not one the hub has', async () => {
-    const response = await server.inject({
-      method: 'POST',
-      url: '/api/v1/devices/probe',
-      headers: { authorization: await bearer('device:write') },
-      payload: { kind: 'nothing/installed', transportConfig: {} },
-    });
-
-    expect(response.statusCode).toBe(404);
   });
 
   it('refuses an empty change', async () => {
@@ -225,29 +185,17 @@ describe('with the hub answering', () => {
     expect(JSON.stringify(response.json())).toContain('areaId');
   });
 
-  it('keeps the id the platform names its own machine by', async () => {
-    const response = await server.inject({
-      method: 'POST',
-      url: '/api/v1/devices',
-      headers: { authorization: await bearer('device:write') },
-      payload: { ...NEW_PRINTER, id: 'system' },
-    });
-
-    expect(response.statusCode).toBe(400);
-    expect(JSON.stringify(response.json())).toContain('Reserved for the platform');
-  });
-
   it('refuses to change a connection the system device does not have, naming the fields', async () => {
     const response = await server.inject({
       method: 'PATCH',
       url: '/api/v1/devices/system',
       headers: { authorization: await bearer('device:write') },
-      payload: { name: 'Rack', isEnabled: false, transportConfig: {} },
+      payload: { name: 'Rack', isEnabled: false, options: {} },
     });
 
     expect(response.statusCode).toBe(400);
     expect(response.json()).toMatchObject({
-      error: { details: { fields: ['isEnabled', 'transportConfig'] } },
+      error: { details: { fields: ['isEnabled', 'options'] } },
     });
   });
 
@@ -340,11 +288,11 @@ describe('with the hub answering and nothing saved', () => {
       url: '/api/v1/devices',
       headers: { authorization: await bearer('device:write') },
       payload: {
-        id: 'cloudy-robot',
-        kind: 'cloudy/robot',
+        vendorId: 'cloudy',
+        connectionId: 'cloud',
         model: 'Robot',
         name: 'Robot',
-        transportConfig: {},
+        values: {},
       },
     });
 
@@ -361,11 +309,11 @@ describe('with the hub answering and nothing saved', () => {
       url: '/api/v1/devices',
       headers: { authorization: await bearer('device:write') },
       payload: {
-        id: 'cloudy-plug',
-        kind: 'cloudy/matter',
+        vendorId: 'cloudy',
+        connectionId: 'matter',
         model: 'Matter device',
         name: 'Plug',
-        transportConfig: {},
+        values: {},
       },
     });
 
@@ -379,11 +327,11 @@ describe('with the hub answering and nothing saved', () => {
       url: '/api/v1/devices',
       headers: { authorization: await bearer('device:write') },
       payload: {
-        id: 'relay-kitchen',
-        kind: 'relay/switch',
+        vendorId: 'relay',
+        connectionId: 'lan',
         model: 'Switch',
         name: 'Kitchen',
-        transportConfig: {},
+        values: {},
       },
     });
 
@@ -399,11 +347,11 @@ describe('with the hub answering and nothing saved', () => {
 
   it('adds a serial driver’s device only with its port and line, and nobody else’s', async () => {
     const meter = {
-      id: 'relay-meter',
-      kind: 'relay/meter',
+      vendorId: 'relay',
+      connectionId: 'serial',
       model: 'Meter',
       name: 'Meter',
-      transportConfig: {},
+      values: {},
     };
     const serial = { portId: '5b0e2f6a-1c3d-4e5f-8a9b-0c1d2e3f4a5b', line: { baudRate: 2400 } };
     const authorization = await bearer('device:write');
@@ -418,18 +366,18 @@ describe('with the hub answering and nothing saved', () => {
       method: 'POST',
       url: '/api/v1/devices',
       headers: { authorization },
-      payload: { ...meter, transportConfig: { serial } },
+      payload: { ...meter, values: { serial } },
     });
     const printer = await server.inject({
       method: 'POST',
       url: '/api/v1/devices',
       headers: { authorization },
-      payload: { ...NEW_PRINTER, transportConfig: { ...NEW_PRINTER.transportConfig, serial } },
+      payload: { ...NEW_PRINTER, values: { ...NEW_PRINTER.values, serial } },
     });
 
     expect(portless.statusCode).toBe(400);
     expect(portless.json()).toMatchObject({
-      error: { details: { issues: [{ path: 'transportConfig.serial' }] } },
+      error: { details: { issues: [{ path: 'values.serial' }] } },
     });
     expect(ported.statusCode).toBe(409);
     expect(printer.statusCode).toBe(400);
@@ -443,11 +391,11 @@ describe('with the hub answering and nothing saved', () => {
       url: '/api/v1/devices',
       headers: { authorization: await bearer('device:write') },
       payload: {
-        id: 'acme-printer',
-        kind: 'acme/printer',
+        vendorId: 'acme',
+        connectionId: 'lan',
         model: 'Printer',
         name: 'Printer',
-        transportConfig: { url: 'mqtt://localhost:1883', password: '12345678' },
+        values: { url: 'mqtt://localhost:1883', password: '12345678' },
       },
     });
 
@@ -489,12 +437,12 @@ describe('with the bus away', () => {
     expect(response.statusCode).toBe(200);
   });
 
-  it('cannot try a configuration, and says which dependency is missing', async () => {
+  it('cannot add a device, and says which dependency is missing', async () => {
     const response = await server.inject({
       method: 'POST',
-      url: '/api/v1/devices/probe',
+      url: '/api/v1/devices',
       headers: { authorization: await bearer('device:write') },
-      payload: { kind: 'bambu-lab/printer', transportConfig: {} },
+      payload: NEW_PRINTER,
     });
 
     expect(response.statusCode).toBe(503);
