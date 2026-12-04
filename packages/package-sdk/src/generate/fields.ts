@@ -15,7 +15,7 @@ export type FormPlace = 'settings' | 'options';
 /** The kinds a form asks, by place. */
 const FORM_KINDS: Readonly<Record<FormPlace, readonly string[]>> = {
   settings: ['text', 'secret', 'number', 'boolean', 'choice', 'list', 'entity', 'icon'],
-  options: ['text', 'number', 'boolean', 'choice', 'list', 'entity', 'icon'],
+  options: ['text', 'number', 'boolean', 'choice', 'list', 'entity', 'device', 'icon'],
 };
 
 /** The kinds of an entity's field. */
@@ -40,6 +40,10 @@ const FORM_ONLY = [
   'minItems',
   'maxItems',
   'domains',
+  'capabilities',
+  'vendor',
+  'drivers',
+  'models',
 ];
 
 /**
@@ -111,7 +115,9 @@ export function formField(
       where,
       kind === 'timestamp'
         ? 'a timestamp is never asked in a form'
-        : `a card's options hold no ${kind}`,
+        : place === 'options'
+          ? `a card's options hold no ${kind}`
+          : `the settings hold no ${kind}`,
     );
   }
 

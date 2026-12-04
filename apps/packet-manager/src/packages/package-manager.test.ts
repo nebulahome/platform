@@ -196,7 +196,7 @@ async function setUp(options: SetUpOptions = {}): Promise<{
           {
             version: '2.1.0',
             platform: '^1.0.0',
-            sdk: '^1.0.0',
+            sdk: '^2.0.0',
             requires: { packages: {}, services: [MQTT_BROKER_SERVICE] },
             artifact: { url, size: archive.size, sha256: archive.sha256 },
             publishedAt: '2026-09-28T08:00:00Z',
@@ -213,7 +213,7 @@ async function setUp(options: SetUpOptions = {}): Promise<{
           {
             version: '1.0.0',
             platform: '^1.0.0',
-            sdk: '^1.0.0',
+            sdk: '^2.0.0',
             requires: { packages: {}, services: ['object-detection'] },
             artifact: { url, size: archive.size, sha256: archive.sha256 },
             publishedAt: '2026-09-28T08:00:00Z',

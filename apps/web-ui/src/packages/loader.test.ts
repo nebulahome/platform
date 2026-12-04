@@ -29,10 +29,11 @@ function BrokerCard(): null {
 function entry(fields: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     kind: 'nebula.ui',
-    sdk: '1.0.0',
+    contract: '2.0',
     page: undefined,
     cards: { broker: async () => Promise.resolve({ default: BrokerCard }) },
     entityViews: {},
+    locales: {},
     ...fields,
   };
 }
@@ -53,20 +54,21 @@ describe('loadPackageUi', () => {
     vi.mocked(importModule).mockImplementation(() => {
       // The module reads the interface's copies as it is evaluated.
       const nebula = (
-        globalThis as { __nebula?: { sdk: string; modules: Record<string, unknown> } }
+        globalThis as { __nebula?: { contract: string; modules: Record<string, unknown> } }
       ).__nebula;
 
       expect(nebula?.modules['react']).toBeDefined();
-      expect(nebula?.modules['@nebulahome/package-sdk/ui@1']).toBeDefined();
-      expect(nebula?.modules['@nebulahome/package-sdk/components@1']).toBeDefined();
-      expect(nebula?.sdk).toMatch(/^1\./u);
+      expect(nebula?.modules['@nebulahome/ui/hooks@2']).toBeDefined();
+      expect(nebula?.modules['@nebulahome/ui/components@2']).toBeDefined();
+      expect(nebula?.modules['@nebulahome/package-sdk/ui@2']).toBeDefined();
+      expect(nebula?.contract).toBe('2.0');
 
       return Promise.resolve({ default: entry() });
     });
 
     const found = aPackage({ id: 'broker-a' });
 
-    await expect(loadPackageUi(found)).resolves.toMatchObject({ sdk: '1.0.0' });
+    await expect(loadPackageUi(found)).resolves.toMatchObject({ contract: '2.0' });
     await loadPackageUi(found);
     expect(importModule).toHaveBeenCalledTimes(1);
     expect(importModule).toHaveBeenCalledWith(
@@ -97,14 +99,18 @@ describe('loadPackageUi', () => {
     const found = aPackage({ id: 'broker-c' });
 
     await expect(loadPackageUi(found)).rejects.toThrow(/package-sdk/u);
-    await expect(loadPackageUi(found)).resolves.toMatchObject({ sdk: '1.0.0' });
+    await expect(loadPackageUi(found)).resolves.toMatchObject({ contract: '2.0' });
   });
 
-  it('refuses a package built against a newer SDK major', async () => {
-    vi.mocked(importModule).mockResolvedValueOnce({ default: entry({ sdk: '2.0.0' }) });
+  it('refuses a package built against another contract major, older or newer', async () => {
+    vi.mocked(importModule).mockResolvedValueOnce({ default: entry({ contract: '3.0' }) });
+    vi.mocked(importModule).mockResolvedValueOnce({ default: entry({ contract: '1.18' }) });
 
     await expect(loadPackageUi(aPackage({ id: 'broker-e' }))).rejects.toThrow(
-      /needs package SDK 2\.0\.0; this interface implements 1\./u,
+      /built for interface contract 3\.0; this interface implements 2\.0/u,
+    );
+    await expect(loadPackageUi(aPackage({ id: 'broker-i' }))).rejects.toThrow(
+      /built for interface contract 1\.18/u,
     );
   });
 
@@ -132,10 +138,10 @@ describe('loadPackageComponent', () => {
     ).resolves.toBeNull();
   });
 
-  it('loads a background from a build of SDK 1.6', async () => {
+  it('loads a background, and takes an entry without entity views', async () => {
     vi.mocked(importModule).mockResolvedValue({
       default: entry({
-        sdk: '1.6.0',
+        entityViews: undefined,
         background: async () => Promise.resolve({ default: BrokerCard }),
       }),
     });

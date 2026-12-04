@@ -4,10 +4,11 @@
  * Data only - what the editor lists and the card's inspector asks. Its component is bound in
  * `definePackage`'s `ui.cards`, by the card's id.
  */
+import type { CardSize } from '@nebulahome/ui-contract';
+
 import type { FormValues, Fields, NoFields, OptionField } from '../fields.js';
 
-/** The cells a card can cover: 1×1, 2×1, 2×2 and 2×3. */
-export type CardSize = 'small' | 'wide' | 'medium' | 'large';
+export type { CardSize };
 
 /** How a card fills its frame: inside its padding, or to its edges. */
 export type CardPadding = 'default' | 'none';
@@ -37,7 +38,7 @@ export type CardDefinition<
   /**
    * Draw the card as a sample in the Add card catalogue, with these option values. The card is
    * then given `isPreview: true` there, and must draw itself from sample values: no stream, no
-   * subscription, no command. Without it the catalogue shows the card's name and sizes. Since 1.14.
+   * subscription, no command. Without it the catalogue shows the card's name and sizes.
    */
   readonly preview?: { readonly options?: Partial<FormValues<TOptions>> };
 };

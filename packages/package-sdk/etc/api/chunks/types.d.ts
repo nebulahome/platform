@@ -1,13 +1,745 @@
-import { $ as CommandableCapability, J as CapabilityCommands, U as ValueOfField, Z as CapabilityState, d as EntityTypeDefinition, f as ValuesOf, ht as EntityId, i as SettingsDefinition, mt as EntityDomain, r as JsonValue, s as ArgsOf, t as JsonObject, tt as DeclaredCapabilities, u as CommandsOf, w as FormValues } from "./json.js";
-import { a as TelemetryResolution, i as TelemetryPoint, n as HistorySeries, r as StateHistoryPoint } from "./history.js";
 import { AnchorHTMLAttributes, ComponentType, ReactNode, RefObject } from "react";
-//#region src/ui/types.d.ts
-/** The package drawn. */
-type PackageInfo = {
-  readonly id: string;
-  readonly version: string;
-  readonly name: string;
+//#region ../ui-contract/dist/entities.d.ts
+/**
+ * Entity identifiers: `<domain>.<object id>`, as the platform writes them everywhere - in its
+ * API, on its bus, in automations. A package never composes one by hand: the server's
+ * `ctx.entityId` does, and these read one back.
+ */
+/** The kinds of thing an entity is. */
+declare const ENTITY_DOMAINS: readonly ['light', 'switch', 'sensor', 'binary_sensor', 'cover', 'lock', 'climate', 'media_player', 'camera', 'button', 'event', 'update', 'lawn_mower', 'select', 'number', 'time', 'calendar', 'vacuum', 'fan', 'device_tracker', 'geo_location', 'image', 'custom', 'alias'];
+/** The kind of thing an entity is. */
+type EntityDomain = (typeof ENTITY_DOMAINS)[number];
+/** An entity's identifier: `sensor.weather_temperature`. */
+type EntityId = string;
+/** What an entity identifier is made of. */
+type ParsedEntityId = {
+  readonly domain: EntityDomain;
+  readonly objectId: string;
 };
+/**
+ * Reads an entity identifier.
+ *
+ * @param entityId - The identifier.
+ * @returns Its domain and object id, or undefined when it is not one.
+ */
+declare function parseEntityId(entityId: string): ParsedEntityId | undefined;
+/**
+ * Says whether a value is an entity identifier.
+ *
+ * @param value - The value.
+ * @returns True when it is a string the platform would take as one.
+ */
+declare function isEntityId(value: unknown): value is EntityId;
+//#endregion
+//#region ../ui-contract/dist/capabilities.d.ts
+/** Every capability an entity may declare. */
+type CapabilityName = 'on_off' | 'level' | 'color_hs' | 'color_temp' | 'effect' | 'cover' | 'lock' | 'thermostat' | 'sensor_numeric' | 'sensor_binary' | 'sensor_text' | 'media_player' | 'camera' | 'button' | 'update' | 'lawn_mower' | 'select' | 'number' | 'time_of_day' | 'date' | 'datetime' | 'calendar' | 'event' | 'vacuum' | 'fan' | 'location' | 'image' | 'custom';
+/** How a sensor's readings add up, for statistics: a reading, a running total, or a meter. */
+type EntityStateClass = 'measurement' | 'total' | 'total_increasing';
+/** The modes a thermostat may be set to. */
+type ThermostatMode = 'off' | 'heat' | 'cool' | 'auto' | 'fan_only' | 'dry';
+/** What a thermostat is doing, which is not the mode it is set to. */
+type ThermostatAction = 'off' | 'idle' | 'heating' | 'cooling' | 'drying' | 'fan' | 'preheating' | 'defrosting';
+/** What a player is doing. */
+type PlaybackState = 'playing' | 'paused' | 'stopped' | 'idle' | 'buffering';
+/** How a player repeats what it plays. */
+type RepeatMode = 'off' | 'all' | 'one';
+/** What a robot mower is doing. */
+type LawnMowerActivity = 'mowing' | 'paused' | 'returning' | 'docked' | 'idle' | 'error';
+/** What a robot vacuum is doing. */
+type VacuumActivity = 'cleaning' | 'paused' | 'returning' | 'docked' | 'idle' | 'error';
+/**
+ * One room of a robot's map; its outline, when the robot shares its map, in percent of the map's
+ * width and height from its top left.
+ */
+type VacuumRoom = {
+  readonly id: string;
+  readonly name: string;
+  readonly outline?: readonly (readonly [number, number])[];
+};
+/** How a robot that can mop cleans. */
+type VacuumCleanMode = 'vacuum' | 'mop' | 'vacuum_and_mop';
+/** Which way a fan's blades turn. */
+type FanDirection = 'forward' | 'reverse';
+/** Where a location comes from. */
+type LocationSource = 'gps' | 'router' | 'bluetooth' | 'bluetooth_le' | 'event';
+/** How a number is set: a slider, a box, or a slider while the steps are few. */
+type NumberMode = 'auto' | 'slider' | 'box';
+/** One choice of a select. */
+type SelectOption = {
+  readonly value: string;
+  readonly label: string;
+};
+/** The pictures an image entity may be. */
+type ImageContentType = 'image/svg+xml' | 'image/png' | 'image/jpeg';
+/** A colour of the tag palette, which a calendar is drawn in too. */
+type CalendarColor = 'red' | 'orange' | 'amber' | 'yellow' | 'lime' | 'green' | 'teal' | 'cyan' | 'blue' | 'indigo' | 'violet' | 'pink';
+/** One event as a calendar entity tells it: all day it has days, timed it has moments. */
+type CalendarEventSummary = {
+  readonly title: string;
+  readonly icon: string | null;
+  readonly modelId: string | null;
+  readonly isAllDay: boolean;
+  readonly startsOn: string | null;
+  readonly endsOn: string | null;
+  readonly startsAt: string | null;
+  readonly endsAt: string | null;
+};
+/** A value of a custom entity's field: a scalar, or nothing yet. */
+type CustomValue = string | number | boolean | null;
+/** Each capability's state, as the house reads it back: every field there. */
+type CapabilityStates = {
+  readonly on_off: {
+    readonly isOn: boolean;
+  };
+  readonly level: {
+    readonly level: number;
+  };
+  readonly color_hs: {
+    readonly hue: number;
+    readonly saturation: number;
+    readonly white?: number;
+    readonly isActive?: boolean;
+  };
+  readonly color_temp: {
+    readonly mireds: number;
+    readonly isActive?: boolean;
+  };
+  readonly effect: {
+    readonly effect: string | null;
+  };
+  readonly cover: {
+    readonly position: number;
+    readonly tilt?: number;
+    readonly motion: 'opening' | 'closing' | 'stopped';
+  };
+  readonly lock: {
+    readonly lockState: 'locked' | 'unlocked' | 'jammed';
+    readonly motion?: 'locking' | 'unlocking' | 'opening';
+    readonly isOpen?: boolean;
+  };
+  readonly thermostat: {
+    readonly currentTemperature?: number;
+    readonly targetTemperature: number;
+    readonly targetTemperatureLow?: number;
+    readonly targetTemperatureHigh?: number;
+    readonly mode: ThermostatMode;
+    readonly action: ThermostatAction;
+    readonly humidity?: number;
+    readonly targetHumidity?: number;
+    readonly preset?: string | null;
+    readonly fanMode?: string;
+    readonly swingMode?: string;
+    readonly swingHorizontalMode?: string;
+  };
+  readonly sensor_numeric: {
+    readonly value: number;
+  };
+  readonly sensor_binary: {
+    readonly isOn: boolean;
+  };
+  readonly sensor_text: {
+    readonly value: string;
+  };
+  readonly media_player: {
+    readonly playback: PlaybackState;
+    readonly volume: number;
+    readonly isMuted: boolean;
+    readonly source?: string;
+    readonly soundMode?: string;
+    readonly isShuffled?: boolean;
+    readonly repeat?: RepeatMode;
+    readonly mediaTitle?: string;
+    readonly mediaArtist?: string;
+    readonly mediaAlbum?: string;
+    readonly mediaImagePath?: string;
+    readonly mediaDurationSeconds?: number;
+    readonly mediaPositionSeconds?: number;
+  };
+  readonly camera: {
+    readonly isStreamAvailable: boolean;
+    readonly snapshotPath?: string;
+    readonly isRecording: boolean;
+    readonly isMotionDetectionOn?: boolean;
+  };
+  readonly button: Readonly<Record<never, never>>;
+  readonly update: {
+    readonly installedVersion: string | null;
+    readonly latestVersion: string | null;
+    readonly isInstalling: boolean;
+    readonly progress: number | null;
+    readonly title?: string;
+    readonly releaseSummary?: string;
+    readonly releaseUrl?: string;
+  };
+  readonly lawn_mower: {
+    readonly activity: LawnMowerActivity;
+    readonly isResumable: boolean;
+  };
+  readonly select: {
+    readonly option: string | null;
+  };
+  readonly number: {
+    readonly value: number | null;
+  };
+  /** A time of day, `HH:MM` or `HH:MM:SS` on a 24-hour clock in the house's time zone. */
+  readonly time_of_day: {
+    readonly value: string | null;
+  };
+  /** A day on the calendar, `YYYY-MM-DD`. */
+  readonly date: {
+    readonly value: string | null;
+  };
+  /** A moment, ISO 8601 with its offset: `2026-11-24T07:30:00+01:00`. */
+  readonly datetime: {
+    readonly value: string | null;
+  };
+  /** A calendar of the house, which the platform makes: on while one of its events is. */
+  readonly calendar: {
+    readonly isActive: boolean;
+    readonly current: CalendarEventSummary | null;
+    readonly next: CalendarEventSummary | null;
+    readonly isStale: boolean;
+  };
+  /**
+   * Something that happens and is over: a button pressed twice, the doorbell. The last one's type
+   * and its moment, ISO 8601 with its offset, both null before the first; a fresh `at` for each.
+   */
+  readonly event: {
+    readonly eventType: string | null;
+    readonly at: string | null;
+  };
+  readonly vacuum: {
+    readonly activity: VacuumActivity;
+    readonly rooms: readonly VacuumRoom[];
+    readonly isResumable: boolean;
+    readonly fanSpeed?: string;
+    readonly cleanMode?: VacuumCleanMode;
+    readonly waterLevel?: string;
+  };
+  readonly fan: {
+    readonly percentage?: number;
+    readonly preset?: string | null;
+    readonly isOscillating?: boolean;
+    readonly direction?: FanDirection;
+  };
+  readonly location: {
+    readonly zone: string | null;
+    readonly latitude?: number;
+    readonly longitude?: number;
+    readonly accuracyMeters?: number;
+    readonly locationName?: string;
+    readonly distanceKm?: number;
+    readonly ipAddress?: string;
+    readonly macAddress?: string;
+    readonly hostName?: string;
+  };
+  readonly image: {
+    readonly contentType: ImageContentType;
+    readonly revision: string;
+    readonly width?: number;
+    readonly height?: number;
+  };
+  readonly custom: {
+    readonly values: Readonly<Record<string, CustomValue>>;
+  };
+};
+/** Each capability's state, as a package reports it: what has a default may be left out. */
+type ReportedStates = Omit<CapabilityStates, 'effect' | 'camera' | 'update' | 'lawn_mower' | 'select' | 'number' | 'time_of_day' | 'date' | 'datetime' | 'calendar' | 'event' | 'vacuum' | 'location'> & {
+  readonly effect: Partial<CapabilityStates['effect']>;
+  readonly location: Partial<CapabilityStates['location']>;
+  readonly camera: Omit<CapabilityStates['camera'], 'isRecording'> & {
+    readonly isRecording?: boolean;
+  };
+  readonly update: Partial<CapabilityStates['update']>;
+  readonly lawn_mower: Omit<CapabilityStates['lawn_mower'], 'isResumable'> & {
+    readonly isResumable?: boolean;
+  };
+  readonly select: Partial<CapabilityStates['select']>;
+  readonly number: Partial<CapabilityStates['number']>;
+  readonly time_of_day: Partial<CapabilityStates['time_of_day']>;
+  readonly date: Partial<CapabilityStates['date']>;
+  readonly datetime: Partial<CapabilityStates['datetime']>;
+  readonly calendar: Pick<CapabilityStates['calendar'], 'isActive'> & Partial<Omit<CapabilityStates['calendar'], 'isActive'>>;
+  readonly event: Partial<CapabilityStates['event']>;
+  readonly vacuum: Pick<CapabilityStates['vacuum'], 'activity'> & Partial<Omit<CapabilityStates['vacuum'], 'activity'>>;
+};
+/** An entity's state, read back: one entry per capability it declares. */
+type CapabilityState = { readonly [TName in CapabilityName]?: CapabilityStates[TName]; };
+/** An entity's state, as reported: one entry per capability it declares. */
+type ReportedCapabilityState = { readonly [TName in CapabilityName]?: ReportedStates[TName]; };
+/** Each capability's params: the device's own limits, as an entity declares them. */
+type CapabilityParams = {
+  readonly on_off: {
+    readonly isAssumed?: boolean;
+  };
+  readonly level: Readonly<Record<never, never>>;
+  readonly color_hs: {
+    readonly hasWhiteChannel?: boolean;
+  };
+  readonly color_temp: {
+    readonly minMireds: number;
+    readonly maxMireds: number;
+  };
+  readonly effect: {
+    readonly effects: readonly string[];
+  };
+  readonly cover: {
+    readonly hasPosition?: boolean;
+    readonly hasTilt?: boolean;
+  };
+  readonly lock: {
+    readonly hasCode?: boolean;
+    readonly codeLength?: number;
+    readonly canOpen?: boolean;
+  };
+  readonly thermostat: {
+    readonly supportedModes: readonly ThermostatMode[];
+    readonly minTemperature: number;
+    readonly maxTemperature: number;
+    readonly temperatureStep?: number;
+    readonly hasTargetRange?: boolean;
+    readonly hasTargetHumidity?: boolean;
+    readonly minHumidity?: number;
+    readonly maxHumidity?: number;
+    readonly presets?: readonly string[];
+    readonly fanModes?: readonly string[];
+    readonly swingModes?: readonly string[];
+    readonly swingHorizontalModes?: readonly string[];
+  };
+  readonly sensor_numeric: Readonly<Record<never, never>>;
+  readonly sensor_binary: Readonly<Record<never, never>>;
+  /**
+   * Its values when they are a fixed list; whether the house may write it, its shortest and
+   * longest, a pattern the whole text must match, and whether it is a password.
+   */
+  readonly sensor_text: {
+    readonly options?: readonly string[];
+    readonly canSet?: boolean;
+    readonly minLength?: number;
+    readonly maxLength?: number;
+    readonly pattern?: string;
+    readonly isPassword?: boolean;
+  };
+  readonly media_player: {
+    readonly supportedSources?: readonly string[];
+    readonly soundModes?: readonly string[];
+    readonly hasSeek?: boolean;
+    readonly hasVolume?: boolean;
+    readonly hasVolumeStep?: boolean;
+    readonly canStop?: boolean;
+    readonly canSkip?: boolean;
+    readonly hasShuffle?: boolean;
+    readonly hasRepeat?: boolean;
+  };
+  readonly camera: {
+    readonly hasSnapshot?: boolean;
+    readonly hasStream?: boolean;
+    readonly hasRecording?: boolean;
+    readonly hasMotionDetection?: boolean;
+  };
+  readonly button: Readonly<Record<never, never>>;
+  readonly update: {
+    readonly canInstall?: boolean;
+    readonly hasProgress?: boolean;
+  };
+  readonly lawn_mower: {
+    readonly canPause?: boolean;
+    readonly canStop?: boolean;
+    readonly canDock?: boolean;
+    readonly canResume?: boolean;
+  };
+  readonly select: {
+    readonly options: readonly SelectOption[];
+  };
+  readonly number: {
+    readonly min: number;
+    readonly max: number;
+    readonly step?: number;
+    readonly mode?: NumberMode;
+  };
+  /** Whether the house may set it, in steps of seconds, and its earliest and latest. */
+  readonly time_of_day: {
+    readonly canSet?: boolean;
+    readonly step?: number;
+    readonly min?: string;
+    readonly max?: string;
+  };
+  readonly date: {
+    readonly canSet?: boolean;
+    readonly min?: string;
+    readonly max?: string;
+  };
+  readonly datetime: {
+    readonly canSet?: boolean;
+    readonly step?: number;
+    readonly min?: string;
+    readonly max?: string;
+  };
+  /** Which calendar it is and its colour; null on an alias. */
+  readonly calendar: {
+    readonly calendarId?: string | null;
+    readonly color?: CalendarColor | null;
+  };
+  /** The types of event it reports, in the device's order. */
+  readonly event: {
+    readonly eventTypes?: readonly string[];
+  };
+  readonly vacuum: {
+    readonly canPause?: boolean;
+    readonly canStop?: boolean;
+    readonly canDock?: boolean;
+    readonly canLocate?: boolean;
+    readonly canCleanRooms?: boolean;
+    readonly canResume?: boolean;
+    readonly canCleanSpot?: boolean;
+    readonly fanSpeeds?: readonly string[];
+    readonly cleanModes?: readonly VacuumCleanMode[];
+    readonly waterLevels?: readonly string[];
+  };
+  readonly fan: {
+    readonly speedCount?: number;
+    readonly presets?: readonly string[];
+    readonly canOscillate?: boolean;
+    readonly canReverse?: boolean;
+  };
+  readonly location: {
+    readonly source?: LocationSource;
+  };
+  readonly image: Readonly<Record<never, never>>;
+  readonly custom: {
+    readonly packageId: string;
+    readonly type: string;
+  };
+};
+/** What an entity declares it can do, with the device's own limits for each. */
+type DeclaredCapabilities = { readonly [TName in CapabilityName]?: CapabilityParams[TName]; };
+/** Each capability's commands, as the platform hands them over: checked, defaults applied. */
+type CapabilityCommands = {
+  readonly on_off: {
+    readonly command: 'turn_on';
+  } | {
+    readonly command: 'turn_off';
+  } | {
+    readonly command: 'toggle';
+  };
+  readonly level: {
+    readonly command: 'set_level';
+    readonly level: number;
+  };
+  readonly color_hs: {
+    readonly command: 'set_color';
+    readonly hue: number;
+    readonly saturation: number;
+  } | {
+    readonly command: 'set_white';
+    readonly white: number;
+  };
+  readonly color_temp: {
+    readonly command: 'set_color_temp';
+    readonly mireds: number;
+  };
+  readonly effect: {
+    readonly command: 'set_effect';
+    readonly effect: string | null;
+  };
+  readonly cover: {
+    readonly command: 'open';
+  } | {
+    readonly command: 'close';
+  } | {
+    readonly command: 'stop';
+  } | {
+    readonly command: 'set_position';
+    readonly position: number;
+  } | {
+    readonly command: 'set_tilt';
+    readonly tilt: number;
+  };
+  readonly lock: {
+    readonly command: 'lock';
+    readonly code?: string;
+  } | {
+    readonly command: 'unlock';
+    readonly code?: string;
+  } | {
+    readonly command: 'open';
+    readonly code?: string;
+  };
+  readonly thermostat: {
+    readonly command: 'set_target';
+    readonly temperature: number;
+  } | {
+    readonly command: 'set_target_range';
+    readonly low: number;
+    readonly high: number;
+  } | {
+    readonly command: 'set_humidity';
+    readonly humidity: number;
+  } | {
+    readonly command: 'set_mode';
+    readonly mode: ThermostatMode;
+  } | {
+    readonly command: 'set_preset';
+    readonly preset: string | null;
+  } | {
+    readonly command: 'set_fan_mode';
+    readonly fanMode: string;
+  } | {
+    readonly command: 'set_swing';
+    readonly swingMode: string;
+  } | {
+    readonly command: 'set_swing_horizontal';
+    readonly swingMode: string;
+  };
+  readonly media_player: {
+    readonly command: 'play';
+  } | {
+    readonly command: 'pause';
+  } | {
+    readonly command: 'stop';
+  } | {
+    readonly command: 'next';
+  } | {
+    readonly command: 'previous';
+  } | {
+    readonly command: 'seek';
+    readonly positionSeconds: number;
+  } | {
+    readonly command: 'set_volume';
+    readonly volume: number;
+  } | {
+    readonly command: 'volume_up';
+  } | {
+    readonly command: 'volume_down';
+  } | {
+    readonly command: 'set_mute';
+    readonly isMuted: boolean;
+  } | {
+    readonly command: 'set_source';
+    readonly source: string;
+  } | {
+    readonly command: 'set_sound_mode';
+    readonly soundMode: string;
+  } | {
+    readonly command: 'set_shuffle';
+    readonly isShuffled: boolean;
+  } | {
+    readonly command: 'set_repeat';
+    readonly repeat: RepeatMode;
+  };
+  readonly camera: {
+    readonly command: 'snapshot';
+  } | {
+    readonly command: 'record';
+    readonly durationSeconds: number;
+  } | {
+    readonly command: 'set_motion_detection';
+    readonly isOn: boolean;
+  };
+  readonly button: {
+    readonly command: 'press';
+  };
+  readonly update: {
+    readonly command: 'install';
+  };
+  readonly lawn_mower: {
+    readonly command: 'start';
+  } | {
+    readonly command: 'pause';
+  } | {
+    readonly command: 'stop';
+  } | {
+    readonly command: 'dock';
+  } | {
+    readonly command: 'resume';
+  };
+  readonly select: {
+    readonly command: 'select_option';
+    readonly option: string;
+  };
+  readonly number: {
+    readonly command: 'set_value';
+    readonly value: number;
+  };
+  readonly sensor_text: {
+    readonly command: 'set_value';
+    readonly value: string;
+  };
+  readonly time_of_day: {
+    readonly command: 'set_value';
+    readonly value: string;
+  };
+  readonly date: {
+    readonly command: 'set_value';
+    readonly value: string;
+  };
+  readonly datetime: {
+    readonly command: 'set_value';
+    readonly value: string;
+  };
+  readonly vacuum: {
+    readonly command: 'start';
+  } | {
+    readonly command: 'pause';
+  } | {
+    readonly command: 'stop';
+  } | {
+    readonly command: 'dock';
+  } | {
+    readonly command: 'locate';
+  } | {
+    readonly command: 'resume';
+  } | {
+    readonly command: 'clean_rooms';
+    readonly rooms: readonly string[];
+  } | {
+    readonly command: 'clean_spot';
+  } | {
+    readonly command: 'set_fan_speed';
+    readonly fanSpeed: string;
+  } | {
+    readonly command: 'set_clean_mode';
+    readonly cleanMode: VacuumCleanMode;
+  } | {
+    readonly command: 'set_water_level';
+    readonly waterLevel: string;
+  };
+  readonly fan: {
+    readonly command: 'set_percentage';
+    readonly percentage: number;
+  } | {
+    readonly command: 'set_preset';
+    readonly preset: string;
+  } | {
+    readonly command: 'set_oscillating';
+    readonly isOscillating: boolean;
+  } | {
+    readonly command: 'set_direction';
+    readonly direction: FanDirection;
+  };
+  readonly custom: {
+    readonly command: string;
+    readonly args: Readonly<Record<string, CustomValue>>;
+  };
+};
+/** The capabilities that take commands: the others report only. */
+type CommandableCapability = keyof CapabilityCommands;
+/** A command the platform routed to one of the package's entities, typed by its capability. */
+type CapabilityCommand = { readonly [TName in CommandableCapability]: {
+  readonly entityId: EntityId;
+  readonly capability: TName;
+  readonly command: CapabilityCommands[TName];
+}; }[CommandableCapability];
+//#endregion
+//#region ../ui-contract/dist/scope.d.ts
+/**
+ * Whose a piece of the interface is: a package's, or an integration's (its cards). The interface
+ * draws each inside an element marked with the extension's scope, and the build rewrites the
+ * extension's stylesheet to apply inside that element only.
+ */
+/** An extension of the interface: a package, or an integration, by id. */
+type ExtensionSource = {
+  readonly kind: 'package' | 'integration';
+  readonly id: string;
+};
+//#endregion
+//#region ../ui-contract/dist/card.d.ts
+/** The cells a card can cover: 1×1, 2×1, 2×2 and 2×3. */
+type CardSize = 'small' | 'wide' | 'medium' | 'large';
+/** What a card is given. */
+type CardProps<TOptions extends object = Readonly<Record<string, unknown>>, TSize extends CardSize = CardSize> = {
+  /** Whose card it is: the package or the integration that adds it. */
+  readonly source: ExtensionSource;
+  readonly cardId: string;
+  /** The card's declared name. */
+  readonly name: string;
+  /** What the owner titled this card, if anything. */
+  readonly title: string | null;
+  /** The size it is drawn at now. */
+  readonly size: TSize;
+  /** What its inspector asked, defaults applied. */
+  readonly options: TOptions;
+  /** Whether the dashboard is being edited: no interaction is expected. */
+  readonly isEditing: boolean;
+  /**
+   * Whether it is drawn as a sample in the Add card catalogue, for a card that declares `preview`:
+   * draw sample values, open no stream or subscription, send no command.
+   */
+  readonly isPreview: boolean;
+};
+/** Which entities an `entity` option, or an entity field, offers: those that pass every filter. */
+type EntityFieldFilter = {
+  /** Only entities of these domains; any when not said. */
+  readonly domains?: readonly EntityDomain[] | undefined;
+  /** Only entities that have every one of these capabilities. */
+  readonly capabilities?: readonly CapabilityName[] | undefined;
+};
+/**
+ * Which devices a `device` option, or a device field, offers: those that pass every filter. An
+ * integration's card may name only its own vendor.
+ */
+type DeviceFieldFilter = {
+  /** Only devices of this vendor (`acme`); any when not said. */
+  readonly vendor?: string | undefined;
+  /** Only devices of these drivers, by id (`duo`). */
+  readonly drivers?: readonly string[] | undefined;
+  /** Only devices of these models, by code (`DUO-2`). */
+  readonly models?: readonly string[] | undefined;
+};
+//#endregion
+//#region ../ui-contract/dist/json.d.ts
+/**
+ * JSON, as the platform passes it between a package and everything else: settings, attributes,
+ * the input and output of a method.
+ */
+/** A JSON scalar. */
+type JsonPrimitive = string | number | boolean | null;
+/** Any JSON value. */
+type JsonValue = JsonPrimitive | readonly JsonValue[] | JsonObject;
+/** A JSON object. */
+type JsonObject = {
+  readonly [key: string]: JsonValue;
+};
+//#endregion
+//#region ../ui-contract/dist/history.d.ts
+/** How finely readings are read: every one, or a bucket of a minute, an hour or a day. */
+type TelemetryResolution = 'raw' | '1m' | '1h' | '1d';
+/** What caused a change, when the platform knows it. */
+type ChangeCause = {
+  readonly type: 'automation' | 'scene' | 'user' | 'device' | 'alias' | 'startup';
+  /** Which run, scene or person; absent for a device and at startup. */
+  readonly id?: string;
+};
+/** One change of an entity's state. */
+type StateHistoryPoint = {
+  /** When it changed, ISO 8601. */
+  readonly time: string;
+  /** What it became. */
+  readonly state: CapabilityState;
+  /** What it was; null for the first report the platform recorded. */
+  readonly previousState: CapabilityState | null;
+  readonly attributes: JsonObject;
+  readonly isAvailable: boolean;
+  /** Which package, integration or engine reported it. */
+  readonly source: string;
+  readonly cause?: ChangeCause;
+};
+/** One reading, or one bucket of readings. */
+type TelemetryPoint = {
+  /** The reading's time, or the bucket's start, ISO 8601. */
+  readonly time: string;
+  /** The reading, or the bucket's average. */
+  readonly value: number;
+  /** A bucket's lowest, highest and how many readings it holds; absent for raw readings. */
+  readonly min?: number;
+  readonly max?: number;
+  readonly count?: number;
+};
+/** Each entity's points, oldest first: an entity never recorded, or not readable, has none. */
+type HistorySeries<TPoint> = Readonly<Record<EntityId, readonly TPoint[]>>;
+//#endregion
+//#region ../ui-contract/dist/hooks/types.d.ts
 /** One entity of the house, as the interface shows it. */
 type EntityView = {
   readonly entityId: EntityId;
@@ -15,11 +747,19 @@ type EntityView = {
   readonly name: string;
   readonly icon: string | null;
   readonly deviceId: string | null;
+  /**
+   * What it is on its device - `power`, `outlet` - as its integration declares it; for a
+   * package's entity, its object id. Null for an alias, a calendar, a system or a container
+   * entity.
+   */
+  readonly key: string | null;
+  /** Which repetition of its key it is, from 1; null for a key its device has once. */
+  readonly index: number | null;
   /** Its area's key - the entity's own, else its device's - as {@link AreaView} `key` says it. */
   readonly areaId: string | null;
   /**
    * What it declares it can do, with the device's limits: a cover's tilt, a thermostat's range
-   * and modes, a select's options. Since 1.2.
+   * and modes, a select's options.
    */
   readonly capabilities: DeclaredCapabilities;
   readonly state: CapabilityState;
@@ -30,6 +770,40 @@ type EntityView = {
   readonly deviceClass: string | null;
   readonly displayPrecision: number | null;
 };
+/**
+ * One device of the house, live, as a card reads it: what it is, and its entities by their key
+ * and index. A device reached more than one way is one device: its entities are those that lead.
+ */
+type DeviceView = {
+  /** Its id: what a `device` option holds, the slug for an integration's device. */
+  readonly id: string;
+  readonly name: string;
+  readonly icon: string | null;
+  /** Its room's key, as {@link AreaView} `key` says it; null for a device in no room. */
+  readonly areaId: string | null;
+  readonly vendorId: string;
+  readonly driverId: string;
+  /** The model it was recognised as, or the owner picked; null when neither happened. */
+  readonly model: string | null;
+  /** Whether the platform reaches it now. */
+  readonly isAvailable: boolean;
+  /**
+   * One of its entities by its key: `entity('temperature')`, or `entity('power', 2)` for the
+   * second of a repeated key.
+   *
+   * @param key - The key its integration declares.
+   * @param index - Which repetition, from 1; none for a key the device has once.
+   * @returns The entity, or undefined when the device has none by that key.
+   */
+  readonly entity: (key: string, index?: number) => EntityView | undefined;
+  /**
+   * Every entity of one key: each outlet of a power strip.
+   *
+   * @param key - The key its integration declares.
+   * @returns Them, ordered by index; empty when there is none.
+   */
+  readonly entities: (key: string) => readonly EntityView[];
+};
 /** A window of the past: between two moments (ISO 8601), or the last so many milliseconds. */
 type HistoryWindow = {
   readonly from: string;
@@ -37,7 +811,7 @@ type HistoryWindow = {
 } | {
   readonly lastMs: number;
 };
-/** Which entities' past `useStateHistory` reads, over which window. Since 1.2. */
+/** Which entities' past `useStateHistory` reads, over which window. */
 type HistoryQuery = {
   /** At most 64. */
   readonly entityIds: readonly EntityId[];
@@ -73,7 +847,7 @@ type Telemetry = History<TelemetryPoint> & {
 };
 /** What kind of place an area is. */
 type AreaKind = 'house' | 'floor' | 'room';
-/** One area of the house: the house itself, a floor, a room. Since 1.2. */
+/** One area of the house: the house itself, a floor, a room. */
 type AreaView = {
   /** What `EntityView.areaId` names it by. */
   readonly key: string;
@@ -89,7 +863,7 @@ type AreaView = {
   readonly latitude: number | null;
   readonly longitude: number | null;
 };
-/** A floor or a room to add to the house. Since 1.3. */
+/** A floor or a room to add to the house. */
 type AreaDraft = {
   readonly kind: 'floor' | 'room';
   readonly name: string;
@@ -98,7 +872,7 @@ type AreaDraft = {
   /** A floor's storey: 0 the ground floor, -1 the one below. */
   readonly level?: number;
 };
-/** Changes to the house's areas, with the viewer's permissions. Since 1.3. */
+/** Changes to the house's areas, with the viewer's permissions. */
 type AreaActions = {
   /** Whether the viewer may change the areas (`area:write`). */
   readonly canEdit: boolean;
@@ -126,107 +900,13 @@ type EntityPicture = {
 };
 /** Which entities `useEntities` reads. */
 type EntitiesFilter = {
-  /** Whose: the package's own (the default), anyone's, or another package's by id. */
+  /** Whose: the extension's own (the default), anyone's, or a package's by id. */
   readonly owner?: 'self' | 'any' | (string & Record<never, never>);
   readonly domain?: EntityDomain;
   readonly entityIds?: readonly EntityId[];
 };
-/** One of the package's custom entities, live and typed. */
-type CustomEntityState<TType extends EntityTypeDefinition> = {
-  /** Its values, or undefined while it is not known. */
-  readonly values: ValuesOf<TType> | undefined;
-  readonly isAvailable: boolean;
-  readonly lastChanged: string | null;
-  /**
-   * Sends it one of its type's commands.
-   *
-   * @param command - The command's id.
-   * @param args - Its arguments.
-   * @returns Once the platform took it.
-   */
-  readonly send: <TCommand extends CommandsOf<TType>>(command: TCommand, args: ArgsOf<TType, TCommand>) => Promise<void>;
-};
 /** What sending a command takes. */
 type SendCommand = <TName extends CommandableCapability>(entityId: EntityId, capability: TName, command: CapabilityCommands[TName]) => Promise<void>;
-/** A read of one of the package's methods. */
-type RpcState<TData> = {
-  readonly data: TData | undefined;
-  readonly error: Error | null;
-  readonly isLoading: boolean;
-  /** Reads it again. */
-  readonly refetch: () => void;
-};
-/** How a read of a method is made. */
-type RpcOptions = {
-  /** Reads it again every so often. */
-  readonly refetchIntervalMs?: number;
-  /** False holds the read back. */
-  readonly isEnabled?: boolean;
-};
-/** How a live topic is followed. Since 1.5. */
-type LiveOptions = {
-  /** False stops following it. */
-  readonly isEnabled?: boolean;
-};
-/** A live topic of the package's server, as it stands. Since 1.5. */
-type LiveState<TData> = {
-  /** The last message on it: the retained one at first, if there is one; undefined until then. */
-  readonly data: TData | undefined;
-  /** Whether the interface's socket is open: messages sent while it is not are lost. */
-  readonly isConnected: boolean;
-};
-/**
- * Sends the package's server a message on a topic (`ctx.live.onMessage`), over the interface's
- * socket; nothing answers it. Since 1.5.
- */
-type PackageSend = (topic: string, data: JsonValue) => void;
-/** A call of one of the package's methods, on demand. */
-type PackageCall = <TData = JsonValue>(method: string, input?: JsonValue) => Promise<TData>;
-/** How a mutation is made. */
-type MutationOptions = {
-  /** The methods whose reads it refreshes once done; all of the package's when not said. */
-  readonly invalidates?: readonly string[];
-};
-/** A call that changes something, with its state. */
-type Mutation<TInput, TOutput> = {
-  /**
-   * Calls the method.
-   *
-   * @param input - What it is handed.
-   * @returns What it answered.
-   */
-  readonly mutate: (input: TInput) => Promise<TOutput>;
-  readonly isPending: boolean;
-  readonly error: Error | null;
-  /** Forgets the last error. */
-  readonly reset: () => void;
-};
-/** The keys of the settings whose field is a secret. */
-type SecretKeys<TFields> = { [TKey in keyof TFields]: TFields[TKey] extends {
-  readonly kind: 'secret';
-} ? TKey : never; }[keyof TFields];
-/** The settings as the interface reads them: a secret is whether one is saved. */
-type VisibleSettings<TSettings> = TSettings extends SettingsDefinition<infer TFields> ? Omit<FormValues<TFields>, SecretKeys<TFields>> & Readonly<Record<SecretKeys<TFields>, boolean>> : JsonObject;
-/** Some of the settings to save: a secret as text. */
-type SettingsPatch<TSettings> = TSettings extends SettingsDefinition<infer TFields> ? { readonly [TKey in keyof TFields]?: ValueOfField<TFields[TKey]>; } : JsonObject;
-/** The package's settings, to show and change. */
-type PackageSettings<TSettings> = {
-  /** Every setting; while they are being read, the declared defaults. */
-  readonly values: VisibleSettings<TSettings>;
-  /** Whether what was saved is still being read. */
-  readonly isLoading: boolean;
-  /**
-   * Saves some of them; a change of a field that is not live restarts the package.
-   *
-   * @param patch - What changes.
-   * @returns Once saved.
-   */
-  readonly update: (patch: SettingsPatch<TSettings>) => Promise<void>;
-  readonly isUpdating: boolean;
-  /** Whether the viewer may change them (`package:configure`). */
-  readonly canEdit: boolean;
-  readonly error: Error | null;
-};
 /** Who is looking. */
 type Viewer = {
   readonly userId: string;
@@ -253,41 +933,28 @@ type PluralEnglish = {
 /** What fills a string's `{{placeholders}}`; `count` also picks a plural's form. */
 type TranslationValues = Readonly<Record<string, string | number>>;
 /**
- * Says one of the package's strings in the viewer's language.
+ * Says one of the extension's strings in the viewer's language.
  *
- * The key is looked up in the package's catalogue for that language (`locales/it.json`); when it
+ * The key is looked up in the extension's catalogue for that language (`locales/it.json`); when it
  * is not there, the English given here is said instead. A plural takes its English as
  * `{ one, other }` and the number as `count`: each language's catalogue holds the forms it needs.
  */
 type Translate = (key: string, english: string | PluralEnglish, values?: TranslationValues) => string;
-/** The package's strings, in the viewer's language. */
+/** The extension's strings, in the viewer's language. */
 type Translation = {
   readonly t: Translate;
-  /** The language they are said in, `it`: the viewer's, whether or not the package has it. */
+  /** The language they are said in, `it`: the viewer's, whether or not the extension has it. */
   readonly locale: string;
 };
 /** Which theme the interface draws in. */
 type Theme = {
   readonly scheme: 'light' | 'dark';
 };
-/** Where the package's page is: a path of its own, under the platform's address for it. */
-type PackageRoute = {
-  /** `/clips/42`, `/` at the page's root. */
-  readonly path: string;
-  readonly segments: readonly string[];
-  readonly query: URLSearchParams;
-};
-/** Goes to a path of the package's page. */
-type PackageNavigate = (to: string, options?: {
-  readonly replace?: boolean;
-}) => void;
-/**
- * A sheet an entity's card may open with: its settings, or its history. Since 1.9.
- */
+/** A sheet an entity's card may open with: its settings, or its history. */
 type EntityCardView = 'settings' | 'history';
 /**
  * A place of the platform, named by what it is: its address is the platform's. An entity opens
- * as its card, over the page that is open; `view` raises one of its sheets (since 1.9).
+ * as its card, over the page that is open; `view` raises one of its sheets.
  */
 type PlatformTarget = {
   readonly kind: 'entity';
@@ -297,9 +964,6 @@ type PlatformTarget = {
   readonly kind: 'device';
   readonly deviceId: string;
 } | {
-  readonly kind: 'package';
-  readonly packageId: string;
-} | {
   readonly kind: 'dashboard';
   readonly dashboardId?: string;
 };
@@ -308,7 +972,7 @@ type PlatformNavigate = (target: PlatformTarget) => void;
 /**
  * Opens an entity's card - the dialog the platform draws for every entity, with its controls,
  * history and settings - over the page that is open, as a tap on an entity anywhere in the
- * interface does. Since 1.9.
+ * interface does.
  */
 type OpenEntityCard = (entityId: EntityId, options?: {
   readonly view?: EntityCardView;
@@ -317,89 +981,16 @@ type OpenEntityCard = (entityId: EntityId, options?: {
 type LinkAttributes = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
   readonly children?: ReactNode;
 };
-/** A link to a path of the package's page. */
-type PackageLinkProps = LinkAttributes & {
-  readonly to: string;
-  readonly replace?: boolean;
-};
 /** A link to a place of the platform. */
 type PlatformLinkProps = LinkAttributes & {
   readonly to: PlatformTarget;
 };
-/** What the header of the package's page shows. Since 1.3. */
-type PageActionsProps = {
-  readonly children?: ReactNode;
-};
 /**
- * A window of the package floating over the interface's pages, in a corner of the page beside the
- * rail: one a package, thrown from corner to corner, hidden on the package's own page and on a
- * phone. Since 1.6.
- */
-type FloatingProps = {
-  /** Whether it is shown. */
-  readonly open: boolean;
-  /** What a screen reader calls it, in the viewer's language. */
-  readonly label: string;
-  /** What closing it does; without it the window has no close button. */
-  readonly onClose?: () => void;
-  readonly children?: ReactNode;
-};
-/**
- * What a page draws behind itself: the interface lays it across the whole page - under the rail,
- * behind the header - and the package says only what it looks like. Since 1.17.
- */
-type PageBackdropProps = {
-  /**
-   * How tall it is from the page's top, in pixels: 640 when not said. Never more than the page
-   * shows, so a backdrop never makes a page scroll.
-   */
-  readonly height?: number;
-  /** Whether it scrolls with the page (`scroll`, when not said) or stays where it is (`fixed`). */
-  readonly attach?: 'scroll' | 'fixed';
-  /** Whether its foot fades into the page's ground: true when not said. */
-  readonly fade?: boolean;
-  readonly children?: ReactNode;
-};
-/**
- * How a page takes its room: `flow` grows with what it holds and the interface scrolls it; `fill`
- * is exactly as tall as the room under the header, and scrolls only where it says so
- * (`PageScroll`). Since 1.17.
- */
-type PageLayout = 'flow' | 'fill';
-/**
- * The theme a page is drawn in: `auto` is the viewer's, `dark` and `light` hold whatever theirs
- * is. Since 1.17.
- */
-type PageScheme = 'auto' | 'dark' | 'light';
-/**
- * A part of a `fill` page that scrolls on its own, to the page's edges, with the interface's
- * scrollbar. Since 1.17.
- */
-type PageScrollProps = {
-  /** The package's own classes for it - a mask that fades its top edge, a gap. */
-  readonly className?: string;
-  readonly children?: ReactNode;
-};
-/** What the foot of the page holds: the package's buttons, kept in view. Since 1.17. */
-type PageBarProps = {
-  readonly children?: ReactNode;
-};
-/**
- * What scrolls the page: the `PageScroll` around the caller, or else the page itself. Since 1.17.
- */
-type PageScroller = {
-  /** The element; null outside a page. */
-  readonly element: HTMLElement | null;
-  /** Scrolls it, as `Element.scrollTo` does; nothing outside a page. */
-  readonly scrollTo: (options: ScrollToOptions) => void;
-};
-/**
- * The interface's colours, as drawn where the package is - its page's scheme included - each one
- * an `rgb()` or `color()` a canvas takes: `{ '--color-primary': 'rgb(124, 134, 255)' }`. Since
- * 1.17.
+ * The interface's colours, as drawn where the extension is - its page's scheme included - each
+ * one an `rgb()` or `color()` a canvas takes: `{ '--color-primary': 'rgb(124, 134, 255)' }`.
  */
 type ThemeColors = Readonly<Record<`--color-${string}`, string>>;
-/** What a toast says. Since 1.4. */
+/** What a toast says. */
 type ToastMessage = {
   /** A few words, no full stop. */
   readonly title: string;
@@ -413,7 +1004,7 @@ type ToastMessage = {
 };
 /**
  * Shows one of the interface's toasts, one function per kind: bottom right, three at a time, the
- * rest waiting their turn; the same toast twice is shown once. Since 1.4.
+ * rest waiting their turn; the same toast twice is shown once.
  */
 type Toasts = {
   /** Confirms what was just done; stays 4 s. */
@@ -425,81 +1016,37 @@ type Toasts = {
   /** Something that started or changed; stays 6 s. */
   readonly info: (message: ToastMessage) => void;
 };
-/** What the interface lends to implement `/ui`. */
-type UiHost = {
-  readonly usePackage: () => PackageInfo;
-  readonly useEntity: (entityId: EntityId) => EntityView | undefined;
-  readonly useEntities: (filter?: EntitiesFilter) => readonly EntityView[];
-  readonly useCustomEntity: <TType extends EntityTypeDefinition>(type: TType, entityId: EntityId) => CustomEntityState<TType>;
-  readonly useCommand: () => SendCommand;
-  readonly usePackageRpc: <TData = JsonValue>(method: string, input?: JsonValue, options?: RpcOptions) => RpcState<TData>;
-  readonly usePackageCall: () => PackageCall;
-  readonly usePackageMutation: <TInput extends JsonValue | undefined, TOutput = JsonValue>(method: string, options?: MutationOptions) => Mutation<TInput, TOutput>;
-  readonly usePackageSettings: <TSettings extends SettingsDefinition | undefined = undefined>(settings?: TSettings) => PackageSettings<TSettings>;
-  readonly useViewer: () => Viewer;
-  readonly useLocale: () => Locale;
-  /** Since 1.1. */
-  readonly useTranslation: () => Translation;
-  /** Since 1.2. */
-  readonly useStateHistory: (query: HistoryQuery) => History<StateHistoryPoint>;
-  /** Since 1.2. */
-  readonly useTelemetry: (query: TelemetryQuery) => Telemetry;
-  /** Since 1.2. */
-  readonly useAreas: () => readonly AreaView[];
-  /** Since 1.2. */
-  readonly useEntityPicture: (entityId: EntityId, options?: PictureOptions) => EntityPicture;
-  readonly useTheme: () => Theme;
-  readonly usePortalContainer: () => HTMLElement | null;
-  readonly usePackageRoute: () => PackageRoute;
-  readonly usePackageNavigate: () => PackageNavigate;
-  readonly usePlatformNavigate: () => PlatformNavigate;
-  readonly PackageLink: ComponentType<PackageLinkProps>;
-  readonly PlatformLink: ComponentType<PlatformLinkProps>;
-  /** Since 1.3. */
-  readonly PageActions: ComponentType<PageActionsProps>;
-  /** Since 1.3. */
-  readonly useAreaActions: () => AreaActions;
-  /** Since 1.4. */
-  readonly useToast: () => Toasts;
-  /** Since 1.5. */
-  readonly usePackageLive: <TData = JsonValue>(topic: string, options?: LiveOptions) => LiveState<TData>;
-  /** Since 1.5. */
-  readonly usePackageSend: () => PackageSend;
-  /** Since 1.6. */
-  readonly Floating: ComponentType<FloatingProps>;
-  /** Since 1.9. */
-  readonly useEntityCard: () => OpenEntityCard;
-  /** Since 1.10. */
-  readonly useClickOutside: (target: OutsideTarget, onOutside: () => void, isEnabled?: boolean) => void;
-  /** Since 1.10. */
-  readonly useEscape: (onEscape: () => void, isEnabled?: boolean) => void;
-  /** Since 1.10. */
-  readonly useNow: (everyMs?: number) => number;
-  /** Since 1.17. */
-  readonly PageBackdrop: ComponentType<PageBackdropProps>;
-  /** Since 1.17. */
-  readonly PageScroll: ComponentType<PageScrollProps>;
-  /** Since 1.17. */
-  readonly PageBar: ComponentType<PageBarProps>;
-  /** Since 1.17. */
-  readonly usePageLayout: (layout: PageLayout) => void;
-  /** Since 1.17. */
-  readonly usePageScheme: (scheme: PageScheme) => void;
-  /** Since 1.17. */
-  readonly usePageScroller: () => PageScroller;
-  /** Since 1.17. */
-  readonly useThemeColors: () => ThemeColors;
-  /** Since 1.17. */
-  readonly useUnsavedGuard: (isDirty: boolean) => void;
-  /** Since 1.17. */
-  readonly useReducedMotion: () => boolean;
-  /** Since 1.18. */
-  readonly usePageId: () => string;
-};
 /**
  * What a press may land in without being one outside: one element, or several that count as
- * inside together - a panel and the button that opens it. Since 1.10.
+ * inside together - a panel and the button that opens it.
  */
 type OutsideTarget = RefObject<Element | null> | readonly RefObject<Element | null>[];
+/** What the interface lends to implement the hooks and links both SDKs share. */
+type UiHooksHost = {
+  readonly useEntity: (entityId: EntityId) => EntityView | undefined;
+  readonly useEntities: (filter?: EntitiesFilter) => readonly EntityView[];
+  readonly useDevice: (deviceId: string) => DeviceView | undefined;
+  readonly useCommand: () => SendCommand;
+  readonly useStateHistory: (query: HistoryQuery) => History<StateHistoryPoint>;
+  readonly useTelemetry: (query: TelemetryQuery) => Telemetry;
+  readonly useAreas: () => readonly AreaView[];
+  readonly useAreaActions: () => AreaActions;
+  readonly useEntityPicture: (entityId: EntityId, options?: PictureOptions) => EntityPicture;
+  readonly useTranslation: () => Translation;
+  readonly useLocale: () => Locale;
+  readonly useTheme: () => Theme;
+  readonly useThemeColors: () => ThemeColors;
+  readonly useViewer: () => Viewer;
+  readonly useToast: () => Toasts;
+  readonly usePlatformNavigate: () => PlatformNavigate;
+  readonly PlatformLink: ComponentType<PlatformLinkProps>;
+  readonly usePortalContainer: () => HTMLElement | null;
+  readonly useEntityCard: () => OpenEntityCard;
+  readonly useClickOutside: (target: OutsideTarget, onOutside: () => void, isEnabled?: boolean) => void;
+  readonly useEscape: (onEscape: () => void, isEnabled?: boolean) => void;
+  readonly useNow: (everyMs?: number) => number;
+  readonly useReducedMotion: () => boolean;
+  readonly useUnsavedGuard: (isDirty: boolean) => void;
+};
 //#endregion
-export { UiHost as $, PageBarProps as A, RpcOptions as B, PackageLinkProps as C, PackageSettings as D, PackageSend as E, PictureOptions as F, TelemetryQuery as G, SendCommand as H, PlatformLinkProps as I, ToastMessage as J, Theme as K, PlatformNavigate as L, PageScheme as M, PageScrollProps as N, PageActionsProps as O, PageScroller as P, TranslationValues as Q, PlatformTarget as R, PackageInfo as S, PackageRoute as T, SettingsPatch as U, RpcState as V, Telemetry as W, Translate as X, Toasts as Y, Translation as Z, Mutation as _, CustomEntityState as a, OutsideTarget as b, EntityPicture as c, History as d, Viewer as et, HistoryQuery as f, Locale as g, LiveState as h, AreaView as i, PageLayout as j, PageBackdropProps as k, EntityView as l, LiveOptions as m, AreaDraft as n, EntitiesFilter as o, HistoryWindow as p, ThemeColors as q, AreaKind as r, EntityCardView as s, AreaActions as t, VisibleSettings as tt, FloatingProps as u, MutationOptions as v, PackageNavigate as w, PackageCall as x, OpenEntityCard as y, PluralEnglish as z };
+export { CommandableCapability as $, UiHooksHost as A, CardProps as B, Theme as C, Translate as D, Toasts as E, TelemetryPoint as F, CalendarColor as G, DeviceFieldFilter as H, TelemetryResolution as I, CapabilityCommands as J, CalendarEventSummary as K, JsonObject as L, ChangeCause as M, HistorySeries as N, Translation as O, StateHistoryPoint as P, CapabilityStates as Q, JsonPrimitive as R, TelemetryQuery as S, ToastMessage as T, EntityFieldFilter as U, CardSize as V, ExtensionSource as W, CapabilityParams as X, CapabilityName as Y, CapabilityState as Z, PictureOptions as _, isEntityId as _t, DeviceView as a, PlaybackState as at, SendCommand as b, EntityPicture as c, SelectOption as ct, HistoryQuery as d, VacuumActivity as dt, CustomValue as et, HistoryWindow as f, VacuumRoom as ft, OutsideTarget as g, ParsedEntityId as gt, OpenEntityCard as h, EntityId as ht, AreaView as i, LawnMowerActivity as it, Viewer as j, TranslationValues as k, EntityView as l, ThermostatAction as lt, Locale as m, EntityDomain as mt, AreaDraft as n, EntityStateClass as nt, EntitiesFilter as o, ReportedCapabilityState as ot, LinkAttributes as p, ENTITY_DOMAINS as pt, CapabilityCommand as q, AreaKind as r, ImageContentType as rt, EntityCardView as s, ReportedStates as st, AreaActions as t, DeclaredCapabilities as tt, History as u, ThermostatMode as ut, PlatformTarget as v, parseEntityId as vt, ThemeColors as w, Telemetry as x, PluralEnglish as y, JsonValue as z };

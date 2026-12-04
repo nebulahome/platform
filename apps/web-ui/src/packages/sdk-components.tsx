@@ -1,14 +1,19 @@
 /**
- * The interface's implementation of `@nebulahome/package-sdk/components` (PACKAGES_DOCS.md 7.1):
- * the design system's own components, lent to a package as they are, and the catalogue's icons.
+ * The interface's implementation of the interface contract's components (PACKAGES_DOCS.md 7.1),
+ * which `@nebulahome/package-sdk/components` forwards to: the design system's own components, lent
+ * to an extension as they are, and the catalogue's icons.
  *
- * {@link COMPONENTS_HOST} is checked against the SDK's `ComponentsHost`: each facade's props must
- * be accepted by the component lent for it, so the SDK cannot promise a prop the interface would
- * ignore.
+ * {@link COMPONENTS_HOST} is checked against the contract's `ComponentsHost`: each facade's props
+ * must be accepted by the component lent for it, so the SDK cannot promise a prop the interface
+ * would ignore.
  */
+import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
+
 import type { EntityView } from '@nebulahome/contracts';
 import type {
   ComponentsHost,
+  DeviceFieldProps,
   EntityFieldProps,
   EntityPickerProps,
   IconProps,
@@ -44,6 +49,8 @@ import {
   Tooltip,
 } from '@nebulahome/ui';
 
+import { signalled } from '@/lib/signalled';
+import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { viewOf } from '@/packages/sdk-ui';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { EntityField as HouseEntityField } from '@/routes/library/entity-field';
@@ -52,20 +59,27 @@ import { IconField } from '@/routes/library/icon-field';
 import { NameIconField as HouseNameIconField } from '@/routes/library/name-icon-field';
 
 /**
- * What a package's `domains` and `accept` let be chosen.
+ * What an extension's `domains`, `capabilities` and `accept` let be chosen.
  *
  * @param domains - The domains, or undefined for any.
- * @param accept - The package's own test, since SDK 1.11, or undefined for none.
+ * @param capabilities - The capabilities an entity must all have, or undefined for any.
+ * @param accept - The extension's own test, or undefined for none.
  * @returns The interface's `accept`, or undefined for every entity.
  */
 function acceptOf(
   domains: readonly string[] | undefined,
+  capabilities: readonly string[] | undefined,
   accept: ((entity: PackageEntityView) => boolean) | undefined,
 ): ((entity: EntityView) => boolean) | undefined {
-  return domains === undefined && accept === undefined
+  return domains === undefined && capabilities === undefined && accept === undefined
     ? undefined
     : (entity) =>
-        (domains?.includes(entity.domain) ?? true) && (accept?.(viewOf(entity, undefined)) ?? true);
+        (domains?.includes(entity.domain) ?? true) &&
+        (capabilities?.every((name) =>
+          entity.capabilities.some((declared) => declared.capability === name),
+        ) ??
+          true) &&
+        (accept?.(viewOf(entity, undefined)) ?? true);
 }
 
 /**
@@ -75,12 +89,12 @@ function acceptOf(
  * @returns The interface's field.
  */
 function EntityField(props: EntityFieldProps) {
-  const { domains, accept, onChange, ...rest } = props;
+  const { domains, capabilities, accept, onChange, ...rest } = props;
 
   return (
     <HouseEntityField
       {...rest}
-      accept={acceptOf(domains, accept)}
+      accept={acceptOf(domains, capabilities, accept)}
       onChange={(entityId) => {
         onChange(entityId);
       }}
@@ -95,15 +109,50 @@ function EntityField(props: EntityFieldProps) {
  * @returns The interface's picker.
  */
 function EntityPicker(props: EntityPickerProps) {
-  const { domains, accept, onChoose, ...rest } = props;
+  const { domains, capabilities, accept, onChoose, ...rest } = props;
 
   return (
     <HouseEntityPicker
       {...rest}
-      accept={acceptOf(domains, accept)}
+      accept={acceptOf(domains, capabilities, accept)}
       onChoose={(entities) => {
         onChoose(entities.map((entity) => entity.entityId));
       }}
+    />
+  );
+}
+
+/**
+ * One device of the house, from those of the vendor, drivers and models asked: a select of their
+ * names, as the alias dialog picks an existing device.
+ *
+ * @param props - The contract's props.
+ * @returns The field.
+ */
+function DeviceField(props: DeviceFieldProps) {
+  const { t } = useTranslation();
+  const { vendor, drivers, models, isOptional = false, value, ...rest } = props;
+  const devices = useQuery({
+    queryKey: LIBRARY_QUERY_KEYS.devices,
+    queryFn: signalled(fetchDevices),
+  });
+  const matching = (devices.data ?? []).filter(
+    (device) =>
+      (vendor === undefined || device.vendorId === vendor) &&
+      (drivers?.includes(device.driverId) ?? true) &&
+      (models === undefined || (device.model !== null && models.includes(device.model))),
+  );
+
+  return (
+    <SelectField
+      {...rest}
+      value={value}
+      options={[
+        ...(isOptional || value === ''
+          ? [{ value: '', label: t('packages.sdkComponents.noDevice', 'No device') }]
+          : []),
+        ...matching.map((device) => ({ value: device.id, label: device.name })),
+      ]}
     />
   );
 }
@@ -172,6 +221,7 @@ export const COMPONENTS_HOST = {
   IconField,
   EntityField,
   EntityPicker,
+  DeviceField,
   Checkbox,
   RadioGroup,
   Tooltip,

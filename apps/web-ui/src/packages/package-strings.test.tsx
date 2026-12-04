@@ -11,7 +11,7 @@ import { i18n } from '@/i18n/instance';
 import { applyLanguage } from '@/i18n/language';
 import { importModule } from '@/packages/import-module';
 import { loadPackageUi, packageNamespace } from '@/packages/loader';
-import { PackageScope, UI_HOST } from '@/packages/sdk-ui';
+import { PackageScope, UI_HOOKS_HOST } from '@/packages/sdk-ui';
 import { aPackage } from '@/testing/package-fixtures';
 
 vi.mock('@/packages/import-module', () => ({ importModule: vi.fn() }));
@@ -47,7 +47,7 @@ describe("a package's catalogues", () => {
     vi.mocked(importModule).mockResolvedValue({
       default: {
         kind: 'nebula.ui',
-        sdk: '1.1.0',
+        contract: '2.0',
         page: undefined,
         cards: {},
         entityViews: {},
@@ -60,9 +60,9 @@ describe("a package's catalogues", () => {
     expect(i18n.t('title', { ns: packageNamespace('broker-strings') })).toBe('Titolo');
   });
 
-  it('are none for a build before SDK 1.1', async () => {
+  it('are none for a build without any', async () => {
     vi.mocked(importModule).mockResolvedValue({
-      default: { kind: 'nebula.ui', sdk: '1.0.0', page: undefined, cards: {}, entityViews: {} },
+      default: { kind: 'nebula.ui', contract: '2.0', cards: {}, locales: {} },
     });
 
     await expect(loadPackageUi(aPackage({ id: 'broker-old' }))).resolves.toMatchObject({
@@ -80,7 +80,7 @@ describe('useTranslation, as the interface lends it', () => {
     });
     await applyLanguage('it');
 
-    const { result } = renderHook(() => UI_HOST.useTranslation(), { wrapper: Weather });
+    const { result } = renderHook(() => UI_HOOKS_HOST.useTranslation(), { wrapper: Weather });
     const { t, locale } = result.current;
     const days = { one: '{{count}} day', other: '{{count}} days' };
 
@@ -92,7 +92,7 @@ describe('useTranslation, as the interface lends it', () => {
   });
 
   it('says the English to a reader of English', () => {
-    const { result } = renderHook(() => UI_HOST.useTranslation(), { wrapper: Weather });
+    const { result } = renderHook(() => UI_HOOKS_HOST.useTranslation(), { wrapper: Weather });
     const { t } = result.current;
 
     expect(t('title', 'The weather of {{city}}', { city: 'Turin' })).toBe('The weather of Turin');

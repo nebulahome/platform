@@ -1,6 +1,6 @@
 /**
- * A package's translation catalogues: `locales/<language>.json` beside `nebula.config.ts`
- * (PACKAGES_DOCS.md 6.5).
+ * An extension's translation catalogues: `locales/<language>.json`, beside a package's
+ * `nebula.config.ts` or in an integration's cards folder.
  *
  * Each is a JSON object of strings, nested as the keys are dotted - `{ "clients": { "title":
  * "Client" } }` for `t('clients.title', 'Clients')` - with i18next's plural suffixes (`_one`,
@@ -11,7 +11,7 @@
 import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-/** The folder the catalogues are in, beside the config. */
+/** The folder the catalogues are in. */
 export const LOCALES_FOLDER = 'locales';
 
 /** The largest catalogue a release carries. */
@@ -33,14 +33,14 @@ export type Catalogue = {
 };
 
 /**
- * The catalogues beside a config, by file name: whether they hold together is
+ * The catalogues in a folder's `locales`, by file name: whether they hold together is
  * {@link catalogueProblems}'s to say.
  *
- * @param configDirectory - The folder of `nebula.config.ts`.
+ * @param directory - The folder that holds `locales`: a package's `nebula.config.ts` is in it.
  * @returns Them, ordered by language; none when there is no `locales` folder.
  */
-export async function findCatalogues(configDirectory: string): Promise<Catalogue[]> {
-  const folder = path.join(configDirectory, LOCALES_FOLDER);
+export async function findCatalogues(directory: string): Promise<Catalogue[]> {
+  const folder = path.join(directory, LOCALES_FOLDER);
   let names: string[];
 
   try {
@@ -141,20 +141,20 @@ export async function readCatalogue(
 }
 
 /**
- * What is wrong with a package's catalogues, file by file.
+ * What is wrong with an extension's catalogues, file by file.
  *
  * @param catalogues - The catalogues found.
- * @param configDirectory - The folder of `nebula.config.ts`, for the names said.
+ * @param directory - The folder that holds `locales`, for the names said.
  * @returns The problems; none when they hold together.
  */
 export async function catalogueProblems(
   catalogues: readonly Catalogue[],
-  configDirectory: string,
+  directory: string,
 ): Promise<string[]> {
   const problems: string[] = [];
 
   for (const catalogue of catalogues) {
-    const name = path.relative(configDirectory, catalogue.file).replaceAll('\\', '/');
+    const name = path.relative(directory, catalogue.file).replaceAll('\\', '/');
 
     if (!LANGUAGE_TAG.test(catalogue.language)) {
       problems.push(`${name}: is not named by a language, as it.json or pt-BR.json`);
@@ -173,7 +173,7 @@ export async function catalogueProblems(
 /**
  * The strings a catalogue lacks and the keys no string uses.
  *
- * @param used - The keys the interface's code says, as `t('key', …)`.
+ * @param used - The keys the extension's code says, as `t('key', …)`.
  * @param keys - The catalogue's keys, plural suffixes left on.
  * @returns What is missing and what is left over, each ordered.
  */

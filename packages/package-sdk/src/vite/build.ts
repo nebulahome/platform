@@ -12,13 +12,14 @@ import path from 'node:path';
 
 import { build, resolveConfig, type LogLevel } from 'vite';
 
+import { catalogueProblems, findCatalogues } from '@nebulahome/ui-contract/vite';
+
 import { composeFileProblems } from '../generate/compose.js';
 import { isRecord } from '../generate/fields.js';
 import { generatePackage, RELEASE_PATHS, type GeneratedPackage } from '../generate/manifest.js';
 import { PackageConfigError } from '../generate/problems.js';
 import { SDK_VERSION } from '../version.js';
 
-import { catalogueProblems, findCatalogues } from './catalogues.js';
 import { loadPackage } from './load.js';
 import { PLUGIN_NAME, type NebulaOptions } from './plugin.js';
 

@@ -9,7 +9,7 @@
  * always there.
  */
 
-import type { EntityDomain } from './entities.js';
+import type { DeviceFieldFilter, EntityFieldFilter } from '@nebulahome/ui-contract';
 
 /** A condition on an earlier field of the same form: asked only while it holds one of these. */
 export type ShownWhen = {
@@ -110,12 +110,19 @@ export type ListOptions = FieldBase &
     readonly patternMessage?: string;
   };
 
-/** What `field.entity` takes: one entity of the house, chosen with the entity picker. */
-export type EntityOptions = FieldBase &
-  Omit<InForm<string>, 'default'> & {
-    /** Only entities of these domains may be chosen; any when not said. */
-    readonly domains?: readonly EntityDomain[];
-  };
+/**
+ * What `field.entity` takes: one entity of the house, chosen with the entity picker, of the
+ * domains and with the capabilities it names.
+ */
+export type EntityOptions = FieldBase & Omit<InForm<string>, 'default'> & EntityFieldFilter;
+
+/**
+ * What `field.device` takes: one device of the house, of the vendor, drivers and models it names.
+ * A card's option only.
+ */
+export type DeviceOptions = FieldBase &
+  Omit<InForm<string>, 'default' | 'isLive'> &
+  DeviceFieldFilter;
 
 /** What `field.icon` takes: one icon of the catalogue, chosen with the icon picker. */
 export type IconOptions = FieldBase & InForm<string>;
@@ -158,6 +165,11 @@ export type EntityField<TOptions extends EntityOptions = EntityOptions> = TOptio
   readonly kind: 'entity';
 };
 
+/** A device field: its value is the device's id, as `useDevice` takes it. */
+export type DeviceField<TOptions extends DeviceOptions = DeviceOptions> = TOptions & {
+  readonly kind: 'device';
+};
+
 /** An icon field: its value is the icon's id. Since SDK 1.7. */
 export type IconField<TOptions extends IconOptions = IconOptions> = TOptions & {
   readonly kind: 'icon';
@@ -177,6 +189,7 @@ export type Field =
   | ChoiceField
   | ListField
   | EntityField
+  | DeviceField
   | IconField
   | TimestampField;
 
@@ -192,9 +205,16 @@ export type SettingField = (
   | IconField
 ) & { readonly isOptional?: never };
 
-/** A field a card's inspector may ask: a form's kinds, no secret, nothing live. */
+/** A field a card's inspector may ask: a form's kinds and a device, no secret, nothing live. */
 export type OptionField = (
-  TextField | NumberField | BooleanField | ChoiceField | ListField | EntityField | IconField
+  | TextField
+  | NumberField
+  | BooleanField
+  | ChoiceField
+  | ListField
+  | EntityField
+  | DeviceField
+  | IconField
 ) & {
   readonly isOptional?: never;
   readonly isLive?: never;
@@ -334,12 +354,24 @@ export const field = {
    * One entity of the house, asked with the interface's entity picker: its value is the
    * entity's address, `light.kitchen`. A setting or a card's option, never an entity's field.
    *
-   * @param options - Its label, and the domains it may be chosen from.
+   * @param options - Its label, and the domains and capabilities it may be chosen by.
    * @returns The field.
    */
   entity: <const TOptions extends EntityOptions>(options: TOptions): EntityField<TOptions> => ({
     ...options,
     kind: 'entity',
+  }),
+
+  /**
+   * One device of the house, asked with the interface's device picker: its value is the device's
+   * id, for `useDevice`. A card's option only.
+   *
+   * @param options - Its label, and the vendor, drivers and models it may be chosen from.
+   * @returns The field.
+   */
+  device: <const TOptions extends DeviceOptions>(options: TOptions): DeviceField<TOptions> => ({
+    ...options,
+    kind: 'device',
   }),
 
   /**

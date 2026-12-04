@@ -17,6 +17,7 @@ import {
   definePage,
   defineSettings,
   field,
+  type SettingField,
   type ValueField,
 } from '../index.js';
 
@@ -28,7 +29,7 @@ const TEMPLATE_MANIFEST = {
   id: 'template',
   version: '0.1.0',
   platform: '^1.0.0',
-  sdk: '^1.0.0',
+  sdk: '^2.0.0',
   name: 'Template',
   description:
     'A package to start from: a counter that ticks, a note the owner writes, a page, a dashboard card and a view of its own kind of entity.',
@@ -173,7 +174,7 @@ const OPTIONS = {
     version: '0.1.0',
     repository: { type: 'git', url: 'git+https://github.com/nebulahome/pkg-template.git' },
   },
-  sdkVersion: '1.0.0-rc.0',
+  sdkVersion: '2.0.0-rc.0',
   hasStyles: true,
 };
 
@@ -324,6 +325,80 @@ describe('the manifest generator', () => {
     ).toContain("entityTypes.note.state.lamp: an entity's field is never an entity");
   });
 
+  it('asks a device, and an entity by its capabilities, in a card’s options only', () => {
+    const plug = defineCard({
+      id: 'plug',
+      name: 'Plug',
+      icon: 'plug',
+      options: {
+        device: field.device({ label: 'Plug', vendor: 'acme', drivers: ['duo'], isRequired: true }),
+        meter: field.entity({
+          label: 'Meter',
+          domains: ['sensor'],
+          capabilities: ['sensor_numeric'],
+        }),
+      },
+    });
+    const { manifest } = generatePackage(
+      {
+        ...template,
+        cards: [plug],
+        ui: { ...template.ui, cards: { plug: async () => Promise.resolve(Component) } },
+      },
+      OPTIONS,
+    );
+
+    expect(manifest).toHaveProperty(
+      ['ui', 'cards', 0, 'options'],
+      [
+        expect.objectContaining({
+          key: 'device',
+          type: 'device',
+          label: 'Plug',
+          vendor: 'acme',
+          drivers: ['duo'],
+          isRequired: true,
+        }),
+        expect.objectContaining({
+          key: 'meter',
+          type: 'entity',
+          label: 'Meter',
+          domains: ['sensor'],
+          capabilities: ['sensor_numeric'],
+        }),
+      ],
+    );
+    expect(
+      problemsOf({
+        ...template,
+        settings: defineSettings({
+          // Refused at run time too: the test hands what the types already refuse.
+          plug: field.device({ label: 'Plug' }) as unknown as SettingField,
+        }),
+      }),
+    ).toContain('settings.plug: the settings hold no device');
+    expect(
+      problemsOf({
+        ...template,
+        entityTypes: [
+          defineEntityType({
+            id: 'note',
+            name: 'Note',
+            icon: 'sticky-note',
+            state: {
+              plug: field.device({ label: 'Plug', models: ['DUO-2'] }) as unknown as ValueField,
+            },
+          }),
+        ],
+      }),
+    ).toEqual(
+      expect.arrayContaining([
+        "entityTypes.note.state.plug: an entity's field is never a device",
+        "entityTypes.note.state.plug: models is for a form's field, not an entity's",
+      ]),
+    );
+  });
+
   it('names every problem, in the declaration’s terms', () => {
     expect(problemsOf({ id: 'x' })).toEqual([
       'nebula.config.ts must default-export the package: export default definePackage({ … })',
@@ -342,7 +417,8 @@ describe('the manifest generator', () => {
   });
 
   it('records the SDK’s major and minor, and reads the repository from package.json', () => {
-    expect(sdkRangeOf('1.3.2-rc.1')).toBe('^1.3.0');
+    expect(sdkRangeOf('2.0.0')).toBe('^2.0.0');
+    expect(sdkRangeOf('2.3.2-rc.1')).toBe('^2.3.0');
     expect(githubRepositoryOf('github:nebulahome/pkg-nvr')).toBe('nebulahome/pkg-nvr');
     expect(githubRepositoryOf({ url: 'https://github.com/nebulahome/pkg-nvr.git' })).toBe(
       'nebulahome/pkg-nvr',

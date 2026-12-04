@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { PageActionsProps } from '@nebulahome/package-sdk/ui';
+import { scopeOf } from '@nebulahome/ui-contract';
 
 /** Where a page's actions go, and how the header learns it has some. */
 type PageActionsPlace = {
@@ -59,7 +60,10 @@ export function PackagePageActions(props: PageActionsProps & { readonly packageI
   }
 
   return createPortal(
-    <div data-nebula-package={props.packageId} className="flex items-center gap-2">
+    <div
+      data-nebula-extension={scopeOf({ kind: 'package', id: props.packageId })}
+      className="flex items-center gap-2"
+    >
       {props.children}
     </div>,
     place.target,

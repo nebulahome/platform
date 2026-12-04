@@ -206,7 +206,7 @@ export function PackageCard(props: PackageCardProps) {
         target={{
           kind: 'card',
           props: {
-            packageId: found.id,
+            source: { kind: 'package', id: found.id },
             cardId: card.cardId,
             name: declared.name,
             title: card.title,

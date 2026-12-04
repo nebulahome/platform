@@ -32,7 +32,7 @@ export function manifest(fields: Partial<PackageManifest> & { id: string }): Jso
   const written: Record<string, unknown> = {
     version: '1.0.0',
     platform: '^1.0.0',
-    sdk: '^1.0.0',
+    sdk: '^2.0.0',
     name: fields.id.toUpperCase(),
     description: `The ${fields.id} package.`,
     category: 'other',

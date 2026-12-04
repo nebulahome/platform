@@ -37,6 +37,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 
 import { AppIcon, cn, IconButton, useToastsShown } from '@nebulahome/ui';
+import { scopeOf } from '@nebulahome/ui-contract';
 
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -653,7 +654,11 @@ export function FloatingWindow(props: FloatingWindowProps) {
         aria-hidden="true"
         className="absolute inset-0 -z-10 rounded-[inherit] bg-surface/90 backdrop-blur-[20px] backdrop-saturate-140"
       />
-      <div data-nebula-package={packageId} inert={isTucked} className="relative min-w-0">
+      <div
+        data-nebula-extension={scopeOf({ kind: 'package', id: packageId })}
+        inert={isTucked}
+        className="relative min-w-0"
+      >
         {renderContent(portal)}
         <div ref={setPortal} />
       </div>

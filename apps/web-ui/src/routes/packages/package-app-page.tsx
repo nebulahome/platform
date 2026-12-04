@@ -79,7 +79,7 @@ export function PackageAppPage() {
         <PackageSlot
           found={found}
           className={bodyClassName}
-          target={{ kind: 'page', props: { packageId: found.id } }}
+          target={{ kind: 'page', props: {} }}
           loading={
             <p role="status" className="text-ui text-foreground-subtle">
               {t('packages.packageApp.loadingName', 'Loading {{name}}…', { name: found.name })}

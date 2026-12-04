@@ -1,14 +1,14 @@
 /**
- * The modules a package's interface shares with the interface itself: React, in every entry
+ * The modules an extension's interface shares with the interface itself: React, in every entry
  * point a build imports. Each import of one becomes a read of the interface's own copy on
  * `globalThis.__nebula.modules`, written as CommonJS so the bundler lets any named import
- * through - so a package's components run in the interface's React, with its hooks and context.
+ * through - so an extension's components run in the interface's React, with its hooks and context.
  *
- * The SDK's own `/ui` and `/components` are not among them: they are bundled as the small
+ * The SDKs' own hooks and components are not among them: they are bundled as the small
  * forwarders they are, which read the interface's implementation themselves.
  */
 
-/** What the interface lends a package's interface, by import specifier. */
+/** What the interface lends an extension's interface, by import specifier. */
 export const SHARED_MODULES = [
   'react',
   'react-dom',
@@ -42,7 +42,7 @@ export function sharedModuleCode(source: string): string {
   return [
     'const nebula = globalThis.__nebula;',
     `if (nebula === undefined || nebula.modules === undefined || !(${key} in nebula.modules)) {`,
-    `  throw new Error('A package is drawn inside the NebulaHome interface, which lends it ' + ${key});`,
+    `  throw new Error('An extension is drawn inside the NebulaHome interface, which lends it ' + ${key});`,
     '}',
     `module.exports = nebula.modules[${key}];`,
   ].join('\n');

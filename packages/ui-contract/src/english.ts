@@ -1,9 +1,9 @@
 /**
- * The package's strings said in English, filled in: what `useTranslation` says where no
+ * An extension's strings said in English, filled in: what `useTranslation` says where no
  * interface lends it - a component's unit test - and the fallback the interface's catalogue lookup
  * matches word for word.
  */
-import type { PluralEnglish, Translation, TranslationValues } from './types.js';
+import type { PluralEnglish, Translation, TranslationValues } from './hooks/types.js';
 
 /** A `{{placeholder}}`, as i18next writes it. */
 const PLACEHOLDER = /\{\{\s*(\w+)\s*\}\}/g;
@@ -37,7 +37,7 @@ export function englishOf(english: string | PluralEnglish, values?: TranslationV
   return interpolate(text, values);
 }
 
-/** The package's strings in English. */
+/** An extension's strings in English. */
 export const ENGLISH: Translation = {
   /**
    * Says a string's English.

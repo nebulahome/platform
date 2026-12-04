@@ -27,6 +27,7 @@ import {
   Checkbox,
   cn,
   DateField,
+  DeviceField,
   EntityField,
   EntityPicker,
   Figure,
@@ -853,6 +854,30 @@ function EntityFieldDemo() {
 }
 
 /**
+ * DeviceField: one device of the house, any or of a vendor.
+ *
+ * @returns The examples.
+ */
+function DeviceFieldDemo() {
+  const [deviceId, setDeviceId] = useState('');
+
+  return (
+    <Example label="value · isOptional · vendor · error · disabled" isFields>
+      <DeviceField label="Device" isOptional value={deviceId} onChange={setDeviceId} />
+      <DeviceField
+        label="Shelly only"
+        vendor="shelly"
+        value={deviceId}
+        onChange={setDeviceId}
+        hint={'vendor="shelly"'}
+      />
+      <DeviceField label="Device" value="" onChange={setDeviceId} error="Choose a device." />
+      <DeviceField label="Disabled" value={deviceId} onChange={setDeviceId} disabled />
+    </Example>
+  );
+}
+
+/**
  * EntityPicker: the dialog on its own, for one entity and for several.
  *
  * @returns The examples.
@@ -1470,6 +1495,14 @@ const COMPONENTS: Record<ComponentName, Entry | ShownWith<ComponentName>> = {
 <EntityField label="Grid power" value={entityId} onChange={setEntityId}
   domains={['sensor']} accept={(entity) => entity.deviceClass === 'power'} />`,
     demo: EntityFieldDemo,
+  },
+  DeviceField: {
+    since: '2.0',
+    about:
+      'One device of the house, of a vendor, drivers or models: what a card’s device option asks.',
+    code: `<DeviceField label="Plug" value={deviceId} onChange={setDeviceId}
+  vendor="acme" drivers={['duo']} />`,
+    demo: DeviceFieldDemo,
   },
   EntityPicker: {
     since: '1.7',

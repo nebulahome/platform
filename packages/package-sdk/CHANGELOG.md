@@ -3,6 +3,35 @@
 The SDK's version is the version of the package API the platform implements: a minor version adds
 to it, a major one breaks it, and a patch leaves it as it is.
 
+## 2.0.0
+
+Breaking: a package built with 1.x is refused by a platform that implements 2.x, and is built
+again with 2.0. The platform implements 2.x only.
+
+- **The interface contract:** the hooks, links and components every extension draws with are now
+  shared with the integration SDK's cards, versioned on their own as the interface contract
+  (`2.0`), and lent under `@nebulahome/ui/hooks@2` and `@nebulahome/ui/components@2`; the
+  package's own part of `/ui` under `@nebulahome/package-sdk/ui@2`. `globalThis.__nebula` says
+  `contract` (it said `sdk`), and the built entry says the `contract` it needs (it said `sdk`). A
+  member the interface lacks says `<name> needs a newer NebulaHome interface (contract <since>;
+this one implements <version>)`. Every member is since 2.0.
+- **Cards:** `CardProps.packageId` is gone; `CardProps.source` says whose card it is,
+  `{ kind: 'package', id }`. `PageProps`, `BackgroundProps` and `EntityViewProps` lose
+  `packageId` too: `usePackage()` says it.
+- **Devices:** `useDevice(deviceId)` in `/ui` → `DeviceView | undefined` (`id`, `name`, `icon`,
+  `areaId`, `vendorId`, `driverId`, `model`, `isAvailable`, `entity(key, index?)`,
+  `entities(key)`); `field.device({ label, vendor?, drivers?, models? })` for a card's options,
+  never the settings; `DeviceField` in `/components`.
+- **Entities:** `EntityView` gains `key` and `index`, what it is on its device. `field.entity`,
+  `EntityField` and `EntityPicker` take `capabilities`: only entities with every one of them.
+- **Links:** `PlatformTarget` in `/ui` keeps `{ kind: 'package' }`; the shared one has no package
+  case. `UiHost` is gone: the interface implements `UiHooksHost` (the shared hooks) and
+  `PackageUiHost` (the package's own).
+- **The build:** an extension's element is marked `data-nebula-extension="package:<id>"` (it was
+  `data-nebula-package="<id>"`), and the stylesheet is scoped to it. `nebula()` returns two
+  plugins, the server's and the interface's; `plugins: [react(), tailwindcss(), nebula()]` is
+  written as before.
+
 ## 1.18.0
 
 - **Page presence:** the server hears which of its interfaces are open. A page is one open

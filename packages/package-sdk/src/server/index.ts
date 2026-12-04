@@ -55,7 +55,7 @@ export type {
   StateHistoryPoint,
   TelemetryPoint,
   TelemetryResolution,
-} from '../history.js';
+} from '@nebulahome/ui-contract';
 export type {
   SafeParser,
   Schema,

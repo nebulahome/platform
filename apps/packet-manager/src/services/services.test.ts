@@ -426,7 +426,7 @@ describe('the package index', () => {
     const release = (version: string, url: string) => ({
       version,
       platform: '^1.0.0',
-      sdk: '^1.0.0',
+      sdk: '^2.0.0',
       requires: { packages: {}, services: [] },
       provides: [],
       artifact: { url, size: 1, sha256: 'a'.repeat(64) },

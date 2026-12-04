@@ -4,7 +4,7 @@
  *
  * The interface gives only the frame; what is inside is the package's own, any React and any CSS.
  * The component is loaded from its own chunk the first time, and kept; it is drawn inside an
- * element marked `data-nebula-package="<id>"`, the one its stylesheet is scoped to, with a node of
+ * element marked `data-nebula-extension="package:<id>"`, the one its stylesheet is scoped to, with a node of
  * that element for its portals; inside the package's scope, so its hooks speak for it; inside
  * `<Suspense>`, for a component that waits on something of its own; and inside an error boundary,
  * so a package that throws draws its own sentence and never takes the page down with it. The
@@ -23,6 +23,7 @@ import type {
   PageProps,
 } from '@nebulahome/package-sdk/ui';
 import { cn } from '@nebulahome/ui';
+import { scopeOf } from '@nebulahome/ui-contract';
 
 import { translate } from '@/i18n/messages';
 import { isApiError } from '@/lib/api-error';
@@ -205,7 +206,10 @@ export function PackageSlot(props: PackageSlotProps) {
   const Drawn = component.data.Drawn as (props: object) => ReactNode;
 
   return (
-    <div data-nebula-package={found.id} className={cn('relative min-w-0', className)}>
+    <div
+      data-nebula-extension={scopeOf({ kind: 'package', id: found.id })}
+      className={cn('relative min-w-0', className)}
+    >
       <PackageScope
         value={{ id: found.id, version: found.version, name: found.name }}
         portal={portal}

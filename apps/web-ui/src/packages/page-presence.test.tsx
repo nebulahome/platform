@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { WsClientMessage } from '@nebulahome/contracts';
 
 import { packageLive } from '@/live/package-live';
-import { PackageScope, UI_HOST } from '@/packages/sdk-ui';
+import { PACKAGE_UI_HOST, PackageScope } from '@/packages/sdk-ui';
 
 afterEach(() => {
   packageLive.reset();
@@ -39,7 +39,7 @@ describe('a package’s page', () => {
     });
 
     const { result, unmount } = renderHook(
-      () => ({ pageId: UI_HOST.usePageId(), send: UI_HOST.usePackageSend() }),
+      () => ({ pageId: PACKAGE_UI_HOST.usePageId(), send: PACKAGE_UI_HOST.usePackageSend() }),
       { wrapper: Music },
     );
     const { pageId, send } = result.current;
@@ -62,8 +62,8 @@ describe('a package’s page', () => {
   });
 
   it('is another page in another scope', () => {
-    const first = renderHook(() => UI_HOST.usePageId(), { wrapper: Music });
-    const second = renderHook(() => UI_HOST.usePageId(), { wrapper: Music });
+    const first = renderHook(() => PACKAGE_UI_HOST.usePageId(), { wrapper: Music });
+    const second = renderHook(() => PACKAGE_UI_HOST.usePageId(), { wrapper: Music });
 
     expect(first.result.current).not.toBe(second.result.current);
   });

@@ -86,6 +86,48 @@ import { nebula } from '@nebulahome/package-sdk/vite';
 export default defineConfig({ plugins: [react(), tailwindcss(), nebula()] });
 ```
 
+## A card on a device
+
+A card's options may ask for a device, and for an entity by what it can do. The card reads the
+device live with `useDevice`, and its entities by the key and index its integration gives them:
+
+```ts
+export const plug = defineCard({
+  id: 'plug',
+  name: 'Plug',
+  icon: 'plug',
+  sizes: ['small', 'wide'],
+  options: {
+    device: field.device({ label: 'Plug', vendor: 'acme', drivers: ['duo'], isRequired: true }),
+    meter: field.entity({ label: 'Meter', capabilities: ['sensor_numeric'] }),
+  },
+});
+```
+
+```tsx
+import { useDevice, type CardProps } from '@nebulahome/package-sdk/ui';
+
+export default function PlugCard({ options }: CardProps<typeof plug>) {
+  const plug = useDevice(options.device);
+
+  if (plug === undefined) {
+    return null; // the interface draws its own placeholder for a removed device
+  }
+
+  return (
+    <ul>
+      {plug.entities('outlet').map((outlet) => (
+        <li key={outlet.entityId}>{plug.entity('power', outlet.index ?? undefined)?.name}</li>
+      ))}
+    </ul>
+  );
+}
+```
+
+`CardProps.source` says whose card it is, `{ kind: 'package', id }`; a component is never handed
+the package's id, `usePackage()` says it. `DeviceField` in `/components` asks a device the same
+way in a form of the package's own.
+
 ## Translating the interface
 
 The page, the cards and the entity views say their strings through `useTranslation()`, with the
@@ -308,16 +350,16 @@ On a card, an entity view or a background none of these draws or changes anythin
 
 ## Entry points
 
-| Import                    | What                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@nebulahome/package-sdk` | `definePackage`, `defineSettings`, `defineCard`, `defineEntityType`, `definePage`, `defineBackground`, `defineContainer`, `defineCompose`, `field`, entity id helpers, `SDK_VERSION`, the value types.                                                                                                                                                                                                      |
-| `/server`                 | `defineServer`, and the context `start` is given: settings (live or restart), devices and entities, typed custom entities, the rest of the house and its past, methods and the live channel for the interface, services between packages.                                                                                                                                                                   |
-| `/ui`                     | The props of a page, a background, a card and an entity view; `Floating`; the page contract (`PageBackdrop`, `PageScroll`, `PageBar`, `usePageLayout`, `usePageScheme`, `usePageScroller`); hooks for the package, its methods and live topics, its settings, the house, its areas, its past and its pictures, the viewer, the theme, its strings; navigation inside the package's page and the platform's. |
-| `/sun`                    | Where the sun is at any moment, by the platform's own formulas.                                                                                                                                                                                                                                                                                                                                             |
-| `/components`             | The part of the interface's design system a package may draw with.                                                                                                                                                                                                                                                                                                                                          |
-| `/vite`                   | `nebula()`, the Vite plugin that builds both halves: the interface in chunks with its CSS scoped to the package, the server bundled whole.                                                                                                                                                                                                                                                                  |
-| `/testing`                | `createTestContext()`: run `start` in a unit test, every effect recorded.                                                                                                                                                                                                                                                                                                                                   |
-| `/styles.css`             | The interface's Tailwind tokens, to `@reference`.                                                                                                                                                                                                                                                                                                                                                           |
+| Import                    | What                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@nebulahome/package-sdk` | `definePackage`, `defineSettings`, `defineCard`, `defineEntityType`, `definePage`, `defineBackground`, `defineContainer`, `defineCompose`, `field`, entity id helpers, `SDK_VERSION`, the value types.                                                                                                                                                                                                                   |
+| `/server`                 | `defineServer`, and the context `start` is given: settings (live or restart), devices and entities, typed custom entities, the rest of the house and its past, methods and the live channel for the interface, services between packages.                                                                                                                                                                                |
+| `/ui`                     | The props of a page, a background, a card and an entity view; `useDevice`; `Floating`; the page contract (`PageBackdrop`, `PageScroll`, `PageBar`, `usePageLayout`, `usePageScheme`, `usePageScroller`); hooks for the package, its methods and live topics, its settings, the house, its areas, its past and its pictures, the viewer, the theme, its strings; navigation inside the package's page and the platform's. |
+| `/sun`                    | Where the sun is at any moment, by the platform's own formulas.                                                                                                                                                                                                                                                                                                                                                          |
+| `/components`             | The part of the interface's design system a package may draw with, `DeviceField` among it.                                                                                                                                                                                                                                                                                                                               |
+| `/vite`                   | `nebula()`, the Vite plugins that build both halves: the interface in chunks with its CSS scoped to `package:<id>`, the server bundled whole.                                                                                                                                                                                                                                                                            |
+| `/testing`                | `createTestContext()`: run `start` in a unit test, every effect recorded.                                                                                                                                                                                                                                                                                                                                                |
+| `/styles.css`             | The interface's Tailwind tokens, to `@reference`.                                                                                                                                                                                                                                                                                                                                                                        |
 
 The `nebulahome-package` command checks, builds and packs a package:
 
@@ -332,8 +374,15 @@ nebulahome-package pack       # <id>-<version>.tgz and its entry for the package
 The SDK follows SemVer, and its types are the contract: the platform implements them, so the
 package and the platform cannot drift apart unnoticed. A package's manifest records the SDK it was
 built with (`sdk: ^<major>.<minor>.0`), and the platform refuses to install or start a release it
-does not implement. A minor of the SDK is published only together with a platform release that
-implements it. React's major is part of the contract.
+does not implement: a platform that implements 2.x runs what was built with 2.x only. A minor of
+the SDK is published only together with a platform release that implements it. React's major is
+part of the contract.
+
+The interface's half has a version of its own, the **interface contract** (`2.0`), which the
+integration SDK's cards share: the hooks and components every extension draws with are lent under
+`@nebulahome/ui/hooks@2` and `@nebulahome/ui/components@2`, the package's own under
+`@nebulahome/package-sdk/ui@2`. A built interface says the contract it needs in its entry, and a
+member the interface lacks names the contract version it needs when it is called.
 
 ## Releasing the SDK
 

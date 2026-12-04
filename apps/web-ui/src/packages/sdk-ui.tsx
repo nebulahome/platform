@@ -1,6 +1,7 @@
 /**
- * The interface's implementation of `@nebulahome/package-sdk/ui` (PACKAGES_DOCS.md 6): what a
- * package's page, cards and entity views reach through the SDK's hooks and links.
+ * The interface's implementation of the interface contract's hooks and of
+ * `@nebulahome/package-sdk/ui`'s own (PACKAGES_DOCS.md 6): what a package's page, cards and entity
+ * views reach through the SDK's hooks and links.
  *
  * A package's component is drawn inside {@link PackageScope}, which says whose it is; every hook
  * reads that first, so `usePackageRpc('clients')` calls the package drawn and no other, and
@@ -8,7 +9,8 @@
  * pages read, the same live readings the socket delivers - a package's card changes when the
  * dashboard around it does, from one socket, with nothing of its own polling.
  *
- * {@link UI_HOST} is checked against the SDK's `UiHost`, so a hook the SDK declares and the
+ * {@link UI_HOOKS_HOST} is checked against the contract's `UiHooksHost` and
+ * {@link PACKAGE_UI_HOST} against the SDK's `PackageUiHost`, so a hook either declares and the
  * interface does not implement fails this build, not a package at run time.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -39,6 +41,7 @@ import type {
 } from '@nebulahome/package-sdk';
 import type {
   CustomEntityState,
+  DeviceView,
   EntitiesFilter,
   EntityPicture,
   EntityView,
@@ -71,16 +74,17 @@ import type {
   Toasts,
   Translation,
   TranslationValues,
-  UiHost,
+  PackageUiHost,
   Viewer,
 } from '@nebulahome/package-sdk/ui';
 import { toast, useClickOutside, useEscape, useNow } from '@nebulahome/ui';
+import type { UiHooksHost } from '@nebulahome/ui-contract/hooks';
 
 import { useSession } from '@/auth/session-store';
 import { signalled } from '@/lib/signalled';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
-import { commandEntity, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
+import { commandEntity, fetchDevices, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { useLive, type LiveReading } from '@/live/live-store';
 import { newPageId, packageLive } from '@/live/package-live';
 import { callPackage, configurePackage, fetchPackage, PACKAGE_QUERY_KEYS } from '@/packages/api';
@@ -99,6 +103,7 @@ import {
   useThemeColorsAt,
 } from '@/packages/page-frame';
 import { useAreaActions, useAreas } from '@/packages/sdk-areas';
+import { deviceViewOf } from '@/packages/sdk-devices';
 import { useStateHistory, useTelemetry } from '@/packages/sdk-history';
 import { usePictureOf } from '@/packages/sdk-pictures';
 import { usePreferences } from '@/settings/preferences';
@@ -203,6 +208,8 @@ export function viewOf(entity: ApiEntityView, reading: LiveReading | undefined):
     name: entity.name,
     icon: entity.icon,
     deviceId: entity.deviceId,
+    key: entity.key,
+    index: entity.index,
     areaId: entity.areaKey,
     capabilities: Object.fromEntries(
       entity.capabilities.map((declared) => [declared.capability, declared.params]),
@@ -279,6 +286,48 @@ function useEntity(entityId: string): EntityView | undefined {
   }).data;
 
   return entity === undefined ? undefined : viewOf(entity, reading);
+}
+
+/**
+ * One device of the house, live, with its entities by key and index.
+ *
+ * @param deviceId - The device, by its id.
+ * @returns It, or undefined while it is not known or once it is removed.
+ */
+function useDevice(deviceId: string): DeviceView | undefined {
+  const readings = useLive((state) => state.readings);
+  const device = useQuery({
+    queryKey: LIBRARY_QUERY_KEYS.devices,
+
+    /**
+     * Reads the devices.
+     *
+     * @param context - The query's abort signal.
+     * @param context.signal - Cancels the request.
+     * @returns The devices.
+     */
+    queryFn: async ({ signal }) => fetchDevices(signal),
+
+    /**
+     * Picks the one device.
+     *
+     * @param devices - Every device.
+     * @returns It, if it is among them.
+     */
+    select: (devices) => devices.find((candidate) => candidate.id === deviceId),
+  }).data;
+  const entities = useQuery({
+    queryKey: LIBRARY_QUERY_KEYS.entities,
+    queryFn: signalled(fetchEntities),
+  }).data;
+
+  // shortcut: a package's card prefers no way into a linked device; the host keyed by the card's
+  // source passes an integration card's vendor here (F6).
+  return device === undefined
+    ? undefined
+    : deviceViewOf(device, entities ?? [], null, (entity) =>
+        viewOf(entity, readings[entity.entityId]),
+      );
 }
 
 /**
@@ -910,49 +959,56 @@ function useThemeColors(): ThemeColors {
   return useThemeColorsAt(usePortalContainer(), useTheme().scheme);
 }
 
-/** The interface's `@nebulahome/package-sdk/ui`, as a package's build reads it. */
-export const UI_HOST = {
-  usePackage,
+/** The interface's hooks and links every extension shares, as an extension's build reads them. */
+export const UI_HOOKS_HOST = {
   useEntity,
   useEntities,
-  useCustomEntity,
+  useDevice,
   useCommand,
+  useStateHistory,
+  useTelemetry,
+  useAreas,
+  useAreaActions,
+  useEntityPicture,
+  useTranslation: usePackageStrings,
+  useLocale,
+  useTheme,
+  useThemeColors,
+  useViewer,
+  useToast,
+  usePlatformNavigate,
+  PlatformLink,
+  usePortalContainer,
+  useEntityCard,
+  useClickOutside,
+  useEscape,
+  useNow,
+  useReducedMotion,
+  useUnsavedGuard: useFrameUnsavedGuard,
+} satisfies UiHooksHost;
+
+/** The interface's `@nebulahome/package-sdk/ui` package-only part, as a package's build reads it. */
+export const PACKAGE_UI_HOST = {
+  usePackage,
+  useCustomEntity,
   usePackageRpc,
   usePackageCall,
   usePackageMutation,
   usePackageSettings,
-  useViewer,
-  useLocale,
-  useTranslation: usePackageStrings,
-  useTheme,
-  usePortalContainer,
+  usePackageLive,
+  usePackageSend,
+  usePageId,
   usePackageRoute,
   usePackageNavigate,
   usePlatformNavigate,
-  useEntityCard,
   PackageLink,
   PlatformLink,
   PageActions,
-  useAreaActions,
-  useToast,
-  usePackageLive,
-  usePackageSend,
   Floating,
-  useStateHistory,
-  useTelemetry,
-  useAreas,
-  useEntityPicture,
-  useClickOutside,
-  useEscape,
-  useNow,
   PageBackdrop,
   PageScroll: FramePageScroll,
   PageBar,
   usePageLayout: useFramePageLayout,
   usePageScheme: useFramePageScheme,
   usePageScroller: useFramePageScroller,
-  useThemeColors,
-  useUnsavedGuard: useFrameUnsavedGuard,
-  useReducedMotion,
-  usePageId,
-} satisfies UiHost;
+} satisfies PackageUiHost;

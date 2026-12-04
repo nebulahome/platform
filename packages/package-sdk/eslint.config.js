@@ -11,7 +11,8 @@ export default [
   // so it names nothing private: a type of `@nebulahome/contracts` in a public declaration would
   // make every internal change of the platform a change of the SDK. Only the build tooling - the
   // Vite plugin and the command, which bundle the manifest's schemas - the sun, which bundles the
-  // platform's formulas behind types of its own, and the tests may.
+  // platform's formulas behind types of its own, and the tests may. `@nebulahome/ui-contract` is
+  // the exception: it is the public API both SDKs share, bundled into each, types and all.
   {
     files: ['src/**/*.{ts,tsx}'],
     ignores: [
@@ -27,7 +28,7 @@ export default [
         {
           patterns: [
             {
-              group: ['@nebulahome/*'],
+              group: ['@nebulahome/*', '!@nebulahome/ui-contract', '!@nebulahome/ui-contract/*'],
               message:
                 'The public API names no private package: write the type here, and keep it equal to the platform with a parity test.',
             },

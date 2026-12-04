@@ -1,7 +1,6 @@
-import { ht as EntityId, mt as EntityDomain } from "./chunks/json.js";
-import { l as EntityView } from "./chunks/types.js";
+import { H as DeviceFieldFilter, U as EntityFieldFilter, ht as EntityId, l as EntityView } from "./chunks/types.js";
 import { ButtonHTMLAttributes, ComponentType, InputHTMLAttributes, ReactElement, ReactNode, SVGProps } from "react";
-//#region src/components/types.d.ts
+//#region ../ui-contract/dist/components/types.d.ts
 /** What a button does: the one thing a screen is for, anything else, or a destructive action. */
 type ButtonVariant = 'primary' | 'ghost' | 'danger';
 /** A button's size. */
@@ -117,7 +116,7 @@ type ControlOption<TValue extends string = string> = {
 type SelectOption = ControlOption & {
   /**
    * Drawn before the name, in the list and on the button once chosen: a currency's symbol, a
-   * swatch. Decorative: the name still says what the choice is. Since SDK 1.12.
+   * swatch. Decorative: the name still says what the choice is.
    */
   readonly leading?: ReactNode;
 };
@@ -200,7 +199,7 @@ type TagChipProps = {
   readonly onRemove?: (() => void) | undefined;
   readonly className?: string;
 };
-/** A dialog, drawn inside the package's scope. */
+/** A dialog, drawn inside the extension's scope. */
 type ModalProps = {
   readonly isOpen: boolean;
   readonly onClose: () => void;
@@ -212,7 +211,7 @@ type ModalProps = {
   /** Its buttons. */
   readonly footer?: ReactNode;
 };
-/** One icon of the catalogue, chosen from the interface's icon picker. Since SDK 1.7. */
+/** One icon of the catalogue, chosen from the interface's icon picker. */
 type IconFieldProps = {
   readonly label: string;
   readonly isLabelHidden?: boolean;
@@ -223,19 +222,17 @@ type IconFieldProps = {
   readonly hint?: ReactNode;
   readonly error?: string | undefined;
 };
-/** One entity of the house, chosen from the interface's entity picker. Since SDK 1.7. */
-type EntityFieldProps = {
+/** One entity of the house, chosen from the interface's entity picker. */
+type EntityFieldProps = EntityFieldFilter & {
   readonly label: string;
   readonly isLabelHidden?: boolean;
   /** The entity's address, or empty for none yet. */
   readonly value: EntityId;
   /** Called with the address chosen; empty when the field was cleared. */
   readonly onChange: (entityId: EntityId) => void;
-  /** Only entities of these domains may be chosen; any of the house when not said. */
-  readonly domains?: readonly EntityDomain[] | undefined;
   /**
-   * Only entities this says yes to are offered, on top of `domains`: a power sensor in W, say.
-   * Since SDK 1.11.
+   * Only entities this says yes to are offered, on top of `domains` and `capabilities`: a power
+   * sensor in W, say.
    */
   readonly accept?: ((entity: EntityView) => boolean) | undefined;
   /** Whether it may be left empty, which offers to clear it. */
@@ -249,25 +246,40 @@ type EntityFieldProps = {
 };
 /**
  * The interface's entity picker on its own: a dialog that finds entities by floor, room and
- * device, or by typing. Since SDK 1.7.
+ * device, or by typing.
  */
-type EntityPickerProps = {
+type EntityPickerProps = EntityFieldFilter & {
   readonly isOpen: boolean;
   readonly onClose: () => void;
   /** What the dialog asks; "Which one?" when not said. */
   readonly title?: string;
   /** The addresses already chosen, drawn as chosen when it opens. */
   readonly value?: readonly EntityId[];
-  /** Only entities of these domains may be chosen; any of the house when not said. */
-  readonly domains?: readonly EntityDomain[] | undefined;
-  /** Only entities this says yes to are offered, on top of `domains`. Since SDK 1.11. */
+  /** Only entities this says yes to are offered, on top of `domains` and `capabilities`. */
   readonly accept?: ((entity: EntityView) => boolean) | undefined;
   /** Whether several may be chosen at once. */
   readonly isMultiple?: boolean;
   /** Called with the addresses chosen, once the choice is confirmed. */
   readonly onChoose: (entityIds: readonly EntityId[]) => void;
 };
-/** A box ticked on a form that is saved, or confirmed, later. Since SDK 1.10. */
+/**
+ * One device of the house, chosen from the devices that pass its filters: what a card's `device`
+ * option is asked with.
+ */
+type DeviceFieldProps = DeviceFieldFilter & {
+  readonly label: string;
+  readonly isLabelHidden?: boolean;
+  /** The device's id, or empty for none yet. */
+  readonly value: string;
+  /** Called with the id chosen; empty when the field was cleared. */
+  readonly onChange: (deviceId: string) => void;
+  /** Whether it may be left empty, which offers to clear it. */
+  readonly isOptional?: boolean;
+  readonly hint?: string | undefined;
+  readonly error?: string | undefined;
+  readonly disabled?: boolean;
+};
+/** A box ticked on a form that is saved, or confirmed, later. */
 type CheckboxProps = {
   /** What ticking it says. */
   readonly label: ReactNode;
@@ -284,14 +296,14 @@ type CheckboxProps = {
   readonly disabled?: boolean;
   readonly className?: string;
 };
-/** One choice of a radio group. Since SDK 1.10. */
+/** One choice of a radio group. */
 type RadioOption<TValue extends string = string> = {
   readonly value: TValue;
   readonly label: ReactNode;
   /** A line under it: what it means. */
   readonly note?: ReactNode;
 };
-/** One choice of a few, each with a line saying what it means. Since SDK 1.10. */
+/** One choice of a few, each with a line saying what it means. */
 type RadioGroupProps<TValue extends string = string> = {
   readonly label: string;
   readonly isLabelHidden?: boolean;
@@ -300,7 +312,7 @@ type RadioGroupProps<TValue extends string = string> = {
   readonly onChange: (value: TValue) => void;
   readonly className?: string;
 };
-/** A line of words over a control while it is hovered or focused. Since SDK 1.10. */
+/** A line of words over a control while it is hovered or focused. */
 type TooltipProps = {
   readonly text: string;
   /** Which side it opens towards; over the control when not said, under it without room above. */
@@ -315,12 +327,12 @@ type TooltipProps = {
   /** Extra classes for the bubble. */
   readonly className?: string;
 };
-/** A run of days, both ends included, as `2026-06-21`: `from` is never after `to`. Since SDK 1.10. */
+/** A run of days, both ends included, as `2026-06-21`: `from` is never after `to`. */
 type DayRange = {
   readonly from: string;
   readonly to: string;
 };
-/** What one day, or a run of days, is picked with. Since SDK 1.10. */
+/** What one day, or a run of days, is picked with. */
 type DayPick = {
   /** One day; the default. */
   readonly mode?: 'single';
@@ -341,7 +353,7 @@ type DayPick = {
   /** The most days the run may hold, both ends counted; any when not said. */
   readonly maxDays?: number | undefined;
 };
-/** A month of days to pick one day, or a run of days, from. Since SDK 1.10. */
+/** A month of days to pick one day, or a run of days, from. */
 type CalendarProps = DayPick & {
   /** The first day that may be picked. */
   readonly min?: string | undefined;
@@ -349,7 +361,7 @@ type CalendarProps = DayPick & {
   readonly max?: string | undefined;
   readonly className?: string;
 };
-/** One day, or a run of days, chosen from a calendar the field opens under it. Since SDK 1.10. */
+/** One day, or a run of days, chosen from a calendar the field opens under it. */
 type DateFieldProps = DayPick & {
   readonly label: string;
   readonly isLabelHidden?: boolean;
@@ -364,7 +376,7 @@ type DateFieldProps = DayPick & {
 };
 /**
  * A name with its icon beside it, under one label: the 44 px icon button that opens the
- * interface's icon picker, and the name's input. Since SDK 1.10.
+ * interface's icon picker, and the name's input.
  */
 type NameIconFieldProps = {
   /** What the field is for; "Name" when not said. */
@@ -406,28 +418,20 @@ type ComponentsHost = {
   readonly Stepper: ComponentType<StepperProps>;
   readonly TagChip: ComponentType<TagChipProps>;
   readonly Modal: ComponentType<ModalProps>;
-  /** Since 1.7. */
   readonly IconField: ComponentType<IconFieldProps>;
-  /** Since 1.7. */
   readonly EntityField: ComponentType<EntityFieldProps>;
-  /** Since 1.7. */
   readonly EntityPicker: ComponentType<EntityPickerProps>;
-  /** Since 1.10. */
+  readonly DeviceField: ComponentType<DeviceFieldProps>;
   readonly Checkbox: ComponentType<CheckboxProps>;
-  /** Since 1.10. */
   readonly RadioGroup: ComponentType<RadioGroupProps>;
-  /** Since 1.10. */
   readonly Tooltip: ComponentType<TooltipProps>;
-  /** Since 1.10. */
   readonly Calendar: ComponentType<CalendarProps>;
-  /** Since 1.10. */
   readonly DateField: ComponentType<DateFieldProps>;
-  /** Since 1.10. */
   readonly NameIconField: ComponentType<NameIconFieldProps>;
   readonly cn: (...classes: readonly ClassValue[]) => string;
 };
 //#endregion
-//#region src/components/index.d.ts
+//#region ../ui-contract/dist/components/index.d.ts
 /**
  * An action.
  *
@@ -562,7 +566,7 @@ export declare function Stepper(props: StepperProps): ReactElement;
  */
 export declare function TagChip(props: TagChipProps): ReactElement;
 /**
- * A dialog, drawn inside the package's scope.
+ * A dialog, drawn inside the extension's scope.
  *
  * @param props - Whether it is open, its title, content and buttons.
  * @returns The dialog.
@@ -593,22 +597,31 @@ export declare function EntityField(props: EntityFieldProps): ReactElement;
  */
 export declare function EntityPicker(props: EntityPickerProps): ReactElement;
 /**
+ * One device of the house, chosen from those its filters let through: a field showing the device,
+ * listing the others when pressed.
+ *
+ * @param props - Its label, the device's id, and the vendor, drivers and models it may be chosen
+ *   from.
+ * @returns The field.
+ */
+export declare function DeviceField(props: DeviceFieldProps): ReactElement;
+/**
  * A box ticked on a form that is saved, or confirmed, later - where a `Switch` is an action that
- * happens now. Since 1.10.
+ * happens now.
  *
  * @param props - Its label, whether it is ticked, and what ticking it does.
  * @returns The labelled box.
  */
 export declare function Checkbox(props: CheckboxProps): ReactElement;
 /**
- * One choice of a few, each with a line saying what it means. Since 1.10.
+ * One choice of a few, each with a line saying what it means.
  *
  * @param props - Its label, options and value.
  * @returns The group.
  */
 export declare function RadioGroup<TValue extends string>(props: RadioGroupProps<TValue>): ReactElement;
 /**
- * A line of words over a control while it is hovered or focused. Since 1.10.
+ * A line of words over a control while it is hovered or focused.
  *
  * @param props - What it says, which side it opens towards, and the control it hangs off.
  * @returns The control, and the bubble while it shows.
@@ -616,7 +629,7 @@ export declare function RadioGroup<TValue extends string>(props: RadioGroupProps
 export declare function Tooltip(props: TooltipProps): ReactElement;
 /**
  * A month of days to pick one day from, as a plain `2026-06-21` - or, with `mode="range"`, a run
- * of days, at most `maxDays` long. Since 1.10.
+ * of days, at most `maxDays` long.
  *
  * @param props - What is picked, and the first and last day that may be.
  * @returns The calendar.
@@ -624,7 +637,7 @@ export declare function Tooltip(props: TooltipProps): ReactElement;
 export declare function Calendar(props: CalendarProps): ReactElement;
 /**
  * One day, or with `mode="range"` a run of days, chosen from a calendar: a field saying it in
- * words, opening the calendar under it. Since 1.10.
+ * words, opening the calendar under it.
  *
  * @param props - Its label, what is picked, and the first and last day that may be.
  * @returns The field.
@@ -632,7 +645,7 @@ export declare function Calendar(props: CalendarProps): ReactElement;
 export declare function DateField(props: DateFieldProps): ReactElement;
 /**
  * A name with its icon beside it, under one label: the interface's icon button and picker, and
- * the name's input. Since 1.10.
+ * the name's input.
  *
  * @param props - The name, the icon's id, and what changes each.
  * @returns The field.
@@ -646,4 +659,4 @@ export declare function NameIconField(props: NameIconFieldProps): ReactElement;
  */
 export declare function cn(...classes: readonly ClassValue[]): string;
 //#endregion
-export type { BadgeProps, BadgeTone, ButtonProps, ButtonSize, ButtonVariant, CalendarProps, CardHeadingProps, CheckboxProps, ClassValue, ComponentsHost, ControlOption, DateFieldProps, DayPick, DayRange, EntityFieldProps, EntityPickerProps, FigureProps, HintProps, IconButtonProps, IconFieldProps, IconProps, ModalProps, NameIconFieldProps, PanelNoteProps, PanelProps, PanelRowProps, ProgressBarProps, RadioGroupProps, RadioOption, SegmentedProps, SelectFieldProps, SelectOption, SliderProps, StatusDotProps, StepperProps, SwitchProps, TagChipProps, TagColor, TextFieldProps, TooltipProps };
+export type { BadgeProps, BadgeTone, ButtonProps, ButtonSize, ButtonVariant, CalendarProps, CardHeadingProps, CheckboxProps, ClassValue, ComponentsHost, ControlOption, DateFieldProps, DayPick, DayRange, DeviceFieldProps, EntityFieldProps, EntityPickerProps, FigureProps, HintProps, IconButtonProps, IconFieldProps, IconProps, ModalProps, NameIconFieldProps, PanelNoteProps, PanelProps, PanelRowProps, ProgressBarProps, RadioGroupProps, RadioOption, SegmentedProps, SelectFieldProps, SelectOption, SliderProps, StatusDotProps, StepperProps, SwitchProps, TagChipProps, TagColor, TextFieldProps, TooltipProps };

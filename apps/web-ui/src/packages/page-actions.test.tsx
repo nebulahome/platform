@@ -20,9 +20,9 @@ describe('PackagePageActions', () => {
       </PageActionsProvider>,
     );
 
-    expect(target.querySelector('[data-nebula-package="3d-home"] button')?.textContent).toBe(
-      'Edit',
-    );
+    expect(
+      target.querySelector('[data-nebula-extension="package:3d-home"] button')?.textContent,
+    ).toBe('Edit');
     expect(onChange).toHaveBeenLastCalledWith(1);
 
     unmount();

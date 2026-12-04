@@ -1,14 +1,16 @@
 /**
- * A package's stylesheet, kept to its own elements (PACKAGES_DOCS.md 6.2).
+ * An extension's stylesheet, kept to its own elements.
  *
- * The interface draws every page, card and view of a package inside an element marked
- * `data-nebula-package="<id>"`. Each rule of the package's stylesheet is rewritten to apply only
- * inside one: `.card` becomes `:where([data-nebula-package="weather"]) .card`, and a rule for the
- * document's root - `:root`, `html`, `body` - applies to the scope's root instead. `:where` adds no
- * specificity, so a rule weighs what its author wrote. Keyframes, fonts and registered properties
- * are names rather than selectors, and are left as they are.
+ * The interface draws every page, card and view of an extension inside an element marked
+ * `data-nebula-extension="<kind>:<id>"`. Each rule of the extension's stylesheet is rewritten to
+ * apply only inside one: `.card` becomes `:where([data-nebula-extension="package:weather"]) .card`,
+ * and a rule for the document's root - `:root`, `html`, `body` - applies to the scope's root
+ * instead. `:where` adds no specificity, so a rule weighs what its author wrote. Keyframes, fonts
+ * and registered properties are names rather than selectors, and are left as they are.
  */
 import postcss, { type ChildNode, type Container, type Document } from 'postcss';
+
+import { SCOPE_ATTRIBUTE } from '../scope.js';
 
 /** A selector for the document's root, which becomes the scope's root. */
 const DOCUMENT_ROOT = /^(?::root|html|body|:host)(?=$|[\s>+~:.[#])/;
@@ -57,15 +59,15 @@ function scoped(selector: string, scope: string): string {
 }
 
 /**
- * Rewrites a package's stylesheet to apply inside its own elements only.
+ * Rewrites an extension's stylesheet to apply inside its own elements only.
  *
  * @param css - The stylesheet.
- * @param packageId - The package's id.
+ * @param scopeValue - The extension's scope, as `scopeOf` writes it: `package:weather`.
  * @returns The stylesheet, scoped.
  */
-export function scopeCss(css: string, packageId: string): string {
+export function scopeCss(css: string, scopeValue: string): string {
   const root = postcss.parse(css);
-  const scope = `:where([data-nebula-package="${packageId}"])`;
+  const scope = `:where([${SCOPE_ATTRIBUTE}=${JSON.stringify(scopeValue)}])`;
 
   root.walkRules((rule) => {
     if (isInKeyframes(rule) || isNested(rule)) {

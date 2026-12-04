@@ -6679,7 +6679,7 @@
     "loader": {
       "idPackageAddsNothing": "Il pacchetto {{id}} non aggiunge niente all'interfaccia",
       "idPackageSModule": "Il modulo del pacchetto {{id}} per questo non è un componente",
-      "packageidPackageNeedsPackage": "Il pacchetto {{packageId}} richiede il package SDK {{needed}}; questa interfaccia implementa la {{version}}",
+      "packageidPackageNeedsPackage": "Il pacchetto {{packageId}} è stato compilato per il contratto d'interfaccia {{needed}}; questa interfaccia implementa il {{version}}",
       "packageidPackageSInterface": "L'interfaccia del pacchetto {{packageId}} non è stata compilata con @nebulahome/package-sdk"
     },
     "package": {
@@ -6842,6 +6842,9 @@
       "updatesOut_many": "{{count}} aggiornamenti usciti",
       "updatesOut_one": "{{count}} aggiornamento uscito",
       "updatesOut_other": "{{count}} aggiornamenti usciti"
+    },
+    "sdkComponents": {
+      "noDevice": "Nessun dispositivo"
     },
     "sdkUi": {
       "packageHookWasCalled": "Un hook di un pacchetto è stato chiamato fuori da un componente del pacchetto"

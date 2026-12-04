@@ -78,11 +78,12 @@ type NebulaOptions = {
   readonly outDir?: string;
 };
 /**
- * The plugin that builds a package's interface and server.
+ * The plugins that build a package's interface and server: the server's, by which `buildPackage`
+ * finds the options, and the interface's.
  *
  * @param options - Where its config is, and where the release goes.
- * @returns The plugin.
+ * @returns The plugins, for `plugins: [react(), tailwindcss(), nebula()]`.
  */
-export declare function nebula(options?: NebulaOptions): Plugin;
+export declare function nebula(options?: NebulaOptions): Plugin[];
 //#endregion
 export type { BuildOptions, CheckedPackage, NebulaOptions };

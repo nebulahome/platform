@@ -2,8 +2,9 @@
  * Loads what a package adds to the interface: its entry, its components and its stylesheet, from
  * the release installed (PACKAGES_DOCS.md 6.1).
  *
- * The entry is what the SDK's build generates - `{ kind: 'nebula.ui', sdk, page, cards,
- * entityViews }`, each component behind a loader of its own chunk - so a dashboard with one of a
+ * The entry is what the SDK's build generates - `{ kind: 'nebula.ui', contract, page, background,
+ * cards, entityViews, locales }`, each component behind a loader of its own chunk, the contract the
+ * one its forwarders were written against - so a dashboard with one of a
  * package's cards loads that card and nothing else of it. Loaded when something of the package is
  * first drawn, and kept: every card of it on a dashboard shares one import. The release is in the
  * address, so an update is a new address - loaded fresh, its stylesheet put in place of the old
@@ -12,7 +13,7 @@
 import type { ComponentType } from 'react';
 
 import type { InstalledPackage, SupportedLocale } from '@nebulahome/contracts';
-import { SDK_VERSION } from '@nebulahome/package-sdk';
+import { UI_CONTRACT_VERSION } from '@nebulahome/ui-contract';
 
 import { addCatalogueSource, type CatalogueTree } from '@/i18n/language';
 import { translate } from '@/i18n/messages';
@@ -27,18 +28,18 @@ type ComponentLoader = () => Promise<unknown>;
 
 /** A package's interface, as its entry declares it. */
 export type PackageUiEntry = {
-  /** The SDK version it was built against. */
-  readonly sdk: string;
+  /** The interface contract it was built against, `2.0`. */
+  readonly contract: string;
 
   readonly page: ComponentLoader | undefined;
 
-  /** What it draws on every page: none from a build before SDK 1.6. */
+  /** What it draws on every page. */
   readonly background: ComponentLoader | undefined;
 
   readonly cards: Readonly<Record<string, ComponentLoader>>;
   readonly entityViews: Readonly<Record<string, ComponentLoader>>;
 
-  /** Its translation catalogues, by language: none from a build before SDK 1.1. */
+  /** Its translation catalogues, by language. */
   readonly locales: Readonly<Record<string, CatalogueModuleLoader>>;
 };
 
@@ -132,18 +133,18 @@ function placeStylesheet(found: LoadablePackage, entry: string, styles: string):
  * @param packageId - Whose, for the sentences.
  * @param value - What its module exports by default.
  * @returns The entry.
- * @throws {Error} For a module that is no entry, or one built against a newer SDK major.
+ * @throws {Error} For a module that is no entry, or one built against another contract major.
  */
 function entryOf(packageId: string, value: unknown): PackageUiEntry {
   if (
     !isRecord(value) ||
     value['kind'] !== 'nebula.ui' ||
-    typeof value['sdk'] !== 'string' ||
+    typeof value['contract'] !== 'string' ||
     (value['page'] !== undefined && typeof value['page'] !== 'function') ||
     (value['background'] !== undefined && typeof value['background'] !== 'function') ||
     !isLoaders(value['cards']) ||
-    !isLoaders(value['entityViews']) ||
-    (value['locales'] !== undefined && !isLoaders(value['locales']))
+    (value['entityViews'] !== undefined && !isLoaders(value['entityViews'])) ||
+    !isLoaders(value['locales'])
   ) {
     throw new Error(
       translate(
@@ -157,31 +158,33 @@ function entryOf(packageId: string, value: unknown): PackageUiEntry {
   /**
    * A version's major.
    *
-   * @param version - `1.2.0`.
-   * @returns `1`.
+   * @param version - `2.0`.
+   * @returns `2`.
    */
   const major = (version: string): number => Number(version.split('.')[0]);
 
-  if (major(value['sdk']) > major(SDK_VERSION)) {
+  // The interface implements one contract major: an older build forwards to modules it no longer
+  // lends, a newer one to members it has yet to.
+  if (major(value['contract']) !== major(UI_CONTRACT_VERSION)) {
     throw new Error(
       translate(
         'packages.loader.packageidPackageNeedsPackage',
-        'The {{packageId}} package needs package SDK {{needed}}; this interface implements {{version}}',
-        { packageId, needed: value['sdk'], version: SDK_VERSION },
+        'The {{packageId}} package was built for interface contract {{needed}}; this interface implements {{version}}',
+        { packageId, needed: value['contract'], version: UI_CONTRACT_VERSION },
       ),
     );
   }
 
   return {
-    sdk: value['sdk'],
+    contract: value['contract'],
     page: typeof value['page'] === 'function' ? (value['page'] as ComponentLoader) : undefined,
     background:
       typeof value['background'] === 'function'
         ? (value['background'] as ComponentLoader)
         : undefined,
     cards: value['cards'],
-    entityViews: value['entityViews'],
-    locales: isLoaders(value['locales']) ? value['locales'] : {},
+    entityViews: isLoaders(value['entityViews']) ? value['entityViews'] : {},
+    locales: value['locales'],
   };
 }
 

@@ -27,7 +27,7 @@ export function PackageBackgrounds() {
           <PackageSlot
             key={found.id}
             found={found}
-            target={{ kind: 'background', props: { packageId: found.id } }}
+            target={{ kind: 'background', props: {} }}
             loading={null}
             renderProblem={() => null}
           />

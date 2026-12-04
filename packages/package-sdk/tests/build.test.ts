@@ -84,8 +84,7 @@ describe('building a package', () => {
 
   it('builds an interface whose components load with the interface’s React', async () => {
     Reflect.set(globalThis, '__nebula', {
-      version: 2,
-      sdk: '1.0.0',
+      contract: '2.0',
       modules: { react: React, 'react/jsx-runtime': JsxRuntime },
     });
 
@@ -98,7 +97,7 @@ describe('building a package', () => {
 
     const background = await (definition['background'] as () => Promise<{ default: unknown }>)();
 
-    expect(definition).toMatchObject({ kind: 'nebula.ui' });
+    expect(definition).toMatchObject({ kind: 'nebula.ui', contract: '2.0' });
     expect(typeof forecastCard).toBe('function');
     expect(typeof background.default).toBe('function');
     expect(Object.keys(locales)).toEqual(['it']);
@@ -125,7 +124,7 @@ describe('building a package', () => {
   it('scopes the interface’s stylesheet to the package', async () => {
     const css = await readFile(path.join(dist, 'ui', 'index.css'), 'utf8');
 
-    expect(css).toContain(':where([data-nebula-package="weather"]) .forecast');
+    expect(css).toContain(':where([data-nebula-extension="package:weather"]) .forecast');
   });
 
   it('packs the release, at its root, with its entry for the index', async () => {

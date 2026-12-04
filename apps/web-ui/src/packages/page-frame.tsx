@@ -34,6 +34,7 @@ import type {
   ThemeColors,
 } from '@nebulahome/package-sdk/ui';
 import { cn } from '@nebulahome/ui';
+import { scopeOf } from '@nebulahome/ui-contract';
 
 /** What can be declared, each kind a stack of its own. */
 type Kind = 'backdrop' | 'bar' | 'layout' | 'scheme';
@@ -180,7 +181,7 @@ export function FramePageBackdrop(props: PageBackdropProps & { readonly packageI
 
   return createPortal(
     <div
-      data-nebula-package={props.packageId}
+      data-nebula-extension={scopeOf({ kind: 'package', id: props.packageId })}
       className={cn(
         'absolute inset-x-0 top-0 overflow-hidden',
         props.fade === false ? undefined : FADE,
@@ -212,7 +213,7 @@ export function FramePageBar(props: PageBarProps & { readonly packageId: string 
 
   return createPortal(
     <div
-      data-nebula-package={props.packageId}
+      data-nebula-extension={scopeOf({ kind: 'package', id: props.packageId })}
       className="flex animate-rise items-center justify-end gap-2.5 rounded-card border border-border-strong bg-surface-raised px-4 py-3 shadow-popover"
     >
       {props.children}

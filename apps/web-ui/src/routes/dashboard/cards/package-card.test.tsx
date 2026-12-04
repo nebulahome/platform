@@ -119,7 +119,7 @@ function entryWith(cards: Record<string, unknown>): Record<string, unknown> {
   return {
     default: {
       kind: 'nebula.ui',
-      sdk: '1.0.0',
+      contract: '2.0',
       page: undefined,
       cards: Object.fromEntries(
         Object.entries(cards).map(([id, component]) => [
@@ -128,6 +128,7 @@ function entryWith(cards: Record<string, unknown>): Record<string, unknown> {
         ]),
       ),
       entityViews: {},
+      locales: {},
     },
   };
 }
@@ -151,7 +152,7 @@ describe('PackageCard', () => {
 
     const drawn = await screen.findByText('MQTT MQTT broker medium zigbee2mqtt/#');
 
-    expect(drawn.closest('[data-nebula-package="mqtt"]')).not.toBeNull();
+    expect(drawn.closest('[data-nebula-extension="package:mqtt"]')).not.toBeNull();
     expect(importModule).toHaveBeenCalledWith('/api/v1/packages/mqtt/ui/1.0.1/index.js');
   });
 

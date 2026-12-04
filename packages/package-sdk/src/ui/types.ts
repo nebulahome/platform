@@ -1,16 +1,17 @@
 /**
- * What `/ui`'s hooks and links give, and the object the interface lends to implement them
- * ({@link UiHost}). The interface's implementation is type-checked against `UiHost`, so the SDK
- * and the interface cannot drift apart without one of them failing to build.
+ * What `/ui`'s package-only hooks and links give, and the object the interface lends to implement
+ * them ({@link PackageUiHost}); the hooks both SDKs share are `@nebulahome/ui-contract`'s. The
+ * interface's implementation is type-checked against `PackageUiHost`, so the SDK and the
+ * interface cannot drift apart without one of them failing to build.
  */
-import type { AnchorHTMLAttributes, ComponentType, ReactNode, RefObject } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 
+import type { EntityId, JsonObject, JsonValue } from '@nebulahome/ui-contract';
 import type {
-  CapabilityCommands,
-  CapabilityState,
-  CommandableCapability,
-  DeclaredCapabilities,
-} from '../capabilities.js';
+  LinkAttributes,
+  PlatformTarget as SharedPlatformTarget,
+} from '@nebulahome/ui-contract/hooks';
+
 import type {
   ArgsOf,
   CommandsOf,
@@ -18,169 +19,13 @@ import type {
   ValuesOf,
 } from '../definitions/entity-type.js';
 import type { SettingsDefinition } from '../definitions/settings.js';
-import type { EntityDomain, EntityId } from '../entities.js';
 import type { FormValues, ValueOfField } from '../fields.js';
-import type {
-  HistorySeries,
-  StateHistoryPoint,
-  TelemetryPoint,
-  TelemetryResolution,
-} from '../history.js';
-import type { JsonObject, JsonValue } from '../json.js';
 
 /** The package drawn. */
 export type PackageInfo = {
   readonly id: string;
   readonly version: string;
   readonly name: string;
-};
-
-/** One entity of the house, as the interface shows it. */
-export type EntityView = {
-  readonly entityId: EntityId;
-  readonly domain: EntityDomain;
-  readonly name: string;
-  readonly icon: string | null;
-  readonly deviceId: string | null;
-
-  /** Its area's key - the entity's own, else its device's - as {@link AreaView} `key` says it. */
-  readonly areaId: string | null;
-
-  /**
-   * What it declares it can do, with the device's limits: a cover's tilt, a thermostat's range
-   * and modes, a select's options. Since 1.2.
-   */
-  readonly capabilities: DeclaredCapabilities;
-
-  readonly state: CapabilityState;
-  readonly attributes: JsonObject;
-  readonly isAvailable: boolean;
-  readonly lastChanged: string;
-  readonly unitOfMeasurement: string | null;
-  readonly deviceClass: string | null;
-  readonly displayPrecision: number | null;
-};
-
-/** A window of the past: between two moments (ISO 8601), or the last so many milliseconds. */
-export type HistoryWindow =
-  { readonly from: string; readonly to: string } | { readonly lastMs: number };
-
-/** Which entities' past `useStateHistory` reads, over which window. Since 1.2. */
-export type HistoryQuery = {
-  /** At most 64. */
-  readonly entityIds: readonly EntityId[];
-  readonly window: HistoryWindow;
-
-  /** False holds the read back. */
-  readonly isEnabled?: boolean;
-
-  /** Reads it again every so often; a window of the last so many milliseconds moves with it. */
-  readonly refetchIntervalMs?: number;
-};
-
-/** Which entities' readings `useTelemetry` reads: `auto` picks the resolution by the window. */
-export type TelemetryQuery = HistoryQuery & {
-  readonly resolution?: TelemetryResolution | 'auto';
-};
-
-/** A read of the past, as it stands. */
-export type History<TPoint> = {
-  /** Each entity's points, oldest first; empty while it loads. */
-  readonly series: HistorySeries<TPoint>;
-
-  /** The window read, in milliseconds since the epoch; undefined before the first answer. */
-  readonly window: { readonly from: number; readonly to: number } | undefined;
-
-  /** The entities whose window held more than one read returns: their oldest points are gone. */
-  readonly truncated: readonly EntityId[];
-
-  readonly isLoading: boolean;
-  readonly error: Error | null;
-
-  /** Reads it again. */
-  readonly refetch: () => void;
-};
-
-/** A read of readings, and the resolution it was read at. */
-export type Telemetry = History<TelemetryPoint> & {
-  readonly resolution: TelemetryResolution;
-};
-
-/** What kind of place an area is. */
-export type AreaKind = 'house' | 'floor' | 'room';
-
-/** One area of the house: the house itself, a floor, a room. Since 1.2. */
-export type AreaView = {
-  /** What `EntityView.areaId` names it by. */
-  readonly key: string;
-  readonly name: string;
-  readonly kind: AreaKind;
-
-  /** The floor a room is on, the house a floor is in; null for the house. */
-  readonly parentKey: string | null;
-
-  readonly icon: string | null;
-  readonly sortOrder: number;
-
-  /** A floor's storey: 0 the ground floor, -1 the one below; null for the rest. */
-  readonly level: number | null;
-
-  /** The house's position, when the owner has set it; null for the rest. */
-  readonly latitude: number | null;
-  readonly longitude: number | null;
-};
-
-/** A floor or a room to add to the house. Since 1.3. */
-export type AreaDraft = {
-  readonly kind: 'floor' | 'room';
-  readonly name: string;
-
-  /** The house a floor is in, the floor a room is on. */
-  readonly parentKey: string;
-
-  /** A floor's storey: 0 the ground floor, -1 the one below. */
-  readonly level?: number;
-};
-
-/** Changes to the house's areas, with the viewer's permissions. Since 1.3. */
-export type AreaActions = {
-  /** Whether the viewer may change the areas (`area:write`). */
-  readonly canEdit: boolean;
-
-  /** Adds a floor or a room; its key comes from its name. */
-  readonly create: (draft: AreaDraft) => Promise<AreaView>;
-  readonly rename: (key: string, name: string) => Promise<void>;
-
-  /** Moves a floor to another storey. */
-  readonly setLevel: (key: string, level: number) => Promise<void>;
-
-  /** Removes an area and everything under it. */
-  readonly remove: (key: string) => Promise<void>;
-};
-
-/** How a picture is fetched. */
-export type PictureOptions = {
-  /** A camera's still is fetched again this often; 15 seconds when not said, at least 2. */
-  readonly refreshMs?: number;
-
-  /** False holds it back. */
-  readonly isEnabled?: boolean;
-};
-
-/** A camera's latest still, or an image entity's picture, as an address an `<img>` shows. */
-export type EntityPicture = {
-  /** Null before there is one, or when the entity has none. */
-  readonly url: string | null;
-  readonly isLoading: boolean;
-  readonly error: Error | null;
-};
-
-/** Which entities `useEntities` reads. */
-export type EntitiesFilter = {
-  /** Whose: the package's own (the default), anyone's, or another package's by id. */
-  readonly owner?: 'self' | 'any' | (string & Record<never, never>);
-  readonly domain?: EntityDomain;
-  readonly entityIds?: readonly EntityId[];
 };
 
 /** One of the package's custom entities, live and typed. */
@@ -203,13 +48,6 @@ export type CustomEntityState<TType extends EntityTypeDefinition> = {
   ) => Promise<void>;
 };
 
-/** What sending a command takes. */
-export type SendCommand = <TName extends CommandableCapability>(
-  entityId: EntityId,
-  capability: TName,
-  command: CapabilityCommands[TName],
-) => Promise<void>;
-
 /** A read of one of the package's methods. */
 export type RpcState<TData> = {
   readonly data: TData | undefined;
@@ -229,13 +67,13 @@ export type RpcOptions = {
   readonly isEnabled?: boolean;
 };
 
-/** How a live topic is followed. Since 1.5. */
+/** How a live topic is followed. */
 export type LiveOptions = {
   /** False stops following it. */
   readonly isEnabled?: boolean;
 };
 
-/** A live topic of the package's server, as it stands. Since 1.5. */
+/** A live topic of the package's server, as it stands. */
 export type LiveState<TData> = {
   /** The last message on it: the retained one at first, if there is one; undefined until then. */
   readonly data: TData | undefined;
@@ -246,7 +84,7 @@ export type LiveState<TData> = {
 
 /**
  * Sends the package's server a message on a topic (`ctx.live.onMessage`), over the interface's
- * socket; nothing answers it. Since 1.5.
+ * socket; nothing answers it.
  */
 export type PackageSend = (topic: string, data: JsonValue) => void;
 
@@ -318,62 +156,6 @@ export type PackageSettings<TSettings> = {
   readonly error: Error | null;
 };
 
-/** Who is looking. */
-export type Viewer = {
-  readonly userId: string;
-  readonly username: string;
-  readonly role: string;
-
-  /**
-   * Says whether the viewer holds a permission.
-   *
-   * @param permission - Its name: `package:configure`, `entity:control`.
-   * @returns True when they do.
-   */
-  readonly can: (permission: string) => boolean;
-};
-
-/** The viewer's language and time zone, for `Intl`. */
-export type Locale = {
-  readonly locale: string;
-  readonly timeZone: string;
-};
-
-/** A plural's English: the form for one, and the form for any other number. */
-export type PluralEnglish = {
-  readonly one: string;
-  readonly other: string;
-};
-
-/** What fills a string's `{{placeholders}}`; `count` also picks a plural's form. */
-export type TranslationValues = Readonly<Record<string, string | number>>;
-
-/**
- * Says one of the package's strings in the viewer's language.
- *
- * The key is looked up in the package's catalogue for that language (`locales/it.json`); when it
- * is not there, the English given here is said instead. A plural takes its English as
- * `{ one, other }` and the number as `count`: each language's catalogue holds the forms it needs.
- */
-export type Translate = (
-  key: string,
-  english: string | PluralEnglish,
-  values?: TranslationValues,
-) => string;
-
-/** The package's strings, in the viewer's language. */
-export type Translation = {
-  readonly t: Translate;
-
-  /** The language they are said in, `it`: the viewer's, whether or not the package has it. */
-  readonly locale: string;
-};
-
-/** Which theme the interface draws in. */
-export type Theme = {
-  readonly scheme: 'light' | 'dark';
-};
-
 /** Where the package's page is: a path of its own, under the platform's address for it. */
 export type PackageRoute = {
   /** `/clips/42`, `/` at the page's root. */
@@ -387,36 +169,19 @@ export type PackageRoute = {
 export type PackageNavigate = (to: string, options?: { readonly replace?: boolean }) => void;
 
 /**
- * A sheet an entity's card may open with: its settings, or its history. Since 1.9.
- */
-export type EntityCardView = 'settings' | 'history';
-
-/**
  * A place of the platform, named by what it is: its address is the platform's. An entity opens
- * as its card, over the page that is open; `view` raises one of its sheets (since 1.9).
+ * as its card, over the page that is open; `view` raises one of its sheets. A package may also
+ * name a package's page.
  */
 export type PlatformTarget =
-  | { readonly kind: 'entity'; readonly entityId: EntityId; readonly view?: EntityCardView }
-  | { readonly kind: 'device'; readonly deviceId: string }
-  | { readonly kind: 'package'; readonly packageId: string }
-  | { readonly kind: 'dashboard'; readonly dashboardId?: string };
+  SharedPlatformTarget | { readonly kind: 'package'; readonly packageId: string };
 
-/** Goes to a place of the platform. */
+/** Goes to a place of the platform, a package's page among them. */
 export type PlatformNavigate = (target: PlatformTarget) => void;
 
-/**
- * Opens an entity's card - the dialog the platform draws for every entity, with its controls,
- * history and settings - over the page that is open, as a tap on an entity anywhere in the
- * interface does. Since 1.9.
- */
-export type OpenEntityCard = (
-  entityId: EntityId,
-  options?: { readonly view?: EntityCardView },
-) => void;
-
-/** What a link takes besides where it goes: an anchor's attributes, but its address. */
-type LinkAttributes = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> & {
-  readonly children?: ReactNode;
+/** A link to a place of the platform, a package's page among them. */
+export type PlatformLinkProps = LinkAttributes & {
+  readonly to: PlatformTarget;
 };
 
 /** A link to a path of the package's page. */
@@ -425,12 +190,7 @@ export type PackageLinkProps = LinkAttributes & {
   readonly replace?: boolean;
 };
 
-/** A link to a place of the platform. */
-export type PlatformLinkProps = LinkAttributes & {
-  readonly to: PlatformTarget;
-};
-
-/** What the header of the package's page shows. Since 1.3. */
+/** What the header of the package's page shows. */
 export type PageActionsProps = {
   readonly children?: ReactNode;
 };
@@ -438,7 +198,7 @@ export type PageActionsProps = {
 /**
  * A window of the package floating over the interface's pages, in a corner of the page beside the
  * rail: one a package, thrown from corner to corner, hidden on the package's own page and on a
- * phone. Since 1.6.
+ * phone.
  */
 export type FloatingProps = {
   /** Whether it is shown. */
@@ -455,7 +215,7 @@ export type FloatingProps = {
 
 /**
  * What a page draws behind itself: the interface lays it across the whole page - under the rail,
- * behind the header - and the package says only what it looks like. Since 1.17.
+ * behind the header - and the package says only what it looks like.
  */
 export type PageBackdropProps = {
   /**
@@ -476,19 +236,16 @@ export type PageBackdropProps = {
 /**
  * How a page takes its room: `flow` grows with what it holds and the interface scrolls it; `fill`
  * is exactly as tall as the room under the header, and scrolls only where it says so
- * (`PageScroll`). Since 1.17.
+ * (`PageScroll`).
  */
 export type PageLayout = 'flow' | 'fill';
 
-/**
- * The theme a page is drawn in: `auto` is the viewer's, `dark` and `light` hold whatever theirs
- * is. Since 1.17.
- */
+/** The theme a page is drawn in: `auto` is the viewer's, `dark` and `light` hold whatever theirs is. */
 export type PageScheme = 'auto' | 'dark' | 'light';
 
 /**
  * A part of a `fill` page that scrolls on its own, to the page's edges, with the interface's
- * scrollbar. Since 1.17.
+ * scrollbar.
  */
 export type PageScrollProps = {
   /** The package's own classes for it - a mask that fades its top edge, a gap. */
@@ -497,14 +254,12 @@ export type PageScrollProps = {
   readonly children?: ReactNode;
 };
 
-/** What the foot of the page holds: the package's buttons, kept in view. Since 1.17. */
+/** What the foot of the page holds: the package's buttons, kept in view. */
 export type PageBarProps = {
   readonly children?: ReactNode;
 };
 
-/**
- * What scrolls the page: the `PageScroll` around the caller, or else the page itself. Since 1.17.
- */
+/** What scrolls the page: the `PageScroll` around the caller, or else the page itself. */
 export type PageScroller = {
   /** The element; null outside a page. */
   readonly element: HTMLElement | null;
@@ -514,52 +269,16 @@ export type PageScroller = {
 };
 
 /**
- * The interface's colours, as drawn where the package is - its page's scheme included - each one
- * an `rgb()` or `color()` a canvas takes: `{ '--color-primary': 'rgb(124, 134, 255)' }`. Since
- * 1.17.
+ * What the interface lends to implement `/ui`'s package-only part, under
+ * `@nebulahome/package-sdk/ui@2`. `usePlatformNavigate` and `PlatformLink` are here as well as
+ * among the shared hooks: a package may also name a package's page.
  */
-export type ThemeColors = Readonly<Record<`--color-${string}`, string>>;
-
-/** What a toast says. Since 1.4. */
-export type ToastMessage = {
-  /** A few words, no full stop. */
-  readonly title: string;
-
-  /** One or two lines. */
-  readonly message?: string;
-
-  /** The one thing to do about it; doing it closes the toast. */
-  readonly action?: { readonly label: string; readonly onSelect: () => void };
-};
-
-/**
- * Shows one of the interface's toasts, one function per kind: bottom right, three at a time, the
- * rest waiting their turn; the same toast twice is shown once. Since 1.4.
- */
-export type Toasts = {
-  /** Confirms what was just done; stays 4 s. */
-  readonly success: (message: ToastMessage) => void;
-
-  /** Something that needs a look, not right now; stays 8 s. */
-  readonly warning: (message: ToastMessage) => void;
-
-  /** Something that failed; stays 10 s. */
-  readonly error: (message: ToastMessage) => void;
-
-  /** Something that started or changed; stays 6 s. */
-  readonly info: (message: ToastMessage) => void;
-};
-
-/** What the interface lends to implement `/ui`. */
-export type UiHost = {
+export type PackageUiHost = {
   readonly usePackage: () => PackageInfo;
-  readonly useEntity: (entityId: EntityId) => EntityView | undefined;
-  readonly useEntities: (filter?: EntitiesFilter) => readonly EntityView[];
   readonly useCustomEntity: <TType extends EntityTypeDefinition>(
     type: TType,
     entityId: EntityId,
   ) => CustomEntityState<TType>;
-  readonly useCommand: () => SendCommand;
   readonly usePackageRpc: <TData = JsonValue>(
     method: string,
     input?: JsonValue,
@@ -573,102 +292,23 @@ export type UiHost = {
   readonly usePackageSettings: <TSettings extends SettingsDefinition | undefined = undefined>(
     settings?: TSettings,
   ) => PackageSettings<TSettings>;
-  readonly useViewer: () => Viewer;
-  readonly useLocale: () => Locale;
-
-  /** Since 1.1. */
-  readonly useTranslation: () => Translation;
-
-  /** Since 1.2. */
-  readonly useStateHistory: (query: HistoryQuery) => History<StateHistoryPoint>;
-
-  /** Since 1.2. */
-  readonly useTelemetry: (query: TelemetryQuery) => Telemetry;
-
-  /** Since 1.2. */
-  readonly useAreas: () => readonly AreaView[];
-
-  /** Since 1.2. */
-  readonly useEntityPicture: (entityId: EntityId, options?: PictureOptions) => EntityPicture;
-
-  readonly useTheme: () => Theme;
-  readonly usePortalContainer: () => HTMLElement | null;
+  readonly usePackageLive: <TData = JsonValue>(
+    topic: string,
+    options?: LiveOptions,
+  ) => LiveState<TData>;
+  readonly usePackageSend: () => PackageSend;
+  readonly usePageId: () => string;
   readonly usePackageRoute: () => PackageRoute;
   readonly usePackageNavigate: () => PackageNavigate;
   readonly usePlatformNavigate: () => PlatformNavigate;
   readonly PackageLink: ComponentType<PackageLinkProps>;
   readonly PlatformLink: ComponentType<PlatformLinkProps>;
-
-  /** Since 1.3. */
   readonly PageActions: ComponentType<PageActionsProps>;
-
-  /** Since 1.3. */
-  readonly useAreaActions: () => AreaActions;
-
-  /** Since 1.4. */
-  readonly useToast: () => Toasts;
-
-  /** Since 1.5. */
-  readonly usePackageLive: <TData = JsonValue>(
-    topic: string,
-    options?: LiveOptions,
-  ) => LiveState<TData>;
-
-  /** Since 1.5. */
-  readonly usePackageSend: () => PackageSend;
-
-  /** Since 1.6. */
   readonly Floating: ComponentType<FloatingProps>;
-
-  /** Since 1.9. */
-  readonly useEntityCard: () => OpenEntityCard;
-
-  /** Since 1.10. */
-  readonly useClickOutside: (
-    target: OutsideTarget,
-    onOutside: () => void,
-    isEnabled?: boolean,
-  ) => void;
-
-  /** Since 1.10. */
-  readonly useEscape: (onEscape: () => void, isEnabled?: boolean) => void;
-
-  /** Since 1.10. */
-  readonly useNow: (everyMs?: number) => number;
-
-  /** Since 1.17. */
   readonly PageBackdrop: ComponentType<PageBackdropProps>;
-
-  /** Since 1.17. */
   readonly PageScroll: ComponentType<PageScrollProps>;
-
-  /** Since 1.17. */
   readonly PageBar: ComponentType<PageBarProps>;
-
-  /** Since 1.17. */
   readonly usePageLayout: (layout: PageLayout) => void;
-
-  /** Since 1.17. */
   readonly usePageScheme: (scheme: PageScheme) => void;
-
-  /** Since 1.17. */
   readonly usePageScroller: () => PageScroller;
-
-  /** Since 1.17. */
-  readonly useThemeColors: () => ThemeColors;
-
-  /** Since 1.17. */
-  readonly useUnsavedGuard: (isDirty: boolean) => void;
-
-  /** Since 1.17. */
-  readonly useReducedMotion: () => boolean;
-
-  /** Since 1.18. */
-  readonly usePageId: () => string;
 };
-
-/**
- * What a press may land in without being one outside: one element, or several that count as
- * inside together - a panel and the button that opens it. Since 1.10.
- */
-export type OutsideTarget = RefObject<Element | null> | readonly RefObject<Element | null>[];

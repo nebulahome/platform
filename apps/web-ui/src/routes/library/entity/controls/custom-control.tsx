@@ -136,7 +136,7 @@ export function CustomControl(props: ControlProps) {
           found={found}
           target={{
             kind: 'entityView',
-            props: { packageId: found.id, entityId: entity.entityId, type: viewType },
+            props: { entityId: entity.entityId, type: viewType },
           }}
           loading={<FieldList type={type} values={values} />}
           renderProblem={(message) => (

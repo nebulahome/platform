@@ -13,7 +13,7 @@ import { defineSettings, field } from '@nebulahome/package-sdk';
 import type * as Api from '@/library/api';
 import { fetchEntities } from '@/library/api';
 import { useLive } from '@/live/live-store';
-import { declaredSettingsOf, UI_HOST, visibleSettingsOf } from '@/packages/sdk-ui';
+import { declaredSettingsOf, UI_HOOKS_HOST, visibleSettingsOf } from '@/packages/sdk-ui';
 import { anEntity } from '@/testing/fixtures';
 
 vi.mock('@/library/api', async (original) => ({
@@ -35,7 +35,7 @@ describe('useEntity', () => {
       () => {
         renders += 1;
 
-        return UI_HOST.useEntity(relay.entityId);
+        return UI_HOOKS_HOST.useEntity(relay.entityId);
       },
       {
         wrapper: ({ children }) =>

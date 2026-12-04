@@ -131,7 +131,7 @@ describe('PackagePageFrame', () => {
     const second = screen.getByText('second').parentElement;
 
     expect(screen.queryByText('first')).toBeNull();
-    expect(second?.dataset['nebulaPackage']).toBe('music');
+    expect(second?.dataset['nebulaExtension']).toBe('package:music');
     expect(second?.style.height).toBe('min(640px, 100vh)');
     expect(second?.className).not.toContain('mask-image');
     // Not under the header and the package: in a place of the column's own, behind them.
@@ -198,7 +198,7 @@ describe('PackagePageFrame', () => {
 
     const bar = screen.getByRole('button', { name: 'Save' }).parentElement;
 
-    expect(bar?.dataset['nebulaPackage']).toBe('energy');
+    expect(bar?.dataset['nebulaExtension']).toBe('package:energy');
     expect(screen.getByTestId('body').contains(bar ?? null)).toBe(false);
   });
 

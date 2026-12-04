@@ -28,7 +28,7 @@ export type {
   ThermostatMode,
   VacuumActivity,
   VacuumRoom,
-} from './capabilities.js';
+} from '@nebulahome/ui-contract';
 export { defineBackground, type BackgroundDefinition } from './definitions/background.js';
 export {
   defineCard,
@@ -78,7 +78,7 @@ export {
   type EntityDomain,
   type EntityId,
   type ParsedEntityId,
-} from './entities.js';
+} from '@nebulahome/ui-contract';
 export {
   field,
   type BooleanField,
@@ -86,6 +86,8 @@ export {
   type ChoiceField,
   type ChoiceOption,
   type ChoiceOptions,
+  type DeviceField,
+  type DeviceOptions,
   type EntityField,
   type EntityOptions,
   type EntityValues,
@@ -112,7 +114,7 @@ export {
   type ValueField,
   type ValueOfField,
 } from './fields.js';
-export type { JsonObject, JsonPrimitive, JsonValue } from './json.js';
+export type { JsonObject, JsonPrimitive, JsonValue } from '@nebulahome/ui-contract';
 export type {
   BackgroundProps,
   CardProps,

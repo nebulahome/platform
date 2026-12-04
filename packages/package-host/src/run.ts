@@ -128,7 +128,8 @@ async function run(): Promise<void> {
     process.exit(EXIT_CODES.INVALID_CONFIGURATION);
   }
 
-  if (majorOf(definition.sdk) > majorOf(SDK_VERSION)) {
+  // The platform implements one SDK major: a server built with another speaks a context it lacks.
+  if (majorOf(definition.sdk) !== majorOf(SDK_VERSION)) {
     logger.fatal(
       { built: definition.sdk, implemented: SDK_VERSION },
       `The package was built with package SDK ${definition.sdk}; this platform implements ${SDK_VERSION}`,

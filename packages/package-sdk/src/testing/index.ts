@@ -10,8 +10,16 @@ import type {
   CapabilityCommand,
   CapabilityName,
   CustomValue,
+  EntityDomain,
+  EntityId,
+  JsonObject,
+  JsonValue,
   ReportedCapabilityState,
-} from '../capabilities.js';
+  StateHistoryPoint,
+  TelemetryPoint,
+  TelemetryResolution,
+} from '@nebulahome/ui-contract';
+
 import type {
   ArgsOf,
   CommandsOf,
@@ -19,9 +27,6 @@ import type {
   ValuesOf,
 } from '../definitions/entity-type.js';
 import type { SettingsDefinition } from '../definitions/settings.js';
-import type { EntityDomain, EntityId } from '../entities.js';
-import type { StateHistoryPoint, TelemetryPoint, TelemetryResolution } from '../history.js';
-import type { JsonObject, JsonValue } from '../json.js';
 import type { Schema } from '../schema.js';
 import type {
   Awaitable,
