@@ -61,6 +61,17 @@ const UI_ENTRY = 'virtual:nebulahome/ui';
  */
 const SAID_KEY = /\bt\(\s*(['"`])([\w.-]+)\1\s*,/g;
 
+/**
+ * Code with its comments taken out: block comments, and line comments that start a line or
+ * follow a space (so `http://` inside a string is left alone).
+ *
+ * @param code - A module's code.
+ * @returns The same code without comments.
+ */
+export function withoutComments(code: string): string {
+  return code.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1');
+}
+
 /** The extension's own modules, which say its strings: not its dependencies. */
 const OWN_MODULE = /^(?!.*[\\/]node_modules[\\/]).*\.[cm]?[jt]sx?$/;
 
@@ -204,7 +215,8 @@ export function uiPlugin(name: string, prepare: PrepareUiBuild): Plugin {
      */
     transform(code, id) {
       if (state !== undefined && OWN_MODULE.test(id)) {
-        for (const match of code.matchAll(SAID_KEY)) {
+        // A doc comment's example (`t('clients.title', …)`) is not a string the code says.
+        for (const match of withoutComments(code).matchAll(SAID_KEY)) {
           state.said.add(match[2] ?? '');
         }
       }

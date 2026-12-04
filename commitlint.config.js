@@ -48,6 +48,7 @@ export default {
         'package-host',
         'package-sdk',
         'integration-sdk',
+        'ui-contract',
         'icons',
         'ui',
         'infra',
