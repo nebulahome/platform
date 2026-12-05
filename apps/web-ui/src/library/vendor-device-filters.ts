@@ -1,6 +1,6 @@
 /**
  * Narrowing an integration's Devices tab: a search, how each device stands, its room, its model,
- * the transport that reaches it, parts or the devices they belong to, the silent ones, the ones
+ * the connection that reaches it, parts or the devices they belong to, the silent ones, the ones
  * reached two ways - and the order of the columns the table sorts by.
  *
  * Pure, so the tab can be tested by what it lets through rather than by what it draws. A part is
@@ -9,7 +9,6 @@
 import type { DeviceView, IntegrationState } from '@nebulahome/contracts';
 
 import { collator } from '@/i18n/formatters';
-import { TRANSPORT_NAMES } from '@/lib/install-effects';
 import { matchesQuery } from '@/lib/search-text';
 import { nonDefault, readChoice, type ListCodec } from '@/lib/use-list-state';
 import type { SortDirection } from '@/lib/use-paging';
@@ -50,8 +49,8 @@ export type VendorDeviceFilter = {
   /** Only devices of this model. Blank means any. */
   readonly model: string;
 
-  /** Only devices reached over this transport. Blank means any. */
-  readonly transport: string;
+  /** Only devices reached through this connection of the vendor, by id. Blank means any. */
+  readonly connectionId: string;
 
   /** Which of the devices and their parts to show. */
   readonly show: DeviceShow;
@@ -69,7 +68,7 @@ export const OPEN_VENDOR_DEVICE_FILTER: VendorDeviceFilter = {
   statuses: [],
   areaKey: '',
   model: '',
-  transport: '',
+  connectionId: '',
   show: 'all',
   isSilent: false,
   isLinked: false,
@@ -95,7 +94,7 @@ export const VENDOR_DEVICE_FILTER_CODEC: ListCodec<VendorDeviceFilter> = {
       .flatMap((value) => DEVICE_STANDINGS.filter((standing) => standing === value)),
     areaKey: params.get('area') ?? '',
     model: params.get('model') ?? '',
-    transport: params.get('via') ?? '',
+    connectionId: params.get('via') ?? '',
     show: readChoice(params, 'show', DEVICE_SHOWS, 'all'),
     isSilent: params.get('silent') === '1',
     isLinked: params.get('linked') === '1',
@@ -113,7 +112,7 @@ export const VENDOR_DEVICE_FILTER_CODEC: ListCodec<VendorDeviceFilter> = {
       status: [filter.statuses.join(','), ''],
       area: [filter.areaKey, ''],
       model: [filter.model, ''],
-      via: [filter.transport, ''],
+      via: [filter.connectionId, ''],
       show: [filter.show, 'all'],
       silent: [filter.isSilent ? '1' : '', ''],
       linked: [filter.isLinked ? '1' : '', ''],
@@ -132,7 +131,7 @@ export function narrowingCount(filter: VendorDeviceFilter): number {
     Number(filter.statuses.length > 0) +
     Number(filter.areaKey !== '') +
     Number(filter.model !== '') +
-    Number(filter.transport !== '') +
+    Number(filter.connectionId !== '') +
     Number(filter.show !== 'all') +
     Number(filter.isSilent) +
     Number(filter.isLinked)
@@ -199,24 +198,6 @@ export function modelOf(
 }
 
 /**
- * What the Connection facet calls a transport: a vendor's own (`shelly/rpc`) by its last part, a
- * known one by its name, a short one in capitals, any other with a capital.
- *
- * @param transport - The transport: `shelly/rpc`, `matter`.
- * @returns Its name: `RPC`, `Matter`.
- */
-export function connectionName(transport: string): string {
-  const leaf = transport.slice(transport.lastIndexOf('/') + 1);
-  const known = TRANSPORT_NAMES[leaf];
-
-  if (known !== undefined) {
-    return known;
-  }
-
-  return leaf.length <= 3 ? leaf.toUpperCase() : `${leaf.charAt(0).toUpperCase()}${leaf.slice(1)}`;
-}
-
-/**
  * Whether nothing has been heard from a device for over an hour: its last report, or when the
  * house first had it for one that never reported.
  *
@@ -273,7 +254,7 @@ export function matchesVendorDevice(
     (filter.statuses.length === 0 || filter.statuses.includes(standingOf(device.state))) &&
     (filter.areaKey === '' || device.areaKey === filter.areaKey) &&
     (filter.model === '' || modelOf(device) === filter.model) &&
-    (filter.transport === '' || device.transport === filter.transport) &&
+    (filter.connectionId === '' || device.connectionId === filter.connectionId) &&
     (filter.show !== 'main' || !context.isPart) &&
     (filter.show !== 'parts' || context.isPart) &&
     (!filter.isSilent || isSilent(device, context.now)) &&

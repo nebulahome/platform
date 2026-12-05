@@ -224,7 +224,7 @@ export function VendorOverview(props: VendorOverviewProps) {
                   isBusy: install.isPending,
                   /** Does what the corner says. */
                   onSelect: () => {
-                    install.mutate({
+                    install.update({
                       vendorId: vendor.id,
                       version: vendor.update?.latestVersion ?? undefined,
                     });
@@ -237,13 +237,14 @@ export function VendorOverview(props: VendorOverviewProps) {
                     isBusy: install.isPending,
                     /** Does what the corner says. */
                     onSelect: () => {
-                      install.mutate({ vendorId: vendor.id });
+                      install.update({ vendorId: vendor.id });
                     },
                   }
                 : undefined
           }
         />
       </HealthStrip>
+      {install.trustPrompt}
 
       {vendor.needsSetup && !hasContainers ? (
         <Note

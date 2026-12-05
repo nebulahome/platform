@@ -87,16 +87,21 @@ export async function fetchIntegrationDetail(id: string, signal?: AbortSignal): 
  *
  * @param vendorId - The vendor.
  * @param version - A release; the newest that fits when not said.
+ * @param trustPublisher - Whether the owner said they trust the publisher (§5.12).
  * @returns What was done, and the build the hub runs.
  */
 export async function installIntegration(
   vendorId: string,
-  version?: string,
+  version: string | undefined,
+  trustPublisher: boolean,
 ): Promise<IntegrationInstallReply> {
   return apiRequest(
     `/integrations/vendors/${encodeURIComponent(vendorId)}/install`,
     integrationInstallReplySchema,
-    { method: 'POST', body: version === undefined ? {} : { version } },
+    {
+      method: 'POST',
+      body: version === undefined ? { trustPublisher } : { version, trustPublisher },
+    },
   );
 }
 

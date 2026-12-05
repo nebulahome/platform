@@ -103,10 +103,12 @@ import { PasswordField } from '@/components/password-field';
 import { Sidebar } from '@/components/sidebar';
 import { CONTAINER_QUERY_KEYS } from '@/containers/api';
 import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
+import { AddDeviceGallery, TrustPromptSample } from '@/gallery-add-device';
 import { AppWindowsSample } from '@/gallery-app-windows';
 import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
+import { IntegrationCardsGallery } from '@/gallery-integration-cards';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -1861,6 +1863,27 @@ function Gallery() {
         <BrokerGallery />
 
         <Section
+          title="Add device"
+          note="The wizard of integrations v2, state by state as the AD boards draw them: the address with what is heard on the network, recognition, a question, Details, the outcomes, a bridge's button, a cloud account, the options step. The buttons open the real wizard and the change of a connection."
+        >
+          <AddDeviceGallery />
+        </Section>
+
+        <Section
+          title="Integration cards"
+          note="An integration's card in the Add card picker, offered only when the house has a device it works with, and its settings with the device picker."
+        >
+          <IntegrationCardsGallery />
+        </Section>
+
+        <Section
+          title="Trust"
+          note="Installing code that isn't official, and an update that adds a card, ask before the API takes them."
+        >
+          <TrustPromptSample />
+        </Section>
+
+        <Section
           title="Matter network"
           note="The fabric as a map: the house in the middle, an access point and a Thread router of another fabric around it, devices round those, a bridge's behind it on dotted links and a silent plug on a dashed red one. Hover a point for its card; drag, zoom and fit."
         >
@@ -2072,7 +2095,11 @@ function Gallery() {
       <QueryClientProvider client={pickerCache}>
         <DeviceDialog
           key={openModal === 'device' ? 'device-open' : 'device-shut'}
-          target={openModal === 'device' ? { mode: 'create', vendor: SAMPLE_VENDOR } : null}
+          target={
+            openModal === 'device'
+              ? { mode: 'edit', vendor: SAMPLE_VENDOR, device: aDevice() }
+              : null
+          }
           onClose={() => {
             setOpenModal(null);
           }}

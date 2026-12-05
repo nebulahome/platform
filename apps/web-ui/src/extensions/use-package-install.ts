@@ -44,9 +44,10 @@ export function usePackageInstall(
     /**
      * Installs it and what it needs.
      *
+     * @param trustPublisher - Whether the owner said they trust the publisher (§5.12).
      * @returns What went in.
      */
-    mutationFn: async () => installPackage(packageId ?? ''),
+    mutationFn: async (trustPublisher: boolean) => installPackage(packageId ?? '', trustPublisher),
 
     /**
      * Reads the packages again and hands what went in on.

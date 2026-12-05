@@ -1,6 +1,6 @@
 /**
  * Narrowing the registry: the search box and the facets behind the Filter button - how each
- * device stands, its integration, its room, its model, the transport that reaches it, a tag, the
+ * device stands, its integration, its room, its model, the connection that reaches it, a tag, the
  * parts, and the ones reached two ways.
  *
  * Pure, so the header's every combination can be tried without a page. A search matches on
@@ -36,8 +36,11 @@ export type DeviceFilter = {
   /** Only devices of this model. Blank means any. */
   readonly model: string;
 
-  /** Only devices reached over this transport. Blank means any. */
-  readonly transport: string;
+  /**
+   * Only devices reached through a connection of this name ("Matter", "Local network"), whichever
+   * vendor's. Blank means any.
+   */
+  readonly connection: string;
 
   /** Only devices carrying this tag, by id. Blank means any. */
   readonly tagId: string;
@@ -56,7 +59,7 @@ export const OPEN_FILTER: DeviceFilter = {
   vendorId: '',
   areaKey: '',
   model: '',
-  transport: '',
+  connection: '',
   tagId: '',
   show: 'all',
   isLinked: false,
@@ -80,7 +83,7 @@ export const DEVICE_FILTER_CODEC: ListCodec<DeviceFilter> = {
     vendorId: params.get('vendor') ?? '',
     areaKey: params.get('area') ?? '',
     model: params.get('model') ?? '',
-    transport: params.get('via') ?? '',
+    connection: params.get('via') ?? '',
     tagId: params.get('tag') ?? '',
     show: readChoice(params, 'show', DEVICE_SHOWS, 'all'),
     isLinked: params.get('linked') === '1',
@@ -99,7 +102,7 @@ export const DEVICE_FILTER_CODEC: ListCodec<DeviceFilter> = {
       vendor: [filter.vendorId, ''],
       area: [filter.areaKey, ''],
       model: [filter.model, ''],
-      via: [filter.transport, ''],
+      via: [filter.connection, ''],
       tag: [filter.tagId, ''],
       show: [filter.show, 'all'],
       linked: [filter.isLinked ? '1' : '', ''],
@@ -119,7 +122,7 @@ export function narrowingCount(filter: DeviceFilter): number {
     Number(filter.vendorId !== '') +
     Number(filter.areaKey !== '') +
     Number(filter.model !== '') +
-    Number(filter.transport !== '') +
+    Number(filter.connection !== '') +
     Number(filter.tagId !== '') +
     Number(filter.show !== 'all') +
     Number(filter.isLinked)
@@ -146,6 +149,9 @@ export type DeviceMatchContext = {
 
   /** Whether the device is a part of another device in the list. */
   readonly isPart?: boolean;
+
+  /** The name of the connection that reaches the device; undefined for a device with none. */
+  readonly connectionName?: string | undefined;
 };
 
 /**
@@ -172,7 +178,7 @@ export function matchesFilter(
     (filter.vendorId === '' || device.vendorId === filter.vendorId) &&
     (filter.areaKey === '' || device.areaKey === filter.areaKey) &&
     (filter.model === '' || modelOf(device) === filter.model) &&
-    (filter.transport === '' || device.transport === filter.transport) &&
+    (filter.connection === '' || context.connectionName === filter.connection) &&
     (filter.tagId === '' || device.tagIds.includes(filter.tagId)) &&
     (filter.show !== 'main' || !isPart) &&
     (filter.show !== 'parts' || isPart) &&

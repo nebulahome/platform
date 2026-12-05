@@ -14,7 +14,7 @@ import { Checkbox, cn, Facet, Segmented, SelectField, ShowOnly } from '@nebulaho
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import { narrowingCount, OPEN_FILTER, type DeviceFilter } from '@/library/device-filters';
 import { DEVICE_STATUS_ORDER, type DeviceStatusKind } from '@/library/device-status';
-import { connectionName, DEVICE_SHOWS, type DeviceShow } from '@/library/vendor-device-filters';
+import { DEVICE_SHOWS, type DeviceShow } from '@/library/vendor-device-filters';
 import { facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
 
 /** What each standing is called: the words of the Status column's pills. */
@@ -56,8 +56,8 @@ export type DeviceChoices = {
   /** Their models. */
   readonly models: readonly string[];
 
-  /** The transports that reach them. */
-  readonly transports: readonly string[];
+  /** The names of the connections that reach them: one per name, whichever vendor's. */
+  readonly connections: readonly string[];
 
   /** The tags on them, by id. */
   readonly tags: readonly FacetOption[];
@@ -155,7 +155,7 @@ export function DeviceFilterButton(props: DeviceFilterButtonProps) {
     options: readonly FacetOption[],
     least: number,
     anyLabel: string,
-    key: 'vendorId' | 'areaKey' | 'model' | 'transport' | 'tagId',
+    key: 'vendorId' | 'areaKey' | 'model' | 'connection' | 'tagId',
     isOrdered = false,
   ): DropdownFacet | null =>
     // A facet set to a value the devices no longer give stays, so it can be cleared.
@@ -264,13 +264,10 @@ export function DeviceFilterButton(props: DeviceFilterButtonProps) {
           ),
           dropdown(
             t('library.deviceFilter.connection', 'Connection'),
-            choices.transports.map((transport) => ({
-              value: transport,
-              label: connectionName(transport),
-            })),
+            choices.connections.map((connection) => ({ value: connection, label: connection })),
             2,
             t('library.deviceFilter.anyConnection', 'Any connection'),
-            'transport',
+            'connection',
           ),
         ]}
       />

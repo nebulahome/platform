@@ -16,6 +16,7 @@ import {
   installIntegration,
   removeIntegration,
 } from '@/library/integration-catalogue-api';
+import { useTrustPrompt } from '@/routes/library/trust-prompt';
 
 /** What an install is asked with. */
 export type IntegrationInstallRequest = {
@@ -23,6 +24,9 @@ export type IntegrationInstallRequest = {
 
   /** A release; the newest that fits when not said. */
   readonly version?: string | undefined;
+
+  /** Whether the owner said they trust the publisher (§5.12). */
+  readonly trustPublisher: boolean;
 };
 
 /**
@@ -46,7 +50,7 @@ export function useIntegrationInstall(
      * @returns What was done.
      */
     mutationFn: async (request: IntegrationInstallRequest) =>
-      installIntegration(request.vendorId, request.version),
+      installIntegration(request.vendorId, request.version, request.trustPublisher),
 
     /**
      * Reads the vendors and the catalogue again, and hands the reply on.
@@ -71,25 +75,60 @@ export function useIntegrationInstall(
 }
 
 /**
- * Updates or reinstalls a vendor from its own page, saying how it went in a toast.
+ * Updates or reinstalls a vendor from its own page, saying how it went in a toast. A release the
+ * API holds back for the owner's trust opens the trust prompt, which sends it again once trusted.
  *
  * @param name - The vendor's name.
- * @returns The mutation.
+ * @returns `update`, whether one is under way, and the trust prompt to render.
  */
 export function useVendorUpdate(name: string) {
-  return useIntegrationInstall(
-    () => {
-      toast.success({
-        title: translate('library.vendorUpdate.done', '{{name}} is up to date', { name }),
-      });
-    },
-    (error) => {
-      toast.error({
-        title: translate('library.vendorUpdate.failed', 'Couldn’t update {{name}}', { name }),
-        message: toMessage(error),
-      });
-    },
-  );
+  const trust = useTrustPrompt();
+  const install = useIntegrationInstall(() => {
+    toast.success({
+      title: translate('library.vendorUpdate.done', '{{name}} is up to date', { name }),
+    });
+  });
+
+  /**
+   * Says why an update did not work.
+   *
+   * @param error - What failed.
+   */
+  const fail = (error: unknown): void => {
+    toast.error({
+      title: translate('library.vendorUpdate.failed', 'Couldn’t update {{name}}', { name }),
+      message: toMessage(error),
+    });
+  };
+
+  /**
+   * Updates or reinstalls, asking for trust when the API holds the release back for it.
+   *
+   * @param request - Which vendor, which release; not yet trusted.
+   */
+  const update = (request: Omit<IntegrationInstallRequest, 'trustPublisher'>): void => {
+    install.mutate(
+      { ...request, trustPublisher: false },
+      {
+        /**
+         * Opens the trust prompt for a release held back, else says what failed.
+         *
+         * @param error - What failed.
+         */
+        onError: (error) => {
+          const isAsked = trust.ask(error, { name, publisher: null, isUpdate: true }, () => {
+            install.mutate({ ...request, trustPublisher: true }, { onError: fail });
+          });
+
+          if (!isAsked) {
+            fail(error);
+          }
+        },
+      },
+    );
+  };
+
+  return { update, isPending: install.isPending, trustPrompt: trust.prompt };
 }
 
 /**

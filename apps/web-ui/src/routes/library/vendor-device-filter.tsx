@@ -5,7 +5,7 @@
  * As the board draws it (DL-A-Filter): the standings as boxes with how many stand so beside each,
  * Area and Model side by side, Connection and Show across the sheet's width, two switches. No
  * foot: the count beside the table's title already says how many it shows.
- * A facet the devices give no choice in - one room, one transport, no parts - is not offered.
+ * A facet the devices give no choice in - one room, one connection, no parts - is not offered.
  */
 import { useTranslation } from 'react-i18next';
 
@@ -13,7 +13,6 @@ import { cn, Facet, Segmented, SelectField, ShowOnly, StatusFacet } from '@nebul
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import {
-  connectionName,
   DEVICE_STANDINGS,
   narrowingCount,
   OPEN_VENDOR_DEVICE_FILTER,
@@ -58,8 +57,8 @@ export type VendorDeviceChoices = {
   /** Their models. */
   readonly models: readonly string[];
 
-  /** The transports that reach them. */
-  readonly transports: readonly string[];
+  /** The vendor's connections that reach them, by id. */
+  readonly connections: readonly FacetOption[];
 
   /** Whether any of them is a part of another. */
   readonly hasParts: boolean;
@@ -87,13 +86,7 @@ export function VendorDeviceFilterSheet(props: VendorDeviceFilterProps) {
 
   const { filter, choices, counts, onChange } = props;
   const anyConnection = t('library.vendorDevicesTab.anyConnection', 'Any');
-  const connections = [
-    { value: '', label: anyConnection },
-    ...choices.transports.map((transport) => ({
-      value: transport,
-      label: connectionName(transport),
-    })),
-  ];
+  const connections = [{ value: '', label: anyConnection }, ...choices.connections];
 
   /**
    * Ticks or unticks one standing.
@@ -177,7 +170,7 @@ export function VendorDeviceFilterSheet(props: VendorDeviceFilterProps) {
         </div>
       )}
 
-      {choices.transports.length < 2 ? null : (
+      {choices.connections.length < 2 ? null : (
         <Facet title={t('library.vendorDevicesTab.connection', 'Connection')}>
           {/* Four choices fit across the sheet; past that a dropdown does. */}
           {connections.length <= 4 ? (
@@ -186,9 +179,9 @@ export function VendorDeviceFilterSheet(props: VendorDeviceFilterProps) {
               size="compact"
               isFilled
               options={connections}
-              value={filter.transport}
-              onChange={(transport) => {
-                onChange({ ...filter, transport });
+              value={filter.connectionId}
+              onChange={(connectionId) => {
+                onChange({ ...filter, connectionId });
               }}
             />
           ) : (
@@ -197,9 +190,9 @@ export function VendorDeviceFilterSheet(props: VendorDeviceFilterProps) {
               isLabelHidden
               size="compact"
               options={connections}
-              value={filter.transport}
-              onChange={(transport) => {
-                onChange({ ...filter, transport });
+              value={filter.connectionId}
+              onChange={(connectionId) => {
+                onChange({ ...filter, connectionId });
               }}
             />
           )}

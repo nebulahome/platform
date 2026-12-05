@@ -26,7 +26,9 @@ import { toMessage } from '@/lib/error-message';
 import { shortCount } from '@/lib/format-count';
 import { relativeTime } from '@/lib/format-time';
 import { packageEffects } from '@/lib/install-effects';
+import { trustRequiredOf } from '@/lib/trust';
 import { useCatalogueSearch } from '@/lib/use-catalogue-search';
+import { useTrustPrompt } from '@/routes/library/trust-prompt';
 
 /** What the results page needs. */
 type ResultsProps = {
@@ -197,6 +199,7 @@ export function InstallPackagesDialog(props: InstallPackagesDialogProps) {
   });
   const isInstallable =
     picked !== null && picked.latest !== null && picked.installedVersion === null;
+  const trust = useTrustPrompt();
   const { plan, install, others, problems, canInstall } = usePackageInstall(
     isInstallable ? picked.id : null,
     (installed) => {
@@ -218,252 +221,277 @@ export function InstallPackagesDialog(props: InstallPackagesDialogProps) {
   const publishedAt = picked?.latest?.publishedAt ?? detail.data?.publishedAt ?? null;
 
   return (
-    <CatalogueDialog
-      isOpen={isOpen}
-      onClose={close}
-      title={t('packages.installPackagesDialog.installAPackage', 'Install a package')}
-      subtitle={t(
-        'packages.installPackagesDialog.fromTheCommunityHub',
-        'From the Community Hub, and the packages folder on this machine',
-      )}
-      icon="package"
-      item={
-        picked === null
-          ? null
-          : {
-              name: picked.name,
-              backLabel: t('packages.installPackagesDialog.packages2', 'Packages'),
+    <>
+      <CatalogueDialog
+        isOpen={isOpen}
+        onClose={close}
+        title={t('packages.installPackagesDialog.installAPackage', 'Install a package')}
+        subtitle={t(
+          'packages.installPackagesDialog.fromTheCommunityHub',
+          'From the Community Hub, and the packages folder on this machine',
+        )}
+        icon="package"
+        item={
+          picked === null
+            ? null
+            : {
+                name: picked.name,
+                backLabel: t('packages.installPackagesDialog.packages2', 'Packages'),
 
-              /** Goes back to the results, unless an install is under way. */
-              onBack: () => {
-                if (!install.isPending) {
-                  install.reset();
-                  setPicked(null);
-                }
-              },
-            }
-      }
-      search={search}
-      onSearch={setSearch}
-      searchLabel={t(
-        'packages.installPackagesDialog.searchTheCommunityHub',
-        'Search the Community Hub',
-      )}
-      searchPlaceholder={t('packages.installPackagesDialog.searchPackages', 'Search packages')}
-      status={
-        results.hubError === null ? (
-          results.isPending ? (
-            t('packages.installPackagesDialog.askingTheHub', 'Asking the Hub…')
+                /** Goes back to the results, unless an install is under way. */
+                onBack: () => {
+                  if (!install.isPending) {
+                    install.reset();
+                    setPicked(null);
+                  }
+                },
+              }
+        }
+        search={search}
+        onSearch={setSearch}
+        searchLabel={t(
+          'packages.installPackagesDialog.searchTheCommunityHub',
+          'Search the Community Hub',
+        )}
+        searchPlaceholder={t('packages.installPackagesDialog.searchPackages', 'Search packages')}
+        status={
+          results.hubError === null ? (
+            results.isPending ? (
+              t('packages.installPackagesDialog.askingTheHub', 'Asking the Hub…')
+            ) : (
+              t('packages.installPackagesDialog.packageCount', {
+                count: results.items.length,
+                more: results.hasMore ? '+' : '',
+                defaultValue_one: '{{count}}{{more}} package',
+                defaultValue_other: '{{count}}{{more}} packages',
+              })
+            )
           ) : (
-            t('packages.installPackagesDialog.packageCount', {
-              count: results.items.length,
-              more: results.hasMore ? '+' : '',
-              defaultValue_one: '{{count}}{{more}} package',
-              defaultValue_other: '{{count}}{{more}} packages',
-            })
-          )
-        ) : (
-          <span role="status" className="text-warning">
-            {t(
-              'packages.installPackagesDialog.huberrorTheLocalFolder',
-              "{{hubError}}. The local folder's files are listed still.",
-              { hubError: results.hubError },
-            )}
-          </span>
-        )
-      }
-      footer={
-        picked === null ? undefined : (
-          <>
-            <span />
-            <div className="flex items-center gap-2.5">
-              <Button variant="bare" disabled={install.isPending} onClick={close}>
-                {picked.installedVersion === null
-                  ? t('common.cancel', 'Cancel')
-                  : t('common.close', 'Close')}
-              </Button>
-              {picked.installedVersion === null ? (
-                <Button
-                  isBusy={install.isPending}
-                  disabled={!canInstall}
-                  onClick={() => {
-                    install.mutate();
-                  }}
-                >
-                  {others.length === 0
-                    ? t('packages.installPackagesDialog.installName', 'Install {{name}}', {
-                        name: picked.name,
-                      })
-                    : t(
-                        'packages.installPackagesDialog.installCount',
-                        'Install {{count}} packages',
-                        {
-                          count: others.length + 1,
-                        },
-                      )}
-                </Button>
-              ) : (
-                <Button
-                  onClick={() => {
-                    onOpen(picked.id);
-                  }}
-                >
-                  {t('packages.installPackagesDialog.open', 'Open')}
-                </Button>
-              )}
-            </div>
-          </>
-        )
-      }
-    >
-      {picked === null ? (
-        <>
-          {results.error === null ? null : (
-            <p role="alert" className="px-1 text-ui text-danger">
-              {toMessage(results.error)}
-            </p>
-          )}
-          {!results.isPending && results.error === null && results.items.length === 0 ? (
-            <p className="px-1 py-6 text-center text-ui text-foreground-subtle">
-              {results.query === ''
-                ? t('packages.installPackagesDialog.noPackageToOffer', 'No package to offer yet.')
-                : t(
-                    'packages.installPackagesDialog.noPackageMatchesQuery',
-                    'No package matches “{{query}}”.',
-                    { query: results.query },
-                  )}
-            </p>
-          ) : null}
-          <Results items={results.items} onPick={setPicked} />
-          {results.hasMore ? (
-            <Button
-              variant="ghost"
-              className="self-center"
-              isBusy={results.isLoadingMore}
-              onClick={results.loadMore}
-            >
-              {t('packages.installPackagesDialog.showMore', 'Show more')}
-            </Button>
-          ) : null}
-        </>
-      ) : (
-        <CatalogueItem
-          logo={<ListingLogo listing={picked} size={80} />}
-          name={picked.name}
-          by={
-            picked.origin === 'local'
-              ? t(
-                  'packages.installPackagesDialog.fromThePackagesFolder',
-                  'From the packages folder on this machine',
-                )
-              : detail.data?.owner === null || detail.data?.owner === undefined
-                ? null
-                : `by ${detail.data.owner}`
-          }
-          chips={
-            <>
-              {picked.isOfficial ? (
-                <CatalogueChip tone="accent">
-                  {t('packages.installPackagesDialog.official', 'Official')}
-                </CatalogueChip>
-              ) : null}
-              {picked.latest?.source === 'local' ? (
-                <CatalogueChip tone="warning" icon="hard-drive">
-                  {t('packages.installPackagesDialog.localFile', 'Local file')}
-                </CatalogueChip>
-              ) : null}
-              <CatalogueChip>{picked.category}</CatalogueChip>
-            </>
-          }
-          stats={
-            <>
-              {picked.origin === 'hub' ? (
-                <>
-                  <CatalogueStat
-                    icon="star"
-                    iconClassName="text-lamp"
-                    value={shortCount(picked.stars)}
-                    label={t('packages.installPackagesDialog.stars', 'stars')}
-                  />
-                  <CatalogueStat
-                    icon="download"
-                    value={shortCount(picked.downloads)}
-                    label={t('packages.installPackagesDialog.installs', 'installs')}
-                  />
-                </>
-              ) : null}
-              {version === null ? null : <CatalogueStat icon="tag" value={version} />}
-              {publishedAt === null ? null : (
-                <CatalogueStat
-                  icon="clock"
-                  value={relativeTime(publishedAt)}
-                  label={t(
-                    'packages.installPackagesDialog.sinceTheLastRelease',
-                    'since the last release',
-                  )}
-                />
-              )}
-            </>
-          }
-          description={picked.description}
-          effects={
-            isInstallable && plan.data !== undefined
-              ? packageEffects(
-                  picked,
-                  others.map((each) => each.name),
-                )
-              : []
-          }
-        >
-          {picked.installedVersion === null ? null : (
-            <p role="status" className="text-ui text-foreground">
-              <Trans
-                i18nKey="packages.installPackagesDialog.versionInstalled"
-                defaults="Version <0>{{version}}</0> is installed."
-                values={{ version: picked.installedVersion }}
-                components={[<span key="version" className="font-mono font-medium" />]}
-              />{' '}
-              {picked.hasUpdate || picked.hasNewBuild
-                ? t('packages.installPackagesDialog.itsPageHasThe', 'Its page has the update.')
-                : t(
-                    'packages.installPackagesDialog.itsPageHasIts',
-                    'Its page has its settings and its log.',
-                  )}
-            </p>
-          )}
-
-          {picked.unavailableReason === null ? null : (
-            <FormMessage>{picked.unavailableReason}.</FormMessage>
-          )}
-
-          {isInstallable && plan.isPending ? (
-            <p role="status" className="text-ui text-foreground-subtle">
-              {t('packages.installPackagesDialog.workingOutWhatIt', 'Working out what it needs…')}
-            </p>
-          ) : null}
-
-          {problems.length === 0 ? null : (
-            <ul role="alert" className="flex flex-col gap-1 text-ui text-danger">
-              {problems.map((problem) => (
-                <li key={problem}>{problem}</li>
-              ))}
-            </ul>
-          )}
-
-          {plan.error === null ? null : <FormMessage>{toMessage(plan.error)}</FormMessage>}
-
-          {install.error === null ? null : <FormMessage>{toMessage(install.error)}</FormMessage>}
-
-          {install.isPending ? (
-            <p role="status" className="text-ui text-foreground-muted">
+            <span role="status" className="text-warning">
               {t(
-                'packages.installPackagesDialog.downloadingAndStartingIt',
-                'Downloading and starting it. Nothing else restarts.',
+                'packages.installPackagesDialog.huberrorTheLocalFolder',
+                "{{hubError}}. The local folder's files are listed still.",
+                { hubError: results.hubError },
               )}
-            </p>
-          ) : null}
-        </CatalogueItem>
-      )}
-    </CatalogueDialog>
+            </span>
+          )
+        }
+        footer={
+          picked === null ? undefined : (
+            <>
+              <span />
+              <div className="flex items-center gap-2.5">
+                <Button variant="bare" disabled={install.isPending} onClick={close}>
+                  {picked.installedVersion === null
+                    ? t('common.cancel', 'Cancel')
+                    : t('common.close', 'Close')}
+                </Button>
+                {picked.installedVersion === null ? (
+                  <Button
+                    isBusy={install.isPending}
+                    disabled={!canInstall}
+                    onClick={() => {
+                      install.mutate(false, {
+                        /**
+                         * Asks the owner's trust when the API holds the install back for it.
+                         *
+                         * @param error - What failed.
+                         */
+                        onError: (error) => {
+                          trust.ask(
+                            error,
+                            {
+                              name: picked.name,
+                              publisher:
+                                detail.data?.owner ?? picked.repository?.split('/')[0] ?? null,
+                              isUpdate: false,
+                            },
+                            () => {
+                              install.mutate(true);
+                            },
+                          );
+                        },
+                      });
+                    }}
+                  >
+                    {others.length === 0
+                      ? t('packages.installPackagesDialog.installName', 'Install {{name}}', {
+                          name: picked.name,
+                        })
+                      : t(
+                          'packages.installPackagesDialog.installCount',
+                          'Install {{count}} packages',
+                          {
+                            count: others.length + 1,
+                          },
+                        )}
+                  </Button>
+                ) : (
+                  <Button
+                    onClick={() => {
+                      onOpen(picked.id);
+                    }}
+                  >
+                    {t('packages.installPackagesDialog.open', 'Open')}
+                  </Button>
+                )}
+              </div>
+            </>
+          )
+        }
+      >
+        {picked === null ? (
+          <>
+            {results.error === null ? null : (
+              <p role="alert" className="px-1 text-ui text-danger">
+                {toMessage(results.error)}
+              </p>
+            )}
+            {!results.isPending && results.error === null && results.items.length === 0 ? (
+              <p className="px-1 py-6 text-center text-ui text-foreground-subtle">
+                {results.query === ''
+                  ? t('packages.installPackagesDialog.noPackageToOffer', 'No package to offer yet.')
+                  : t(
+                      'packages.installPackagesDialog.noPackageMatchesQuery',
+                      'No package matches “{{query}}”.',
+                      { query: results.query },
+                    )}
+              </p>
+            ) : null}
+            <Results items={results.items} onPick={setPicked} />
+            {results.hasMore ? (
+              <Button
+                variant="ghost"
+                className="self-center"
+                isBusy={results.isLoadingMore}
+                onClick={results.loadMore}
+              >
+                {t('packages.installPackagesDialog.showMore', 'Show more')}
+              </Button>
+            ) : null}
+          </>
+        ) : (
+          <CatalogueItem
+            logo={<ListingLogo listing={picked} size={80} />}
+            name={picked.name}
+            by={
+              picked.origin === 'local'
+                ? t(
+                    'packages.installPackagesDialog.fromThePackagesFolder',
+                    'From the packages folder on this machine',
+                  )
+                : detail.data?.owner === null || detail.data?.owner === undefined
+                  ? null
+                  : `by ${detail.data.owner}`
+            }
+            chips={
+              <>
+                {picked.isOfficial ? (
+                  <CatalogueChip tone="accent">
+                    {t('packages.installPackagesDialog.official', 'Official')}
+                  </CatalogueChip>
+                ) : null}
+                {picked.latest?.source === 'local' ? (
+                  <CatalogueChip tone="warning" icon="hard-drive">
+                    {t('packages.installPackagesDialog.localFile', 'Local file')}
+                  </CatalogueChip>
+                ) : null}
+                <CatalogueChip>{picked.category}</CatalogueChip>
+              </>
+            }
+            stats={
+              <>
+                {picked.origin === 'hub' ? (
+                  <>
+                    <CatalogueStat
+                      icon="star"
+                      iconClassName="text-lamp"
+                      value={shortCount(picked.stars)}
+                      label={t('packages.installPackagesDialog.stars', 'stars')}
+                    />
+                    <CatalogueStat
+                      icon="download"
+                      value={shortCount(picked.downloads)}
+                      label={t('packages.installPackagesDialog.installs', 'installs')}
+                    />
+                  </>
+                ) : null}
+                {version === null ? null : <CatalogueStat icon="tag" value={version} />}
+                {publishedAt === null ? null : (
+                  <CatalogueStat
+                    icon="clock"
+                    value={relativeTime(publishedAt)}
+                    label={t(
+                      'packages.installPackagesDialog.sinceTheLastRelease',
+                      'since the last release',
+                    )}
+                  />
+                )}
+              </>
+            }
+            description={picked.description}
+            effects={
+              isInstallable && plan.data !== undefined
+                ? packageEffects(
+                    picked,
+                    others.map((each) => each.name),
+                  )
+                : []
+            }
+          >
+            {picked.installedVersion === null ? null : (
+              <p role="status" className="text-ui text-foreground">
+                <Trans
+                  i18nKey="packages.installPackagesDialog.versionInstalled"
+                  defaults="Version <0>{{version}}</0> is installed."
+                  values={{ version: picked.installedVersion }}
+                  components={[<span key="version" className="font-mono font-medium" />]}
+                />{' '}
+                {picked.hasUpdate || picked.hasNewBuild
+                  ? t('packages.installPackagesDialog.itsPageHasThe', 'Its page has the update.')
+                  : t(
+                      'packages.installPackagesDialog.itsPageHasIts',
+                      'Its page has its settings and its log.',
+                    )}
+              </p>
+            )}
+
+            {picked.unavailableReason === null ? null : (
+              <FormMessage>{picked.unavailableReason}.</FormMessage>
+            )}
+
+            {isInstallable && plan.isPending ? (
+              <p role="status" className="text-ui text-foreground-subtle">
+                {t('packages.installPackagesDialog.workingOutWhatIt', 'Working out what it needs…')}
+              </p>
+            ) : null}
+
+            {problems.length === 0 ? null : (
+              <ul role="alert" className="flex flex-col gap-1 text-ui text-danger">
+                {problems.map((problem) => (
+                  <li key={problem}>{problem}</li>
+                ))}
+              </ul>
+            )}
+
+            {plan.error === null ? null : <FormMessage>{toMessage(plan.error)}</FormMessage>}
+
+            {install.error === null || trustRequiredOf(install.error) !== null ? null : (
+              <FormMessage>{toMessage(install.error)}</FormMessage>
+            )}
+
+            {install.isPending ? (
+              <p role="status" className="text-ui text-foreground-muted">
+                {t(
+                  'packages.installPackagesDialog.downloadingAndStartingIt',
+                  'Downloading and starting it. Nothing else restarts.',
+                )}
+              </p>
+            ) : null}
+          </CatalogueItem>
+        )}
+      </CatalogueDialog>
+      {trust.prompt}
+    </>
   );
 }

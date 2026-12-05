@@ -6,14 +6,19 @@
  * schema the API runs - so this component is only the mapping from a field type to a control,
  * and the place the field's help and error are shown.
  */
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import { isFieldShown, type SetupField, type SetupGroup } from '@nebulahome/contracts';
-import { FieldShell, Segmented, SelectField, TextField } from '@nebulahome/ui';
+import { FieldShell, RadioGroup, Segmented, SelectField, TextField } from '@nebulahome/ui';
 
 import { PasswordField } from '@/components/password-field';
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
+import { signalled } from '@/lib/signalled';
+import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
+import { deviceMatches, type DeviceOptionField } from '@/library/device-match';
 import type { DraftValue, SetupDraft } from '@/library/setup-values';
+import { translatedField } from '@/library/standard-field-words';
 import { EntityField } from '@/routes/library/entity-field';
 import { IconField } from '@/routes/library/icon-field';
 
@@ -230,9 +235,14 @@ function Field(props: {
           size="medium"
           value={textOf(value)}
           accept={
-            field.domains === undefined
+            field.domains === undefined && field.capabilities === undefined
               ? undefined
-              : (entity) => field.domains?.some((domain) => domain === entity.domain) ?? true
+              : (entity) =>
+                  (field.domains?.some((domain) => domain === entity.domain) ?? true) &&
+                  (field.capabilities?.every((name) =>
+                    entity.capabilities.some((declared) => declared.capability === name),
+                  ) ??
+                    true)
           }
           isOptional={!field.isRequired}
           hint={help}
@@ -269,24 +279,67 @@ function Field(props: {
         />
       );
     case 'device':
-      // shortcut: the device's id typed, until the device picker in F6
-      return (
-        <TextField
-          label={field.label}
-          name={field.key}
-          autoComplete="off"
-          type="text"
-          size="medium"
-          required={field.isRequired}
-          value={textOf(value)}
-          hint={help}
-          error={error}
-          onChange={(event) => {
-            onChange(event.target.value);
-          }}
-        />
-      );
+      return <DevicePicker field={field} value={textOf(value)} error={error} onChange={onChange} />;
   }
+}
+
+/**
+ * One device of the house, among those the field lets be chosen: a row each, its name over its
+ * room and model. What is stored is the device's id.
+ *
+ * @param props - The field and its value.
+ * @param props.field - The declaration.
+ * @param props.value - The id chosen, or empty.
+ * @param props.error - What is wrong with it.
+ * @param props.onChange - Where the id chosen goes.
+ * @returns The picker.
+ */
+function DevicePicker(props: {
+  readonly field: DeviceOptionField;
+  readonly value: string;
+  readonly error: string | undefined;
+  readonly onChange: (value: DraftValue) => void;
+}) {
+  const { t } = useTranslation();
+
+  const { field, value, error, onChange } = props;
+  const devices = useQuery({
+    queryKey: LIBRARY_QUERY_KEYS.devices,
+    queryFn: signalled(fetchDevices),
+  });
+  const matching = (devices.data ?? []).filter((device) => deviceMatches(device, field));
+
+  return (
+    <FieldShell label={field.label} hint={field.help} error={error}>
+      {() =>
+        devices.data !== undefined && matching.length === 0 ? (
+          <p className="text-ui-sm text-foreground-subtle">
+            {t('library.setupForm.noMatchingDevice', 'No device in the house works with this.')}
+          </p>
+        ) : (
+          <RadioGroup
+            label={field.label}
+            isLabelHidden
+            look="cards"
+            value={value}
+            options={[
+              ...matching.map((device) => ({
+                value: device.id,
+                label: device.name,
+                note: [device.areaName, device.model ?? device.driverName]
+                  .filter((part) => part !== null)
+                  .join(' · '),
+              })),
+              ...(field.isRequired
+                ? []
+                : [{ value: '', label: t('library.setupForm.noDevice', 'No device') }]),
+            ]}
+            onChange={onChange}
+          />
+        )
+      }
+    </FieldShell>
+  );
 }
 
 /**
@@ -305,7 +358,8 @@ export function SetupForm(props: SetupFormProps) {
       {asked.map((field) => (
         <Field
           key={field.key}
-          field={field}
+          // A standard field's words are the platform's, in the person's language.
+          field={translatedField(field)}
           value={draft[field.key]}
           error={errors[field.key]}
           isKept={kept.includes(field.key)}

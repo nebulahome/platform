@@ -142,8 +142,14 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
     () => new Map(directory.entities.map((entity) => [entity.entityId, entity])),
     [directory.entities],
   );
-  const deviceById = useMemo(
-    () => new Map(directory.devices.map((device) => [device.id, device])),
+  // By entity: an entity's `deviceId` is the device's uuid, which the device's view does not carry.
+  const deviceByEntity = useMemo(
+    () =>
+      new Map(
+        directory.devices.flatMap((device) =>
+          device.entityIds.map((entityId) => [entityId, device] as const),
+        ),
+      ),
     [directory.devices],
   );
   const sceneById = useMemo(
@@ -186,11 +192,7 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
      * @returns Its scopes.
      */
     const scopesOf = (entity: EntityView): string[] =>
-      entityScopesOf(
-        entity,
-        tags,
-        entity.deviceId === null ? [] : (deviceById.get(entity.deviceId)?.tagIds ?? []),
-      );
+      entityScopesOf(entity, tags, deviceByEntity.get(entity.entityId)?.tagIds ?? []);
 
     return {
       entityById,
@@ -206,10 +208,7 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
        * @returns "Kitchen plug · Power".
        */
       entityTitleOf: (entity) =>
-        entityTitle(
-          entity.name,
-          entity.deviceId === null ? null : deviceById.get(entity.deviceId)?.name,
-        ),
+        entityTitle(entity.name, deviceByEntity.get(entity.entityId)?.name ?? null),
 
       /**
        * Whether this person may command an entity, and it takes commands at all.
@@ -262,7 +261,7 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
       },
       isPending,
     };
-  }, [entityById, sceneById, packageById, vendorById, icons, deviceById, tags, can, isPending]);
+  }, [entityById, sceneById, packageById, vendorById, icons, deviceByEntity, tags, can, isPending]);
   const data = useMemo(
     (): DashboardData => ({ ...settled, readings: directory.readings }),
     [settled, directory.readings],

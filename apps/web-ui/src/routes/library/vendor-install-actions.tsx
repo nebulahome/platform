@@ -73,7 +73,10 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
             disabled: install.isPending,
             /** Installs the newer release. */
             onSelect: () => {
-              install.mutate({ vendorId: vendor.id, version: update.latestVersion ?? undefined });
+              install.update({
+                vendorId: vendor.id,
+                version: update.latestVersion ?? undefined,
+              });
             },
           },
         ]
@@ -90,7 +93,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
             disabled: install.isPending,
             /** Installs the rebuild of the same version. */
             onSelect: () => {
-              install.mutate({ vendorId: vendor.id });
+              install.update({ vendorId: vendor.id });
             },
           },
         ]
@@ -110,6 +113,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
   return (
     <>
       <OverflowMenu items={items} />
+      {install.trustPrompt}
 
       <Modal
         isOpen={isConfirming}

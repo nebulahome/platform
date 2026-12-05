@@ -287,11 +287,18 @@ export function integrationActionOf(listing: IntegrationListing): IntegrationAct
 }
 
 /**
- * Says whether installing an integration asks the owner to trust it first: code nobody reviewed.
+ * Says whether installing, updating or reinstalling an integration asks the owner to trust it
+ * first: code nobody reviewed (§5.12). The API decides; an update it still holds back opens the
+ * trust prompt.
  *
  * @param listing - The integration.
- * @returns True for a bundle with code that the Hub's team does not publish.
+ * @returns True for a bundle with code that the Hub's team does not publish, with something to
+ *   install.
  */
 export function needsTrust(listing: IntegrationListing): boolean {
-  return listing.latest?.bundleKind === 'code' && !listing.isOfficial;
+  return (
+    listing.latest?.bundleKind === 'code' &&
+    !listing.isOfficial &&
+    integrationActionOf(listing).kind !== 'open'
+  );
 }

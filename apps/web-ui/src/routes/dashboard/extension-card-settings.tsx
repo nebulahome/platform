@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import type { DashboardCard, DashboardExtensionCard, SetupGroup } from '@nebulahome/contracts';
 import { PanelNote, TextField } from '@nebulahome/ui';
 
+import { withCardVendor } from '@/library/device-match';
 import { initialDraft, toValues, type SetupDraft } from '@/library/setup-values';
 import { declaredCardOf, type DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { SetupForm } from '@/routes/library/setup-form';
@@ -39,7 +40,11 @@ export function ExtensionCardSettings(props: ExtensionCardSettingsProps) {
       ? data.packageById.get(card.source.id)
       : data.vendorById.get(card.source.id);
   const declared = declaredCardOf(card, data);
-  const group: SetupGroup = { constants: {}, fields: declared?.options ?? [] };
+  const options = declared?.options ?? [];
+  const group: SetupGroup = {
+    constants: {},
+    fields: card.source.kind === 'integration' ? withCardVendor(options, card.source.id) : options,
+  };
   const [draft, setDraft] = useState<SetupDraft>(() => initialDraft(group, card.options));
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
 

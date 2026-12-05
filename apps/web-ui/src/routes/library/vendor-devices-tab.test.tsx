@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { DeviceView } from '@nebulahome/contracts';
 
+import { aConnection } from '@/testing/fixtures';
 import { PRINTER, VENDORS } from '@/testing/printer-fixtures';
 
 import { VendorDevicesTab } from './vendor-devices-tab';
@@ -150,6 +151,46 @@ describe('VendorDevicesTab', () => {
       'X1-Hybrid G4 Dry contact',
       'Wallbox',
     ]);
+  });
+
+  it('offers the vendor connections its devices use, by name, and narrows by one', () => {
+    if (VENDOR === undefined) {
+      throw new Error('No vendor fixture');
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/integrations/solax']}>
+        <QueryClientProvider client={new QueryClient()}>
+          <VendorDevicesTab
+            vendor={{
+              ...VENDOR,
+              connections: [
+                aConnection(),
+                aConnection({ id: 'matter', kind: 'broker', broker: 'matter' }),
+                aConnection({ id: 'cloud', kind: 'cloud' }),
+              ],
+            }}
+            devices={[
+              device('lamp', 'Lamp', { connectionId: 'lan' }),
+              device('plug', 'Plug', { connectionId: 'matter' }),
+            ]}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /filter/iu }));
+
+    const connection = screen.getByRole('radiogroup', { name: 'Connection' });
+
+    expect(within(connection).getAllByRole('radio')).toHaveLength(3);
+    expect(within(connection).getByRole('radio', { name: 'Local network' })).toBeTruthy();
+
+    fireEvent.click(within(connection).getByRole('radio', { name: 'Matter' }));
+
+    expect(screen.getByText('1 of 2')).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Plug' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Lamp' })).toBeNull();
   });
 
   it('says nothing matches, and points to the devices waiting in Found', () => {

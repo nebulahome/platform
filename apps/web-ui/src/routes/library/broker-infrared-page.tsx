@@ -23,7 +23,7 @@ import {
   fetchInfraredStatus,
   INFRARED_QUERY_KEYS,
 } from '@/library/infrared-api';
-import { AddRemoteDialog } from '@/routes/library/broker-infrared/add-remote-dialog';
+import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
 import {
   InfraredBlasters,
   InfraredOverview,
@@ -65,7 +65,7 @@ export function InfraredBrokerPage() {
     refetchInterval: BROKER_FALLBACK_MS,
     queryFn: signalled(fetchInfraredBlasters),
   });
-  const { areas, roomOf } = useAreas();
+  const { roomOf } = useAreas();
 
   const current = status.data;
   const remoteList = remotes.data ?? [];
@@ -169,11 +169,10 @@ export function InfraredBrokerPage() {
           ) : null}
 
           {isAdding ? (
-            <AddRemoteDialog
-              isOpen
-              blasters={blasterList}
-              rooms={areas.filter((area) => area.kind === 'room')}
-              roomOf={roomOf}
+            <AddDeviceWizard
+              vendor={null}
+              broker={{ broker: 'infrared' }}
+              canCreateTags={can('tag:write')}
               onClose={() => {
                 setAdding(false);
               }}

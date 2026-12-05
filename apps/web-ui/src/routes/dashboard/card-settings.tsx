@@ -65,6 +65,7 @@ import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-setting
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { EntityTile } from '@/routes/library/entity-tile';
 import { NameIconField } from '@/routes/library/name-icon-field';
+import { VendorLogo } from '@/routes/library/vendor-card';
 
 /** What the panel needs. */
 export type CardSettingsProps = {
@@ -114,6 +115,12 @@ const TYPE_NAMES = {
   extension: defineMessage('dashboard.cardInspector.packageCard', 'Package card'),
   container: defineMessage('dashboard.cardInspector.group', 'Group'),
 } as const;
+
+/** What an integration's card is called under its name in the panel's head. */
+const INTEGRATION_CARD = defineMessage(
+  'dashboard.cardInspector.integrationCard',
+  'Integration card',
+);
 
 /**
  * Renders a size as the small blocks of its cells.
@@ -530,7 +537,14 @@ export function CardSettings(props: CardSettingsProps) {
       : t('dashboard.cardSettings.newKindCard', 'New {{kind}} card', {
           kind: kindName(pendingKind).toLowerCase(),
         });
-  const typeName = Object.entries(TYPE_NAMES).find(([type]) => type === card.type)?.[1];
+  const vendor =
+    card.type === 'extension' && card.source.kind === 'integration'
+      ? data.vendorById.get(card.source.id)
+      : undefined;
+  const typeName =
+    card.type === 'extension' && card.source.kind === 'integration'
+      ? INTEGRATION_CARD
+      : Object.entries(TYPE_NAMES).find(([type]) => type === card.type)?.[1];
   const subtitle =
     pendingKind !== null
       ? card.type === 'entity'
@@ -635,9 +649,21 @@ export function CardSettings(props: CardSettingsProps) {
 
         {card.type === 'extension' ? (
           <div className="flex flex-col gap-3 rounded-tile border border-border bg-surface-raised/50 p-3">
-            <span className="text-caption text-foreground-subtle">
-              {t('dashboard.cardSettings.askedByThePackage', 'Asked by the package')}
-            </span>
+            {card.source.kind === 'package' ? (
+              <span className="text-caption text-foreground-subtle">
+                {t('dashboard.cardSettings.askedByThePackage', 'Asked by the package')}
+              </span>
+            ) : (
+              <span className="flex items-center justify-between gap-2 text-caption text-foreground-subtle">
+                {t('dashboard.cardSettings.askedByTheIntegration', 'Asked by the integration')}
+                {vendor === undefined ? null : (
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <VendorLogo vendor={vendor} size={16} />
+                    <span className="truncate">{vendor.name}</span>
+                  </span>
+                )}
+              </span>
+            )}
             <ExtensionCardSettings key={card.id} card={card} data={data} onChange={change} />
           </div>
         ) : null}

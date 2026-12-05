@@ -55,6 +55,7 @@ import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
+import { useTrustPrompt } from '@/routes/library/trust-prompt';
 import { PackageConfiguration } from '@/routes/packages/package-configuration';
 import { PackageOverview } from '@/routes/packages/package-overview';
 import { PACKAGE_STATE_OF, PackageLogo } from '@/routes/packages/package-tile';
@@ -259,13 +260,15 @@ export function PackagePage() {
       });
     },
   });
+  const trust = useTrustPrompt();
   const update = useMutation({
     /**
      * Updates it.
      *
+     * @param trustPublisher - Whether the owner said they trust the publisher (§5.12).
      * @returns It, as it now is.
      */
-    mutationFn: async () => updatePackage(packageId),
+    mutationFn: async (trustPublisher: boolean) => updatePackage(packageId, trustPublisher),
     onSettled: settle,
 
     /**
@@ -288,6 +291,20 @@ export function PackagePage() {
      * @param error - What the server answered.
      */
     onError: (error) => {
+      const subject = {
+        name: shownName,
+        publisher: detail.data?.repository?.split('/')[0] ?? null,
+        isUpdate: true,
+      };
+
+      if (
+        trust.ask(error, subject, () => {
+          update.mutate(true);
+        })
+      ) {
+        return;
+      }
+
       toast.error({
         title: t('packages.packagePage.updateFailed', 'Couldn’t update {{name}}', {
           name: shownName,
@@ -331,7 +348,7 @@ export function PackagePage() {
                   disabled: update.isPending,
                   /** Installs the newer release. */
                   onSelect: () => {
-                    update.mutate();
+                    update.mutate(false);
                   },
                 },
               ]
@@ -348,7 +365,7 @@ export function PackagePage() {
                   disabled: update.isPending,
                   /** Installs the rebuild of the same version. */
                   onSelect: () => {
-                    update.mutate();
+                    update.mutate(false);
                   },
                 },
               ]
@@ -500,7 +517,7 @@ export function PackagePage() {
                     ? {
                         /** Updates it, or reinstalls the rebuild. */
                         onUpdate: () => {
-                          update.mutate();
+                          update.mutate(false);
                         },
                       }
                     : {})}
@@ -597,6 +614,7 @@ export function PackagePage() {
           {t('packages.package.stoppingItStopsWhat', 'Stopping it stops what needs it.')}
         </span>
       </Modal>
+      {trust.prompt}
     </>
   );
 }

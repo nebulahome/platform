@@ -39,7 +39,7 @@ import {
   saveModbusTemplate,
   searchModbus,
 } from '@/library/modbus-api';
-import { ModbusAddDialog } from '@/routes/library/broker-modbus/modbus-add-dialog';
+import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
 import { ModbusDevices } from '@/routes/library/broker-modbus/modbus-devices';
 import { ModbusDiscovery } from '@/routes/library/broker-modbus/modbus-discovery';
 import { ModbusOverview } from '@/routes/library/broker-modbus/modbus-overview';
@@ -250,7 +250,7 @@ export function ModbusBrokerPage() {
   };
 
   /**
-   * Opens the add dialog at a server found.
+   * Opens the Add device wizard at a server found.
    *
    * @param server - The server.
    */
@@ -433,14 +433,17 @@ export function ModbusBrokerPage() {
             />
           ) : null}
           {canWrite && adding !== null ? (
-            <ModbusAddDialog
-              isOpen
-              found={adding.found}
-              templates={templates.data ?? []}
+            <AddDeviceWizard
+              vendor={null}
+              broker={{
+                broker: 'modbus',
+                ...(adding.found === null ? {} : { found: adding.found }),
+              }}
+              canCreateTags={can('tag:write')}
               onClose={() => {
                 setAdding(null);
+                refresh();
               }}
-              onAdded={refresh}
             />
           ) : null}
           <Modal

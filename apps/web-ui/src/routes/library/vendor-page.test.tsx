@@ -407,7 +407,7 @@ describe('a vendor page', () => {
     expect(strip.textContent).toContain('Updated by rebuilding it');
   });
 
-  it('opens the add-device dialog with the vendor, offering its models', async () => {
+  it('opens the Add device wizard on the vendor’s only connection, at its fields', async () => {
     vi.mocked(fetchVendor).mockResolvedValue(BAMBU);
     vi.mocked(fetchDevices).mockResolvedValue([]);
     renderPage('bambu-lab');
@@ -418,8 +418,10 @@ describe('a vendor page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Add device' }));
 
-    expect(screen.getByRole('dialog').textContent).toContain('Add a device');
-    expect(screen.getByLabelText('Model').textContent).toContain('X1C');
+    const wizard = screen.getByRole('dialog', { name: 'Add a Bambu Lab device' });
+
+    expect(wizard.textContent).toContain('Network address');
+    expect(screen.getByLabelText(/Printer address/u)).toBeTruthy();
   });
 
   it('holds back Add device until a vendor that asks for something has been set up', async () => {
@@ -540,18 +542,15 @@ describe('a vendor page', () => {
 });
 
 describe('the command palette’s Add device, ?add=1', () => {
-  it('opens the add-device dialog where the button would, and takes the instruction out', async () => {
+  it('opens the Add device wizard where the button would, and takes the instruction out', async () => {
     vi.mocked(fetchVendor).mockResolvedValue(BAMBU);
     vi.mocked(fetchDevices).mockResolvedValue([]);
     renderPage('bambu-lab', [], '', 'add=1');
 
-    await waitFor(() => {
-      expect(screen.getByRole('dialog').textContent).toContain('Add a device');
-    });
+    expect(await screen.findByRole('dialog', { name: 'Add a Bambu Lab device' })).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByTestId('address').textContent).toBe('');
     });
-    expect(screen.getByRole('dialog').textContent).toContain('Add a device');
   });
 
   it('is ignored, and taken out, for a vendor that has to be set up first', async () => {
@@ -594,7 +593,7 @@ describe('the devices of a vendor found on the network', () => {
     });
   });
 
-  it('open the adopt dialog from a row, and keep one that needs a password out of bulk', async () => {
+  it('open the wizard from a row, and keep one that needs a password out of bulk', async () => {
     vi.mocked(fetchVendor).mockResolvedValue({ ...BAMBU, discoverySources: ['module'] });
     vi.mocked(fetchDevices).mockResolvedValue([device({})]);
     vi.mocked(fetchDiscovered).mockResolvedValue([FOUND]);
@@ -610,7 +609,10 @@ describe('the devices of a vendor found on the network', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Adopt' }));
 
-    expect(await screen.findByRole('dialog', { name: 'Adopt Loft printer' })).toBeTruthy();
+    // It needs a password, so the wizard asks its fields before recognising it.
+    const wizard = await screen.findByRole('dialog', { name: 'Add a Bambu Lab device' });
+
+    expect(wizard.textContent).toContain('Network address');
     expect(adoptFound).not.toHaveBeenCalled();
   });
 

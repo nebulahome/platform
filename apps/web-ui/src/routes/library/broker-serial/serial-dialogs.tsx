@@ -1,12 +1,6 @@
 /**
- * The Serial broker's dialogs: Use with…, Add network port, Settings, and the Console.
- *
- * **Use with…** takes a free port to whoever will hold it: integrations whose rule matches it
- * first, then the others with serial drivers, then the brokers that take a port (Thread's radio,
- * which goes on to Thread's Set up). Containers are not offered: a port given to a managed
- * container is released from the container's own page. Step two is the line - the baud rate with
- * its presets, the rest under Advanced, filled from the driver - and step three the driver's own
- * form, which is the device dialog, with the port and line already in it.
+ * The Serial broker's dialogs: Add network port, Settings, and the Console, with the line fields
+ * the Add device wizard's Serial steps ask a port's line with.
  *
  * **The Console** holds a free port while it is open, for trying a protocol before writing its
  * integration: what crossed the port, timestamped, as text or hex; a line to send with its ending.
@@ -20,7 +14,6 @@ import {
   SERIAL_FLOW_CONTROLS,
   SERIAL_PARITIES,
   serialLineText,
-  type IntegrationVendorView,
   type SerialConsoleChunk,
   type SerialLine,
   type SerialNetworkProtocol,
@@ -30,7 +23,6 @@ import {
 import {
   AppIcon,
   Button,
-  ChoiceCard,
   cn,
   Collapse,
   GroupLabel,
@@ -41,10 +33,8 @@ import {
   SelectField,
   Switch,
   TextField,
-  WizardSteps,
 } from '@nebulahome/ui';
 
-import { ThreadLogo } from '@/components/brand-logos';
 import { translate } from '@/i18n/messages';
 import {
   closeSerialConsole,
@@ -58,10 +48,9 @@ import {
 } from '@/library/serial-api';
 import { MutationErrors } from '@/routes/library/broker-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
-import { isRecognisedBy } from '@/routes/library/serial-port-fields';
 
 /** The default line: 8N1 at 9600. */
-const DEFAULT_LINE: SerialLine = {
+export const DEFAULT_LINE: SerialLine = {
   baudRate: 9600,
   dataBits: 8,
   parity: 'none',
@@ -71,262 +60,6 @@ const DEFAULT_LINE: SerialLine = {
 
 /** The presets shown under the baud rate. */
 const BAUD_PRESETS = [9600, 19_200, 38_400, 57_600, 115_200, 460_800] as const;
-
-/** Who a port is used with. */
-export type UseWithChoice =
-  | {
-      readonly kind: 'integration';
-      readonly vendor: IntegrationVendorView;
-      readonly driverKind: string;
-    }
-  | { readonly kind: 'thread' };
-
-/** What Use with… needs. */
-export type UseWithDialogProps = {
-  readonly port: SerialPort;
-  readonly vendors: readonly IntegrationVendorView[];
-  readonly onClose: () => void;
-
-  /** Goes on to the driver's form with the port and line chosen. */
-  readonly onDevice: (vendor: IntegrationVendorView, driverKind: string, line: SerialLine) => void;
-
-  /** Goes on to Thread's Set up with the port. */
-  readonly onThread: () => void;
-};
-
-/**
- * A port's line when it is only plugged in.
- *
- * @param vendor - The integration.
- * @param driverKind - Its driver.
- * @returns The driver's line, or 8N1 at 9600.
- */
-function driverLineOf(vendor: IntegrationVendorView, driverKind: string): SerialLine {
-  return vendor.drivers.find((driver) => driver.id === driverKind)?.serial ?? DEFAULT_LINE;
-}
-
-/**
- * Renders Use with….
- *
- * @param props - See {@link UseWithDialogProps}.
- * @returns The dialog.
- */
-export function UseWithDialog(props: UseWithDialogProps) {
-  const { t } = useTranslation();
-  const { port, vendors, onClose } = props;
-  const serialVendors = vendors.filter((vendor) =>
-    vendor.drivers.some((driver) => driver.serial !== undefined),
-  );
-  const recognised = serialVendors.filter((vendor) => isRecognisedBy(port, vendor.id));
-  const others = serialVendors.filter((vendor) => !isRecognisedBy(port, vendor.id));
-  const isRadio = port.claims.some((claim) => claim.kind === 'broker');
-  const first = recognised[0] ?? others[0];
-  const [step, setStep] = useState(0);
-  const [choice, setChoice] = useState<UseWithChoice | null>(() =>
-    isRadio
-      ? { kind: 'thread' }
-      : first === undefined
-        ? null
-        : { kind: 'integration', vendor: first, driverKind: serialDriverOf(first) },
-  );
-  const [line, setLine] = useState<SerialLine>(() =>
-    choice?.kind === 'integration' ? driverLineOf(choice.vendor, choice.driverKind) : DEFAULT_LINE,
-  );
-
-  /**
-   * Picks who uses the port, and starts its line from its driver's.
-   *
-   * @param next - The choice.
-   */
-  const pick = (next: UseWithChoice): void => {
-    setChoice(next);
-
-    if (next.kind === 'integration') {
-      setLine(driverLineOf(next.vendor, next.driverKind));
-    }
-  };
-
-  /**
-   * One integration as a choice.
-   *
-   * @param vendor - The integration.
-   * @param isMatch - Whether its rule matched the port.
-   * @returns The card.
-   */
-  const vendorCard = (vendor: IntegrationVendorView, isMatch: boolean) => (
-    <ChoiceCard
-      key={vendor.id}
-      isChosen={choice?.kind === 'integration' && choice.vendor.id === vendor.id}
-      onSelect={() => {
-        pick({ kind: 'integration', vendor, driverKind: serialDriverOf(vendor) });
-      }}
-      className="items-start py-3.5"
-    >
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised font-mono text-mono-ui text-primary">
-        {vendor.name.slice(0, 1).toUpperCase()}
-      </span>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="text-ui font-medium text-foreground">{vendor.name}</span>
-        <span className="text-ui-sm leading-normal text-foreground-muted">
-          {isMatch
-            ? t('brokers.serial.useWith.matches', 'Its rule matches this cable. {{about}}', {
-                about: vendor.description,
-              })
-            : vendor.description}
-        </span>
-      </span>
-    </ChoiceCard>
-  );
-
-  return (
-    <Modal
-      isOpen
-      onClose={onClose}
-      size="large"
-      layout="card"
-      lead={<BrokerMark broker="serial" size={44} isLit />}
-      title={t('brokers.serial.useWith.title', 'Use this port')}
-      description={
-        port.usb?.serialNumber == null
-          ? port.name
-          : t('brokers.serial.useWith.line', '{{name}} · serial {{serial}}', {
-              name: port.name,
-              serial: port.usb.serialNumber,
-            })
-      }
-      footer={
-        <ModalActions>
-          <Button
-            variant="bare"
-            onClick={() => {
-              if (step === 0) {
-                onClose();
-              } else {
-                setStep(0);
-              }
-            }}
-          >
-            {step === 0 ? t('common.cancel', 'Cancel') : t('common.back', 'Back')}
-          </Button>
-          <Button
-            disabled={choice === null}
-            onClick={() => {
-              if (choice?.kind === 'thread') {
-                props.onThread();
-              } else if (choice !== null && step === 0) {
-                setStep(1);
-              } else if (choice !== null) {
-                props.onDevice(choice.vendor, choice.driverKind, line);
-              }
-            }}
-          >
-            {t('common.next', 'Next')}
-          </Button>
-        </ModalActions>
-      }
-    >
-      <div className="flex flex-col gap-4">
-        <WizardSteps
-          layout="stacked"
-          current={step}
-          steps={[
-            t('brokers.serial.useWith.who', 'Who'),
-            t('brokers.serial.useWith.portSettings', 'Port settings'),
-            t('brokers.serial.useWith.device', 'Device'),
-          ]}
-        />
-
-        {step === 0 ? (
-          <div role="radiogroup" className="flex flex-col gap-2.5">
-            {recognised.length === 0 ? null : (
-              <>
-                <GroupLabel>{t('brokers.serial.useWith.recognised', 'Recognised')}</GroupLabel>
-                {recognised.map((vendor) => vendorCard(vendor, true))}
-              </>
-            )}
-            {others.length === 0 ? null : (
-              <>
-                <GroupLabel className="mt-1.5">
-                  {t('brokers.serial.useWith.others', 'Other integrations with serial drivers')}
-                </GroupLabel>
-                {others.map((vendor) => vendorCard(vendor, false))}
-              </>
-            )}
-            <GroupLabel className="mt-1.5">
-              {t('brokers.serial.useWith.brokers', 'Brokers')}
-            </GroupLabel>
-            <ChoiceCard
-              isChosen={choice?.kind === 'thread'}
-              onSelect={() => {
-                pick({ kind: 'thread' });
-              }}
-              className="items-start py-3.5"
-            >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised">
-                <ThreadLogo width={18} height={18} />
-              </span>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-ui font-medium text-foreground">
-                  {t('brokers.serial.useWith.threadRadio', 'Thread radio')}
-                </span>
-                <span className="text-ui-sm text-foreground-muted">
-                  {t(
-                    'brokers.serial.useWith.threadLine',
-                    'For a SkyConnect or an nRF52840 dongle. Goes on to Thread’s Set up.',
-                  )}
-                </span>
-              </span>
-            </ChoiceCard>
-            <p className="text-caption leading-normal text-foreground-subtle">
-              {t(
-                'brokers.serial.useWith.containers',
-                'Containers are not offered here: a port given to a managed container is released from the container’s own page.',
-              )}
-            </p>
-          </div>
-        ) : choice?.kind === 'integration' ? (
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-3 rounded-inner border border-border px-4 py-3">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-chip bg-surface-raised font-mono text-mono-caption text-primary">
-                {choice.vendor.name.slice(0, 1).toUpperCase()}
-              </span>
-              <span className="grow text-ui text-foreground-muted">
-                {t('brokers.serial.useWith.onPort', '{{vendor}} on {{port}}', {
-                  vendor: choice.vendor.name,
-                  port: port.name,
-                })}
-              </span>
-              <Button
-                variant="bare"
-                size="compact"
-                onClick={() => {
-                  setStep(0);
-                }}
-              >
-                {t('brokers.serial.useWith.change', 'Change')}
-              </Button>
-            </div>
-            <LineFields
-              line={line}
-              driverLine={driverLineOf(choice.vendor, choice.driverKind)}
-              onChange={setLine}
-            />
-          </div>
-        ) : null}
-      </div>
-    </Modal>
-  );
-}
-
-/**
- * An integration's first serial driver.
- *
- * @param vendor - The integration.
- * @returns The driver's kind.
- */
-function serialDriverOf(vendor: IntegrationVendorView): string {
-  return vendor.drivers.find((driver) => driver.serial !== undefined)?.id ?? '';
-}
 
 /**
  * A port's line: the baud rate and its presets, the rest under Advanced.

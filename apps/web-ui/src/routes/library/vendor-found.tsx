@@ -36,10 +36,12 @@ import { dateTimeFormat, listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import { connectionOf } from '@/library/connections';
+import { needsFields } from '@/library/found-needs';
 import { adoptFound, dismissFound, fetchFound, LINK_QUERY_KEYS } from '@/library/links-api';
-import { needsSettings } from '@/routes/library/adopt-dialog';
+import { EditConnectionDialog } from '@/routes/library/add-device/edit-connection-dialog';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
-import { useMoveDevice } from '@/routes/library/use-move-device';
+import { useMoveDevice, type MoveGoingOn } from '@/routes/library/use-move-device';
 
 /** The sizes a page of the table can be. */
 const SIZES = [10, 20, 50] as const;
@@ -80,7 +82,9 @@ export function VendorFound(props: VendorFoundProps) {
   const { t } = useTranslation();
   const { vendor, canAdopt, onOpenDevices, onAdopt } = props;
   const queryClient = useQueryClient();
-  const mover = useMoveDevice();
+  // A move the hub asked something about goes on in the Change connection dialog.
+  const [goingOn, setGoingOn] = useState<MoveGoingOn | null>(null);
+  const mover = useMoveDevice(setGoingOn);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [page, setPage] = useState(1);
   const [size, setSize] = useState<number>(SIZES[0]);
@@ -264,7 +268,7 @@ export function VendorFound(props: VendorFoundProps) {
    * @returns True when it can be adopted in bulk.
    */
   const isPickable = (row: DiscoveredDevice): boolean =>
-    !row.isDismissed && row.movedFrom === null && !needsSettings(row, vendor);
+    !row.isDismissed && row.movedFrom === null && !needsFields(row, vendor);
   const pageIds = shown.filter(isPickable).map((each) => each.id);
   const onItsOwn = t(
     'library.vendorFound.adoptOnItsOwn',
@@ -558,6 +562,17 @@ export function VendorFound(props: VendorFoundProps) {
           />
         </Card>
       )}
+
+      <EditConnectionDialog
+        key={goingOn === null ? 'move-shut' : goingOn.found.id}
+        device={goingOn?.device ?? null}
+        vendor={vendor}
+        connection={connectionOf(vendor, goingOn?.device.connectionId ?? null)}
+        {...(goingOn === null ? {} : { values: goingOn.found.transportConfig, step: goingOn.step })}
+        onClose={() => {
+          setGoingOn(null);
+        }}
+      />
     </div>
   );
 }

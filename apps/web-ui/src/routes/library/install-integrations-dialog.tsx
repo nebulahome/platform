@@ -21,6 +21,7 @@ import { CatalogueRow, Installs, Stars } from '@/components/catalogue/catalogue-
 import { ListingLogo } from '@/components/catalogue/listing-logo';
 import { toMessage } from '@/lib/error-message';
 import { integrationActionOf, needsTrust } from '@/lib/install-effects';
+import { trustRequiredOf } from '@/lib/trust';
 import { useCatalogueSearch } from '@/lib/use-catalogue-search';
 import {
   fetchIntegrationDetail,
@@ -29,6 +30,7 @@ import {
 } from '@/library/integration-catalogue-api';
 import { useIntegrationInstall } from '@/library/use-integration-install';
 import { IntegrationCatalogueItem } from '@/routes/library/integration-catalogue-item';
+import { useTrustPrompt } from '@/routes/library/trust-prompt';
 
 /** What a row's line of facts needs. */
 type FactsProps = {
@@ -137,6 +139,7 @@ export function InstallIntegrationsDialog(props: InstallIntegrationsDialogProps)
      */
     queryFn: async ({ signal }) => fetchIntegrationDetail(picked?.id ?? '', signal),
   });
+  const trust = useTrustPrompt();
   const install = useIntegrationInstall((reply) => {
     setPicked(null);
     onInstalled(reply);
@@ -164,167 +167,203 @@ export function InstallIntegrationsDialog(props: InstallIntegrationsDialogProps)
   };
 
   const action = picked === null ? null : integrationActionOf(picked);
-  const isBlocked =
-    picked?.latest == null || (action?.kind === 'install' && needsTrust(picked) && !isTrusted);
+  const isBlocked = picked?.latest == null || (needsTrust(picked) && !isTrusted);
 
   return (
-    <CatalogueDialog
-      isOpen={isOpen}
-      onClose={close}
-      title={t('library.installIntegrationsDialog.installAnIntegration', 'Install an integration')}
-      subtitle={t(
-        'library.installIntegrationsDialog.fromTheCommunityHub',
-        'From the Community Hub, and the integrations folder on this machine',
-      )}
-      icon="library"
-      item={
-        picked === null
-          ? null
-          : {
-              name: picked.name,
-              backLabel: t('library.installIntegrationsDialog.results', 'Results'),
+    <>
+      <CatalogueDialog
+        isOpen={isOpen}
+        onClose={close}
+        title={t(
+          'library.installIntegrationsDialog.installAnIntegration',
+          'Install an integration',
+        )}
+        subtitle={t(
+          'library.installIntegrationsDialog.fromTheCommunityHub',
+          'From the Community Hub, and the integrations folder on this machine',
+        )}
+        icon="library"
+        item={
+          picked === null
+            ? null
+            : {
+                name: picked.name,
+                backLabel: t('library.installIntegrationsDialog.results', 'Results'),
 
-              /** Goes back to the results. */
-              onBack: () => {
-                pick(null);
-              },
-            }
-      }
-      search={search}
-      onSearch={setSearch}
-      searchLabel={t(
-        'library.installIntegrationsDialog.searchTheCommunityHub',
-        'Search the Community Hub',
-      )}
-      searchPlaceholder={t(
-        'library.installIntegrationsDialog.searchIntegrationsBrandsModels',
-        'Search integrations, brands, models',
-      )}
-      status={
-        results.hubError === null ? (
-          results.isPending ? (
-            t('library.installIntegrationsDialog.askingTheHub', 'Asking the Hub…')
-          ) : results.query === '' ? (
-            t('library.installIntegrationsDialog.resultCount', {
-              count: results.items.length,
-              more: results.hasMore ? '+' : '',
-              defaultValue_one: '{{count}}{{more}} result',
-              defaultValue_other: '{{count}}{{more}} results',
-            })
+                /** Goes back to the results. */
+                onBack: () => {
+                  pick(null);
+                },
+              }
+        }
+        search={search}
+        onSearch={setSearch}
+        searchLabel={t(
+          'library.installIntegrationsDialog.searchTheCommunityHub',
+          'Search the Community Hub',
+        )}
+        searchPlaceholder={t(
+          'library.installIntegrationsDialog.searchIntegrationsBrandsModels',
+          'Search integrations, brands, models',
+        )}
+        status={
+          results.hubError === null ? (
+            results.isPending ? (
+              t('library.installIntegrationsDialog.askingTheHub', 'Asking the Hub…')
+            ) : results.query === '' ? (
+              t('library.installIntegrationsDialog.resultCount', {
+                count: results.items.length,
+                more: results.hasMore ? '+' : '',
+                defaultValue_one: '{{count}}{{more}} result',
+                defaultValue_other: '{{count}}{{more}} results',
+              })
+            ) : (
+              t('library.installIntegrationsDialog.resultsFor', {
+                count: results.items.length,
+                more: results.hasMore ? '+' : '',
+                query: results.query,
+                defaultValue_one: '{{count}}{{more}} result for “{{query}}”',
+                defaultValue_other: '{{count}}{{more}} results for “{{query}}”',
+              })
+            )
           ) : (
-            t('library.installIntegrationsDialog.resultsFor', {
-              count: results.items.length,
-              more: results.hasMore ? '+' : '',
-              query: results.query,
-              defaultValue_one: '{{count}}{{more}} result for “{{query}}”',
-              defaultValue_other: '{{count}}{{more}} results for “{{query}}”',
-            })
-          )
-        ) : (
-          <span role="status" className="text-warning">
-            {t(
-              'library.installIntegrationsDialog.huberrorTheLocalFolder',
-              "{{hubError}}. The local folder's files are listed still.",
-              { hubError: results.hubError },
-            )}
-          </span>
-        )
-      }
-      footer={
-        picked === null || action === null ? undefined : (
-          <>
-            <span />
-            <div className="flex items-center gap-2.5">
-              <Button variant="bare" disabled={install.isPending} onClick={close}>
-                {action.kind === 'open' ? t('common.close', 'Close') : t('common.cancel', 'Cancel')}
-              </Button>
-              {action.kind === 'open' ? (
-                <Button
-                  onClick={() => {
-                    onOpen(picked.id);
-                  }}
-                >
-                  {action.label}
-                </Button>
-              ) : (
-                <Button
-                  isBusy={install.isPending}
-                  disabled={isBlocked}
-                  onClick={() => {
-                    install.mutate({
-                      vendorId: picked.id,
-                      version: action.kind === 'update' ? action.version : undefined,
-                    });
-                  }}
-                >
-                  {action.label}
-                </Button>
+            <span role="status" className="text-warning">
+              {t(
+                'library.installIntegrationsDialog.huberrorTheLocalFolder',
+                "{{hubError}}. The local folder's files are listed still.",
+                { hubError: results.hubError },
               )}
-            </div>
+            </span>
+          )
+        }
+        footer={
+          picked === null || action === null ? undefined : (
+            <>
+              <span />
+              <div className="flex items-center gap-2.5">
+                <Button variant="bare" disabled={install.isPending} onClick={close}>
+                  {action.kind === 'open'
+                    ? t('common.close', 'Close')
+                    : t('common.cancel', 'Cancel')}
+                </Button>
+                {action.kind === 'open' ? (
+                  <Button
+                    onClick={() => {
+                      onOpen(picked.id);
+                    }}
+                  >
+                    {action.label}
+                  </Button>
+                ) : (
+                  <Button
+                    isBusy={install.isPending}
+                    disabled={isBlocked}
+                    onClick={() => {
+                      const request = {
+                        vendorId: picked.id,
+                        version: action.kind === 'update' ? action.version : undefined,
+                      };
+
+                      install.mutate(
+                        { ...request, trustPublisher: isTrusted },
+                        {
+                          /**
+                           * Asks the owner's trust when the API holds the release back for it.
+                           *
+                           * @param error - What failed.
+                           */
+                          onError: (error) => {
+                            trust.ask(
+                              error,
+                              {
+                                name: picked.name,
+                                publisher:
+                                  detail.data?.owner ?? picked.repository?.split('/')[0] ?? null,
+                                isUpdate: picked.installedVersion !== null,
+                              },
+                              () => {
+                                install.mutate({ ...request, trustPublisher: true });
+                              },
+                            );
+                          },
+                        },
+                      );
+                    }}
+                  >
+                    {action.label}
+                  </Button>
+                )}
+              </div>
+            </>
+          )
+        }
+      >
+        {picked === null ? (
+          <>
+            {results.error === null ? null : (
+              <p role="alert" className="px-1 text-ui text-danger">
+                {toMessage(results.error)}
+              </p>
+            )}
+            {!results.isPending && results.error === null && results.items.length === 0 ? (
+              <p className="px-1 py-6 text-center text-ui text-foreground-subtle">
+                {results.query === ''
+                  ? t(
+                      'library.installIntegrationsDialog.noIntegrationToOffer',
+                      'No integration to offer yet.',
+                    )
+                  : t(
+                      'library.installIntegrationsDialog.noIntegrationMatchesQuery',
+                      'No integration matches “{{query}}”.',
+                      { query: results.query },
+                    )}
+              </p>
+            ) : null}
+            <ul className="flex flex-col">
+              {results.items.map((listing) => (
+                <CatalogueRow
+                  key={`${listing.origin}:${listing.id}`}
+                  logo={<ListingLogo listing={listing} size={48} />}
+                  name={listing.name}
+                  isOfficial={listing.isOfficial}
+                  description={listing.description}
+                  facts={<Facts listing={listing} />}
+                  isInstalled={
+                    listing.installedVersion !== null && !listing.hasUpdate && !listing.hasNewBuild
+                  }
+                  onOpen={() => {
+                    pick(listing);
+                  }}
+                />
+              ))}
+            </ul>
+            {results.hasMore ? (
+              <Button
+                variant="ghost"
+                className="self-center"
+                isBusy={results.isLoadingMore}
+                onClick={results.loadMore}
+              >
+                {t('library.installIntegrationsDialog.showMore', 'Show more')}
+              </Button>
+            ) : null}
           </>
-        )
-      }
-    >
-      {picked === null ? (
-        <>
-          {results.error === null ? null : (
-            <p role="alert" className="px-1 text-ui text-danger">
-              {toMessage(results.error)}
-            </p>
-          )}
-          {!results.isPending && results.error === null && results.items.length === 0 ? (
-            <p className="px-1 py-6 text-center text-ui text-foreground-subtle">
-              {results.query === ''
-                ? t(
-                    'library.installIntegrationsDialog.noIntegrationToOffer',
-                    'No integration to offer yet.',
-                  )
-                : t(
-                    'library.installIntegrationsDialog.noIntegrationMatchesQuery',
-                    'No integration matches “{{query}}”.',
-                    { query: results.query },
-                  )}
-            </p>
-          ) : null}
-          <ul className="flex flex-col">
-            {results.items.map((listing) => (
-              <CatalogueRow
-                key={`${listing.origin}:${listing.id}`}
-                logo={<ListingLogo listing={listing} size={48} />}
-                name={listing.name}
-                isOfficial={listing.isOfficial}
-                description={listing.description}
-                facts={<Facts listing={listing} />}
-                isInstalled={
-                  listing.installedVersion !== null && !listing.hasUpdate && !listing.hasNewBuild
-                }
-                onOpen={() => {
-                  pick(listing);
-                }}
-              />
-            ))}
-          </ul>
-          {results.hasMore ? (
-            <Button
-              variant="ghost"
-              className="self-center"
-              isBusy={results.isLoadingMore}
-              onClick={results.loadMore}
-            >
-              {t('library.installIntegrationsDialog.showMore', 'Show more')}
-            </Button>
-          ) : null}
-        </>
-      ) : (
-        <IntegrationCatalogueItem
-          listing={picked}
-          detail={detail.data}
-          isTrusted={isTrusted}
-          onTrustChange={setTrusted}
-          error={install.error === null ? null : toMessage(install.error)}
-          isInstalling={install.isPending}
-        />
-      )}
-    </CatalogueDialog>
+        ) : (
+          <IntegrationCatalogueItem
+            listing={picked}
+            detail={detail.data}
+            isTrusted={isTrusted}
+            onTrustChange={setTrusted}
+            error={
+              install.error === null || trustRequiredOf(install.error) !== null
+                ? null
+                : toMessage(install.error)
+            }
+            isInstalling={install.isPending}
+          />
+        )}
+      </CatalogueDialog>
+      {trust.prompt}
+    </>
   );
 }

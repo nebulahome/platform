@@ -96,7 +96,10 @@ function PickerBody(props: PickerBodyProps) {
   const [family, setFamily] = useState<EntityFamily | null>(null);
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set(value));
 
-  const deviceNames = new Map(directory.devices.map((device) => [device.id, device.name]));
+  // By entity: an entity names its device by uuid, and a device view carries its slug instead.
+  const deviceNames = new Map(
+    directory.devices.flatMap((device) => device.entityIds.map((id) => [id, device.name] as const)),
+  );
   // A disabled entity is offered nowhere; one already chosen still shows among the chosen.
   const choosable = directory.entities.filter(
     (entity) => entity.isEnabled && (accept?.(entity) ?? true),
@@ -107,11 +110,7 @@ function PickerBody(props: PickerBodyProps) {
   const shown = choosable.filter(
     (entity) =>
       (family === null || entityFamilyOf(entity) === family) &&
-      pickerMatches(
-        entity,
-        entity.deviceId === null ? null : (deviceNames.get(entity.deviceId) ?? null),
-        query,
-      ),
+      pickerMatches(entity, deviceNames.get(entity.entityId) ?? null, query),
   );
   const tree = buildEntityTree({
     areas: directory.areas,

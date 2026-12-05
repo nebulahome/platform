@@ -24,7 +24,7 @@ const CHOICES: DeviceChoices = {
     { value: 'study', label: 'Study' },
   ],
   models: ['P1S'],
-  transports: ['mqtt'],
+  connections: ['Cloud'],
   tags: [],
   hasParts: false,
 };
@@ -93,7 +93,7 @@ describe('DeviceFilterButton', () => {
     const { onChange } = renderOpen({
       ...CHOICES,
       models: ['P1S', 'X1C'],
-      transports: ['mqtt', 'shelly/rpc'],
+      connections: ['Local network', 'Matter'],
       tags: [{ value: 'tag-1', label: 'Exterior' }],
       hasParts: true,
     });
@@ -102,8 +102,8 @@ describe('DeviceFilterButton', () => {
 
     expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
       'Any connection',
-      'MQTT',
-      'RPC',
+      'Local network',
+      'Matter',
     ]);
     expect(screen.getByRole('combobox', { name: /^Model/u })).toBeTruthy();
     expect(screen.getByRole('combobox', { name: /^Tag/u })).toBeTruthy();

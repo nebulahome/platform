@@ -10,9 +10,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 
-import type { IntegrationVendorView, SerialLine, SerialPort } from '@nebulahome/contracts';
+import type { SerialPort } from '@nebulahome/contracts';
 import { AppIcon, Button, ConfirmDialog, HeroFact, TabPanel, type MenuItem } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -29,20 +28,18 @@ import {
   releaseSerialPort,
   SERIAL_QUERY_KEYS,
 } from '@/library/serial-api';
+import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
 import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
 import {
   ConsoleDialog,
   NetworkPortDialog,
   SerialSettingsDialog,
-  UseWithDialog,
 } from '@/routes/library/broker-serial/serial-dialogs';
 import {
   SerialDevices,
   SerialOverview,
   SerialPorts,
 } from '@/routes/library/broker-serial/serial-tabs';
-import { devicePath } from '@/routes/library/device/device-path';
-import { DeviceDialog } from '@/routes/library/device-dialog';
 import { useVendorsById } from '@/routes/library/transport-marks';
 import { useAreas } from '@/routes/library/use-areas';
 
@@ -55,13 +52,6 @@ type SerialTab = (typeof TABS)[number];
 /** A dialog the page has open. */
 type Open =
   | { readonly kind: 'use'; readonly port: SerialPort }
-  | {
-      readonly kind: 'device';
-      readonly port: SerialPort;
-      readonly vendor: IntegrationVendorView;
-      readonly driverKind: string;
-      readonly line: SerialLine;
-    }
   | { readonly kind: 'release'; readonly port: SerialPort }
   | { readonly kind: 'console'; readonly port: SerialPort }
   | { readonly kind: 'network' }
@@ -74,7 +64,6 @@ type Open =
  */
 export function SerialBrokerPage() {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const can = useSession((state) => state.can);
   const canConfigure = can('integration:configure');
@@ -337,36 +326,13 @@ export function SerialBrokerPage() {
           ) : null}
 
           {open?.kind === 'use' ? (
-            <UseWithDialog
-              port={open.port}
-              vendors={[...vendors.values()]}
+            <AddDeviceWizard
+              vendor={null}
+              broker={{ broker: 'serial', port: open.port }}
+              canCreateTags={can('tag:write')}
               onClose={() => {
-                setOpen(null);
-              }}
-              onThread={() => {
-                setOpen(null);
-                void navigate(`/brokers/thread?setup=${open.port.id}`);
-              }}
-              onDevice={(vendor, driverKind, line) => {
-                setOpen({ kind: 'device', port: open.port, vendor, driverKind, line });
-              }}
-            />
-          ) : null}
-          {open?.kind === 'device' ? (
-            <DeviceDialog
-              target={{
-                mode: 'create',
-                vendor: open.vendor,
-                kind: open.driverKind,
-                serial: { portId: open.port.id, line: open.line },
-              }}
-              onClose={() => {
-                setOpen(null);
-              }}
-              onSaved={(device) => {
                 setOpen(null);
                 refresh();
-                void navigate(devicePath(device.id));
               }}
             />
           ) : null}

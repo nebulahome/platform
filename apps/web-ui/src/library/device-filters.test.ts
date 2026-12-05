@@ -123,13 +123,16 @@ describe('matchesFilter', () => {
     expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, areaKey: 'kitchen' })).toBe(false);
   });
 
-  it('narrows by model - the driver for a device that reported none - transport and tag', () => {
+  it('narrows by model - the driver for a device that reported none - connection and tag', () => {
     const unnamed = { ...PRINTER, model: null, tagIds: ['tag-1'] };
+    const matter = { ...OPEN_FILTER, connection: 'Matter' };
 
     expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, model: 'P1S' })).toBe(true);
     expect(matchesFilter(unnamed, [], { ...OPEN_FILTER, model: 'Printer' })).toBe(true);
-    expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, transport: 'mqtt' })).toBe(true);
-    expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, transport: 'http' })).toBe(false);
+    expect(matchesFilter(PRINTER, [], matter, { connectionName: 'Matter' })).toBe(true);
+    expect(matchesFilter(PRINTER, [], matter, { connectionName: 'Local network' })).toBe(false);
+    // A device no connection reaches (a package's, a virtual one) matches no connection.
+    expect(matchesFilter(PRINTER, [], matter, { connectionName: undefined })).toBe(false);
     expect(matchesFilter(unnamed, [], { ...OPEN_FILTER, tagId: 'tag-1' })).toBe(true);
     expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, tagId: 'tag-1' })).toBe(false);
   });
@@ -200,7 +203,7 @@ describe('DEVICE_FILTER_CODEC', () => {
       ...OPEN_FILTER,
       statuses: ['unreachable', 'update'] as const,
       model: 'P1S',
-      transport: 'mqtt',
+      connection: 'Matter',
       tagId: 'tag-1',
       show: 'parts' as const,
       isLinked: true,
@@ -210,7 +213,7 @@ describe('DEVICE_FILTER_CODEC', () => {
     expect(written).toEqual({
       status: 'unreachable,update',
       model: 'P1S',
-      via: 'mqtt',
+      via: 'Matter',
       tag: 'tag-1',
       show: 'parts',
       linked: '1',

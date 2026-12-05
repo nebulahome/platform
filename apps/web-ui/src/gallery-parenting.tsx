@@ -97,6 +97,7 @@ function found(fields: { id: string; model: string; address: string; dismissedAt
     modelCode: null,
     swVersion: null,
     transportConfig: {},
+    connectionId: 'modbus',
     isDismissed: fields.dismissedAt !== undefined,
     dismissedAt: fields.dismissedAt ?? null,
     firstSeenAt: new Date(Date.now() - 600_000),

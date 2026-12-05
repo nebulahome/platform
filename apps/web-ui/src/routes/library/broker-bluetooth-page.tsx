@@ -10,7 +10,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
 
 import type { BluetoothScanMode, BluetoothScanner } from '@nebulahome/contracts';
 import { AppIcon, Button, HeroFact, TabPanel, toast } from '@nebulahome/ui';
@@ -20,7 +19,6 @@ import { toastFailure } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import {
-  addBluetoothDevice,
   BLUETOOTH_QUERY_KEYS,
   fetchBluetoothDevices,
   fetchBluetoothFound,
@@ -34,6 +32,7 @@ import {
   updateBluetoothProxy,
 } from '@/library/bluetooth-api';
 import { BROKER_QUERY_KEYS, BROKER_REFRESH_MS } from '@/library/brokers-api';
+import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
 import {
   AddProxyDialog,
   AdapterOffConfirm,
@@ -47,7 +46,6 @@ import {
   BluetoothScanners,
 } from '@/routes/library/broker-bluetooth/bluetooth-tabs';
 import { BrokerFailedNote, BrokerPage, BrokerSettingsButton } from '@/routes/library/broker-page';
-import { devicePath } from '@/routes/library/device/device-path';
 import { useVendorsById } from '@/routes/library/transport-marks';
 import { useAreas } from '@/routes/library/use-areas';
 
@@ -81,13 +79,14 @@ export type BluetoothBrokerPageProps = {
  */
 export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const can = useSession((state) => state.can);
   const canConfigure = can('integration:configure');
   const canWrite = can('device:write');
   const [tab, setTab] = useTab<BluetoothTab>(TABS);
   const [isAddingProxy, setAddingProxy] = useState(false);
+  // The address whose Add opened the wizard.
+  const [adding, setAdding] = useState<string | null>(null);
   const [isConfiguring, setConfiguring] = useState(false);
   const [stopping, setStopping] = useState<BluetoothScanner | null>(null);
   const [isTurningOff, setTurningOff] = useState(false);
@@ -136,30 +135,6 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
     void queryClient.invalidateQueries({ queryKey: BROKER_QUERY_KEYS.brokers });
   };
 
-  const add = useMutation({
-    /**
-     * Adds a device heard to the house.
-     *
-     * @param request - Its address, and the driver when several recognise it.
-     * @param request.address - The address.
-     * @param request.kind - The driver.
-     * @returns Its id.
-     */
-    mutationFn: async (request: { readonly address: string; readonly kind: string | null }) =>
-      addBluetoothDevice(request.address, request.kind ?? undefined),
-    onSettled: refresh,
-
-    /**
-     * Opens it.
-     *
-     * @param deviceId - The device.
-     */
-    onSuccess: (deviceId) => {
-      void navigate(devicePath(deviceId));
-    },
-    onError: toastFailure(t('brokers.bluetooth.addFailed', 'Couldn’t add the device')),
-  });
-  const addingAddress = add.isPending ? add.variables.address : undefined;
   const ignore = useMutation({
     /**
      * Ignores an address, or stops.
@@ -345,11 +320,10 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
                   setTab('scanners');
                 }}
                 onAddProxy={openAddProxy}
-                addingAddress={addingAddress}
                 onAdd={
                   canWrite
                     ? (each) => {
-                        add.mutate({ address: each.address, kind: each.claims[0]?.kind ?? null });
+                        setAdding(each.address);
                       }
                     : undefined
                 }
@@ -391,11 +365,10 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
                 isForwardingAll={current.isForwardingAll}
                 hasLease={props.hasLease ?? true}
                 {...(props.openAddress === undefined ? {} : { openAddress: props.openAddress })}
-                addingAddress={addingAddress}
                 onAdd={
                   canWrite
                     ? (item) => {
-                        add.mutate({ address: item.address, kind: item.claims[0]?.kind ?? null });
+                        setAdding(item.address);
                       }
                     : undefined
                 }
@@ -446,6 +419,17 @@ export function BluetoothBrokerPage(props: BluetoothBrokerPageProps) {
             </TabPanel>
           ) : null}
 
+          {adding === null ? null : (
+            <AddDeviceWizard
+              vendor={null}
+              broker={{ broker: 'bluetooth', address: adding }}
+              canCreateTags={can('tag:write')}
+              onClose={() => {
+                setAdding(null);
+                refresh();
+              }}
+            />
+          )}
           {isAddingProxy ? (
             <AddProxyDialog
               roomOf={roomOf}

@@ -52,6 +52,7 @@ import {
 import { viewOf } from '@/extensions/sdk-ui';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
+import { deviceMatches } from '@/library/device-match';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { EntityField as HouseEntityField } from '@/routes/library/entity-field';
 import { EntityPicker as HouseEntityPicker } from '@/routes/library/entity-picker/entity-picker';
@@ -136,11 +137,8 @@ function DeviceField(props: DeviceFieldProps) {
     queryKey: LIBRARY_QUERY_KEYS.devices,
     queryFn: signalled(fetchDevices),
   });
-  const matching = (devices.data ?? []).filter(
-    (device) =>
-      (vendor === undefined || device.vendorId === vendor) &&
-      (drivers?.includes(device.driverId) ?? true) &&
-      (models === undefined || (device.model !== null && models.includes(device.model))),
+  const matching = (devices.data ?? []).filter((device) =>
+    deviceMatches(device, { vendor, drivers, models }),
   );
 
   return (

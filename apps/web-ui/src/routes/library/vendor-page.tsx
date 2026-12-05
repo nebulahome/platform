@@ -41,10 +41,10 @@ import { signalled } from '@/lib/signalled';
 import { useAddressOnce } from '@/lib/use-address-once';
 import { useTab } from '@/lib/use-tab';
 import { fetchDevices, fetchDiscovered, fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { LINK_QUERY_KEYS } from '@/library/links-api';
+import { addableConnections } from '@/library/connections';
 import { addsDevicesByItself } from '@/library/vendor-health';
 import { vendorStatusOf } from '@/library/vendor-status';
-import { AdoptDialog } from '@/routes/library/adopt-dialog';
+import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { DeviceDialog, type DeviceDialogTarget } from '@/routes/library/device-dialog';
 import { useNetworkScan, type ScanOutcome } from '@/routes/library/use-network-scan';
@@ -114,7 +114,8 @@ export function VendorPage() {
   const canRemove = can('device:delete');
   const canCreateTags = can('tag:write');
   const [open, setOpen] = useState<DeviceDialogTarget | null>(null);
-  const [adopting, setAdopting] = useState<DiscoveredDevice | null>(null);
+  // The Add device wizard, open: from the button, or on a device found on the network.
+  const [adding, setAdding] = useState<{ readonly found?: DiscoveredDevice } | null>(null);
   const [isSettingUp, setSettingUp] = useState(false);
   const [isOpeningPage, setOpeningPage] = useState(false);
   const [tab, setTab] = useTab<VendorTab>(TABS);
@@ -209,42 +210,29 @@ export function VendorPage() {
       value === '1' &&
       found !== undefined &&
       canWrite &&
-      !isAutomatic &&
+      addableConnections(found).length > 0 &&
       !found.needsSetup &&
-      !found.needsAccount &&
       !found.needsPackage
     ) {
-      setOpen({
-        mode: 'create',
-        vendor: found,
-      });
+      setAdding({});
     }
   });
 
   const addButton =
-    found !== undefined && canWrite && !isAutomatic ? (
+    found !== undefined && canWrite && addableConnections(found).length > 0 ? (
       <Button
         size="compact"
-        disabled={found.needsSetup || found.needsAccount || found.needsPackage}
+        disabled={found.needsSetup || found.needsPackage}
         title={
           found.needsPackage
             ? (found.packageProblems[0] ??
               t('library.vendor.packageItNeedsIs', 'A package it needs is not running'))
             : found.needsSetup
               ? t('library.vendor.setUpNameFirst', 'Set up {{name}} first', { name: found.name })
-              : found.needsAccount
-                ? found.account === null
-                  ? t('library.vendor.signInFirst', 'Sign in to an account first')
-                  : t('library.vendor.signInToFirst', 'Sign in to a {{name}} first', {
-                      name: found.account.name,
-                    })
-                : undefined
+              : undefined
         }
         onClick={() => {
-          setOpen({
-            mode: 'create',
-            vendor: found,
-          });
+          setAdding({});
         }}
       >
         <AppIcon id="plus" size={14} />
@@ -500,7 +488,9 @@ export function VendorPage() {
                   onOpenDevices={() => {
                     setTab('devices');
                   }}
-                  onAdopt={setAdopting}
+                  onAdopt={(device) => {
+                    setAdding({ found: device });
+                  }}
                 />
               </TabPanel>
             ) : null}
@@ -554,13 +544,7 @@ export function VendorPage() {
       <DeviceDialog
         // Keyed on the target, so the dialog is a fresh one each time it opens and its fields
         // start from what the row holds rather than from what the last one held.
-        key={
-          open === null
-            ? 'device-shut'
-            : open.mode === 'create'
-              ? 'device-create'
-              : `device-${open.device.id}`
-        }
+        key={open === null ? 'device-shut' : `device-${open.device.id}`}
         target={open}
         canRemove={canRemove}
         canCreateTags={canCreateTags}
@@ -581,27 +565,14 @@ export function VendorPage() {
         }}
       />
 
-      <AdoptDialog
-        key={adopting?.id ?? 'adopt-shut'}
-        target={
-          adopting === null || found === undefined
-            ? null
-            : {
-                device: adopting,
-                vendor: found,
-              }
-        }
+      <AddDeviceWizard
+        // A fresh wizard each time it opens, so it starts at its first step.
+        key={adding === null ? 'add-shut' : (adding.found?.id ?? 'add-open')}
+        vendor={adding === null || found === undefined ? null : found}
+        {...(adding?.found === undefined ? {} : { found: adding.found })}
         canCreateTags={canCreateTags}
         onClose={() => {
-          setAdopting(null);
-        }}
-        onAdopted={() => {
-          setAdopting(null);
-          void queryClient.invalidateQueries({ queryKey: LINK_QUERY_KEYS.found });
-          void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.discovered });
-          void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.devices });
-          void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.vendors });
-          void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.tags });
+          setAdding(null);
         }}
       />
 

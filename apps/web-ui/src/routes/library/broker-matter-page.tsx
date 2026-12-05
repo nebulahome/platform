@@ -8,8 +8,8 @@
  * Overview is the health strip, the devices added last and what the broker is, with a callout
  * when the controller failed or cannot hear the house's network. Devices is every device of the
  * fabric, a bridge with each device behind it. Network is the fabric as a map: what each node
- * reaches the house through, Wi-Fi or Thread, and how well. Add device opens the dialog that takes the pairing
- * code another app shares and follows the commissioning; closing it before the device joined the
+ * reaches the house through, Wi-Fi or Thread, and how well. Add device opens the Add device wizard on Matter's
+ * steps: the pairing code, the commissioning, then Details; closing it before the device joined the
  * fabric stops it.
  *
  * A node is added to the house the moment it is commissioned: an integration whose rules
@@ -37,7 +37,7 @@ import {
   restartMatter,
   restoreMatterDevice,
 } from '@/library/brokers-api';
-import { AddMatterDialog } from '@/routes/library/broker-matter/add-dialog';
+import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
 import { MatterDevices } from '@/routes/library/broker-matter/matter-devices';
 import { MatterOverview } from '@/routes/library/broker-matter/matter-overview';
 import { everyRow, rowsOf } from '@/routes/library/broker-matter/matter-rows';
@@ -353,11 +353,11 @@ export function MatterBrokerPage() {
             </TabPanel>
           ) : null}
 
-          {canWrite ? (
-            <AddMatterDialog
-              isOpen={isAdding}
-              job={found.commissioning}
-              ble={found.ble}
+          {canWrite && isAdding ? (
+            <AddDeviceWizard
+              vendor={null}
+              broker={{ broker: 'matter' }}
+              canCreateTags={can('tag:write')}
               onClose={() => {
                 setIsAdding(false);
                 refresh();

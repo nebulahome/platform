@@ -1,20 +1,17 @@
 /**
- * Adding a device, or changing one: what to call it and its icon, the tags on it, which model,
- * the form its driver asks for, a Save, and - for one that exists - a Remove. (The add wizard of
- * ROOT PLAN_INTEGRATIONS_V2.md §5.9 replaces the adding half; until then it is "Add it anyway".)
+ * Changing a device: what to call it and its icon, the tags on it, which model, the options its
+ * driver asks for, a Save, and a Remove. Devices are added by the Add device wizard (ROOT
+ * PLAN_INTEGRATIONS_V2.md §5.9); this dialog keeps edit mode only.
  *
  * The vendor's drivers - served by the hub through the vendors list - say what may be picked
- * and which fields each pick brings; nothing here knows what an MQTT broker or a printer wants.
- * A vendor with one model to offer is not asked which: the choice is made silently and the form
- * is the driver's. The name starts as the model, and the server makes the device's id from it;
- * the icon starts as the driver's default and is picked from the catalogue. The name and the tags
- * come before the model because they are what a row is recognised by, and they are the same two
- * fields an entity has, drawn by the same two components. What is typed is checked against the
- * same schema the API runs, so a wrong value is underlined before a round trip and the message is
- * the one the server would have sent.
+ * and which options each pick brings; nothing here knows what an MQTT broker or a printer wants.
+ * The name and the tags come before the model because they are what a row is recognised by, and
+ * they are the same two fields an entity has, drawn by the same two components. What is typed is
+ * checked against the same schema the API runs, so a wrong value is underlined before a round
+ * trip and the message is the one the server would have sent.
  *
- * A device that exists keeps its connection here: the address and its credentials are changed
- * through a pairing, which checks the same hardware answers there first.
+ * A device keeps its connection here: the address and its credentials are changed through a
+ * pairing, which checks the same hardware answers there first.
  *
  * **Save** writes the row and the hub is asked to match it at once; the row comes back with the
  * state the hub reported, and the page shows it. What takes effect takes effect now.
@@ -38,21 +35,16 @@ import {
   MODBUS_TRANSPORT,
   MQTT_HOUSE_TRANSPORT,
   modelChoicesOf,
-  serialDeviceConfigSchema,
-  type ConnectionView,
   type DeviceView,
-  type IntegrationKind,
-  type IntegrationSetup,
   type IntegrationVendorView,
   type JsonObject,
   type ModelChoice,
-  type SerialDeviceConfig,
 } from '@nebulahome/contracts';
 import { AppIcon, Button, FormMessage, Modal, Segmented, SelectField } from '@nebulahome/ui';
 
 import { roomChoices } from '@/lib/area-tree';
 import { toMessage } from '@/lib/error-message';
-import { createDevice, deleteDevice, updateDevice } from '@/library/api';
+import { deleteDevice, updateDevice } from '@/library/api';
 import {
   errorsByField,
   initialDraft,
@@ -66,32 +58,20 @@ import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { DeviceRemovalDialog } from '@/routes/library/device-removal';
 import { ModelList } from '@/routes/library/model-list';
 import { NameIconField } from '@/routes/library/name-icon-field';
-import { SerialPortFields } from '@/routes/library/serial-port-fields';
 import { SetupForm } from '@/routes/library/setup-form';
 import { TagField } from '@/routes/library/tag-field';
 import { useVendorsById, wayName } from '@/routes/library/transport-marks';
 import { useAreas } from '@/routes/library/use-areas';
 import { useTags } from '@/routes/library/use-tags';
 
-/** What the dialog is for: a new device of a vendor, or one that exists. */
-export type DeviceDialogTarget =
-  | {
-      readonly mode: 'create';
-      readonly vendor: IntegrationVendorView;
+/** The device the dialog changes. */
+export type DeviceDialogTarget = {
+  readonly mode: 'edit';
 
-      /** The driver to start at: Serial's Use with… names the one picked. */
-      readonly kind?: string;
-
-      /** For a serial driver: the port and line chosen already, by Use with…. */
-      readonly serial?: SerialDeviceConfig;
-    }
-  | {
-      readonly mode: 'edit';
-
-      /** The device's vendor; none for the System device, which no integration reaches. */
-      readonly vendor: IntegrationVendorView | undefined;
-      readonly device: DeviceView;
-    };
+  /** The device's vendor; none for the System device, which no integration reaches. */
+  readonly vendor: IntegrationVendorView | undefined;
+  readonly device: DeviceView;
+};
 
 /** What the dialog needs. */
 export type DeviceDialogProps = {
@@ -114,119 +94,49 @@ export type DeviceDialogProps = {
   readonly onRemoved?: ((deviceId: string) => void) | undefined;
 };
 
-/** What the form holds, for both groups. */
-type Drafts = {
-  readonly transport: SetupDraft;
-  readonly options: SetupDraft;
-};
-
-/** What is wrong, per group and field, plus anything that names no field. */
+/** What is wrong, per option, plus anything that names no field. */
 type Errors = {
-  readonly transport: Readonly<Record<string, string>>;
   readonly options: Readonly<Record<string, string>>;
   readonly general: string | undefined;
 };
 
 /** Nothing wrong. */
-const NO_ERRORS: Errors = { transport: {}, options: {}, general: undefined };
-
-/** The two documents a form produces, as the API takes them. */
-type Values = {
-  readonly transportConfig: JsonObject;
-  readonly options: JsonObject;
-};
+const NO_ERRORS: Errors = { options: {}, general: undefined };
 
 /**
- * The choice an existing device was made with, or the first the vendor offers.
+ * The choice the device was made with, or the first the vendor offers.
  *
  * @param choices - What the vendor offers.
- * @param existing - The device being edited, when there is one.
+ * @param existing - The device being edited.
  * @returns The choice, or undefined for a vendor that offers nothing.
  */
 function initialChoice(
   choices: readonly ModelChoice[],
   existing: DeviceView | undefined,
 ): ModelChoice | undefined {
-  if (existing === undefined) {
-    return choices[0];
-  }
-
   return (
-    choices.find((choice) => choice.kind === existing.kind && choice.model === existing.model) ??
-    choices.find((choice) => choice.kind === existing.kind) ??
+    choices.find((choice) => choice.kind === existing?.kind && choice.model === existing.model) ??
+    choices.find((choice) => choice.kind === existing?.kind) ??
     choices[0]
   );
 }
 
 /**
- * The connection a device of a driver is reached through.
+ * The options draft a dialog starts from.
  *
- * @param vendor - The driver's vendor.
- * @param driver - The driver.
- * @param stored - The row being edited, whose connection is kept when the vendor still has it.
- * @returns The connection, or undefined for a vendor that has none reaching the driver.
- */
-function connectionFor(
-  vendor: IntegrationVendorView,
-  driver: IntegrationKind,
-  stored: DeviceView | undefined,
-): ConnectionView | undefined {
-  // shortcut: a new device is added through the first connection reaching its driver, as this
-  // dialog has no connection to pick; the add wizard (F6) asks it.
-  return (
-    vendor.connections.find((each) => each.id === stored?.connectionId) ??
-    vendor.connections.find((each) => each.driverIds.includes(driver.driverId))
-  );
-}
-
-/**
- * What a device of a driver is asked: its connection's fields as the transport group, the
- * driver's options as the options group.
- *
- * @param vendor - The driver's vendor.
- * @param driver - The driver.
- * @param stored - The row being edited, whose connection is kept when the vendor still has it.
- * @returns Both groups.
- */
-function setupOf(
-  vendor: IntegrationVendorView,
-  driver: IntegrationKind,
-  stored: DeviceView | undefined,
-): IntegrationSetup {
-  const connection = connectionFor(vendor, driver, stored);
-
-  return {
-    // The API stores the connection's constants itself; the form only asks the fields.
-    transport: { constants: {}, fields: [...(connection?.fields ?? [])] },
-    options: driver.options,
-  };
-}
-
-/**
- * The drafts a dialog starts from.
- *
- * @param vendor - The vendor whose driver's form is shown.
+ * @param vendor - The vendor whose driver's options are shown.
  * @param choice - Which driver, through the model picked.
- * @param stored - The row being edited, when there is one.
- * @returns One draft per group.
+ * @param stored - The row being edited.
+ * @returns The draft.
  */
-function draftsFor(
-  vendor: IntegrationVendorView,
+function draftFor(
+  vendor: IntegrationVendorView | undefined,
   choice: ModelChoice | undefined,
   stored: DeviceView | undefined,
-): Drafts {
-  const driver = vendor.drivers.find((each) => each.id === choice?.kind);
+): SetupDraft {
+  const driver = vendor?.drivers.find((each) => each.id === choice?.kind);
 
-  if (driver === undefined) {
-    return { transport: {}, options: {} };
-  }
-
-  const setup = setupOf(vendor, driver, stored);
-
-  return {
-    transport: initialDraft(setup.transport, stored?.transportConfig),
-    options: initialDraft(setup.options, stored?.options),
-  };
+  return driver === undefined ? {} : initialDraft(driver.options, stored?.options);
 }
 
 /**
@@ -248,7 +158,7 @@ export function DeviceDialog(props: DeviceDialogProps) {
   const rooms = roomChoices(tree);
 
   const vendor = target?.vendor;
-  const existing = target?.mode === 'edit' ? target.device : undefined;
+  const existing = target?.device;
   // The platform's own devices - the machine, a container - have no connection to set: only
   // what they are called, their icon, their tags and their room.
   const isSystem = existing !== undefined && existing.origin !== 'integration';
@@ -277,29 +187,12 @@ export function DeviceDialog(props: DeviceDialogProps) {
             broker,
         );
 
-  const preset = target?.mode === 'create' ? target : undefined;
-  const [choice, setChoice] = useState<ModelChoice | undefined>(
-    () =>
-      choices.find((each) => preset?.kind !== undefined && each.kind === preset.kind) ??
-      initialChoice(choices, existing),
+  const [choice, setChoice] = useState<ModelChoice | undefined>(() =>
+    initialChoice(choices, existing),
   );
   const driver = vendor?.drivers.find((each) => each.id === choice?.kind);
-  const setup =
-    vendor === undefined || driver === undefined ? undefined : setupOf(vendor, driver, existing);
-  // A serial driver's device is put on a port of the Serial broker, with its line.
-  const [serial, setSerial] = useState<SerialDeviceConfig | null>(() => {
-    const held = serialDeviceConfigSchema.safeParse(existing?.transportConfig['serial']);
-
-    return preset?.serial ?? (held.success ? held.data : null);
-  });
-  const serialConfig =
-    driver?.serial === undefined ? null : (serial ?? { portId: '', line: driver.serial });
-
-  const [name, setName] = useState(() => existing?.name ?? choice?.model ?? '');
-  const [isNameEdited, setNameEdited] = useState(false);
-  const [icon, setIcon] = useState<string | null>(
-    () => existing?.icon ?? driver?.defaultIcon ?? null,
-  );
+  const [name, setName] = useState(() => existing?.name ?? '');
+  const [icon, setIcon] = useState<string | null>(() => existing?.icon ?? null);
   const [tagIds, setTagIds] = useState<readonly string[]>(existing?.tagIds ?? []);
   const [areaId, setAreaId] = useState<string | null>(existing?.areaId ?? null);
   const [isEnabled, setEnabled] = useState(existing?.isEnabled ?? true);
@@ -310,62 +203,31 @@ export function DeviceDialog(props: DeviceDialogProps) {
   const [preferred, setPreferred] = useState<string | null>(existing?.linked?.preferred ?? null);
   const vendorsById = useVendorsById();
   const deviceIcons = useCatalogueIcons([icon]);
-  const [drafts, setDrafts] = useState<Drafts>(() =>
-    vendor === undefined ? { transport: {}, options: {} } : draftsFor(vendor, choice, existing),
-  );
+  const [draft, setDraft] = useState<SetupDraft>(() => draftFor(vendor, choice, existing));
   const [errors, setErrors] = useState<Errors>(NO_ERRORS);
-
-  const mode = existing === undefined ? 'complete' : 'partial';
-  const kept = {
-    transport: keptSecrets(
-      setup?.transport ?? { constants: {}, fields: [] },
-      existing?.transportConfig,
-    ),
-    options: keptSecrets(setup?.options ?? { constants: {}, fields: [] }, existing?.options),
-  };
+  const kept = keptSecrets(driver?.options ?? { constants: {}, fields: [] }, existing?.options);
 
   /**
-   * Reads both drafts, remembering what is wrong with them.
+   * Reads the options, remembering what is wrong with them.
    *
-   * @returns The values to send, or null when a field stopped them.
+   * @returns The options to send, or null when a field stopped them.
    */
-  const read = (): Values | null => {
-    if (setup === undefined) {
+  const read = (): JsonObject | null => {
+    if (driver === undefined) {
       return null;
     }
 
-    const transport = toValues(setup.transport, drafts.transport, mode);
-    const options = toValues(setup.options, drafts.options, mode);
+    const options = toValues(driver.options, draft, 'partial');
     const isNameValid = name.trim() !== '';
-    // A device that exists keeps its port: it is changed with its connection.
-    const isPortMissing =
-      existing === undefined && serialConfig !== null && serialConfig.portId === '';
 
     setErrors({
-      transport: transport.errors,
       options: options.errors,
-      general: !isNameValid
-        ? t('library.deviceDialog.deviceNeedsAName', 'The device needs a name.')
-        : isPortMissing
-          ? t('library.deviceDialog.pickAPort', 'Pick the serial port it is on.')
-          : undefined,
+      general: isNameValid
+        ? undefined
+        : t('library.deviceDialog.deviceNeedsAName', 'The device needs a name.'),
     });
 
-    const isClean =
-      isNameValid &&
-      !isPortMissing &&
-      Object.keys(transport.errors).length === 0 &&
-      Object.keys(options.errors).length === 0;
-
-    return isClean
-      ? {
-          transportConfig:
-            serialConfig === null
-              ? transport.values
-              : { ...transport.values, serial: { ...serialConfig } },
-          options: options.values,
-        }
-      : null;
+    return isNameValid && Object.keys(options.errors).length === 0 ? options.values : null;
   };
 
   /**
@@ -377,8 +239,6 @@ export function DeviceDialog(props: DeviceDialogProps) {
     const issues = serverIssuesOf(error);
 
     setErrors({
-      // "Add it anyway" names the connection's values `values`.
-      transport: errorsByField(issues, 'values'),
       options: errorsByField(issues, 'options'),
       general:
         issues.length > 0 && issues.every((issue) => issue.path.includes('.'))
@@ -389,29 +249,16 @@ export function DeviceDialog(props: DeviceDialogProps) {
 
   const save = useMutation({
     /**
-     * Writes the rows.
+     * Writes the row.
      *
-     * @param values - The two documents, as read.
+     * @param options - The options, as read.
      * @returns The device as it now stands.
      */
-    mutationFn: async (values: Values) =>
-      isSystem
-        ? updateDevice(existing.id, { name: name.trim(), icon, tagIds: [...tagIds], areaId })
-        : existing === undefined
-          ? createDevice({
-              vendorId: vendor?.id ?? '',
-              connectionId:
-                vendor === undefined || driver === undefined
-                  ? ''
-                  : (connectionFor(vendor, driver, undefined)?.id ?? ''),
-              model: choice?.model ?? '',
-              name: name.trim(),
-              ...(icon === null ? {} : { icon }),
-              tagIds: [...tagIds],
-              ...(areaId === null ? {} : { areaId }),
-              values: values.transportConfig,
-              options: values.options,
-            })
+    mutationFn: async (options: JsonObject) =>
+      existing === undefined
+        ? Promise.reject(new Error('No device to save'))
+        : isSystem
+          ? updateDevice(existing.id, { name: name.trim(), icon, tagIds: [...tagIds], areaId })
           : updateDevice(existing.id, {
               name: name.trim(),
               icon,
@@ -422,7 +269,7 @@ export function DeviceDialog(props: DeviceDialogProps) {
               ...(isLinked && preferred !== null && preferred !== existing.linked?.preferred
                 ? { preferredTransport: integrationIdSchema.parse(preferred) }
                 : {}),
-              options: values.options,
+              options,
             }),
     /**
      * Hands the written device back to the page.
@@ -464,16 +311,14 @@ export function DeviceDialog(props: DeviceDialogProps) {
   const isBusy = save.isPending || removal.isPending;
 
   /**
-   * Changes one field of one group.
+   * Changes one option.
    *
-   * @param group - Which group.
-   * @returns The change handler the form calls.
+   * @param key - Which.
+   * @param value - Its new value.
    */
-  const change =
-    (group: 'transport' | 'options') =>
-    (key: string, value: DraftValue): void => {
-      setDrafts((current) => ({ ...current, [group]: { ...current[group], [key]: value } }));
-    };
+  const change = (key: string, value: DraftValue): void => {
+    setDraft((current) => ({ ...current, [key]: value }));
+  };
 
   /**
    * Takes another model, and with it perhaps another driver and another form.
@@ -490,37 +335,14 @@ export function DeviceDialog(props: DeviceDialogProps) {
     if (next.kind !== choice?.kind) {
       // Another driver is another form: what was typed for the old one names fields the new
       // one may not have.
-      setDrafts(draftsFor(vendor, next, existing));
+      setDraft(draftFor(vendor, next, existing));
       setErrors(NO_ERRORS);
     }
-
-    if (existing === undefined && !isNameEdited) {
-      // The name still reads as the model, so it follows the pick.
-      setName(next.model);
-    }
-
-    if (existing === undefined && icon === (driver?.defaultIcon ?? null)) {
-      // The icon was the old driver's default, so it becomes the new driver's.
-      const nextDriver = vendor.drivers.find((each) => each.id === next.kind);
-
-      setIcon(nextDriver?.defaultIcon ?? null);
-    }
   };
 
-  /**
-   * Renames the device.
-   *
-   * @param value - What was typed.
-   */
-  const rename = (value: string): void => {
-    setName(value);
-    setNameEdited(true);
-  };
-
-  const title =
-    existing === undefined
-      ? t('library.deviceDialog.addADevice', 'Add a device')
-      : t('library.deviceDialog.configureName', 'Configure {{name}}', { name: existing.name });
+  const title = t('library.deviceDialog.configureName', 'Configure {{name}}', {
+    name: existing?.name ?? '',
+  });
   const description = isLinked
     ? t('library.deviceDialog.modelLinked', '{{model}} · linked', {
         model: existing?.model ?? existing?.reportedModel ?? existing?.driverName ?? '',
@@ -568,7 +390,7 @@ export function DeviceDialog(props: DeviceDialogProps) {
     }
 
     setErrors(NO_ERRORS);
-    save.mutate({ transportConfig: {}, options: {} });
+    save.mutate({});
   };
 
   // More than one model to pick from puts the models in a card of their own beside the form.
@@ -642,10 +464,10 @@ export function DeviceDialog(props: DeviceDialogProps) {
                     return;
                   }
 
-                  const values = read();
+                  const options = read();
 
-                  if (values !== null) {
-                    save.mutate(values);
+                  if (options !== null) {
+                    save.mutate(options);
                   }
                 }}
               >
@@ -656,32 +478,13 @@ export function DeviceDialog(props: DeviceDialogProps) {
         }
       >
         <div className="flex flex-col gap-4">
-          {existing !== undefined ||
-          serialConfig === null ||
-          vendor === undefined ||
-          driver?.serial === undefined ? null : (
-            <SerialPortFields
-              vendorId={vendor.id}
-              driverLine={driver.serial}
-              value={serialConfig}
-              onChange={setSerial}
-            />
-          )}
           <NameIconField
             value={name}
-            onChange={rename}
+            onChange={setName}
             icon={icon}
             onIconChange={(view) => {
               setIcon(view.id);
             }}
-            hint={
-              existing === undefined
-                ? t(
-                    'library.deviceDialog.iconStartsAsThe',
-                    "The icon starts as the driver's; pick another from the catalogue.",
-                  )
-                : undefined
-            }
             required
           />
 
@@ -756,26 +559,15 @@ export function DeviceDialog(props: DeviceDialogProps) {
             </div>
           ) : null}
 
-          {setup === undefined || isLinked ? null : (
-            <>
-              {/* A device that exists keeps its connection here: a pairing changes it. */}
-              {existing === undefined ? (
-                <SetupForm
-                  group={setup.transport}
-                  draft={drafts.transport}
-                  errors={errors.transport}
-                  kept={kept.transport}
-                  onChange={change('transport')}
-                />
-              ) : null}
-              <SetupForm
-                group={setup.options}
-                draft={drafts.options}
-                errors={errors.options}
-                kept={kept.options}
-                onChange={change('options')}
-              />
-            </>
+          {/* The connection is not changed here: a pairing changes it. */}
+          {driver === undefined || isLinked ? null : (
+            <SetupForm
+              group={driver.options}
+              draft={draft}
+              errors={errors.options}
+              kept={kept}
+              onChange={change}
+            />
           )}
 
           {existing === undefined || isSystem || isLinked ? null : (

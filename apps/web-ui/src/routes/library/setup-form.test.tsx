@@ -5,14 +5,23 @@
  * asserted is the mapping - text field, password field, switch, select - and that what is typed
  * reaches the page under the field's key.
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { integrationSetupSchema, withPollingField } from '@nebulahome/contracts';
+import { integrationSetupSchema, withPollingField, type SetupGroup } from '@nebulahome/contracts';
 
+import type * as LibraryApi from '@/library/api';
+import { fetchDevices } from '@/library/api';
 import { initialDraft } from '@/library/setup-values';
+import { aDevice } from '@/testing/fixtures';
 
 import { SetupForm } from './setup-form';
+
+vi.mock('@/library/api', async (original) => ({
+  ...(await original<typeof LibraryApi>()),
+  fetchDevices: vi.fn(),
+}));
 
 const SETUP = integrationSetupSchema.parse({
   transport: {
@@ -251,5 +260,62 @@ describe('SetupForm', () => {
 
     expect(screen.queryByLabelText('Unit id')).toBeNull();
     expect(screen.getByLabelText('Password')).toBeTruthy();
+  });
+
+  it('offers the devices a device field lets be chosen, and keeps the one chosen by its id', async () => {
+    const onChange = vi.fn();
+    const group: SetupGroup = {
+      constants: {},
+      fields: [
+        {
+          key: 'device',
+          type: 'device',
+          label: 'Plug',
+          isRequired: true,
+          vendor: 'acme',
+          drivers: ['duo'],
+        },
+      ],
+    };
+
+    vi.mocked(fetchDevices).mockResolvedValue([
+      aDevice({
+        id: 'studio-plug',
+        name: 'Studio plug',
+        vendorId: 'acme',
+        driverId: 'duo',
+        model: 'Duo',
+        areaName: 'Studio',
+      }),
+      aDevice({ id: 'hall-bulb', name: 'Hall bulb', vendorId: 'acme', driverId: 'bulb' }),
+      aDevice({ id: 'garage', name: 'Garage relay', vendorId: 'shelly', driverId: 'duo' }),
+    ]);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SetupForm group={group} draft={{}} errors={{}} kept={[]} onChange={onChange} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('radio', { name: /Studio plug/u }));
+
+    expect(screen.getByText('Studio · Duo')).toBeTruthy();
+    expect(screen.getAllByRole('radio')).toHaveLength(1);
+    expect(onChange).toHaveBeenCalledWith('device', 'studio-plug');
+  });
+
+  it('says so when no device fits a device field', async () => {
+    const group: SetupGroup = {
+      constants: {},
+      fields: [{ key: 'device', type: 'device', label: 'Plug', isRequired: true, vendor: 'acme' }],
+    };
+
+    vi.mocked(fetchDevices).mockResolvedValue([aDevice()]);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <SetupForm group={group} draft={{}} errors={{}} kept={[]} onChange={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('No device in the house works with this.')).toBeTruthy();
   });
 });

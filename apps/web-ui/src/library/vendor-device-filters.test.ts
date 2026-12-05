@@ -9,7 +9,6 @@ import type { DeviceView } from '@nebulahome/contracts';
 import { PRINTER } from '@/testing/printer-fixtures';
 
 import {
-  connectionName,
   countStandings,
   deviceAddress,
   isNarrowing,
@@ -70,15 +69,14 @@ describe('matchesVendorDevice', () => {
     expect(passes(device('C', { state: 'failed' }), { statuses: ['running'] })).toBe(false);
   });
 
-  it('narrows by room, model and transport', () => {
-    const lamp = device('Lamp', { areaKey: 'kitchen', model: 'Plus 2PM', transport: 'shelly/rpc' });
+  it('narrows by room, model and connection', () => {
+    const lamp = device('Lamp', { areaKey: 'kitchen', model: 'Plus 2PM', connectionId: 'lan' });
 
-    expect(passes(lamp, { areaKey: 'kitchen', model: 'Plus 2PM', transport: 'shelly/rpc' })).toBe(
-      true,
-    );
+    expect(passes(lamp, { areaKey: 'kitchen', model: 'Plus 2PM', connectionId: 'lan' })).toBe(true);
     expect(passes(lamp, { areaKey: 'garage' })).toBe(false);
     expect(passes(lamp, { model: 'Pro 3EM' })).toBe(false);
-    expect(passes(lamp, { transport: 'matter' })).toBe(false);
+    expect(passes(lamp, { connectionId: 'matter' })).toBe(false);
+    expect(passes(device('Hub', { connectionId: null }), { connectionId: 'lan' })).toBe(false);
   });
 
   it('keeps only the parts, or only the rest', () => {
@@ -189,7 +187,7 @@ describe('the rest', () => {
       statuses: ['failed', 'disabled'],
       areaKey: 'garage',
       model: 'H2D',
-      transport: 'bambulab/mqtt',
+      connectionId: 'mqtt',
       show: 'parts',
       isSilent: true,
       isLinked: true,
@@ -209,14 +207,11 @@ describe('the rest', () => {
     expect(isNarrowing(filter({ search: 'x' }))).toBe(true);
   });
 
-  it('names a device address and a transport', () => {
+  it('names a device address', () => {
     expect(deviceAddress(device('A', { transportConfig: { address: '10.0.0.2' } }))).toBe(
       '10.0.0.2',
     );
     expect(deviceAddress(device('B', { mac: '3C:2E:F5:A1:07:9B' }))).toBe('3C:2E:F5:A1:07:9B');
-    expect(connectionName('bambulab/mqtt')).toBe('MQTT');
-    expect(connectionName('shelly/rpc')).toBe('RPC');
-    expect(connectionName('bambulab/cloud')).toBe('Cloud');
   });
 
   it('counts the devices by standing', () => {

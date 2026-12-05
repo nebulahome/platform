@@ -4,7 +4,7 @@
  * be - the install, and the way back to the results.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -13,6 +13,7 @@ import {
   planPackage,
   searchCatalogue,
 } from '@/extensions/api';
+import { ApiError } from '@/lib/api-error';
 import { aListing, aPackage } from '@/testing/package-fixtures';
 
 import { InstallPackagesDialog } from './install-packages-dialog';
@@ -162,7 +163,55 @@ describe('InstallPackagesDialog', () => {
     await vi.waitFor(() => {
       expect(onInstalled).toHaveBeenCalled();
     });
-    expect(installPackage).toHaveBeenCalledWith('nvr');
+    expect(installPackage).toHaveBeenCalledWith('nvr', false);
+  });
+
+  it('asks for trust when the API holds the install back for it, and installs once given', async () => {
+    vi.mocked(planPackage).mockResolvedValue({
+      install: [{ id: 'nvr', version: '1.4.0', name: 'NVR' }],
+      problems: [],
+    });
+    const refusal = new ApiError({
+      code: 'CONFLICT',
+      status: 409,
+      message: 'Trust the publisher',
+      details: { reason: 'trust-required', reasons: ['code'], version: '1.4.0' },
+    });
+
+    vi.mocked(installPackage)
+      .mockRejectedValueOnce(refusal)
+      .mockRejectedValueOnce(refusal)
+      .mockResolvedValue([aPackage({ id: 'nvr', name: 'NVR' })]);
+    renderDialog();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^NVR/u }));
+    await screen.findByText('by nebulahome');
+    fireEvent.click(await screen.findByRole('button', { name: 'Install NVR' }));
+
+    const prompt = await screen.findByRole('dialog', { name: 'Install NVR' });
+
+    expect(within(prompt).getByText('Install code only from publishers you trust')).toBeTruthy();
+
+    // Not now closes it and installs nothing.
+    fireEvent.click(within(prompt).getByRole('button', { name: 'Not now' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Install NVR' })).toBeNull();
+    expect(installPackage).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Install NVR' }));
+
+    const again = await screen.findByRole('dialog', { name: 'Install NVR' });
+
+    fireEvent.click(
+      within(again).getByRole('checkbox', { name: 'I trust nebulahome, the publisher' }),
+    );
+    fireEvent.click(within(again).getByRole('button', { name: 'Install' }));
+
+    await vi.waitFor(() => {
+      expect(onInstalled).toHaveBeenCalled();
+    });
+    expect(installPackage).toHaveBeenLastCalledWith('nvr', true);
+    expect(installPackage).toHaveBeenCalledTimes(3);
   });
 
   it('says why a package cannot be installed, and does not offer to', async () => {

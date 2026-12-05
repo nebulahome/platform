@@ -42,6 +42,7 @@ import { markMatch } from '@/lib/mark-match';
 import { queryWords } from '@/lib/search-text';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
+import { connectionLabel } from '@/library/connections';
 import {
   countStandings,
   DEVICE_SORTS,
@@ -186,9 +187,9 @@ export function VendorDevicesTab(props: VendorDevicesTabProps) {
       ),
     ].map(([value, label]) => ({ value, label })),
     models: [...new Set(devices.map(modelOf))].toSorted((a, b) => names.compare(a, b)),
-    transports: [...new Set(devices.map((device) => device.transport))].toSorted((a, b) =>
-      names.compare(a, b),
-    ),
+    connections: vendor.connections
+      .filter((connection) => devices.some((device) => device.connectionId === connection.id))
+      .map((connection) => ({ value: connection.id, label: connectionLabel(connection) })),
     hasParts,
   };
 

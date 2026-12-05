@@ -5,16 +5,30 @@
  * proposes it as moved rather than following it: a device on the network claiming another's id
  * is not proof that it is that device. The owner who recognises it moves it here, which is a
  * change of the device's connection: the hub checks the same hardware answers at the new address,
- * the rest of its settings - secrets included - are kept, and it reconnects there.
+ * the rest of its settings - secrets included - are kept, and it reconnects there. When the device
+ * asks something more at its new address (a password set since), the move goes on in the Change
+ * connection dialog, which answers it.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import type { DiscoveredDevice } from '@nebulahome/contracts';
+import type { DeviceView, DiscoveredDevice, PairingStep } from '@nebulahome/contracts';
 import { toast } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
-import { beginConnectionEdit, cancelPairing, fetchDevice, LIBRARY_QUERY_KEYS } from '@/library/api';
+import { beginConnectionEdit, fetchDevice, LIBRARY_QUERY_KEYS } from '@/library/api';
+
+/** A move the hub has a question about: the dialog that answers it takes over. */
+export type MoveGoingOn = {
+  /** The device being moved. */
+  readonly device: DeviceView;
+
+  /** Where it was found. */
+  readonly found: DiscoveredDevice;
+
+  /** What the hub asked, or waits for. */
+  readonly step: PairingStep;
+};
 
 /** What a page gets to move devices with. */
 export type MoveDevice = {
@@ -32,43 +46,52 @@ export type MoveDevice = {
 /**
  * Builds the move.
  *
+ * @param onGoingOn - Called when the hub asks something more: the caller shows the dialog that
+ * answers it.
  * @returns The move, and how it is going.
  */
-export function useMoveDevice(): MoveDevice {
+export function useMoveDevice(onGoingOn: (move: MoveGoingOn) => void): MoveDevice {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     /**
      * Changes the device's connection to the found address.
      *
      * @param found - The found device.
-     * @returns The device as it now stands.
+     * @returns The device as it now stands, and the hub's question when it has one.
      */
-    mutationFn: async (found: DiscoveredDevice) => {
+    mutationFn: async (
+      found: DiscoveredDevice,
+    ): Promise<{ readonly device: DeviceView; readonly step: PairingStep | null }> => {
       if (found.movedFrom === null) {
         throw new Error('This device is not one already added');
       }
 
       const step = await beginConnectionEdit(found.movedFrom.deviceId, found.transportConfig);
 
-      if (step.kind === 'connected') {
-        return fetchDevice(found.movedFrom.deviceId);
+      if (step.kind === 'failed') {
+        throw new Error(step.message);
       }
 
-      // shortcut: a device that asks something more at its new address is not moved here; the
-      // edit-connection steps of the add wizard (F6) answer it.
-      if (step.kind === 'ask' || step.kind === 'link') {
-        await cancelPairing(step.flowId);
-      }
+      const device = await fetchDevice(found.movedFrom.deviceId);
 
-      throw new Error(step.message);
+      return { device, step: step.kind === 'connected' ? null : step };
     },
 
     /**
      * Says so, and reads the lists again: the device moved, and it is no longer found elsewhere.
      *
-     * @param device - The device as it now stands.
+     * @param outcome - The device as it now stands, and the hub's question when it has one.
+     * @param outcome.device - The device.
+     * @param outcome.step - The question, or null once moved.
+     * @param found - Where it was found.
      */
-    onSuccess: (device) => {
+    onSuccess: ({ device, step }, found) => {
+      if (step !== null) {
+        onGoingOn({ device, found, step });
+
+        return;
+      }
+
       toast.success({
         title: translate('library.moveDevice.moved', '{{name}} moved here', { name: device.name }),
       });

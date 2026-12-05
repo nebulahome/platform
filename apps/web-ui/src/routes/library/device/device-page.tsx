@@ -63,6 +63,7 @@ import { useCameFrom } from '@/lib/back-trail';
 import { deviceWebPageOf } from '@/lib/device-web-page';
 import { useTab } from '@/lib/use-tab';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import { connectionOf } from '@/library/connections';
 import {
   deviceConnectionHealth,
   deviceFirmwareHealth,
@@ -72,6 +73,7 @@ import {
 import { deviceStatusOf } from '@/library/device-status';
 import { entityKindOf } from '@/library/entity-kind';
 import { modelOf } from '@/library/vendor-device-filters';
+import { EditConnectionDialog } from '@/routes/library/add-device/edit-connection-dialog';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { ActivityPanel } from '@/routes/library/device/activity-panel';
 import { BluetoothProxyRow } from '@/routes/library/device/bluetooth-proxy-row';
@@ -613,6 +615,7 @@ export function DevicePage() {
   const queryClient = useQueryClient();
   const { view, isPending, error, isMissing } = useDevicePage(deviceId);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
+  const [isConnectionOpen, setConnectionOpen] = useState(false);
   const [tab, setTab] = useTab<DeviceTab>(TABS);
   const [linking, setLinking] = useState<LinkRequest | null>(null);
   const [search, setSearch] = useSearchParams();
@@ -662,6 +665,16 @@ export function DevicePage() {
 
   const ways = view?.device.linked?.ways ?? [];
   const isLinked = ways.length > 1;
+  // Its address and password change through the hub, which checks the same device answers; a
+  // cloud's or a broker's device is reached some other way.
+  const reaching =
+    view?.device.origin !== 'integration'
+      ? undefined
+      : connectionOf(view.vendor, view.device.connectionId);
+  const changeableConnection =
+    reaching !== undefined && reaching.kind !== 'cloud' && reaching.kind !== 'broker'
+      ? reaching
+      : undefined;
 
   /**
    * What a way into the device is called.
@@ -798,24 +811,40 @@ export function DevicePage() {
                       {t('device.device.settings', 'Settings')}
                     </Button>
                   ) : null}
-                  {isLinked && view.canWrite ? (
+                  {(isLinked || changeableConnection !== undefined) && view.canWrite ? (
                     <OverflowMenu
                       label={t('device.device.moreFor', 'More for {{name}}', {
                         name: view.device.name,
                       })}
                       items={[
-                        {
-                          label: t('device.device.unlinkDevices', 'Unlink devices…'),
-                          icon: 'unlink-2',
-                          tone: 'danger',
-                          /** Asks to unlink the two devices. */
-                          onSelect: () => {
-                            setLinking({
-                              action: 'unlink',
-                              target: { scope: 'device', id: view.device.id },
-                            });
-                          },
-                        },
+                        ...(changeableConnection === undefined
+                          ? []
+                          : [
+                              {
+                                label: t('device.device.changeConnection', 'Change connection…'),
+                                icon: 'cable' as const,
+                                /** Opens the change of the device's address and password. */
+                                onSelect: () => {
+                                  setConnectionOpen(true);
+                                },
+                              },
+                            ]),
+                        ...(isLinked
+                          ? [
+                              {
+                                label: t('device.device.unlinkDevices', 'Unlink devices…'),
+                                icon: 'unlink-2' as const,
+                                tone: 'danger' as const,
+                                /** Asks to unlink the two devices. */
+                                onSelect: () => {
+                                  setLinking({
+                                    action: 'unlink',
+                                    target: { scope: 'device', id: view.device.id },
+                                  });
+                                },
+                              },
+                            ]
+                          : []),
                       ]}
                     />
                   ) : null}
@@ -987,6 +1016,19 @@ export function DevicePage() {
           onClose={closeLinking}
           onDone={() => {
             closeLinking();
+            refresh();
+          }}
+        />
+      )}
+
+      {view === undefined ? null : (
+        <EditConnectionDialog
+          key={isConnectionOpen ? `connection-${view.device.id}` : 'connection-shut'}
+          device={isConnectionOpen ? view.device : null}
+          vendor={view.vendor}
+          connection={changeableConnection}
+          onClose={() => {
+            setConnectionOpen(false);
             refresh();
           }}
         />

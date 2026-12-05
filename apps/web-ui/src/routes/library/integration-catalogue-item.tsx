@@ -160,7 +160,7 @@ export function IntegrationCatalogueItem(props: IntegrationCatalogueItemProps) {
         <FormMessage>{listing.unavailableReason}.</FormMessage>
       )}
 
-      {needsTrust(listing) && listing.installedVersion === null ? (
+      {needsTrust(listing) ? (
         <Checkbox
           label={t(
             'library.integrationCatalogueItem.iTrustWhoPublishes',

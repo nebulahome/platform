@@ -20,7 +20,7 @@ import {
   fetchVendors,
 } from '@/library/api';
 import { useLive } from '@/live/live-store';
-import { anArea } from '@/testing/fixtures';
+import { aConnection, anArea } from '@/testing/fixtures';
 import {
   EXTERIOR,
   NOZZLE_ID,
@@ -273,6 +273,50 @@ describe('DevicesPage', () => {
 
     expect(screen.getByRole('link', { name: 'Garage relay' })).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Search').value).toBe('garage');
+  });
+
+  it('narrows by connection name, across vendors, leaving out devices no connection reaches', async () => {
+    const [bambu, shelly] = VENDORS;
+
+    vi.mocked(fetchVendors).mockResolvedValue([
+      ...(bambu === undefined ? [] : [bambu]),
+      ...(shelly === undefined
+        ? []
+        : [
+            {
+              ...shelly,
+              connections: [
+                aConnection(),
+                aConnection({ id: 'matter', kind: 'broker', broker: 'matter' }),
+              ],
+            },
+          ]),
+    ]);
+    vi.mocked(fetchDevices).mockResolvedValue([
+      { ...PRINTER, connectionId: 'lan' },
+      { ...RELAY, connectionId: 'lan' },
+      { ...RELAY, id: 'plug', name: 'Desk plug', connectionId: 'matter' },
+      { ...RELAY, id: 'virtual', name: 'Virtual switch', connectionId: null },
+    ]);
+
+    renderPage();
+    await rowOf('Workshop printer');
+
+    fireEvent.click(screen.getByRole('button', { name: /Filter/u }));
+    fireEvent.click(await screen.findByRole('combobox', { name: /^Connection/u }));
+
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Any connection',
+      'Local network',
+      'Matter',
+    ]);
+
+    fireEvent.click(screen.getByRole('option', { name: 'Local network' }));
+
+    expect(screen.getByRole('link', { name: 'Workshop printer' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Garage relay' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Desk plug' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Virtual switch' })).toBeNull();
   });
 
   it('shows Add device alone while there is no device to search', async () => {

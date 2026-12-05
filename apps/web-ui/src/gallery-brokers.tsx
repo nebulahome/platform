@@ -7,26 +7,31 @@ import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
+import type {
+  IntegrationVendorView,
+  MatterCommissioning,
+  MatterStatus,
+} from '@nebulahome/contracts';
 import { Button } from '@nebulahome/ui';
 
+import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
 import { INFRARED_QUERY_KEYS } from '@/library/infrared-api';
+import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
 import {
   AddProxyDialog,
   BluetoothSettingsDialog,
 } from '@/routes/library/broker-bluetooth/bluetooth-dialogs';
 import { BluetoothBrokerPage } from '@/routes/library/broker-bluetooth-page';
-import { AddRemoteDialog } from '@/routes/library/broker-infrared/add-remote-dialog';
 import { ImportDialog } from '@/routes/library/broker-infrared/import-dialog';
 import { LearnDialog } from '@/routes/library/broker-infrared/learn-dialog';
 import { InfraredRemotePage } from '@/routes/library/broker-infrared/remote-page';
 import { InfraredBrokerPage } from '@/routes/library/broker-infrared-page';
-import { AddMatterDialog } from '@/routes/library/broker-matter/add-dialog';
 import { MatterSettingsDialog } from '@/routes/library/broker-matter/matter-settings-dialog';
 import {
   ConsoleDialog,
   NetworkPortDialog,
   SerialSettingsDialog,
-  UseWithDialog,
 } from '@/routes/library/broker-serial/serial-dialogs';
 import { SerialBrokerPage } from '@/routes/library/broker-serial-page';
 import {
@@ -35,18 +40,21 @@ import {
   ThreadSetupDialog,
 } from '@/routes/library/broker-thread/thread-dialogs';
 import { ThreadBrokerPage } from '@/routes/library/broker-thread-page';
-import { DeviceDialog } from '@/routes/library/device-dialog';
 import { BLUETOOTH_SAMPLE_STATUS, bluetoothSampleCache } from '@/testing/bluetooth-samples';
 import { SAMPLE_AREAS } from '@/testing/broker-samples';
+import { aConnection } from '@/testing/fixtures';
 import {
-  INFRARED_SAMPLE_BLASTERS,
   INFRARED_SAMPLE_TV,
   INFRARED_SAMPLE_TV_ID,
   infraredLearnSample,
   infraredSampleCache,
   necSample,
 } from '@/testing/infrared-samples';
-import { matterNewDeviceSample, matterSampleCache } from '@/testing/matter-samples';
+import {
+  MATTER_SAMPLE_STATUS,
+  matterNewDeviceSample,
+  matterSampleCache,
+} from '@/testing/matter-samples';
 import {
   SERIAL_SAMPLE_FREE_ID,
   SERIAL_SAMPLE_PORTS,
@@ -217,8 +225,39 @@ const SERIAL_TABS = ['overview', 'ports', 'devices'] as const;
 const SERIAL_CACHE = serialSampleCache();
 const SERIAL_EMPTY_CACHE = serialSampleCache(true);
 
-/** Victron's VE.Direct, the integration whose serial driver the add dialog shows. */
-const VICTRON = SERIAL_SAMPLE_VENDORS.find((vendor) => vendor.id === 'victron');
+/**
+ * An integration with serial drivers, given the `broker` connection they are added through.
+ *
+ * @param vendor - The integration.
+ * @returns It, with its Serial connection.
+ */
+function withSerialConnection(vendor: IntegrationVendorView): IntegrationVendorView {
+  const drivers = vendor.drivers.filter((driver) => driver.serial !== undefined);
+
+  return drivers.length === 0
+    ? vendor
+    : {
+        ...vendor,
+        connections: [
+          aConnection({
+            id: 'serial',
+            kind: 'broker',
+            broker: 'serial',
+            fields: [],
+            transports: [...new Set(drivers.map((driver) => driver.transport))],
+            driverIds: drivers.map((driver) => driver.driverId),
+          }),
+        ],
+      };
+}
+
+/** The sample integrations, those with serial drivers reached through the Serial broker. */
+const SERIAL_VENDORS = SERIAL_SAMPLE_VENDORS.map(withSerialConnection);
+
+SERIAL_CACHE.setQueryData(LIBRARY_QUERY_KEYS.vendors, SERIAL_VENDORS);
+
+/** Victron's VE.Direct, the integration whose serial steps the wizard shows. */
+const VICTRON = SERIAL_VENDORS.find((vendor) => vendor.id === 'victron');
 
 /** The free VE.Direct cable. */
 const SERIAL_FREE =
@@ -278,6 +317,41 @@ const THREAD_SETTING_UP = {
 /** The cache Matter's new dialogs read. */
 const MATTER_CACHE = matterSampleCache();
 
+/**
+ * A cache for one of Matter's add samples: the fabric with a job under way, and whether the
+ * server's Bluetooth can pair.
+ *
+ * @param job - The job, or none.
+ * @param ble - Whether a new device can be paired here, and why not.
+ * @returns The cache.
+ */
+function matterAddCache(job: MatterCommissioning | null, ble: MatterStatus['ble']): QueryClient {
+  const client = matterSampleCache(job);
+
+  client.setQueryData(BROKER_QUERY_KEYS.matterStatus, {
+    ...MATTER_SAMPLE_STATUS,
+    commissioning: job,
+    ble,
+  });
+
+  return client;
+}
+
+/** Matter's add samples, each over its own fabric. */
+const MATTER_ADD_CACHES: Readonly<Record<string, QueryClient>> = {
+  'Add · choice': matterAddCache(null, { isAvailable: true, reason: null }),
+  'Add · no Bluetooth': matterAddCache(null, { isAvailable: false, reason: 'desktop' }),
+  'Add · pairing': matterAddCache(matterNewDeviceSample(), { isAvailable: true, reason: null }),
+  'Add · needs Thread': matterAddCache(matterNewDeviceSample('needs-thread'), {
+    isAvailable: true,
+    reason: null,
+  }),
+  'Add · needs Wi-Fi': matterAddCache(matterNewDeviceSample('needs-wifi'), {
+    isAvailable: true,
+    reason: null,
+  }),
+};
+
 MATTER_CACHE.setQueryData(['brokers', 'matter', 'networks'], {
   wifi: { ssid: 'Casa-2.4G', hasPassword: true },
   thread: { networkName: 'NebulaHome-1A2B', channel: 15 },
@@ -324,7 +398,7 @@ export function BrokerGallery() {
       </Section>
       <Section
         title="Infrared · dialogs"
-        note="Add remote's three steps, Learn at each phase, Import with a Flipper file read."
+        note="Add remote in the Add device wizard (Blaster, Type, Buttons, Details), Learn at each phase, Import with a Flipper file read."
       >
         <DialogSamples
           cache={INFRARED_CACHE}
@@ -339,12 +413,11 @@ export function BrokerGallery() {
           ]}
           render={(name, close) =>
             name === 'Add remote' ? (
-              <AddRemoteDialog
-                isOpen
+              <AddDeviceWizard
+                vendor={null}
+                broker={{ broker: 'infrared' }}
+                canCreateTags
                 onClose={close}
-                blasters={INFRARED_SAMPLE_BLASTERS}
-                rooms={SAMPLE_AREAS}
-                roomOf={(areaId) => SAMPLE_AREAS.find((area) => area.id === areaId)?.name ?? null}
               />
             ) : name === 'Import' ? (
               <ImportDialog
@@ -386,26 +459,21 @@ export function BrokerGallery() {
       </Section>
       <Section
         title="Serial · dialogs"
-        note="Use with… on the free VE.Direct cable, a serial driver's add dialog, a network port, Settings, the Console."
+        note="Use with… on the free VE.Direct cable and Victron's Serial steps, both in the Add device wizard; a network port, Settings, the Console."
       >
         <DialogSamples
           cache={SERIAL_CACHE}
           names={['Use with', 'Serial device', 'Network port', 'Serial settings', 'Console']}
           render={(name, close) =>
             name === 'Use with' && SERIAL_FREE !== undefined ? (
-              <UseWithDialog
-                port={SERIAL_FREE}
-                vendors={SERIAL_SAMPLE_VENDORS}
+              <AddDeviceWizard
+                vendor={null}
+                broker={{ broker: 'serial', port: SERIAL_FREE }}
+                canCreateTags
                 onClose={close}
-                onThread={close}
-                onDevice={close}
               />
             ) : name === 'Serial device' && VICTRON !== undefined ? (
-              <DeviceDialog
-                target={{ mode: 'create', vendor: VICTRON }}
-                onClose={close}
-                onSaved={close}
-              />
+              <AddDeviceWizard vendor={VICTRON} canCreateTags onClose={close} />
             ) : name === 'Network port' ? (
               <NetworkPortDialog onClose={close} />
             ) : name === 'Serial settings' ? (
@@ -545,24 +613,14 @@ export function BrokerGallery() {
             name === 'Matter settings' ? (
               <MatterSettingsDialog onClose={close} />
             ) : (
-              <AddMatterDialog
-                isOpen
-                onClose={close}
-                ble={
-                  name === 'Add · no Bluetooth'
-                    ? { isAvailable: false, reason: 'desktop' }
-                    : { isAvailable: true, reason: null }
-                }
-                job={
-                  name === 'Add · pairing'
-                    ? matterNewDeviceSample()
-                    : name === 'Add · needs Thread'
-                      ? matterNewDeviceSample('needs-thread')
-                      : name === 'Add · needs Wi-Fi'
-                        ? matterNewDeviceSample('needs-wifi')
-                        : null
-                }
-              />
+              <QueryClientProvider client={MATTER_ADD_CACHES[name] ?? MATTER_CACHE}>
+                <AddDeviceWizard
+                  vendor={null}
+                  broker={{ broker: 'matter' }}
+                  canCreateTags
+                  onClose={close}
+                />
+              </QueryClientProvider>
             )
           }
         />

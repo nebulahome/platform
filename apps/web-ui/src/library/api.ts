@@ -398,6 +398,29 @@ export async function beginConnectionEdit(
 }
 
 /**
+ * Starts recognising a device through one of its vendor's connections: the hub reaches what was
+ * typed and asks it what it is. A pairing flow, carried on by its id.
+ *
+ * @param vendorId - The vendor.
+ * @param connectionId - The connection.
+ * @param values - The connection's fields, as typed.
+ * @param fromAccount - The fields taken from a signed-in account instead, field key to account id.
+ * @returns The first step: recognised, a question, something to do elsewhere, or why it failed.
+ */
+export async function beginConnectionPairing(
+  vendorId: string,
+  connectionId: string,
+  values: JsonObject,
+  fromAccount: Readonly<Record<string, string>> = {},
+): Promise<PairingStep> {
+  return apiRequest(
+    `/integrations/vendors/${vendorId}/connections/${connectionId}/pairing`,
+    pairingStepSchema,
+    { method: 'POST', body: { values, fromAccount } },
+  );
+}
+
+/**
  * Changes a device: its name, icon, room, tags and options. Its connection is changed through
  * {@link beginConnectionEdit}.
  *

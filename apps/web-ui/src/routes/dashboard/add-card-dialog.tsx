@@ -10,8 +10,10 @@
  *
  * Kinds are grouped: for one entity, together, summing up, from packages, and the others - the
  * group among them, added like any card; it is not offered inside a group. "From packages" shows
- * only when an installed package offers cards.
+ * only when an installed package offers cards. "From integrations" leaves out a card that asks for
+ * a device the house does not have (§5.11), and says so once.
  */
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -49,7 +51,11 @@ import {
   togetherCardFor,
 } from '@/dashboard/new-cards';
 import { useInstalledPackages } from '@/extensions/use-packages';
+import { useInstalledVendors } from '@/extensions/use-vendors';
 import { defineMessage, text, type Message } from '@/i18n/messages';
+import { signalled } from '@/lib/signalled';
+import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
+import { deviceFieldOf, deviceMatches, withCardVendor } from '@/library/device-match';
 import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
 import { CardPreview } from '@/routes/dashboard/card-preview';
@@ -84,10 +90,14 @@ export type AddCardDialogProps = {
 
   /** Takes the card chosen. */
   readonly onAdd: (added: AddedCard) => void;
+
+  /** The group it opens on; all of them when not said. */
+  readonly initialCategory?: Category;
 };
 
 /** The groups of the catalogue. */
-type Category = 'all' | 'entity' | 'together' | 'summing' | 'packages' | 'other';
+export type Category =
+  'all' | 'entity' | 'together' | 'summing' | 'packages' | 'integrations' | 'other';
 
 /** One tile of the catalogue. */
 type Tile = {
@@ -102,8 +112,8 @@ type Tile = {
   /** The card drawn on the tile, or null when it has no preview to show. */
   readonly preview: DashboardCard | null;
 
-  /** The package it comes with, when it does. */
-  readonly packageName?: string;
+  /** The package or the integration it comes with, when it does: it draws its own card. */
+  readonly from?: { readonly kind: 'package' | 'integration'; readonly name: string };
 
   /** Makes the card. */
   readonly make: () => AddedCard;
@@ -149,6 +159,7 @@ const SAMPLES = sampleDashboardData();
  * @param input - What it is drawn from.
  * @param input.scenes - The scenes there are.
  * @param input.packageTiles - The cards the installed packages offer.
+ * @param input.integrationTiles - The cards the installed integrations offer for this house.
  * @param input.isInGroup - Whether the space is inside a group.
  * @param input.groupName - What a new group is called.
  * @returns The tiles, in the order the catalogue shows them.
@@ -156,10 +167,11 @@ const SAMPLES = sampleDashboardData();
 function tilesOf(input: {
   readonly scenes: readonly SceneView[];
   readonly packageTiles: readonly Tile[];
+  readonly integrationTiles: readonly Tile[];
   readonly isInGroup: boolean;
   readonly groupName: string;
 }): Tile[] {
-  const { scenes, packageTiles, isInGroup, groupName } = input;
+  const { scenes, packageTiles, integrationTiles, isInGroup, groupName } = input;
   const ordered = [...ENTITY_CARD_KINDS].sort(
     (a, b) =>
       (ENTITY_ORDER.indexOf(a) + 1 || ENTITY_ORDER.length + 1) -
@@ -210,6 +222,7 @@ function tilesOf(input: {
     ...entityTiles,
     ...newTypeTiles(),
     ...packageTiles,
+    ...integrationTiles,
     ...(isInGroup
       ? []
       : [
@@ -267,7 +280,7 @@ function tilesOf(input: {
 /** A tile of a card type that is not one entity's card. */
 type TypeTile = {
   readonly type: TypeTileKind;
-  readonly category: Exclude<Category, 'all' | 'packages' | 'entity'>;
+  readonly category: Exclude<Category, 'all' | 'packages' | 'integrations' | 'entity'>;
   readonly id: string;
   readonly name: string;
   readonly description: string;
@@ -492,8 +505,8 @@ function CatalogueTile(props: {
 
   const { tile, index, onChoose } = props;
   const box = useRef<HTMLButtonElement>(null);
-  // A package's card is its package's own code, loaded on demand: only once its tile is in view.
-  const [isSeen, setSeen] = useState(tile.packageName === undefined);
+  // An extension's card is its own code, loaded on demand: only once its tile is in view.
+  const [isSeen, setSeen] = useState(tile.from === undefined);
 
   useEffect(() => {
     const element = box.current;
@@ -534,12 +547,23 @@ function CatalogueTile(props: {
         {tile.preview === null || !isSeen ? (
           <span className="flex h-25 w-59 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-border-strong text-caption text-foreground-subtle">
             <AppIcon
-              id={tile.packageName === undefined ? 'layout-dashboard' : 'package'}
+              id={
+                tile.from === undefined
+                  ? 'layout-dashboard'
+                  : tile.from.kind === 'package'
+                    ? 'package'
+                    : 'library'
+              }
               size={18}
             />
-            {tile.packageName === undefined
+            {tile.from === undefined
               ? tile.name
-              : t('dashboard.addCardDialog.noPreview', 'No preview from this package')}
+              : tile.from.kind === 'package'
+                ? t('dashboard.addCardDialog.noPreview', 'No preview from this package')
+                : t(
+                    'dashboard.addCardDialog.noIntegrationPreview',
+                    'No preview from this integration',
+                  )}
           </span>
         ) : (
           <CardPreview card={tile.preview} data={SAMPLES} fit={{ width: 236, height: 104 }} />
@@ -552,12 +576,12 @@ function CatalogueTile(props: {
             <AppIcon id="plus" size={14} />
             {t('dashboard.addCardDialog.add', 'Add')}
           </span>
-          {tile.packageName === undefined ? null : (
+          {tile.from?.kind === 'package' ? (
             <span className="inline-flex shrink-0 items-center gap-1.25 text-caption text-foreground-subtle group-hover/tile:hidden">
               <AppIcon id="package" size={12} />
-              {tile.packageName}
+              {tile.from.name}
             </span>
-          )}
+          ) : null}
         </span>
         <span className="truncate text-caption text-foreground-muted">{tile.description}</span>
         <GroupLabel className="tabular">
@@ -607,7 +631,7 @@ export function AddCardDialog(props: AddCardDialogProps) {
   const { t } = useTranslation();
 
   const { isOpen, onClose, targetName, isInGroup, data, scenes, onAdd } = props;
-  const [category, setCategory] = useState<Category>('all');
+  const [category, setCategory] = useState<Category>(props.initialCategory ?? 'all');
   // The catalogue draws dozens of real cards: only once the dialog has been opened, and then kept
   // so that it fades out whole when it closes.
   const [hasOpened, setOpened] = useState(isOpen);
@@ -618,6 +642,12 @@ export function AddCardDialog(props: AddCardDialogProps) {
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
   const { packages } = useInstalledPackages();
+  const { vendors } = useInstalledVendors(hasOpened);
+  const devices = useQuery({
+    queryKey: LIBRARY_QUERY_KEYS.devices,
+    queryFn: signalled(fetchDevices),
+    enabled: hasOpened,
+  });
 
   // The dialog opens on its search: typing is the quickest way to a card. After the native dialog
   // has put the focus on its first control.
@@ -649,7 +679,7 @@ export function AddCardDialog(props: AddCardDialogProps) {
               ...extensionCardFor({ kind: 'package', id: found.id }, declared),
               options: declared.preview.options,
             },
-      packageName: found.name,
+      from: { kind: 'package' as const, name: found.name },
       /**
        * The package's card, with the defaults its options declare.
        *
@@ -661,9 +691,57 @@ export function AddCardDialog(props: AddCardDialogProps) {
       }),
     })),
   );
+  const integrationCards = vendors.flatMap((vendor) =>
+    vendor.cards.map((declared) => {
+      const field = deviceFieldOf(withCardVendor(declared.options, vendor.id));
+      const fits =
+        field === undefined
+          ? 0
+          : (devices.data ?? []).filter((device) => deviceMatches(device, field)).length;
+
+      return { vendor, declared, fits, isHidden: field?.isRequired === true && fits === 0 };
+    }),
+  );
+  const integrationTiles: Tile[] = integrationCards
+    .filter((each) => !each.isHidden)
+    .map(({ vendor, declared, fits }) => {
+      const source = { kind: 'integration' as const, id: vendor.id };
+
+      return {
+        id: `integration:${vendor.id}:${declared.id}`,
+        category: 'integrations' as const,
+        name: declared.name,
+        description:
+          fits === 0
+            ? t('dashboard.addCardDialog.fromVendor', 'From {{name}}', { name: vendor.name })
+            : t('dashboard.addCardDialog.fromVendorFor', {
+                name: vendor.name,
+                count: fits,
+                defaultValue_one: 'From {{name}} · for one of your devices',
+                defaultValue_other: 'From {{name}} · for {{count}} of your devices',
+              }),
+        sizes: sizesLine(packageCardSizes(declared.sizes)),
+        // The hub hands over the preview's options themselves.
+        preview:
+          declared.preview === null
+            ? null
+            : { ...extensionCardFor(source, declared), options: declared.preview },
+        from: { kind: 'integration' as const, name: vendor.name },
+        /**
+         * The integration's card, with the defaults its options declare.
+         *
+         * @returns The card.
+         */
+        make: () => ({ card: extensionCardFor(source, declared), pendingKind: null }),
+      };
+    });
+  // Said only once the devices are read: until then every such card is left out.
+  const hiddenCount =
+    devices.data === undefined ? 0 : integrationCards.filter((each) => each.isHidden).length;
   const tiles = tilesOf({
     scenes,
     packageTiles,
+    integrationTiles,
     isInGroup,
     groupName: t('dashboard.dashboardEditor.newGroup', 'New group'),
   });
@@ -673,6 +751,10 @@ export function AddCardDialog(props: AddCardDialogProps) {
     { id: 'together', label: t('dashboard.addCardDialog.together', 'Together') },
     { id: 'summing', label: t('dashboard.addCardDialog.summingUp', 'Summing up') },
     { id: 'packages', label: t('dashboard.addCardDialog.fromPackages', 'From packages') },
+    {
+      id: 'integrations',
+      label: t('dashboard.addCardDialog.fromIntegrations', 'From integrations'),
+    },
     { id: 'other', label: t('dashboard.addCardDialog.other', 'Other') },
   ];
   /**
@@ -862,6 +944,15 @@ export function AddCardDialog(props: AddCardDialogProps) {
                     </TileGroup>
                   );
                 })}
+                {hiddenCount > 0 && (category === 'integrations' || category === 'all') ? (
+                  <p className="mb-4.5 flex items-start gap-2.5 rounded-card border border-border bg-surface px-3.5 py-3 text-ui-sm text-foreground-muted">
+                    <AppIcon id="info" size={15} className="mt-0.5 shrink-0" />
+                    {t(
+                      'dashboard.addCardDialog.hiddenIntegrationCards',
+                      'An integration card appears here only when the house has a device it works with.',
+                    )}
+                  </p>
+                ) : null}
                 {category === 'packages' || (category === 'all' && packageTiles.length > 0) ? (
                   <Link
                     to="/packages"

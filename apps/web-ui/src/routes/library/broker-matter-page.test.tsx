@@ -1,7 +1,7 @@
 /**
  * The Matter broker's page, drawn from the board's fabric: the strip, Recently added and About on
- * Overview; the Devices tab's filters, search and bridge; and the Add device dialog's code field
- * and the question a test certificate asks.
+ * Overview; the Devices tab's filters, search and bridge; and Matter's steps in the Add device
+ * wizard: the code field and the question a test certificate asks.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -117,39 +117,38 @@ describe('MatterBrokerPage', () => {
     expect(screen.getAllByRole('button', { name: 'Remove from fabric' })).toHaveLength(1);
   });
 
-  it('opens on new or shared, New device off while the server cannot pair over Bluetooth', () => {
+  it('opens the wizard on new or shared, New device off while the server cannot pair over Bluetooth', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Add device' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Add a Matter device' });
+    const dialog = screen.getByRole('dialog', { name: 'Add a device' });
 
+    expect(within(dialog).getByRole('heading', { name: 'Pairing code' })).toBeTruthy();
     expect(
       within(dialog).getByRole<HTMLButtonElement>('radio', { name: /New device/u }).disabled,
     ).toBe(true);
     expect(within(dialog).getByText('This server has no Bluetooth adapter.')).toBeTruthy();
   });
 
-  it('takes a whole code before it adds a device', () => {
+  it('takes a whole code before it pairs a device', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Add device' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Add a Matter device' });
-    const add = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Add device' });
+    const dialog = screen.getByRole('dialog', { name: 'Add a device' });
+    const pair = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Pair' });
 
-    expect(add.disabled).toBe(true);
+    expect(pair.disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText('Setup code'), {
       target: { value: '3497-011-2332' },
     });
-    expect(add.disabled).toBe(false);
+    expect(pair.disabled).toBe(false);
   });
 
   it('offers Paste only where the browser shares the clipboard', () => {
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Add device' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'Add a Matter device' });
+    const dialog = screen.getByRole('dialog', { name: 'Add a device' });
 
     expect(within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Paste' }).disabled).toBe(
       true,
@@ -165,11 +164,11 @@ describe('MatterBrokerPage', () => {
     try {
       renderPage();
       fireEvent.click(screen.getByRole('button', { name: 'Add device' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Next' }));
       expect(
-        within(
-          screen.getByRole('dialog', { name: 'Add a Matter device' }),
-        ).getByRole<HTMLButtonElement>('button', { name: 'Paste' }).disabled,
+        within(screen.getByRole('dialog', { name: 'Add a device' })).getByRole<HTMLButtonElement>(
+          'button',
+          { name: 'Paste' },
+        ).disabled,
       ).toBe(false);
     } finally {
       vi.unstubAllGlobals();
@@ -181,8 +180,9 @@ describe('MatterBrokerPage', () => {
     renderPage(MATTER_SAMPLE_TEST);
     fireEvent.click(screen.getByRole('button', { name: 'Add device' }));
 
-    const dialog = screen.getByRole('dialog', { name: 'This device has a test certificate' });
+    const dialog = screen.getByRole('dialog', { name: 'Add a device' });
 
+    expect(within(dialog).getByRole('heading', { name: 'Test certificate' })).toBeTruthy();
     expect(within(dialog).getByText('Not listed in the DCL as a certified product')).toBeTruthy();
     expect(within(dialog).queryByText('Reading what it can do')).toBeNull();
     expect(within(dialog).getByRole('button', { name: 'Add it anyway' })).toBeTruthy();

@@ -281,13 +281,17 @@ export async function planPackage(id: string): Promise<PackagePlanReply> {
  * Installs a package and what it needs.
  *
  * @param id - The package.
+ * @param trustPublisher - Whether the owner said they trust the publisher (§5.12).
  * @returns What was installed, the one asked for last.
  */
-export async function installPackage(id: string): Promise<InstalledPackage[]> {
+export async function installPackage(
+  id: string,
+  trustPublisher: boolean,
+): Promise<InstalledPackage[]> {
   const { installed } = await apiRequest(
     `${pathOf(id)}/install`,
     z.object({ installed: z.array(installedPackageSchema) }),
-    { method: 'POST', body: {} },
+    { method: 'POST', body: { trustPublisher } },
   );
 
   return installed;
@@ -297,12 +301,17 @@ export async function installPackage(id: string): Promise<InstalledPackage[]> {
  * Updates a package to the newest release that fits.
  *
  * @param id - The package.
+ * @param trustPublisher - Whether the owner said they trust the publisher (§5.12).
  * @returns It, as it now is.
  */
-export async function updatePackage(id: string): Promise<InstalledPackage> {
+export async function updatePackage(
+  id: string,
+  trustPublisher: boolean,
+): Promise<InstalledPackage> {
   return (
     await apiRequest(`${pathOf(id)}/update`, z.object({ package: installedPackageSchema }), {
       method: 'POST',
+      body: { trustPublisher },
     })
   ).package;
 }

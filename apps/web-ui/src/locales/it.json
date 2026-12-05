@@ -664,7 +664,6 @@
       "sentThroughBlaster": "Inviato tramite {{blaster}}",
       "add": {
         "blaster": "Blaster",
-        "whatItIs": "Cos'è",
         "firstButtons": "Primi tasti",
         "learn": "Impara dal telecomando",
         "learnLine": "Punta il telecomando verso {{blaster}} e premi ogni tasto una volta. Per una TV serve circa un minuto.",
@@ -672,12 +671,9 @@
         "importLine": "Incolla codici Broadlink, Pronto o grezzi, oppure trascina un file .ir di Flipper Zero.",
         "later": "Più tardi",
         "laterLine": "Crea ora il telecomando e aggiungi i tasti dalla sua pagina.",
-        "title": "Aggiungi un telecomando",
         "line": "Quale blaster invia i suoi codici",
         "through": "Tramite {{blaster}}",
-        "submit": "Aggiungi telecomando",
         "name": "Nome",
-        "namePlaceholder": "TV del soggiorno",
         "room": "Stanza",
         "kind": "Tipo"
       },
@@ -851,13 +847,10 @@
         "code": "Codice di configurazione",
         "footnote": "Solo sulla tua rete",
         "hint": "11 o 21 cifre. Puoi incollare anche il contenuto del codice QR (<0>MT:…</0>).",
-        "line": "Inserisci il codice di configurazione del dispositivo per aggiungerlo alla casa",
         "paste": "Incolla",
         "pasteUnavailable": "Qui il browser non condivide gli appunti: serve HTTPS o localhost. Scrivi il codice.",
-        "title": "Aggiungi un dispositivo Matter",
         "where": "Dove trovare il codice",
         "whereLine": "È stampato sotto il codice QR Matter, sul dispositivo o sulla confezione. Se il dispositivo è già configurato in un'altra app, quell'app può crearne uno nuovo.",
-        "choiceLine": "Nuovo, o già in un'altra app?",
         "new": "Nuovo dispositivo",
         "newLine": "Mai configurato, o ripristinato. Questo server lo abbina via Bluetooth, poi entra nel Wi-Fi o in Thread.",
         "openBluetooth": "Apri Bluetooth",
@@ -870,20 +863,13 @@
       "addedWhen": "aggiunto {{when}}",
       "adding": {
         "addAnyway": "Aggiungilo comunque",
-        "another": "Aggiungine un altro",
         "anyway": "Aggiungerlo comunque?",
         "anywayLine": "Il suo certificato è di test: un esemplare di sviluppo, o un dispositivo non ancora certificato. Può funzionare bene, ma nessuno l'ha verificato.",
         "carriesOn": "Puoi chiudere: l'aggiunta continua, e il dispositivo compare quando è dentro.",
         "closeBy": "Tienilo acceso e vicino",
         "closeStops": "Se chiudi ora l'aggiunta si interrompe; una volta entrato nel fabric, continua.",
-        "doneLine": "Il dispositivo è nel fabric e in casa",
-        "doneTitle": "Aggiunto",
-        "failedTitle": "Il dispositivo non è stato aggiunto",
-        "open": "Apri il dispositivo",
         "paused": "In pausa prima di entrare nel fabric",
         "productCloseBy": "{{product}} · tienilo acceso e vicino",
-        "testTitle": "Questo dispositivo ha un certificato di test",
-        "title": "Aggiunta del dispositivo",
         "tryAgain": "Riprova"
       },
       "allDevices_many": "Tutti i {{count}} dispositivi",
@@ -1019,8 +1005,7 @@
         "onFabric": "{{product}} è nel fabric.",
         "sameMac": "Stesso indirizzo MAC · {{value}}",
         "sameModel": "Stesso modello, {{value}}",
-        "sameSerial": "Stesso numero di serie",
-        "title": "Aggiunto, ed è uno che hai già"
+        "sameSerial": "Stesso numero di serie"
       },
       "upFor": "Attivo da {{for}}",
       "openSettings": "Impostazioni",
@@ -1029,14 +1014,10 @@
         "proxiesOnly": "L'abbinamento richiede l'adattatore di questo server: i proxy Bluetooth non possono abbinare.",
         "desktop": "Docker Desktop non passa il Bluetooth al server.",
         "noAdapter": "Questo server non ha un adattatore Bluetooth.",
-        "title": "Aggiungi un nuovo dispositivo",
         "line": "Il suo codice di configurazione, sul dispositivo o sulla scatola",
         "code": "Codice",
         "pairing": "Abbinamento",
-        "done": "Fatto",
-        "needsThreadTitle": "Questo dispositivo usa Thread",
         "setUpThread": "Configura Thread",
-        "continue": "Continua",
         "needsThread": "Questo dispositivo usa Thread. Configura prima Thread, poi aggiungilo di nuovo.",
         "whichWifi": "A quale Wi-Fi deve unirsi?",
         "ssid": "Nome della rete",
@@ -1076,10 +1057,7 @@
       "addLevel": "Aggiungi il livello",
       "addLine": "Dove si trova, e il template che dice cosa significano i suoi registri.",
       "addRange": "Aggiungi un intervallo",
-      "addTitle": "Aggiungi un dispositivo Modbus",
       "addWith": "Aggiungi con {{vendor}}",
-      "added": "{{name}} aggiunto",
-      "addedLine": "Le sue entità compaiono appena viene letto.",
       "address": "Indirizzo",
       "addressesOwn": "{{count}} indirizzi delle reti dell’hub",
       "addressesRanges": "{{count}} indirizzi in {{ranges}} intervalli",
@@ -1222,8 +1200,6 @@
       "min": "Min",
       "minutes": "minuti",
       "modbusTcp": "Modbus TCP",
-      "name": "Nome",
-      "namePlaceholder": "Relè del garage",
       "neverSearched": "Mai cercato",
       "new": "Nuovi",
       "newTemplate": "Nuovo template",
@@ -1533,19 +1509,12 @@
       "releaseLine": "{{holder}} smette di usare questa porta. Il suo dispositivo resta nella casa ma va offline finché non riceve di nuovo una porta.",
       "useWith": {
         "matches": "La sua regola riconosce questo cavo. {{about}}",
-        "title": "Usa questa porta",
-        "line": "{{name}} · seriale {{serial}}",
-        "who": "Chi",
-        "portSettings": "Impostazioni della porta",
-        "device": "Dispositivo",
         "recognised": "Riconosciuta",
         "others": "Altre integrazioni con driver seriali",
         "brokers": "Broker",
         "threadRadio": "Radio Thread",
         "threadLine": "Per uno SkyConnect o un dongle nRF52840. Prosegue nella configurazione di Thread.",
-        "containers": "I container non sono proposti qui: una porta data a un container gestito si libera dalla pagina del container.",
-        "onPort": "{{vendor}} su {{port}}",
-        "change": "Cambia"
+        "containers": "I container non sono proposti qui: una porta data a un container gestito si libera dalla pagina del container."
       },
       "line": {
         "baud": "Baud rate",
@@ -1850,7 +1819,6 @@
     },
     "bluetooth": {
       "heardByAt": "Sentito da {{scanner}} · {{rssi}} dBm",
-      "addFailed": "Impossibile aggiungere il dispositivo",
       "ignoreFailed": "Impossibile cambiare ciò che è ignorato",
       "modeFailed": "Impossibile cambiare la modalità di scansione",
       "adapterFailed": "Impossibile cambiare l'adattatore",
@@ -2206,7 +2174,8 @@
     "no": "No",
     "yes": "Sì",
     "back": "Indietro",
-    "next": "Avanti"
+    "next": "Avanti",
+    "continue": "Continua"
   },
   "containers": {
     "compose": {
@@ -2567,6 +2536,13 @@
     "addCardDialog": {
       "addACard": "Aggiungi una scheda",
       "noPreview": "Nessuna anteprima da questo pacchetto",
+      "noIntegrationPreview": "Nessuna anteprima da questa integrazione",
+      "fromIntegrations": "Dalle integrazioni",
+      "fromVendor": "Da {{name}}",
+      "fromVendorFor_one": "Da {{name}} · per uno dei tuoi dispositivi",
+      "fromVendorFor_many": "Da {{name}} · per {{count}} dei tuoi dispositivi",
+      "fromVendorFor_other": "Da {{name}} · per {{count}} dei tuoi dispositivi",
+      "hiddenIntegrationCards": "Una scheda di un’integrazione compare qui solo quando in casa c’è un dispositivo con cui funziona.",
       "add": "Aggiungi",
       "fullWidth": "Tutta la larghezza",
       "allCards": "Tutte le schede",
@@ -2616,6 +2592,7 @@
       "group": "Gruppo",
       "name": "Nome",
       "packageCard": "Scheda di un pacchetto",
+      "integrationCard": "Scheda di un’integrazione",
       "scene": "Scena",
       "sceneCard": "Scheda scena",
       "seconds": "Secondi",
@@ -3361,6 +3338,7 @@
       "settingsOf": "Impostazioni di {{title}}",
       "close": "Chiudi le impostazioni",
       "askedByThePackage": "Richiesto dal pacchetto",
+      "askedByTheIntegration": "Richiesto dall’integrazione",
       "nameAndIcon": "Nome e icona",
       "show": "Mostra",
       "removeGroup": "Rimuovi il gruppo",
@@ -3651,7 +3629,8 @@
       "entityCount_many": "{{count}} entità",
       "entityCount_one": "{{count}} entità",
       "entityCount_other": "{{count}} entità",
-      "parentOf": "È composto da"
+      "parentOf": "È composto da",
+      "changeConnection": "Cambia connessione…"
     },
     "deviceProblem": {
       "deviceIsNotWorking": "Il dispositivo non funziona. L'ultima cosa che ha detto l'hub:",
@@ -4590,12 +4569,10 @@
   },
   "library": {
     "accountDialog": {
-      "openThePage": "Apri la pagina",
       "signIn": "Accedi",
       "signInToLabel": "Accedi di nuovo a {{label}}",
       "signInToYour": "Accedi al tuo {{name}}",
-      "signedInAsLabel": "Accesso fatto come {{label}}. I dispositivi dell'account vengono aggiunti tra un momento.",
-      "waitingForItTo": "In attesa dell'approvazione…"
+      "signedInAsLabel": "Accesso fatto come {{label}}. I dispositivi dell'account vengono aggiunti tra un momento."
     },
     "actionFields": {
       "automation": "Automazione",
@@ -4658,20 +4635,6 @@
       "formula": "Formula",
       "value": "Valore",
       "valueOrFormula": "Valore o formula"
-    },
-    "adoptDialog": {
-      "adopt": "Adotta",
-      "adoptDevice": "Adotta {{device}}",
-      "deviceGaveNoName": "Il dispositivo non ha dato un nome suo; parte con il nome del modello.",
-      "deviceNeedsAName": "Il dispositivo ha bisogno di un nome.",
-      "deviceSaidWhichFamily": "Il dispositivo ha detto di che famiglia è, non quale modello.",
-      "itsEntitiesAreIn": "Le sue entità stanno nella stessa stanza, a meno che una di esse dica altrimenti.",
-      "model": "Modello",
-      "nameTheDeviceWas": "Il nome che il dispositivo ha ricevuto nella sua app.",
-      "noRoomsYetMake": "Ancora nessuna stanza: crea la casa, i suoi piani e le loro stanze in Aree.",
-      "room": "Stanza",
-      "whatAutomationsAndScenes": "Le parole con cui automazioni e scene sceglieranno questo dispositivo.",
-      "whereItIsAdded": "{{where}} Viene aggiunto come se l'avessi scritto a mano, e l'hub comincia subito a parlarci."
     },
     "aliasFormulaField": {
       "formula": "Formula",
@@ -5009,7 +4972,6 @@
       "yesterday": "Ieri"
     },
     "deviceDialog": {
-      "addADevice": "Aggiungi un dispositivo",
       "configureName": "Configura {{name}}",
       "containerOfThisMachine": "Un container di questa macchina: come si chiama, i suoi tag e la sua stanza.",
       "deviceNeedsAName": "Il dispositivo ha bisogno di un nome.",
@@ -5018,7 +4980,6 @@
       "disabled": "Disattivato",
       "enabled": "Attivo",
       "hubNoLongerHas": "L'hub non ha più il driver {{kind}}, quindi i suoi campi non si possono mostrare.",
-      "iconStartsAsThe": "L'icona parte da quella del driver; scegline un'altra dal catalogo.",
       "itsEntitiesAreIn": "Le sue entità stanno nella stessa stanza, a meno che una di esse dica altrimenti.",
       "machineNebulahomeRunsOn": "La macchina su cui gira NebulaHome: come si chiama, i suoi tag e la sua stanza.",
       "modelLinked": "{{model}} · collegato",
@@ -5538,6 +5499,8 @@
       "inSeconds": "In secondi.",
       "inUnit": "In {{unit}}.",
       "keptAsSavedType": "Tenuto come salvato · scrivi per sostituirlo",
+      "noDevice": "Nessun dispositivo",
+      "noMatchingDevice": "Nessun dispositivo in casa funziona con questo.",
       "separateSeveralWithCommas": "Separane più di uno con le virgole."
     },
     "setupValues": {
@@ -5685,10 +5648,8 @@
       "packageItNeedsIs": "Un pacchetto di cui ha bisogno non è in esecuzione",
       "setUpNameFirst": "Prima configura {{name}}",
       "settings": "Impostazioni",
-      "signInFirst": "Prima accedi a un account",
       "webPage": "Pagina web",
       "webPageFailed": "La pagina web non si è aperta",
-      "signInToFirst": "Prima accedi a un {{name}}",
       "vversion": "v{{version}}",
       "bluetoothProxy": "Proxy Bluetooth",
       "irBlaster": "Blaster IR"
@@ -6529,6 +6490,179 @@
       "removeName": "Rimuovere {{name}}?",
       "removedWithIt": "Rimossi con lui · {{count}}",
       "stopsWorking": "Smette di funzionare finché non punta altrove · {{count}}"
+    },
+    "trustPrompt": {
+      "installTitle": "Installa {{name}}",
+      "updateTitle": "Aggiorna {{name}} alla {{version}}",
+      "notReviewed": "Non verificata dal team di Nebula",
+      "byPublisher": "di {{publisher}} · non verificata dal team di Nebula",
+      "codeTitle": "Installa codice solo da chi pubblica e di cui ti fidi",
+      "codeNote": "Nebula non può sapere cosa fa questo codice. Il team di Nebula verifica le integrazioni ufficiali.",
+      "cardsTitle": "Questo aggiornamento aggiunge codice che gira nei browser",
+      "cardsNote": "Una scheda gira in ogni browser che la mostra, per questo Nebula lo chiede di nuovo.",
+      "trust": "Mi fido di {{publisher}}, chi la pubblica",
+      "trustUnnamed": "Mi fido di chi la pubblica",
+      "trustCards": "Mi fido di {{publisher}} anche per le schede della dashboard",
+      "trustCardsUnnamed": "Mi fido di chi la pubblica anche per le schede della dashboard",
+      "notNow": "Non ora",
+      "install": "Installa",
+      "update": "Aggiorna"
+    },
+    "addDevice": {
+      "signedIn": "Accesso fatto",
+      "signInToYour": "Accedi al tuo {{account}}",
+      "account": "account",
+      "signInToAnother": "Accedi a un altro account",
+      "withoutAnAccount": "Senza account",
+      "withoutAnAccountNote": "Il dispositivo funziona da solo; un account aggiunge quello che sa solo il cloud.",
+      "signIn": "Accedi",
+      "stepConnection": "Connessione",
+      "addVendorDevices": "Aggiungi dispositivi {{vendor}}",
+      "addAnVendorDevice": "Aggiungi un dispositivo {{vendor}}",
+      "addAVendorDevice": "Aggiungi un dispositivo {{vendor}}",
+      "stepDetails": "Dettagli",
+      "connectionNote": "Come Nebula raggiunge il dispositivo. Un secondo modo si può aggiungere dopo e si unisce allo stesso dispositivo.",
+      "enterKey": "Invio",
+      "heardAt": "{{address}} · sentito {{when}}",
+      "foundOnYourNetwork": "Trovati nella tua rete",
+      "notAddedYet": "{{total}} non ancora aggiunti",
+      "someOf": "{{shown}} di {{total}}",
+      "typeToFilter": "Scrivi per filtrare, o scegline uno per compilare l'indirizzo.",
+      "addressPlaceholder": "Indirizzo IP o nome",
+      "typeIt": "Lo scrivo io",
+      "fromMyAccount": "Dal mio {{account}}",
+      "model": "Modello",
+      "vendorModels": "Modelli {{vendor}}",
+      "typeTheModel": "Scrivi il modello o il suo codice",
+      "slugNote": "il suo id nelle automazioni, resta se lo rinomini",
+      "room": "Stanza",
+      "noRoomsYet": "Ancora nessuna stanza: crea la casa, i suoi piani e le stanze in Aree.",
+      "tagsOptional": "Tag · facoltativi",
+      "whatAutomationsPickBy": "Ciò con cui automazioni e scene sceglieranno questo dispositivo.",
+      "deviceOptions": "Opzioni del dispositivo",
+      "stepAccount": "Account",
+      "stepDevices": "Dispositivi",
+      "everyDeviceOnTheAccount": "Vengono aggiunti tutti i dispositivi dell'account. Spegni dopo quelli che non ti servono.",
+      "devicesAdded": "Dispositivi aggiunti",
+      "devicesAddedNote": "I dispositivi di {{account}} sono in casa. Quelli che aggiungerai all'account si uniranno da soli.",
+      "addedMark": "Aggiunto",
+      "andMore": "e altri {{total}}",
+      "waitingForTheAccount": "In attesa dei dispositivi dell'account",
+      "stepAddress": "Indirizzo",
+      "networkAddress": "Indirizzo di rete",
+      "addressAndPassword": "Dove risponde il dispositivo nella tua rete e, se ne hai impostata una, la sua password.",
+      "addressOnly": "Dove risponde il dispositivo nella tua rete.",
+      "askingWhatItIs": "Nebula sta chiedendo a {{address}} cos'è.",
+      "gatewayNote": "Scegli quello trovato nella tua rete, o scrivi il suo indirizzo. I suoi dispositivi si aggiungono dopo di lui.",
+      "serviceNote": "Ciò che {{vendor}} deve sapere; quello che restituisce diventa sensori.",
+      "connecting": "Collegamento…",
+      "lowerThanAdvised": "Più basso del consigliato: carica il dispositivo.",
+      "advanced": "Avanzate",
+      "moreOptions": "Altre {{total}}: {{names}}",
+      "open": "Apri",
+      "sameHardwareAs": "Stesso hardware di {{name}}",
+      "itsSerialMatches": "Il suo numero di serie coincide con quello dell'altro modo.",
+      "itsMacMatches": "Il suo indirizzo MAC, {{mac}}, coincide con quello dell'altro modo.",
+      "addAsSecondWay": "Aggiungilo come secondo modo per {{name}}",
+      "secondWayNote": "Un dispositivo con due modi per raggiungerlo. Nebula lo legge da quello che risponde meglio e continua a funzionare se uno si ferma.",
+      "addAsSeparate": "Aggiungilo come dispositivo a parte",
+      "separateNote": "Due dispositivi nella lista, ognuno con i suoi comandi e le sue letture.",
+      "mayBeAsleep": "Forse sta dormendo",
+      "asleepNote": "I dispositivi a batteria dormono tra una lettura e l'altra: sveglialo e riprova, o aggiungilo ora e Nebula lo riconosce al prossimo risveglio.",
+      "tryAgain": "Riprova",
+      "addItAnyway": "Aggiungilo comunque",
+      "stepFound": "Trovato",
+      "stepOptions": "Opzioni",
+      "added": "Hai aggiunto {{name}}",
+      "needsAName": "Il dispositivo ha bisogno di un nome.",
+      "pickAModel": "Scegli un modello dalla lista.",
+      "accountDescription": "Scegli un account in cui hai già fatto l'accesso, o accedi a un altro.",
+      "neededTitle": "Da inserire: {{fields}}",
+      "waitingTitle": "In attesa del dispositivo",
+      "recognisingTitle": "Riconoscimento del dispositivo",
+      "noAnswerTitle": "Nessuna risposta",
+      "alreadyAdded": "Già aggiunto",
+      "alreadyAddedNote": "{{address}} è {{name}}, aggiunto in precedenza. Prova un altro indirizzo, o aprilo.",
+      "alreadyInTheHouse": "Già in casa in un altro modo",
+      "alreadyInTheHouseNote": "Il {{model}} su {{address}} è {{name}}.",
+      "device": "dispositivo",
+      "childrenTitle": "Dispositivi di {{name}}",
+      "childrenNote": "Tutto quello che conosce viene aggiunto. Rinomina, sposta o spegni quelli che vuoi dopo, dalla lista.",
+      "waitingForItsDevices": "In attesa dei suoi dispositivi",
+      "moreArriving": "Gli altri si aggiungono man mano che arrivano",
+      "recognised": "Riconosciuto",
+      "foundBadge": "Trovato",
+      "optionsTitle": "Opzioni",
+      "modelAndName": "Modello e nome",
+      "nameAndRoom": "Nome e stanza",
+      "optionsNote": "Ogni opzione ha un valore predefinito; cambia solo quello che ti serve.",
+      "anywayNote": "Aggiunto senza risposta. Viene riconosciuto appena risponde.",
+      "changeLater": "Puoi cambiare tutto questo dopo.",
+      "waitsForIt": "Aspetta che risponda",
+      "addDevice": "Aggiungi dispositivo",
+      "stepOf": "Passo {{at}} di {{total}}",
+      "housesLocation": "La posizione della casa",
+      "houseAt": "{{house}} · {{latitude}}, {{longitude}} · impostata in Impostazioni",
+      "anotherLocation": "Un'altra posizione",
+      "typeItsCoordinates": "Scrivi le sue coordinate.",
+      "addARemote": "Aggiungi un telecomando",
+      "useAPort": "Usa una porta",
+      "addADevice": "Aggiungi un dispositivo",
+      "serialBroker": "Broker seriale",
+      "broker": {
+        "added": "Aggiunto",
+        "address": "Indirizzo",
+        "buttons": "Tasti",
+        "firstButtonsNote": "La pagina del telecomando si apre su quello che scegli.",
+        "fits": "adatta a {{name}}",
+        "heardBy": "Sentito da {{scanners}}.",
+        "held": "Occupata",
+        "heldBy": "occupata da {{holder}}",
+        "infraredLine": "Quale emettitore invia i suoi codici",
+        "integration": "Integrazione",
+        "integrationNote": "Chi usa {{port}}, e come comunica.",
+        "listening": "In ascolto…",
+        "modbusTitle": "Indirizzo Modbus",
+        "mqtt": "MQTT",
+        "mqttNote": "I dispositivi MQTT si aggiungono da soli appena pubblicano sul broker della casa. Punta il dispositivo verso di esso; indirizzo e credenziali sono nella pagina MQTT.",
+        "nearby": "Nelle vicinanze",
+        "nearbyNote": "I dispositivi riconosciuti da un’integrazione che la casa sente ora. Premi il tasto di un dispositivo e sale in cima.",
+        "nearbyTitle": "Dispositivi vicini",
+        "nearbyVendorNote": "I dispositivi {{vendor}} che la casa sente ora. Premi il tasto di un dispositivo e sale in cima.",
+        "noSerialConnection": "{{vendor}} non aggiunge ancora dispositivi su una porta seriale.",
+        "notAdded": "Non aggiunto",
+        "notArrived": "Salvato, ma il dispositivo non è ancora comparso. Riprova tra poco.",
+        "nothingNearby": "Non si sente ancora niente di riconosciuto. Sveglia il dispositivo, o avvicinalo a un ricevitore della casa.",
+        "openMqtt": "Apri MQTT",
+        "pair": "Abbina",
+        "paired": "Abbinato",
+        "pairingCode": "Codice di abbinamento",
+        "port": "Porta",
+        "portNote": "Dopo vengono le integrazioni adatte alla porta.",
+        "readingDevice": "Lettura del dispositivo appena aggiunto",
+        "remoteType": "Tipo di telecomando",
+        "remoteTypeNote": "Nebula suggerisce i primi tasti da imparare.",
+        "testCertificate": "Certificato di prova",
+        "threadNeeded": "Serve Thread",
+        "twinTitle": "Già in casa",
+        "type": "Tipo",
+        "wifiNeeded": "Serve il Wi-Fi"
+      }
+    },
+    "editConnection": {
+      "title": "Cambia connessione",
+      "newAddress": "Nuovo indirizzo",
+      "checksFirst": "Nebula controlla che risponda lo stesso dispositivo prima di salvare.",
+      "saved": "Salvato",
+      "restarts": "{{name}} riparte sulla nuova connessione.",
+      "staysAt": "{{name}} resta su {{address}}."
+    },
+    "pairing": {
+      "reachedAddress": "Raggiunto {{address}}",
+      "openThePage": "Apri la pagina",
+      "waitingForTheDevice": "In attesa del dispositivo",
+      "waitingForApproval": "In attesa dell'approvazione",
+      "waitingForAnAnswer": "In attesa di una risposta…"
     }
   },
   "live": {
@@ -9137,6 +9271,71 @@
       "toKnow_one": "{{count}} cosa da sapere",
       "toKnow_other": "{{count}} cose da sapere",
       "waiting": "In attesa dei dati di posizione"
+    }
+  },
+  "connections": {
+    "kind": {
+      "device": "Rete locale",
+      "gateway": "Bridge",
+      "service": "Servizio",
+      "cloud": "Cloud"
+    },
+    "broker": {
+      "matter": "Matter",
+      "bluetooth": "Bluetooth",
+      "modbus": "Modbus",
+      "mqtt": "MQTT",
+      "serial": "Porta seriale",
+      "infrared": "Infrarossi"
+    },
+    "note": {
+      "device": "Via Wi-Fi o Ethernet, direttamente al dispositivo.",
+      "gateway": "Attraverso il suo bridge, che porta con sé ogni dispositivo che conosce.",
+      "service": "Un servizio su internet, senza niente da collegare.",
+      "cloud": "Tutti i dispositivi del tuo account, attraverso il cloud. Serve internet.",
+      "matter": "Per un dispositivo già configurato per Matter. Serve il suo codice di abbinamento.",
+      "bluetooth": "Direttamente ai dispositivi che la casa sente. Niente hub né cloud.",
+      "modbus": "Un contatore o un inverter con una porta di rete o un adattatore Modbus.",
+      "mqtt": "Attraverso il broker MQTT della casa.",
+      "serial": "Un dispositivo collegato a una delle porte seriali della casa.",
+      "infrared": "Un telecomando imparato da un emettitore a infrarossi."
+    }
+  },
+  "fields": {
+    "standard": {
+      "host": {
+        "label": "Indirizzo",
+        "help": "Un indirizzo IP o un nome, con :porta quando non è quella predefinita.",
+        "placeholder": "192.168.1.60",
+        "patternMessage": "Un indirizzo IP o un nome, con :porta. Niente http:// e niente percorso."
+      },
+      "port": {
+        "label": "Porta"
+      },
+      "username": {
+        "label": "Utente"
+      },
+      "password": {
+        "label": "Password"
+      },
+      "token": {
+        "label": "Token"
+      },
+      "apiKey": {
+        "label": "Chiave API"
+      },
+      "serial": {
+        "label": "Numero di serie"
+      },
+      "unitId": {
+        "label": "Id unità"
+      },
+      "latitude": {
+        "label": "Latitudine"
+      },
+      "longitude": {
+        "label": "Longitudine"
+      }
     }
   }
 }

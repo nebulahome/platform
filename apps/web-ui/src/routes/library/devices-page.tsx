@@ -39,6 +39,7 @@ import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
 import { fetchDevices, fetchEntities, fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
+import { connectionLabel, connectionOf } from '@/library/connections';
 import { bySource, vendorNamesOf } from '@/library/device-entities';
 import {
   DEVICE_FILTER_CODEC,
@@ -198,7 +199,7 @@ export function DevicesPage() {
 
   const icons = useCatalogueIcons((devices.data ?? []).map((device) => device.icon));
   const vendorNames = useMemo(() => vendorNamesOf(vendors.data ?? []), [vendors.data]);
-  const { search, vendorId, areaKey, model, transport, tagId, show, isLinked } = filter;
+  const { search, vendorId, areaKey, model, connection, tagId, show, isLinked } = filter;
 
   // What hangs on the lists and the filter alone - the grouping, the filtering, the facets - is
   // worked out again only when they change, not at every flush of readings: those reach each
@@ -221,6 +222,20 @@ export function DevicesPage() {
     const isPart = (device: DeviceView): boolean =>
       device.parentId !== null && ids.has(device.parentId);
 
+    const vendorsById = new Map((vendors.data ?? []).map((vendor) => [vendor.id, vendor]));
+
+    /**
+     * The name of the connection that reaches a device, as its vendor declares it.
+     *
+     * @param device - The device.
+     * @returns The name; undefined for a device with no connection (system, package, virtual).
+     */
+    const connectionNameOf = (device: DeviceView): string | undefined => {
+      const reaching = connectionOf(vendorsById.get(device.vendorId), device.connectionId);
+
+      return reaching === undefined ? undefined : connectionLabel(reaching);
+    };
+
     /**
      * The names of some tags.
      *
@@ -234,7 +249,7 @@ export function DevicesPage() {
         return tag === undefined ? [] : [tag.name];
       });
 
-    const facets = { ...OPEN_FILTER, search, vendorId, areaKey, model, transport, tagId, show };
+    const facets = { ...OPEN_FILTER, search, vendorId, areaKey, model, connection, tagId, show };
     const offered: DeviceChoices = {
       vendors: [...new Set(every.map((entry) => entry.device.vendorId))].map((id) => ({
         value: id,
@@ -255,9 +270,16 @@ export function DevicesPage() {
       models: [...new Set(every.map((entry) => modelOf(entry.device)))].toSorted((a, b) =>
         a.localeCompare(b),
       ),
-      transports: [...new Set(every.map((entry) => entry.device.transport))].toSorted((a, b) =>
-        a.localeCompare(b),
-      ),
+      // By name, so the devices of vendors whose connections share one ("Matter") fall together.
+      connections: [
+        ...new Set(
+          every.flatMap((entry) => {
+            const name = connectionNameOf(entry.device);
+
+            return name === undefined ? [] : [name];
+          }),
+        ),
+      ].toSorted((a, b) => a.localeCompare(b)),
       tags: [...new Set(every.flatMap((entry) => entry.device.tagIds))].flatMap((id) => {
         const tag = tagsById.get(id);
 
@@ -280,6 +302,7 @@ export function DevicesPage() {
               ...entry.entities.flatMap((entity) => tagNames(entity.tagIds)),
             ],
             isPart: isPart(entry.device),
+            connectionName: connectionNameOf(entry.device),
           },
         ),
       ),
@@ -289,13 +312,14 @@ export function DevicesPage() {
     devices.data,
     entities.data,
     tags,
+    vendors.data,
     vendorNames,
     areas,
     search,
     vendorId,
     areaKey,
     model,
-    transport,
+    connection,
     tagId,
     show,
     isLinked,
