@@ -102,16 +102,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -125,6 +125,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -142,6 +154,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -162,6 +186,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -176,6 +212,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -194,6 +242,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -212,6 +272,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -251,6 +323,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -267,6 +351,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -281,6 +377,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -307,6 +415,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         maxLength: z.ZodDefault<z.ZodInt>;
         default: z.ZodOptional<z.ZodString>;
         key: z.ZodString;
+        use: z.ZodOptional<z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>>;
         label: z.ZodString;
         help: z.ZodOptional<z.ZodString>;
         isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -324,6 +444,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         minLength: z.ZodOptional<z.ZodInt>;
         maxLength: z.ZodDefault<z.ZodInt>;
         key: z.ZodString;
+        use: z.ZodOptional<z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>>;
         label: z.ZodString;
         help: z.ZodOptional<z.ZodString>;
         isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -344,6 +476,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         warnBelow: z.ZodOptional<z.ZodNumber>;
         warning: z.ZodOptional<z.ZodString>;
         key: z.ZodString;
+        use: z.ZodOptional<z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>>;
         label: z.ZodString;
         help: z.ZodOptional<z.ZodString>;
         isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -358,6 +502,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         type: z.ZodLiteral<"boolean">;
         default: z.ZodOptional<z.ZodBoolean>;
         key: z.ZodString;
+        use: z.ZodOptional<z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>>;
         label: z.ZodString;
         help: z.ZodOptional<z.ZodString>;
         isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -376,6 +532,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         }, z.core.$strict>>;
         default: z.ZodOptional<z.ZodString>;
         key: z.ZodString;
+        use: z.ZodOptional<z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>>;
         label: z.ZodString;
         help: z.ZodOptional<z.ZodString>;
         isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -394,6 +562,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         pattern: z.ZodOptional<z.ZodString>;
         patternMessage: z.ZodOptional<z.ZodString>;
         key: z.ZodString;
+        use: z.ZodOptional<z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>>;
         label: z.ZodString;
         help: z.ZodOptional<z.ZodString>;
         isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -433,6 +613,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         }>>>;
         capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
         key: z.ZodString;
+        use: z.ZodOptional<z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>>;
         label: z.ZodString;
         help: z.ZodOptional<z.ZodString>;
         isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -449,6 +641,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
         models: z.ZodOptional<z.ZodArray<z.ZodString>>;
         key: z.ZodString;
+        use: z.ZodOptional<z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>>;
         label: z.ZodString;
         help: z.ZodOptional<z.ZodString>;
         isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -463,6 +667,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         type: z.ZodLiteral<"icon">;
         default: z.ZodOptional<z.ZodString>;
         key: z.ZodString;
+        use: z.ZodOptional<z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>>;
         label: z.ZodString;
         help: z.ZodOptional<z.ZodString>;
         isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -559,10 +775,10 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         udp: "udp";
+        serial: "serial";
         matter: "matter";
         mqtt: "mqtt";
         modbus: "modbus";
-        serial: "serial";
         ir: "ir";
         http: "http";
         ble: "ble";
@@ -581,16 +797,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -604,6 +820,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -621,6 +849,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -641,6 +881,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -655,6 +907,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -673,6 +937,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -691,6 +967,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -730,6 +1018,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -746,6 +1046,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -760,6 +1072,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -877,10 +1201,10 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         udp: "udp";
+        serial: "serial";
         matter: "matter";
         mqtt: "mqtt";
         modbus: "modbus";
-        serial: "serial";
         ir: "ir";
         http: "http";
         ble: "ble";
@@ -899,16 +1223,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -922,6 +1246,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -939,6 +1275,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -959,6 +1307,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -973,6 +1333,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -991,6 +1363,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1009,6 +1393,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1048,6 +1444,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1064,6 +1472,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1078,6 +1498,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1106,10 +1538,10 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         udp: "udp";
+        serial: "serial";
         matter: "matter";
         mqtt: "mqtt";
         modbus: "modbus";
-        serial: "serial";
         ir: "ir";
         http: "http";
         ble: "ble";
@@ -1128,16 +1560,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -1151,6 +1583,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1168,6 +1612,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1188,6 +1644,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1202,6 +1670,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1220,6 +1700,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1238,6 +1730,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1277,6 +1781,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1293,6 +1809,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1307,6 +1835,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1341,10 +1881,10 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         udp: "udp";
+        serial: "serial";
         matter: "matter";
         mqtt: "mqtt";
         modbus: "modbus";
-        serial: "serial";
         ir: "ir";
         http: "http";
         ble: "ble";
@@ -1363,16 +1903,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -1386,6 +1926,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1403,6 +1955,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1423,6 +1987,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1437,6 +2013,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1455,6 +2043,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1473,6 +2073,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1512,6 +2124,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1528,6 +2152,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1542,6 +2178,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1599,16 +2247,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -1622,6 +2270,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1639,6 +2299,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1659,6 +2331,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1673,6 +2357,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1691,6 +2387,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1709,6 +2417,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1748,6 +2468,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1764,6 +2496,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1778,6 +2522,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1835,16 +2591,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -1858,6 +2614,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1875,6 +2643,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1895,6 +2675,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1909,6 +2701,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1927,6 +2731,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1945,6 +2761,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1984,6 +2812,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2000,6 +2840,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2014,6 +2866,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2089,16 +2953,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -2112,6 +2976,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2129,6 +3005,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2149,6 +3037,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2163,6 +3063,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2181,6 +3093,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2199,6 +3123,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2238,6 +3174,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2254,6 +3202,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2268,6 +3228,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2324,10 +3296,10 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         udp: "udp";
+        serial: "serial";
         matter: "matter";
         mqtt: "mqtt";
         modbus: "modbus";
-        serial: "serial";
         ir: "ir";
         http: "http";
         ble: "ble";
@@ -2341,16 +3313,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -2364,6 +3336,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2381,6 +3365,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2401,6 +3397,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2415,6 +3423,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2433,6 +3453,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2451,6 +3483,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2490,6 +3534,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2506,6 +3562,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2520,6 +3588,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2717,16 +3797,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -2740,6 +3820,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2757,6 +3849,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2777,6 +3881,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2791,6 +3907,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2809,6 +3937,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2827,6 +3967,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2866,6 +4018,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2882,6 +4046,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2896,6 +4072,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2927,16 +4115,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -2950,6 +4138,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2967,6 +4167,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2987,6 +4199,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3001,6 +4225,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3019,6 +4255,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3037,6 +4285,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3076,6 +4336,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3092,6 +4364,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3106,6 +4390,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3135,13 +4431,13 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     modelCodes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>>;
     modelSeries: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
     kind: z.ZodEnum<{
+      serial: "serial";
       declarative: "declarative";
       code: "code";
       matter: "matter";
       mqtt: "mqtt";
       modbus: "modbus";
       infrared: "infrared";
-      serial: "serial";
       bluetooth: "bluetooth";
     }>;
     defaultIcon: z.ZodOptional<z.ZodString>;
@@ -3186,16 +4482,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -3209,6 +4505,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3226,6 +4534,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3246,6 +4566,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3260,6 +4592,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3278,6 +4622,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3296,6 +4652,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3335,6 +4703,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3351,6 +4731,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3365,6 +4757,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3482,13 +4886,13 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         fan: "fan";
         image: "image";
         datetime: "datetime";
-        level: "level";
+        sensor_numeric: "sensor_numeric";
         on_off: "on_off";
+        level: "level";
         color_hs: "color_hs";
         color_temp: "color_temp";
         effect: "effect";
         thermostat: "thermostat";
-        sensor_numeric: "sensor_numeric";
         sensor_binary: "sensor_binary";
         sensor_text: "sensor_text";
         time_of_day: "time_of_day";
@@ -3664,16 +5068,16 @@ export declare const BUNDLE_FILE_SCHEMAS: {
     options: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       key: z.ZodString;
       use: z.ZodEnum<{
-        serial: "serial";
-        latitude: "latitude";
-        longitude: "longitude";
-        password: "password";
         host: "host";
         port: "port";
         username: "username";
+        password: "password";
         token: "token";
         apiKey: "apiKey";
+        serial: "serial";
         unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
       }>;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -3687,6 +5091,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3704,6 +5120,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3724,6 +5152,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3738,6 +5178,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3756,6 +5208,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3774,6 +5238,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3813,6 +5289,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3829,6 +5317,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3843,6 +5343,18 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3886,9 +5398,9 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         number: "number";
         button: "button";
         select: "select";
-        level: "level";
-        on_off: "on_off";
         sensor_numeric: "sensor_numeric";
+        on_off: "on_off";
+        level: "level";
         sensor_binary: "sensor_binary";
         sensor_text: "sensor_text";
       }> & z.core.$partial, z.ZodObject<{

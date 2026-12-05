@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { dashboardCardSchema } from './api-dashboards.js';
 import { connectionIdSchema, connectionViewSchema } from './connections.js';
 import { pairingBeginRequestSchema, pairingStepSchema } from './pairing.js';
-import { resolveField } from './standard-fields.js';
+import { declaredFieldSchema, resolveField } from './standard-fields.js';
 
 describe('connectionViewSchema', () => {
   it('takes a connection with its fields and transports', () => {
@@ -103,7 +103,15 @@ describe('resolveField', () => {
       label: 'Address',
       help: 'The bridge',
       isRequired: true,
+      use: 'host',
     });
+  });
+
+  it('refuses a spelled-out field that names a standard one', () => {
+    const declared = { key: 'host', use: 'host', type: 'text', label: 'Host', pattern: '.*' };
+
+    expect(declaredFieldSchema.safeParse(declared).success).toBe(false);
+    expect(declaredFieldSchema.safeParse({ key: 'host', use: 'host' }).success).toBe(true);
   });
 
   it('passes a field written out in full through as it is', () => {

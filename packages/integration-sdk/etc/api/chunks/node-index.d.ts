@@ -372,13 +372,13 @@ declare const declaredCapabilitiesSchema: z.ZodRecord<z.ZodEnum<{
   fan: "fan";
   image: "image";
   datetime: "datetime";
-  level: "level";
+  sensor_numeric: "sensor_numeric";
   on_off: "on_off";
+  level: "level";
   color_hs: "color_hs";
   color_temp: "color_temp";
   effect: "effect";
   thermostat: "thermostat";
-  sensor_numeric: "sensor_numeric";
   sensor_binary: "sensor_binary";
   sensor_text: "sensor_text";
   time_of_day: "time_of_day";
@@ -716,6 +716,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   maxLength: z.ZodDefault<z.ZodInt>;
   default: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
+  use: z.ZodOptional<z.ZodEnum<{
+    host: "host";
+    port: "port";
+    username: "username";
+    password: "password";
+    token: "token";
+    apiKey: "apiKey";
+    serial: "serial";
+    unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
+  }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
   isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -733,6 +745,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   minLength: z.ZodOptional<z.ZodInt>;
   maxLength: z.ZodDefault<z.ZodInt>;
   key: z.ZodString;
+  use: z.ZodOptional<z.ZodEnum<{
+    host: "host";
+    port: "port";
+    username: "username";
+    password: "password";
+    token: "token";
+    apiKey: "apiKey";
+    serial: "serial";
+    unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
+  }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
   isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -753,6 +777,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   warnBelow: z.ZodOptional<z.ZodNumber>;
   warning: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
+  use: z.ZodOptional<z.ZodEnum<{
+    host: "host";
+    port: "port";
+    username: "username";
+    password: "password";
+    token: "token";
+    apiKey: "apiKey";
+    serial: "serial";
+    unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
+  }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
   isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -767,6 +803,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"boolean">;
   default: z.ZodOptional<z.ZodBoolean>;
   key: z.ZodString;
+  use: z.ZodOptional<z.ZodEnum<{
+    host: "host";
+    port: "port";
+    username: "username";
+    password: "password";
+    token: "token";
+    apiKey: "apiKey";
+    serial: "serial";
+    unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
+  }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
   isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -785,6 +833,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   }, z.core.$strict>>;
   default: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
+  use: z.ZodOptional<z.ZodEnum<{
+    host: "host";
+    port: "port";
+    username: "username";
+    password: "password";
+    token: "token";
+    apiKey: "apiKey";
+    serial: "serial";
+    unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
+  }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
   isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -803,6 +863,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   pattern: z.ZodOptional<z.ZodString>;
   patternMessage: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
+  use: z.ZodOptional<z.ZodEnum<{
+    host: "host";
+    port: "port";
+    username: "username";
+    password: "password";
+    token: "token";
+    apiKey: "apiKey";
+    serial: "serial";
+    unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
+  }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
   isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -842,6 +914,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   }>>>;
   capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
   key: z.ZodString;
+  use: z.ZodOptional<z.ZodEnum<{
+    host: "host";
+    port: "port";
+    username: "username";
+    password: "password";
+    token: "token";
+    apiKey: "apiKey";
+    serial: "serial";
+    unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
+  }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
   isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -858,6 +942,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
   models: z.ZodOptional<z.ZodArray<z.ZodString>>;
   key: z.ZodString;
+  use: z.ZodOptional<z.ZodEnum<{
+    host: "host";
+    port: "port";
+    username: "username";
+    password: "password";
+    token: "token";
+    apiKey: "apiKey";
+    serial: "serial";
+    unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
+  }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
   isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -872,6 +968,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   type: z.ZodLiteral<"icon">;
   default: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
+  use: z.ZodOptional<z.ZodEnum<{
+    host: "host";
+    port: "port";
+    username: "username";
+    password: "password";
+    token: "token";
+    apiKey: "apiKey";
+    serial: "serial";
+    unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
+  }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
   isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -897,6 +1005,18 @@ declare const setupGroupSchema: z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -914,6 +1034,18 @@ declare const setupGroupSchema: z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -934,6 +1066,18 @@ declare const setupGroupSchema: z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -948,6 +1092,18 @@ declare const setupGroupSchema: z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -966,6 +1122,18 @@ declare const setupGroupSchema: z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -984,6 +1152,18 @@ declare const setupGroupSchema: z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1023,6 +1203,18 @@ declare const setupGroupSchema: z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1039,6 +1231,18 @@ declare const setupGroupSchema: z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1053,6 +1257,18 @@ declare const setupGroupSchema: z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -1140,9 +1356,9 @@ declare const modbusTemplateSchema: z.ZodObject<{
       number: "number";
       button: "button";
       select: "select";
-      level: "level";
-      on_off: "on_off";
       sensor_numeric: "sensor_numeric";
+      on_off: "on_off";
+      level: "level";
       sensor_binary: "sensor_binary";
       sensor_text: "sensor_text";
     }> & z.core.$partial, z.ZodObject<{
@@ -2451,6 +2667,18 @@ declare const accountDeclarationSchema: z.ZodObject<{
       maxLength: z.ZodDefault<z.ZodInt>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2468,6 +2696,18 @@ declare const accountDeclarationSchema: z.ZodObject<{
       minLength: z.ZodOptional<z.ZodInt>;
       maxLength: z.ZodDefault<z.ZodInt>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2488,6 +2728,18 @@ declare const accountDeclarationSchema: z.ZodObject<{
       warnBelow: z.ZodOptional<z.ZodNumber>;
       warning: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2502,6 +2754,18 @@ declare const accountDeclarationSchema: z.ZodObject<{
       type: z.ZodLiteral<"boolean">;
       default: z.ZodOptional<z.ZodBoolean>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2520,6 +2784,18 @@ declare const accountDeclarationSchema: z.ZodObject<{
       }, z.core.$strict>>;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2538,6 +2814,18 @@ declare const accountDeclarationSchema: z.ZodObject<{
       pattern: z.ZodOptional<z.ZodString>;
       patternMessage: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2577,6 +2865,18 @@ declare const accountDeclarationSchema: z.ZodObject<{
       }>>>;
       capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2593,6 +2893,18 @@ declare const accountDeclarationSchema: z.ZodObject<{
       drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
       models: z.ZodOptional<z.ZodArray<z.ZodString>>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2607,6 +2919,18 @@ declare const accountDeclarationSchema: z.ZodObject<{
       type: z.ZodLiteral<"icon">;
       default: z.ZodOptional<z.ZodString>;
       key: z.ZodString;
+      use: z.ZodOptional<z.ZodEnum<{
+        host: "host";
+        port: "port";
+        username: "username";
+        password: "password";
+        token: "token";
+        apiKey: "apiKey";
+        serial: "serial";
+        unitId: "unitId";
+        latitude: "latitude";
+        longitude: "longitude";
+      }>>;
       label: z.ZodString;
       help: z.ZodOptional<z.ZodString>;
       isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2849,13 +3173,13 @@ declare const bundleManifestSchema: z.ZodObject<{
   modelCodes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>>;
   modelSeries: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   kind: z.ZodEnum<{
+    serial: "serial";
     declarative: "declarative";
     code: "code";
     matter: "matter";
     mqtt: "mqtt";
     modbus: "modbus";
     infrared: "infrared";
-    serial: "serial";
     bluetooth: "bluetooth";
   }>;
   defaultIcon: z.ZodOptional<z.ZodString>;
@@ -2927,16 +3251,16 @@ declare const cardFileSchema: z.ZodObject<{
   options: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -2950,6 +3274,18 @@ declare const cardFileSchema: z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2967,6 +3303,18 @@ declare const cardFileSchema: z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -2987,6 +3335,18 @@ declare const cardFileSchema: z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3001,6 +3361,18 @@ declare const cardFileSchema: z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3019,6 +3391,18 @@ declare const cardFileSchema: z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3037,6 +3421,18 @@ declare const cardFileSchema: z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3076,6 +3472,18 @@ declare const cardFileSchema: z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3092,6 +3500,18 @@ declare const cardFileSchema: z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3106,6 +3526,18 @@ declare const cardFileSchema: z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3739,10 +4171,10 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       udp: "udp";
+      serial: "serial";
       matter: "matter";
       mqtt: "mqtt";
       modbus: "modbus";
-      serial: "serial";
       ir: "ir";
       http: "http";
       ble: "ble";
@@ -3761,16 +4193,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -3784,6 +4216,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3801,6 +4245,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3821,6 +4277,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3835,6 +4303,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3853,6 +4333,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3871,6 +4363,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3910,6 +4414,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3926,6 +4442,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -3940,6 +4468,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4057,10 +4597,10 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       udp: "udp";
+      serial: "serial";
       matter: "matter";
       mqtt: "mqtt";
       modbus: "modbus";
-      serial: "serial";
       ir: "ir";
       http: "http";
       ble: "ble";
@@ -4079,16 +4619,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -4102,6 +4642,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4119,6 +4671,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4139,6 +4703,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4153,6 +4729,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4171,6 +4759,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4189,6 +4789,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4228,6 +4840,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4244,6 +4868,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4258,6 +4894,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4286,10 +4934,10 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       udp: "udp";
+      serial: "serial";
       matter: "matter";
       mqtt: "mqtt";
       modbus: "modbus";
-      serial: "serial";
       ir: "ir";
       http: "http";
       ble: "ble";
@@ -4308,16 +4956,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -4331,6 +4979,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4348,6 +5008,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4368,6 +5040,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4382,6 +5066,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4400,6 +5096,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4418,6 +5126,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4457,6 +5177,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4473,6 +5205,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4487,6 +5231,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4521,10 +5277,10 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       udp: "udp";
+      serial: "serial";
       matter: "matter";
       mqtt: "mqtt";
       modbus: "modbus";
-      serial: "serial";
       ir: "ir";
       http: "http";
       ble: "ble";
@@ -4543,16 +5299,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -4566,6 +5322,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4583,6 +5351,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4603,6 +5383,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4617,6 +5409,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4635,6 +5439,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4653,6 +5469,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4692,6 +5520,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4708,6 +5548,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4722,6 +5574,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4779,16 +5643,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -4802,6 +5666,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4819,6 +5695,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4839,6 +5727,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4853,6 +5753,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4871,6 +5783,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4889,6 +5813,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4928,6 +5864,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4944,6 +5892,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -4958,6 +5918,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5015,16 +5987,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -5038,6 +6010,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5055,6 +6039,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5075,6 +6071,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5089,6 +6097,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5107,6 +6127,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5125,6 +6157,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5164,6 +6208,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5180,6 +6236,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5194,6 +6262,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5269,16 +6349,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -5292,6 +6372,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5309,6 +6401,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5329,6 +6433,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5343,6 +6459,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5361,6 +6489,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5379,6 +6519,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5418,6 +6570,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5434,6 +6598,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5448,6 +6624,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5504,10 +6692,10 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       udp: "udp";
+      serial: "serial";
       matter: "matter";
       mqtt: "mqtt";
       modbus: "modbus";
-      serial: "serial";
       ir: "ir";
       http: "http";
       ble: "ble";
@@ -5521,16 +6709,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -5544,6 +6732,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5561,6 +6761,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5581,6 +6793,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5595,6 +6819,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5613,6 +6849,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5631,6 +6879,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5670,6 +6930,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5686,6 +6958,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5700,6 +6984,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5897,16 +7193,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -5920,6 +7216,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5937,6 +7245,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5957,6 +7277,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5971,6 +7303,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -5989,6 +7333,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6007,6 +7363,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6046,6 +7414,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6062,6 +7442,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6076,6 +7468,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6107,16 +7511,16 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     key: z.ZodString;
     use: z.ZodEnum<{
-      serial: "serial";
-      latitude: "latitude";
-      longitude: "longitude";
-      password: "password";
       host: "host";
       port: "port";
       username: "username";
+      password: "password";
       token: "token";
       apiKey: "apiKey";
+      serial: "serial";
       unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
     }>;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodOptional<z.ZodBoolean>;
@@ -6130,6 +7534,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     maxLength: z.ZodDefault<z.ZodInt>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6147,6 +7563,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     minLength: z.ZodOptional<z.ZodInt>;
     maxLength: z.ZodDefault<z.ZodInt>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6167,6 +7595,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     warnBelow: z.ZodOptional<z.ZodNumber>;
     warning: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6181,6 +7621,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"boolean">;
     default: z.ZodOptional<z.ZodBoolean>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6199,6 +7651,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }, z.core.$strict>>;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6217,6 +7681,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     pattern: z.ZodOptional<z.ZodString>;
     patternMessage: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6256,6 +7732,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     }>>>;
     capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6272,6 +7760,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
     models: z.ZodOptional<z.ZodArray<z.ZodString>>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;
@@ -6286,6 +7786,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     type: z.ZodLiteral<"icon">;
     default: z.ZodOptional<z.ZodString>;
     key: z.ZodString;
+    use: z.ZodOptional<z.ZodEnum<{
+      host: "host";
+      port: "port";
+      username: "username";
+      password: "password";
+      token: "token";
+      apiKey: "apiKey";
+      serial: "serial";
+      unitId: "unitId";
+      latitude: "latitude";
+      longitude: "longitude";
+    }>>;
     label: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
     isRequired: z.ZodDefault<z.ZodBoolean>;

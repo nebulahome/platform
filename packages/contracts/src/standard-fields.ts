@@ -6,7 +6,12 @@
  */
 import { z } from 'zod';
 
-import { setupFieldSchema, type SetupField } from './integration-setup.js';
+import {
+  setupFieldSchema,
+  STANDARD_FIELD_IDS,
+  type SetupField,
+  type StandardFieldId,
+} from './integration-setup.js';
 
 /** The standard fields, by id. The label and help are the English the interface translates. */
 export const STANDARD_FIELDS = {
@@ -29,20 +34,14 @@ export const STANDARD_FIELDS = {
   latitude: { type: 'number', label: 'Latitude', min: -90, max: 90 },
   longitude: { type: 'number', label: 'Longitude', min: -180, max: 180 },
 } as const satisfies Record<
-  string,
+  StandardFieldId,
   Partial<SetupField> & { type: SetupField['type']; label: string }
 >;
-
-/** The id of a standard field. */
-export type StandardFieldId = keyof typeof STANDARD_FIELDS;
-
-/** The standard field ids. */
-export const STANDARD_FIELD_IDS = Object.keys(STANDARD_FIELDS) as StandardFieldId[];
 
 /** A field that names a standard field: its key, and only what the integration may add. */
 export const standardFieldRefSchema = z.strictObject({
   key: z.string().regex(/^[a-z][A-Za-z0-9]{0,63}$/u, 'Must be a camelCase identifier'),
-  use: z.enum(STANDARD_FIELD_IDS as [StandardFieldId, ...StandardFieldId[]]),
+  use: z.enum(STANDARD_FIELD_IDS),
   help: z.string().max(256).optional(),
   isRequired: z.boolean().optional(),
   fromAccount: z.boolean().optional(),
@@ -51,8 +50,17 @@ export const standardFieldRefSchema = z.strictObject({
 /** A field that names a standard field. */
 export type StandardFieldRef = z.output<typeof standardFieldRefSchema>;
 
-/** A field as an integration may write it: spelled out, or a standard one by `use`. */
-export const declaredFieldSchema = z.union([standardFieldRefSchema, setupFieldSchema]);
+/**
+ * A field as an integration may write it: spelled out, or a standard one by `use`. A spelled-out
+ * field may not name a standard one: that would override the platform's type and pattern.
+ */
+export const declaredFieldSchema = z.union([
+  standardFieldRefSchema,
+  setupFieldSchema.refine((field) => field.use === undefined, {
+    message: 'A field with `use` gives only key, use, help, isRequired and fromAccount',
+    path: ['use'],
+  }),
+]);
 
 /** A field as an integration may write it. */
 export type DeclaredField = z.output<typeof declaredFieldSchema>;
@@ -66,7 +74,8 @@ export type DeclaredField = z.output<typeof declaredFieldSchema>;
  * @returns The field, spelled out.
  */
 export function resolveField(field: DeclaredField): SetupField {
-  if (!('use' in field)) {
+  // A spelled-out field has a type; a reference to a standard one never does.
+  if ('type' in field) {
     return field;
   }
 
@@ -75,6 +84,7 @@ export function resolveField(field: DeclaredField): SetupField {
   return setupFieldSchema.parse({
     ...base,
     key: field.key,
+    use: field.use,
     ...(field.help === undefined ? {} : { help: field.help }),
     isRequired: field.isRequired ?? false,
     ...(field.fromAccount === undefined ? {} : { fromAccount: field.fromAccount }),

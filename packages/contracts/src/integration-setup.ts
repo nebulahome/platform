@@ -68,9 +68,36 @@ const shownWhenSchema = z.strictObject({
     .max(64),
 });
 
+/**
+ * The platform's standard fields (`standard-fields.ts` spells them out). Listed here because a
+ * resolved field keeps the id it came from: the interface translates a standard field's words.
+ */
+export const STANDARD_FIELD_IDS = [
+  'host',
+  'port',
+  'username',
+  'password',
+  'token',
+  'apiKey',
+  'serial',
+  'unitId',
+  'latitude',
+  'longitude',
+] as const;
+
+/** The id of a standard field. */
+export type StandardFieldId = (typeof STANDARD_FIELD_IDS)[number];
+
 /** What every field carries, whatever its type. */
 const fieldBase = {
   key: keySchema,
+
+  /**
+   * The standard field this one was resolved from: its label, help, placeholder and pattern
+   * message are the platform's, which the interface translates. Never written in a bundle on a
+   * spelled-out field (`declaredFieldSchema` refuses it).
+   */
+  use: z.enum(STANDARD_FIELD_IDS).optional(),
 
   /** Shown beside the control. */
   label: z.string().min(1).max(64),
