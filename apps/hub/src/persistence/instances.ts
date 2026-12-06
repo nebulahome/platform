@@ -29,6 +29,9 @@ export type IntegrationInstance = {
   readonly transportConfig: JsonObject;
   readonly options: JsonObject;
   readonly isEnabled: boolean;
+
+  /** Which of its vendor's connections reaches it. */
+  readonly connectionId: string | null;
 };
 
 /** The columns an instance is built from. */
@@ -40,6 +43,7 @@ const INSTANCE_COLUMNS = {
   transportConfig: schema.registry.devices.transportConfig,
   options: schema.registry.devices.options,
   isEnabled: schema.registry.devices.isEnabled,
+  connectionId: schema.registry.devices.connectionId,
 };
 
 /** One row, as {@link INSTANCE_COLUMNS} selects it. */
@@ -47,6 +51,7 @@ type InstanceRow = Readonly<Record<'id' | 'kind' | 'kindVersion' | 'transport', 
   readonly transportConfig: unknown;
   readonly options: unknown;
   readonly isEnabled: boolean;
+  readonly connectionId: string | null;
 };
 
 /**
@@ -73,6 +78,7 @@ function asInstance(row: InstanceRow): IntegrationInstance[] {
           transportConfig: row.transportConfig as JsonObject,
           options: row.options as JsonObject,
           isEnabled: row.isEnabled,
+          connectionId: row.connectionId,
         },
       ];
 }

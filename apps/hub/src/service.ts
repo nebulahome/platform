@@ -2390,6 +2390,25 @@ export class HubService {
   }
 
   /**
+   * Whether an instance is reached through a `service` connection of its vendor.
+   *
+   * @param instance - The instance.
+   * @returns True for a service's device.
+   */
+  #isService(instance: IntegrationInstance): boolean {
+    const [vendorId = ''] = instance.kind.split('/');
+
+    return (
+      this.#vendors
+        .get(vendorId)
+        ?.connections.some(
+          (connection) =>
+            connection.file.id === instance.connectionId && connection.file.kind === 'service',
+        ) ?? false
+    );
+  }
+
+  /**
    * Listens until the device is identified, then binds it and reports the instance running.
    *
    * Never rejects: the search logs its own failures, and whatever else goes wrong is recorded
@@ -2417,6 +2436,7 @@ export class HubService {
           transportId: running.instance.transport,
           transportConfig: running.instance.transportConfig,
           expectedExternalId,
+          isService: this.#isService(running.instance),
         },
         signal,
 

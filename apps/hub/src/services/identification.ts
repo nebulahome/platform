@@ -48,6 +48,12 @@ export type IdentifiableInstance = {
    * bound from what was kept. Null for a device nothing has been heard from yet.
    */
   readonly expectedExternalId: string | null;
+
+  /**
+   * Reached through a `service` connection: a place or a price zone, nothing on the network that
+   * answers for itself. Its id is the one it was added with, so it is bound without listening.
+   */
+  readonly isService?: boolean;
 };
 
 /** What identification needs. */
@@ -178,13 +184,23 @@ export class IdentificationService {
     const { transports, logger, attemptTimeoutMs } = this.#options;
     const transport = transports.require(instance.transportId);
     const pass = AbortSignal.any([signal, AbortSignal.timeout(attemptTimeoutMs)]);
-    let claimed: Claim | undefined;
+    let claimed: Claim | undefined =
+      instance.isService === true && instance.expectedExternalId !== null
+        ? {
+            // Where the transport reaches it: the service's address when the connection gives one
+            // (an HTTP transport's device is its host), else the instance itself.
+            deviceKey:
+              typeof instance.transportConfig['host'] === 'string'
+                ? instance.transportConfig['host']
+                : instance.instanceId,
+            externalId: instance.expectedExternalId,
+            descriptor: {},
+          }
+        : undefined;
 
-    for await (const found of transport.scan(
-      instance.transportConfig,
-      instance.integration.discovery,
-      pass,
-    )) {
+    for await (const found of claimed === undefined
+      ? transport.scan(instance.transportConfig, instance.integration.discovery, pass)
+      : []) {
       const claim = instance.integration.claim(found, instance.options);
 
       if (claim === null) {

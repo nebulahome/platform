@@ -284,6 +284,22 @@ describe('IdentificationService', () => {
     stop();
   });
 
+  it('binds a service’s device as it was added, without listening for it', async () => {
+    const { identification, instance, seen, registered, stop } = harness([findsBoth()], {
+      expectedExternalId: 'place-1',
+    });
+
+    const found = await identification.attempt(
+      { ...instance, isService: true },
+      new AbortController().signal,
+    );
+
+    expect(found?.externalId).toBe('place-1');
+    expect(seen.scans).toHaveLength(0);
+    expect(registered[0]?.externalId).toBe('place-1');
+    stop();
+  });
+
   it('passes the integration search terms to the transport', async () => {
     const { identification, instance, seen, stop } = harness([findsBoth()]);
 
