@@ -18,6 +18,15 @@ with this SDK after moving its files (FILES.md says each in full).
   the vendor's and the drivers' `setup.json` (now a connection's `fields`, `settings.json` and a
   driver's `options.json`), and the manifest's `transports`, `streams`, `account` and `setup`.
   `settings.json` and `account.json` are found by their names. `twinsPrefer` lists connection ids.
+- **A profile's `discovery` block is gone** (`scan`, `probe`, `claim`, `identity`), and a profile
+  that still has one is refused. The connection recognises the device (`identify`, `find`) and the
+  driver's `modelCodes` alone choose a declarative driver: of two sharing a code, the first loaded.
+  A declarative driver's device is claimed through its connection - the probe's answer, or the
+  device a module answered with, is its descriptor, and `describe` takes the name, model, firmware,
+  MAC, serial and parent from what the connection's `identity` read (`Claim.identity`,
+  `ClaimIdentity`; `Integration.bindsThroughConnection`). `identify.identity.parent` and
+  `ConnectionDevice.parent` say the device it is reached through or part of. Code drivers keep
+  their own `discovery` and `claim`.
 - **Connection modules:** `defineConnectionModule` types an identify module,
   `sdk.defineConnection({ identify, answer, poll? })`, answering `ask`, `link`, `connected` (the
   devices, with `externalId` and `modelCode`) or `failed`. New types: `ConnectionModule`,
@@ -45,7 +54,8 @@ with this SDK after moving its files (FILES.md says each in full).
   code and device options.
 - **Tests:** `loadIntegration()`'s `connect(values, { connection, answer, answers, polls })` runs a
   connection's pairing flow and returns its steps; the `identify*` helpers take the connection to
-  read.
+  read. `driverHarness` claims a declarative driver's device through its connection, as the hub
+  does, and takes `connection`, `isChild` and `vendor` to say which.
 - **Schemas:** `manifest`, `settings`, `account`, `connection`, `driver`, `options`, `profile`,
   `card` and `modbus-template`; `discovery` and `setup` are gone.
 

@@ -158,6 +158,21 @@ type DriverHarnessOptions = {
   readonly deviceId?: string;
   /** The connection a message arrives on, as the transport would key it. */
   readonly sessionKey?: string;
+  /**
+   * The vendor, for a declarative driver whose devices are claimed through their connection: the
+   * one `loadIntegration` loaded the driver with when not said.
+   */
+  readonly vendor?: LoadedVendor;
+  /**
+   * The connection a declarative driver's devices are claimed through; the vendor's only one that
+   * reaches the driver and recognises devices when not said.
+   */
+  readonly connection?: string;
+  /**
+   * Whether the devices added are a gateway's children, read by its `children` rules and reached
+   * by their id: false when not said.
+   */
+  readonly isChild?: boolean;
 };
 /** A device added through the harness. */
 type HarnessDevice = {
@@ -175,16 +190,21 @@ type DriverHarness = {
   /** The instance's options, checked. */
   readonly options: JsonObject;
   /**
-   * Asks the driver whether a device is its own.
+   * Asks the driver whether a device is its own; for a declarative driver, claims it through its
+   * connection as `hub` does.
    *
-   * @param discovered - What a scan or a probe found.
+   * @param discovered - What a scan or a probe found; for a connection with an identify module,
+   * the device the module answered with (`ConnectionDevice`).
    * @returns The claim, or null.
+   * @throws {Error} When a declarative driver's vendor is not known, or no single connection
+   * reaches it.
    */
   claim: (discovered: Discovered) => Claim | null;
   /**
    * Claims a device and describes it: what adding it does.
    *
-   * @param discovered - What a scan or a probe found.
+   * @param discovered - What a scan or a probe found; for a connection with an identify module,
+   * the device the module answered with (`ConnectionDevice`).
    * @returns The device, its entities named.
    * @throws {Error} When the driver does not claim it.
    */

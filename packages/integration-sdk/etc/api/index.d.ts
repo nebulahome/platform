@@ -1662,6 +1662,23 @@ type Claim = {
    * can be a pure function of this and why those integrations cover thousands of devices each.
    */
   readonly descriptor: unknown;
+  /**
+   * Who the device said it is, read by its connection when it was recognised: what a declarative
+   * driver describes it with. A code driver reads its own descriptor instead.
+   */
+  readonly identity?: ClaimIdentity;
+};
+/** Who a device said it is, as its connection read it. Every field is what the device reported. */
+type ClaimIdentity = {
+  readonly name?: string;
+  /** Its model, as the catalogue names it, or the code the hardware reported. */
+  readonly model?: string;
+  readonly swVersion?: string;
+  /** Lower case with colons. */
+  readonly mac?: string;
+  readonly serialNumber?: string;
+  /** The `externalId` of the device it is reached through or part of: a gateway, an inverter. */
+  readonly parent?: string;
 };
 /** One entity a device exposes, before `hub` has given it an identifier. */
 type EntityDescriptor = {
@@ -1805,6 +1822,12 @@ type Integration<TOptions = JsonObject> = {
    * @returns The claim, or null when the device belongs to someone else.
    */
   claim: (discovered: Discovered, options: TOptions) => Claim | null;
+  /**
+   * True for a declarative driver: it has no discovery or claim of its own, and `hub` claims its
+   * devices through their connection - the probe or the sighting that recognised them. Its
+   * `claim` takes nothing, and a model code alone chooses it.
+   */
+  readonly bindsThroughConnection?: boolean;
   /**
    * States what the transport must carry for these devices.
    *
@@ -2490,6 +2513,8 @@ type ConnectionDevice = {
   readonly mac?: string;
   readonly serialNumber?: string;
   readonly swVersion?: string;
+  /** The `externalId` of the device it is reached through: the gateway that listed it. */
+  readonly parent?: string;
   /** What the device is added with beyond what was typed: a key the module was handed. */
   readonly values?: JsonObject;
 };

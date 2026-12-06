@@ -207,6 +207,7 @@ function runRules(
       ...(identity.mac === null ? {} : { mac: identity.mac }),
       ...(identity.serialNumber === null ? {} : { serialNumber: identity.serialNumber }),
       ...(identity.swVersion === null ? {} : { swVersion: identity.swVersion }),
+      ...(identity.parent === null ? {} : { parent: identity.parent }),
     };
 
     steps.push({ kind: 'connected', devices: [device] });

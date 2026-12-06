@@ -104,19 +104,37 @@ export function identify(
     plan.discovery.probe === undefined ? heard.announcement : (heard.probed ?? heard.announcement);
   const identity = identifySighting(plan, answer);
   const discovered: Discovered = { deviceKey: heard.deviceKey ?? '192.0.2.10', payload: answer };
-  const claims =
-    plan.discovery.probe === undefined
-      ? undefined
-      : (driverId: string): boolean => {
-          const driver = vendor.drivers.find((candidate) => candidate.driverId === driverId);
-
-          return driver?.integration.claim(discovered, {}) != null;
-        };
 
   return {
     matches: matchesAnnouncement(plan, heard.announcement),
     identity,
-    association: associateModel(plan, identity.modelCode, claims),
+    association: associateModel(
+      plan,
+      identity.modelCode,
+      plan.discovery.probe === undefined ? undefined : claimedBy(vendor, discovered),
+    ),
+  };
+}
+
+/**
+ * Whether each of a vendor's drivers takes a probe's answer, as `hub` asks: a declarative driver
+ * always - it claims nothing itself, its model codes chose it - a code driver by its own claim.
+ *
+ * @param vendor - The vendor.
+ * @param discovered - The probe's answer.
+ * @returns Whether a driver, by its folder's name, takes it.
+ */
+export function claimedBy(
+  vendor: LoadedVendor,
+  discovered: Discovered,
+): (driverId: string) => boolean {
+  return (driverId) => {
+    const driver = vendor.drivers.find((candidate) => candidate.driverId === driverId);
+
+    return (
+      driver?.integration.bindsThroughConnection === true ||
+      driver?.integration.claim(discovered, {}) != null
+    );
   };
 }
 

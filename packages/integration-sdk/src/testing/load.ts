@@ -20,6 +20,7 @@ import { IntegrationError, readProject, runtimeVersion, sourceModule } from '../
 
 import { connectWith, type ConnectOptions } from './connect.js';
 import { createFakeSdk, type FakeSdk, type FakeSdkOptions } from './fake-sdk.js';
+import { rememberDriversOf } from './harness.js';
 
 /** What loading takes. */
 export type LoadIntegrationOptions = {
@@ -130,6 +131,8 @@ export async function loadIntegration(
   if (vendor === null) {
     throw new IntegrationError(failures.map((failure) => failure.message));
   }
+
+  rememberDriversOf(vendor);
 
   return {
     vendor,

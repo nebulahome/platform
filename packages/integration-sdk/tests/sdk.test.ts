@@ -607,6 +607,14 @@ describe('testing', () => {
       payload: { vendor: 'Fixture', id: 'fx-1', name: 'Hall', model: 'FX1' },
     });
 
+    // Claimed through its connection, as the hub claims it: who it is, read by the lan's rules.
+    expect(device.claim).toEqual({
+      deviceKey: '192.0.2.7',
+      externalId: 'fx-1',
+      descriptor: { vendor: 'Fixture', id: 'fx-1', name: 'Hall', model: 'FX1' },
+      identity: { name: 'Hall', model: 'Bulb' },
+    });
+    expect(device.device).toMatchObject({ name: 'Hall', model: 'Bulb', manufacturer: 'Fixture' });
     expect(harness.claim({ deviceKey: '192.0.2.8', payload: { vendor: 'Other' } })).toBeNull();
     expect(device.entityIds).toEqual(['light.hall']);
     expect(harness.receive({ on: true })).toEqual([
@@ -644,7 +652,7 @@ describe('testing', () => {
               ]
             : [],
       },
-      { options: { pollInterval: 10 }, deviceId: 'hall' },
+      { options: { pollInterval: 10 }, deviceId: 'hall', vendor: loaded.vendor },
     );
 
     harness.add({
@@ -695,7 +703,7 @@ describe('testing', () => {
           ],
         },
       },
-      { options: { pollInterval: 10 }, deviceId: 'hall' },
+      { options: { pollInterval: 10 }, deviceId: 'hall', vendor: loaded.vendor },
     );
 
     harness.add({
@@ -734,10 +742,59 @@ describe('testing', () => {
         swVersion: null,
         mac: null,
         serialNumber: null,
+        parent: null,
         needsPassword: false,
       },
       association: { driverId: 'light', model: 'Strip', modelChoices: ['Strip'] },
     });
+  });
+
+  it('claims a declarative driver’s device through a connection with an identify module', async () => {
+    await writeSources({
+      'connections/pair/connection.json': {
+        id: 'pair',
+        kind: 'gateway',
+        transports: ['http'],
+        fields: [{ key: 'host', use: 'host', isRequired: true }],
+        identify: { module: './identify.js' },
+        children: { find: [{ module: './children.js', lan: false }] },
+      },
+      'connections/pair/identify.js': `export default (sdk) => sdk.defineConnection({
+  identify: async () => ({ kind: 'connected', devices: [] }),
+  answer: async () => ({ kind: 'connected', devices: [] }),
+});
+`,
+      'connections/pair/children.js': `export default () => ({ listen: async function* listen() {} });
+`,
+    });
+
+    const integration = await loadIntegration({ root });
+    // What the module answered `connected` with: the device is its descriptor.
+    const bridge = { externalId: 'fx-9', modelCode: 'FX2', name: 'Bridge' };
+    const child = { externalId: 'fx-10', modelCode: 'FX1', parent: 'fx-9' };
+
+    expect(integration.failures).toEqual([]);
+    expect(() =>
+      driverHarness(integration.driver('light')).add({ deviceKey: '192.0.2.9', payload: bridge }),
+    ).toThrow(/several connections \(lan, pair\)/u);
+    expect(
+      driverHarness(integration.driver('light'), { connection: 'pair' }).add({
+        deviceKey: '192.0.2.9',
+        payload: bridge,
+      }).claim,
+    ).toEqual({
+      deviceKey: '192.0.2.9',
+      externalId: 'fx-9',
+      descriptor: bridge,
+      identity: { name: 'Bridge', model: 'Strip' },
+    });
+    // A gateway's child is reached through it, by its id.
+    expect(
+      driverHarness(integration.driver('light'), { connection: 'pair', isChild: true }).add({
+        deviceKey: '192.0.2.9',
+        payload: child,
+      }).claim,
+    ).toMatchObject({ deviceKey: 'fx-10', identity: { model: 'Bulb', parent: 'fx-9' } });
   });
 
   it('runs a connection’s identify rules: no answer, a question, then the device', async () => {

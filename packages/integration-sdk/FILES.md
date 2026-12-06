@@ -2,8 +2,9 @@
 
 What every file of an integration's `src/` says, in full: the grammar the hub's loader holds a
 vendor to, with the reasons behind its limits. This is the 2.0 layout; a 1.x bundle
-(`discovery.json`, `setup.json`, transports in the manifest) does not load. `README.md` is the
-short version and the commands; `schemas/*.schema.json` are the same rules for an editor. Examples
+(`discovery.json`, `setup.json`, transports in the manifest, a profile's `discovery`) does not
+load. `README.md` is the short version and the commands; `schemas/*.schema.json` are the same
+rules for an editor. Examples
 come from the vendors written with the platform - Shelly, Bambu Lab, Sonoff, Zigbee2MQTT, ECOVACS,
 SolaX Power - each in its repository `integration-<vendor>`, and from Acme, the reference
 integration of the template.
@@ -295,8 +296,8 @@ Recognition step has 20 s; past them it fails, offering to add the device anyway
   case - what Shelly needs on `_http._tcp`, which every printer and NAS announces as well.
 - `identify.probe` - a request, in a transport's words - the vendor's own or a platform one -
   asked of the announced (or typed) address with the vendor's saved settings beneath it. Its
-  answer is what `identity` reads, and it should be the same question the drivers'
-  `discovery.probe` asks, so the id discovery finds is the id identification then insists on.
+  answer is what `identity` reads, and what a declarative driver's device is claimed with once it
+  is added (see **Save** under [fields](#fields)), which the profile's templates read.
   Without one, `identity` reads the announcement. `timeoutMs` (0.5 to 30 s, four when absent)
   gives slow devices longer and is handed to the transport as its own `timeoutMs`: a Shelly on a
   weak Wi-Fi link took eight seconds to answer its first request after a silence.
@@ -305,8 +306,11 @@ Recognition step has 20 s; past them it fails, offering to add the device anyway
   Shelly Gen1 says `type`, `mac` and `fw` where later ones say `model`, `id` and `ver`. `mac` and
   `serialNumber` are what the Found tab shows and a twin is told by (`twins`), and `auth` is where
   the device says it is behind a password - `["auth_en", "auth"]` on a Shelly - which its row
-  shows before anyone tries to add it. A part's parent is not said here: the Found tab lists every
-  device flat, and the parent comes from the profile's `identity` once the part is added.
+  shows before anyone tries to add it. `parent` reads the `externalId` of the device it is part of
+  or reached through - an inverter, a gateway - which the house shows it under once it is added
+  (see `profile.json`, below); the Found tab lists every device flat. What `identity` reads is
+  what a declarative driver's device is described with: its name, model, firmware, MAC, serial and
+  parent.
 - `ask` - up to eight questions: when `when` holds of the probe's answer and one of `fields` (keys
   of the connection's own fields) has no value, the wizard asks those fields with `message`, and
   the device is probed again with the answers. A key that is not one of the connection's fields is
@@ -322,10 +326,12 @@ It default-exports, typed with `defineConnectionModule`, a function of the SDK r
 `sdk.defineConnection({ identify, answer, poll? })`. Each is handed a `{ signal }` it must honour,
 and answers a step - the same step names an account's sign-in answers:
 
-- `{ kind: 'connected', devices: [{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, values? }] }` -
+- `{ kind: 'connected', devices: [{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, parent?, values? }] }` -
   recognised: `externalId` is what makes it the same device next time, `modelCode` is looked up
-  in the drivers' `modelCodes` (null when it does not say), `values` what the device is added
-  with beyond what was typed - a key the device handed over;
+  in the drivers' `modelCodes` (null when it does not say), `parent` the `externalId` of the
+  gateway it is reached through, `values` what the device is added with beyond what was typed - a
+  key the device handed over. The device as answered is a declarative driver's claim: what it is
+  described with, and what the profile's templates read;
 - `{ kind: 'ask', message, fields, pending }` - the device wants more: `fields` are setup fields;
   `pending` is anything the module needs to carry on, handed back to `answer(pending, answers)` -
   kept in the hub's memory only, since it may hold a password;
@@ -391,20 +397,23 @@ it looks), and the page then says what it found. A vendor with no connection tha
 no button, and its devices are added by address. What is found is shown on the vendor's own page,
 above its devices.
 
-The model code is looked up in every driver's `modelCodes`; with a probe, the driver's own claim
-must also take what the probe returned - a Pro 3EM reports one code in both its profiles and only
-the triphase one is the `3em` driver's - and when no driver maps the code, the drivers' own claims
-decide, in load order. Two drivers may map one code only when the connection probes - a Shelly 2PM
-reports one code as relays or as a cover, and each driver's claim reads its profile. A device no
-driver takes is not proposed, and the hub logs its model once at info: it is the answer to "why is
-my device not found". A connection that does not load leaves the vendor loaded without it, and the
-failure names its folder.
+The model code is looked up in every driver's `modelCodes`, and for a declarative driver the code
+alone chooses it: a profile claims nothing. With a probe, a code driver's own claim must also take
+what the probe returned - a Pro 3EM reports one code in both its profiles and only the triphase one
+is the `3em` driver's - and when no driver maps the code, the first driver in load order whose own
+claim takes the answer has it, a declarative one always, and the owner picks the model. Two drivers
+may map one code only when the connection probes - a Shelly 2PM reports one code as relays or as a
+cover, and each code driver's claim reads the answer; of two declarative drivers sharing a code,
+the first loaded is chosen. A device no driver takes is not proposed, and the hub logs its model
+once at info: it is the answer to "why is my device not found". A connection that does not load
+leaves the vendor loaded without it, and the failure names its folder.
 
 ### `gateway`, `service` and `cloud` connections
 
 A **gateway** is added like a device, and then every device behind it is added by itself:
 `children.find` lists where the gateway's devices are heard once it is in the house - a listener
-reporting each child as `{ externalId, modelCode, name?, mac?, serialNumber?, swVersion? }`.
+reporting each child as `{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, parent? }`,
+`parent` the gateway's `externalId`. A child is reached through the gateway by its `externalId`.
 `pairing` names, by entity [key](#keys-index-and-renamedfrom), the entities of one of the vendor's
 drivers pairing is run by - `{ "driver": "bridge", "open": "permit_join", "close":
 "permit_join_stop", "state": "pairing" }`: the button that opens it, the one that closes it, and
@@ -801,14 +810,21 @@ put into the path by `pathPrefix`, where `{token}` stands for it - `/api/v1/{tok
 `shouldVerifyCertificate: false` for a device that signs its own certificate. The bundle fixes
 the header, the prefix and the certificate check as constants; the owner types the token.
 
-**Save** creates the device and starts it. The hub has no claim for a device it has never heard
-from, so it reports the instance `identifying` and listens with the driver's `discovery` -
-the MQTT subscription, the probe of the address - until the driver claims what answers; then it
-asks `core` to complete the device's row with the serial, the claim and the entities, and the
-instance is `running`. The claim stays on the row, so the next start binds the device without
-listening again. A device that stays `identifying` is one the hub cannot hear, or one no driver
-claims: the hub logs what answered and what it said of itself, and each bundle below says what
-to look at.
+**Save** creates the device and starts it, `identifying` until the hub has a claim for it - how
+the transport reaches it (`deviceKey`), the id that makes it the same device next time, and what
+it was recognised from (`descriptor`). A **declarative** driver's device is claimed through its
+connection: with what recognised it moments before - the probe's answer in the wizard, what
+discovery heard - else by asking the connection's probe again at the address it was added with,
+else, for a connection with no probe (an identify module, a gateway's or a cloud's devices), with
+the id it was added with, reached at its `host` or by that id, and an empty descriptor. A device
+that answers as another id than the one it was added with is refused. A **code** driver's device is
+listened for with the driver's own `discovery` - the MQTT subscription, the probe of the address -
+until its `claim` takes what answers. Either way the hub then asks `core` to complete the device's
+row with the serial, the claim and the entities, and the instance is `running`. The claim stays on
+the row, so the next start binds the device without listening again. A device that stays
+`identifying` is one the hub cannot hear, one its connection does not recognise, or one no driver
+claims: the hub logs what answered and what it said of itself, and each bundle below says what to
+look at.
 
 ## `drivers/<id>/driver.json` - what a driver is
 
@@ -849,7 +865,8 @@ A code driver whose device can be a Bluetooth proxy or an IR blaster says so her
 `bluetoothProxy` or `infrared` (see [A device that plays a broker's role](#a-device-that-plays-a-brokers-role)).
 
 `modelCodes` maps what the hardware calls itself onto the model on the box, and it is how
-discovery knows which driver a device it heard belongs to and which model to adopt it as. A code
+discovery knows which driver a device it heard belongs to and which model to adopt it as - for a
+declarative driver, the only thing that chooses it. A code
 may name a list when the hardware says its family but not which of it it is - a Sonoff in DIY mode
 announces `diy_plug` whether it is a BASICR3 or a MINI - and the owner then picks among those.
 Every model named must be in `models`, and a driver that lists none maps no codes.
@@ -1057,7 +1074,11 @@ re-read (Shelly's `status`) is a safety net, not a poll, and has no `polling`.
 ## `profile.json` - what a device of a declarative driver means
 
 A declarative driver's `profile.json` lists the device's entities, each with its state - paths
-into what the device reports - and its commands - requests in the transport's words:
+into what the device reports - and its commands - requests in the transport's words. It says
+nothing about finding or recognising a device: its connection does (`find`, `identify`), the
+driver's `modelCodes` choose it, and a profile that still has a 1.x `discovery` block is refused.
+Its subscriptions read what the device was recognised from - the probe's answer, or the device an
+identify module answered with - and its commands read it as `device`:
 
 ```json
 {
@@ -1123,14 +1144,14 @@ bundle's back. An entity that names none shows a blank tile until the owner pick
 The format is `packages/package-runtime` and the ceiling it enforces is deliberate: every object
 is strict and every expression is a path, so a profile cannot become a program one feature at a
 time. A device whose entities are not known in advance needs a code driver instead. Two forms go
-as far as the ceiling allows, and no further: a claim may ask that a path be **one of** a list of
-values - `{ "path": "model", "oneOf": ["S3DM-0010WW", "S4DM-0010WW"] }`, which is how one driver
-serves a family of models - and a state may be **looked up in a table** -
+as far as the ceiling allows, and no further: a condition may ask that a path be **one of** a
+list of values - `{ "path": "type", "oneOf": ["relay", "plug"] }` - and a state may be **looked up
+in a table** -
 `{ "path": "'cover:0'.state", "map": { "opening": "opening" }, "default": "stopped" }`, which
 renames what a device says into what a capability accepts. A list is membership, not an `or`
 between paths; a table renames and cannot compute.
 
-A condition, in a claim or a connection's rules, may also ask that a text **start** or **end** with
+A condition, in a connection's rules or a state, may also ask that a text **start** or **end** with
 something (`startsWith`, `endsWith`, without regard to case - a MAC address's maker is its first
 three bytes), that a text or a list **contain** something (`contains`: a part of a text, without
 regard to case, or one item of a list - `{ "path": "deviceTypes", "contains": 266 }`), or that a
@@ -1207,13 +1228,15 @@ of the twin is linked to it at once, whatever it is; a sensor without one is lin
 Matter sensor reads the same thing, and a control never without one. Between two ways of the
 vendor's own, neither of them Matter, two entities with the same key and index in the same domain
 are linked at once - a cloud's `cover` and the same device's Bluetooth `cover` - so a vendor
-reaching a device both ways gives each reading the same key on both. The identity's `mac` and
-`serialNumber` are what the twin is found by: `"identity": { "externalId": "id", "mac": "mac" }`,
-written any way the device writes it; a code driver says them in its `describe`.
+reaching a device both ways gives each reading the same key on both. The `mac` and
+`serialNumber` its connection's `identity` reads are what the twin is found by -
+`"identity": { "externalId": "id", "mac": "mac" }`, written any way the device writes it; a code
+driver says them in its `describe`.
 
 A device may be **part of another** of the vendor's devices: the EPS output and the dry contact of an
-inverter, each its own device at the inverter's address. The identity's `parent` reads the parent's
-`externalId` - `"identity": { "externalId": "partId", "parent": "parent" }` - and a code driver sets
+inverter, each its own device at the inverter's address. Its connection's `identity.parent` reads
+the parent's `externalId` - `"identity": { "externalId": "partId", "parent": "parent" }` - an
+identify module or a listener says it as the device's `parent`, and a code driver sets
 `parentExternalId` in its `describe`. The house then shows the part under its parent on the vendor's
 page and on both devices' pages, puts it in the parent's room when it has none, and removes it with
 the parent. One level only and the same vendor: a parent that is itself a part is not followed, and a

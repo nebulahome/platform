@@ -133,6 +133,13 @@ light.receive(stateJson); // → state reports
 light.command('light.device', 'on_off', { command: 'turn_on' }); // → the HTTP request
 ```
 
+A declarative driver claims nothing itself, so `add` claims its device the way the hub does,
+through the connection that reaches it: `payload` is the probe's answer (or the device an identify
+module answered with), read by the connection's `identity`, and the model code must name the
+driver. A driver reached by several connections is told which by `{ connection }`; a gateway's
+children by `{ connection, isChild: true }`; a driver changed in the test, not the one
+`loadIntegration` loaded, by `{ vendor: integration.vendor }`.
+
 `integration.connect(values, { connection, answer, answers })` runs a connection's pairing flow
 the way the wizard's Recognition step does - its identify rules, the probe answered by `answer`, a
 question answered with the next of `answers`; or its identify module - and returns every step:

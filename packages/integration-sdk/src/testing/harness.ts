@@ -5,6 +5,11 @@
  * becomes the request the transport would perform. No transport and no bus: an integration is
  * pure, so what it does with what it is handed is all there is to test.
  *
+ * A declarative driver claims nothing itself: its device is claimed through the connection that
+ * reaches it, as `hub` claims it - who the device is read by the connection's identity from what
+ * was found (the probe's answer, or the device an identify module answered with), the model code
+ * naming the driver.
+ *
  * ```ts
  * const harness = driverHarness(integration.driver('panels'));
  * const device = harness.add({ deviceKey: '192.168.1.40', payload: statusJson });
@@ -20,13 +25,17 @@ import {
   type JsonObject,
 } from '@nebulahome/contracts';
 import {
+  associateModel,
+  claimIdentityOf,
   EntityIds,
+  identifySighting,
   type Claim,
   type DeviceDescriptor,
   type Discovered,
   type HistoryRange,
   type Integration,
   type LoadedBundle,
+  type LoadedVendor,
   type MappingContext,
   type PastReadings,
   type ReportedState,
@@ -34,8 +43,26 @@ import {
   type TransportSubscription,
 } from '@nebulahome/package-runtime';
 
+import { claimedBy } from './identify.js';
+
 /** The most requests one command may take, as the hub allows. */
 const MAX_STEPS = 8;
+
+/** The vendor each driver `loadIntegration` loaded is of, by the driver and by its integration. */
+const loadedVendors = new WeakMap<object, LoadedVendor>();
+
+/**
+ * Remembers the vendor of each of its drivers, so a harness of one finds the connection that
+ * reaches it.
+ *
+ * @param vendor - The vendor `loadIntegration` loaded.
+ */
+export function rememberDriversOf(vendor: LoadedVendor): void {
+  for (const driver of vendor.drivers) {
+    loadedVendors.set(driver, vendor);
+    loadedVendors.set(driver.integration, vendor);
+  }
+}
 
 /** What the harness is set up with. */
 export type DriverHarnessOptions = {
@@ -47,6 +74,24 @@ export type DriverHarnessOptions = {
 
   /** The connection a message arrives on, as the transport would key it. */
   readonly sessionKey?: string;
+
+  /**
+   * The vendor, for a declarative driver whose devices are claimed through their connection: the
+   * one `loadIntegration` loaded the driver with when not said.
+   */
+  readonly vendor?: LoadedVendor;
+
+  /**
+   * The connection a declarative driver's devices are claimed through; the vendor's only one that
+   * reaches the driver and recognises devices when not said.
+   */
+  readonly connection?: string;
+
+  /**
+   * Whether the devices added are a gateway's children, read by its `children` rules and reached
+   * by their id: false when not said.
+   */
+  readonly isChild?: boolean;
 };
 
 /** A device added through the harness. */
@@ -71,17 +116,22 @@ export type DriverHarness = {
   readonly options: JsonObject;
 
   /**
-   * Asks the driver whether a device is its own.
+   * Asks the driver whether a device is its own; for a declarative driver, claims it through its
+   * connection as `hub` does.
    *
-   * @param discovered - What a scan or a probe found.
+   * @param discovered - What a scan or a probe found; for a connection with an identify module,
+   * the device the module answered with (`ConnectionDevice`).
    * @returns The claim, or null.
+   * @throws {Error} When a declarative driver's vendor is not known, or no single connection
+   * reaches it.
    */
   claim: (discovered: Discovered) => Claim | null;
 
   /**
    * Claims a device and describes it: what adding it does.
    *
-   * @param discovered - What a scan or a probe found.
+   * @param discovered - What a scan or a probe found; for a connection with an identify module,
+   * the device the module answered with (`ConnectionDevice`).
    * @returns The device, its entities named.
    * @throws {Error} When the driver does not claim it.
    */
@@ -159,6 +209,75 @@ export type DriverHarness = {
 };
 
 /**
+ * Claims a declarative driver's device as `hub` does: through the connection that reaches it.
+ *
+ * @param integration - The driver.
+ * @param discovered - What was found.
+ * @param settings - The connection, and whether the device is a gateway's child.
+ * @param vendor - The vendor, when it is known.
+ * @returns The claim, or null when the connection does not recognise it as this driver's.
+ * @throws {Error} When the vendor is not known, or no single connection reaches the driver.
+ */
+function claimThroughConnection(
+  integration: Integration,
+  discovered: Discovered,
+  settings: DriverHarnessOptions,
+  vendor: LoadedVendor | undefined,
+): Claim | null {
+  const driver = vendor?.drivers.find((each) => each.manifest.id === integration.id);
+
+  if (vendor === undefined || driver === undefined) {
+    throw new Error(
+      `${integration.id} is claimed through its connection: drive the driver loadIntegration loaded, or say its vendor`,
+    );
+  }
+
+  const isChild = settings.isChild === true;
+  const reaching = vendor.connections.filter((connection) =>
+    settings.connection === undefined
+      ? connection.driverIds.includes(driver.driverId) &&
+        (isChild ? connection.children : connection.plan) !== undefined
+      : connection.file.id === settings.connection,
+  );
+  const [connection, other] = reaching;
+  const plan = isChild ? connection?.children?.plan : connection?.plan;
+
+  if (connection === undefined || other !== undefined || plan === undefined) {
+    throw new Error(
+      other === undefined
+        ? `${integration.id} is reached by no connection that recognises its devices${settings.connection === undefined ? '' : ` as ${settings.connection}`}`
+        : `${integration.id} is reached by several connections (${reaching.map((each) => each.file.id).join(', ')}): say which`,
+    );
+  }
+
+  const hasProbe = plan.discovery.probe !== undefined;
+  const identity = identifySighting(plan, discovered.payload);
+  // With a probe's answer the drivers' own claims have the last word, as in `hub`.
+  const association = associateModel(
+    plan,
+    identity.modelCode,
+    hasProbe ? claimedBy(vendor, discovered) : undefined,
+  );
+  const { externalId } = identity;
+
+  if (externalId === null || association?.driverId !== driver.driverId) {
+    return null;
+  }
+
+  return {
+    // A probe's answer says how the transport reaches the device; a gateway's child, or a
+    // cloud's device, is reached by its id; anything else at the address it was found at.
+    deviceKey:
+      !hasProbe && (isChild || connection.file.kind === 'cloud')
+        ? externalId
+        : discovered.deviceKey,
+    externalId,
+    descriptor: discovered.payload,
+    identity: claimIdentityOf(identity, association.model),
+  };
+}
+
+/**
  * Sets a driver up to be driven.
  *
  * @param driver - A driver of an integration loaded with `loadIntegration`, or an integration.
@@ -170,6 +289,7 @@ export function driverHarness(
   settings: DriverHarnessOptions = {},
 ): DriverHarness {
   const integration = 'integration' in driver ? driver.integration : driver;
+  const vendor = settings.vendor ?? loadedVendors.get(driver) ?? loadedVendors.get(integration);
   const options = integration.optionsSchema.parse(settings.options ?? {});
   const deviceId = settings.deviceId ?? 'device';
   const sessionKey = settings.sessionKey ?? 'test';
@@ -196,6 +316,17 @@ export function driverHarness(
      */
     lastState: (entityId) => lastStates.get(entityId),
   });
+
+  /**
+   * Claims a device as `hub` would: through its connection for a declarative driver.
+   *
+   * @param discovered - What was found.
+   * @returns The claim, or null.
+   */
+  const claimOf = (discovered: Discovered): Claim | null =>
+    integration.bindsThroughConnection === true
+      ? claimThroughConnection(integration, discovered, settings, vendor)
+      : integration.claim(discovered, options);
 
   /**
    * The device added that has an entity.
@@ -247,7 +378,7 @@ export function driverHarness(
      * @param discovered - What was found.
      * @returns The claim, or null.
      */
-    claim: (discovered) => integration.claim(discovered, options),
+    claim: claimOf,
 
     /**
      * Claims a device and describes it.
@@ -257,7 +388,7 @@ export function driverHarness(
      * @throws {Error} When the driver does not claim it.
      */
     add: (discovered) => {
-      const claim = integration.claim(discovered, options);
+      const claim = claimOf(discovered);
 
       if (claim === null) {
         throw new Error(`${integration.id} does not claim ${discovered.deviceKey}`);

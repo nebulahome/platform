@@ -1,24 +1,5 @@
 {
   "$schema": "../../../../../schemas/profile.schema.json",
-  "discovery": {
-    "probe": {
-      "op": "get",
-      "args": {
-        "path": "/info"
-      }
-    },
-    "claim": [
-      {
-        "path": "vendor",
-        "equals": "Fixture"
-      }
-    ],
-    "identity": {
-      "externalId": "id",
-      "name": "name",
-      "model": "model"
-    }
-  },
   "subscriptions": [
     {
       "op": "poll",
