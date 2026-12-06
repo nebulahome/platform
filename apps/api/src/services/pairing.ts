@@ -40,6 +40,7 @@ import { schema, sealSecrets } from '@nebulahome/db';
 
 import { requirePermission } from '../auth/permissions.js';
 
+import { listAccountViews } from './accounts.js';
 import {
   asObject,
   busOf,
@@ -64,11 +65,13 @@ export const PAIRING_FLOW_TTL_MS = 15 * 60_000;
 export const pairingBeginBodySchema = z.object({ values: z.record(z.string(), z.unknown()) });
 
 /**
- * What starting a device's flow takes: what the owner typed, and the fields they chose to take
- * from a signed-in account instead (`fromAccount`, §5.6), as field key to account id.
+ * What starting a device's flow takes: what the owner typed, the fields they chose to take from a
+ * signed-in account instead (`fromAccount`, §5.6), as field key to account id, and the account
+ * the device is reached with, for a connection that has one (D29).
  */
 export const devicePairingBodySchema = pairingBeginBodySchema.extend({
   fromAccount: z.record(z.string().min(1).max(64), z.string().min(1).max(256)).default({}),
+  account: z.string().min(1).max(256).optional(),
 });
 
 /** What starting a device's flow takes. */
@@ -266,11 +269,55 @@ export async function beginConnectionPairing(
     });
   }
 
+  const account = await accountOfConnection(context, vendorId, connection, body.account);
+
   return beginPairing(context, {
     target: { owner: 'connection', vendorId, connectionId },
-    values: checkedValues(context, connection, body, 'complete'),
+    // The account travels in the device's config: the hub hands it to the vendor's transport.
+    values: {
+      ...checkedValues(context, connection, body, 'complete'),
+      ...(account === undefined ? {} : { account }),
+    },
     fromAccount: body.fromAccount,
   });
+}
+
+/**
+ * The account a device is reached with, checked: one of the vendor's, and only for a connection
+ * that has one (D29).
+ *
+ * @param context - The request's collaborators.
+ * @param vendorId - The vendor.
+ * @param connection - The connection.
+ * @param accountId - The account the owner picked, if any.
+ * @returns The account's id, or undefined when none is used.
+ * @throws {ValidationError} When the connection has no account, or the vendor no such account.
+ */
+async function accountOfConnection(
+  context: IntegrationsContext,
+  vendorId: string,
+  connection: ConnectionView,
+  accountId: string | undefined,
+): Promise<string | undefined> {
+  if (accountId === undefined) {
+    return undefined;
+  }
+
+  if (connection.account === null) {
+    throw new ValidationError('This connection is not reached through an account', {
+      details: { connectionId: connection.id },
+    });
+  }
+
+  const accounts = await listAccountViews(context.db, vendorId);
+
+  if (!accounts.some((account) => account.id === accountId)) {
+    throw new ValidationError("That account is not one of this integration's", {
+      details: { vendorId, accountId },
+    });
+  }
+
+  return accountId;
 }
 
 /**

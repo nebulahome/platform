@@ -79,6 +79,30 @@ describe('with the hub answering and nothing saved', () => {
     expect(accountRequests.at(-1)?.payload).toMatchObject({ fromAccount: { password: 'uid-42' } });
   });
 
+  it('takes an account only for a connection that has one, and only one of the vendor', async () => {
+    const authorization = await bearer('device:write');
+    const noAccount = await server.inject({
+      method: 'POST',
+      url: URL,
+      headers: { authorization },
+      payload: {
+        values: { url: 'mqtts://192.168.1.80:8883', password: '87654321' },
+        account: 'acct-1',
+      },
+    });
+    const unknown = await server.inject({
+      method: 'POST',
+      url: '/api/v1/integrations/vendors/cloudy/connections/cloud/pairing',
+      headers: { authorization },
+      payload: { values: {}, account: 'acct-1' },
+    });
+
+    expect(noAccount.statusCode).toBe(400);
+    expect(noAccount.json()).toMatchObject({ error: { details: { connectionId: 'lan' } } });
+    expect(unknown.statusCode).toBe(400);
+    expect(unknown.json()).toMatchObject({ error: { details: { accountId: 'acct-1' } } });
+  });
+
   it('keeps pairing from somebody who may only read, and knows no such connection', async () => {
     const forbidden = await server.inject({
       method: 'POST',
