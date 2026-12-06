@@ -126,7 +126,7 @@ export function StepFooter(props: StepFooterProps) {
             </Button>
           )}
           {props.note === undefined ? null : (
-            <span className="text-ui-sm text-foreground-subtle">{props.note}</span>
+            <span className="text-ui-sm text-foreground-subtle max-sm:hidden">{props.note}</span>
           )}
         </span>
       }

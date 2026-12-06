@@ -40,6 +40,7 @@ export function GatewayKind(props: KindProps) {
           }),
         hasSuggestions: true,
         hasChildren: true,
+        isRecognised: true,
       }}
     />
   );

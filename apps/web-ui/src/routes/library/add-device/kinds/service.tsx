@@ -37,6 +37,7 @@ export function ServiceKind(props: KindProps) {
         asking: () => t('library.addDevice.connecting', 'Connecting…'),
         hasSuggestions: false,
         hasChildren: false,
+        isRecognised: false,
       }}
     />
   );

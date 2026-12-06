@@ -80,6 +80,9 @@ export type RecognisedFlowConfig = {
 
   /** A gateway: once it is added, its children are listed as they arrive. */
   readonly hasChildren: boolean;
+
+  /** Whether a device answers and is recognised: Details shows what was. A service has nothing. */
+  readonly isRecognised: boolean;
 };
 
 /** Where the flow stands. */
@@ -628,7 +631,7 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
   // Details, and Options after it.
   const icon = icons.get(details.icon ?? driver?.defaultIcon ?? '');
   const summary =
-    candidate === null ? undefined : (
+    candidate === null || !config.isRecognised ? undefined : (
       <DeviceSummary
         icon={<DeviceIcon icon={icon} size={18} />}
         title={candidate.model ?? candidate.name ?? candidate.address}

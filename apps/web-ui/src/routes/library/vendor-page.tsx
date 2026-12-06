@@ -41,7 +41,7 @@ import { signalled } from '@/lib/signalled';
 import { useAddressOnce } from '@/lib/use-address-once';
 import { useTab } from '@/lib/use-tab';
 import { fetchDevices, fetchDiscovered, fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { addableConnections } from '@/library/connections';
+import { addableConnections, connectionIcon, connectionLabel } from '@/library/connections';
 import { addsDevicesByItself } from '@/library/vendor-health';
 import { vendorStatusOf } from '@/library/vendor-status';
 import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
@@ -266,20 +266,17 @@ export function VendorPage() {
                   <HeroFact>
                     {t('library.vendor.vversion', 'v{{version}}', { version: found.version })}
                   </HeroFact>
-                  <HeroFact icon={found.internetRequired ? 'globe' : 'network'}>
-                    {found.internetRequired
-                      ? t('library.vendor.needsTheInternet', 'Needs the internet')
-                      : t('library.vendor.localNetwork', 'Local network')}
-                  </HeroFact>
-                  {found.wires.map((wire) => (
-                    <HeroFact key={wire}>
-                      {wire === 'ble'
-                        ? t('library.vendor.ble', 'BLE')
-                        : wire === 'matter'
-                          ? t('library.matterTag', 'Matter')
-                          : wire.toUpperCase()}
+                  {/* How its devices are reached: its connections, by name (board VEN-Hue). */}
+                  {found.connections.map((connection) => (
+                    <HeroFact key={connection.id} icon={connectionIcon(connection)}>
+                      {connectionLabel(connection)}
                     </HeroFact>
                   ))}
+                  {found.internetRequired ? (
+                    <HeroFact icon="globe">
+                      {t('library.vendor.needsTheInternet', 'Needs the internet')}
+                    </HeroFact>
+                  ) : null}
                   {(found.roles ?? []).map((role) => (
                     <HeroFact key={role} icon={role === 'bluetooth-proxy' ? 'bluetooth' : 'radio'}>
                       {role === 'bluetooth-proxy'

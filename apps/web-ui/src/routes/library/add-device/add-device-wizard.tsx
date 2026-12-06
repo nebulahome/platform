@@ -124,6 +124,8 @@ export function AddDeviceWizard(props: AddDeviceWizardProps) {
       onClose={onClose}
       layout="card"
       size="form"
+      // A phone gets the whole screen, Back and Continue at its foot (board AD-Phone).
+      className="max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:[&>div]:h-full max-sm:[&>div]:max-h-none"
       title={title}
       {...(vendor === null
         ? broker === undefined

@@ -545,7 +545,7 @@ function CatalogueTile(props: {
     >
       <span className="flex h-32 items-center justify-center border-b border-border bg-well bg-[radial-gradient(var(--color-border)_1px,transparent_1px)] bg-size-[16px_16px]">
         {tile.preview === null || !isSeen ? (
-          <span className="flex h-25 w-59 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-border-strong text-caption text-foreground-subtle">
+          <span className="flex h-25 w-59 flex-col items-center justify-center gap-1.5 rounded-card border border-dashed border-border-strong px-3 text-center text-caption text-foreground-subtle">
             <AppIcon
               id={
                 tile.from === undefined

@@ -41,6 +41,7 @@ export function DeviceKind(props: KindProps) {
           }),
         hasSuggestions: true,
         hasChildren: false,
+        isRecognised: true,
       }}
     />
   );

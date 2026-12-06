@@ -24,7 +24,7 @@ const CHOICES: DeviceChoices = {
     { value: 'study', label: 'Study' },
   ],
   models: ['P1S'],
-  connections: ['Cloud'],
+  connections: [{ value: 'cloud', label: 'Cloud' }],
   tags: [],
   hasParts: false,
 };
@@ -93,7 +93,10 @@ describe('DeviceFilterButton', () => {
     const { onChange } = renderOpen({
       ...CHOICES,
       models: ['P1S', 'X1C'],
-      connections: ['Local network', 'Matter'],
+      connections: [
+        { value: 'device', label: 'Local network' },
+        { value: 'matter', label: 'Matter' },
+      ],
       tags: [{ value: 'tag-1', label: 'Exterior' }],
       hasParts: true,
     });

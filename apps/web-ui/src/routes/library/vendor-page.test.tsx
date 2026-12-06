@@ -337,8 +337,8 @@ describe('a vendor page', () => {
     expect(
       screen.getByText('Printers in LAN mode, over the broker each one runs itself.'),
     ).toBeTruthy();
-    // The wire it speaks is a fact of its hero, beside its version.
-    expect(screen.getByText('MQTT')).toBeTruthy();
+    // How its devices are reached is a fact of its hero, beside its version: its connections.
+    expect(screen.getAllByText('Local network').length).toBeGreaterThan(0);
     expect(screen.getByRole('tab', { name: /Devices/u }).getAttribute('aria-selected')).toBe(
       'true',
     );

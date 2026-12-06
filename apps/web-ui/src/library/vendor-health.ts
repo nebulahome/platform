@@ -12,6 +12,7 @@ import type { DeviceView, IntegrationVendorView } from '@nebulahome/contracts';
 import type { HealthTone } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
+import { connectionLabel } from '@/library/connections';
 import { vendorStatusOf } from '@/library/vendor-status';
 
 /**
@@ -96,10 +97,18 @@ export function connectionHealth(vendor: IntegrationVendorView): HealthLine {
           )
         : translate('library.vendorHealth.eachDeviceAddedBy', 'Each device added by its address');
 
+  // Its connections by name, when it declares them: "Local network · Matter".
+  const named =
+    vendor.connections.length === 0
+      ? null
+      : [...new Set(vendor.connections.map((connection) => connectionLabel(connection)))].join(
+          ' · ',
+        );
+
   return vendor.internetRequired
     ? {
         tone: 'success',
-        value: translate('library.vendorHealth.cloud', 'Cloud'),
+        value: named ?? translate('library.vendorHealth.cloud', 'Cloud'),
         detail: translate(
           'library.vendorHealth.throughTheInternet',
           'Through the internet · {{detail}}',
@@ -108,7 +117,7 @@ export function connectionHealth(vendor: IntegrationVendorView): HealthLine {
       }
     : {
         tone: 'success',
-        value: translate('library.vendorHealth.localNetwork', 'Local network'),
+        value: named ?? translate('library.vendorHealth.localNetwork', 'Local network'),
         detail,
       };
 }

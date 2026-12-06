@@ -10,6 +10,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
+import { ICONS_MAXIMUM_LIMIT } from '@nebulahome/contracts';
 import { IconOverridesProvider, UI_ICON_IDS, type IconOverrides } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -42,7 +43,15 @@ export function CatalogueIcons(props: CatalogueIconsProps) {
      * @returns The changed icons, by id.
      */
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<IconOverrides> => {
-      const icons = await fetchIcons({ ids: UI_ICON_IDS }, signal);
+      // More than one request holds: the interface has more icons than the API answers at once.
+      const chunks = Array.from(
+        { length: Math.ceil(UI_ICON_IDS.length / ICONS_MAXIMUM_LIMIT) },
+        (slot, index) =>
+          UI_ICON_IDS.slice(index * ICONS_MAXIMUM_LIMIT, (index + 1) * ICONS_MAXIMUM_LIMIT),
+      );
+      const icons = (
+        await Promise.all(chunks.map(async (ids) => fetchIcons({ ids, limit: ids.length }, signal)))
+      ).flat();
 
       return new Map(
         icons

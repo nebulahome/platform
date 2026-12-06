@@ -56,8 +56,11 @@ export type DeviceChoices = {
   /** Their models. */
   readonly models: readonly string[];
 
-  /** The names of the connections that reach them: one per name, whichever vendor's. */
-  readonly connections: readonly string[];
+  /**
+   * The connections that reach them, one per key (`connectionKey`), whichever vendor's: the key
+   * kept in the address, the label shown.
+   */
+  readonly connections: readonly { readonly value: string; readonly label: string }[];
 
   /** The tags on them, by id. */
   readonly tags: readonly FacetOption[];
@@ -264,7 +267,7 @@ export function DeviceFilterButton(props: DeviceFilterButtonProps) {
           ),
           dropdown(
             t('library.deviceFilter.connection', 'Connection'),
-            choices.connections.map((connection) => ({ value: connection, label: connection })),
+            choices.connections,
             2,
             t('library.deviceFilter.anyConnection', 'Any connection'),
             'connection',

@@ -39,7 +39,7 @@ import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
 import { fetchDevices, fetchEntities, fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { connectionLabel, connectionOf } from '@/library/connections';
+import { connectionKey, connectionLabel, connectionOf } from '@/library/connections';
 import { bySource, vendorNamesOf } from '@/library/device-entities';
 import {
   DEVICE_FILTER_CODEC,
@@ -225,15 +225,24 @@ export function DevicesPage() {
     const vendorsById = new Map((vendors.data ?? []).map((vendor) => [vendor.id, vendor]));
 
     /**
-     * The name of the connection that reaches a device, as its vendor declares it.
+     * The connection that reaches a device, as its vendor declares it.
      *
      * @param device - The device.
-     * @returns The name; undefined for a device with no connection (system, package, virtual).
+     * @returns It; undefined for a device with no connection (system, package, virtual).
      */
-    const connectionNameOf = (device: DeviceView): string | undefined => {
-      const reaching = connectionOf(vendorsById.get(device.vendorId), device.connectionId);
+    const connectionOfDevice = (device: DeviceView) =>
+      connectionOf(vendorsById.get(device.vendorId), device.connectionId);
 
-      return reaching === undefined ? undefined : connectionLabel(reaching);
+    /**
+     * The key of the connection that reaches a device, the one a filter keeps.
+     *
+     * @param device - The device.
+     * @returns The key; undefined for a device with no connection.
+     */
+    const connectionKeyOf = (device: DeviceView): string | undefined => {
+      const reaching = connectionOfDevice(device);
+
+      return reaching === undefined ? undefined : connectionKey(reaching);
     };
 
     /**
@@ -272,14 +281,18 @@ export function DevicesPage() {
       ),
       // By name, so the devices of vendors whose connections share one ("Matter") fall together.
       connections: [
-        ...new Set(
+        ...new Map(
           every.flatMap((entry) => {
-            const name = connectionNameOf(entry.device);
+            const reaching = connectionOfDevice(entry.device);
 
-            return name === undefined ? [] : [name];
+            return reaching === undefined
+              ? []
+              : [[connectionKey(reaching), connectionLabel(reaching)] as const];
           }),
         ),
-      ].toSorted((a, b) => a.localeCompare(b)),
+      ]
+        .map(([value, label]) => ({ value, label }))
+        .toSorted((a, b) => a.label.localeCompare(b.label)),
       tags: [...new Set(every.flatMap((entry) => entry.device.tagIds))].flatMap((id) => {
         const tag = tagsById.get(id);
 
@@ -302,7 +315,7 @@ export function DevicesPage() {
               ...entry.entities.flatMap((entity) => tagNames(entity.tagIds)),
             ],
             isPart: isPart(entry.device),
-            connectionName: connectionNameOf(entry.device),
+            connectionName: connectionKeyOf(entry.device),
           },
         ),
       ),

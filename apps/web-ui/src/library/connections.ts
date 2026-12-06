@@ -143,6 +143,22 @@ export function connectionIcon(connection: Pick<ConnectionView, 'kind' | 'broker
 }
 
 /**
+ * What a connection is called in a link: its name the same in every language, so a filter kept in
+ * an address reads the same for whoever opens it. Connections with the same key fall together.
+ *
+ * @param connection - The connection.
+ * @returns The integration's own name (English), else its broker or kind: "matter", "device".
+ */
+export function connectionKey(
+  connection: Pick<ConnectionView, 'name' | 'kind' | 'broker'>,
+): string {
+  return (
+    connection.name ??
+    (connection.kind === 'broker' ? (connection.broker ?? 'device') : connection.kind)
+  );
+}
+
+/**
  * The connection of a vendor that reaches a device, by the id the device stores.
  *
  * @param vendor - The device's vendor, when it is installed.
