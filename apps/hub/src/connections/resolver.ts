@@ -259,7 +259,11 @@ export function createPairingResolver(options: PairingResolverOptions): PairingR
         const runner = recognitionOf(
           vendor,
           connection,
-          () => editCheckOf(device),
+          () =>
+            editCheckOf(
+              device,
+              connection.fields.flatMap((field) => (field.fromAccount === true ? [field.key] : [])),
+            ),
           device.externalId ?? undefined,
         );
 

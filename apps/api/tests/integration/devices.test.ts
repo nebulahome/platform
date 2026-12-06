@@ -36,6 +36,7 @@ import {
   buildTestServer,
   DISCOVERED_PRINTER,
   EDIT_FLOW_ID,
+  editFilled,
   forgotten,
   makeCoreRefuse,
   reloaded,
@@ -441,6 +442,38 @@ describe('changing a device through the route', () => {
       via: 'pairing',
       changed: ['url', 'password'],
     });
+  });
+
+  it('saves what the hub filled from an account, and never hands it to the browser', async () => {
+    const authorization = await bearer('device:write');
+
+    editFilled.values = { password: sealSecret('11112222', SECRETS_KEY) };
+
+    try {
+      await server.inject({
+        method: 'POST',
+        url: `/api/v1/devices/${instanceId}/connection/pairing`,
+        headers: { authorization },
+        payload: { values: { url: 'mqtts://192.168.1.61:8883' } },
+      });
+      const answered = await server.inject({
+        method: 'POST',
+        url: `/api/v1/pairing/${EDIT_FLOW_ID}/answer`,
+        headers: { authorization },
+        payload: { answers: { password: '87654321' } },
+      });
+      const [row] = await database.db
+        .select({ transportConfig: schema.registry.devices.transportConfig })
+        .from(schema.registry.devices)
+        .where(eq(schema.registry.devices.slug, instanceId));
+
+      expect(answered.json()).toMatchObject({ result: { type: 'updated', values: {} } });
+      expect(openSecrets(row?.transportConfig as JsonObject, SECRETS_KEY)).toMatchObject({
+        password: '11112222',
+      });
+    } finally {
+      editFilled.values = {};
+    }
   });
 
   it('asks again when the device is switched off, and for nothing else', async () => {

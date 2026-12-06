@@ -77,11 +77,12 @@ export function registerPairingRoutes(environment: RouteEnvironment, context: Ap
       flow.target.owner === 'edit' &&
       flow.values !== undefined
     ) {
-      // The device the flow was begun for, whatever the hub's answer names.
+      // The device the flow was begun for, whatever the hub's answer names; with what was sent,
+      // what the hub filled from an account (sealed), which only the hub saw.
       const device = await saveEditedConnection(
         forRequest(context, route.request.traceId),
         flow.target.deviceId,
-        flow.values,
+        { ...flow.values, ...step.result.values },
       );
 
       // The field names, not the values: a connection carries credentials.
@@ -108,7 +109,10 @@ export function registerPairingRoutes(environment: RouteEnvironment, context: Ap
       });
     }
 
-    return step;
+    // Sealed values stay on the server: the browser hears only that the device was updated.
+    return step.kind === 'connected' && step.result.type === 'updated'
+      ? { ...step, result: { ...step.result, values: {} } }
+      : step;
   };
 
   defineRoute(

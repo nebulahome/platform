@@ -157,13 +157,15 @@ export function candidatesOf(context: ConnectionContext): OnRecognised {
  * Checks that what answered at a device's changed connection is that device (D13): the same
  * `externalId`, or any device for one never identified. The hub only checks; `api` saves the
  * values it sent, with the answers it relayed, and restarts the device (F4), since the hub may not
- * write the device's row.
+ * write the device's row. What the hub filled from an account `api` never saw, so it travels back,
+ * sealed, in the result.
  *
  * @param device - The device being changed.
+ * @param fillable - The keys of the connection's fields an account can fill (`fromAccount`).
  * @returns The owner's half of `connected`.
  */
-export function editCheckOf(device: EditedDevice): OnRecognised {
-  return (recognised) => {
+export function editCheckOf(device: EditedDevice, fillable: readonly string[] = []): OnRecognised {
+  return (recognised, values) => {
     const [first] = recognised;
 
     if (
@@ -172,7 +174,13 @@ export function editCheckOf(device: EditedDevice): OnRecognised {
     ) {
       return Promise.resolve({
         kind: 'connected',
-        result: { type: 'updated', deviceId: device.deviceId },
+        result: {
+          type: 'updated',
+          deviceId: device.deviceId,
+          values: Object.fromEntries(
+            Object.entries(values).filter(([key]) => fillable.includes(key)),
+          ),
+        },
       });
     }
 

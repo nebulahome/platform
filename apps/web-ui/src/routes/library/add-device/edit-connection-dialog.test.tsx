@@ -78,7 +78,7 @@ describe('changing a connection', () => {
   it('saves it once the same device answers at the new address', async () => {
     vi.mocked(beginConnectionEdit).mockResolvedValue({
       kind: 'connected',
-      result: { type: 'updated', deviceId: 'shelly-coffee' },
+      result: { type: 'updated', deviceId: 'shelly-coffee', values: {} },
     });
     renderDialog();
 

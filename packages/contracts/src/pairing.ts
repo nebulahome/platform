@@ -34,8 +34,16 @@ export const pairingResultSchema = z.discriminatedUnion('type', [
   /** The device (or the gateway) recognised, ready to adopt. */
   z.object({ type: z.literal('candidates'), candidates: z.array(discoveredDeviceSchema).min(1) }),
 
-  /** A changed connection checked and saved: the same hardware answered. */
-  z.object({ type: z.literal('updated'), deviceId: z.string().min(1).max(64) }),
+  /**
+   * A changed connection checked: the same hardware answered. `values` holds what the hub filled
+   * from an account (`fromAccount`), secrets sealed, for `api` to save beside what it sent; `api`
+   * empties it before the step reaches a browser.
+   */
+  z.object({
+    type: z.literal('updated'),
+    deviceId: z.string().min(1).max(64),
+    values: jsonObjectSchema.default({}),
+  }),
 ]);
 
 /** What `connected` ended in. */

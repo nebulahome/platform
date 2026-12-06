@@ -488,9 +488,24 @@ describe("changing a device's connection", () => {
       await begin({ owner: 'edit', deviceId: 'kitchen-plug' }, { host: '192.168.1.61' }),
     ).toEqual({
       kind: 'connected',
-      result: { type: 'updated', deviceId: 'kitchen-plug' },
+      result: { type: 'updated', deviceId: 'kitchen-plug', values: {} },
     });
     expect(discovery.list()).toEqual([]);
+  });
+
+  it('hands back, sealed, what it filled from an account, for api to save', async () => {
+    const { begin } = harness({ edited });
+    const step = await begin(
+      { owner: 'edit', deviceId: 'kitchen-plug' },
+      { host: '192.168.1.61' },
+      { password: 'uid-42' },
+    );
+    const values =
+      step.kind === 'connected' && step.result.type === 'updated' ? step.result.values : {};
+
+    expect(Object.keys(values)).toEqual(['password']);
+    expect(isSealed(values['password'])).toBe(true);
+    expect(openSecrets(values, KEY)).toEqual({ password: 'hunter2' });
   });
 
   it('refuses an address that is another device', async () => {

@@ -526,7 +526,7 @@ const LINK: PairingStage = {
 /** A change of connection, saved; and one refused. */
 const SAVED: PairingStep = {
   kind: 'connected',
-  result: { type: 'updated', deviceId: 'shelly-coffee' },
+  result: { type: 'updated', deviceId: 'shelly-coffee', values: {} },
 };
 const REFUSED: PairingStep = {
   kind: 'failed',

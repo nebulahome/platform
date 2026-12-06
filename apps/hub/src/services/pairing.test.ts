@@ -34,7 +34,7 @@ const plug = (finished: JsonObject[]): PairingRunner => {
 
               return Promise.resolve({
                 kind: 'connected',
-                result: { type: 'updated', deviceId: 'plug' },
+                result: { type: 'updated', deviceId: 'plug', values: {} },
               });
             },
           }
@@ -100,7 +100,10 @@ describe('PairingService', () => {
       password: 'hunter2',
     });
 
-    expect(last).toEqual({ kind: 'connected', result: { type: 'updated', deviceId: 'plug' } });
+    expect(last).toEqual({
+      kind: 'connected',
+      result: { type: 'updated', deviceId: 'plug', values: {} },
+    });
     expect(finished[0]?.['host']).toBe('192.168.1.60');
     expect(isSealed(finished[0]?.['password'])).toBe(true);
     expect(openSecrets(finished[0] ?? {}, KEY)['password']).toBe('hunter2');

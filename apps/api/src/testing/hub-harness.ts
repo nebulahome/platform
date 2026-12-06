@@ -61,6 +61,7 @@ import {
   pairingAnswerRequestSchema,
   pairingBeginRequestSchema,
   pairingFlowRequestSchema,
+  type JsonObject,
   type PairingStep,
   BACKUP_METHODS,
   BACKUP_SERVICE,
@@ -698,6 +699,9 @@ export const PAIRING_FLOW_ID = '8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b';
 
 /** The flow the fake hub's check of a changed connection begins: it asks the access code. */
 export const EDIT_FLOW_ID = '9a1f3d2b-4c5e-4f60-9b1c-2d3e4f5a6b7c';
+
+/** What the fake hub says it filled from an account when an edit ends `updated`; set by a test. */
+export const editFilled: { values: JsonObject } = { values: {} };
 
 /** The devices whose changed connection the fake hub was asked to check, by flow. */
 const editedBy = new Map<string, string>();
@@ -1455,7 +1459,10 @@ export async function buildTestServer(
         const edited = editedBy.get(request.flowId);
 
         if (edited !== undefined) {
-          return { kind: 'connected', result: { type: 'updated', deviceId: edited } };
+          return {
+            kind: 'connected',
+            result: { type: 'updated', deviceId: edited, values: editFilled.values },
+          };
         }
 
         return {
