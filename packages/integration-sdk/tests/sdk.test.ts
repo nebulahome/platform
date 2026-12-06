@@ -743,6 +743,7 @@ describe('testing', () => {
         mac: null,
         serialNumber: null,
         parent: null,
+        hwVersion: null,
         needsPassword: false,
       },
       association: { driverId: 'light', model: 'Strip', modelChoices: ['Strip'] },

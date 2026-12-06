@@ -159,6 +159,7 @@ function recognisedOf(context: ConnectionContext, device: ConnectionDevice): Rec
       mac: normalizeMac(device.mac),
       serialNumber: device.serialNumber ?? null,
       parent: device.parent ?? null,
+      hwVersion: device.hwVersion ?? null,
       needsPassword: false,
     },
     association: plan === undefined ? null : associateModel(plan, device.modelCode),

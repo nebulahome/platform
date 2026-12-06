@@ -1743,6 +1743,7 @@ type ClaimIdentity = {
   /** Its model, as the catalogue names it, or the code the hardware reported. */
   readonly model?: string;
   readonly swVersion?: string;
+  readonly hwVersion?: string;
   /** Lower case with colons. */
   readonly mac?: string;
   readonly serialNumber?: string;
@@ -2597,6 +2598,7 @@ type ConnectionDevice = {
   readonly mac?: string;
   readonly serialNumber?: string;
   readonly swVersion?: string;
+  readonly hwVersion?: string;
   /** The `externalId` of the device it is reached through: the gateway that listed it. */
   readonly parent?: string;
   /** What the device is added with beyond what was typed: a key the module was handed. */
@@ -3196,15 +3198,38 @@ declare const bundleManifestSchema: z.ZodObject<{
   transport: z.ZodString;
   models: z.ZodDefault<z.ZodArray<z.ZodString>>;
   modelCodes: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>>;
+  match: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+    path: z.ZodString;
+    equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+  }, z.core.$strict>, z.ZodObject<{
+    path: z.ZodString;
+    exists: z.ZodLiteral<true>;
+  }, z.core.$strict>, z.ZodObject<{
+    path: z.ZodString;
+    oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+  }, z.core.$strict>, z.ZodObject<{
+    path: z.ZodString;
+    startsWith: z.ZodString;
+  }, z.core.$strict>, z.ZodObject<{
+    path: z.ZodString;
+    endsWith: z.ZodString;
+  }, z.core.$strict>, z.ZodObject<{
+    path: z.ZodString;
+    contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+  }, z.core.$strict>, z.ZodObject<{
+    path: z.ZodString;
+    min: z.ZodOptional<z.ZodNumber>;
+    max: z.ZodOptional<z.ZodNumber>;
+  }, z.core.$strict>]>>>;
   modelSeries: z.ZodOptional<z.ZodRecord<z.ZodString, z.ZodString>>;
   kind: z.ZodEnum<{
-    serial: "serial";
     declarative: "declarative";
     code: "code";
     matter: "matter";
     mqtt: "mqtt";
     modbus: "modbus";
     infrared: "infrared";
+    serial: "serial";
     bluetooth: "bluetooth";
   }>;
   defaultIcon: z.ZodOptional<z.ZodString>;
@@ -3582,6 +3607,71 @@ declare const cardFileSchema: z.ZodObject<{
 /** `cards/<id>/card.json`. */
 type CardFile = z.output<typeof cardFileSchema>;
 //#endregion
+//#region ../package-runtime/dist/profile.d.ts
+/**
+ * One condition a candidate must satisfy for an integration to claim it.
+ *
+ * `oneOf` is membership in a list - a family of devices is one model string among several -
+ * and not an `or` between paths: the list is still all-of, and a claim needing boolean
+ * algebra is still a claim whose integration should be code.
+ *
+ * `startsWith` and `endsWith` are a prefix and a suffix of a text, compared without regard to
+ * case: what a name a device gives itself on the network looks like - `shellyplus1-a8032ab1`,
+ * `ShellyDimmerG3-…` - when the rest of it is the device's own, and a MAC address's maker by its
+ * first three bytes.
+ *
+ * `contains` is a part of a text, without regard to case, or one item of a list - a Matter
+ * device's `deviceTypes`, its `clusters`. `min` and `max` bound a number, both ends included: a
+ * firmware version from which a driver takes the device.
+ *
+ * There is no regular expression on purpose: one written badly takes the hub's thread for as long
+ * as it backtracks, and the grammar is what keeps a declarative bundle from doing that.
+ */
+declare const claimConditionSchema: z.ZodUnion<readonly [z.ZodObject<{
+  path: z.ZodString;
+  equals: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+}, z.core.$strict>, z.ZodObject<{
+  path: z.ZodString;
+  exists: z.ZodLiteral<true>;
+}, z.core.$strict>, z.ZodObject<{
+  path: z.ZodString;
+  oneOf: z.ZodArray<z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>;
+}, z.core.$strict>, z.ZodObject<{
+  path: z.ZodString;
+  startsWith: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+  path: z.ZodString;
+  endsWith: z.ZodString;
+}, z.core.$strict>, z.ZodObject<{
+  path: z.ZodString;
+  contains: z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>;
+}, z.core.$strict>, z.ZodObject<{
+  path: z.ZodString;
+  min: z.ZodOptional<z.ZodNumber>;
+  max: z.ZodOptional<z.ZodNumber>;
+}, z.core.$strict>]>;
+/** One condition a candidate must satisfy for an integration to claim it. */
+type ClaimCondition = z.output<typeof claimConditionSchema>;
+/**
+ * A value in a request template: a literal, or a path into the command.
+ *
+ * Recursive, so a nested query object can carry a path at any depth. Declared with an explicit
+ * annotation for the same reason `jsonValueSchema` is: TypeScript cannot infer the type of a
+ * schema that refers to itself.
+ */
+type TemplateValue = string | number | boolean | null | TemplateReference | TemplateValue[] | {
+  readonly [key: string]: TemplateValue;
+};
+/** A path into the command, with what to do to what it names; see `templateReferenceSchema`. */
+type TemplateReference = {
+  readonly $: string;
+  readonly scale?: number | undefined;
+  readonly decimals?: number | undefined;
+  readonly min?: number | undefined;
+  readonly max?: number | undefined;
+  readonly optional?: boolean | undefined;
+};
+//#endregion
 //#region ../package-runtime/dist/discovery.d.ts
 /**
  * One connection's discovery, in the shape the matching reads: no file holds it. The loader
@@ -3630,6 +3720,7 @@ declare const vendorDiscoverySchema: z.ZodObject<{
     externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
     name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
     swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+    hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
     mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
     serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
     parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
@@ -3952,6 +4043,8 @@ type DiscoveryDriver = {
   readonly transport: string;
   readonly models: readonly string[];
   readonly modelCodes?: Readonly<Record<string, string | readonly string[]>> | undefined;
+  /** What a probe's answer must say for it to take the device (its `driver.json` `match`). */
+  readonly match?: readonly ClaimCondition[] | undefined;
 };
 /** A connection's discovery, checked against its drivers and ready to answer. */
 type DiscoveryPlan = {
@@ -3972,6 +4065,7 @@ type SightingIdentity = {
   readonly name: string | null;
   readonly modelCode: string | null;
   readonly swVersion: string | null;
+  readonly hwVersion: string | null;
   /** Lower case with colons. */
   readonly mac: string | null;
   readonly serialNumber: string | null;
@@ -4160,6 +4254,7 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
       externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
@@ -4587,6 +4682,7 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
       externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
       parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
@@ -7854,27 +7950,6 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 /** A whole `connection.json`. */
 type ConnectionFile = z.output<typeof connectionFileSchema>;
 //#endregion
-//#region ../package-runtime/dist/profile.d.ts
-/**
- * A value in a request template: a literal, or a path into the command.
- *
- * Recursive, so a nested query object can carry a path at any depth. Declared with an explicit
- * annotation for the same reason `jsonValueSchema` is: TypeScript cannot infer the type of a
- * schema that refers to itself.
- */
-type TemplateValue = string | number | boolean | null | TemplateReference | TemplateValue[] | {
-  readonly [key: string]: TemplateValue;
-};
-/** A path into the command, with what to do to what it names; see `templateReferenceSchema`. */
-type TemplateReference = {
-  readonly $: string;
-  readonly scale?: number | undefined;
-  readonly decimals?: number | undefined;
-  readonly min?: number | undefined;
-  readonly max?: number | undefined;
-  readonly optional?: boolean | undefined;
-};
-//#endregion
 //#region ../package-runtime/dist/install-marker.d.ts
 /** The contents of `.nebula-install.json`. */
 type InstallMarker = IntegrationInstall;
@@ -8016,4 +8091,4 @@ type BundleFailure = {
   readonly vendorId?: string;
 };
 //#endregion
-export { SerialLine as A, HistoryRange as C, Discovered as D, ReportedState as E, CapabilityName as F, CapabilityState as I, JsonObject as L, BluetoothAdvertInput as M, BluetoothProxyGattEvent as N, TransportRequest as O, EntityId as P, EntityIds as S, PastReadings as T, ManagedUdpSocketOptions as _, LoadedListenSource as a, Claim as b, Association as c, ConnectionModuleStep as d, BluetoothScannerOptions as f, ManagedSocketOptions as g, ManagedSocketHeaders as h, LoadedConnection as i, BluetoothAdvert as j, TransportSubscription as k, SightingIdentity as l, ManagedSocketClose as m, LoadedAccount as n, LoadedVendor as o, BundleSdk as p, LoadedBundle as r, TemplateValue as s, BundleFailure as t, ConnectionDevice as u, PlatformServices as v, Integration as w, DeviceDescriptor as x, UdpPeer as y };
+export { SerialLine as A, HistoryRange as C, Discovered as D, ReportedState as E, CapabilityName as F, CapabilityState as I, JsonObject as L, BluetoothAdvertInput as M, BluetoothProxyGattEvent as N, TransportRequest as O, EntityId as P, EntityIds as S, PastReadings as T, ManagedUdpSocketOptions as _, LoadedListenSource as a, Claim as b, SightingIdentity as c, ConnectionModuleStep as d, BluetoothScannerOptions as f, ManagedSocketOptions as g, ManagedSocketHeaders as h, LoadedConnection as i, BluetoothAdvert as j, TransportSubscription as k, TemplateValue as l, ManagedSocketClose as m, LoadedAccount as n, LoadedVendor as o, BundleSdk as p, LoadedBundle as r, Association as s, BundleFailure as t, ConnectionDevice as u, PlatformServices as v, Integration as w, DeviceDescriptor as x, UdpPeer as y };

@@ -257,6 +257,7 @@ function claimThroughConnection(
     plan,
     identity.modelCode,
     hasProbe ? claimedBy(vendor, discovered) : undefined,
+    hasProbe ? discovered : undefined,
   );
   const { externalId } = identity;
 

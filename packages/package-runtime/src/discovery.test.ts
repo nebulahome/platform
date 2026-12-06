@@ -382,6 +382,7 @@ describe('identifySighting', () => {
       mac: null,
       serialNumber: null,
       parent: null,
+      hwVersion: null,
       needsPassword: false,
     });
   });
@@ -420,6 +421,7 @@ describe('identifySighting', () => {
       mac: null,
       serialNumber: null,
       parent: null,
+      hwVersion: null,
       needsPassword: false,
     });
   });
@@ -445,6 +447,7 @@ describe('identifySighting', () => {
       mac: null,
       serialNumber: null,
       parent: null,
+      hwVersion: null,
       needsPassword: false,
     });
     expect(
@@ -457,6 +460,7 @@ describe('identifySighting', () => {
       mac: null,
       serialNumber: null,
       parent: null,
+      hwVersion: null,
       needsPassword: false,
     });
   });
@@ -519,6 +523,55 @@ describe('associateModel', () => {
       driverId: 'switch-pm',
       model: '1PM Mini Gen3',
       modelChoices: ['1PM Mini Gen3'],
+    });
+  });
+
+  describe('declarative drivers, which have no claim of their own', () => {
+    /** A 2PM: one code, a relay profile and a cover profile, told by the probe's answer. */
+    const twoPm = resolveDiscovery('shelly', vendorDiscoverySchema.parse(shellyDiscovery()), [
+      {
+        id: 'cover',
+        name: 'Cover',
+        kind: 'declarative',
+        transport: 'http',
+        models: ['2PM Gen3'],
+        modelCodes: { 'S3SW-002P16EU': '2PM Gen3' },
+        match: [{ path: 'profile', equals: 'cover' }],
+      },
+      {
+        id: 'switch-2pm',
+        name: 'Two relays',
+        kind: 'declarative',
+        transport: 'http',
+        models: ['2PM Gen3'],
+        modelCodes: { 'S3SW-002P16EU': '2PM Gen3' },
+        match: [{ path: 'profile', equals: 'switch' }],
+      },
+    ]);
+
+    it('picks between drivers sharing a code by their match on the answer', () => {
+      const answered = (profile: string): string | undefined =>
+        associateModel(twoPm, 'S3SW-002P16EU', undefined, { payload: { profile } })?.driverId;
+
+      expect(answered('switch')).toBe('switch-2pm');
+      expect(answered('cover')).toBe('cover');
+      expect(answered('light')).toBeUndefined();
+    });
+
+    it('gives a code no driver maps only to a match that holds, never to the first driver', () => {
+      expect(associateModel(twoPm, 'SNSN-0013A', undefined, { payload: {} })).toBeNull();
+      expect(
+        associateModel(twoPm, null, undefined, { payload: { profile: 'cover' } })?.driverId,
+      ).toBe('cover');
+    });
+
+    it('gives a code no driver maps to the only driver its connection reaches', () => {
+      const only = resolveDiscovery('shelly', vendorDiscoverySchema.parse(shellyDiscovery()), [
+        { id: 'server', name: 'Server', kind: 'declarative', transport: 'http', models: [] },
+      ]);
+
+      expect(associateModel(only, null, undefined, { payload: {} })?.driverId).toBe('server');
+      expect(associateModel(only, null)).toBeNull();
     });
   });
 

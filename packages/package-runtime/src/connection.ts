@@ -332,6 +332,7 @@ export const MODULE_SIGHTING_IDENTITY: DiscoveryIdentity = {
   model: 'modelCode',
   name: 'name',
   swVersion: 'swVersion',
+  hwVersion: 'hwVersion',
   mac: 'mac',
   serialNumber: 'serialNumber',
   parent: 'parent',

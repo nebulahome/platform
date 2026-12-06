@@ -68,6 +68,7 @@ export const NO_IDENTITY: SightingIdentity = {
   mac: null,
   serialNumber: null,
   parent: null,
+  hwVersion: null,
   needsPassword: false,
 };
 

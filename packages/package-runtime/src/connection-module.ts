@@ -28,6 +28,7 @@ export type ConnectionDevice = {
   readonly mac?: string;
   readonly serialNumber?: string;
   readonly swVersion?: string;
+  readonly hwVersion?: string;
 
   /** The `externalId` of the device it is reached through: the gateway that listed it. */
   readonly parent?: string;

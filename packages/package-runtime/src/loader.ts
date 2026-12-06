@@ -1117,6 +1117,7 @@ function planDiscovery(
       transport: driver.manifest.transport,
       models: driver.manifest.models,
       modelCodes: driver.manifest.modelCodes,
+      match: driver.manifest.match,
     })),
   );
 }

@@ -45,6 +45,7 @@ import {
 } from '@nebulahome/contracts';
 
 import { containerDependenciesSchema } from './containers.js';
+import { claimConditionSchema } from './profile.js';
 
 /**
  * Bundle kind, which is both how it is written and how far it is trusted. `matter`, `mqtt`,
@@ -254,6 +255,14 @@ const driverShape = {
       z.union([modelNameSchema, z.array(modelNameSchema).min(1).max(MAXIMUM_MODELS)]),
     )
     .optional(),
+
+  /**
+   * What a device's answer to its connection's probe must say for this driver to take it - a
+   * relay or a cover profile of one model, told by the same answer (`profile`, `mode`). Needed
+   * only when drivers share a model code. A device whose code no driver maps goes to a driver
+   * whose conditions hold, or to its connection's only driver.
+   */
+  match: z.array(claimConditionSchema).max(8).default([]),
 
   /**
    * The series each model belongs to, as the vendor sells them - Bambu Lab's
@@ -593,6 +602,7 @@ export function resolveManifest(vendor: VendorManifest, driver: DriverManifest):
     transport: driver.transport,
     models: driver.models,
     ...(driver.modelCodes === undefined ? {} : { modelCodes: driver.modelCodes }),
+    match: driver.match,
     ...(driver.modelSeries === undefined ? {} : { modelSeries: driver.modelSeries }),
     kind: driver.kind,
     ...(driver.defaultIcon === undefined ? {} : { defaultIcon: driver.defaultIcon }),

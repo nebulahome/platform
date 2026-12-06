@@ -528,7 +528,7 @@ export function createDeclarativeIntegration(
       // Who the device said it is was read by its connection when it was recognised; the
       // firmware it runs later comes from its own reports (`device`), not from here.
       const identity = claimed.identity ?? {};
-      const { name, model, swVersion, serialNumber } = identity;
+      const { name, model, swVersion, hwVersion, serialNumber } = identity;
       const manufacturer = manifest.vendor.name;
       const mac = normalizeMac(identity.mac) ?? undefined;
       const parentExternalId = identity.parent;
@@ -561,6 +561,7 @@ export function createDeclarativeIntegration(
         manufacturer,
         ...(model === undefined ? {} : { model }),
         ...(swVersion === undefined ? {} : { swVersion }),
+        ...(hwVersion === undefined ? {} : { hwVersion }),
         ...(mac === undefined ? {} : { mac }),
         ...(serialNumber === undefined ? {} : { serialNumber }),
         ...(parentExternalId === undefined || parentExternalId === claimed.externalId

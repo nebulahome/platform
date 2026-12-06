@@ -65,6 +65,7 @@ export type ClaimIdentity = {
   /** Its model, as the catalogue names it, or the code the hardware reported. */
   readonly model?: string;
   readonly swVersion?: string;
+  readonly hwVersion?: string;
 
   /** Lower case with colons. */
   readonly mac?: string;

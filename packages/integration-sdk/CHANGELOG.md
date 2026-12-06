@@ -20,12 +20,14 @@ with this SDK after moving its files (FILES.md says each in full).
   `settings.json` and `account.json` are found by their names. `twinsPrefer` lists connection ids.
 - **A profile's `discovery` block is gone** (`scan`, `probe`, `claim`, `identity`), and a profile
   that still has one is refused. The connection recognises the device (`identify`, `find`) and the
-  driver's `modelCodes` alone choose a declarative driver: of two sharing a code, the first loaded.
+  driver's `modelCodes` choose a declarative driver, and its new `match` (conditions on the probe's
+  answer) tells apart two that share a code; a code no driver maps goes to a declarative driver
+  only by its `match`, or as its connection's only driver.
   A declarative driver's device is claimed through its connection - the probe's answer, or the
   device a module answered with, is its descriptor, and `describe` takes the name, model, firmware,
-  MAC, serial and parent from what the connection's `identity` read (`Claim.identity`,
+  MAC, serial, hardware version and parent from what the connection's `identity` read (`Claim.identity`,
   `ClaimIdentity`; `Integration.bindsThroughConnection`). `identify.identity.parent` and
-  `ConnectionDevice.parent` say the device it is reached through or part of. Code drivers keep
+  `ConnectionDevice.parent` say the device it is reached through or part of; `hwVersion` joins both. Code drivers keep
   their own `discovery` and `claim`.
 - **Connection modules:** `defineConnectionModule` types an identify module,
   `sdk.defineConnection({ identify, answer, poll? })`, answering `ask`, `link`, `connected` (the

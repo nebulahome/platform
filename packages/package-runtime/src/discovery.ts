@@ -119,6 +119,7 @@ export const discoveryIdentitySchema = z.strictObject({
 
   name: identityPathSchema.optional(),
   swVersion: identityPathSchema.optional(),
+  hwVersion: identityPathSchema.optional(),
 
   /** Its MAC address, written any way the device writes it: what tells it from its twin. */
   mac: identityPathSchema.optional(),
@@ -397,6 +398,9 @@ export type DiscoveryDriver = {
 
   readonly models: readonly string[];
   readonly modelCodes?: Readonly<Record<string, string | readonly string[]>> | undefined;
+
+  /** What a probe's answer must say for it to take the device (its `driver.json` `match`). */
+  readonly match?: readonly ClaimCondition[] | undefined;
 };
 
 /** A connection's discovery, checked against its drivers and ready to answer. */
@@ -484,6 +488,7 @@ export type SightingIdentity = {
   readonly name: string | null;
   readonly modelCode: string | null;
   readonly swVersion: string | null;
+  readonly hwVersion: string | null;
 
   /** Lower case with colons. */
   readonly mac: string | null;
@@ -541,6 +546,7 @@ export function identifySighting(plan: DiscoveryPlan, payload: unknown): Sightin
     name: textAt(payload, identity.name),
     modelCode: textAt(payload, identity.model),
     swVersion: textAt(payload, identity.swVersion),
+    hwVersion: textAt(payload, identity.hwVersion),
     mac: normalizeMac(textAt(payload, identity.mac)),
     serialNumber: textAt(payload, identity.serialNumber),
     parent: textAt(payload, identity.parent),
@@ -562,6 +568,7 @@ export function claimIdentityOf(identity: SightingIdentity, model: string | null
     ...(identity.name === null ? {} : { name: identity.name }),
     ...(named === null ? {} : { model: named }),
     ...(identity.swVersion === null ? {} : { swVersion: identity.swVersion }),
+    ...(identity.hwVersion === null ? {} : { hwVersion: identity.hwVersion }),
     ...(identity.mac === null ? {} : { mac: identity.mac }),
     ...(identity.serialNumber === null ? {} : { serialNumber: identity.serialNumber }),
     ...(identity.parent === null ? {} : { parent: identity.parent }),
@@ -598,16 +605,23 @@ function choicesOf(driver: DiscoveryDriver): readonly string[] {
  * decide, in the order the drivers were loaded - the claim identification already makes, so a
  * vendor whose drivers claim by model needs no codes at all.
  *
+ * A declarative driver has no claim of its own: its `match` reads the probe's answer instead,
+ * and a device whose code no driver maps goes to one whose `match` holds, or to the connection's
+ * only driver.
+ *
  * @param plan - The vendor's discovery.
  * @param modelCode - What the hardware calls its model, when it said.
- * @param claimedBy - Whether a driver's own claim takes what the probe returned. Absent when
+ * @param claimedBy - Whether a code driver's own claim takes what the probe returned. Absent when
  * there was no probe: the claims were written for that answer and read nothing else.
+ * @param answer - What the probe returned; absent when there was no probe.
+ * @param answer.payload - The answer, which a declarative driver's `match` reads.
  * @returns The association, or null when no driver of the vendor takes the device.
  */
 export function associateModel(
   plan: DiscoveryPlan,
   modelCode: string | null,
   claimedBy?: (driverId: string) => boolean,
+  answer?: { readonly payload: unknown },
 ): Association | null {
   const brokers: readonly string[] = Object.values(BROKER_TRANSPORTS);
   const reached = new Set(
@@ -619,17 +633,35 @@ export function associateModel(
     modelCode === null
       ? []
       : (plan.codes.get(modelCode) ?? []).filter((entry) => reached.has(entry.driverId));
+  const reachable = plan.drivers.filter((driver) => reached.has(driver.id));
+  const asked = claimedBy !== undefined || answer !== undefined;
+
+  /**
+   * Whether a driver takes the probe's answer: a declarative one by its `match`, a code one by
+   * its own claim.
+   *
+   * @param driverId - The driver.
+   * @returns True when it takes it.
+   */
+  const takes = (driverId: string): boolean => {
+    const driver = reachable.find(({ id }) => id === driverId);
+
+    if (driver?.kind === 'declarative') {
+      return (driver.match ?? []).every((condition) => conditionHolds(condition, answer?.payload));
+    }
+
+    return claimedBy?.(driverId) === true;
+  };
 
   if (coded.length > 0) {
     // With a probe's answer, the driver's own claim has the last word even when the code names
     // one driver: a Pro 3EM reports one code in either of its profiles, and only its triphase one
     // is the driver's. Without one there is nothing for a claim to read, and the code decides.
-    const found =
-      claimedBy === undefined
-        ? coded.length === 1
-          ? coded[0]
-          : undefined
-        : coded.find((entry) => claimedBy(entry.driverId));
+    const found = !asked
+      ? coded.length === 1
+        ? coded[0]
+        : undefined
+      : coded.find((entry) => takes(entry.driverId));
 
     return found === undefined
       ? null
@@ -640,12 +672,18 @@ export function associateModel(
         };
   }
 
-  if (claimedBy === undefined) {
+  if (!asked) {
     return null;
   }
 
-  const driver = plan.drivers.find(
-    (candidate) => reached.has(candidate.id) && claimedBy(candidate.id),
+  // No code names it: a declarative driver takes it only by conditions of its own, or as the
+  // only driver its connection reaches - never as the first of several.
+  const driver = reachable.find((candidate) =>
+    candidate.kind === 'declarative'
+      ? (candidate.match ?? []).length > 0
+        ? takes(candidate.id)
+        : reachable.length === 1
+      : takes(candidate.id),
   );
 
   if (driver === undefined) {

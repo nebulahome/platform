@@ -112,6 +112,7 @@ export function identify(
       plan,
       identity.modelCode,
       plan.discovery.probe === undefined ? undefined : claimedBy(vendor, discovered),
+      plan.discovery.probe === undefined ? undefined : discovered,
     ),
   };
 }

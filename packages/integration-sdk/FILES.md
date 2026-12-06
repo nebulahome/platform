@@ -301,7 +301,7 @@ Recognition step has 20 s; past them it fails, offering to add the device anyway
   Without one, `identity` reads the announcement. `timeoutMs` (0.5 to 30 s, four when absent)
   gives slow devices longer and is handed to the transport as its own `timeoutMs`: a Shelly on a
   weak Wi-Fi link took eight seconds to answer its first request after a silence.
-- `identify.identity` - paths to the model code, the id, the name and the firmware version. A
+- `identify.identity` - paths to the model code, the id, the name, the firmware and hardware versions. A
   field may be a list of paths, tried in order, for generations that answer in different words: a
   Shelly Gen1 says `type`, `mac` and `fw` where later ones say `model`, `id` and `ver`. `mac` and
   `serialNumber` are what the Found tab shows and a twin is told by (`twins`), and `auth` is where
@@ -309,8 +309,8 @@ Recognition step has 20 s; past them it fails, offering to add the device anyway
   shows before anyone tries to add it. `parent` reads the `externalId` of the device it is part of
   or reached through - an inverter, a gateway - which the house shows it under once it is added
   (see `profile.json`, below); the Found tab lists every device flat. What `identity` reads is
-  what a declarative driver's device is described with: its name, model, firmware, MAC, serial and
-  parent.
+  what a declarative driver's device is described with: its name, model, firmware and hardware
+  versions, MAC, serial and parent.
 - `ask` - up to eight questions: when `when` holds of the probe's answer and one of `fields` (keys
   of the connection's own fields) has no value, the wizard asks those fields with `message`, and
   the device is probed again with the answers. A key that is not one of the connection's fields is
@@ -326,7 +326,7 @@ It default-exports, typed with `defineConnectionModule`, a function of the SDK r
 `sdk.defineConnection({ identify, answer, poll? })`. Each is handed a `{ signal }` it must honour,
 and answers a step - the same step names an account's sign-in answers:
 
-- `{ kind: 'connected', devices: [{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, parent?, values? }] }` -
+- `{ kind: 'connected', devices: [{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, hwVersion?, parent?, values? }] }` -
   recognised: `externalId` is what makes it the same device next time, `modelCode` is looked up
   in the drivers' `modelCodes` (null when it does not say), `parent` the `externalId` of the
   gateway it is reached through, `values` what the device is added with beyond what was typed - a
@@ -397,14 +397,15 @@ it looks), and the page then says what it found. A vendor with no connection tha
 no button, and its devices are added by address. What is found is shown on the vendor's own page,
 above its devices.
 
-The model code is looked up in every driver's `modelCodes`, and for a declarative driver the code
-alone chooses it: a profile claims nothing. With a probe, a code driver's own claim must also take
-what the probe returned - a Pro 3EM reports one code in both its profiles and only the triphase one
-is the `3em` driver's - and when no driver maps the code, the first driver in load order whose own
-claim takes the answer has it, a declarative one always, and the owner picks the model. Two drivers
-may map one code only when the connection probes - a Shelly 2PM reports one code as relays or as a
-cover, and each code driver's claim reads the answer; of two declarative drivers sharing a code,
-the first loaded is chosen. A device no driver takes is not proposed, and the hub logs its model
+The model code is looked up in every driver's `modelCodes`. A profile claims nothing: with a
+probe, a declarative driver's `match` (in its `driver.json`) must hold on what the probe returned,
+and a code driver's own claim must take it - a Pro 3EM reports one code in both its profiles and
+only the triphase one is the `3em` driver's. Two drivers may map one code only when the connection
+probes - a Shelly 2PM reports one code as relays or as a cover, and each driver's `match` (or
+claim) reads the answer's `profile`. When no driver maps the code, the first driver in load order
+that takes the answer has it - a code driver by its claim, a declarative one by its `match` - or,
+with no such `match`, the connection's only driver; never the first of several declarative
+drivers. The owner then picks the model. A device no driver takes is not proposed, and the hub logs its model
 once at info: it is the answer to "why is my device not found". A connection that does not load
 leaves the vendor loaded without it, and the failure names its folder.
 
@@ -412,7 +413,7 @@ leaves the vendor loaded without it, and the failure names its folder.
 
 A **gateway** is added like a device, and then every device behind it is added by itself:
 `children.find` lists where the gateway's devices are heard once it is in the house - a listener
-reporting each child as `{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, parent? }`,
+reporting each child as `{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, hwVersion?, parent? }`,
 `parent` the gateway's `externalId`. A child is reached through the gateway by its `externalId`.
 `pairing` names, by entity [key](#keys-index-and-renamedfrom), the entities of one of the vendor's
 drivers pairing is run by - `{ "driver": "bridge", "open": "permit_join", "close":
@@ -870,6 +871,12 @@ declarative driver, the only thing that chooses it. A code
 may name a list when the hardware says its family but not which of it it is - a Sonoff in DIY mode
 announces `diy_plug` whether it is a BASICR3 or a MINI - and the owner then picks among those.
 Every model named must be in `models`, and a driver that lists none maps no codes.
+
+`match` (at most 8 conditions, the grammar of a connection's `identify.match`) is what the answer
+to the connection's probe must say for a declarative driver to take a device: how two drivers
+sharing a model code are told apart - `[{ "path": "profile", "equals": "cover" }]` on a 2PM's
+cover driver - and how a driver takes a device whose code no driver maps. Without a probe it is
+not read.
 
 `modelSeries` puts each model in the series the vendor sells it as, for a vendor whose
 drivers follow what the hardware needs rather than how the owner knows it: Bambu Lab's X1C and

@@ -1692,6 +1692,7 @@ export class DiscoveryService {
         discovered === undefined
           ? undefined
           : (driverId) => this.#claims(`${vendor.id}/${driverId}`, discovered),
+        discovered,
       ),
     };
   }

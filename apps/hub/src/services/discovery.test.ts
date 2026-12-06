@@ -1658,6 +1658,7 @@ describe('typed candidates, twins and gateway children', () => {
       mac: null,
       serialNumber: null,
       parent: null,
+      hwVersion: null,
       needsPassword: false,
     },
     association: { driverId: 'relay', model: 'Relay One', modelChoices: ['Relay One'] },

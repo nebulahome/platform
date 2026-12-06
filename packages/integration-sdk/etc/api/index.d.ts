@@ -1674,6 +1674,7 @@ type ClaimIdentity = {
   /** Its model, as the catalogue names it, or the code the hardware reported. */
   readonly model?: string;
   readonly swVersion?: string;
+  readonly hwVersion?: string;
   /** Lower case with colons. */
   readonly mac?: string;
   readonly serialNumber?: string;
@@ -2513,6 +2514,7 @@ type ConnectionDevice = {
   readonly mac?: string;
   readonly serialNumber?: string;
   readonly swVersion?: string;
+  readonly hwVersion?: string;
   /** The `externalId` of the device it is reached through: the gateway that listed it. */
   readonly parent?: string;
   /** What the device is added with beyond what was typed: a key the module was handed. */
