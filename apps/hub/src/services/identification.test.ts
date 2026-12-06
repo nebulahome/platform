@@ -23,12 +23,17 @@ import {
   defineTransport,
   integrationProfileSchema,
   Registry,
+  type Claim,
   type Discovered,
   type Integration,
   type Transport,
 } from '@nebulahome/package-runtime';
 
-import { IdentificationService, type IdentifiableInstance } from './identification.js';
+import {
+  IdentificationService,
+  type ConnectionClaimer,
+  type IdentifiableInstance,
+} from './identification.js';
 
 /** Two devices answering on the network: a printer that is not a relay, then the relay. */
 const FOUND: Discovered[] = [
@@ -37,11 +42,12 @@ const FOUND: Discovered[] = [
 ];
 
 /**
- * A declarative integration for a generic REST relay.
+ * A declarative integration for a generic REST relay: its devices are claimed through their
+ * connection.
  *
  * @returns The integration.
  */
-function relay(): Integration {
+function declarativeRelay(): Integration {
   return createDeclarativeIntegration(
     bundleManifestSchema.parse({
       id: 'generic/rest-relay',
@@ -54,11 +60,6 @@ function relay(): Integration {
       profile: './profile.json',
     }),
     integrationProfileSchema.parse({
-      discovery: {
-        scan: { mdns: '_http._tcp' },
-        claim: [{ path: 'relay', exists: true }],
-        identity: { externalId: 'device.id' },
-      },
       entities: [
         {
           domain: 'switch',
@@ -70,6 +71,27 @@ function relay(): Integration {
       ],
     }),
   );
+}
+
+/**
+ * The same relay as a code driver writes it: it scans for its devices and claims the ones with a
+ * relay itself.
+ *
+ * @returns The integration.
+ */
+function relay(): Integration {
+  return {
+    ...declarativeRelay(),
+    bindsThroughConnection: false,
+    discovery: { mdns: '_http._tcp' },
+    claim: ({ deviceKey, payload }: Discovered): Claim | null => {
+      const { relay: found, device } = payload as { relay?: unknown; device?: { id?: unknown } };
+
+      return found === undefined || typeof device?.id !== 'string'
+        ? null
+        : { deviceKey, externalId: device.id, descriptor: payload };
+    },
+  };
 }
 
 /** What a fake scan does when asked. */
@@ -178,6 +200,8 @@ type Harness = {
  * @param options.inHouseAs.id - Its id.
  * @param options.inHouseAs.name - Its name.
  * @param options.keeps - The id `core` answers for the entity, when it already had one.
+ * @param options.claimThroughConnection - How the hub claims a declarative device; when given, the
+ * instance is the declarative relay.
  * @returns The harness.
  */
 function harness(
@@ -189,6 +213,7 @@ function harness(
     probeFails?: Error;
     inHouseAs?: { id: string; name: string };
     keeps?: EntityId;
+    claimThroughConnection?: ConnectionClaimer;
   } = {},
 ): Harness {
   const transport = new FakeTransport();
@@ -255,10 +280,13 @@ function harness(
       attemptTimeoutMs: 200,
       retryMs: 1,
       pauseMs: 1,
+      ...(options.claimThroughConnection === undefined
+        ? {}
+        : { claimThroughConnection: options.claimThroughConnection }),
     }),
     instance: {
       instanceId: 'relay-lab',
-      integration: relay(),
+      integration: options.claimThroughConnection === undefined ? relay() : declarativeRelay(),
       options: {},
       transportId: 'fake',
       transportConfig: {},
@@ -496,6 +524,92 @@ describe('IdentificationService', () => {
 
     expect(found).toBeUndefined();
     expect(registered).toHaveLength(0);
+    stop();
+  });
+});
+
+describe('a declarative driver, claimed through its connection', () => {
+  /** What the relay's connection recognised it by: its probe's answer, and who it said it is. */
+  const CLAIMED: Claim = {
+    deviceKey: '192.168.1.40',
+    externalId: 'relay-one',
+    descriptor: { device: { id: 'relay-one' }, relay: {} },
+    identity: { model: 'R1', swVersion: '1.2.0' },
+  };
+
+  it('binds with the claim its connection gives, without scanning', async () => {
+    const asked: IdentifiableInstance[] = [];
+    const { identification, instance, seen, registered, stop } = harness([findsBoth()], {
+      expectedExternalId: 'relay-one',
+      claimThroughConnection: (each) => {
+        asked.push(each);
+
+        return Promise.resolve(CLAIMED);
+      },
+    });
+
+    const found = await identification.attempt(
+      { ...instance, connectionId: 'lan' },
+      new AbortController().signal,
+    );
+
+    expect(found?.binding.claim.deviceKey).toBe('192.168.1.40');
+    expect(asked[0]?.connectionId).toBe('lan');
+    expect(seen.scans).toHaveLength(0);
+    expect(registered[0]).toMatchObject({
+      externalId: 'relay-one',
+      manufacturer: 'Generic',
+      model: 'R1',
+      swVersion: '1.2.0',
+      config: { claim: { deviceKey: '192.168.1.40', externalId: 'relay-one' } },
+    });
+    stop();
+  });
+
+  it('binds a device added without an id with whatever its connection recognised', async () => {
+    const { identification, instance, stop } = harness([findsNothing()], {
+      claimThroughConnection: () => Promise.resolve(CLAIMED),
+    });
+
+    expect((await identification.attempt(instance, new AbortController().signal))?.externalId).toBe(
+      'relay-one',
+    );
+    stop();
+  });
+
+  it('refuses a claim of another device than the one it was added as, and says so', async () => {
+    const { identification, instance, registered, stop } = harness([findsBoth()], {
+      expectedExternalId: 'relay-two',
+      claimThroughConnection: () => Promise.resolve(CLAIMED),
+    });
+    const abort = new AbortController();
+    const reasons: string[] = [];
+
+    await identification.identify(instance, abort.signal, (reason) => {
+      reasons.push(reason);
+      abort.abort();
+    });
+
+    expect(reasons[0]).toBe('192.168.1.40 answered as relay-one, not as relay-two it was added as');
+    expect(registered).toHaveLength(0);
+    stop();
+  });
+
+  it('waits while its connection has not recognised it, and tries again', async () => {
+    let calls = 0;
+    const { identification, instance, seen, stop } = harness([findsBoth()], {
+      claimThroughConnection: () => {
+        calls += 1;
+
+        return Promise.resolve(calls === 1 ? undefined : CLAIMED);
+      },
+    });
+
+    const found = await identification.identify(instance, new AbortController().signal);
+
+    expect(found?.externalId).toBe('relay-one');
+    expect(calls).toBe(2);
+    expect(seen.scans).toHaveLength(0);
     stop();
   });
 });

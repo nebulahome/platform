@@ -1,16 +1,4 @@
 {
-  "discovery": {
-    "probe": {
-      "op": "post",
-      "args": { "path": "/zeroconf/info", "body": { "deviceid": "", "data": {} } }
-    },
-    "claim": [
-      { "path": "error", "equals": 0 },
-      { "path": "data.deviceid", "exists": true },
-      { "path": "data.switch", "exists": true }
-    ],
-    "identity": { "externalId": "data.deviceid", "swVersion": "data.fwVersion" }
-  },
   "subscriptions": [
     {
       "op": "poll",

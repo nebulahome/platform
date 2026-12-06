@@ -47,10 +47,6 @@ function relay(): Integration {
       profile: './profile.json',
     }),
     integrationProfileSchema.parse({
-      discovery: {
-        claim: [{ path: 'relay', exists: true }],
-        identity: { externalId: 'device.id' },
-      },
       device: { swVersion: 'firmware.ver' },
       entities: [
         {

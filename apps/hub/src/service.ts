@@ -82,6 +82,7 @@ import type { PlatformLogger } from '@nebulahome/logging';
 import {
   findVendorFolder,
   Registry,
+  claimIdentityOf,
   type Claim,
   type DeviceInfo,
   type Integration,
@@ -163,7 +164,11 @@ import {
   type DiscoveryVendor,
 } from './services/discovery.js';
 import { importHistory } from './services/history-import.js';
-import { IdentificationService, type Identified } from './services/identification.js';
+import {
+  IdentificationService,
+  type IdentifiableInstance,
+  type Identified,
+} from './services/identification.js';
 import { ImageStore } from './services/images.js';
 import { serveInfrared } from './services/infrared-management.js';
 import { commandTimeoutOf, publishReports, startInstanceServices } from './services/instance.js';
@@ -746,6 +751,15 @@ export class HubService {
       logger: options.logger,
       attemptTimeoutMs: options.config.HUB_IDENTIFY_TIMEOUT_MS,
       retryMs: options.config.HUB_IDENTIFY_RETRY_MS,
+      /**
+       * Claims a declarative driver's device through its connection.
+       *
+       * @param instance - The instance, not bound yet.
+       * @param signal - Ends the probe.
+       * @returns The claim, or undefined when nothing answered for it yet.
+       */
+      claimThroughConnection: async (instance, signal) =>
+        this.#claimThroughConnection(instance, signal),
     });
 
     this.#cameras = new CameraService({
@@ -2409,6 +2423,90 @@ export class HubService {
   }
 
   /**
+   * Claims a declarative driver's device through its connection (plan §5.14): with what it was
+   * recognised by moments before it was added; else with its connection's probe at the address it
+   * was added with; else, for a connection with no probe to ask and nothing listening - a module
+   * recognised it - with the id it was added with, as recognised then.
+   *
+   * @param instance - The instance, not bound yet.
+   * @param signal - Ends the probe.
+   * @returns The claim, or undefined when nothing answered for it yet.
+   */
+  async #claimThroughConnection(
+    instance: IdentifiableInstance,
+    signal: AbortSignal,
+  ): Promise<Claim | undefined> {
+    const discovery = this.#discovery;
+
+    if (discovery === undefined) {
+      return undefined;
+    }
+
+    const [vendorId = ''] = instance.integration.id.split('/');
+    const expected = instance.expectedExternalId;
+    const kept = expected === null ? undefined : discovery.claimOf(vendorId, expected);
+
+    if (kept !== undefined) {
+      return kept;
+    }
+
+    const connection = this.#vendors
+      .get(vendorId)
+      ?.connections.find((each) => each.file.id === instance.connectionId);
+    const { file } = connection ?? {};
+    const rules =
+      (file?.kind === 'device' || file?.kind === 'gateway') &&
+      file.identify !== undefined &&
+      !('module' in file.identify)
+        ? file.identify
+        : undefined;
+
+    if (rules?.probe !== undefined && file !== undefined) {
+      const found = await discovery.probeAt(
+        vendorId,
+        rules.probe,
+        instance.transportConfig,
+        signal,
+      );
+      const read = found === undefined ? undefined : discovery.recognise(vendorId, file.id, found);
+      const externalId = read?.identity.externalId ?? null;
+
+      return found === undefined || read === undefined || externalId === null
+        ? undefined
+        : {
+            deviceKey: found.deviceKey,
+            externalId,
+            descriptor: found.payload,
+            identity: claimIdentityOf(read.identity, read.association?.model ?? null),
+          };
+    }
+
+    // A connection that listens for this device hears it again - a gateway's children by the
+    // children's listeners, the gateway itself by its own - and the sighting then carries what
+    // its templates read: wait for it rather than bind with nothing to read.
+    const [, driverId = ''] = instance.integration.id.split('/');
+    const children = connection?.children;
+    const isChild =
+      children !== undefined &&
+      children.plan.drivers.some((driver) => driver.id === driverId) &&
+      connection?.plan?.drivers.some((driver) => driver.id === driverId) !== true;
+    const sources = isChild ? children.sources : (connection?.sources ?? []);
+    const listens = sources.length > 0;
+
+    if (expected === null || listens) {
+      return undefined;
+    }
+
+    const host = instance.transportConfig['host'];
+
+    return {
+      deviceKey: typeof host === 'string' ? host : expected,
+      externalId: expected,
+      descriptor: {},
+    };
+  }
+
+  /**
    * Listens until the device is identified, then binds it and reports the instance running.
    *
    * Never rejects: the search logs its own failures, and whatever else goes wrong is recorded
@@ -2437,6 +2535,7 @@ export class HubService {
           transportConfig: running.instance.transportConfig,
           expectedExternalId,
           isService: this.#isService(running.instance),
+          connectionId: running.instance.connectionId,
         },
         signal,
 

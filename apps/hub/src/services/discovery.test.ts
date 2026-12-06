@@ -25,6 +25,7 @@ import {
   resolveDiscovery,
   vendorDiscoverySchema,
   type AdoptionJudge,
+  type Claim,
   type Discovered,
   type DiscoverySource,
   type Integration,
@@ -142,11 +143,11 @@ function fakeTransport(): FakeTransport {
 }
 
 /**
- * The acme relay driver, claiming what reports itself as a relay.
+ * The acme relay driver as a declarative one: its devices are claimed through their connection.
  *
  * @returns The integration, built as the loader builds a declarative one.
  */
-function relayIntegration(): Integration {
+function declarativeRelay(): Integration {
   return createDeclarativeIntegration(
     bundleManifestSchema.parse({
       id: 'acme/relay',
@@ -160,14 +161,29 @@ function relayIntegration(): Integration {
       profile: './profile.json',
     }),
     integrationProfileSchema.parse({
-      discovery: {
-        probe: { op: 'call', args: {} },
-        claim: [{ path: 'kind', equals: 'relay' }],
-        identity: { externalId: 'id' },
-      },
       entities: [{ key: 'switch', domain: 'switch', capabilities: { on_off: {} }, state: {} }],
     }),
   );
+}
+
+/**
+ * The acme relay driver as code writes it, claiming what reports itself as a relay: the drivers'
+ * own claims the tests below fall back on.
+ *
+ * @returns The integration.
+ */
+function relayIntegration(): Integration {
+  return {
+    ...declarativeRelay(),
+    bindsThroughConnection: false,
+    claim: ({ deviceKey, payload }: Discovered): Claim | null => {
+      const { kind, id } = payload as { kind?: unknown; id?: unknown };
+
+      return kind === 'relay' && typeof id === 'string'
+        ? { deviceKey, externalId: id, descriptor: payload }
+        : null;
+    },
+  };
 }
 
 /** A fake mDNS source, driven by the test. */
@@ -312,6 +328,7 @@ let harness: Harness | undefined;
  * @param options.now - The clock; the wall clock when not said.
  * @param options.dismissals - Where the devices set aside are kept; nowhere when not said.
  * @param options.judgeRetryMs - How long a sighting the judge could not decide waits.
+ * @param options.integration - The relay driver; the one that claims for itself when not said.
  * @returns The harness.
  */
 async function start(
@@ -325,6 +342,7 @@ async function start(
     readonly now?: () => number;
     readonly dismissals?: DismissalStore;
     readonly judgeRetryMs?: number;
+    readonly integration?: Integration;
   } = {},
 ): Promise<Harness> {
   const mdns = fakeMdns();
@@ -337,7 +355,7 @@ async function start(
     transports.register(transport.transport);
   }
 
-  integrations.register(relayIntegration());
+  integrations.register(options.integration ?? relayIntegration());
 
   const built: Harness = {
     mdns,
@@ -486,6 +504,33 @@ describe('DiscoveryService', () => {
     expect(service.hearingOf('acme').passedOver).toEqual([
       expect.objectContaining({ reason: expect.stringContaining('No driver') as unknown }),
     ]);
+  });
+
+  it('gives a probed device to a declarative driver when no code names another', async () => {
+    // A declarative driver claims nothing itself: with the model code unknown, the owner picks the
+    // model of the vendor's first driver, as for a device recognised without a model.
+    const { service, mdns } = await start({ integration: declarativeRelay() });
+
+    mdns.announce(heard('192.168.1.42'));
+    await until(() => service.list().length > 0);
+
+    expect(service.list()[0]).toMatchObject({ driverId: 'relay', model: null, modelCode: 'X-1' });
+  });
+
+  it('keeps the claim a device was heard and probed by, for when it is added', async () => {
+    const { service, mdns } = await start();
+
+    mdns.announce(heard('192.168.1.40'));
+    await until(() => service.list().length > 0);
+
+    expect(service.claimOf('acme', 'r1')).toEqual({
+      deviceKey: '192.168.1.40',
+      externalId: 'r1',
+      descriptor: ANSWERS.get('192.168.1.40'),
+      identity: { name: 'Kitchen', model: 'Relay Two' },
+    });
+    expect(service.claimOf('acme', 'r2')).toBeUndefined();
+    expect(service.claimOf('other', 'r1')).toBeUndefined();
   });
 
   it("keeps what a vendor's module says of its listening, and what it passed over", async () => {
@@ -1612,6 +1657,7 @@ describe('typed candidates, twins and gateway children', () => {
       swVersion: null,
       mac: null,
       serialNumber: null,
+      parent: null,
       needsPassword: false,
     },
     association: { driverId: 'relay', model: 'Relay One', modelChoices: ['Relay One'] },
@@ -1640,6 +1686,29 @@ describe('typed candidates, twins and gateway children', () => {
     await service.refresh();
 
     expect(service.list()).toEqual([]);
+  });
+
+  it('claims a typed candidate by what recognised it, else by the address it was typed at', async () => {
+    const { service } = await start();
+
+    await service.addTyped(TYPED);
+
+    expect(service.claimOf('acme', 'r7')).toEqual({
+      deviceKey: '192.168.1.77',
+      externalId: 'r7',
+      descriptor: {},
+      identity: { name: 'Garage', model: 'Relay One' },
+    });
+
+    await service.addTyped({
+      ...TYPED,
+      claimedFrom: { deviceKey: 'relay-r7', descriptor: { id: 'r7', kind: 'relay' } },
+    });
+
+    expect(service.claimOf('acme', 'r7')).toMatchObject({
+      deviceKey: 'relay-r7',
+      descriptor: { id: 'r7', kind: 'relay' },
+    });
   });
 
   it('says which device in the house a candidate heard is a twin of, by what the vendor says', async () => {
@@ -1762,6 +1831,13 @@ describe('typed candidates, twins and gateway children', () => {
       connectionId: 'bridge',
       adoption: 'automatic',
       isListed: true,
+    });
+    // A child is reached through its gateway by its id, never by an address of its own.
+    expect(service.claimOf('acme', 'child-1')).toEqual({
+      deviceKey: 'child-1',
+      externalId: 'child-1',
+      descriptor: { externalId: 'child-1', modelCode: 'R-2', name: 'Porch' },
+      identity: { name: 'Porch', model: 'Relay Two' },
     });
   });
 });

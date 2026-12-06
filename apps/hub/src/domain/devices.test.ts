@@ -29,10 +29,6 @@ function relay(icon?: string, isEnabledByDefault?: boolean): Integration {
   return createDeclarativeIntegration(
     manifest(),
     integrationProfileSchema.parse({
-      discovery: {
-        claim: [{ path: 'relay', exists: true }],
-        identity: { externalId: 'device.id' },
-      },
       entities: [
         {
           domain: 'switch',
@@ -150,10 +146,6 @@ describe('the entity ids', () => {
     return createDeclarativeIntegration(
       manifest(),
       integrationProfileSchema.parse({
-        discovery: {
-          claim: [{ path: 'relay', exists: true }],
-          identity: { externalId: 'device.id' },
-        },
         entities: [channel(1), { ...channel(2), renamedFrom: ['relay'] }],
       }),
     );

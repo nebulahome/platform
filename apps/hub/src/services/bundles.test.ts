@@ -17,11 +17,6 @@ let root = '';
 
 /** A profile for a generic REST relay, the smallest thing the declarative tier covers. */
 const PROFILE = {
-  discovery: {
-    probe: { op: 'get', args: { path: '/status' } },
-    claim: [{ path: 'relay', exists: true }],
-    identity: { externalId: 'device.id' },
-  },
   entities: [
     {
       key: 'switch',
@@ -143,13 +138,15 @@ describe('loadBundles', () => {
     await writeRelay();
 
     const { loaded } = await loadBundles({ directory: root, runtimeVersion: '1.0.0' });
+    const integration = loaded[0]?.integration;
+    const described = integration?.describe(
+      { deviceKey: 'x', externalId: 'a', descriptor: {} },
+      {},
+    );
 
-    expect(
-      loaded[0]?.integration.claim(
-        { deviceKey: 'x', payload: { relay: {}, device: { id: 'a' } } },
-        {},
-      ),
-    ).toMatchObject({ externalId: 'a' });
+    // Its devices are claimed through their connection: it describes what was claimed.
+    expect(integration?.bindsThroughConnection).toBe(true);
+    expect(described?.entities.map((entity) => entity.key)).toEqual(['switch']);
   });
 
   it('hands a code driver that exports a function the SDK, and the platform broker in it', async () => {

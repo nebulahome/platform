@@ -1,8 +1,4 @@
 {
-  "discovery": {
-    "claim": [{ "path": "temperature", "exists": true }],
-    "identity": { "externalId": "place" }
-  },
   "entities": [
     {
       "domain": "sensor",

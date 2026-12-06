@@ -111,7 +111,6 @@ const PLUG: Integration = createDeclarativeIntegration(
     profile: './profile.json',
   }),
   integrationProfileSchema.parse({
-    discovery: { claim: [{ path: 'kind', equals: 'plug' }], identity: { externalId: 'id' } },
     entities: [{ key: 'switch', domain: 'switch', capabilities: { on_off: {} }, state: {} }],
   }),
 );

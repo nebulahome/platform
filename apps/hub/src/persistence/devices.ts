@@ -21,11 +21,16 @@ import { EntityIds, type Claim, type Integration } from '@nebulahome/package-run
 import { bindingOf, type DeviceBinding } from '../domain/devices.js';
 
 /** A claim as it is written, which is a claim whose descriptor is JSON. */
-const persistedClaimSchema = z.object({
-  deviceKey: z.string().min(1),
-  externalId: z.string().min(1),
-  descriptor: jsonValueSchema,
-});
+const persistedClaimSchema = z
+  .object({
+    deviceKey: z.string().min(1),
+    externalId: z.string().min(1),
+    descriptor: jsonValueSchema,
+
+    // Who a declarative driver's device said it is: what describing it again reads.
+    identity: z.record(z.string(), z.string()).optional(),
+  })
+  .transform(({ identity, ...claim }) => (identity === undefined ? claim : { ...claim, identity }));
 
 /** The device's `config`, as far as the hub reads it: the claim, under one key. */
 const configSchema = z.object({ claim: persistedClaimSchema });

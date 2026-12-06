@@ -54,7 +54,19 @@ export type IdentifiableInstance = {
    * answers for itself. Its id is the one it was added with, so it is bound without listening.
    */
   readonly isService?: boolean;
+
+  /** The connection it was added through; null for a device of a broker, or added before them. */
+  readonly connectionId?: string | null;
 };
+
+/**
+ * Finds a declarative driver's device through its connection: the sighting that recognised it,
+ * or its connection's probe at the address it was added with.
+ */
+export type ConnectionClaimer = (
+  instance: IdentifiableInstance,
+  signal: AbortSignal,
+) => Promise<Claim | undefined>;
 
 /** What identification needs. */
 export type IdentificationOptions = {
@@ -70,6 +82,12 @@ export type IdentificationOptions = {
 
   /** How long to wait after a pass that heard nothing. Short, for the printers that only answer when asked. */
   readonly pauseMs?: number;
+
+  /**
+   * How a declarative driver's device is claimed, since it does not claim by scanning. Without it
+   * such a device is never bound.
+   */
+  readonly claimThroughConnection?: ConnectionClaimer;
 };
 
 /** What identifying a device produced. */
@@ -197,6 +215,29 @@ export class IdentificationService {
             descriptor: {},
           }
         : undefined;
+
+    if (claimed === undefined && instance.integration.bindsThroughConnection === true) {
+      const found = await this.#options.claimThroughConnection?.(instance, pass);
+
+      if (found === undefined) {
+        heard.push('Its connection has not recognised it yet');
+
+        return undefined;
+      }
+
+      if (
+        instance.expectedExternalId !== null &&
+        found.externalId !== instance.expectedExternalId
+      ) {
+        heard.unshift(
+          `${found.deviceKey} answered as ${found.externalId}, not as ${instance.expectedExternalId} it was added as`,
+        );
+
+        return undefined;
+      }
+
+      claimed = found;
+    }
 
     for await (const found of claimed === undefined
       ? transport.scan(instance.transportConfig, instance.integration.discovery, pass)

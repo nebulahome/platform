@@ -14,7 +14,7 @@ import type { Association, SightingIdentity } from '@nebulahome/package-runtime'
 import { addressOf } from '../domain/taken.js';
 import type { EditedDevice } from '../persistence/devices.js';
 import type { LoadedConnection, LoadedVendor } from '../services/bundles.js';
-import type { DiscoveryService } from '../services/discovery.js';
+import type { ClaimedFrom, DiscoveryService } from '../services/discovery.js';
 import type { OwnerStep, PairingRunner } from '../services/pairing.js';
 
 /** How long recognising the device at an address may take before it fails (§5.3). */
@@ -30,6 +30,9 @@ export type Recognised = {
 
   /** What it is added with beyond what was typed: a key a connection module was handed. */
   readonly values?: JsonObject;
+
+  /** What it was recognised from: the probe's answer, or what the module said. */
+  readonly claimedFrom?: ClaimedFrom;
 };
 
 /**
@@ -64,6 +67,7 @@ export const NO_IDENTITY: SightingIdentity = {
   swVersion: null,
   mac: null,
   serialNumber: null,
+  parent: null,
   needsPassword: false,
 };
 
@@ -145,6 +149,7 @@ export function candidatesOf(context: ConnectionContext): OnRecognised {
           association: device.association ?? unknownModelOf(vendor, connection),
           transportConfig: listed,
           adoptConfig: { ...config, ...sealSecrets(device.values ?? {}, secrets, secretsKey) },
+          ...(device.claimedFrom === undefined ? {} : { claimedFrom: device.claimedFrom }),
         }),
       ),
     );

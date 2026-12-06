@@ -113,7 +113,11 @@ function rulesRunner(
        * @param sealed - What was typed and answered, sealed.
        * @returns The last step.
        */
-      finish: async (sealed) => onRecognised([read], sealed),
+      finish: async (sealed) =>
+        onRecognised(
+          [{ ...read, claimedFrom: { deviceKey: found.deviceKey, descriptor: found.payload } }],
+          sealed,
+        ),
     };
   };
 
@@ -154,10 +158,12 @@ function recognisedOf(context: ConnectionContext, device: ConnectionDevice): Rec
       swVersion: device.swVersion ?? null,
       mac: normalizeMac(device.mac),
       serialNumber: device.serialNumber ?? null,
+      parent: device.parent ?? null,
       needsPassword: false,
     },
     association: plan === undefined ? null : associateModel(plan, device.modelCode),
     ...(device.values === undefined ? {} : { values: device.values }),
+    claimedFrom: { descriptor: device },
   };
 }
 

@@ -47,6 +47,8 @@ import {
   vendorAdoption,
   type AdoptionJudge,
   type Association,
+  claimIdentityOf,
+  type Claim,
   type BrokerSource,
   type Discovered,
   type DiscoveryPlan,
@@ -153,7 +155,40 @@ export type TypedCandidate = {
 
   /** Everything it is added with - what was typed, constants, the module's own - secrets sealed. */
   readonly adoptConfig: JsonObject;
+
+  /** What it was recognised from; absent when nothing answered for it. */
+  readonly claimedFrom?: ClaimedFrom;
 };
+
+/**
+ * What a device was recognised from: the probe's answer at an address, or what a module said. A
+ * declarative driver's device is claimed with it (plan §5.14).
+ */
+export type ClaimedFrom = {
+  /** How the transport addresses it, when the answer said; else its address, or its id. */
+  readonly deviceKey?: string;
+  readonly descriptor: unknown;
+};
+
+/** What a candidate keeps to claim its device with, once added. */
+type KeptClaim = Omit<Claim, 'externalId'>;
+
+/**
+ * How the transport addresses a device recognised without a probe: a child of a gateway or of an
+ * account by its id, anything else by the host it was heard at, or by its id when it has none.
+ *
+ * @param origin - Who heard it.
+ * @param config - How it is reached.
+ * @param externalId - Its id.
+ * @returns The device key.
+ */
+function deviceKeyOf(origin: string, config: JsonObject, externalId: string): string {
+  const host = config['host'];
+
+  return origin === 'gateway' || origin === 'account' || typeof host !== 'string'
+    ? externalId
+    : host;
+}
 
 /** What discovery needs. */
 export type DiscoveryServiceOptions = {
@@ -331,6 +366,9 @@ type Candidate = {
 
   /** The serial it said, which a twin is told by beside its MAC; never listed. */
   readonly serialNumber: string | null;
+
+  /** What claims its device once added, for a declarative driver; null for a broker's device. */
+  readonly claim: KeptClaim | null;
 };
 
 /** A device heard that no driver of its vendor takes, and when it was last heard. */
@@ -1011,6 +1049,28 @@ export class DiscoveryService {
   }
 
   /**
+   * The claim a declarative driver's device was recognised by, while it is still a candidate: it
+   * was heard, or recognised in the wizard, moments before it was added.
+   *
+   * @param vendorId - Its vendor.
+   * @param externalId - The id it was added with.
+   * @returns The claim, or undefined when no candidate of that id keeps one.
+   */
+  public claimOf(vendorId: string, externalId: string): Claim | undefined {
+    for (const candidate of this.#candidates.values()) {
+      if (
+        candidate.claim !== null &&
+        candidate.device.vendorId === vendorId &&
+        candidate.device.externalId === externalId
+      ) {
+        return { ...candidate.claim, externalId };
+      }
+    }
+
+    return undefined;
+  }
+
+  /**
    * Reads who a probed device is, and which driver takes it, by one connection's rules - the
    * drivers' own claims having the last word, as for a device heard.
    *
@@ -1089,6 +1149,16 @@ export class DiscoveryService {
       heardAtMs: nowMs,
       adoptConfig: typed.adoptConfig,
       serialNumber: identity.serialNumber,
+      claim:
+        identity.externalId === null
+          ? null
+          : {
+              deviceKey:
+                typed.claimedFrom?.deviceKey ??
+                deviceKeyOf('typed', typed.transportConfig, identity.externalId),
+              descriptor: typed.claimedFrom?.descriptor ?? {},
+              identity: claimIdentityOf(identity, association.model),
+            },
     };
 
     this.#candidates.set(id, candidate);
@@ -1636,6 +1706,11 @@ export class DiscoveryService {
   #claims(kind: string, discovered: Discovered): boolean {
     const integration = this.#options.integrations.get(kind);
 
+    if (integration?.bindsThroughConnection === true) {
+      // A declarative driver claims nothing itself: the model code chose it.
+      return true;
+    }
+
     try {
       return integration?.claim(discovered, {}) !== null && integration !== undefined;
     } catch {
@@ -1730,6 +1805,16 @@ export class DiscoveryService {
       heardAtMs: nowMs,
       adoptConfig: verdict?.adopt === 'automatic' ? verdict.config : {},
       serialNumber: identity.serialNumber,
+      claim:
+        identity.externalId === null
+          ? null
+          : {
+              deviceKey:
+                discovered?.deviceKey ??
+                deviceKeyOf(vendor.origin ?? 'listen', config, identity.externalId),
+              descriptor: payload,
+              identity: claimIdentityOf(identity, association.model),
+            },
     });
 
     this.#publishIfChanged();
@@ -2009,6 +2094,7 @@ export class DiscoveryService {
         heardAtMs: nowMs,
         adoptConfig: {},
         serialNumber: null,
+        claim: null,
       });
     }
 

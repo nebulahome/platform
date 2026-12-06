@@ -72,11 +72,6 @@ function printerBundle(): LoadedBundle {
     profile: './profile.json',
   });
   const profile = integrationProfileSchema.parse({
-    discovery: {
-      scan: { filter: 'device/+/report' },
-      claim: [{ path: 'print', exists: true }],
-      identity: { externalId: 'serial' },
-    },
     entities: [
       {
         key: 'nozzle',

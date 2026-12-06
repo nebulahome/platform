@@ -7,6 +7,6 @@
     "ACME-P1": "P1"
   },
   "defaultIcon": "printer",
-  "kind": "declarative",
-  "profile": "./profile.json"
+  "kind": "code",
+  "entry": "./index.js"
 }
