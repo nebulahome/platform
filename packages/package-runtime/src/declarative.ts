@@ -27,7 +27,7 @@ import {
 } from '@nebulahome/contracts';
 
 import type { BundleManifest } from './bundle.js';
-import { conditionHolds, resolvePath, resolvePresence } from './evaluate.js';
+import { resolvePath, resolvePresence } from './evaluate.js';
 import type {
   Claim,
   CommandTarget,
@@ -48,12 +48,7 @@ import type {
   TemplateReference,
   TemplateValue,
 } from './profile.js';
-import type {
-  Discovered,
-  TransportInbound,
-  TransportRequest,
-  TransportSubscription,
-} from './transport.js';
+import type { TransportInbound, TransportRequest, TransportSubscription } from './transport.js';
 
 /** What filling leaves out: an optional reference that found nothing. */
 const OMIT: unique symbol = Symbol('omit');
@@ -450,8 +445,6 @@ export function createDeclarativeIntegration(
   manifest: BundleManifest,
   profile: IntegrationProfile,
 ): Integration {
-  const { identity } = profile.discovery;
-
   /**
    * Finds the entity profile an identifier belongs to.
    *
@@ -478,40 +471,17 @@ export function createDeclarativeIntegration(
     id: manifest.id,
     transport: manifest.transport,
     optionsSchema: jsonObjectSchema,
-    // The probe travels with the search terms because it is the transport that performs it. A
-    // scan finds a host; deciding whether the thing at that host is a Shelly means asking it
-    // something, and only the transport knows how to ask.
-    discovery: {
-      ...profile.discovery.scan,
-      // Parsed from JSON, so its optional keys are absent rather than undefined: JSON as typed.
-      ...(profile.discovery.probe === undefined
-        ? {}
-        : { probe: profile.discovery.probe as unknown as JsonObject }),
-    },
-
+    // Its devices are claimed through their connection (plan §5.14): the probe or the sighting
+    // that recognised a device is its claim, with who it said it is. A model code chooses the
+    // driver, so its own claim takes nothing.
+    discovery: {},
     /**
-     * Decides whether a discovered device is this integration's.
+     * Takes nothing: the hub claims a declarative driver's devices through their connection.
      *
-     * @param discovered - What the scan found.
-     * @returns The claim, or null when it is not this integration's device.
+     * @returns Null.
      */
-    claim: (discovered: Discovered): Claim | null => {
-      if (
-        !profile.discovery.claim.every((condition) => conditionHolds(condition, discovered.payload))
-      ) {
-        return null;
-      }
-
-      const externalId = resolvePath(discovered.payload, identity.externalId);
-
-      if (typeof externalId !== 'string' || externalId.length === 0) {
-        // Without an identifier there is nothing to make this the same device next time, so
-        // adopting it would create a fresh row on every scan.
-        return null;
-      }
-
-      return { deviceKey: discovered.deviceKey, externalId, descriptor: discovered.payload };
-    },
+    claim: (): Claim | null => null,
+    bindsThroughConnection: true,
 
     /**
      * States what the transport must carry for these devices.
@@ -555,32 +525,13 @@ export function createDeclarativeIntegration(
      * @returns Its identity and its entities.
      */
     describe: (claimed: Claim): DeviceDescriptor => {
-      /**
-       * Reads one optional identity field.
-       *
-       * @param path - Where to look, when the profile named a place at all.
-       * @returns The value, when it is a string.
-       */
-      const text = (path: string | undefined): string | undefined => {
-        const value = path === undefined ? undefined : resolvePath(claimed.descriptor, path);
-
-        return typeof value === 'string' ? value : undefined;
-      };
-
-      // Read once into constants rather than called inside each spread: with
-      // `exactOptionalPropertyTypes`, TypeScript narrows a constant but cannot narrow across two
-      // calls to the same function, so the inline form widens every field back to `| undefined`.
-      const name = text(identity.name);
-
-      // The bundle already says who made the device, so a payload that does not is no reason
-      // to show nothing. A path in the profile still wins, for a driver covering several makes.
-      const manufacturer = text(identity.manufacturer) ?? manifest.vendor.name;
-      const model = text(identity.model);
-      const swVersion = text(identity.swVersion);
-      const hwVersion = text(identity.hwVersion);
-      const mac = normalizeMac(text(identity.mac)) ?? undefined;
-      const serialNumber = text(identity.serialNumber);
-      const parentExternalId = text(identity.parent);
+      // Who the device said it is was read by its connection when it was recognised; the
+      // firmware it runs later comes from its own reports (`device`), not from here.
+      const identity = claimed.identity ?? {};
+      const { name, model, swVersion, serialNumber } = identity;
+      const manufacturer = manifest.vendor.name;
+      const mac = normalizeMac(identity.mac) ?? undefined;
+      const parentExternalId = identity.parent;
 
       const entities = profile.entities.map((entity): EntityDescriptor => {
         const measurement = registeredMeasurement(entity);
@@ -610,7 +561,6 @@ export function createDeclarativeIntegration(
         manufacturer,
         ...(model === undefined ? {} : { model }),
         ...(swVersion === undefined ? {} : { swVersion }),
-        ...(hwVersion === undefined ? {} : { hwVersion }),
         ...(mac === undefined ? {} : { mac }),
         ...(serialNumber === undefined ? {} : { serialNumber }),
         ...(parentExternalId === undefined || parentExternalId === claimed.externalId

@@ -29,6 +29,9 @@ export type ConnectionDevice = {
   readonly serialNumber?: string;
   readonly swVersion?: string;
 
+  /** The `externalId` of the device it is reached through: the gateway that listed it. */
+  readonly parent?: string;
+
   /** What the device is added with beyond what was typed: a key the module was handed. */
   readonly values?: JsonObject;
 };

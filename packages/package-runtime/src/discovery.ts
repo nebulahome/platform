@@ -51,6 +51,7 @@ import type { AccountHandle } from './account.js';
 import { bundlePathSchema } from './bundle.js';
 import { conditionHolds, resolvePath } from './evaluate.js';
 import { pathSchema } from './expression.js';
+import type { ClaimIdentity } from './integration.js';
 import { claimConditionSchema, type ClaimCondition } from './profile.js';
 import type { BundleSdk } from './sdk.js';
 
@@ -122,6 +123,12 @@ export const discoveryIdentitySchema = z.strictObject({
   /** Its MAC address, written any way the device writes it: what tells it from its twin. */
   mac: identityPathSchema.optional(),
   serialNumber: identityPathSchema.optional(),
+
+  /**
+   * The `externalId` of the device it is reached through or part of: the gateway a child is
+   * listed by, the inverter an EPS output belongs to. The house groups the two.
+   */
+  parent: identityPathSchema.optional(),
 
   /**
    * Where the device says it is behind a password - `auth_en` on a Shelly - so its row says so
@@ -482,6 +489,9 @@ export type SightingIdentity = {
   readonly mac: string | null;
   readonly serialNumber: string | null;
 
+  /** The `externalId` of the device it is reached through or part of; null when it did not say. */
+  readonly parent: string | null;
+
   /** Whether it said it is behind a password; false when it did not say. */
   readonly needsPassword: boolean;
 };
@@ -533,7 +543,28 @@ export function identifySighting(plan: DiscoveryPlan, payload: unknown): Sightin
     swVersion: textAt(payload, identity.swVersion),
     mac: normalizeMac(textAt(payload, identity.mac)),
     serialNumber: textAt(payload, identity.serialNumber),
+    parent: textAt(payload, identity.parent),
     needsPassword: auth.some((path) => resolvePath(payload, path) === true),
+  };
+}
+
+/**
+ * Who a device said it is, as a claim carries it to a declarative driver's `describe`.
+ *
+ * @param identity - What its connection read.
+ * @param model - The model its code names in the catalogue, when certain.
+ * @returns The fields it said, each once.
+ */
+export function claimIdentityOf(identity: SightingIdentity, model: string | null): ClaimIdentity {
+  const named = model ?? identity.modelCode;
+
+  return {
+    ...(identity.name === null ? {} : { name: identity.name }),
+    ...(named === null ? {} : { model: named }),
+    ...(identity.swVersion === null ? {} : { swVersion: identity.swVersion }),
+    ...(identity.mac === null ? {} : { mac: identity.mac }),
+    ...(identity.serialNumber === null ? {} : { serialNumber: identity.serialNumber }),
+    ...(identity.parent === null ? {} : { parent: identity.parent }),
   };
 }
 

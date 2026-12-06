@@ -29,12 +29,6 @@ function manifest(): ReturnType<typeof bundleManifestSchema.parse> {
 
 /** The profile of that bundle, as `profile.json` holds it: one relay, polled, switchable. */
 const PROFILE_JSON = {
-  discovery: {
-    scan: { mdns: '_http._tcp' },
-    probe: { op: 'get', args: { path: '/status' } },
-    claim: [{ path: 'relay', exists: true }],
-    identity: { externalId: 'device.id', name: 'device.name', model: 'device.model' },
-  },
   subscriptions: [{ op: 'poll', args: { path: '/status', everyMs: 5000 } }],
   entities: [
     {
@@ -66,12 +60,17 @@ function profile(): ReturnType<typeof integrationProfileSchema.parse> {
 const DESCRIPTOR = { device: { id: 'relay-aabbcc', name: 'Lab relay', model: 'R1' }, relay: {} };
 
 /**
- * A claim as the integration would have produced it.
+ * A claim as its connection would have produced it: who the device said it is beside its answer.
  *
  * @returns The claim.
  */
 function claim(): Claim {
-  return { deviceKey: '192.168.1.40', externalId: 'relay-aabbcc', descriptor: DESCRIPTOR };
+  return {
+    deviceKey: '192.168.1.40',
+    externalId: 'relay-aabbcc',
+    descriptor: DESCRIPTOR,
+    identity: { name: 'Lab relay', model: 'R1' },
+  };
 }
 
 /**
@@ -99,83 +98,54 @@ function integration(): ReturnType<typeof createDeclarativeIntegration> {
 }
 
 describe('claim', () => {
-  it('claims a device that satisfies every condition', () => {
-    const claimed = integration().claim({ deviceKey: '192.168.1.40', payload: DESCRIPTOR }, {});
+  it('claims nothing itself: its devices are claimed through their connection', () => {
+    const declarative = integration();
 
-    expect(claimed?.externalId).toBe('relay-aabbcc');
-  });
-
-  it('leaves a device alone when a condition does not hold', () => {
-    const payload = { device: { id: 'x' } };
-
-    expect(integration().claim({ deviceKey: '192.168.1.41', payload }, {})).toBeNull();
-  });
-
-  it('leaves a device alone when it cannot be identified', () => {
-    // Without an external id there is nothing to make this the same device next time, so
-    // adopting it would create a new row on every scan.
-    const payload = { relay: {}, device: {} };
-
-    expect(integration().claim({ deviceKey: '192.168.1.42', payload }, {})).toBeNull();
-  });
-
-  it('claims a device whose model is one of several', () => {
-    // A family: one profile, a list of the models it drives. The list is membership, so a
-    // model outside it is left alone the way a failed `equals` leaves it alone.
-    const family = createDeclarativeIntegration(
-      manifest(),
-      integrationProfileSchema.parse({
-        ...PROFILE_JSON,
-        discovery: {
-          ...PROFILE_JSON.discovery,
-          claim: [{ path: 'device.model', oneOf: ['R1', 'R2'] }],
-        },
-      }),
-    );
-    const other = { ...DESCRIPTOR, device: { ...DESCRIPTOR.device, model: 'R3' } };
-
-    expect(family.claim({ deviceKey: 'x', payload: DESCRIPTOR }, {})?.externalId).toBe(
-      'relay-aabbcc',
-    );
-    expect(family.claim({ deviceKey: 'x', payload: other }, {})).toBeNull();
+    expect(declarative.bindsThroughConnection).toBe(true);
+    expect(declarative.discovery).toEqual({});
+    expect(declarative.claim({ deviceKey: '192.168.1.40', payload: DESCRIPTOR }, {})).toBeNull();
   });
 });
 
 describe('describe', () => {
-  it('reads the device identity out of what the probe returned', () => {
-    const described = integration().describe(claim(), {});
+  it('reads the device identity out of what its connection read', () => {
+    const described = integration().describe(
+      {
+        ...claim(),
+        identity: {
+          name: 'Lab relay',
+          model: 'R1',
+          swVersion: '1.2.0',
+          mac: '08F9E0124C7A',
+          serialNumber: 'S-1',
+        },
+      },
+      {},
+    );
 
-    expect([described.externalId, described.name, described.model]).toEqual([
-      'relay-aabbcc',
-      'Lab relay',
-      'R1',
-    ]);
+    expect(described).toMatchObject({
+      externalId: 'relay-aabbcc',
+      name: 'Lab relay',
+      manufacturer: 'Generic',
+      model: 'R1',
+      swVersion: '1.2.0',
+      mac: '08:f9:e0:12:4c:7a',
+      serialNumber: 'S-1',
+    });
   });
 
   it('falls back to the identifier when the device reports no name', () => {
-    const bare = { ...claim(), descriptor: { device: { id: 'relay-aabbcc' }, relay: {} } };
+    const bare: Claim = { deviceKey: '192.168.1.40', externalId: 'relay-aabbcc', descriptor: {} };
 
     expect(integration().describe(bare, {}).name).toBe('relay-aabbcc');
+    expect('model' in integration().describe(bare, {})).toBe(false);
   });
 
-  it('names the parent the identity points at, and never the device itself', () => {
-    const parented = createDeclarativeIntegration(
-      manifest(),
-      integrationProfileSchema.parse({
-        ...PROFILE_JSON,
-        discovery: {
-          ...PROFILE_JSON.discovery,
-          identity: { ...PROFILE_JSON.discovery.identity, parent: 'device.parent' },
-        },
-      }),
-    );
-    const part = (parent: string): Claim => ({
-      ...claim(),
-      descriptor: { ...DESCRIPTOR, device: { ...DESCRIPTOR.device, parent } },
-    });
+  it('names the parent its connection read, and never the device itself', () => {
+    const part = (parent: string): Claim => ({ ...claim(), identity: { parent } });
 
-    expect(parented.describe(part('H4502A1234'), {}).parentExternalId).toBe('H4502A1234');
-    expect('parentExternalId' in parented.describe(part('relay-aabbcc'), {})).toBe(false);
+    expect(integration().describe(part('H4502A1234'), {}).parentExternalId).toBe('H4502A1234');
+    expect('parentExternalId' in integration().describe(part('relay-aabbcc'), {})).toBe(false);
     expect('parentExternalId' in integration().describe(claim(), {})).toBe(false);
   });
 

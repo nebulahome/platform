@@ -58,11 +58,6 @@ const OPTIONS = {
 
 /** The relay's profile. */
 const PROFILE = {
-  discovery: {
-    probe: { op: 'get', args: { path: '/status' } },
-    claim: [{ path: 'relay', exists: true }],
-    identity: { externalId: 'id' },
-  },
   entities: [
     {
       key: 'switch',

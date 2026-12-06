@@ -3,8 +3,8 @@
  *
  * A device reached over MQTT differs from one reached by address in three ways, and each one
  * needed something the profile grammar did not have. Its identity is in the topic rather than
- * the payload; its reports say `"on"` where the model wants `true`; and a command to it has to
- * be published somewhere only the device's own topic can name. These cases are the fixture the
+ * the payload (its connection reads it there); its reports say `"on"` where the model wants
+ * `true`; and a command to it has to be published somewhere only the device's own topic can name. These cases are the fixture the
  * Bambu Lab bundle is built on, reduced to one light.
  */
 import { describe, expect, it } from 'vitest';
@@ -43,11 +43,6 @@ function manifest(): ReturnType<typeof bundleManifestSchema.parse> {
  */
 function profile(): ReturnType<typeof integrationProfileSchema.parse> {
   return integrationProfileSchema.parse({
-    discovery: {
-      scan: { filter: 'device/+/report' },
-      claim: [{ path: 'message.light', exists: true }],
-      identity: { externalId: 'segments[1]' },
-    },
     subscriptions: [{ op: 'topic', args: { filter: ['device', { $: 'segments[1]' }, 'report'] } }],
     entities: [
       {
@@ -77,7 +72,7 @@ const DESCRIPTOR = {
 };
 
 /**
- * The claim the integration produces for it.
+ * The claim its connection produces for it.
  *
  * @returns The claim.
  */
@@ -110,12 +105,6 @@ function integration(): ReturnType<typeof createDeclarativeIntegration> {
 }
 
 describe('identity from the topic', () => {
-  it('claims a device by a segment of the topic it spoke on', () => {
-    const claimed = integration().claim({ deviceKey: DESCRIPTOR.topic, payload: DESCRIPTOR }, {});
-
-    expect(claimed?.externalId).toBe('SN123');
-  });
-
   it('subscribes to the device by composing its topic', () => {
     const [subscription] = integration().subscriptions([claim()], {});
 

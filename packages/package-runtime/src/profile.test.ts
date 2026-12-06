@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { integrationProfileSchema } from './profile.js';
+import { claimConditionSchema, integrationProfileSchema } from './profile.js';
 
 /**
  * A generic REST relay: one endpoint reporting state, two switching it.
@@ -12,12 +12,6 @@ import { integrationProfileSchema } from './profile.js';
  */
 function relayProfile(): Record<string, unknown> {
   return {
-    discovery: {
-      scan: { mdns: '_http._tcp' },
-      probe: { op: 'get', args: { path: '/status' } },
-      claim: [{ path: 'relay', exists: true }],
-      identity: { externalId: 'device.id', name: 'device.name' },
-    },
     subscriptions: [{ op: 'poll', args: { path: '/status', everyMs: 5000 } }],
     entities: [
       {
@@ -76,29 +70,24 @@ describe('integrationProfileSchema', () => {
     );
   });
 
-  it('lets a claim name one model string among several', () => {
-    // A family of devices is one profile and a list of the model codes it drives; the list is
-    // membership, not an `or` between paths, so the ceiling stays where it is.
-    const profile = relayProfile();
-    const discovery = profile['discovery'] as Record<string, unknown>;
-    const claim = [{ path: 'model', oneOf: ['S3SW-001P16EU', 'S4SW-001P16EU'] }];
+  it('refuses a discovery block: probe, claim and identity live on the connection', () => {
+    const discovery = { claim: [{ path: 'relay', exists: true }], identity: { externalId: 'id' } };
 
-    expect(
-      integrationProfileSchema.parse({ ...profile, discovery: { ...discovery, claim } }).discovery
-        .claim[0],
-    ).toEqual({ path: 'model', oneOf: ['S3SW-001P16EU', 'S4SW-001P16EU'] });
+    expect(integrationProfileSchema.safeParse({ ...relayProfile(), discovery }).success).toBe(
+      false,
+    );
   });
 
-  it('refuses an empty list, which would claim nothing and say nothing', () => {
-    const profile = relayProfile();
-    const discovery = profile['discovery'] as Record<string, unknown>;
+  it('lets a condition name one model string among several', () => {
+    // A family of devices is a list of the model codes; the list is membership, not an `or`
+    // between paths, so the ceiling stays where it is.
+    const condition = { path: 'model', oneOf: ['S3SW-001P16EU', 'S4SW-001P16EU'] };
 
-    expect(
-      integrationProfileSchema.safeParse({
-        ...profile,
-        discovery: { ...discovery, claim: [{ path: 'model', oneOf: [] }] },
-      }).success,
-    ).toBe(false);
+    expect(claimConditionSchema.parse(condition)).toEqual(condition);
+  });
+
+  it('refuses an empty list, which would match nothing and say nothing', () => {
+    expect(claimConditionSchema.safeParse({ path: 'model', oneOf: [] }).success).toBe(false);
   });
 
   it('lets a state value be looked up in a table', () => {

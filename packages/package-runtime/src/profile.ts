@@ -162,37 +162,6 @@ export const stateValueSchema = z.union([
 export type StateValue = z.output<typeof stateValueSchema>;
 
 /**
- * Where a device's identity is found in what the probe returned.
- *
- * `externalId` is required because it is what makes the device the same device next time. The
- * rest is what the interface shows, and a device with no model is merely less informative.
- */
-export const identityMappingSchema = z.strictObject({
-  externalId: pathSchema,
-  name: pathSchema.optional(),
-  manufacturer: pathSchema.optional(),
-  model: pathSchema.optional(),
-  swVersion: pathSchema.optional(),
-  hwVersion: pathSchema.optional(),
-
-  /**
-   * The hardware's MAC address, written any way - `08F9E0124C7A`, `08:f9:e0:12:4c:7a` - so the
-   * house can tell this device from the same one reached another way.
-   */
-  mac: pathSchema.optional(),
-  serialNumber: pathSchema.optional(),
-
-  /**
-   * The `externalId` of the device this one is part of: the inverter an EPS output belongs to.
-   * The house groups the two and removes the child with its parent.
-   */
-  parent: pathSchema.optional(),
-});
-
-/** Where a device's identity is found in what the probe returned. */
-export type IdentityMapping = z.output<typeof identityMappingSchema>;
-
-/**
  * A value in a request template: a literal, or a path into the command.
  *
  * Recursive, so a nested query object can carry a path at any depth. Declared with an explicit
@@ -271,29 +240,6 @@ export type RequestTemplate = z.output<typeof requestTemplateSchema>;
  * that does not exist is refused where it is written instead of at the first attempt to send it.
  */
 const COMMAND_KEY_PATTERN = new RegExp(`^(?:${CAPABILITIES.join('|')})[.][a-z][a-z0-9_]*$`);
-
-/** How the integration finds devices and decides which are its own. */
-export const discoveryProfileSchema = z.strictObject({
-  /** Transport vocabulary: an mDNS service, an MQTT topic filter. Opaque here. */
-  scan: jsonObjectSchema.default({}),
-
-  /** What to ask a candidate before deciding, when the scan alone does not say enough. */
-  probe: requestTemplateSchema.optional(),
-
-  /**
-   * Every condition must hold for the integration to claim the candidate.
-   *
-   * A list that means all-of, with no `or` and no `not`. Devices are told apart by a model
-   * string and a field or two being present; a claim needing boolean algebra is a claim whose
-   * integration should be code.
-   */
-  claim: z.array(claimConditionSchema).min(1),
-
-  identity: identityMappingSchema,
-});
-
-/** How the integration finds devices and decides which are its own. */
-export type DiscoveryProfile = z.output<typeof discoveryProfileSchema>;
 
 /** One entity the device exposes, known before the device is ever contacted. */
 export const entityProfileSchema = z
@@ -457,8 +403,6 @@ export type DeviceInfoMapping = z.output<typeof deviceInfoMappingSchema>;
 
 /** The whole of a declarative bundle. */
 export const integrationProfileSchema = z.strictObject({
-  discovery: discoveryProfileSchema,
-
   /** What the transport should subscribe to or poll on this integration's behalf. */
   subscriptions: z.array(requestTemplateSchema).default([]),
 

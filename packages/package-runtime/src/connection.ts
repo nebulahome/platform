@@ -334,6 +334,7 @@ export const MODULE_SIGHTING_IDENTITY: DiscoveryIdentity = {
   swVersion: 'swVersion',
   mac: 'mac',
   serialNumber: 'serialNumber',
+  parent: 'parent',
 };
 
 /**

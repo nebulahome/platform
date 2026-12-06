@@ -10,6 +10,7 @@ import {
   adoptionVerdictSchema,
   associateBroker,
   associateModel,
+  claimIdentityOf,
   identifySighting,
   matchesAnnouncement,
   matchesBroker,
@@ -380,6 +381,7 @@ describe('identifySighting', () => {
       swVersion: '1.4.2',
       mac: null,
       serialNumber: null,
+      parent: null,
       needsPassword: false,
     });
   });
@@ -417,6 +419,7 @@ describe('identifySighting', () => {
       swVersion: null,
       mac: null,
       serialNumber: null,
+      parent: null,
       needsPassword: false,
     });
   });
@@ -441,6 +444,7 @@ describe('identifySighting', () => {
       swVersion: '20230913-112003',
       mac: null,
       serialNumber: null,
+      parent: null,
       needsPassword: false,
     });
     expect(
@@ -452,8 +456,43 @@ describe('identifySighting', () => {
       swVersion: null,
       mac: null,
       serialNumber: null,
+      parent: null,
       needsPassword: false,
     });
+  });
+});
+
+describe('parent and claim identity', () => {
+  const plan = resolveDiscovery(
+    'shelly',
+    vendorDiscoverySchema.parse({
+      ...shellyDiscovery(),
+      identity: { externalId: 'id', model: 'model', mac: 'mac', parent: 'gateway' },
+    }),
+    shellyDrivers(),
+  );
+
+  it('reads the gateway a device is reached through', () => {
+    expect(identifySighting(plan, { id: 'blu-1', gateway: 'shellypro-gw' })).toMatchObject({
+      parent: 'shellypro-gw',
+    });
+    expect(identifySighting(plan, { id: 'blu-1' })).toMatchObject({ parent: null });
+  });
+
+  it('carries what the device said to its claim, the catalogue model before the code', () => {
+    const identity = identifySighting(plan, {
+      id: 'blu-1',
+      model: 'S3SW-001P16EU',
+      mac: '08F9E0124C7A',
+      gateway: 'shellypro-gw',
+    });
+
+    expect(claimIdentityOf(identity, '1PM Gen3')).toEqual({
+      model: '1PM Gen3',
+      mac: '08:f9:e0:12:4c:7a',
+      parent: 'shellypro-gw',
+    });
+    expect(claimIdentityOf(identity, null)).toMatchObject({ model: 'S3SW-001P16EU' });
   });
 });
 
