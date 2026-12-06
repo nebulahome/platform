@@ -405,6 +405,7 @@ export async function beginConnectionEdit(
  * @param connectionId - The connection.
  * @param values - The connection's fields, as typed.
  * @param fromAccount - The fields taken from a signed-in account instead, field key to account id.
+ * @param account - The account the device is reached with, for a connection that has one.
  * @returns The first step: recognised, a question, something to do elsewhere, or why it failed.
  */
 export async function beginConnectionPairing(
@@ -412,11 +413,15 @@ export async function beginConnectionPairing(
   connectionId: string,
   values: JsonObject,
   fromAccount: Readonly<Record<string, string>> = {},
+  account: string | null = null,
 ): Promise<PairingStep> {
   return apiRequest(
     `/integrations/vendors/${vendorId}/connections/${connectionId}/pairing`,
     pairingStepSchema,
-    { method: 'POST', body: { values, fromAccount } },
+    {
+      method: 'POST',
+      body: { values, fromAccount, ...(account === null ? {} : { account }) },
+    },
   );
 }
 

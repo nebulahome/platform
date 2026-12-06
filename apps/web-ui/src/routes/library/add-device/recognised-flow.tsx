@@ -151,6 +151,7 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
   );
   const [draft, setDraft] = useState<SetupDraft>(() => initialDraft(group, found?.transportConfig));
   const [fromAccount, setFromAccount] = useState<Readonly<Record<string, string>>>({});
+  const [account, setAccount] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Readonly<Record<string, string>>>({});
   const [typed, setTyped] = useState<JsonObject>({});
   const [details, setDetails] = useState<Details>(() =>
@@ -323,7 +324,7 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
     if (Object.keys(reading.errors).length === 0) {
       setTyped(reading.values);
       pairing.begin(async () =>
-        beginConnectionPairing(vendor.id, connection.id, reading.values, fromAccount),
+        beginConnectionPairing(vendor.id, connection.id, reading.values, fromAccount, account),
       );
     }
   };
@@ -396,7 +397,8 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
         footer={footer}
         {...(props.onBack === undefined ? {} : { onBack: props.onBack })}
         onContinue={(id) => {
-          // The account fills what it can, unless the person types it.
+          // The device is reached with it, and it fills what it can, unless the person types it.
+          setAccount(id);
           setFromAccount(
             id === null
               ? {}
