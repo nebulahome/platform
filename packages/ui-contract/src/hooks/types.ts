@@ -26,6 +26,8 @@ export type EntityView = {
   readonly domain: EntityDomain;
   readonly name: string;
   readonly icon: string | null;
+
+  /** Its device, by the id `useDevice` takes; null for an entity of no device. */
   readonly deviceId: string | null;
 
   /**

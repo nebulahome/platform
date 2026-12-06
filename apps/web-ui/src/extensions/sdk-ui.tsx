@@ -230,9 +230,15 @@ function usePackage(): ExtensionScopeValue {
  *
  * @param entity - As the API answered.
  * @param reading - What the socket said since, if anything.
+ * @param devices - Each entity's device id, as `useDevice` takes it; an entity names its device by
+ * its row, which no card can use. Absent while the devices are not read: the entity has none yet.
  * @returns The entity as it stands.
  */
-export function viewOf(entity: ApiEntityView, reading: LiveReading | undefined): EntityView {
+export function viewOf(
+  entity: ApiEntityView,
+  reading: LiveReading | undefined,
+  devices?: ReadonlyMap<string, string>,
+): EntityView {
   const lastChanged = reading?.changedAt ?? entity.lastChanged ?? entity.lastUpdated;
   const precision = entity.attributes['display_precision'];
 
@@ -241,7 +247,7 @@ export function viewOf(entity: ApiEntityView, reading: LiveReading | undefined):
     domain: entity.domain as EntityView['domain'],
     name: entity.name,
     icon: entity.icon,
-    deviceId: entity.deviceId,
+    deviceId: devices?.get(entity.entityId) ?? null,
     key: entity.key,
     index: entity.index,
     areaId: entity.areaKey,
@@ -259,19 +265,40 @@ export function viewOf(entity: ApiEntityView, reading: LiveReading | undefined):
 }
 
 /**
+ * Each entity's device, by the device's public id: what a card hands `useDevice`.
+ *
+ * @returns Entity id to device id; empty while the devices are not read.
+ */
+function useDeviceIds(): ReadonlyMap<string, string> {
+  const devices = useQuery({
+    queryKey: LIBRARY_QUERY_KEYS.devices,
+    queryFn: signalled(fetchDevices),
+  }).data;
+
+  return useMemo(
+    () =>
+      new Map(
+        (devices ?? []).flatMap((device) => device.entityIds.map((id) => [id, device.id] as const)),
+      ),
+    [devices],
+  );
+}
+
+/**
  * Every entity this person may read, live, with whose each is.
  *
  * @returns The entities, with the newest readings, and their owners.
  */
 function useLiveEntities(): readonly { readonly view: EntityView; readonly source: string }[] {
   const readings = useLive((state) => state.readings);
+  const devices = useDeviceIds();
   const entities = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.entities,
     queryFn: signalled(fetchEntities),
   });
 
   return (entities.data ?? []).map((entity) => ({
-    view: viewOf(entity, readings[entity.entityId]),
+    view: viewOf(entity, readings[entity.entityId], devices),
     source: entity.source,
   }));
 }
@@ -298,6 +325,7 @@ function useEntityPicture(entityId: string, options?: PictureOptions): EntityPic
  */
 function useEntity(entityId: string): EntityView | undefined {
   const reading = useLive((state) => state.readings[entityId]);
+  const devices = useDeviceIds();
   const entity = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.entities,
 
@@ -319,7 +347,7 @@ function useEntity(entityId: string): EntityView | undefined {
     select: (entities) => entities.find((candidate) => candidate.entityId === entityId),
   }).data;
 
-  return entity === undefined ? undefined : viewOf(entity, reading);
+  return entity === undefined ? undefined : viewOf(entity, reading, devices);
 }
 
 /**
@@ -330,6 +358,7 @@ function useEntity(entityId: string): EntityView | undefined {
  */
 function useDevice(deviceId: string): DeviceView | undefined {
   const readings = useLive((state) => state.readings);
+  const devices = useDeviceIds();
   const device = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.devices,
 
@@ -362,7 +391,7 @@ function useDevice(deviceId: string): DeviceView | undefined {
   return device === undefined
     ? undefined
     : deviceViewOf(device, entities ?? [], preferVendor, (entity) =>
-        viewOf(entity, readings[entity.entityId]),
+        viewOf(entity, readings[entity.entityId], devices),
       );
 }
 

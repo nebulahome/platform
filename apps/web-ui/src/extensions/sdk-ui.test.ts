@@ -77,6 +77,25 @@ describe('useEntity', () => {
     expect(result.current?.state).toEqual({ on_off: { isOn: true } });
     expect(result.current?.lastChanged).toBe('2026-09-20T09:00:00.000Z');
   });
+
+  it('names its device by the id useDevice takes, not by the row', async () => {
+    const relay = anEntity();
+    const queryClient = new QueryClient();
+
+    vi.mocked(fetchEntities).mockResolvedValue([relay]);
+    vi.mocked(fetchDevices).mockResolvedValue([
+      aDevice({ id: 'shelly-garage', entityIds: [relay.entityId] }),
+    ]);
+
+    const { result } = renderHook(() => UI_HOOKS_HOST.useEntity(relay.entityId), {
+      wrapper: ({ children }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
+    });
+
+    await waitFor(() => {
+      expect(result.current?.deviceId).toBe('shelly-garage');
+    });
+  });
 });
 
 describe('the hooks inside an integration’s card', () => {
