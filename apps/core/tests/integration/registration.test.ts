@@ -713,6 +713,8 @@ describe('a device that is part of another', () => {
   };
   const entityOf = (id: string) => parseEntityId(`switch.${id.replaceAll('-', '_')}`);
   let roomId = '';
+  // Whether this suite made the area, and so removes it: a house set up already is used as it is.
+  let isOwnArea = false;
 
   /**
    * Registers one of this block's instances.
@@ -750,11 +752,20 @@ describe('a device that is part of another', () => {
   };
 
   beforeAll(async () => {
-    const [room] = await database.db
-      .insert(schema.registry.areas)
-      .values({ key: `dp_${suffix}`, name: 'Garage', kind: 'house' })
-      .returning({ id: schema.registry.areas.id });
+    // A house has one house area: the one already set up, else one made here.
+    const [house] = await database.db
+      .select({ id: schema.registry.areas.id })
+      .from(schema.registry.areas)
+      .where(eq(schema.registry.areas.kind, 'house'));
+    const [room] =
+      house === undefined
+        ? await database.db
+            .insert(schema.registry.areas)
+            .values({ key: `dp_${suffix}`, name: 'Garage', kind: 'house' })
+            .returning({ id: schema.registry.areas.id })
+        : [house];
 
+    isOwnArea = house === undefined;
     roomId = room?.id ?? '';
 
     await database.db.insert(schema.registry.devices).values(
@@ -773,7 +784,9 @@ describe('a device that is part of another', () => {
 
   afterAll(async () => {
     await eraseIntegrationDevices(database.db, Object.values(ids));
-    await database.db.delete(schema.registry.areas).where(eq(schema.registry.areas.id, roomId));
+    if (isOwnArea) {
+      await database.db.delete(schema.registry.areas).where(eq(schema.registry.areas.id, roomId));
+    }
   });
 
   it("names its parent and takes the parent's room when it has none", async () => {
