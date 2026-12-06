@@ -93,7 +93,7 @@ import {
   type IntegrationsContext,
   type SetupValues,
 } from './integrations.js';
-import { suggestedLinksOf, syncLinksOnCore } from './links.js';
+import { rankedWay, suggestedLinksOf, syncLinksOnCore } from './links.js';
 import { assertTagsExist, replaceDeviceTags, tagIdsOfDeviceRows, tagIdsOfDevices } from './tags.js';
 
 /** What the device paths need. */
@@ -1156,6 +1156,10 @@ export async function addDevice(
         await assertTagsExist(tx, details.tagIds);
         await replaceDeviceTags(tx, identity.id, details.tagIds);
       }
+
+      if (identity !== undefined && holder !== null) {
+        await preferRankedWay(tx, holder, { id: identity.id, connectionId: connection.id }, vendor);
+      }
     })
     .catch((error: unknown) => {
       // Two adds racing for one id: both read it free, the slug's index let one through.
@@ -1172,6 +1176,48 @@ export async function addDevice(
   await reloadOnHub(context, slug);
 
   return { deviceId: slug, device: await readDevice(context, slug) };
+}
+
+/**
+ * Makes a way that joins a linked device the one read first when its vendor ranks its connection
+ * above the way preferred now (`twinsPrefer`), as linking two devices by hand does.
+ *
+ * @param tx - The transaction the way is added in.
+ * @param holder - The linked device's holder row.
+ * @param joining - The way added: its row and its connection.
+ * @param joining.id - Its row.
+ * @param joining.connectionId - Its connection.
+ * @param vendor - The vendor, for its ranking.
+ */
+async function preferRankedWay(
+  tx: Parameters<Parameters<DevicesContext['db']['transaction']>[0]>[0],
+  holder: string,
+  joining: { readonly id: string; readonly connectionId: string },
+  vendor: Pick<IntegrationVendor, 'twinsPrefer'>,
+): Promise<void> {
+  const { devices } = schema.registry;
+  const [held] = await tx
+    .select({ preferred: devices.preferredTransport })
+    .from(devices)
+    .where(eq(devices.id, holder));
+  const currentId = held?.preferred ?? holder;
+  const [current] = await tx
+    .select({ id: devices.id, connectionId: devices.connectionId })
+    .from(devices)
+    .where(eq(devices.id, currentId));
+
+  if (current === undefined) {
+    return;
+  }
+
+  const best = rankedWay(current, joining, vendor.twinsPrefer);
+
+  if (best.id !== current.id) {
+    await tx
+      .update(devices)
+      .set({ preferredTransport: best.id, updatedAt: new Date() })
+      .where(eq(devices.id, holder));
+  }
 }
 
 /**

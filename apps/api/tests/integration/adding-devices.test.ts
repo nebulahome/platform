@@ -22,6 +22,7 @@ import type { DevicesContext } from '@/services/devices.js';
 import {
   bearer,
   buildTestServer,
+  CATALOGUE,
   reloaded,
   stopHub,
   TYPED_ACCESS_CODE,
@@ -158,6 +159,11 @@ describe('adding a device anyway', () => {
 
 describe('adopting a device recognised in the wizard', () => {
   it('adds what the hub keeps, as the driver of the model picked, a second way into another', async () => {
+    // The vendor ranks the local network above the cloud the holder is reached through.
+    const [bambu] = CATALOGUE.vendors;
+
+    Object.assign(bambu ?? {}, { twinsPrefer: ['lan', 'cloud'] });
+
     const response = await server.inject({
       method: 'POST',
       url: `/api/v1/discovery/${TYPED_PRINTER.id}/adopt`,
@@ -176,7 +182,10 @@ describe('adopting a device recognised in the wizard', () => {
       .from(schema.registry.devices)
       .where(eq(schema.registry.devices.slug, slug));
     const [held] = await database.db
-      .select({ id: schema.registry.devices.id })
+      .select({
+        id: schema.registry.devices.id,
+        preferredTransport: schema.registry.devices.preferredTransport,
+      })
       .from(schema.registry.devices)
       .where(eq(schema.registry.devices.slug, holder));
 
@@ -189,6 +198,9 @@ describe('adopting a device recognised in the wizard', () => {
       externalId: TYPED_PRINTER.externalId,
       linkedTo: held?.id,
     });
+    // The new way's connection ranks higher: it is read first.
+    expect(held?.preferredTransport).toBe(row?.id);
+    Object.assign(bambu ?? {}, { twinsPrefer: [] });
     // As the hub kept it - the module's own `region` too - the access code still sealed.
     expect(openSecrets(row?.transportConfig as JsonObject, SECRETS_KEY)).toEqual({
       username: 'bblp',
