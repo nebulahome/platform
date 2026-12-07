@@ -378,6 +378,9 @@ async function start(
       integrations,
       logger: silent(),
       vendorSettings: () => Promise.resolve(options.settings ?? {}),
+      vendorGateways: () =>
+        Promise.resolve([{ externalId: 'bridge-1', config: { host: '10.0.0.2', key: 's3cret' } }]),
+      secretsKey: Buffer.alloc(32, 7),
       taken: () => Promise.resolve(built.taken),
       publishChanged: (count) => {
         published.push(count);
@@ -1761,8 +1764,21 @@ describe('typed candidates, twins and gateway children', () => {
 
   it("hears a gateway's children through a plan of their own, every one added by itself", async () => {
     const children: DiscoverySource = {
-      listen: async function* listen(signal): AsyncGenerator<Sighting> {
-        yield { config: {}, payload: { externalId: 'child-1', modelCode: 'R-2', name: 'Porch' } };
+      listen: async function* listen(signal, context): AsyncGenerator<Sighting> {
+        // The listener asks each gateway in the house for its children, with the gateway's key.
+        for (const gateway of (await context.gateways?.()) ?? []) {
+          yield {
+            config: { host: gateway.config['host'] ?? null },
+            payload: {
+              externalId: 'child-1',
+              modelCode: 'R-2',
+              name: 'Porch',
+              parent: gateway.externalId,
+            },
+            secrets: { key: gateway.config['key'] ?? null },
+          };
+        }
+
         await new Promise<void>((resolve) => {
           signal.addEventListener('abort', () => {
             resolve();
@@ -1837,8 +1853,15 @@ describe('typed candidates, twins and gateway children', () => {
     expect(service.claimOf('acme', 'child-1')).toEqual({
       deviceKey: 'child-1',
       externalId: 'child-1',
-      descriptor: { externalId: 'child-1', modelCode: 'R-2', name: 'Porch' },
-      identity: { name: 'Porch', model: 'Relay Two' },
+      descriptor: { externalId: 'child-1', modelCode: 'R-2', name: 'Porch', parent: 'bridge-1' },
+      identity: { name: 'Porch', model: 'Relay Two', parent: 'bridge-1' },
+    });
+    // The gateway's key it is reached with is kept sealed for its adoption, and never listed.
+    const [listed] = service.list();
+
+    expect(listed?.transportConfig).toEqual({ host: '10.0.0.2' });
+    expect(service.adoptionConfig(listed?.id ?? '')?.config).toEqual({
+      key: { $sealed: expect.any(String) as unknown },
     });
   });
 });

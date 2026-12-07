@@ -35,6 +35,7 @@ import {
   type TwinFact,
   type VendorListener,
 } from '@nebulahome/contracts';
+import { sealSecrets } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 import {
   adoptionVerdictSchema,
@@ -47,6 +48,7 @@ import {
   vendorAdoption,
   type AdoptionJudge,
   type Association,
+  type GatewayHandle,
   claimIdentityOf,
   type Claim,
   type BrokerSource,
@@ -213,6 +215,22 @@ export type DiscoveryServiceOptions = {
    * @returns The accounts; none when the vendor has none, or none is signed in.
    */
   readonly vendorAccounts?: (vendorId: string) => Promise<readonly AccountHandle[]>;
+
+  /**
+   * Reads a vendor's gateways in the house added through one connection, for its children's
+   * listener.
+   *
+   * @param vendorId - The vendor.
+   * @param connectionId - The gateway connection.
+   * @returns The gateways, secrets opened; none when there is none.
+   */
+  readonly vendorGateways?: (
+    vendorId: string,
+    connectionId: string,
+  ) => Promise<readonly GatewayHandle[]>;
+
+  /** Seals what a sighting says must stay secret; without it a sighting's secrets are dropped. */
+  readonly secretsKey?: Buffer;
 
   /**
    * Reads what is already added.
@@ -1262,6 +1280,18 @@ export class DiscoveryService {
            */
           accounts: async () => this.#options.vendorAccounts?.(vendor.id) ?? [],
 
+          ...(vendor.origin === 'gateway'
+            ? {
+                /**
+                 * Reads the vendor's gateways in the house, for a listener of their children.
+                 *
+                 * @returns The gateways, secrets opened.
+                 */
+                gateways: async () =>
+                  this.#options.vendorGateways?.(vendor.id, vendor.connectionId) ?? [],
+              }
+            : {}),
+
           /**
            * Keeps what the listener says of how it is getting on, for the vendor's page.
            *
@@ -1506,7 +1536,16 @@ export class DiscoveryService {
     const probe = vendor.discovery.plan.discovery.probe;
 
     if (probe === undefined) {
-      this.#propose(vendor, source, sighting.config, sighting.payload, verdict);
+      this.#propose(
+        vendor,
+        source,
+        sighting.config,
+        sighting.payload,
+        verdict,
+        undefined,
+        false,
+        sighting.secrets,
+      );
 
       return;
     }
@@ -1558,6 +1597,7 @@ export class DiscoveryService {
                 found,
                 // Answered only after a question went unanswered: a battery device that wakes.
                 (last?.misses ?? 0) > 0,
+                sighting.secrets,
               );
         const misses = found === undefined ? (last?.misses ?? 0) + 1 : 0;
 
@@ -1730,6 +1770,7 @@ export class DiscoveryService {
    * `adopt` then says who adds it.
    * @param discovered - The probe's answer, when there was a probe.
    * @param isWaking - Whether it answered only after a question went unanswered.
+   * @param secrets - What it is reached with that stays sealed, kept for its adoption.
    * @returns The candidate's id, or null when no driver takes the device.
    */
   #propose(
@@ -1740,6 +1781,7 @@ export class DiscoveryService {
     verdict: Verdict | undefined,
     discovered?: Discovered,
     isWaking = false,
+    secrets: JsonObject = {},
   ): string | null {
     const { identity, association } = this.#associate(vendor, payload, discovered);
     const address = addressOf(config);
@@ -1804,7 +1846,12 @@ export class DiscoveryService {
         lastSeenAt: new Date(nowMs),
       },
       heardAtMs: nowMs,
-      adoptConfig: verdict?.adopt === 'automatic' ? verdict.config : {},
+      adoptConfig: {
+        ...(verdict?.adopt === 'automatic' ? verdict.config : {}),
+        ...(this.#options.secretsKey === undefined
+          ? {}
+          : sealSecrets(secrets, Object.keys(secrets), this.#options.secretsKey)),
+      },
       serialNumber: identity.serialNumber,
       claim:
         identity.externalId === null

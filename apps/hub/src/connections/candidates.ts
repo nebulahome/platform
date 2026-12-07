@@ -149,7 +149,12 @@ export function candidatesOf(context: ConnectionContext): OnRecognised {
           identity: device.identity,
           association: device.association ?? unknownModelOf(vendor, connection),
           transportConfig: listed,
-          adoptConfig: { ...config, ...sealSecrets(device.values ?? {}, secrets, secretsKey) },
+          // Every value a module handed over is sealed: a key the device gave is a secret
+          // whether or not a field of the connection names it.
+          adoptConfig: {
+            ...config,
+            ...sealSecrets(device.values ?? {}, Object.keys(device.values ?? {}), secretsKey),
+          },
           ...(device.claimedFrom === undefined ? {} : { claimedFrom: device.claimedFrom }),
         }),
       ),

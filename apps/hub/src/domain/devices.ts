@@ -153,6 +153,15 @@ export class DeviceBook {
   }
 
   /**
+   * Every device bound now.
+   *
+   * @returns The bindings.
+   */
+  public bindings(): DeviceBinding[] {
+    return [...this.#byDeviceKey.values()];
+  }
+
+  /**
    * Records a device this instance owns.
    *
    * @param binding - The device and its entity identifiers.

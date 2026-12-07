@@ -84,6 +84,7 @@ import {
   Registry,
   claimIdentityOf,
   type Claim,
+  type GatewayHandle,
   type DeviceInfo,
   type Integration,
   type StreamSource,
@@ -1659,6 +1660,18 @@ export class HubService {
       vendorAccounts: async (vendorId: string) => this.#accounts.handlesOf(vendorId),
 
       /**
+       * Reads a vendor's gateways running now through one connection: the instances bound to a
+       * driver the connection reaches itself, not to one of its children's.
+       *
+       * @param vendorId - The vendor.
+       * @param connectionId - The gateway connection.
+       * @returns Each gateway's id and what it is reached with, secrets opened.
+       */
+      vendorGateways: async (vendorId: string, connectionId: string) =>
+        Promise.resolve(this.#gatewaysOf(vendorId, connectionId)),
+      secretsKey: this.#secretsKey,
+
+      /**
        * Reads what is already added.
        *
        * @returns Every instance's id and address.
@@ -2420,6 +2433,35 @@ export class HubService {
             connection.file.id === instance.connectionId && connection.file.kind === 'service',
         ) ?? false
     );
+  }
+
+  /**
+   * A vendor's gateways running now through one connection: the instances bound to a driver the
+   * connection reaches itself, not to one of its children's.
+   *
+   * @param vendorId - The vendor.
+   * @param connectionId - The gateway connection.
+   * @returns Each gateway's id and what it is reached with, secrets opened.
+   */
+  #gatewaysOf(vendorId: string, connectionId: string): GatewayHandle[] {
+    const connection = this.#vendors
+      .get(vendorId)
+      ?.connections.find((each) => each.file.id === connectionId);
+    const own = new Set(connection?.plan?.drivers.map((driver) => driver.id) ?? []);
+
+    return [...this.#running.values()]
+      .filter(
+        ({ instance }) =>
+          instance.connectionId === connectionId &&
+          instance.kind.startsWith(`${vendorId}/`) &&
+          own.has(instance.kind.slice(vendorId.length + 1)),
+      )
+      .flatMap(({ instance, book }) =>
+        book.bindings().map((binding) => ({
+          externalId: binding.claim.externalId,
+          config: instance.transportConfig,
+        })),
+      );
   }
 
   /**
