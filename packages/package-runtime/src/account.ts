@@ -22,7 +22,13 @@
  */
 import { z } from 'zod';
 
-import { setupGroupSchema, type JsonObject, type SetupField } from '@nebulahome/contracts';
+import {
+  declaredFieldSchema,
+  resolveField,
+  setupGroupSchema,
+  type JsonObject,
+  type SetupField,
+} from '@nebulahome/contracts';
 
 import { bundlePathSchema } from './bundle.js';
 import type { ModuleAskStep, ModuleLinkStep } from './connection-module.js';
@@ -37,8 +43,32 @@ export const accountDeclarationSchema = z
     /** A sentence under it: what the account is, where the owner has one. */
     help: z.string().max(512).optional(),
 
-    /** What signing in asks, as a setup group's fields; a secret is kept sealed. */
-    fields: setupGroupSchema,
+    /**
+     * What signing in asks, as a setup group's fields - a standard field by its `use`, as a
+     * connection's; a secret is kept sealed.
+     */
+    fields: z
+      .strictObject({
+        constants: setupGroupSchema.shape.constants,
+        fields: z.array(declaredFieldSchema).max(32).default([]),
+      })
+      .transform((group, context) => {
+        // Resolved, then held to the same rules a setup group is: one field per key, and so on.
+        const resolved = setupGroupSchema.safeParse({
+          ...group,
+          fields: group.fields.map(resolveField),
+        });
+
+        if (!resolved.success) {
+          for (const issue of resolved.error.issues) {
+            context.addIssue({ code: 'custom', path: issue.path, message: issue.message });
+          }
+
+          return z.NEVER;
+        }
+
+        return resolved.data;
+      }),
 
     /** Which of the fields names the account on its card, masked: `email`. */
     identity: z.string().min(1).max(64),

@@ -863,6 +863,21 @@ export function associateBroker(
 export type Sighting = {
   readonly config: JsonObject;
   readonly payload: JsonObject;
+
+  /**
+   * What the device is reached with that must stay sealed - the gateway's key a child of it is
+   * reached with: never listed, and added, sealed, to the device's configuration.
+   */
+  readonly secrets?: JsonObject;
+};
+
+/** A gateway in the house, as its children's listener is handed it. */
+export type GatewayHandle = {
+  /** The gateway's id: what its children say as their `parent`. */
+  readonly externalId: string;
+
+  /** What it is reached with, secrets opened. */
+  readonly config: JsonObject;
 };
 
 /** How a listener is getting on, as the vendor's page says it. */
@@ -919,6 +934,12 @@ export type DiscoveryListenContext = {
    * @returns The accounts; none for a vendor without, or before one is signed in to.
    */
   readonly accounts?: () => Promise<readonly AccountHandle[]>;
+
+  /**
+   * For a gateway connection's children listener: the vendor's gateways in the house added
+   * through that connection, to ask each for its children. Absent for any other listener.
+   */
+  readonly gateways?: () => Promise<readonly GatewayHandle[]>;
 };
 
 /**
