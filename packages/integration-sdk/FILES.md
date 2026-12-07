@@ -167,7 +167,8 @@ on it:
 }
 ```
 
-`fields` is a setup group - constants and fields, `shownWhen` and all - and `identity` the field
+`fields` is a setup group - constants and fields, `shownWhen` and all, a standard field by its
+`use` as in a connection (`{ "key": "apiKey", "use": "apiKey", "isRequired": true }`) - and `identity` the field
 the account's card is named by, which may not be a secret. The vendor's page shows an **Account**
 card: each account signed in to, where it stands, **Sign in again** and **Remove**, and **Add
 account** - a vendor holds as many as the house has. There is no Configure for an account.
@@ -222,7 +223,9 @@ Every kind has:
 - `constants` - values every device of the connection has beside the fields: a printer that only
   ever logs in as `bblp` says so here, and nobody can type another user.
 - `account` - `"required"` or `"optional"`: whether the vendor's `account.json` is needed, or may
-  fill fields (`fromAccount`). A `cloud` connection always needs it. A connection that names it,
+  be used. The account the owner picks fills the `fromAccount` fields and is the device's: its
+  configuration names it as `account`, and the transport is handed it as `context.account`. A
+  `cloud` connection always needs it. A connection that names it,
   or has a `fromAccount` field, in a vendor without `account.json` is refused.
 - `adopt` - who adds what is found: `"owner"` (the default) proposes it on the vendor's page;
   `"automatic"` adds it as soon as it is heard; `{ "module": "./adopt.js" }` is a judge of the
@@ -330,7 +333,8 @@ and answers a step - the same step names an account's sign-in answers:
   recognised: `externalId` is what makes it the same device next time, `modelCode` is looked up
   in the drivers' `modelCodes` (null when it does not say), `parent` the `externalId` of the
   gateway it is reached through, `values` what the device is added with beyond what was typed - a
-  key the device handed over. The device as answered is a declarative driver's claim: what it is
+  key the device handed over, always sealed and never listed. The device as answered is a
+  declarative driver's claim: what it is
   described with, and what the profile's templates read;
 - `{ kind: 'ask', message, fields, pending }` - the device wants more: `fields` are setup fields;
   `pending` is anything the module needs to carry on, handed back to `answer(pending, answers)` -
@@ -415,6 +419,11 @@ A **gateway** is added like a device, and then every device behind it is added b
 `children.find` lists where the gateway's devices are heard once it is in the house - a listener
 reporting each child as `{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, hwVersion?, parent? }`,
 `parent` the gateway's `externalId`. A child is reached through the gateway by its `externalId`.
+The children's listener gets `context.gateways()`: the vendor's gateways in the house added
+through that connection, each `{ externalId, config }` with its secrets opened, to ask each for its
+children. What a child is reached with that must stay secret - the gateway's key - goes in the
+sighting's `secrets`, not its `config`: the hub seals it into the child's configuration and never
+lists it, where `config` is shown on the Found tab.
 `pairing` names, by entity [key](#keys-index-and-renamedfrom), the entities of one of the vendor's
 drivers pairing is run by - `{ "driver": "bridge", "open": "permit_join", "close":
 "permit_join_stop", "state": "pairing" }`: the button that opens it, the one that closes it, and

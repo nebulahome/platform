@@ -29,6 +29,11 @@ with this SDK after moving its files (FILES.md says each in full).
   `ClaimIdentity`; `Integration.bindsThroughConnection`). `identify.identity.parent` and
   `ConnectionDevice.parent` say the device it is reached through or part of; `hwVersion` joins both. Code drivers keep
   their own `discovery` and `claim`.
+- **Gateway children and accounts:** a children listener gets `context.gateways()` (each gateway in
+  the house, `{ externalId, config }`, secrets opened) and a sighting may carry `secrets`, sealed
+  into the child's configuration and never listed; a module's `values` are always sealed;
+  `account.json` takes standard fields; a device added with an account has it as `account` in its
+  configuration; `driverHarness` adds a `service` connection's device with the id it is given.
 - **Connection modules:** `defineConnectionModule` types an identify module,
   `sdk.defineConnection({ identify, answer, poll? })`, answering `ask`, `link`, `connected` (the
   devices, with `externalId` and `modelCode`) or `failed`. New types: `ConnectionModule`,

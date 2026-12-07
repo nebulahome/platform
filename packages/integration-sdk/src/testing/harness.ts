@@ -239,6 +239,29 @@ function claimThroughConnection(
         (isChild ? connection.children : connection.plan) !== undefined
       : connection.file.id === settings.connection,
   );
+  /**
+   * Whether a connection is a service reaching this driver.
+   *
+   * @param each - The connection.
+   * @returns True when it is.
+   */
+  const isServiceOf = (each: (typeof vendor.connections)[number]): boolean =>
+    each.file.kind === 'service' && each.driverIds.includes(driver.driverId);
+  const service =
+    settings.connection === undefined
+      ? reaching.length === 0
+        ? vendor.connections.find(isServiceOf)
+        : undefined
+      : vendor.connections.find(
+          (each) => each.file.id === settings.connection && isServiceOf(each),
+        );
+
+  if (service !== undefined && !isChild) {
+    // Nothing answers for a service's device: the hub binds it with the id it was added with, and
+    // the test's device key stands for both.
+    return { deviceKey: discovered.deviceKey, externalId: discovered.deviceKey, descriptor: {} };
+  }
+
   const [connection, other] = reaching;
   const plan = isChild ? connection?.children?.plan : connection?.plan;
 
