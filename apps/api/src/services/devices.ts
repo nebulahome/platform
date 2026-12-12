@@ -1150,15 +1150,20 @@ export async function addDevice(
           // (`described-devices.ts`).
           ...(holder === null ? {} : { linkedTo: holder, linkedAt: new Date() }),
         })
-        .returning({ id: schema.registry.devices.id });
+        .returning({ id: schema.registry.devices.id, slug: schema.registry.devices.slug });
 
       if (identity !== undefined && details.tagIds.length > 0) {
         await assertTagsExist(tx, details.tagIds);
         await replaceDeviceTags(tx, identity.id, details.tagIds);
       }
 
-      if (identity !== undefined && holder !== null) {
-        await preferRankedWay(tx, holder, { id: identity.id, connectionId: connection.id }, vendor);
+      if (identity?.slug !== null && identity?.slug !== undefined && holder !== null) {
+        await preferRankedWay(
+          tx,
+          holder,
+          { slug: identity.slug, connectionId: connection.id },
+          vendor,
+        );
       }
     })
     .catch((error: unknown) => {
@@ -1185,37 +1190,38 @@ export async function addDevice(
  * @param tx - The transaction the way is added in.
  * @param holder - The linked device's holder row.
  * @param joining - The way added: its row and its connection.
- * @param joining.id - Its row.
+ * @param joining.slug - Its slug, which names it as the preferred way.
  * @param joining.connectionId - Its connection.
  * @param vendor - The vendor, for its ranking.
  */
 async function preferRankedWay(
   tx: Parameters<Parameters<DevicesContext['db']['transaction']>[0]>[0],
   holder: string,
-  joining: { readonly id: string; readonly connectionId: string },
+  joining: { readonly slug: string; readonly connectionId: string },
   vendor: Pick<IntegrationVendor, 'twinsPrefer'>,
 ): Promise<void> {
   const { devices } = schema.registry;
+  // A way is named by its slug in `preferred_transport`, as the link engine and `core` read it.
+  const way = { slug: devices.slug, connectionId: devices.connectionId };
   const [held] = await tx
-    .select({ preferred: devices.preferredTransport })
+    .select({ ...way, preferred: devices.preferredTransport })
     .from(devices)
     .where(eq(devices.id, holder));
-  const currentId = held?.preferred ?? holder;
-  const [current] = await tx
-    .select({ id: devices.id, connectionId: devices.connectionId })
-    .from(devices)
-    .where(eq(devices.id, currentId));
+  const [current] =
+    held?.preferred === null || held?.preferred === undefined
+      ? [held]
+      : await tx.select(way).from(devices).where(eq(devices.slug, held.preferred));
 
-  if (current === undefined) {
+  if (current?.slug === null || current?.slug === undefined) {
     return;
   }
 
-  const best = rankedWay(current, joining, vendor.twinsPrefer);
+  const best = rankedWay({ ...current, slug: current.slug }, joining, vendor.twinsPrefer);
 
-  if (best.id !== current.id) {
+  if (best.slug !== current.slug) {
     await tx
       .update(devices)
-      .set({ preferredTransport: best.id, updatedAt: new Date() })
+      .set({ preferredTransport: best.slug, updatedAt: new Date() })
       .where(eq(devices.id, holder));
   }
 }

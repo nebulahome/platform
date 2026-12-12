@@ -199,7 +199,7 @@ describe('adopting a device recognised in the wizard', () => {
       linkedTo: held?.id,
     });
     // The new way's connection ranks higher: it is read first.
-    expect(held?.preferredTransport).toBe(row?.id);
+    expect(held?.preferredTransport).toBe(slug);
     Object.assign(bambu ?? {}, { twinsPrefer: [] });
     // As the hub kept it - the module's own `region` too - the access code still sealed.
     expect(openSecrets(row?.transportConfig as JsonObject, SECRETS_KEY)).toEqual({
