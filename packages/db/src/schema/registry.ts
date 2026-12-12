@@ -78,7 +78,7 @@ export const areas = registrySchema.table(
 );
 
 /**
- * What every device of one vendor shares: the settings the vendor bundle's own `setup.json`
+ * What every device of one vendor shares: the settings the vendor bundle's own `settings.json`
  * asks for - a cloud API key, an account - as the owner supplied them, secrets sealed.
  *
  * One row per vendor, and only once the owner has saved something: the bundles themselves are
