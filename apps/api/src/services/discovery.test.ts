@@ -13,7 +13,7 @@ import {
   type IntegrationVendor,
 } from '@nebulahome/contracts';
 
-import { adoptionOf } from './discovery.js';
+import { adoptionOf, splitListed } from './discovery.js';
 
 /** A printer vendor: one local connection reaching two drivers of two models each. */
 const VENDOR: IntegrationVendor = integrationVendorSchema.parse({
@@ -129,5 +129,16 @@ describe('adoptionOf', () => {
     expect(() => adoptionOf(VENDOR, candidate({ connectionId: 'cloud' }), undefined)).toThrow(
       NotFoundError,
     );
+  });
+});
+
+describe('splitListed', () => {
+  it("checks the connection's own keys and keeps what else the hub listed", () => {
+    expect(
+      splitListed(
+        { host: '192.168.1.20', part: 'eps', serial: 'H34A' },
+        { constants: { serial: 'x' }, fields: [{ key: 'host' }] },
+      ),
+    ).toEqual({ asked: { host: '192.168.1.20', serial: 'H34A' }, kept: { part: 'eps' } });
   });
 });

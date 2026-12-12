@@ -145,6 +145,32 @@ function isHeldByHub(candidate: DiscoveredDevice): boolean {
 }
 
 /**
+ * Splits what the hub listed of a found device: the connection's own keys, which are checked as
+ * fields, and the rest - a part's `part`, a printer's serial - the hub's, kept as listed.
+ *
+ * @param listed - The candidate's listed configuration.
+ * @param transport - The connection's constants and fields.
+ * @param transport.constants - What it sets beside the fields.
+ * @param transport.fields - What it asks.
+ * @returns Both halves.
+ */
+export function splitListed(
+  listed: JsonObject,
+  transport: { readonly constants: JsonObject; readonly fields: readonly { key: string }[] },
+): { readonly asked: JsonObject; readonly kept: JsonObject } {
+  const own = new Set([
+    ...transport.fields.map((field) => field.key),
+    ...Object.keys(transport.constants),
+  ]);
+  const entries = Object.entries(listed);
+
+  return {
+    asked: Object.fromEntries(entries.filter(([key]) => own.has(key))),
+    kept: Object.fromEntries(entries.filter(([key]) => !own.has(key))),
+  };
+}
+
+/**
  * Reads what the hub keeps of a candidate beyond what it lists, its secrets sealed.
  *
  * @param context - The request's collaborators.
@@ -209,17 +235,22 @@ async function adoptCandidate(
     );
   } else {
     // The candidate's last: what the device announced it is reached at is not the body's to
-    // change, and the body fills only what discovery could not - a token, a password.
-    stored = checkedForStorage(
+    // change, and the body fills only what discovery could not - a token, a password. What the
+    // hub listed beyond the connection's fields - a part's `part`, a printer's serial - is the
+    // hub's, not a client's: it is kept as listed, and the fields are checked.
+    const { asked, kept } = splitListed(
+      candidate.transportConfig,
+      deviceSetupOf(connection, driver).transport,
+    );
+    const checked = checkedForStorage(
       context,
       connection,
       driver,
-      {
-        transportConfig: { ...body.transportConfig, ...candidate.transportConfig },
-        options: body.options,
-      },
+      { transportConfig: { ...body.transportConfig, ...asked }, options: body.options },
       'transportConfig',
     );
+
+    stored = { ...checked, transportConfig: { ...kept, ...checked.transportConfig } };
   }
 
   const added = await addDevice(context, {
