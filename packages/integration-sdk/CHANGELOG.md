@@ -27,7 +27,7 @@ with this SDK after moving its files (FILES.md says each in full).
   device a module answered with, is its descriptor, and `describe` takes the name, model, firmware,
   MAC, serial, hardware version and parent from what the connection's `identity` read (`Claim.identity`,
   `ClaimIdentity`; `Integration.bindsThroughConnection`). `identify.identity.parent` and
-  `ConnectionDevice.parent` say the device it is reached through or part of; `hwVersion` joins both. Code drivers keep
+  `ConnectionDevice.parent` say the device it is reached through or part of; `hwVersion` and `manufacturer` join both. Code drivers keep
   their own `discovery` and `claim`.
 - **Gateway children and accounts:** a children listener gets `context.gateways()` (each gateway in
   the house, `{ externalId, config }`, secrets opened) and a sighting may carry `secrets`, sealed

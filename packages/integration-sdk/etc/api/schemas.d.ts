@@ -404,9 +404,26 @@ export declare const BUNDLE_FILE_SCHEMAS: {
   readonly account: z.ZodObject<{
     name: z.ZodString;
     help: z.ZodOptional<z.ZodString>;
-    fields: z.ZodObject<{
+    fields: z.ZodPipe<z.ZodObject<{
       constants: z.ZodDefault<z.ZodRecord<z.ZodString, z.ZodUnion<readonly [z.ZodString, z.ZodNumber, z.ZodBoolean]>>>;
-      fields: z.ZodDefault<z.ZodArray<z.ZodDiscriminatedUnion<[z.ZodObject<{
+      fields: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+        key: z.ZodString;
+        use: z.ZodEnum<{
+          host: "host";
+          port: "port";
+          username: "username";
+          password: "password";
+          token: "token";
+          apiKey: "apiKey";
+          serial: "serial";
+          unitId: "unitId";
+          latitude: "latitude";
+          longitude: "longitude";
+        }>;
+        help: z.ZodOptional<z.ZodString>;
+        isRequired: z.ZodOptional<z.ZodBoolean>;
+        fromAccount: z.ZodOptional<z.ZodBoolean>;
+      }, z.core.$strict>, z.ZodDiscriminatedUnion<[z.ZodObject<{
         type: z.ZodLiteral<"text">;
         placeholder: z.ZodOptional<z.ZodString>;
         pattern: z.ZodOptional<z.ZodString>;
@@ -689,8 +706,340 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         isLive: z.ZodOptional<z.ZodBoolean>;
         isAdvanced: z.ZodOptional<z.ZodBoolean>;
         fromAccount: z.ZodOptional<z.ZodBoolean>;
-      }, z.core.$strict>], "type">>>;
-    }, z.core.$strict>;
+      }, z.core.$strict>], "type">]>>>;
+    }, z.core.$strict>, z.ZodTransform<{
+      constants: Record<string, string | number | boolean>;
+      fields: ({
+        type: "text";
+        maxLength: number;
+        key: string;
+        label: string;
+        isRequired: boolean;
+        placeholder?: string | undefined;
+        pattern?: string | undefined;
+        patternMessage?: string | undefined;
+        minLength?: number | undefined;
+        default?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "secret";
+        maxLength: number;
+        key: string;
+        label: string;
+        isRequired: boolean;
+        pattern?: string | undefined;
+        patternMessage?: string | undefined;
+        minLength?: number | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "number";
+        isInteger: boolean;
+        key: string;
+        label: string;
+        isRequired: boolean;
+        min?: number | undefined;
+        max?: number | undefined;
+        unit?: string | undefined;
+        default?: number | undefined;
+        warnBelow?: number | undefined;
+        warning?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "boolean";
+        key: string;
+        label: string;
+        isRequired: boolean;
+        default?: boolean | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "choice";
+        choices: {
+          value: string;
+          label: string;
+        }[];
+        key: string;
+        label: string;
+        isRequired: boolean;
+        default?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "list";
+        minItems: number;
+        maxItems: number;
+        key: string;
+        label: string;
+        isRequired: boolean;
+        placeholder?: string | undefined;
+        pattern?: string | undefined;
+        patternMessage?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "entity";
+        key: string;
+        label: string;
+        isRequired: boolean;
+        domains?: ("number" | "light" | "switch" | "sensor" | "binary_sensor" | "cover" | "lock" | "climate" | "media_player" | "camera" | "button" | "event" | "update" | "lawn_mower" | "select" | "time" | "vacuum" | "fan" | "device_tracker" | "geo_location" | "image" | "custom" | "alias")[] | undefined;
+        capabilities?: string[] | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "device";
+        key: string;
+        label: string;
+        isRequired: boolean;
+        vendor?: string | undefined;
+        drivers?: string[] | undefined;
+        models?: string[] | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "icon";
+        key: string;
+        label: string;
+        isRequired: boolean;
+        default?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      })[];
+    }, {
+      constants: Record<string, string | number | boolean>;
+      fields: ({
+        key: string;
+        use: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId";
+        help?: string | undefined;
+        isRequired?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "text";
+        maxLength: number;
+        key: string;
+        label: string;
+        isRequired: boolean;
+        placeholder?: string | undefined;
+        pattern?: string | undefined;
+        patternMessage?: string | undefined;
+        minLength?: number | undefined;
+        default?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "secret";
+        maxLength: number;
+        key: string;
+        label: string;
+        isRequired: boolean;
+        pattern?: string | undefined;
+        patternMessage?: string | undefined;
+        minLength?: number | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "number";
+        isInteger: boolean;
+        key: string;
+        label: string;
+        isRequired: boolean;
+        min?: number | undefined;
+        max?: number | undefined;
+        unit?: string | undefined;
+        default?: number | undefined;
+        warnBelow?: number | undefined;
+        warning?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "boolean";
+        key: string;
+        label: string;
+        isRequired: boolean;
+        default?: boolean | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "choice";
+        choices: {
+          value: string;
+          label: string;
+        }[];
+        key: string;
+        label: string;
+        isRequired: boolean;
+        default?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "list";
+        minItems: number;
+        maxItems: number;
+        key: string;
+        label: string;
+        isRequired: boolean;
+        placeholder?: string | undefined;
+        pattern?: string | undefined;
+        patternMessage?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "entity";
+        key: string;
+        label: string;
+        isRequired: boolean;
+        domains?: ("number" | "light" | "switch" | "sensor" | "binary_sensor" | "cover" | "lock" | "climate" | "media_player" | "camera" | "button" | "event" | "update" | "lawn_mower" | "select" | "time" | "vacuum" | "fan" | "device_tracker" | "geo_location" | "image" | "custom" | "alias")[] | undefined;
+        capabilities?: string[] | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "device";
+        key: string;
+        label: string;
+        isRequired: boolean;
+        vendor?: string | undefined;
+        drivers?: string[] | undefined;
+        models?: string[] | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      } | {
+        type: "icon";
+        key: string;
+        label: string;
+        isRequired: boolean;
+        default?: string | undefined;
+        use?: "latitude" | "longitude" | "host" | "port" | "username" | "password" | "token" | "apiKey" | "serial" | "unitId" | undefined;
+        help?: string | undefined;
+        shownWhen?: {
+          key: string;
+          equals: (string | boolean)[];
+        } | undefined;
+        isLive?: boolean | undefined;
+        isAdvanced?: boolean | undefined;
+        fromAccount?: boolean | undefined;
+      })[];
+    }>>;
     identity: z.ZodString;
     module: z.ZodString;
   }, z.core.$strict>;
@@ -737,6 +1086,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        manufacturer: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
@@ -777,9 +1127,9 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         matter: "matter";
+        serial: "serial";
         modbus: "modbus";
         mqtt: "mqtt";
-        serial: "serial";
         http: "http";
         ble: "ble";
         zigbee: "zigbee";
@@ -1165,6 +1515,7 @@ export declare const BUNDLE_FILE_SCHEMAS: {
         name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        manufacturer: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
         parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
@@ -1205,9 +1556,9 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         matter: "matter";
+        serial: "serial";
         modbus: "modbus";
         mqtt: "mqtt";
-        serial: "serial";
         http: "http";
         ble: "ble";
         zigbee: "zigbee";
@@ -1542,9 +1893,9 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         matter: "matter";
+        serial: "serial";
         modbus: "modbus";
         mqtt: "mqtt";
-        serial: "serial";
         http: "http";
         ble: "ble";
         zigbee: "zigbee";
@@ -1885,9 +2236,9 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         matter: "matter";
+        serial: "serial";
         modbus: "modbus";
         mqtt: "mqtt";
-        serial: "serial";
         http: "http";
         ble: "ble";
         zigbee: "zigbee";
@@ -3300,9 +3651,9 @@ export declare const BUNDLE_FILE_SCHEMAS: {
       module: z.ZodString;
       wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
         matter: "matter";
+        serial: "serial";
         modbus: "modbus";
         mqtt: "mqtt";
-        serial: "serial";
         http: "http";
         ble: "ble";
         zigbee: "zigbee";

@@ -744,6 +744,7 @@ describe('testing', () => {
         serialNumber: null,
         parent: null,
         hwVersion: null,
+        manufacturer: null,
         needsPassword: false,
       },
       association: { driverId: 'light', model: 'Strip', modelChoices: ['Strip'] },

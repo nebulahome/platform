@@ -304,7 +304,8 @@ Recognition step has 20 s; past them it fails, offering to add the device anyway
   Without one, `identity` reads the announcement. `timeoutMs` (0.5 to 30 s, four when absent)
   gives slow devices longer and is handed to the transport as its own `timeoutMs`: a Shelly on a
   weak Wi-Fi link took eight seconds to answer its first request after a silence.
-- `identify.identity` - paths to the model code, the id, the name, the firmware and hardware versions. A
+- `identify.identity` - paths to the model code, the id, the name, the firmware and hardware versions
+  and the `manufacturer` (for a vendor whose devices carry another make; the vendor's name otherwise). A
   field may be a list of paths, tried in order, for generations that answer in different words: a
   Shelly Gen1 says `type`, `mac` and `fw` where later ones say `model`, `id` and `ver`. `mac` and
   `serialNumber` are what the Found tab shows and a twin is told by (`twins`), and `auth` is where
@@ -329,7 +330,7 @@ It default-exports, typed with `defineConnectionModule`, a function of the SDK r
 `sdk.defineConnection({ identify, answer, poll? })`. Each is handed a `{ signal }` it must honour,
 and answers a step - the same step names an account's sign-in answers:
 
-- `{ kind: 'connected', devices: [{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, hwVersion?, parent?, values? }] }` -
+- `{ kind: 'connected', devices: [{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, hwVersion?, manufacturer?, parent?, values? }] }` -
   recognised: `externalId` is what makes it the same device next time, `modelCode` is looked up
   in the drivers' `modelCodes` (null when it does not say), `parent` the `externalId` of the
   gateway it is reached through, `values` what the device is added with beyond what was typed - a
