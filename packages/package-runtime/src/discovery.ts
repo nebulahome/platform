@@ -121,6 +121,9 @@ export const discoveryIdentitySchema = z.strictObject({
   swVersion: identityPathSchema.optional(),
   hwVersion: identityPathSchema.optional(),
 
+  /** Who made it, for a vendor whose devices carry another make: the vendor's name otherwise. */
+  manufacturer: identityPathSchema.optional(),
+
   /** Its MAC address, written any way the device writes it: what tells it from its twin. */
   mac: identityPathSchema.optional(),
   serialNumber: identityPathSchema.optional(),
@@ -489,6 +492,7 @@ export type SightingIdentity = {
   readonly modelCode: string | null;
   readonly swVersion: string | null;
   readonly hwVersion: string | null;
+  readonly manufacturer: string | null;
 
   /** Lower case with colons. */
   readonly mac: string | null;
@@ -547,6 +551,7 @@ export function identifySighting(plan: DiscoveryPlan, payload: unknown): Sightin
     modelCode: textAt(payload, identity.model),
     swVersion: textAt(payload, identity.swVersion),
     hwVersion: textAt(payload, identity.hwVersion),
+    manufacturer: textAt(payload, identity.manufacturer),
     mac: normalizeMac(textAt(payload, identity.mac)),
     serialNumber: textAt(payload, identity.serialNumber),
     parent: textAt(payload, identity.parent),
@@ -569,6 +574,7 @@ export function claimIdentityOf(identity: SightingIdentity, model: string | null
     ...(named === null ? {} : { model: named }),
     ...(identity.swVersion === null ? {} : { swVersion: identity.swVersion }),
     ...(identity.hwVersion === null ? {} : { hwVersion: identity.hwVersion }),
+    ...(identity.manufacturer === null ? {} : { manufacturer: identity.manufacturer }),
     ...(identity.mac === null ? {} : { mac: identity.mac }),
     ...(identity.serialNumber === null ? {} : { serialNumber: identity.serialNumber }),
     ...(identity.parent === null ? {} : { parent: identity.parent }),

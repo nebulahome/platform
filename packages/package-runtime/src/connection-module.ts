@@ -30,6 +30,9 @@ export type ConnectionDevice = {
   readonly swVersion?: string;
   readonly hwVersion?: string;
 
+  /** Who made it, when not the vendor. */
+  readonly manufacturer?: string;
+
   /** The `externalId` of the device it is reached through: the gateway that listed it. */
   readonly parent?: string;
 

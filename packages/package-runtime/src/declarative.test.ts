@@ -139,6 +139,11 @@ describe('describe', () => {
 
     expect(integration().describe(bare, {}).name).toBe('relay-aabbcc');
     expect('model' in integration().describe(bare, {})).toBe(false);
+    // The vendor made it, unless its connection read another make.
+    expect(integration().describe(bare, {}).manufacturer).toBe('Generic');
+    expect(
+      integration().describe({ ...bare, identity: { manufacturer: 'Solis' } }, {}).manufacturer,
+    ).toBe('Solis');
   });
 
   it('names the parent its connection read, and never the device itself', () => {

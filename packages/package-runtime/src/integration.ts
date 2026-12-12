@@ -67,6 +67,9 @@ export type ClaimIdentity = {
   readonly swVersion?: string;
   readonly hwVersion?: string;
 
+  /** Who made it, when not the vendor. */
+  readonly manufacturer?: string;
+
   /** Lower case with colons. */
   readonly mac?: string;
   readonly serialNumber?: string;

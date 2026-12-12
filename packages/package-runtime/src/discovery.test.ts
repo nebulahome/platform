@@ -383,6 +383,7 @@ describe('identifySighting', () => {
       serialNumber: null,
       parent: null,
       hwVersion: null,
+      manufacturer: null,
       needsPassword: false,
     });
   });
@@ -422,6 +423,7 @@ describe('identifySighting', () => {
       serialNumber: null,
       parent: null,
       hwVersion: null,
+      manufacturer: null,
       needsPassword: false,
     });
   });
@@ -448,6 +450,7 @@ describe('identifySighting', () => {
       serialNumber: null,
       parent: null,
       hwVersion: null,
+      manufacturer: null,
       needsPassword: false,
     });
     expect(
@@ -461,6 +464,7 @@ describe('identifySighting', () => {
       serialNumber: null,
       parent: null,
       hwVersion: null,
+      manufacturer: null,
       needsPassword: false,
     });
   });
