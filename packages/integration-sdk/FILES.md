@@ -47,7 +47,8 @@ The repository's `README.md` says what the devices are and what is unverified; i
 `src/`, which the build packs whole.
 
 The directory names are the ids: `acme` must say `"id": "acme"` in its manifest, and a
-connection, a driver or a card says the id of its folder (`^[a-z][a-z0-9-]{0,31}$`), or the loader
+connection, a driver or a card says the id of its folder (a connection or a card
+`^[a-z][a-z0-9-]{0,31}$`, a driver `^[a-z0-9][a-z0-9-]{1,63}$`), or the loader
 refuses it and says which two names disagree. The vendor and the driver make the driver's
 **kind**, `acme/duo`, which is what a device row references. A connection, a driver or a card that
 does not hold is left out and named; the rest of the vendor loads without it. `validate` refuses
@@ -276,7 +277,7 @@ transport of the vendor's own is declared once; another connection that carries 
 names it by its id. Never another vendor's: vendors load in no particular order.
 
 A connection may list several transports - Shelly's `lan` carries `shelly/rpc` and `shelly/gen1`,
-whose probes then run side by side - and several connections may list one transport: SolaX's
+recognised by its one probe - and several connections may list one transport: SolaX's
 inverter driver is reached both by `modbus` and by `dongle`. A driver no connection reaches is
 refused: nothing could add a device of it.
 
@@ -801,8 +802,7 @@ for its dongle's password:
 }
 ```
 
-When discovery filled the choice, the adopt dialog does not ask it, nor the fields its answer
-hides.
+When discovery filled the choice, the wizard does not ask it, nor the fields its answer hides.
 
 A `secret` value is encrypted with `NEBULA_SECRETS_KEY` by the API before it reaches the
 database and decrypted by the hub when the instance starts; the interface only ever learns that
@@ -811,11 +811,10 @@ load - which is the point: a typo here is found at startup rather than on somebo
 it a `patternMessage` whenever the pattern encodes a fact about the device: the form shows that
 sentence under the field, where the pattern itself would tell a person nothing.
 
-**Test** in the interface opens the bundle's transport once with what was typed and closes it
-again, keeping nothing: for MQTT that is one session, for HTTP one request to the address. The
-verdict is a sentence in the transport's own words, so `Not authorized` and `ECONNREFUSED` send
-an owner to different places. When the connection's rules probe, the Test asks the device
-that question too, and the form preselects the model it says it is.
+There is no separate test of what was typed: adding a device recognises it through its
+connection (`identify`), and a failure is said in the transport's own words, so `Not authorized`
+and `ECONNREFUSED` send an owner to different places. A device that does not answer may still be
+added anyway, with the model the owner picks.
 
 **What the `http` transport takes.** A request template's `op` is the verb - `get`, `post`,
 `put`, `patch`, `delete` - with `path`, `query` and a `body` sent as JSON; a `poll` names its verb
@@ -1152,9 +1151,10 @@ A key appears **once without an index**, or **two or more times, all with distin
 never both. Keys are unique per device, whatever the domain. A driver whose models differ in
 channel count uses no index on its single-channel models and 1..n on the others.
 
-The entity's id is composed once, when the house adds it, from the device's name, the key and the
-index - `switch.presa_studio_outlet_1`, `sensor.presa_studio_temperature`, and `light.hall` for a
-`light` keyed `light` - and never again: renaming the device keeps it. When a release renames a
+The entity's id is composed once, when the house adds it, from the device's id (the vendor and
+the name the owner gave it), the key and the index - `switch.acme_presa_studio_outlet_1`,
+`sensor.acme_presa_studio_temperature`, and `light.acme_hall` for a `light` keyed `light` - and
+never again: renaming the device keeps it. When a release renames a
 key, the entity lists the old one in `renamedFrom`, and the house moves its entity - id, history
 and references - to the new key.
 
