@@ -53,6 +53,7 @@ import {
   type Claim,
   type BrokerSource,
   type Discovered,
+  type DiscoveryIdentity,
   type DiscoveryPlan,
   type DiscoveryProbe,
   type Integration,
@@ -171,6 +172,9 @@ export type ClaimedFrom = {
   readonly deviceKey?: string;
   readonly descriptor: unknown;
 };
+
+/** A sighting, and who its source reads it as, when the source says. */
+type HeardSighting = Sighting & { readonly identity?: DiscoveryIdentity };
 
 /** What a candidate keeps to claim its device with, once added. */
 type KeptClaim = Omit<Claim, 'externalId'>;
@@ -1235,12 +1239,16 @@ export class DiscoveryService {
     };
 
     for (const vendor of this.#options.vendors) {
-      const listens = vendor.discovery.sources.some(
+      const heard = vendor.discovery.sources.find(
         (source) => source.kind === 'mdns' && source.service === announcement.service,
       );
 
-      if (listens) {
-        this.#onSighting(vendor, 'mdns', { config, payload: announcement });
+      if (heard?.kind === 'mdns') {
+        this.#onSighting(vendor, 'mdns', {
+          config,
+          payload: announcement,
+          ...(heard.identity === undefined ? {} : { identity: heard.identity }),
+        });
       }
     }
   }
@@ -1405,7 +1413,7 @@ export class DiscoveryService {
   #onSighting(
     vendor: DiscoveryVendor,
     source: DiscoverySource,
-    sighting: Sighting,
+    sighting: HeardSighting,
     isRetry = false,
   ): void {
     const { plan, judge } = vendor.discovery;
@@ -1529,13 +1537,13 @@ export class DiscoveryService {
   #pursue(
     vendor: DiscoveryVendor,
     source: DiscoverySource,
-    sighting: Sighting,
+    sighting: HeardSighting,
     isRetry: boolean,
     verdict: Verdict | undefined,
   ): void {
     const probe = vendor.discovery.plan.discovery.probe;
 
-    if (probe === undefined) {
+    if (probe === undefined || sighting.identity !== undefined) {
       this.#propose(
         vendor,
         source,
@@ -1545,6 +1553,7 @@ export class DiscoveryService {
         undefined,
         false,
         sighting.secrets,
+        sighting.identity,
       );
 
       return;
@@ -1711,18 +1720,26 @@ export class DiscoveryService {
    * @param payload - What the probe returned, or the announcement.
    * @param discovered - The probe's answer, for the drivers' own claims to read; absent when
    * there was no probe.
+   * @param heardAs - Who it is, read from its announcement by its source; absent to read it as
+   * the connection does.
    * @returns The identity, and the association or null when no driver takes it.
    */
   #associate(
     vendor: DiscoveryVendor,
     payload: unknown,
     discovered: Discovered | undefined,
+    heardAs?: DiscoveryIdentity,
   ): {
     readonly identity: ReturnType<typeof identifySighting>;
     readonly association: Association | null;
   } {
     const { plan } = vendor.discovery;
-    const identity = identifySighting(plan, payload);
+    const identity = identifySighting(
+      heardAs === undefined
+        ? plan
+        : { ...plan, discovery: { ...plan.discovery, identity: heardAs } },
+      payload,
+    );
 
     return {
       identity,
@@ -1771,6 +1788,8 @@ export class DiscoveryService {
    * @param discovered - The probe's answer, when there was a probe.
    * @param isWaking - Whether it answered only after a question went unanswered.
    * @param secrets - What it is reached with that stays sealed, kept for its adoption.
+   * @param heardAs - Who it is, read from its announcement by its source; absent to read it as
+   * the connection does.
    * @returns The candidate's id, or null when no driver takes the device.
    */
   #propose(
@@ -1782,8 +1801,9 @@ export class DiscoveryService {
     discovered?: Discovered,
     isWaking = false,
     secrets: JsonObject = {},
+    heardAs?: DiscoveryIdentity,
   ): string | null {
-    const { identity, association } = this.#associate(vendor, payload, discovered);
+    const { identity, association } = this.#associate(vendor, payload, discovered, heardAs);
     const address = addressOf(config);
 
     if (association === null) {

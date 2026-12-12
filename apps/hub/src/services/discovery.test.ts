@@ -451,6 +451,30 @@ describe('DiscoveryService', () => {
     });
   });
 
+  it('proposes a device from its announcement when its source reads it, without probing', async () => {
+    // An ESPHome node: recognised by a module, or behind a key the owner types when adding it.
+    const { service, mdns, transport } = await start({
+      vendor: acme(undefined, [
+        {
+          kind: 'mdns',
+          service: '_acme._tcp',
+          identity: { externalId: 'txt.mac', name: 'txt.friendly', model: 'txt.model' },
+        },
+      ]),
+    });
+
+    mdns.announce(heard('192.168.1.40', 80, { mac: 'aabbcc', friendly: 'Porch', model: 'R-1' }));
+    await until(() => service.list().length > 0);
+
+    expect(transport.scans).toEqual([]);
+    expect(service.list()[0]).toMatchObject<Partial<DiscoveredDevice>>({
+      externalId: 'aabbcc',
+      name: 'Porch',
+      model: 'Relay One',
+      transportConfig: { host: '192.168.1.40' },
+    });
+  });
+
   it('gives a slow device the time its vendor says, and tells the transport so', async () => {
     // A Shelly on a weak Wi-Fi link takes seconds to answer the first request after its radio
     // slept; the platform's four seconds would end the probe first.
