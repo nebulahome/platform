@@ -383,7 +383,12 @@ question the protocol exists for, and probes an address only because a device an
 - `find` - up to four sources: `{ "mdns": "_name._tcp" }`, a service the platform browses for,
   or `{ "module": "./find.js" }`, a listener of the vendor's own (below). An mDNS announcement is
   read as `{ service, instance, host, address, port, txt: { … } }`, and the device is reached at
-  `address`, with `:port` when it is not 80.
+  `address`, with `:port` when it is not 80. An mDNS source may say its own `identity` (the paths
+  of `identify.identity`, read from the announcement: `{ "mdns": "_esphomelib._tcp", "identity": {
+"externalId": "txt.mac", "name": "instance" } }`) for a connection whose recognition cannot run
+  on a device merely heard - a module, or a probe behind a key the owner types when adding it: a
+  device heard there is proposed from its announcement and not probed. Heard without a probe, a
+  device whose code no driver maps goes to the connection's only driver.
 - `adopt` - `automatic` has `api` add a device found as soon as the hub proposes it, named as it
   named itself - for devices the owner already chose somewhere else: a Zigbee device paired with
   Zigbee2MQTT, a mower bound to an ECOVACS account. `{ "module": "./adopt.js" }` decides device by
@@ -1327,7 +1332,10 @@ declares, unless an entity lists it in `renamedFrom`; the build adds new keys an
 ones an entity is still renamed from. A driver that leaves the bundle is refused too while the
 lock names it: remove it from the lock by hand only when the driver is gone for good. A Matter,
 MQTT or infrared driver's keys come from the device and are not locked; a Modbus driver's are its
-template's entity ids (`relay_1` is `relay` 1).
+template's entity ids (`relay_1` is `relay` 1). A code driver whose keys come from the device - a
+Tuya data point, an ESPHome entity - lists in its `keys.ts` only the keys it always writes; the
+others are the device's own ids, not locked, and keep their meaning as long as the device keeps
+them.
 
 **`keys.ts`** spells a driver's keys for code and cards to import - `KEYS.outlet` rather than a
 string that a typo turns into nothing:

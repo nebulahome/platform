@@ -29,6 +29,9 @@ with this SDK after moving its files (FILES.md says each in full).
   `ClaimIdentity`; `Integration.bindsThroughConnection`). `identify.identity.parent` and
   `ConnectionDevice.parent` say the device it is reached through or part of; `hwVersion` and `manufacturer` join both. Code drivers keep
   their own `discovery` and `claim`.
+- **Heard devices:** an mDNS source of `find` may read its announcements with an `identity` of its
+  own, proposed without a probe (an ESPHome node, a Nanoleaf before its token); heard without a
+  probe, a code no driver maps goes to the connection's only driver. `identify()` reads the same.
 - **Gateway children and accounts:** a children listener gets `context.gateways()` (each gateway in
   the house, `{ externalId, config }`, secrets opened) and a sighting may carry `secrets`, sealed
   into the child's configuration and never listed; a module's `values` are always sealed;

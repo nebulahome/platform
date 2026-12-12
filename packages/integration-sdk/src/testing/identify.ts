@@ -99,10 +99,27 @@ export function identify(
     connectionId,
   );
 
+  // An announcement its mDNS source reads itself is not probed, as in the hub.
+  const service =
+    typeof heard.announcement === 'object' && heard.announcement !== null
+      ? (heard.announcement as { readonly service?: unknown }).service
+      : undefined;
+  const heardAs =
+    heard.probed === undefined
+      ? plan.discovery.listen.find(
+          (source) => 'mdns' in source && source.mdns === service && source.identity !== undefined,
+        )
+      : undefined;
+  const heardIdentity = heardAs !== undefined && 'mdns' in heardAs ? heardAs.identity : undefined;
+  const isProbed = plan.discovery.probe !== undefined && heardIdentity === undefined;
   // A vendor without a probe reads the announcement itself, as the hub does.
-  const answer =
-    plan.discovery.probe === undefined ? heard.announcement : (heard.probed ?? heard.announcement);
-  const identity = identifySighting(plan, answer);
+  const answer = isProbed ? (heard.probed ?? heard.announcement) : heard.announcement;
+  const identity = identifySighting(
+    heardIdentity === undefined
+      ? plan
+      : { ...plan, discovery: { ...plan.discovery, identity: heardIdentity } },
+    answer,
+  );
   const discovered: Discovered = { deviceKey: heard.deviceKey ?? '192.0.2.10', payload: answer };
 
   return {
@@ -111,8 +128,8 @@ export function identify(
     association: associateModel(
       plan,
       identity.modelCode,
-      plan.discovery.probe === undefined ? undefined : claimedBy(vendor, discovered),
-      plan.discovery.probe === undefined ? undefined : discovered,
+      isProbed ? claimedBy(vendor, discovered) : undefined,
+      isProbed ? discovered : undefined,
     ),
   };
 }

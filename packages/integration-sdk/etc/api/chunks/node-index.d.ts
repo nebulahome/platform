@@ -4027,6 +4027,27 @@ type TemplateReference = {
 //#endregion
 //#region ../package-runtime/dist/discovery.d.ts
 /**
+ * Where a device says who it is, in what the probe returned or, without one, in the announcement.
+ *
+ * Every field is optional, because devices say different amounts before they are set up: a
+ * Nanoleaf announces its model and a name but gives its serial only to a caller holding its token.
+ * What is missing the owner is asked for, or identification learns later.
+ */
+declare const discoveryIdentitySchema: z.ZodObject<{
+  model: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  manufacturer: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+  auth: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+}, z.core.$strict>;
+/** Where a device says who it is. */
+type DiscoveryIdentity = z.output<typeof discoveryIdentitySchema>;
+/**
  * One connection's discovery, in the shape the matching reads: no file holds it. The loader
  * composes it from a `connection.json` (`composeDiscovery`) - `listen` from `find`, `match`,
  * `probe` and `identity` from the identify rules, a broker's block from `use` and `match` - and a
@@ -4035,6 +4056,18 @@ type TemplateReference = {
 declare const vendorDiscoverySchema: z.ZodObject<{
   listen: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     mdns: z.ZodString;
+    identity: z.ZodOptional<z.ZodObject<{
+      model: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      manufacturer: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      auth: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+    }, z.core.$strict>>;
   }, z.core.$strict>, z.ZodObject<{
     module: z.ZodString;
     lan: z.ZodDefault<z.ZodBoolean>;
@@ -4587,6 +4620,18 @@ type AdoptionJudge = {
 declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   find: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     mdns: z.ZodString;
+    identity: z.ZodOptional<z.ZodObject<{
+      model: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      manufacturer: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      auth: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+    }, z.core.$strict>>;
   }, z.core.$strict>, z.ZodObject<{
     module: z.ZodString;
     lan: z.ZodDefault<z.ZodBoolean>;
@@ -4668,15 +4713,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       matter: "matter";
-      serial: "serial";
       modbus: "modbus";
       mqtt: "mqtt";
+      serial: "serial";
+      ir: "ir";
       http: "http";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
       thread: "thread";
-      ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
   streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -5003,6 +5048,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   children: z.ZodObject<{
     find: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
       mdns: z.ZodString;
+      identity: z.ZodOptional<z.ZodObject<{
+        model: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        manufacturer: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        auth: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      }, z.core.$strict>>;
     }, z.core.$strict>, z.ZodObject<{
       module: z.ZodString;
       lan: z.ZodDefault<z.ZodBoolean>;
@@ -5016,6 +5073,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   }, z.core.$strict>>;
   find: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     mdns: z.ZodString;
+    identity: z.ZodOptional<z.ZodObject<{
+      model: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      manufacturer: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      auth: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+    }, z.core.$strict>>;
   }, z.core.$strict>, z.ZodObject<{
     module: z.ZodString;
     lan: z.ZodDefault<z.ZodBoolean>;
@@ -5097,15 +5166,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       matter: "matter";
-      serial: "serial";
       modbus: "modbus";
       mqtt: "mqtt";
+      serial: "serial";
+      ir: "ir";
       http: "http";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
       thread: "thread";
-      ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
   streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -5434,15 +5503,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       matter: "matter";
-      serial: "serial";
       modbus: "modbus";
       mqtt: "mqtt";
+      serial: "serial";
+      ir: "ir";
       http: "http";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
       thread: "thread";
-      ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
   streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -5768,6 +5837,18 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 }, z.core.$strict>, z.ZodObject<{
   find: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     mdns: z.ZodString;
+    identity: z.ZodOptional<z.ZodObject<{
+      model: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      manufacturer: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      auth: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+    }, z.core.$strict>>;
   }, z.core.$strict>, z.ZodObject<{
     module: z.ZodString;
     lan: z.ZodDefault<z.ZodBoolean>;
@@ -5777,15 +5858,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       matter: "matter";
-      serial: "serial";
       modbus: "modbus";
       mqtt: "mqtt";
+      serial: "serial";
+      ir: "ir";
       http: "http";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
       thread: "thread";
-      ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
   streams: z.ZodDefault<z.ZodArray<z.ZodObject<{
@@ -7192,15 +7273,15 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
     module: z.ZodString;
     wires: z.ZodOptional<z.ZodArray<z.ZodEnum<{
       matter: "matter";
-      serial: "serial";
       modbus: "modbus";
       mqtt: "mqtt";
+      serial: "serial";
+      ir: "ir";
       http: "http";
       ble: "ble";
       zigbee: "zigbee";
       udp: "udp";
       thread: "thread";
-      ir: "ir";
     }>>>;
   }, z.core.$strict>]>>;
   id: z.ZodString;
@@ -8368,6 +8449,8 @@ type BundleOrigin = 'development' | 'installed' | 'platform';
 type LoadedListenSource = {
   readonly kind: 'mdns';
   readonly service: string;
+  /** Who a device is, read from its announcement; absent to read it as the connection does. */
+  readonly identity?: DiscoveryIdentity;
 } | {
   readonly kind: 'module';
   readonly file: string;
