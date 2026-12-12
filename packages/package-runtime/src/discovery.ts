@@ -65,36 +65,6 @@ const MAXIMUM_SOURCES = 4;
 const MAXIMUM_MATCH = 16;
 
 /**
- * Where a vendor's devices announce themselves.
- *
- * A union of strict objects, so a source the platform does not have yet - `ssdp` - fails where it
- * is written rather than being listened to by nobody.
- */
-export const listenSourceSchema = z.union([
-  z.strictObject({
-    /** A service the platform browses for over mDNS. */
-    mdns: z
-      .string()
-      .regex(MDNS_SERVICE_PATTERN, 'Must be an mDNS service type, as _name._tcp or _name._udp'),
-  }),
-  z.strictObject({
-    /** A module of the vendor's own, relative to the connection's folder, that listens and reports. */
-    module: bundlePathSchema,
-
-    /**
-     * Whether the module listens on the house's network. Most do - a multicast scan,
-     * an announcement - and are off where the platform cannot hear the network (a container on a
-     * bridge). One that listens somewhere the platform always reaches - zigbee2mqtt's list of
-     * devices on the platform's own broker - says `false`, and runs regardless.
-     */
-    lan: z.boolean().default(true),
-  }),
-]);
-
-/** Where a vendor's devices announce themselves. */
-export type ListenSource = z.output<typeof listenSourceSchema>;
-
-/**
  * Where one identity field is: a path, or several tried in order.
  *
  * Several when the vendor's generations answer the same question in different words - a Shelly
@@ -143,6 +113,44 @@ export const discoveryIdentitySchema = z.strictObject({
 
 /** Where a device says who it is. */
 export type DiscoveryIdentity = z.output<typeof discoveryIdentitySchema>;
+
+/**
+ * Where a vendor's devices announce themselves.
+ *
+ * A union of strict objects, so a source the platform does not have yet - `ssdp` - fails where it
+ * is written rather than being listened to by nobody.
+ */
+export const listenSourceSchema = z.union([
+  z.strictObject({
+    /** A service the platform browses for over mDNS. */
+    mdns: z
+      .string()
+      .regex(MDNS_SERVICE_PATTERN, 'Must be an mDNS service type, as _name._tcp or _name._udp'),
+
+    /**
+     * Who a device is, read from its announcement - `txt.mac`, `instance` - for a connection
+     * whose own recognition cannot run on a device merely heard: a module, or a probe that needs a
+     * key the owner types when adding it. A device heard here is proposed from the announcement,
+     * and not probed.
+     */
+    identity: discoveryIdentitySchema.optional(),
+  }),
+  z.strictObject({
+    /** A module of the vendor's own, relative to the connection's folder, that listens and reports. */
+    module: bundlePathSchema,
+
+    /**
+     * Whether the module listens on the house's network. Most do - a multicast scan,
+     * an announcement - and are off where the platform cannot hear the network (a container on a
+     * bridge). One that listens somewhere the platform always reaches - zigbee2mqtt's list of
+     * devices on the platform's own broker - says `false`, and runs regardless.
+     */
+    lan: z.boolean().default(true),
+  }),
+]);
+
+/** Where a vendor's devices announce themselves. */
+export type ListenSource = z.output<typeof listenSourceSchema>;
 
 /**
  * What to ask an announced address.
@@ -678,19 +686,20 @@ export function associateModel(
         };
   }
 
-  if (!asked) {
-    return null;
-  }
-
-  // No code names it: a declarative driver takes it only by conditions of its own, or as the
-  // only driver its connection reaches - never as the first of several.
-  const driver = reachable.find((candidate) =>
-    candidate.kind === 'declarative'
-      ? (candidate.match ?? []).length > 0
-        ? takes(candidate.id)
-        : reachable.length === 1
-      : takes(candidate.id),
-  );
+  // No code names it: heard without a probe, it goes to the only driver its connection reaches;
+  // with a probe's answer, a declarative driver takes it only by conditions of its own, or as that
+  // only driver - never as the first of several.
+  const driver = !asked
+    ? reachable.length === 1
+      ? reachable[0]
+      : undefined
+    : reachable.find((candidate) =>
+        candidate.kind === 'declarative'
+          ? (candidate.match ?? []).length > 0
+            ? takes(candidate.id)
+            : reachable.length === 1
+          : takes(candidate.id),
+      );
 
   if (driver === undefined) {
     return null;

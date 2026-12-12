@@ -91,6 +91,7 @@ import { createDeclarativeIntegration } from './declarative.js';
 import {
   resolveDiscovery,
   type AdoptionJudge,
+  type DiscoveryIdentity,
   type DiscoveryPlan,
   type DiscoverySource,
   type VendorDiscovery,
@@ -197,7 +198,13 @@ export type BundleOrigin = 'development' | 'installed' | 'platform';
 
 /** Where a connection's devices announce themselves, ready to listen to. */
 export type LoadedListenSource =
-  | { readonly kind: 'mdns'; readonly service: string }
+  | {
+      readonly kind: 'mdns';
+      readonly service: string;
+
+      /** Who a device is, read from its announcement; absent to read it as the connection does. */
+      readonly identity?: DiscoveryIdentity;
+    }
   | {
       readonly kind: 'module';
       readonly file: string;
@@ -1575,7 +1582,11 @@ async function instantiateConnection(
     Promise.all(
       listen.map(async (listened): Promise<LoadedListenSource> => {
         if ('mdns' in listened) {
-          return { kind: 'mdns', service: listened.mdns };
+          return {
+            kind: 'mdns',
+            service: listened.mdns,
+            ...(listened.identity === undefined ? {} : { identity: listened.identity }),
+          };
         }
 
         const source = await build(

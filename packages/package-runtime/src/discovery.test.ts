@@ -569,13 +569,15 @@ describe('associateModel', () => {
       ).toBe('cover');
     });
 
-    it('gives a code no driver maps to the only driver its connection reaches', () => {
+    it('gives a code no driver maps to the only driver its connection reaches, probed or not', () => {
       const only = resolveDiscovery('shelly', vendorDiscoverySchema.parse(shellyDiscovery()), [
         { id: 'server', name: 'Server', kind: 'declarative', transport: 'http', models: [] },
       ]);
 
       expect(associateModel(only, null, undefined, { payload: {} })?.driverId).toBe('server');
-      expect(associateModel(only, null)).toBeNull();
+      // Heard without a probe too: an ESPHome node announces a board no driver lists.
+      expect(associateModel(only, null)?.driverId).toBe('server');
+      expect(associateModel(twoPm, null)).toBeNull();
     });
   });
 
