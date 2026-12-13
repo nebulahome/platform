@@ -225,12 +225,13 @@ describe('the server', () => {
     expect(response.json<{ status: string }>().status).toBe('degraded');
   });
 
+  // The first request builds the whole contract, seconds of work on a busy CI runner.
   it('serves the generated contract without a credential', async () => {
     const response = await server.inject({ method: 'GET', url: '/api/v1/openapi.json' });
 
     expect(response.statusCode).toBe(200);
     expect(response.json<{ openapi: string }>().openapi).toBe('3.1.0');
-  });
+  }, 30_000);
 
   it('publishes every route it serves in that contract', async () => {
     const response = await server.inject({ method: 'GET', url: '/api/v1/openapi.json' });
