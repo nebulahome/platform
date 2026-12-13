@@ -4,6 +4,10 @@
  *
  *   node scripts/api-report.js           write the copy
  *   node scripts/api-report.js --check   fail when the build's declarations differ from it
+ *
+ * shortcut: the bundled declarations differ between Windows and Linux (some unions in another
+ * order, some literals in single quotes) and CI checks on Linux, so the copy is written from a
+ * Linux build (a node:22 container); drop this once the bundler writes the same on both.
  */
 import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
