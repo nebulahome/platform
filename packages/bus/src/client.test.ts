@@ -152,14 +152,27 @@ describe('publish and subscribe', () => {
     // A command waiting on a device that does not answer must not hold up the next one.
     const { client } = createHarness();
     const order: string[] = [];
+    let releaseFirst = (): void => undefined;
+    // The first ends only once the second has: one at a time, the second would never start.
+    const firstHeld = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
 
     client.subscribe(
       'nebula.v1.state.report.>',
       reportSchema,
       async (payload) => {
         order.push(`start:${String(payload.level)}`);
-        await new Promise((resolve) => setTimeout(resolve, payload.level === 1 ? 30 : 0));
+
+        if (payload.level === 1) {
+          await firstHeld;
+        }
+
         order.push(`end:${String(payload.level)}`);
+
+        if (payload.level === 2) {
+          releaseFirst();
+        }
       },
       { concurrency: 4 },
     );
