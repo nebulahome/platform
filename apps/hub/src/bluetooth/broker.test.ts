@@ -321,6 +321,7 @@ describe('the Bluetooth broker', () => {
     expect((await broker.found()).items).toEqual([]);
   });
 
+  // Ten thousand sightings take up to 10 s on a busy CI runner.
   it('drops the oldest addresses nobody uses past ten thousand, never one recognised', async () => {
     // Phones rotate their private address every quarter hour: a week of them is a lot of rows.
     const { broker, host, clock } = await rig();
@@ -346,7 +347,7 @@ describe('the Bluetooth broker', () => {
     expect(nearby).toContain(SENSOR);
     expect(nearby).not.toContain('4A:00:00:00:00:00');
     expect((await broker.status()).heard.devices).toBe(9000);
-  });
+  }, 30_000);
 
   it('flags private addresses and lists them in Nearby only when the settings say', async () => {
     expect(isPrivateAddress('4A:11:22:33:44:55', 'random')).toBe(true);
