@@ -92,6 +92,9 @@ function run(
     trace: false,
     trial: false,
     ...options,
+    // A busy CI runner spends more than a real run's 50 ms on ordinary code: the time limit has
+    // tests of its own, which set it.
+    limits: { cpuMs: 5_000, ...options.limits },
   });
 }
 
