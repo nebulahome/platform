@@ -217,6 +217,8 @@ describe('the Add device wizard', () => {
       'lan',
       { host: '192.168.1.66' },
       {},
+      // The connection takes no account: none is sent.
+      null,
     );
     expect(screen.getByText('Recognised')).toBeTruthy();
     // Three options or fewer fold into Details.
