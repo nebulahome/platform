@@ -72,7 +72,9 @@ describe("the engine's pull", () => {
     const engine = new DockerEngine({
       socketPath: await silentDocker(),
       timeoutMs: 1000,
-      pullIdleMs: 100,
+      // The watchdog runs from the call, so it must outlast connecting and the first line on a
+      // busy CI runner.
+      pullIdleMs: 1000,
     });
     const seen: unknown[] = [];
 
