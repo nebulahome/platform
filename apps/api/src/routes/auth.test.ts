@@ -7,9 +7,17 @@
  * integration test's business.
  */
 import type { FastifyInstance } from 'fastify';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import type * as PasswordModule from '../auth/password.js';
 import { buildTestServer, databaseAnswering, stopHub } from '../testing/hub-harness.js';
+
+// A wrong guess costs a production argon2id check against the decoy hash; these tests are about
+// the routes, so the check answers at once instead of taking ~0.5 s a guess.
+vi.mock('../auth/password.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof PasswordModule>()),
+  verifyAgainstDecoy: () => Promise.resolve(false),
+}));
 
 const USER_ID = '00000000-0000-4000-8000-000000000001';
 const SESSION_ID = '00000000-0000-4000-8000-000000000002';
