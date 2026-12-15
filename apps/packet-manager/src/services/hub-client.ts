@@ -105,7 +105,7 @@ const hubRegistrationSchema = z.looseObject({
 
 /** A Hub error body: `{ error: { code, message } }`. */
 const hubErrorSchema = z.looseObject({
-  error: z.looseObject({ message: z.string().max(1024) }),
+  error: z.looseObject({ code: z.string().max(64).optional(), message: z.string().max(1024) }),
 });
 
 /** One package or integration the Hub lists. */
@@ -164,11 +164,11 @@ export type HubInstallEvent = {
 };
 
 /**
- * What a call with the house's token came to: sent, a token the Hub no longer takes, or a request
+ * What a call with the house's token came to: sent, a token the Hub no longer takes, a request
  * the Hub refuses for good - a house it blocked, events it cannot read - that sending again would
- * not change.
+ * not change, or a feature the Hub has switched off for now (`503 FEATURE_DISABLED`).
  */
-export type HubReportOutcome = 'sent' | 'token-refused' | 'refused';
+export type HubReportOutcome = 'sent' | 'token-refused' | 'refused' | 'switched-off';
 
 /** What the client needs. */
 export type HubClientOptions = {
@@ -229,6 +229,12 @@ class TokenRefusedError extends UpstreamError {}
 
 /** The Hub refuses the request itself (4xx): asking again the same way gets the same answer. */
 class RefusedError extends UpstreamError {}
+
+/**
+ * The Hub has switched the feature off for now (`503 FEATURE_DISABLED`). Nothing the house held
+ * back for it may be sent later: the Hub counts only what is asked once the feature is on again.
+ */
+export class SwitchedOffError extends UpstreamError {}
 
 /** The Community Hub, as the packet-manager asks it. */
 export class CommunityHubClient {
@@ -541,6 +547,10 @@ export class CommunityHubClient {
         return 'refused';
       }
 
+      if (error instanceof SwitchedOffError) {
+        return 'switched-off';
+      }
+
       throw error;
     }
 
@@ -655,6 +665,10 @@ export class CommunityHubClient {
 
     if (response.status === 404) {
       throw new NotFoundError(`The Community Hub has no such thing${said}`);
+    }
+
+    if (response.status === 503 && body.success && body.data.error.code === 'FEATURE_DISABLED') {
+      throw new SwitchedOffError(`The Community Hub has switched this off for now${said}`);
     }
 
     const message = `The Community Hub answered HTTP ${String(response.status)}${said}`;
