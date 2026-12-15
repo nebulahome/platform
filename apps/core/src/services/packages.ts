@@ -16,26 +16,33 @@
  *
  * Syncing also reads the package's entity types from its row (`system.packages.manifest`), which
  * the packet-manager wrote on install, so a `custom` entity is checked against them from then on.
- * An empty list removes every device the package had: what the packet-manager asks when it
- * removes a package.
+ *
+ * A package being removed is a request of its own (`svc.core.remove_package`), made before its row
+ * goes: the row cannot be deleted while a device or an entity names it. It is refused while an
+ * alias reads one of the entities, as removing an integration's device is.
  */
 import { and, eq, inArray, ne, notInArray, or, sql, isNull } from 'drizzle-orm';
 
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import {
   busSubjects,
+  ConflictError,
+  CORE_REMOVE_PACKAGE_METHOD,
   CORE_SERVICE,
   CORE_SYNC_PACKAGE_METHOD,
   packageDeviceId,
   packageEntityTypeSchema,
   packageObjectPrefix,
   parseEntityId,
+  removePackageRequestSchema,
   splitEntityId,
   syncPackageRequestSchema,
   type CapabilityName,
   type EntityId,
   type JsonObject,
   type PackageEntityType,
+  type RemovePackageReply,
+  type RemovePackageRequest,
   type SyncPackageReply,
   type SyncPackageRequest,
 } from '@nebulahome/contracts';
@@ -45,7 +52,7 @@ import type { PlatformLogger } from '@nebulahome/logging';
 import type { EntityDirectory } from '../domain/entity-directory.js';
 import type { EntityRegistry } from '../domain/entity-registry.js';
 import type { PackageTypes } from '../domain/package-types.js';
-import { unreadByAliases } from '../persistence/alias-readers.js';
+import { readByAliases, unreadByAliases } from '../persistence/alias-readers.js';
 import type { BatchWriter } from '../persistence/batch-writer.js';
 import type { EntityStateRow, StateHistoryRow } from '../persistence/history-writer.js';
 
@@ -94,14 +101,17 @@ type WrittenDevice = {
   readonly entities: WrittenEntity[];
 };
 
+/** One device as it was removed. */
+type RemovedDevice = {
+  readonly externalId: string;
+  readonly name: string;
+  readonly entities: { readonly rowId: string; readonly entityId: EntityId }[];
+};
+
 /** What a sync did. */
 export type PackageSyncOutcome = {
   readonly written: WrittenDevice[];
-  readonly removed: {
-    readonly externalId: string;
-    readonly name: string;
-    readonly entities: { readonly rowId: string; readonly entityId: EntityId }[];
-  }[];
+  readonly removed: RemovedDevice[];
   readonly refused: SyncPackageReply['refused'];
 
   /** Entities no longer declared that an alias still reads: kept, unavailable. */
@@ -419,6 +429,124 @@ export async function syncPackageDevices(
 }
 
 /**
+ * Deletes every device and entity of a package, in one transaction: all of them, or none.
+ *
+ * @param db - A connected database handle.
+ * @param packageId - The package.
+ * @returns The devices removed.
+ * @throws {ConflictError} While an alias reads one of the entities, naming those.
+ */
+async function erasePackageDevices(db: Database, packageId: string): Promise<RemovedDevice[]> {
+  return db.transaction(async (tx) => {
+    const { devices, entities } = schema.registry;
+    const rows = await tx
+      .select({ id: devices.id, externalId: devices.externalId, name: devices.name })
+      .from(devices)
+      .where(eq(devices.packageId, packageId));
+
+    // By their owner, not by their device: an alias placed on one of the devices stays.
+    const owned = await tx
+      .select({ rowId: entities.id, entityId: entities.entityId, deviceId: entities.deviceId })
+      .from(entities)
+      .where(eq(entities.packageId, packageId));
+    const reading = await readByAliases(
+      tx,
+      owned.map((entity) => entity.entityId),
+    );
+
+    if (reading.size > 0) {
+      throw new ConflictError("Aliases still read this package's devices", {
+        details: { packageId, entityIds: [...reading].sort() },
+      });
+    }
+
+    await tx.delete(entities).where(eq(entities.packageId, packageId));
+    await tx.delete(devices).where(eq(devices.packageId, packageId));
+
+    return rows.map((device) => ({
+      externalId: device.externalId ?? device.name,
+      name: device.name,
+      entities: owned
+        .filter((entity) => entity.deviceId === device.id)
+        .map((entity) => ({ rowId: entity.rowId, entityId: parseEntityId(entity.entityId) })),
+    }));
+  });
+}
+
+/**
+ * Forgets what is held in memory of devices whose rows are gone, and says each one went.
+ *
+ * @param options - The service's collaborators.
+ * @param packageId - The package they were of.
+ * @param removed - The devices.
+ */
+function forgetDevices(
+  options: PackagesServiceOptions,
+  packageId: string,
+  removed: readonly RemovedDevice[],
+): void {
+  for (const device of removed) {
+    const rowIds = new Set(device.entities.map((entity) => entity.rowId));
+
+    for (const entity of device.entities) {
+      options.directory.remove(entity.entityId);
+      options.registry.remove(entity.entityId);
+    }
+
+    options.stateCache.discard((row) => rowIds.has(row.entityId));
+    options.client.publish(busSubjects.deviceEvent('removed'), {
+      deviceId: packageDeviceId(packageId, device.externalId),
+      source: packageId,
+      name: device.name,
+      entityIds: device.entities.map((entity) => entity.entityId),
+    });
+  }
+}
+
+/**
+ * Serves the subjects of the packages' devices: handed over by a package, and released with it.
+ *
+ * @param options - See {@link PackagesServiceOptions}.
+ * @returns The subscriptions, to unsubscribe on shutdown.
+ */
+export function startPackagesService(options: PackagesServiceOptions): BusSubscription[] {
+  return [serveSync(options), serveRemove(options)];
+}
+
+/**
+ * Serves the subject the packet-manager releases a package's devices on, before it deletes its row.
+ *
+ * @param options - See {@link PackagesServiceOptions}.
+ * @returns The subscription.
+ */
+function serveRemove(options: PackagesServiceOptions): BusSubscription {
+  return options.client.serve(
+    busSubjects.service(CORE_SERVICE, CORE_REMOVE_PACKAGE_METHOD),
+    removePackageRequestSchema,
+
+    /**
+     * Releases everything a package has, and forgets its entity types.
+     *
+     * @param request - Which package.
+     * @returns The devices released.
+     */
+    async (request: RemovePackageRequest): Promise<RemovePackageReply> => {
+      const { packageId } = request;
+      const removed = await erasePackageDevices(options.db, packageId);
+
+      options.packageTypes.forget(packageId);
+      forgetDevices(options, packageId, removed);
+      options.logger.info(
+        { package: packageId, devices: removed.length },
+        'Released a package’s devices',
+      );
+
+      return { deviceIds: removed.map((device) => packageDeviceId(packageId, device.externalId)) };
+    },
+  );
+}
+
+/**
  * Serves the subject a package hands over its devices on.
  *
  * The rows first, then the directory, then the events, for the reason a device's completion does
@@ -428,7 +556,7 @@ export async function syncPackageDevices(
  *   the packages' types and the logger.
  * @returns The subscription.
  */
-export function startPackagesService(options: PackagesServiceOptions): BusSubscription {
+function serveSync(options: PackagesServiceOptions): BusSubscription {
   return options.client.serve(
     busSubjects.service(CORE_SERVICE, CORE_SYNC_PACKAGE_METHOD),
     syncPackageRequestSchema,
@@ -475,22 +603,7 @@ export function startPackagesService(options: PackagesServiceOptions): BusSubscr
         });
       }
 
-      for (const device of outcome.removed) {
-        const rowIds = new Set(device.entities.map((entity) => entity.rowId));
-
-        for (const entity of device.entities) {
-          options.directory.remove(entity.entityId);
-          options.registry.remove(entity.entityId);
-        }
-
-        options.stateCache.discard((row) => rowIds.has(row.entityId));
-        options.client.publish(busSubjects.deviceEvent('removed'), {
-          deviceId: packageDeviceId(packageId, device.externalId),
-          source: packageId,
-          name: device.name,
-          entityIds: device.entities.map((entity) => entity.entityId),
-        });
-      }
+      forgetDevices(options, packageId, outcome.removed);
 
       for (const entityId of outcome.stranded) {
         const result = options.registry.setAvailability(entityId, false);

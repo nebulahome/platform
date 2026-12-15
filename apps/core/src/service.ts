@@ -535,7 +535,7 @@ export class CoreService {
         packageTypes,
         dispatcher,
       }),
-      startPackagesService({
+      ...startPackagesService({
         client,
         db,
         directory: this.#directory,

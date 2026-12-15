@@ -65,6 +65,12 @@ export const CORE_SYNC_CONTAINERS_METHOD = 'sync_containers';
 export const CORE_SYNC_PACKAGE_METHOD = 'sync_package';
 
 /**
+ * Releases every device and entity a package has, before the packet-manager deletes its row: the
+ * row cannot go while they name it. Refused while an alias reads one of the entities.
+ */
+export const CORE_REMOVE_PACKAGE_METHOD = 'remove_package';
+
+/**
  * Reads the recorded changes of some entities over a window, whole and oldest first. Asked by a
  * package's process, through the package SDK (`ctx.history.states`; history-reads.ts).
  */
@@ -436,6 +442,20 @@ export const syncPackageReplySchema = z.object({
 
 /** What `core` did with a package's devices. */
 export type SyncPackageReply = z.output<typeof syncPackageReplySchema>;
+
+/** Asks `core` to release everything a package being removed has. */
+export const removePackageRequestSchema = z.strictObject({ packageId: packageIdSchema });
+
+/** Asks `core` to release everything a package being removed has. */
+export type RemovePackageRequest = z.output<typeof removePackageRequestSchema>;
+
+/** What `core` released: the package's devices, by their public ids. */
+export const removePackageReplySchema = z.object({
+  deviceIds: z.array(z.string().min(1).max(64)),
+});
+
+/** What `core` released. */
+export type RemovePackageReply = z.output<typeof removePackageReplySchema>;
 
 /** What `core` wrote. */
 export const registerDeviceReplySchema = z.object({

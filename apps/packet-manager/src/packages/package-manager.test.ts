@@ -15,17 +15,17 @@ import { BusClient } from '@nebulahome/bus';
 import { FakeTransport } from '@nebulahome/bus/testing';
 import {
   busSubjects,
+  ConflictError,
+  CORE_REMOVE_PACKAGE_METHOD,
   CORE_SERVICE,
-  CORE_SYNC_PACKAGE_METHOD,
   HUB_CATALOGUE_METHOD,
   HUB_SERVICE,
   MQTT_BROKER_SERVICE,
   SUPERVISOR_METHODS,
   SUPERVISOR_SERVICE,
-  syncPackageRequestSchema,
+  removePackageRequestSchema,
   updateEventSchema,
   type JsonObject,
-  type SyncPackageRequest,
 } from '@nebulahome/contracts';
 import { sealSecret } from '@nebulahome/db';
 import { createLogger } from '@nebulahome/logging';
@@ -98,6 +98,9 @@ async function putLocal(
 type SetUpOptions = {
   /** Whether the Community Hub can be reached; it can when not said. */
   readonly isHubDown?: boolean;
+
+  /** The entities an alias reads: `core` refuses to release the package they are of. */
+  readonly readByAliases?: readonly string[];
 };
 
 /** A logo the Hub serves, as a PNG's first bytes are enough for. */
@@ -167,7 +170,7 @@ async function setUp(options: SetUpOptions = {}): Promise<{
   manager: PackageManager;
   store: ReturnType<typeof memoryStore>;
   transport: FakeTransport;
-  synced: SyncPackageRequest[];
+  released: { packageId: string; hadRow: boolean }[];
   work: string;
   again: () => PackageManager;
   reconciled: unknown[];
@@ -269,15 +272,22 @@ async function setUp(options: SetUpOptions = {}): Promise<{
   const hubAsked: string[] = [];
   const transport = new FakeTransport();
   const platform = new BusClient({ transport, source: 'core', logger });
-  const synced: SyncPackageRequest[] = [];
+  const store = memoryStore();
+  const released: { packageId: string; hadRow: boolean }[] = [];
 
   platform.serve(
-    busSubjects.service(CORE_SERVICE, CORE_SYNC_PACKAGE_METHOD),
-    syncPackageRequestSchema,
-    (request) => {
-      synced.push(request);
+    busSubjects.service(CORE_SERVICE, CORE_REMOVE_PACKAGE_METHOD),
+    removePackageRequestSchema,
+    ({ packageId }) => {
+      released.push({ packageId, hadRow: store.rows.has(packageId) });
 
-      return { devices: [], refused: [], kept: [] };
+      if (options.readByAliases !== undefined) {
+        throw new ConflictError("Aliases still read this package's devices", {
+          details: { packageId, entityIds: options.readByAliases },
+        });
+      }
+
+      return { deviceIds: [] };
     },
   );
   const reconciled: unknown[] = [];
@@ -305,7 +315,6 @@ async function setUp(options: SetUpOptions = {}): Promise<{
     NEBULA_DATA_DIR: path.join(work, 'data'),
     PACKET_MANAGER_ANNOUNCE_TIMEOUT_MS: '60000',
   });
-  const store = memoryStore();
   const runner = await fakeRunner(work);
   const local = new LocalPackageReleases(path.join(work, 'local'), logger);
 
@@ -346,7 +355,7 @@ async function setUp(options: SetUpOptions = {}): Promise<{
     return made;
   };
 
-  return { manager: again(), store, transport, synced, work, again, reconciled, hubAsked };
+  return { manager: again(), store, transport, released, work, again, reconciled, hubAsked };
 }
 
 /**
@@ -743,15 +752,33 @@ describe('the packet-manager', () => {
   });
 
   it('removes a package with its devices', async () => {
-    const { manager, store, synced } = await setUp();
+    const { manager, store, released } = await setUp();
 
     await manager.start();
     await manager.install('zigbee-tools');
     await manager.remove('zigbee-tools', true);
 
     expect(store.rows.has('zigbee-tools')).toBe(false);
-    expect(synced.map((each) => [each.packageId, each.devices])).toEqual([['zigbee-tools', []]]);
+    // Its devices first: the database keeps the row while one of them names it.
+    expect(released).toEqual([{ packageId: 'zigbee-tools', hadRow: true }]);
     expect(await states(manager)).toEqual({});
+  });
+
+  it('keeps a package whose devices cannot go, running as it was', async () => {
+    const { manager, store } = await setUp({ readByAliases: ['sensor.clock_time'] });
+
+    await manager.start();
+    await manager.install('clock');
+
+    await expect(manager.remove('clock', true)).rejects.toMatchObject({
+      code: 'CONFLICT',
+      details: { entityIds: ['sensor.clock_time'] },
+    });
+
+    expect(store.rows.has('clock')).toBe(true);
+    // Stopped to be removed, and started again.
+    expect(await states(manager)).toEqual({ clock: 'starting' });
+    expect((await manager.get('clock')).id).toBe('clock');
   });
 
   it('searches the Hub, each package with what installing it here takes, the local folder’s first', async () => {

@@ -46,7 +46,7 @@ import {
   compareVersions,
   ConflictError,
   CORE_SERVICE,
-  CORE_SYNC_PACKAGE_METHOD,
+  CORE_REMOVE_PACKAGE_METHOD,
   composeVariableOf,
   dependentsOf,
   describeDependencyProblem,
@@ -65,7 +65,7 @@ import {
   startOrder,
   SUPERVISOR_METHODS,
   SUPERVISOR_SERVICE,
-  syncPackageReplySchema,
+  removePackageReplySchema,
   unmetRequirements,
   type AvailablePackage,
   type Candidate,
@@ -876,7 +876,7 @@ export class PackageManager {
    * @param packageId - The package.
    * @param isDataRemoved - Whether its data folder goes too.
    * @returns Once it is gone.
-   * @throws {ConflictError} For a package something needs.
+   * @throws {ConflictError} For a package something needs, or whose entities an alias reads.
    */
   public async remove(packageId: string, isDataRemoved: boolean): Promise<void> {
     await this.#serially(async () => {
@@ -896,23 +896,32 @@ export class PackageManager {
         );
       }
 
+      const wasUp = isUp(entry);
+
+      // Stopped first, so that it cannot hand its devices over again once they are released.
       await this.#stopProcess(entry);
+
+      try {
+        // Before the row: the database keeps it while a device or an entity names it.
+        await this.#options.client.request(
+          busSubjects.service(CORE_SERVICE, CORE_REMOVE_PACKAGE_METHOD),
+          { packageId },
+          removePackageReplySchema,
+          { timeoutMs: CALL_TIMEOUT_MS },
+        );
+        await this.#options.store.remove(packageId);
+      } catch (error: unknown) {
+        // Not removed, so it carries on as it was; it hands its devices over again as it starts.
+        if (wasUp) {
+          await this.#startOne(entry);
+        }
+
+        throw error;
+      }
+
       // Gone, it will not run again: the commands core held for it fail now.
       this.#announceUpdate(entry, false);
-      await this.#options.store.remove(packageId);
       this.#entries.delete(packageId);
-
-      // With its row gone, `core` forgets its types and removes every device it had.
-      await this.#options.client
-        .request(
-          busSubjects.service(CORE_SERVICE, CORE_SYNC_PACKAGE_METHOD),
-          { packageId, devices: [] },
-          syncPackageReplySchema,
-          { timeoutMs: CALL_TIMEOUT_MS },
-        )
-        .catch((error: unknown) => {
-          this.#options.logger.warn({ err: error, packageId }, 'Could not remove its devices');
-        });
       await this.#reconcileContainers();
       await this.#removeContainers(packageId, entry);
 

@@ -54,7 +54,9 @@ import { text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
+import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
+import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
 import { useTrustPrompt } from '@/routes/library/trust-prompt';
 import { PackageConfiguration } from '@/routes/packages/package-configuration';
 import { PackageOverview } from '@/routes/packages/package-overview';
@@ -86,7 +88,8 @@ type RemoveDialogProps = {
 };
 
 /**
- * Asks before a package goes, and whether what it kept goes with it.
+ * Asks before a package goes, and whether what it kept goes with it. An alias reading one of its
+ * entities holds it back, as it does for an integration's devices.
  *
  * @param props - See {@link RemoveDialogProps}.
  * @returns The dialog.
@@ -96,6 +99,17 @@ function RemoveDialog(props: RemoveDialogProps) {
 
   const { found, onClose, onRemoved } = props;
   const [isDataRemoved, setDataRemoved] = useState(false);
+  const devices = useQuery({
+    queryKey: LIBRARY_QUERY_KEYS.devices,
+    queryFn: signalled(fetchDevices),
+    enabled: found !== null,
+  });
+  const deviceIds = (devices.data ?? []).flatMap((device) =>
+    device.vendorId === found?.id ? [device.id] : [],
+  );
+  const preview = useRemovalPreview(found === null ? null : deviceIds);
+  const removal = preview.data;
+  const isBlocked = (removal?.blockedBy.aliases.length ?? 0) > 0;
   const remove = useMutation({
     /**
      * Removes it.
@@ -138,6 +152,7 @@ function RemoveDialog(props: RemoveDialogProps) {
           <Button
             variant="danger"
             isBusy={remove.isPending}
+            disabled={isBlocked || devices.isLoading || preview.isLoading}
             onClick={() => {
               remove.mutate();
             }}
@@ -169,6 +184,7 @@ function RemoveDialog(props: RemoveDialogProps) {
                 'Its data folder is kept: installing it again picks up where it left off.',
               )}
         </p>
+        <RemovalBody removal={removal} asked={deviceIds} />
         {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
       </div>
     </Modal>

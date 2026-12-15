@@ -22,12 +22,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { BusClient, connectBus, ulid, type BusConnection } from '@nebulahome/bus';
 import {
   busSubjects,
+  CORE_REMOVE_PACKAGE_METHOD,
   CORE_SERVICE,
   CORE_SYNC_PACKAGE_METHOD,
   packageDeviceId,
   packageObjectPrefix,
   parseEntityId,
+  removePackageReplySchema,
   syncPackageReplySchema,
+  type RemovePackageReply,
   type SyncPackageReply,
 } from '@nebulahome/contracts';
 import { createDatabase, schema, type Database } from '@nebulahome/db';
@@ -59,7 +62,7 @@ let directory: EntityDirectory;
 let registry: EntityRegistry;
 let packageTypes: PackageTypes;
 let stateCache: BatchWriter<EntityStateRow>;
-let serving: { unsubscribe: () => void };
+let serving: { unsubscribe: () => void }[];
 
 /**
  * A logger that writes nowhere.
@@ -122,6 +125,19 @@ async function sync(devices: Record<string, unknown>[]): Promise<SyncPackageRepl
     busSubjects.service(CORE_SERVICE, CORE_SYNC_PACKAGE_METHOD),
     { packageId, devices },
     syncPackageReplySchema,
+  );
+}
+
+/**
+ * Asks `core` to release everything the package has.
+ *
+ * @returns What it released.
+ */
+async function release(): Promise<RemovePackageReply> {
+  return caller.request(
+    busSubjects.service(CORE_SERVICE, CORE_REMOVE_PACKAGE_METHOD),
+    { packageId },
+    removePackageReplySchema,
   );
 }
 
@@ -197,10 +213,13 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  // An empty list removes every device the package had.
-  await sync([]);
+  await release();
   await database.db.delete(schema.system.packages).where(eq(schema.system.packages.id, packageId));
-  serving.unsubscribe();
+
+  for (const subscription of serving) {
+    subscription.unsubscribe();
+  }
+
   await bus.close();
   await database.close();
 });
@@ -308,5 +327,54 @@ describe("taking in a package's devices", () => {
       isHidden: false,
       capabilities: { sensor_binary: {} },
     });
+  });
+});
+
+describe('releasing a package being removed', () => {
+  it('refuses while an alias reads one of its entities, and takes nothing', async () => {
+    const person = `binary_sensor.${prefix}door_person`;
+    const [derived] = await database.db
+      .insert(schema.registry.entities)
+      .values({ entityId: `alias.pkg_${suffix}`, source: 'derived', name: 'Somebody there' })
+      .returning({ id: schema.registry.entities.id });
+    const [alias] = await database.db
+      .insert(schema.registry.aliases)
+      .values({
+        entityId: derived?.id ?? '',
+        behavesAs: 'switch',
+        parts: { on: { from: 'entity', entity: person } },
+      })
+      .returning({ id: schema.registry.aliases.id });
+
+    await database.db
+      .insert(schema.registry.aliasReads)
+      .values({ aliasId: alias?.id ?? '', entityId: person });
+
+    try {
+      await expect(release()).rejects.toMatchObject({
+        code: 'CONFLICT',
+        details: { packageId, entityIds: [person] },
+      });
+      expect(await devices()).toHaveLength(1);
+      expect(directory.get(parseEntityId(person))).toBeDefined();
+    } finally {
+      await database.db
+        .delete(schema.registry.entities)
+        .where(eq(schema.registry.entities.id, derived?.id ?? ''));
+    }
+  });
+
+  it('releases every device, so that the row itself can go', async () => {
+    const reply = await release();
+
+    expect(reply.deviceIds).toEqual([packageDeviceId(packageId, 'door')]);
+    expect(await devices()).toEqual([]);
+    expect(directory.get(parseEntityId(`binary_sensor.${prefix}door_person`))).toBeUndefined();
+    expect(packageTypes.get(packageId, 'recording')).toBeUndefined();
+
+    // The foreign keys are RESTRICT: this threw while a device or an entity named the package.
+    await database.db
+      .delete(schema.system.packages)
+      .where(eq(schema.system.packages.id, packageId));
   });
 });
