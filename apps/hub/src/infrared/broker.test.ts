@@ -126,6 +126,7 @@ async function rig(): Promise<Rig> {
     [INFRARED_OPS.cancel, () => null],
   ]);
   const reloaded: string[] = [];
+  let reads = 0;
   const broker: InfraredBroker = new InfraredBroker({
     store: memoryInfraredStore(),
     logger: createLogger({ service: 'hub', version: '0.0.0', level: 'fatal' }),
@@ -148,6 +149,8 @@ async function rig(): Promise<Rig> {
       },
     },
     addWaitMs: 0,
+    // No two reads of the clock agree: one press read twice shows every time, not once in a while.
+    now: () => Date.now() + (reads += 1),
   });
   broker.onSaved((deviceIds) => reloaded.push(...deviceIds));
   await broker.start();

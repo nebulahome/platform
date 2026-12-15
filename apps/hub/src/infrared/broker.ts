@@ -590,9 +590,7 @@ export class InfraredBroker {
       });
     }
 
-    await this.#send(remote.blasterId, button.code);
-
-    const at = new Date(this.#now());
+    const at = await this.#send(remote.blasterId, button.code);
 
     this.#buttons.set(button.id, { ...button, lastPressedAt: at });
     this.#lastSent = {
@@ -644,9 +642,7 @@ export class InfraredBroker {
    * @throws {ConflictError} When it is offline, or refused.
    */
   async test(blasterId: string, code: InfraredCode): Promise<{ pressedAt: Date }> {
-    await this.#send(blasterId, code);
-
-    return { pressedAt: new Date(this.#now()) };
+    return { pressedAt: await this.#send(blasterId, code) };
   }
 
   /**
@@ -914,12 +910,12 @@ export class InfraredBroker {
    *
    * @param blasterId - The blaster.
    * @param code - The code.
-   * @returns Once sent.
+   * @returns When it was sent.
    * @throws {NotFoundError} When the device is not a blaster.
    * @throws {ValidationError} When it cannot send the code's signal.
    * @throws {ConflictError} When it is offline, or refused.
    */
-  async #send(blasterId: string, code: InfraredCode): Promise<void> {
+  async #send(blasterId: string, code: InfraredCode): Promise<Date> {
     const blaster = this.#requireBlaster(blasterId);
 
     this.#requireSignal(blaster, code.signal);
@@ -939,7 +935,11 @@ export class InfraredBroker {
       throw new ConflictError(messageOf(error), { details: { blasterId } });
     }
 
-    this.#sentAt.set(blasterId, new Date(this.#now()));
+    const at = new Date(this.#now());
+
+    this.#sentAt.set(blasterId, at);
+
+    return at;
   }
 
   /**
