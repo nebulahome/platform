@@ -23,6 +23,7 @@ import {
   HUB_PAIRING_POLL_METHOD,
   HUB_SERVICE,
   NotFoundError,
+  pairingAnswerRequestSchema,
   pairingStepSchema,
   secretKeysOf,
   setupValueSchema,
@@ -78,7 +79,12 @@ export const devicePairingBodySchema = pairingBeginBodySchema.extend({
 export type DevicePairingBody = z.output<typeof devicePairingBodySchema>;
 
 /** What answering a flow's question takes. */
-export const pairingAnswerBodySchema = z.object({ answers: z.record(z.string(), z.unknown()) });
+export const pairingAnswerBodySchema = z.object({
+  answers: z.record(z.string(), z.unknown()),
+
+  /** The action pressed instead of answering: the answers are then not read. */
+  action: pairingAnswerRequestSchema.shape.action,
+});
 
 /** What `svc.hub.pairing_cancel` answers: whether the hub still had the flow. */
 const cancelReplySchema = z.object({ wasWaiting: z.boolean() });
@@ -403,17 +409,21 @@ export function withAnswers(
  *
  * @param context - The request's collaborators.
  * @param flowId - The flow.
- * @param answers - What the owner answered.
+ * @param body - What the owner answered, or the action pressed instead.
  * @returns The next step.
  */
 export async function answerPairing(
   context: IntegrationsContext,
   flowId: string,
-  answers: Record<string, unknown>,
+  body: z.output<typeof pairingAnswerBodySchema>,
 ): Promise<PairingStep> {
   return busOf(context).request(
     busSubjects.service(HUB_SERVICE, HUB_PAIRING_ANSWER_METHOD),
-    { flowId, answers: answers as JsonObject },
+    {
+      flowId,
+      answers: body.answers as JsonObject,
+      ...(body.action === undefined ? {} : { action: body.action }),
+    },
     pairingStepSchema,
     { traceId: context.traceId, timeoutMs: STEP_TIMEOUT_MS },
   );

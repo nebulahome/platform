@@ -154,6 +154,7 @@ export type {
   ConnectionModule,
   ConnectionModuleStep,
   ConnectionStepContext,
+  ModuleAnswerContext,
   ModuleAskStep,
   ModuleLinkStep,
 } from '@nebulahome/package-runtime';

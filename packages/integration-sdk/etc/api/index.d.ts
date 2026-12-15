@@ -50,9 +50,9 @@ declare const capabilityStateSchema: z.ZodObject<{
     position: z.ZodNumber;
     tilt: z.ZodOptional<z.ZodNumber>;
     motion: z.ZodEnum<{
+      stopped: "stopped";
       opening: "opening";
       closing: "closing";
-      stopped: "stopped";
     }>;
   }, z.core.$strip>>;
   lock: z.ZodOptional<z.ZodObject<{
@@ -514,33 +514,33 @@ type EntityStateClass = (typeof ENTITY_STATE_CLASSES)[number];
  */
 declare const declaredCapabilitiesSchema: z.ZodRecord<z.ZodEnum<{
   number: "number";
-  cover: "cover";
-  lock: "lock";
-  media_player: "media_player";
-  camera: "camera";
-  button: "button";
-  event: "event";
-  update: "update";
-  lawn_mower: "lawn_mower";
-  select: "select";
-  calendar: "calendar";
-  vacuum: "vacuum";
-  fan: "fan";
-  image: "image";
-  custom: "custom";
   on_off: "on_off";
   level: "level";
   color_hs: "color_hs";
   color_temp: "color_temp";
   effect: "effect";
+  cover: "cover";
+  lock: "lock";
   thermostat: "thermostat";
   sensor_numeric: "sensor_numeric";
   sensor_binary: "sensor_binary";
   sensor_text: "sensor_text";
+  media_player: "media_player";
+  camera: "camera";
+  button: "button";
+  update: "update";
+  lawn_mower: "lawn_mower";
+  select: "select";
   time_of_day: "time_of_day";
   date: "date";
   datetime: "datetime";
+  calendar: "calendar";
+  event: "event";
+  vacuum: "vacuum";
+  fan: "fan";
   location: "location";
+  image: "image";
+  custom: "custom";
 }> & z.core.$partial, z.ZodType<JsonObject, unknown, z.core.$ZodTypeInternals<JsonObject, unknown>>>;
 /** What an entity declares it can do, with the device's own limits for each. */
 type DeclaredCapabilities = z.output<typeof declaredCapabilitiesSchema>;
@@ -593,9 +593,9 @@ declare const stateReportSchema: z.ZodObject<{
       position: z.ZodNumber;
       tilt: z.ZodOptional<z.ZodNumber>;
       motion: z.ZodEnum<{
+        stopped: "stopped";
         opening: "opening";
         closing: "closing";
-        stopped: "stopped";
       }>;
     }, z.core.$strip>>;
     lock: z.ZodOptional<z.ZodObject<{
@@ -932,16 +932,16 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   default: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
   use: z.ZodOptional<z.ZodEnum<{
-    latitude: "latitude";
-    longitude: "longitude";
-    username: "username";
-    password: "password";
     host: "host";
     port: "port";
+    username: "username";
+    password: "password";
     token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
   }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -961,16 +961,16 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   maxLength: z.ZodDefault<z.ZodInt>;
   key: z.ZodString;
   use: z.ZodOptional<z.ZodEnum<{
-    latitude: "latitude";
-    longitude: "longitude";
-    username: "username";
-    password: "password";
     host: "host";
     port: "port";
+    username: "username";
+    password: "password";
     token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
   }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -993,16 +993,16 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   warning: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
   use: z.ZodOptional<z.ZodEnum<{
-    latitude: "latitude";
-    longitude: "longitude";
-    username: "username";
-    password: "password";
     host: "host";
     port: "port";
+    username: "username";
+    password: "password";
     token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
   }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -1019,16 +1019,16 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   default: z.ZodOptional<z.ZodBoolean>;
   key: z.ZodString;
   use: z.ZodOptional<z.ZodEnum<{
-    latitude: "latitude";
-    longitude: "longitude";
-    username: "username";
-    password: "password";
     host: "host";
     port: "port";
+    username: "username";
+    password: "password";
     token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
   }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -1049,16 +1049,16 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   default: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
   use: z.ZodOptional<z.ZodEnum<{
-    latitude: "latitude";
-    longitude: "longitude";
-    username: "username";
-    password: "password";
     host: "host";
     port: "port";
+    username: "username";
+    password: "password";
     token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
   }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -1079,16 +1079,16 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   patternMessage: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
   use: z.ZodOptional<z.ZodEnum<{
-    latitude: "latitude";
-    longitude: "longitude";
-    username: "username";
-    password: "password";
     host: "host";
     port: "port";
+    username: "username";
+    password: "password";
     token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
   }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -1130,16 +1130,16 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   capabilities: z.ZodOptional<z.ZodArray<z.ZodString>>;
   key: z.ZodString;
   use: z.ZodOptional<z.ZodEnum<{
-    latitude: "latitude";
-    longitude: "longitude";
-    username: "username";
-    password: "password";
     host: "host";
     port: "port";
+    username: "username";
+    password: "password";
     token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
   }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -1158,16 +1158,16 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   models: z.ZodOptional<z.ZodArray<z.ZodString>>;
   key: z.ZodString;
   use: z.ZodOptional<z.ZodEnum<{
-    latitude: "latitude";
-    longitude: "longitude";
-    username: "username";
-    password: "password";
     host: "host";
     port: "port";
+    username: "username";
+    password: "password";
     token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
   }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -1184,16 +1184,16 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   default: z.ZodOptional<z.ZodString>;
   key: z.ZodString;
   use: z.ZodOptional<z.ZodEnum<{
-    latitude: "latitude";
-    longitude: "longitude";
-    username: "username";
-    password: "password";
     host: "host";
     port: "port";
+    username: "username";
+    password: "password";
     token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
+    latitude: "latitude";
+    longitude: "longitude";
   }>>;
   label: z.ZodString;
   help: z.ZodOptional<z.ZodString>;
@@ -1209,6 +1209,18 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
 /** One field of a group. */
 type SetupField = z.output<typeof setupFieldSchema>;
 //#endregion
+//#region ../contracts/dist/pairing.d.ts
+/**
+ * Something else the owner may do about a question than answer it, as a button under its fields:
+ * have another code sent. Pressing it carries the flow on without the fields.
+ */
+declare const pairingActionSchema: z.ZodObject<{
+  id: z.ZodString;
+  label: z.ZodString;
+}, z.core.$strip>;
+/** Something else the owner may do about a question than answer it. */
+type PairingAction = z.output<typeof pairingActionSchema>;
+//#endregion
 //#region ../contracts/dist/serial.d.ts
 /** What a device of a `serial` driver keeps in its config: its port, and how it is spoken. */
 declare const serialDeviceConfigSchema: z.ZodObject<{
@@ -1217,11 +1229,11 @@ declare const serialDeviceConfigSchema: z.ZodObject<{
     baudRate: z.ZodInt;
     dataBits: z.ZodDefault<z.ZodUnion<readonly [z.ZodLiteral<5>, z.ZodLiteral<6>, z.ZodLiteral<7>, z.ZodLiteral<8>]>>;
     parity: z.ZodDefault<z.ZodEnum<{
-      space: "space";
       none: "none";
       even: "even";
       odd: "odd";
       mark: "mark";
+      space: "space";
     }>>;
     stopBits: z.ZodDefault<z.ZodUnion<readonly [z.ZodLiteral<1>, z.ZodLiteral<1.5>, z.ZodLiteral<2>]>>;
     flowControl: z.ZodDefault<z.ZodEnum<{
@@ -1253,8 +1265,8 @@ declare const serialLineSchema: z.ZodObject<{
   baudRate: z.ZodInt;
   dataBits: z.ZodDefault<z.ZodUnion<readonly [z.ZodLiteral<5>, z.ZodLiteral<6>, z.ZodLiteral<7>, z.ZodLiteral<8>]>>;
   parity: z.ZodDefault<z.ZodEnum<{
-    space: "space";
     none: "none";
+    space: "space";
     even: "even";
     odd: "odd";
     mark: "mark";
@@ -2527,11 +2539,16 @@ type ConnectionDevice = {
 /**
  * The device wants something more - a password, a user - asked with these fields. `pending` is
  * whatever the module needs to carry on; it comes back with the answers.
+ *
+ * `actions` are buttons under the fields, for what the owner may do instead of answering: have
+ * another code sent. One pressed comes back to `answer` as `context.action`, with no answers. A
+ * platform older than the SDK 2.0.1 does not show them, so a flow must be able to go on without.
  */
 type ModuleAskStep = {
   readonly kind: 'ask';
   readonly message: string;
   readonly fields: readonly SetupField[];
+  readonly actions?: readonly PairingAction[];
   readonly pending: JsonObject;
 };
 /**
@@ -2568,6 +2585,13 @@ type ConnectionStepContext = {
   /** Ends the step: the owner gave up, or it took too long. */
   readonly signal: AbortSignal;
 };
+/** What `answer` is handed beside its arguments, in a connection's module and an account's alike. */
+type ModuleAnswerContext = {
+  /** Ends the step: the owner gave up, or it took too long. */
+  readonly signal: AbortSignal;
+  /** The action pressed instead of answering, by its id; absent when the fields were answered. */
+  readonly action?: string;
+};
 /** What recognising a device of a connection does, as its module writes it. */
 type ConnectionModule = {
   /**
@@ -2577,11 +2601,11 @@ type ConnectionModule = {
    */
   readonly identify: (values: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
   /**
-   * Carries on after a question, with its answers.
+   * Carries on after a question, with its answers or the action pressed instead (`context.action`).
    *
    * @returns Where it stands now; the same question again, with why, for a wrong answer.
    */
-  readonly answer: (pending: JsonObject, answers: JsonObject, context: ConnectionStepContext) => Promise<ConnectionModuleStep>;
+  readonly answer: (pending: JsonObject, answers: JsonObject, context: ModuleAnswerContext) => Promise<ConnectionModuleStep>;
   /**
    * Asks whether what a `link` step waits for has happened.
    *
@@ -2645,11 +2669,11 @@ type AccountModule = {
    */
   readonly signIn: (values: JsonObject, context: AccountStepContext) => Promise<AccountModuleStep>;
   /**
-   * Carries on after a question, with its answers.
+   * Carries on after a question, with its answers or the action pressed instead (`context.action`).
    *
    * @returns Where it stands now; the same question again, with why, for a wrong answer.
    */
-  readonly answer: (pending: JsonObject, answers: JsonObject, context: AccountStepContext) => Promise<AccountModuleStep>;
+  readonly answer: (pending: JsonObject, answers: JsonObject, context: ModuleAnswerContext) => Promise<AccountModuleStep>;
   /**
    * Asks whether the page the owner was sent to was approved.
    *
@@ -2925,4 +2949,4 @@ export declare function defineConnectionModule(factory: ConnectionFactory): Conn
  */
 export declare function defineStreamModule(factory: StreamFactory): StreamFactory;
 //#endregion
-export type { AccountFactory, AccountHandle, AccountIdentity, AccountModule, AccountModuleStep, AccountStepContext, AdoptionJudge, AdoptionJudgeFactory, AdoptionVerdict, BluetoothAdvert, BluetoothAdvertInput, BluetoothGattDatabase, BluetoothProxyConnectArgs, BluetoothProxyConnectReply, BluetoothProxyExchangeArgs, BluetoothProxyFilterArgs, BluetoothProxyGattEvent, BluetoothProxyGattEventInput, BluetoothProxyInstallArgs, BluetoothProxyLinkArgs, BluetoothProxyNotifyArgs, BluetoothProxyProfile, BluetoothProxyReadArgs, BluetoothProxyState, BluetoothProxyWriteArgs, BluetoothScanMode, BluetoothScanner, BluetoothScannerOptions, BluetoothSighting, BundleBluetooth, BundleCodecs, BundleImages, BundleLogFn, BundleLogger, BundleSdk, Claim, CommandStep, CommandTarget, ConnectionDevice, ConnectionFactory, ConnectionModule, ConnectionModuleStep, ConnectionStepContext, DeviceDescriptor, DeviceInfo, Discovered, DiscoveryListenContext, DiscoverySource, DiscoverySourceFactory, EntityDescriptor, EntityLookup, EntityPlace, FlipperIrCode, FlipperIrFile, HistoryImport, HistoryRange, ImageBlob, InfraredCode, InfraredCodec, InfraredImportProblem, InfraredLearnArgs, InfraredProfile, InfraredProtocol, InfraredProtocolName, InfraredSendArgs, InfraredSignal, InfraredSweepArgs, InfraredSweepResult, Integration, IntegrationFactory, ListenerStatus, ManagedMqtt, ManagedMqttOptions, ManagedSocket, ManagedSocketClose, ManagedSocketHeaders, ManagedSocketOptions, ManagedUdpSocket, ManagedUdpSocketOptions, MappingContext, MdnsAnnouncement, ModuleAskStep, ModuleLinkStep, OpenMqtt, OpenRtsp, OpenSerial, OpenUdpSocket, OpenWebSocket, PaletteColour, PalettedPicture, PassedOverSighting, PastReading, PastReadings, PlatformMqtt, PlatformServices, ReportedState, RtspFrame, RtspOptions, SerialDeviceConfig, SerialLine, SerialLineInput, SerialSession, SerialSighting, Sighting, StreamFactory, StreamFrame, StreamRequest, StreamSink, StreamSource, StreamSourceSpec, StreamTrack, Transport, TransportContext, TransportFactory, TransportInbound, TransportLookContext, TransportRequest, TransportSession, TransportSpec, TransportStatus, TransportSubscription, UdpPeer };
+export type { AccountFactory, AccountHandle, AccountIdentity, AccountModule, AccountModuleStep, AccountStepContext, AdoptionJudge, AdoptionJudgeFactory, AdoptionVerdict, BluetoothAdvert, BluetoothAdvertInput, BluetoothGattDatabase, BluetoothProxyConnectArgs, BluetoothProxyConnectReply, BluetoothProxyExchangeArgs, BluetoothProxyFilterArgs, BluetoothProxyGattEvent, BluetoothProxyGattEventInput, BluetoothProxyInstallArgs, BluetoothProxyLinkArgs, BluetoothProxyNotifyArgs, BluetoothProxyProfile, BluetoothProxyReadArgs, BluetoothProxyState, BluetoothProxyWriteArgs, BluetoothScanMode, BluetoothScanner, BluetoothScannerOptions, BluetoothSighting, BundleBluetooth, BundleCodecs, BundleImages, BundleLogFn, BundleLogger, BundleSdk, Claim, CommandStep, CommandTarget, ConnectionDevice, ConnectionFactory, ConnectionModule, ConnectionModuleStep, ConnectionStepContext, DeviceDescriptor, DeviceInfo, Discovered, DiscoveryListenContext, DiscoverySource, DiscoverySourceFactory, EntityDescriptor, EntityLookup, EntityPlace, FlipperIrCode, FlipperIrFile, HistoryImport, HistoryRange, ImageBlob, InfraredCode, InfraredCodec, InfraredImportProblem, InfraredLearnArgs, InfraredProfile, InfraredProtocol, InfraredProtocolName, InfraredSendArgs, InfraredSignal, InfraredSweepArgs, InfraredSweepResult, Integration, IntegrationFactory, ListenerStatus, ManagedMqtt, ManagedMqttOptions, ManagedSocket, ManagedSocketClose, ManagedSocketHeaders, ManagedSocketOptions, ManagedUdpSocket, ManagedUdpSocketOptions, MappingContext, MdnsAnnouncement, ModuleAnswerContext, ModuleAskStep, ModuleLinkStep, OpenMqtt, OpenRtsp, OpenSerial, OpenUdpSocket, OpenWebSocket, PaletteColour, PalettedPicture, PassedOverSighting, PastReading, PastReadings, PlatformMqtt, PlatformServices, ReportedState, RtspFrame, RtspOptions, SerialDeviceConfig, SerialLine, SerialLineInput, SerialSession, SerialSighting, Sighting, StreamFactory, StreamFrame, StreamRequest, StreamSink, StreamSource, StreamSourceSpec, StreamTrack, Transport, TransportContext, TransportFactory, TransportInbound, TransportLookContext, TransportRequest, TransportSession, TransportSpec, TransportStatus, TransportSubscription, UdpPeer };

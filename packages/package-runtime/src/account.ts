@@ -31,7 +31,7 @@ import {
 } from '@nebulahome/contracts';
 
 import { bundlePathSchema } from './bundle.js';
-import type { ModuleAskStep, ModuleLinkStep } from './connection-module.js';
+import type { ModuleAnswerContext, ModuleAskStep, ModuleLinkStep } from './connection-module.js';
 import type { BundleSdk } from './sdk.js';
 
 /** The contents of `account.json`. */
@@ -145,14 +145,14 @@ export type AccountModule = {
   readonly signIn: (values: JsonObject, context: AccountStepContext) => Promise<AccountModuleStep>;
 
   /**
-   * Carries on after a question, with its answers.
+   * Carries on after a question, with its answers or the action pressed instead (`context.action`).
    *
    * @returns Where it stands now; the same question again, with why, for a wrong answer.
    */
   readonly answer: (
     pending: JsonObject,
     answers: JsonObject,
-    context: AccountStepContext,
+    context: ModuleAnswerContext,
   ) => Promise<AccountModuleStep>;
 
   /**

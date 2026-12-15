@@ -9,7 +9,7 @@
  * module keeps between steps (`pending`) the hub holds in memory only, since it may hold a
  * password.
  */
-import type { JsonObject, SetupField } from '@nebulahome/contracts';
+import type { JsonObject, PairingAction, SetupField } from '@nebulahome/contracts';
 
 import type { BundleSdk } from './sdk.js';
 
@@ -43,11 +43,16 @@ export type ConnectionDevice = {
 /**
  * The device wants something more - a password, a user - asked with these fields. `pending` is
  * whatever the module needs to carry on; it comes back with the answers.
+ *
+ * `actions` are buttons under the fields, for what the owner may do instead of answering: have
+ * another code sent. One pressed comes back to `answer` as `context.action`, with no answers. A
+ * platform older than the SDK 2.0.1 does not show them, so a flow must be able to go on without.
  */
 export type ModuleAskStep = {
   readonly kind: 'ask';
   readonly message: string;
   readonly fields: readonly SetupField[];
+  readonly actions?: readonly PairingAction[];
   readonly pending: JsonObject;
 };
 
@@ -87,6 +92,15 @@ export type ConnectionStepContext = {
   readonly signal: AbortSignal;
 };
 
+/** What `answer` is handed beside its arguments, in a connection's module and an account's alike. */
+export type ModuleAnswerContext = {
+  /** Ends the step: the owner gave up, or it took too long. */
+  readonly signal: AbortSignal;
+
+  /** The action pressed instead of answering, by its id; absent when the fields were answered. */
+  readonly action?: string;
+};
+
 /** What recognising a device of a connection does, as its module writes it. */
 export type ConnectionModule = {
   /**
@@ -100,14 +114,14 @@ export type ConnectionModule = {
   ) => Promise<ConnectionModuleStep>;
 
   /**
-   * Carries on after a question, with its answers.
+   * Carries on after a question, with its answers or the action pressed instead (`context.action`).
    *
    * @returns Where it stands now; the same question again, with why, for a wrong answer.
    */
   readonly answer: (
     pending: JsonObject,
     answers: JsonObject,
-    context: ConnectionStepContext,
+    context: ModuleAnswerContext,
   ) => Promise<ConnectionModuleStep>;
 
   /**

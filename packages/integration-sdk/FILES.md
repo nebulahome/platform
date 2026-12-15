@@ -181,9 +181,12 @@ answers a step:
 - `{ kind: 'connected', identity: { id, label }, session }` - signed in: `id` is the account's own
   at its cloud, the one a device names; `session` what to keep for the next start - tokens, a user
   id - sealed by the hub;
-- `{ kind: 'ask', message, fields, pending }` - the cloud wants more: a code it emailed, a second
-  factor. `fields` are setup fields; `pending` is anything the module needs to carry on, handed
-  back to `answer(pending, answers)` - kept in the hub's memory only, for fifteen minutes;
+- `{ kind: 'ask', message, fields, actions?, pending }` - the cloud wants more: a code it emailed, a
+  second factor. `fields` are setup fields; `pending` is anything the module needs to carry on,
+  handed back to `answer(pending, answers, context)` - kept in the hub's memory only, for fifteen
+  minutes. `actions` are up to three buttons under the fields, `{ id, label }`, for what the owner may
+  do instead of answering - have another code sent: the one pressed comes as `context.action`, with no
+  answers and the fields unchecked. Never a `boolean` field for that;
 - `{ kind: 'link', message, url, code?, pollMs, pending }` - the owner approves on the cloud's
   page; `poll(pending)` is called every `pollMs` until it answers something else;
 - `{ kind: 'failed', message, field? }` - it did not work; `field` names the one to correct.
@@ -338,9 +341,11 @@ and answers a step - the same step names an account's sign-in answers:
   key the device handed over, always sealed and never listed. The device as answered is a
   declarative driver's claim: what it is
   described with, and what the profile's templates read;
-- `{ kind: 'ask', message, fields, pending }` - the device wants more: `fields` are setup fields;
-  `pending` is anything the module needs to carry on, handed back to `answer(pending, answers)` -
-  kept in the hub's memory only, since it may hold a password;
+- `{ kind: 'ask', message, fields, actions?, pending }` - the device wants more: `fields` are setup
+  fields; `pending` is anything the module needs to carry on, handed back to
+  `answer(pending, answers, context)` - kept in the hub's memory only, since it may hold a password;
+  `actions` are buttons for what may be done instead of answering, as [an
+  account's](#accountjson---the-account-the-devices-are-reached-through) are;
 - `{ kind: 'link', message, url?, code?, pollMs, pending }` - something to do elsewhere: press the
   bridge's button; `poll(pending)` is called every `pollMs` until it answers something else;
 - `{ kind: 'failed', message, field?, canAddAnyway }` - it did not work; `field` names the one to

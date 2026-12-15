@@ -268,12 +268,15 @@ export function registerPairingRoutes(environment: RouteEnvironment, context: Ap
       const step = await answerPairing(
         forRequest(context, route.request.traceId),
         route.params.flowId,
-        route.body.answers,
+        route.body,
       );
 
       return stepped(
         route,
-        withAnswers(flow, route.body.answers, context.secretsKey),
+        // An action answers nothing: there is nothing to keep of it.
+        route.body.action === undefined
+          ? withAnswers(flow, route.body.answers, context.secretsKey)
+          : flow,
         step,
         route.params.flowId,
       );

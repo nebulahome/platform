@@ -98,14 +98,16 @@ export type PairingRunner = {
    * The step after a question.
    *
    * @param pending - What the last step kept.
-   * @param answers - The answers, secrets opened.
+   * @param answers - The answers, secrets opened; empty when an action was pressed instead.
    * @param signal - Ends the step.
+   * @param action - The action pressed, one the question offered.
    * @returns Where it stands now.
    */
   readonly answer: (
     pending: JsonObject,
     answers: JsonObject,
     signal: AbortSignal,
+    action?: string,
   ) => Promise<OwnerStep>;
 
   /**
@@ -157,6 +159,9 @@ type Flow = {
 
   /** What its last step asked, which the answers are checked against. */
   readonly fields: readonly SetupField[];
+
+  /** The actions its last step offered, by id: the only ones that may be pressed. */
+  readonly actions: readonly string[];
   readonly kind: 'ask' | 'link';
   readonly expiresAtMs: number;
 };
@@ -201,7 +206,8 @@ export class PairingService {
       client.serve(
         subject(HUB_PAIRING_ANSWER_METHOD),
         pairingAnswerRequestSchema,
-        async (request): Promise<PairingStep> => this.answer(request.flowId, request.answers),
+        async (request): Promise<PairingStep> =>
+          this.answer(request.flowId, request.answers, request.action),
         { concurrency: 4 },
       ),
       client.serve(
@@ -239,15 +245,31 @@ export class PairingService {
    *
    * @param flowId - The flow.
    * @param answers - What the owner answered, in the clear: `api` cannot know the step's fields.
+   * @param action - The action pressed instead of answering; the answers are then not read.
    * @returns The next step.
    * @throws {NotFoundError} When the flow is over or was forgotten.
-   * @throws {ValidationError} When the answers are not what the question asked.
+   * @throws {ValidationError} When the answers are not what the question asked, or it offered no
+   * such action.
    */
-  public async answer(flowId: string, answers: JsonObject): Promise<PairingStep> {
+  public async answer(flowId: string, answers: JsonObject, action?: string): Promise<PairingStep> {
     const flow = this.#flowOf(flowId);
 
     if (flow.kind !== 'ask') {
       throw new NotFoundError('That flow is not waiting on an answer', { details: { flowId } });
+    }
+
+    if (action !== undefined) {
+      if (!flow.actions.includes(action)) {
+        throw new ValidationError('The step offered no such action', { details: { action } });
+      }
+
+      this.#flows.delete(flowId);
+
+      const acted = await this.#run(flow.runner, async (signal) =>
+        flow.runner.answer(flow.pending, {}, signal, action),
+      );
+
+      return this.#after(flow.runner, flow.values, acted);
     }
 
     const checked = setupValueSchema(
@@ -377,18 +399,28 @@ export class PairingService {
       }
 
       case 'ask': {
-        const flowId = this.#keep(runner, values, step.pending, step.fields, 'ask');
+        const actions = step.actions ?? [];
+        const flowId = this.#keep(runner, values, step.pending, {
+          kind: 'ask',
+          fields: step.fields,
+          actions: actions.map((each) => each.id),
+        });
 
         return {
           kind: 'ask',
           flowId,
           message: step.message.slice(0, 1024),
           fields: [...step.fields],
+          ...(actions.length === 0 ? {} : { actions: [...actions] }),
         };
       }
 
       case 'link': {
-        const flowId = this.#keep(runner, values, step.pending, [], 'link');
+        const flowId = this.#keep(runner, values, step.pending, {
+          kind: 'link',
+          fields: [],
+          actions: [],
+        });
 
         return {
           kind: 'link',
@@ -417,16 +449,14 @@ export class PairingService {
    * @param runner - What runs it.
    * @param values - What the owner typed and answered so far, secrets sealed.
    * @param pending - What the runner keeps between steps.
-   * @param fields - What its step asked.
-   * @param kind - Whether it asked, or sent the owner elsewhere.
+   * @param waits - Whether its step asked or sent the owner elsewhere, and what it asked and offered.
    * @returns The flow's id.
    */
   #keep(
     runner: PairingRunner,
     values: JsonObject,
     pending: JsonObject,
-    fields: readonly SetupField[],
-    kind: Flow['kind'],
+    waits: Pick<Flow, 'kind' | 'fields' | 'actions'>,
   ): string {
     const flowId = randomUUID();
 
@@ -434,8 +464,7 @@ export class PairingService {
       runner,
       values,
       pending,
-      fields,
-      kind,
+      ...waits,
       expiresAtMs: this.#now() + FLOW_TTL_MS,
     });
 

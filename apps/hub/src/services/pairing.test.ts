@@ -142,6 +142,36 @@ describe('PairingService', () => {
     );
   });
 
+  it('carries on with an action the question offered, without its fields, and with no other', async () => {
+    const answered: { answers: JsonObject; action: string | undefined }[] = [];
+    const engine = engineOf({
+      vendorId: 'acme',
+      canAddAnywayOnError: false,
+      begin: () =>
+        Promise.resolve({
+          kind: 'ask',
+          message: 'A code was emailed',
+          fields: [{ key: 'code', type: 'text', label: 'Code', isRequired: true, maxLength: 16 }],
+          actions: [{ id: 'resend', label: 'Send a new code' }],
+          pending: {},
+        }),
+      answer: (pending, answers, signal, action) => {
+        answered.push({ answers, action });
+
+        return Promise.resolve({ kind: 'failed', message: 'Enough' });
+      },
+    });
+    const first = await engine.begin({ target: TARGET, values: {}, fromAccount: {} });
+
+    expect(first).toMatchObject({ actions: [{ id: 'resend', label: 'Send a new code' }] });
+
+    const flowId = first.kind === 'ask' ? first.flowId : '';
+
+    await expect(engine.answer(flowId, {}, 'format-disk')).rejects.toThrow('no such action');
+    await expect(engine.answer(flowId, {}, 'resend')).resolves.toMatchObject({ kind: 'failed' });
+    expect(answered).toEqual([{ answers: {}, action: 'resend' }]);
+  });
+
   it('turns a step that threw into a failure that may still add the device', async () => {
     const engine = engineOf({
       vendorId: 'acme',

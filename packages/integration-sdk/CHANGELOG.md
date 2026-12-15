@@ -3,6 +3,17 @@
 The SDK's version is the version of the integration contract the platform implements: a minor
 version adds to the contract, a major one breaks it, and a patch leaves it as it is.
 
+## 2.0.1
+
+A patch that adds to the contract, an exception to the rule above. All of it is optional: a bundle
+built before loads as it is, and one that uses it loads on a platform that has 2.0.0, which does not
+show the buttons.
+
+- **Actions on a question:** an `ask` step - an account module's or an identify module's - may carry
+  `actions`, up to three `{ id, label }`, drawn as buttons under its fields: have another code sent.
+  One pressed comes to `answer(pending, answers, context)` as `context.action`, with `answers` empty,
+  and the fields are not checked. `ModuleAnswerContext` types the context.
+
 ## 2.0.0
 
 Breaking: the vendor directory has a new layout, and a 1.x bundle does not load. Build it again

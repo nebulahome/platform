@@ -229,10 +229,16 @@ function moduleRunner(
      * @param pending - What the module kept.
      * @param answers - The answers, opened.
      * @param signal - Ends the step.
+     * @param action - The action pressed instead of answering.
      * @returns Where it stands.
      */
-    answer: async (pending, answers, signal) =>
-      ownerStep(await module.answer(pending, answers, { signal })),
+    answer: async (pending, answers, signal, action) =>
+      ownerStep(
+        await module.answer(pending, answers, {
+          signal,
+          ...(action === undefined ? {} : { action }),
+        }),
+      ),
     ...(poll === undefined
       ? {}
       : {

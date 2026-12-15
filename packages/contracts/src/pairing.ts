@@ -50,9 +50,25 @@ export const pairingResultSchema = z.discriminatedUnion('type', [
 export type PairingResult = z.output<typeof pairingResultSchema>;
 
 /**
+ * Something else the owner may do about a question than answer it, as a button under its fields:
+ * have another code sent. Pressing it carries the flow on without the fields.
+ */
+export const pairingActionSchema = z.object({
+  /** What the module is told was pressed. */
+  id: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/u),
+
+  /** What the button says. */
+  label: z.string().min(1).max(64),
+});
+
+/** Something else the owner may do about a question than answer it. */
+export type PairingAction = z.output<typeof pairingActionSchema>;
+
+/**
  * Where a flow stands: what the interface shows next.
  *
- * - `ask`: more fields (a password, a user, a code the cloud emailed), answered under `flowId`.
+ * - `ask`: more fields (a password, a user, a code the cloud emailed), answered under `flowId`, and
+ *   the `actions` offered beside answering, when there are any.
  * - `link`: something to do elsewhere (press the bridge button, approve on a page); the interface
  *   opens `url` when there is one, shows `code` when there is one, and polls every `pollMs`.
  * - `connected`: done, with its result.
@@ -65,6 +81,7 @@ export const pairingStepSchema = z.discriminatedUnion('kind', [
     flowId: z.uuid(),
     message: z.string().min(1).max(1024),
     fields: z.array(setupFieldSchema).min(1).max(8),
+    actions: z.array(pairingActionSchema).max(3).optional(),
   }),
   z.object({
     kind: z.literal('link'),
@@ -118,10 +135,11 @@ export const pairingBeginRequestSchema = z.strictObject({
 /** `svc.hub.pairing_begin`. */
 export type PairingBeginRequest = z.output<typeof pairingBeginRequestSchema>;
 
-/** `svc.hub.pairing_answer`. */
+/** `svc.hub.pairing_answer`: the answers, or the `action` pressed instead of giving them. */
 export const pairingAnswerRequestSchema = z.strictObject({
   flowId: z.uuid(),
   answers: jsonObjectSchema,
+  action: pairingActionSchema.shape.id.optional(),
 });
 
 /** `svc.hub.pairing_answer`. */

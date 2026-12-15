@@ -315,10 +315,11 @@ export function fillingFromAccount(
      * @param pending - What the last step kept.
      * @param answers - The answers, opened.
      * @param signal - Ends the step.
+     * @param action - The action pressed instead of answering.
      * @returns Where it stands.
      */
-    answer: async (pending, answers, signal) =>
-      withFilled(await runner.answer(pending, answers, signal)),
+    answer: async (pending, answers, signal, action) =>
+      withFilled(await runner.answer(pending, answers, signal, action)),
     ...(poll === undefined
       ? {}
       : {
