@@ -70,6 +70,12 @@ import { IconButton } from './icon-button.js';
  * Closing, the dialog is gone at once - closed, or unmounted with whatever held it - so what fades
  * out with its backdrop is a copy of it as it last looked (`fadeOut`), taken before the render that
  * closes it has emptied it (`Closing`).
+ *
+ * One dialog opening as another closes - a wizard going on to a dialog of its own - takes over its
+ * backdrop: two that faded past each other let the page show through for a moment (`handOver`).
+ *
+ * While it is open the card follows the height of what it holds (`useFollowedHeight`), so a step that
+ * takes the place of another slides it to its new height instead of snapping it there.
  */
 /** What a card of a dialog is drawn as: the dialog's own, and the one beside it. */
 const CARD =
@@ -98,6 +104,128 @@ const PAIR_WIDTH = {
   picker: 'w-[min(94vw,59rem)]',
   xlarge: 'w-[min(94vw,59rem)]',
 } as const;
+
+/** The last dialog opened, and when: how one that closes after it knows it was replaced. */
+let lastOpened: { readonly element: HTMLDialogElement; readonly at: number } | null = null;
+
+/** How close to each other one dialog closes and another opens to be a replacement: one press. */
+const SAME_PRESS_MS = 100;
+
+/**
+ * Keeps the backdrop as it is when one dialog takes the place of another: the one that comes has it
+ * whole from the start, and the copy that fades out leaves without one.
+ *
+ * @param next - The dialog that comes.
+ * @param ghost - The copy of the one that goes.
+ */
+function handOver(next: HTMLDialogElement, ghost: Element): void {
+  next.toggleAttribute('data-replaces', true);
+  ghost.toggleAttribute('data-replaced', true);
+}
+
+/**
+ * Opens a dialog, taking over the backdrop of one fading out.
+ *
+ * @param element - The dialog.
+ */
+function openModal(element: HTMLDialogElement): void {
+  const ghost = globalThis.document.querySelector('.modal-ghost');
+
+  element.toggleAttribute('data-replaces', false);
+
+  if (ghost !== null) {
+    handOver(element, ghost);
+  }
+
+  element.showModal();
+  lastOpened = { element, at: performance.now() };
+}
+
+/**
+ * Follows the height of what a dialog holds. The height is set as `--modal-height`, which the
+ * dialog's class reads and slides to; until it is first measured, and in a layout that does not
+ * follow, the dialog is as tall as the browser makes it.
+ *
+ * Each part is measured, not the card: the card is as tall as the dialog, which is what is moving.
+ * While a part of it slides open by itself (`Collapse`) the dialog goes along at once, since sliding
+ * after something that slides is always late and cuts off the foot.
+ *
+ * @param dialog - The dialog.
+ * @param parts - What its card is made of, top to bottom; those not drawn are null.
+ * @param isFollowing - Whether this layout follows.
+ * @param hasFooter - Whether the foot is drawn, which changes what there is to measure.
+ */
+function useFollowedHeight(
+  dialog: RefObject<HTMLDialogElement | null>,
+  parts: readonly RefObject<HTMLElement | null>[],
+  isFollowing: boolean,
+  hasFooter: boolean,
+): void {
+  useLayoutEffect(() => {
+    const element = dialog.current;
+
+    if (!isFollowing || element === null || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+
+    const heights = new Map<Element, number>();
+    let moves = 0;
+
+    /** Moves the dialog to the height of its parts; shut, it has none. */
+    const follow = (): void => {
+      const content = [...heights.values()].reduce((sum, height) => sum + height, 0);
+
+      if (content === 0) {
+        element.style.removeProperty('--modal-height');
+
+        return;
+      }
+
+      const style = globalThis.getComputedStyle(element);
+      const edges =
+        Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
+      const isSliding = element
+        .getAnimations({ subtree: true })
+        .some(
+          (each) =>
+            each instanceof CSSTransition && each.transitionProperty === 'grid-template-rows',
+        );
+      const move = (moves += 1);
+
+      element.toggleAttribute('data-still', isSliding);
+      // Not scrolled while it moves: it is shorter than what it holds for a moment.
+      element.toggleAttribute('data-moving', true);
+      element.style.setProperty('--modal-height', `${String(Math.ceil(content + edges))}px`);
+
+      void Promise.allSettled(
+        element.getAnimations().map(async (animation) => animation.finished),
+      ).then(() => {
+        if (move === moves) {
+          element.toggleAttribute('data-moving', false);
+        }
+      });
+    };
+
+    const observer = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        heights.set(entry.target, entry.borderBoxSize[0]?.blockSize ?? 0);
+      }
+
+      follow();
+    });
+
+    for (const part of parts) {
+      if (part.current !== null) {
+        observer.observe(part.current);
+      }
+    }
+
+    return () => {
+      observer.disconnect();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the parts are the same refs every time.
+  }, [dialog, isFollowing, hasFooter]);
+}
 
 /** A copy of a dialog as it last looked, and how far its scrolled boxes were scrolled. */
 type Snapshot = {
@@ -151,6 +279,10 @@ function fadeOut(snapshot: Snapshot): void {
     ghost.remove();
 
     return;
+  }
+
+  if (lastOpened?.element.open === true && performance.now() - lastOpened.at < SAME_PRESS_MS) {
+    handOver(lastOpened.element, ghost);
   }
 
   const boxes = [ghost, ...ghost.querySelectorAll('*')];
@@ -404,6 +536,14 @@ export function Modal(props: ModalProps) {
   const isPaired = aside !== undefined && aside !== null;
   const isBare = layout === 'bare';
 
+  // What the card is made of, measured for its height: the plain layout is one part.
+  const head = useRef<HTMLElement>(null);
+  const content = useRef<HTMLDivElement>(null);
+  const foot = useRef<HTMLElement>(null);
+  const isFollowing = !isPaired && (layout === 'plain' || layout === 'card');
+
+  useFollowedHeight(dialog, [head, content, foot], isFollowing, footer !== undefined);
+
   // Whether the press that is about to become a click started on the backdrop. A release outside
   // the card only counts when the press was outside it too.
   const pressedBackdrop = useRef(false);
@@ -417,7 +557,7 @@ export function Modal(props: ModalProps) {
     const element = dialog.current;
 
     if (isOpen && element !== null && !element.open) {
-      element.showModal();
+      openModal(element);
     }
   }, [isOpen]);
 
@@ -567,8 +707,11 @@ export function Modal(props: ModalProps) {
   );
 
   const card = (
-    <div className="flex max-h-[88vh] flex-col">
-      <header className="flex shrink-0 items-center gap-3.5 border-b border-border px-6 py-5">
+    <div className="flex h-full max-h-[88vh] flex-col">
+      <header
+        ref={head}
+        className="flex shrink-0 items-center gap-3.5 border-b border-border px-6 py-5"
+      >
         {lead}
         <div className="flex min-w-0 grow flex-col gap-0.5">
           <h2 id={titleId} className="truncate text-headline-sm font-medium">
@@ -587,12 +730,17 @@ export function Modal(props: ModalProps) {
       </header>
 
       {/* Positioned for the same reason as the sectioned body. */}
-      <div className="relative flex min-h-0 grow flex-col gap-5 overflow-y-auto px-6 py-5.5">
-        {children}
+      <div className="relative min-h-0 grow overflow-y-auto in-data-moving:overflow-hidden">
+        <div ref={content} className="flex flex-col gap-5 px-6 py-5.5">
+          {children}
+        </div>
       </div>
 
       {footer === undefined ? null : (
-        <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-3.5">
+        <footer
+          ref={foot}
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-border px-6 py-3.5"
+        >
           {footer}
         </footer>
       )}
@@ -606,7 +754,7 @@ export function Modal(props: ModalProps) {
   ) : layout === 'card' ? (
     card
   ) : (
-    <div className="flex flex-col gap-5 p-6">
+    <div ref={content} className="flex flex-col gap-5 p-6">
       <div className="flex items-start gap-3.5">
         {lead}
         <div className="flex min-w-0 grow flex-col gap-1.5">
@@ -655,6 +803,11 @@ export function Modal(props: ModalProps) {
           isPaired || isBare
             ? cn(DIALOG, FRAME, !isBare && 'open:animate-dialog-in')
             : dialogBox({ size }),
+          isFollowing &&
+            cn(
+              'transition-[height] duration-250 ease-out data-moving:overflow-hidden data-still:transition-none',
+              layout === 'card' ? 'h-[min(var(--modal-height),88vh)]' : 'h-(--modal-height)',
+            ),
           className,
         )}
       >

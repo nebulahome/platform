@@ -7,6 +7,8 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
 
+import { RadioMark } from './radio-mark.js';
+
 /** What the choice needs. */
 export type ChoiceCardProps = {
   /** Whether it is the one picked. */
@@ -62,15 +64,7 @@ export function ChoiceCard(props: ChoiceCardProps) {
           props.className,
         )}
       >
-        <span
-          aria-hidden="true"
-          className={cn(
-            'flex size-4.5 shrink-0 items-center justify-center rounded-full border-[1.5px]',
-            isDisabled ? 'invisible' : isChosen ? 'border-primary' : 'border-foreground-subtle',
-          )}
-        >
-          {isChosen ? <span className="size-2 rounded-full bg-primary" /> : null}
-        </span>
+        <RadioMark isChosen={isChosen} {...(isDisabled ? { className: 'invisible' } : {})} />
         <span className="flex min-w-0 grow items-center gap-3">{children}</span>
         {trailing === undefined ? null : (
           <span className="flex shrink-0 items-center gap-3 text-ui-sm text-foreground-muted">

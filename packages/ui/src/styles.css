@@ -1919,16 +1919,44 @@
   }
 }
 
-/* With less motion a dialog comes and goes at once; the copy is then removed straight away. */
-[data-motion='reduced'] :is(dialog, .modal-ghost),
-[data-motion='reduced'] :is(dialog, .modal-ghost)::backdrop {
+/* One dialog taking the place of another keeps the backdrop: whole at once, and taken off the copy. */
+dialog[data-replaces]::backdrop {
   animation: none;
+}
+
+.modal-ghost[data-replaced]::backdrop {
+  display: none;
+}
+
+/*
+ * A wizard's step (`add-device-wizard.tsx`) fades in as it takes the place of the one before. The
+ * stepper, its first part, is the same from step to step and stays. A `contents` fieldset draws no
+ * box to fade, so what it holds does.
+ */
+.step-body > :not(:first-child),
+.step-body > fieldset > * {
+  animation: fade-in 220ms ease-out;
+}
+
+/*
+ * With less motion a dialog comes, changes height and goes at once; the copy is then removed straight
+ * away.
+ */
+[data-motion='reduced'] :is(dialog, .modal-ghost),
+[data-motion='reduced'] :is(dialog, .modal-ghost)::backdrop,
+[data-motion='reduced'] .step-body > :not(:first-child),
+[data-motion='reduced'] .step-body > fieldset > * {
+  animation: none;
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion='full']) :is(dialog, .modal-ghost),
-  :root:not([data-motion='full']) :is(dialog, .modal-ghost)::backdrop {
+  :root:not([data-motion='full']) :is(dialog, .modal-ghost)::backdrop,
+  :root:not([data-motion='full']) .step-body > :not(:first-child),
+  :root:not([data-motion='full']) .step-body > fieldset > * {
     animation: none;
+    transition: none;
   }
 }
 

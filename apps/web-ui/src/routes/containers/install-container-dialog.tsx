@@ -33,6 +33,7 @@ import {
   cn,
   IconButton,
   Modal,
+  RadioMark,
   SearchField,
   Segmented,
   SelectField,
@@ -261,15 +262,7 @@ function ImageSearch(props: ImageSearchProps) {
                     : 'border-transparent hover:bg-surface-raised',
                 )}
               >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'flex size-4 shrink-0 items-center justify-center rounded-full border',
-                    isPicked ? 'border-primary' : 'border-border-strong',
-                  )}
-                >
-                  {isPicked ? <span className="size-2 rounded-full bg-primary" /> : null}
-                </span>
+                <RadioMark isChosen={isPicked} />
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-field border border-border-strong bg-surface-raised text-cyan">
                   <AppIcon id="container" size={17} />
                 </span>

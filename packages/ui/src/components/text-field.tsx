@@ -10,7 +10,7 @@
  * {@link controlFace}: this file is the input and nothing else, which is why there is so little
  * of it.
  */
-import type { InputHTMLAttributes, ReactNode } from 'react';
+import type { InputHTMLAttributes, ReactNode, Ref } from 'react';
 
 import { cn } from '../lib/cn.js';
 import { controlFace, type ControlFaceVariants } from '../lib/control-face.js';
@@ -37,6 +37,9 @@ export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'id' | 
 
     /** A word at the right of the box, inside it: the unit of what is typed - `seconds`. */
     readonly trail?: string;
+
+    /** The input, for a list that hangs off it. */
+    readonly ref?: Ref<HTMLInputElement>;
   };
 
 /**
