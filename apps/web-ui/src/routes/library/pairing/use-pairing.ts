@@ -11,10 +11,16 @@
 import { useMutation } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 
-import type { JsonObject, PairingResult, PairingStep, SetupGroup } from '@nebulahome/contracts';
+import type {
+  JsonObject,
+  PairingAction,
+  PairingResult,
+  PairingStep,
+  SetupGroup,
+} from '@nebulahome/contracts';
 
 import { toMessage } from '@/lib/error-message';
-import { answerPairing, cancelPairing, pollPairing } from '@/library/api';
+import { actOnPairing, answerPairing, cancelPairing, pollPairing } from '@/library/api';
 import {
   errorsByField,
   initialDraft,
@@ -24,20 +30,21 @@ import {
   type SetupDraft,
 } from '@/library/setup-values';
 
-/** Where a flow stands. */
+/**
+ * Where a flow stands. While the hub is being asked it stays where it was (`Pairing.isBusy`), so
+ * what is on screen waits in its place instead of giving way to a wait and then to the next step.
+ */
 export type PairingStage =
   /** Nothing begun, or back at the caller's form: the caller draws it. */
   | { readonly kind: 'idle' }
 
-  /** The hub is being asked; nothing to answer yet. */
-  | { readonly kind: 'waiting' }
-
-  /** More fields, answered under the flow's id. */
+  /** More fields, answered under the flow's id, and what may be done instead of answering. */
   | {
       readonly kind: 'ask';
       readonly flowId: string;
       readonly message: string;
       readonly group: SetupGroup;
+      readonly actions: readonly PairingAction[];
     }
 
   /** Something to do elsewhere; the hub is asked again every `pollMs`. */
@@ -90,6 +97,9 @@ export type Pairing = {
   /** Whether the hub is being asked. */
   readonly isBusy: boolean;
 
+  /** The action it is being asked for, by id; null when it is asked anything else, or nothing. */
+  readonly busyAction: string | null;
+
   /**
    * Starts the flow; a flow still open is forgotten first.
    *
@@ -109,8 +119,15 @@ export type Pairing = {
   readonly answer: () => void;
 
   /**
+   * Presses one of the question's actions instead of answering it.
+   *
+   * @param action - Its id.
+   */
+  readonly act: (action: string) => void;
+
+  /**
    * Puts the caller's form back (after a failure, or to change what was typed), forgetting a flow
-   * still open.
+   * still open and whatever the hub is still to answer.
    */
   readonly reset: () => void;
 
@@ -147,6 +164,7 @@ const stageOf = (step: PairingStep): PairingStage => {
         flowId: step.flowId,
         message: step.message,
         group: { constants: {}, fields: [...step.fields] },
+        actions: step.actions ?? [],
       };
     case 'link':
       return {
@@ -176,6 +194,18 @@ const stageOf = (step: PairingStep): PairingStage => {
 const answersOf = (stage: PairingStage): SetupDraft =>
   stage.kind === 'ask' ? initialDraft(stage.group) : {};
 
+/** One request to the hub. */
+type Sending = {
+  /** Sends it. */
+  readonly request: () => Promise<PairingStep>;
+
+  /** Which run of the flow it is of: an answer to a run given up is not followed. */
+  readonly run: number;
+
+  /** The action it presses, when it is one. */
+  readonly action?: string;
+};
+
 /**
  * Holds one pairing flow. The flow is cancelled on the hub when the component unmounts midway, so
  * the hub forgets what it holds (a password among it).
@@ -192,6 +222,8 @@ export function usePairing(options: PairingOptions = {}): Pairing {
   const [problem, setProblem] = useState<string | null>(null);
   // Read by the unmount clean-up, which sees only its first render's values otherwise.
   const openFlow = useRef<string | null>(null);
+  // Counts up each time the flow is given up, so an answer that arrives after is told apart.
+  const run = useRef(0);
   const onConnected = useRef(options.onConnected);
 
   useEffect(() => {
@@ -223,19 +255,37 @@ export function usePairing(options: PairingOptions = {}): Pairing {
     /**
      * Asks the hub.
      *
-     * @param request - The request to send.
+     * @param sending - The request to send.
      * @returns Its answer.
      */
-    mutationFn: async (request: () => Promise<PairingStep>): Promise<PairingStep> => request(),
-    onSuccess: follow,
+    mutationFn: async (sending: Sending): Promise<PairingStep> => sending.request(),
+
+    /**
+     * Moves on, unless the flow was given up meanwhile: then the hub is told to forget it.
+     *
+     * @param step - The hub's answer.
+     * @param sending - What it answers.
+     */
+    onSuccess: (step: PairingStep, sending: Sending): void => {
+      if (sending.run === run.current) {
+        follow(step);
+      } else if ('flowId' in step) {
+        cancelPairing(step.flowId).catch(() => undefined);
+      }
+    },
 
     /**
      * Puts the server's word under the fields it names: the question's while one is asked, else
      * the caller's form's. A flow the server no longer knows ends back at the caller's form.
      *
      * @param error - What the request threw.
+     * @param sending - The request.
      */
-    onError: (error: unknown): void => {
+    onError: (error: unknown, sending: Sending): void => {
+      if (sending.run !== run.current) {
+        return;
+      }
+
       const isAnswering = stage.kind === 'ask';
       const byField = errorsByField(serverIssuesOf(error), isAnswering ? 'answers' : 'values');
       const isAboutFields = Object.keys(byField).length > 0;
@@ -284,6 +334,8 @@ export function usePairing(options: PairingOptions = {}): Pairing {
 
   useEffect(
     () => (): void => {
+      run.current += 1;
+
       if (openFlow.current !== null) {
         // Best effort: a flow the hub already forgot needs no cancelling.
         cancelPairing(openFlow.current).catch(() => undefined);
@@ -302,11 +354,12 @@ export function usePairing(options: PairingOptions = {}): Pairing {
   };
 
   return {
-    stage: send.isPending && stage.kind !== 'ask' ? { kind: 'waiting' } : stage,
+    stage,
     answers,
     errors,
     problem,
     isBusy: send.isPending,
+    busyAction: send.isPending ? (send.variables.action ?? null) : null,
     /**
      * Starts the flow.
      *
@@ -316,8 +369,7 @@ export function usePairing(options: PairingOptions = {}): Pairing {
       forget();
       setErrors({});
       setProblem(null);
-      setStage({ kind: 'idle' });
-      send.mutate(request);
+      send.mutate({ request, run: run.current });
     },
     /**
      * Changes one answer.
@@ -343,12 +395,47 @@ export function usePairing(options: PairingOptions = {}): Pairing {
         const { flowId } = stage;
         const values: JsonObject = reading.values;
 
-        send.mutate(async () => answerPairing(flowId, values));
+        send.mutate({
+          /**
+           * Sends the answers.
+           *
+           * @returns The next step.
+           */
+          request: async () => answerPairing(flowId, values),
+          run: run.current,
+        });
       }
+    },
+    /**
+     * Presses an action.
+     *
+     * @param action - Its id.
+     */
+    act: (action) => {
+      if (stage.kind !== 'ask') {
+        return;
+      }
+
+      const { flowId } = stage;
+
+      setErrors({});
+      setProblem(null);
+      send.mutate({
+        /**
+         * Presses the action.
+         *
+         * @returns The next step.
+         */
+        request: async () => actOnPairing(flowId, action),
+        run: run.current,
+        action,
+      });
     },
     /** Back to the caller's form. */
     reset: () => {
       forget();
+      run.current += 1;
+      send.reset();
       setStage({ kind: 'idle' });
       setProblem(null);
     },

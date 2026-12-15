@@ -75,10 +75,12 @@ export function EditConnectionDialog(props: EditConnectionDialogProps) {
   const host = connection?.fields.find((field) => field.use === 'host');
   const oldAddress = host === undefined ? undefined : stored[host.key];
 
-  const isForm = stage.kind === 'idle' || stage.kind === 'failed' || stage.kind === 'waiting';
+  const isForm = stage.kind === 'idle' || stage.kind === 'failed';
   const isSaved = stage.kind === 'connected';
+  // What went wrong last time is not said while it is tried again.
+  const hasFailed = stage.kind === 'failed' && !pairing.isBusy;
   const failure =
-    stage.kind === 'failed' && (stage.field === undefined || !(stage.field in draft))
+    stage.kind === 'failed' && hasFailed && (stage.field === undefined || !(stage.field in draft))
       ? stage.message
       : pairing.problem;
 
@@ -136,7 +138,11 @@ export function EditConnectionDialog(props: EditConnectionDialogProps) {
                 {t('common.cancel', 'Cancel')}
               </Button>
               {stage.kind === 'link' ? null : (
-                <Button isBusy={pairing.isBusy} disabled={pairing.isBusy} onClick={save}>
+                <Button
+                  isBusy={pairing.isBusy && pairing.busyAction === null}
+                  disabled={pairing.isBusy}
+                  onClick={save}
+                >
                   {t('common.save', 'Save')}
                 </Button>
               )}
@@ -159,18 +165,20 @@ export function EditConnectionDialog(props: EditConnectionDialogProps) {
 
       {device === null || vendor === undefined || connection === undefined ? null : isForm ||
         isSaved ? (
-        <ConnectionFields
-          vendor={vendor}
-          connection={connection}
-          draft={draft}
-          errors={{ ...pairing.errors, ...formErrors }}
-          onChange={(key, value) => {
-            setDraft((current) => ({ ...current, [key]: value }));
-          }}
-          fromAccount={{}}
-          onFromAccountChange={() => undefined}
-          kept={kept}
-        />
+        <fieldset disabled={pairing.isBusy} className="contents">
+          <ConnectionFields
+            vendor={vendor}
+            connection={connection}
+            draft={draft}
+            errors={{ ...pairing.errors, ...formErrors }}
+            onChange={(key, value) => {
+              setDraft((current) => ({ ...current, [key]: value }));
+            }}
+            fromAccount={{}}
+            onFromAccountChange={() => undefined}
+            kept={kept}
+          />
+        </fieldset>
       ) : null}
 
       <PairingSteps pairing={pairing} />
@@ -195,7 +203,7 @@ export function EditConnectionDialog(props: EditConnectionDialogProps) {
       ) : null}
 
       {failure === null ? null : <FormMessage>{failure}</FormMessage>}
-      {stage.kind === 'failed' && device !== null && typeof oldAddress === 'string' ? (
+      {hasFailed && device !== null && typeof oldAddress === 'string' ? (
         <p className="text-ui-sm text-foreground-muted">
           {t('library.editConnection.staysAt', '{{name}} stays at {{address}}.', {
             name: device.name,

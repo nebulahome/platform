@@ -148,10 +148,11 @@ export function BluetoothFlow(props: BrokerFlowProps) {
               )}
         </EmptyLine>
       ) : (
-        <div
+        <fieldset
+          disabled={add.isPending}
           role="radiogroup"
           aria-label={t('library.addDevice.broker.nearbyTitle', 'Nearby devices')}
-          className="flex max-h-80 flex-col gap-2 overflow-y-auto"
+          className="flex max-h-80 min-w-0 flex-col gap-2 overflow-y-auto"
         >
           {rows.map((item) => {
             const isInHouse = item.deviceId !== null;
@@ -193,7 +194,7 @@ export function BluetoothFlow(props: BrokerFlowProps) {
               </ChoiceCard>
             );
           })}
-        </div>
+        </fieldset>
       )}
       {heardBy.length === 0 ? null : (
         <p className="text-caption text-foreground-subtle">

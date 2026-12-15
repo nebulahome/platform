@@ -6577,7 +6577,6 @@
       "accountDescription": "Scegli un account in cui hai già fatto l'accesso, o accedi a un altro.",
       "neededTitle": "Da inserire: {{fields}}",
       "waitingTitle": "In attesa del dispositivo",
-      "recognisingTitle": "Riconoscimento del dispositivo",
       "noAnswerTitle": "Nessuna risposta",
       "alreadyAdded": "Già aggiunto",
       "alreadyAddedNote": "{{address}} è {{name}}, aggiunto in precedenza. Prova un altro indirizzo, o aprilo.",
@@ -6659,8 +6658,7 @@
       "reachedAddress": "Raggiunto {{address}}",
       "openThePage": "Apri la pagina",
       "waitingForTheDevice": "In attesa del dispositivo",
-      "waitingForApproval": "In attesa dell'approvazione",
-      "waitingForAnAnswer": "In attesa di una risposta…"
+      "waitingForApproval": "In attesa dell'approvazione"
     }
   },
   "live": {

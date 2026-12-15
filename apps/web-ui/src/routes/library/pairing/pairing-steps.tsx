@@ -6,7 +6,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, FormMessage } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage } from '@nebulahome/ui';
 
 import type { Pairing } from '@/routes/library/pairing/use-pairing';
 import { SetupForm } from '@/routes/library/setup-form';
@@ -21,9 +21,6 @@ export type PairingStepsProps = {
    * none to show (a cloud sign-in).
    */
   readonly reached?: string;
-
-  /** What the wait says while the hub is being asked; the hub's own words otherwise. */
-  readonly waitingLabel?: string;
 };
 
 /**
@@ -60,18 +57,8 @@ function StatusLine(props: {
  */
 export function PairingSteps(props: PairingStepsProps) {
   const { t } = useTranslation();
-  const { pairing, reached, waitingLabel } = props;
+  const { pairing, reached } = props;
   const { stage } = pairing;
-
-  if (stage.kind === 'waiting') {
-    return (
-      <ul role="status" className="flex flex-col gap-3 rounded-inner border border-border p-4">
-        <StatusLine state="waiting">
-          {waitingLabel ?? t('library.pairing.waitingForAnAnswer', 'Waiting for an answer…')}
-        </StatusLine>
-      </ul>
-    );
-  }
 
   if (stage.kind === 'ask') {
     return (
@@ -84,13 +71,32 @@ export function PairingSteps(props: PairingStepsProps) {
           )}
           <StatusLine state="needs">{stage.message}</StatusLine>
         </ul>
-        <SetupForm
-          group={stage.group}
-          draft={pairing.answers}
-          errors={pairing.errors}
-          kept={[]}
-          onChange={pairing.changeAnswer}
-        />
+        <fieldset disabled={pairing.isBusy} className="contents">
+          <SetupForm
+            group={stage.group}
+            draft={pairing.answers}
+            errors={pairing.errors}
+            kept={[]}
+            onChange={pairing.changeAnswer}
+          />
+          {stage.actions.length === 0 ? null : (
+            <div className="flex flex-wrap gap-2">
+              {stage.actions.map((action) => (
+                <Button
+                  key={action.id}
+                  variant="ghost"
+                  size="compact"
+                  isBusy={pairing.busyAction === action.id}
+                  onClick={() => {
+                    pairing.act(action.id);
+                  }}
+                >
+                  {action.label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </fieldset>
         {pairing.problem === null ? null : <FormMessage>{pairing.problem}</FormMessage>}
       </div>
     );

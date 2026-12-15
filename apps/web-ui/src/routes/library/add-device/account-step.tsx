@@ -101,8 +101,11 @@ export function AccountStep(props: AccountStepProps) {
     }
   };
 
+  // What went wrong last time is not said while it is tried again (`problem` is cleared by itself).
   const failure =
-    stage.kind === 'failed' && (stage.field === undefined || !(stage.field in draft))
+    stage.kind === 'failed' &&
+    !pairing.isBusy &&
+    (stage.field === undefined || !(stage.field in draft))
       ? stage.message
       : pairing.problem;
 
@@ -111,7 +114,11 @@ export function AccountStep(props: AccountStepProps) {
       <StepHead {...props.head} />
 
       {isSigningIn ? null : (
-        <div role="radiogroup" className="flex flex-col gap-2">
+        <fieldset
+          disabled={pairing.isBusy}
+          role="radiogroup"
+          className="flex min-w-0 flex-col gap-2"
+        >
           {signedIn.map((each) => (
             <ChoiceCard
               key={each.id}
@@ -185,7 +192,7 @@ export function AccountStep(props: AccountStepProps) {
               </span>
             </ChoiceCard>
           ) : null}
-        </div>
+        </fieldset>
       )}
 
       <PairingSteps pairing={pairing} />
@@ -194,7 +201,7 @@ export function AccountStep(props: AccountStepProps) {
       <StepFooter
         host={props.footer}
         onBack={
-          isSigningIn
+          isSigningIn || pairing.isBusy
             ? () => {
                 pairing.reset();
               }
@@ -204,7 +211,8 @@ export function AccountStep(props: AccountStepProps) {
         {stage.kind === 'link' ? null : (
           <ContinueButton
             onClick={next}
-            isBusy={pairing.isBusy}
+            isBusy={pairing.isBusy && pairing.busyAction === null}
+            disabled={pairing.isBusy}
             {...(pick === 'new' && stage.kind !== 'ask'
               ? { label: t('library.addDevice.signIn', 'Sign in') }
               : {})}

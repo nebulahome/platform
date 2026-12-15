@@ -238,65 +238,67 @@ export function ModbusFlow(props: BrokerFlowProps) {
           'Where it is, and the template that says what its registers mean.',
         )}
       />
-      <div className="grid gap-3.5 sm:grid-cols-[minmax(0,1fr)_7rem_6rem]">
-        <TextField
-          label={t('brokers.modbus.address', 'Address')}
-          placeholder="192.168.1.60"
-          value={host}
-          className="font-mono"
-          onChange={(event) => {
-            setHost(event.target.value);
-            identify.reset();
-          }}
-        />
-        <TextField
-          label={t('brokers.modbus.port', 'Port')}
-          inputMode="numeric"
-          value={port}
-          error={isPortValid ? undefined : '1–65535'}
-          onChange={(event) => {
-            setPort(event.target.value.trim());
-            identify.reset();
-          }}
-        />
-        <TextField
-          label={t('brokers.modbus.unitId', 'Unit ID')}
-          inputMode="numeric"
-          value={unit}
-          error={isUnitValid ? undefined : '1–247'}
-          onChange={(event) => {
-            setUnit(event.target.value.trim());
-            identify.reset();
-          }}
-        />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented
-          label={t('brokers.modbus.framing', 'Framing')}
-          value={framing}
-          onChange={(value) => {
-            setFraming(value);
-            identify.reset();
-          }}
-          options={[
-            { value: 'tcp', label: 'Modbus TCP' },
-            { value: 'rtu', label: t('brokers.modbus.rtuOverTcp', 'RTU over TCP') },
-          ]}
-        />
-        <Button
-          variant="ghost"
-          isBusy={identify.isPending}
-          disabled={target === null || identify.isPending}
-          onClick={() => {
-            if (target !== null) {
-              identify.mutate(target);
-            }
-          }}
-        >
-          <AppIcon id="radio" size={15} />
-          {t('brokers.modbus.ask', 'Ask the device')}
-        </Button>
-      </div>
+      <fieldset disabled={identify.isPending} className="contents">
+        <div className="grid gap-3.5 sm:grid-cols-[minmax(0,1fr)_7rem_6rem]">
+          <TextField
+            label={t('brokers.modbus.address', 'Address')}
+            placeholder="192.168.1.60"
+            value={host}
+            className="font-mono"
+            onChange={(event) => {
+              setHost(event.target.value);
+              identify.reset();
+            }}
+          />
+          <TextField
+            label={t('brokers.modbus.port', 'Port')}
+            inputMode="numeric"
+            value={port}
+            error={isPortValid ? undefined : '1–65535'}
+            onChange={(event) => {
+              setPort(event.target.value.trim());
+              identify.reset();
+            }}
+          />
+          <TextField
+            label={t('brokers.modbus.unitId', 'Unit ID')}
+            inputMode="numeric"
+            value={unit}
+            error={isUnitValid ? undefined : '1–247'}
+            onChange={(event) => {
+              setUnit(event.target.value.trim());
+              identify.reset();
+            }}
+          />
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Segmented
+            label={t('brokers.modbus.framing', 'Framing')}
+            value={framing}
+            onChange={(value) => {
+              setFraming(value);
+              identify.reset();
+            }}
+            options={[
+              { value: 'tcp', label: 'Modbus TCP' },
+              { value: 'rtu', label: t('brokers.modbus.rtuOverTcp', 'RTU over TCP') },
+            ]}
+          />
+          <Button
+            variant="ghost"
+            isBusy={identify.isPending}
+            disabled={target === null || identify.isPending}
+            onClick={() => {
+              if (target !== null) {
+                identify.mutate(target);
+              }
+            }}
+          >
+            <AppIcon id="radio" size={15} />
+            {t('brokers.modbus.ask', 'Ask the device')}
+          </Button>
+        </div>
+      </fieldset>
 
       {reply === undefined && askFailure === null ? null : (
         <div className="flex items-start gap-3 rounded-inner border border-border bg-surface-raised px-3.5 py-3">

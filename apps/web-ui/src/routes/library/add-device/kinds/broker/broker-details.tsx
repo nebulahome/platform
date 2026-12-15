@@ -284,35 +284,37 @@ export function BrokerDetails(props: BrokerDetailsProps) {
             : t('library.addDevice.changeLater', 'You can change all of this later.')
         }
       />
-      {isOptionsStep && driver !== undefined ? (
-        <OptionRows
-          group={driver.options}
-          draft={details.options}
-          errors={errors.options}
-          onChange={(key, value) => {
-            setDetails((current) => ({
-              ...current,
-              options: { ...current.options, [key]: value },
-            }));
-          }}
-        />
-      ) : (
-        <DetailsStep
-          vendor={vendor}
-          connection={connection}
-          candidate={null}
-          {...(props.summary === undefined ? {} : { summary: props.summary })}
-          {...(props.slug === undefined ? {} : { slug: props.slug })}
-          details={details}
-          onChange={(next) => {
-            setDetails((current) => ({ ...current, ...next }));
-          }}
-          errors={errors}
-          needsModel={needsModel}
-          options={placement === 'details' ? driver?.options : undefined}
-          canCreateTags={props.canCreateTags}
-        />
-      )}
+      <fieldset disabled={save.isPending} className="contents">
+        {isOptionsStep && driver !== undefined ? (
+          <OptionRows
+            group={driver.options}
+            draft={details.options}
+            errors={errors.options}
+            onChange={(key, value) => {
+              setDetails((current) => ({
+                ...current,
+                options: { ...current.options, [key]: value },
+              }));
+            }}
+          />
+        ) : (
+          <DetailsStep
+            vendor={vendor}
+            connection={connection}
+            candidate={null}
+            {...(props.summary === undefined ? {} : { summary: props.summary })}
+            {...(props.slug === undefined ? {} : { slug: props.slug })}
+            details={details}
+            onChange={(next) => {
+              setDetails((current) => ({ ...current, ...next }));
+            }}
+            errors={errors}
+            needsModel={needsModel}
+            options={placement === 'details' ? driver?.options : undefined}
+            canCreateTags={props.canCreateTags}
+          />
+        )}
+      </fieldset>
       {errors.general === undefined ? null : <FormMessage>{errors.general}</FormMessage>}
       <StepFooter
         host={footer}

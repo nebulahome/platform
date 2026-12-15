@@ -74,13 +74,19 @@ export function AccountDialog(props: AccountDialogProps) {
   }));
   const [formErrors, setFormErrors] = useState<Readonly<Record<string, string>>>({});
   // The form, which still holds what was typed: after a failure only what is wrong is corrected.
-  const isForm = stage.kind === 'idle' || stage.kind === 'failed' || stage.kind === 'waiting';
+  const isForm = stage.kind === 'idle' || stage.kind === 'failed';
   const blamed =
     stage.kind === 'failed' &&
     stage.field !== undefined &&
     fields.fields.some((field) => field.key === stage.field);
-  const problem =
-    stage.kind === 'failed' && !blamed ? stage.message : isForm ? pairing.problem : null;
+  // What went wrong last time is not said while it is tried again.
+  const problem = pairing.isBusy
+    ? null
+    : stage.kind === 'failed' && !blamed
+      ? stage.message
+      : isForm
+        ? pairing.problem
+        : null;
 
   /** Reads what is on screen and sends it, when nothing is wrong. */
   const submit = (): void => {
@@ -138,7 +144,11 @@ export function AccountDialog(props: AccountDialogProps) {
               {t('common.cancel', 'Cancel')}
             </Button>
             {stage.kind === 'link' ? null : (
-              <Button isBusy={pairing.isBusy} disabled={pairing.isBusy} onClick={submit}>
+              <Button
+                isBusy={pairing.isBusy && pairing.busyAction === null}
+                disabled={pairing.isBusy}
+                onClick={submit}
+              >
                 {stage.kind === 'ask'
                   ? t('common.confirm', 'Confirm')
                   : t('library.accountDialog.signIn', 'Sign in')}
@@ -150,13 +160,15 @@ export function AccountDialog(props: AccountDialogProps) {
     >
       <div className="flex flex-col gap-4">
         {isForm ? (
-          <SetupForm
-            group={fields}
-            draft={draft}
-            errors={{ ...pairing.errors, ...formErrors }}
-            kept={[]}
-            onChange={change}
-          />
+          <fieldset disabled={pairing.isBusy} className="contents">
+            <SetupForm
+              group={fields}
+              draft={draft}
+              errors={{ ...pairing.errors, ...formErrors }}
+              kept={[]}
+              onChange={change}
+            />
+          </fieldset>
         ) : null}
 
         <PairingSteps pairing={pairing} />

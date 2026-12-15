@@ -117,7 +117,7 @@ export function TwinChoice(props: TwinChoiceProps) {
           onSelect={() => {
             props.onChange(true);
           }}
-          className="items-start py-3.5"
+          className="py-3.5"
         >
           <span className="flex flex-col gap-0.5">
             <span className="text-ui font-medium text-foreground">
@@ -138,7 +138,7 @@ export function TwinChoice(props: TwinChoiceProps) {
           onSelect={() => {
             props.onChange(false);
           }}
-          className="items-start py-3.5"
+          className="py-3.5"
         >
           <span className="flex flex-col gap-0.5">
             <span className="text-ui font-medium text-foreground">
@@ -200,7 +200,7 @@ export function NoAnswer(props: NoAnswerProps) {
           <AppIcon id="refresh-cw" size={14} />
           {t('library.addDevice.tryAgain', 'Try again')}
         </Button>
-        <Button variant="bare" size="compact" onClick={props.onAddAnyway}>
+        <Button variant="bare" size="compact" disabled={props.isBusy} onClick={props.onAddAnyway}>
           {t('library.addDevice.addItAnyway', 'Add it anyway')}
         </Button>
       </span>

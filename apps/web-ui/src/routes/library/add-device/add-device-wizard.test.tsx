@@ -3,7 +3,7 @@
  * recognition and what it ends in, Details and Options, against a mocked API.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -12,6 +12,7 @@ import type {
   DiscoveredDevice,
   IntegrationKind,
   IntegrationVendorView,
+  PairingStep,
   SetupField,
 } from '@nebulahome/contracts';
 
@@ -22,6 +23,7 @@ import {
   beginConnectionPairing,
   createDevice,
   fetchDevices,
+  fetchDiscovered,
 } from '@/library/api';
 import { aConnection, aDevice, aVendor } from '@/testing/fixtures';
 
@@ -239,6 +241,64 @@ describe('the Add device wizard', () => {
         options: { ledOff: false },
       }),
     );
+  });
+
+  it('keeps the form in its place while the hub asks, and Back gives the wait up', async () => {
+    let answer: (step: PairingStep) => void = () => undefined;
+    vi.mocked(beginConnectionPairing).mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    renderWizard(SHELLY);
+
+    recognise('192.168.1.66');
+
+    expect(await screen.findByText('Nebula is asking 192.168.1.66 what it is.')).toBeTruthy();
+    const address = screen.getByRole('combobox', { name: /Address/u });
+    const next = screen.getByRole('button', { name: /Continue/u });
+
+    expect(address.closest('fieldset')?.disabled).toBe(true);
+    expect(next.getAttribute('aria-busy')).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: /Back/u }));
+
+    expect(address.closest('fieldset')?.disabled).toBe(false);
+    expect((address as HTMLInputElement).value).toBe('192.168.1.66');
+
+    // What the hub says after that is not followed.
+    await act(async () => {
+      answer({ kind: 'connected', result: { type: 'candidates', candidates: [recognised()] } });
+      await Promise.resolve();
+    });
+    expect(screen.getByText('Network address')).toBeTruthy();
+    expect(screen.queryByText('Name and room')).toBeNull();
+  });
+
+  it('floats the devices heard over the dialog, the focus left in the field', async () => {
+    vi.mocked(fetchDiscovered).mockResolvedValue([
+      recognised({ id: 'one', origin: 'listen', address: '192.168.1.70' }),
+      recognised({ id: 'two', origin: 'listen', address: '192.168.1.71' }),
+    ]);
+    const onClose = vi.fn();
+    renderWizard(SHELLY, onClose);
+    const address = screen.getByRole('combobox', { name: /Address/u });
+
+    address.focus();
+    const list = await screen.findByRole('listbox', { name: 'Found on your network' });
+
+    // Out of the form, so it takes no room in it, and in the dialog, which makes the rest inert.
+    expect(list.closest('[data-popover]')?.parentElement?.tagName).toBe('DIALOG');
+    expect(document.activeElement).toBe(address);
+
+    fireEvent.keyDown(address, { key: 'Escape' });
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(address, { key: 'ArrowDown' });
+    fireEvent.keyDown(address, { key: 'Enter' });
+    expect((address as HTMLInputElement).value).toMatch(/^192\.168\.1\.7[01]$/u);
+    expect(screen.queryByRole('listbox')).toBeNull();
   });
 
   it('asks for the password when the device reports one, and answers in the same flow', async () => {

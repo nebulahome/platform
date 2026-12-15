@@ -4,13 +4,13 @@
  * list opens on focus, narrows as the caller filters it by what is typed, and a pick fills the
  * field; typing something that is not listed is allowed too.
  *
- * The list sits in the flow under the field rather than floating over the dialog, so it scrolls
- * with the step and is never cut by the dialog's edge.
+ * The list floats over the dialog in the kit's {@link Popover}, as a dropdown's does, so opening it
+ * moves nothing. The focus stays in the field: every key is handled there.
  */
-import { useId, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { cn, Kbd, TextField } from '@nebulahome/ui';
+import { cn, Kbd, Popover, TextField } from '@nebulahome/ui';
 
 /** One suggestion. */
 export type ComboboxOption = {
@@ -67,7 +67,7 @@ export type ComboboxProps = {
 };
 
 /**
- * Renders the field and, while it has focus and something to suggest, the list under it.
+ * Renders the field and, while it has focus and something to suggest, the list hanging off it.
  *
  * @param props - See {@link ComboboxProps}.
  * @returns The field.
@@ -75,11 +75,20 @@ export type ComboboxProps = {
 export function Combobox(props: ComboboxProps) {
   const { t } = useTranslation();
   const listId = useId();
+  const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLUListElement>(null);
   const [isOpen, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const { options } = props;
   const isShown = isOpen && options.length > 0;
   const current = Math.min(active, options.length - 1);
+
+  // The arrows move past what the list shows: it follows them.
+  useEffect(() => {
+    if (isShown) {
+      list.current?.children[current]?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [isShown, current]);
 
   /**
    * Picks a suggestion and closes the list.
@@ -120,12 +129,13 @@ export function Combobox(props: ComboboxProps) {
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <>
       <TextField
+        ref={field}
         label={props.label}
         value={props.value}
         placeholder={props.placeholder}
-        hint={isShown ? undefined : props.hint}
+        hint={props.hint}
         error={props.error}
         required={props.required}
         autoComplete="off"
@@ -139,6 +149,10 @@ export function Combobox(props: ComboboxProps) {
         onFocus={() => {
           setOpen(true);
         }}
+        // Still focused after a pick or Escape: a press opens it again, as a dropdown's does.
+        onClick={() => {
+          setOpen(true);
+        }}
         onBlur={() => {
           setOpen(false);
         }}
@@ -150,67 +164,74 @@ export function Combobox(props: ComboboxProps) {
         onKeyDown={onKeyDown}
       />
 
-      {isShown ? (
-        <div className="flex flex-col overflow-hidden rounded-inner border border-border bg-surface-raised">
-          <div className="flex items-center justify-between px-3.5 pt-3 pb-1.5 font-mono text-mono-caption tracking-wide text-foreground-subtle uppercase">
-            <span>{props.listTitle}</span>
-            {props.listCount === undefined ? null : <span>{props.listCount}</span>}
-          </div>
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label={props.listTitle}
-            className="flex max-h-60 flex-col overflow-y-auto px-1.5 pb-1.5"
-          >
-            {options.map((option, index) => (
-              <li
-                key={option.id}
-                id={`${listId}-${String(index)}`}
-                role="option"
-                aria-selected={index === current}
-                className={cn(
-                  'flex cursor-pointer items-center gap-3 rounded-field px-2.5 py-2',
-                  index === current ? 'bg-surface-high' : 'hover:bg-surface-high/60',
-                )}
-                // Down, not click: a click lands after the field's blur has closed the list.
-                onMouseDown={(event) => {
-                  event.preventDefault();
-                  pick(option);
-                }}
-                onMouseEnter={() => {
-                  setActive(index);
-                }}
-              >
-                {option.lead === undefined ? null : (
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-field border border-border text-foreground-muted">
-                    {option.lead}
-                  </span>
-                )}
-                <span className="flex min-w-0 grow flex-col">
-                  <span className="truncate text-ui font-medium text-foreground">
-                    {option.label}
-                  </span>
-                  {option.detail === undefined ? null : (
-                    <span className="truncate font-mono text-mono-caption text-foreground-muted">
-                      {option.detail}
-                    </span>
-                  )}
-                </span>
-                {index === current ? (
-                  <span className="shrink-0">
-                    <Kbd>{t('library.addDevice.enterKey', 'Enter')}</Kbd>
-                  </span>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          {props.listHint === undefined ? null : (
-            <p className="border-t border-border px-3.5 py-2 text-caption text-foreground-subtle">
-              {props.listHint}
-            </p>
-          )}
+      <Popover
+        anchor={field}
+        isOpen={isShown}
+        onClose={() => {
+          setOpen(false);
+        }}
+        label={props.listTitle}
+      >
+        <div className="flex shrink-0 items-center justify-between px-3.5 pt-3 pb-1.5 font-mono text-mono-caption tracking-wide text-foreground-subtle uppercase">
+          <span>{props.listTitle}</span>
+          {props.listCount === undefined ? null : <span>{props.listCount}</span>}
         </div>
-      ) : null}
-    </div>
+        <ul
+          ref={list}
+          id={listId}
+          role="listbox"
+          aria-label={props.listTitle}
+          // A press on the list - its scrollbar too - leaves the focus in the field.
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
+          className="flex max-h-60 min-h-0 flex-col overflow-y-auto px-1.5 pb-1.5"
+        >
+          {options.map((option, index) => (
+            <li
+              key={option.id}
+              id={`${listId}-${String(index)}`}
+              role="option"
+              aria-selected={index === current}
+              className={cn(
+                'flex cursor-pointer items-center gap-3 rounded-field px-2.5 py-2',
+                index === current ? 'bg-surface-high' : 'hover:bg-surface-high/60',
+              )}
+              // Down, not click: a click lands after the field's blur has closed the list.
+              onMouseDown={() => {
+                pick(option);
+              }}
+              onMouseEnter={() => {
+                setActive(index);
+              }}
+            >
+              {option.lead === undefined ? null : (
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-field border border-border text-foreground-muted">
+                  {option.lead}
+                </span>
+              )}
+              <span className="flex min-w-0 grow flex-col">
+                <span className="truncate text-ui font-medium text-foreground">{option.label}</span>
+                {option.detail === undefined ? null : (
+                  <span className="truncate font-mono text-mono-caption text-foreground-muted">
+                    {option.detail}
+                  </span>
+                )}
+              </span>
+              {index === current ? (
+                <span className="shrink-0">
+                  <Kbd>{t('library.addDevice.enterKey', 'Enter')}</Kbd>
+                </span>
+              ) : null}
+            </li>
+          ))}
+        </ul>
+        {props.listHint === undefined ? null : (
+          <p className="shrink-0 border-t border-border px-3.5 py-2 text-caption text-foreground-subtle">
+            {props.listHint}
+          </p>
+        )}
+      </Popover>
+    </>
   );
 }

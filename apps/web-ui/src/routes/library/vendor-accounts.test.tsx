@@ -8,9 +8,11 @@ import {
   type DeviceRemoval,
   type IntegrationAccountView,
   type IntegrationVendorView,
+  type PairingStep,
 } from '@nebulahome/contracts';
 
 import {
+  actOnPairing,
   answerPairing,
   beginAccountSignIn,
   cancelPairing,
@@ -27,6 +29,7 @@ vi.mock('@/library/api', async (importOriginal) => ({
   // The query keys, and what the removal preview's modules read at load.
   ...(await importOriginal<object>()),
   beginAccountSignIn: vi.fn(),
+  actOnPairing: vi.fn(),
   answerPairing: vi.fn(),
   pollPairing: vi.fn(),
   cancelPairing: vi.fn(() => Promise.resolve()),
@@ -178,6 +181,31 @@ describe('VendorAccounts', () => {
       code: '123456',
     });
     expect(cancelPairing).not.toHaveBeenCalled();
+  });
+
+  it('has another code sent by a button, with no code typed', async () => {
+    const asked: PairingStep = {
+      kind: 'ask',
+      flowId: '8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b',
+      message: 'ECOVACS emailed a code',
+      fields: [{ key: 'code', type: 'text', label: 'Code', isRequired: true, maxLength: 16 }],
+      actions: [{ id: 'resend', label: 'Send a new code' }],
+    };
+    vi.mocked(beginAccountSignIn).mockResolvedValue(asked);
+    vi.mocked(actOnPairing).mockResolvedValue({ ...asked, message: 'A new code was sent' });
+    renderPanel(ecovacs());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    fireEvent.change(await screen.findByLabelText(/Email/u), {
+      target: { value: 'owner@example.com' },
+    });
+    fireEvent.change(screen.getByLabelText(/Password/u), { target: { value: 'hunter2' } });
+    fireEvent.click(last(screen.getAllByRole('button', { name: 'Sign in' })));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send a new code' }));
+
+    expect(await screen.findByText('A new code was sent')).toBeTruthy();
+    expect(actOnPairing).toHaveBeenCalledWith('8f0e2c1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b', 'resend');
+    expect(answerPairing).not.toHaveBeenCalled();
   });
 
   it('cancels a sign-in shut while it waits on the owner', async () => {

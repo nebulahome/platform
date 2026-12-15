@@ -336,10 +336,12 @@ function still(stage: PairingStage, answers: Record<string, string> = {}): Pairi
     answers,
     errors: {},
     problem: null,
-    isBusy: stage.kind === 'waiting',
+    isBusy: false,
+    busyAction: null,
     begin: nothing,
     changeAnswer: nothing,
     answer: nothing,
+    act: nothing,
     reset: nothing,
     follow: nothing,
   };
@@ -490,6 +492,21 @@ const ASK: PairingStage = {
       { key: 'password', type: 'secret', label: 'Password', isRequired: true, maxLength: 512 },
     ],
   },
+  actions: [],
+};
+
+/** An `ask` for a code a cloud emailed, which may send another. */
+const ASK_CODE: PairingStage = {
+  kind: 'ask',
+  flowId: '5f1d7f3c-2f7a-4f43-9a1e-0b6b3f0a8c14',
+  message: 'A verification code is needed: check your email or phone.',
+  group: {
+    constants: {},
+    fields: [
+      { key: 'code', type: 'text', label: 'Verification code', isRequired: true, maxLength: 16 },
+    ],
+  },
+  actions: [{ id: 'resend', label: 'Send a new code' }],
 };
 
 /** An `ask` for a Gen1 user and password. */
@@ -511,6 +528,7 @@ const ASK_GEN1: PairingStage = {
       { key: 'password', type: 'secret', label: 'Password', isRequired: true, maxLength: 512 },
     ],
   },
+  actions: [],
 };
 
 /** A `link`: the bridge button. */
@@ -623,19 +641,31 @@ export function AddDeviceGallery() {
                 </>
               )}
             </Frame>
-            <Frame caption="2 · Recognising" vendor={SHELLY}>
+            <Frame
+              caption="2 · Recognising"
+              vendor={SHELLY}
+              footer={<ContinueButton onClick={() => undefined} isBusy />}
+            >
               {() => (
                 <>
                   <StepHead
                     steps={['Connection', 'Address', 'Details']}
                     current={1}
-                    title="Recognising the device"
+                    title="Network address"
                     description="Nebula is asking 192.168.1.66 what it is."
                   />
-                  <PairingSteps
-                    pairing={still({ kind: 'waiting' })}
-                    waitingLabel="Nebula is asking 192.168.1.66 what it is."
-                  />
+                  <fieldset disabled className="contents">
+                    <ConnectionFields
+                      vendor={SHELLY}
+                      connection={LAN}
+                      draft={{ host: '192.168.1.66' }}
+                      errors={{}}
+                      onChange={() => undefined}
+                      fromAccount={{}}
+                      onFromAccountChange={() => undefined}
+                      hasSuggestions
+                    />
+                  </fieldset>
                 </>
               )}
             </Frame>
@@ -795,6 +825,22 @@ export function AddDeviceGallery() {
                   footer={footer}
                   onContinue={() => undefined}
                 />
+              )}
+            </Frame>
+            <Frame
+              caption="Cloud · a code emailed"
+              vendor={SWITCHBOT}
+              title="Add SwitchBot devices"
+            >
+              {() => (
+                <>
+                  <StepHead
+                    steps={['Connection', 'Account', 'Devices']}
+                    current={1}
+                    title="SwitchBot account"
+                  />
+                  <PairingSteps pairing={still(ASK_CODE)} />
+                </>
               )}
             </Frame>
             <Frame

@@ -97,7 +97,9 @@ export function VendorSetupDialog(props: VendorSetupDialogProps) {
         </>
       }
     >
-      <VendorSetupFields form={form} />
+      <fieldset disabled={form.isSaving} className="contents">
+        <VendorSetupFields form={form} />
+      </fieldset>
     </Modal>
   );
 }

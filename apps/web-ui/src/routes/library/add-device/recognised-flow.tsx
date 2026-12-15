@@ -415,39 +415,33 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
   }
 
   if (phase.kind === 'fields') {
-    const backFromFields = hasAccountStep
-      ? () => {
-          setPhase({ kind: 'account' });
-        }
-      : props.onBack;
+    // While the hub is asked, Back gives the wait up and leaves the form to be changed.
+    const backFromFields = pairing.isBusy
+      ? backToFields
+      : hasAccountStep
+        ? () => {
+            setPhase({ kind: 'account' });
+          }
+        : props.onBack;
 
-    if (stage.kind === 'waiting' || stage.kind === 'ask' || stage.kind === 'link') {
+    if (stage.kind === 'ask' || stage.kind === 'link') {
       const title =
         stage.kind === 'ask'
           ? t('library.addDevice.neededTitle', '{{fields}} needed', {
               fields: askedNames(stage.group.fields, i18n.language),
             })
-          : stage.kind === 'link'
-            ? t('library.addDevice.waitingTitle', 'Waiting for the device')
-            : t('library.addDevice.recognisingTitle', 'Recognising the device');
+          : t('library.addDevice.waitingTitle', 'Waiting for the device');
 
       return (
         <>
-          <StepHead
-            steps={steps}
-            current={current}
-            title={title}
-            {...(stage.kind === 'waiting' && address !== ''
-              ? { description: config.asking(address) }
-              : {})}
-          />
+          <StepHead steps={steps} current={current} title={title} />
           <PairingSteps pairing={pairing} {...(address === '' ? {} : { reached: address })} />
           <StepFooter host={footer} onBack={backToFields}>
             {stage.kind === 'link' ? null : (
               <ContinueButton
                 onClick={pairing.answer}
-                isBusy={pairing.isBusy}
-                disabled={stage.kind === 'waiting'}
+                isBusy={pairing.isBusy && pairing.busyAction === null}
+                disabled={pairing.isBusy}
               />
             )}
           </StepFooter>
@@ -462,7 +456,7 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
             steps={steps}
             current={current}
             title={t('library.addDevice.noAnswerTitle', 'No answer')}
-            description={stage.message}
+            description={pairing.isBusy && address !== '' ? config.asking(address) : stage.message}
           />
           <NoAnswer
             isBusy={pairing.isBusy}
@@ -478,8 +472,11 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
       );
     }
 
+    // What went wrong last time is not said while it is tried again.
     const problem =
-      stage.kind === 'failed' && (stage.field === undefined || !(stage.field in draft))
+      stage.kind === 'failed' &&
+      !pairing.isBusy &&
+      (stage.field === undefined || !(stage.field in draft))
         ? stage.message
         : pairing.problem;
 
@@ -489,28 +486,32 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
           steps={steps}
           current={current}
           title={config.fieldsTitle}
-          description={config.fieldsDescription}
+          description={
+            pairing.isBusy && address !== '' ? config.asking(address) : config.fieldsDescription
+          }
         />
-        <ConnectionFields
-          vendor={vendor}
-          connection={connection}
-          draft={draft}
-          errors={{ ...pairing.errors, ...fieldErrors }}
-          onChange={(key, value) => {
-            setDraft((currentDraft) => ({ ...currentDraft, [key]: value }));
-          }}
-          fromAccount={fromAccount}
-          onFromAccountChange={(key, id) => {
-            setFromAccount((currentFrom) => {
-              const rest = Object.fromEntries(
-                Object.entries(currentFrom).filter(([each]) => each !== key),
-              );
+        <fieldset disabled={pairing.isBusy} className="contents">
+          <ConnectionFields
+            vendor={vendor}
+            connection={connection}
+            draft={draft}
+            errors={{ ...pairing.errors, ...fieldErrors }}
+            onChange={(key, value) => {
+              setDraft((currentDraft) => ({ ...currentDraft, [key]: value }));
+            }}
+            fromAccount={fromAccount}
+            onFromAccountChange={(key, id) => {
+              setFromAccount((currentFrom) => {
+                const rest = Object.fromEntries(
+                  Object.entries(currentFrom).filter(([each]) => each !== key),
+                );
 
-              return id === null ? rest : { ...rest, [key]: id };
-            });
-          }}
-          hasSuggestions={config.hasSuggestions}
-        />
+                return id === null ? rest : { ...rest, [key]: id };
+              });
+            }}
+            hasSuggestions={config.hasSuggestions}
+          />
+        </fieldset>
         {problem === null ? null : <FormMessage>{problem}</FormMessage>}
         <StepFooter
           host={footer}
@@ -676,34 +677,36 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
               : t('library.addDevice.changeLater', 'You can change all of this later.')
         }
       />
-      {isOptionsStep && driver !== undefined ? (
-        <OptionRows
-          group={driver.options}
-          draft={details.options}
-          errors={detailsErrors.options}
-          onChange={(key, value) => {
-            setDetails((currentDetails) => ({
-              ...currentDetails,
-              options: { ...currentDetails.options, [key]: value },
-            }));
-          }}
-        />
-      ) : (
-        <DetailsStep
-          vendor={vendor}
-          connection={connection}
-          candidate={candidate}
-          {...(summary === undefined ? {} : { summary })}
-          details={details}
-          onChange={(next) => {
-            setDetails((currentDetails) => ({ ...currentDetails, ...next }));
-          }}
-          errors={detailsErrors}
-          needsModel={needsModel}
-          options={placement === 'details' ? driver?.options : undefined}
-          canCreateTags={props.canCreateTags}
-        />
-      )}
+      <fieldset disabled={save.isPending} className="contents">
+        {isOptionsStep && driver !== undefined ? (
+          <OptionRows
+            group={driver.options}
+            draft={details.options}
+            errors={detailsErrors.options}
+            onChange={(key, value) => {
+              setDetails((currentDetails) => ({
+                ...currentDetails,
+                options: { ...currentDetails.options, [key]: value },
+              }));
+            }}
+          />
+        ) : (
+          <DetailsStep
+            vendor={vendor}
+            connection={connection}
+            candidate={candidate}
+            {...(summary === undefined ? {} : { summary })}
+            details={details}
+            onChange={(next) => {
+              setDetails((currentDetails) => ({ ...currentDetails, ...next }));
+            }}
+            errors={detailsErrors}
+            needsModel={needsModel}
+            options={placement === 'details' ? driver?.options : undefined}
+            canCreateTags={props.canCreateTags}
+          />
+        )}
+      </fieldset>
       {detailsErrors.general === undefined ? null : (
         <FormMessage>{detailsErrors.general}</FormMessage>
       )}

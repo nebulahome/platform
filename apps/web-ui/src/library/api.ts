@@ -1232,6 +1232,20 @@ export async function answerPairing(flowId: string, answers: JsonObject): Promis
 }
 
 /**
+ * Presses one of the actions a pairing flow's question offers instead of answering it.
+ *
+ * @param flowId - The flow.
+ * @param action - The action's id.
+ * @returns The next step.
+ */
+export async function actOnPairing(flowId: string, action: string): Promise<PairingStep> {
+  return apiRequest(`/pairing/${flowId}/answer`, pairingStepSchema, {
+    method: 'POST',
+    body: { answers: {}, action },
+  });
+}
+
+/**
  * Asks whether what a pairing flow's `link` step waits for has happened.
  *
  * @param flowId - The flow.

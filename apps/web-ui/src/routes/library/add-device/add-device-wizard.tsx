@@ -125,7 +125,7 @@ export function AddDeviceWizard(props: AddDeviceWizardProps) {
       layout="card"
       size="form"
       // A phone gets the whole screen, Back and Continue at its foot (board AD-Phone).
-      className="max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:[&>div]:h-full max-sm:[&>div]:max-h-none"
+      className="max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none max-sm:border-0 max-sm:[&>div]:max-h-none"
       title={title}
       {...(vendor === null
         ? broker === undefined
@@ -137,84 +137,87 @@ export function AddDeviceWizard(props: AddDeviceWizardProps) {
         : { lead: <VendorLogo vendor={vendor} size={40} /> })}
       footer={<div ref={setFooter} className="contents" />}
     >
-      {vendor === null ? (
-        broker === undefined ? null : (
-          <BrokerFlow
-            broker={broker.broker}
-            vendor={null}
-            connection={null}
-            opening={broker}
-            leading={[]}
-            footer={footer}
-            onDone={onClose}
-            canCreateTags={props.canCreateTags}
-            onLine={setLine}
-          />
-        )
-      ) : Kind !== null && chosen !== null ? (
-        <Kind
-          key={chosen.id}
-          vendor={vendor}
-          connection={chosen}
-          leading={isAsked ? [connectionStep] : []}
-          footer={footer}
-          {...(isAsked
-            ? {
-                /** Back to the Connection step. */
-                onBack: () => {
-                  setChosen(null);
-                },
-              }
-            : {})}
-          onDone={onClose}
-          {...(props.found === undefined ? {} : { found: props.found })}
-          canCreateTags={props.canCreateTags}
-        />
-      ) : (
-        <>
-          <StepHead
-            steps={[connectionStep, t('library.addDevice.stepDetails', 'Details')]}
-            current={0}
-            title={connectionStep}
-            description={t(
-              'library.addDevice.connectionNote',
-              'How Nebula reaches the device. A second way can be added later and joins the same device.',
-            )}
-          />
-          <div role="radiogroup" aria-label={connectionStep} className="flex flex-col gap-2">
-            {connections.map((connection) => (
-              <ChoiceCard
-                key={connection.id}
-                isChosen={picked === connection.id}
-                onSelect={() => {
-                  setPicked(connection.id);
-                }}
-                className="items-start py-3.5"
-              >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-field border border-border bg-surface-raised text-primary">
-                  <AppIcon id={connectionIcon(connection)} size={16} />
-                </span>
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span className="text-ui font-medium text-foreground">
-                    {connectionLabel(connection)}
-                  </span>
-                  <span className="text-ui-sm text-foreground-muted">
-                    {connectionNote(connection)}
-                  </span>
-                </span>
-              </ChoiceCard>
-            ))}
-          </div>
-          <StepFooter host={footer}>
-            <ContinueButton
-              onClick={() => {
-                setChosen(connections.find((connection) => connection.id === picked) ?? null);
-              }}
-              disabled={picked === ''}
+      {/* Each step fades in as it takes the place of the one before; the stepper stays. */}
+      <div className="step-body flex flex-col gap-5">
+        {vendor === null ? (
+          broker === undefined ? null : (
+            <BrokerFlow
+              broker={broker.broker}
+              vendor={null}
+              connection={null}
+              opening={broker}
+              leading={[]}
+              footer={footer}
+              onDone={onClose}
+              canCreateTags={props.canCreateTags}
+              onLine={setLine}
             />
-          </StepFooter>
-        </>
-      )}
+          )
+        ) : Kind !== null && chosen !== null ? (
+          <Kind
+            key={chosen.id}
+            vendor={vendor}
+            connection={chosen}
+            leading={isAsked ? [connectionStep] : []}
+            footer={footer}
+            {...(isAsked
+              ? {
+                  /** Back to the Connection step. */
+                  onBack: () => {
+                    setChosen(null);
+                  },
+                }
+              : {})}
+            onDone={onClose}
+            {...(props.found === undefined ? {} : { found: props.found })}
+            canCreateTags={props.canCreateTags}
+          />
+        ) : (
+          <>
+            <StepHead
+              steps={[connectionStep, t('library.addDevice.stepDetails', 'Details')]}
+              current={0}
+              title={connectionStep}
+              description={t(
+                'library.addDevice.connectionNote',
+                'How Nebula reaches the device. A second way can be added later and joins the same device.',
+              )}
+            />
+            <div role="radiogroup" aria-label={connectionStep} className="flex flex-col gap-2">
+              {connections.map((connection) => (
+                <ChoiceCard
+                  key={connection.id}
+                  isChosen={picked === connection.id}
+                  onSelect={() => {
+                    setPicked(connection.id);
+                  }}
+                  className="py-3.5"
+                >
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-field border border-border bg-surface-raised text-primary">
+                    <AppIcon id={connectionIcon(connection)} size={16} />
+                  </span>
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span className="text-ui font-medium text-foreground">
+                      {connectionLabel(connection)}
+                    </span>
+                    <span className="text-ui-sm text-foreground-muted">
+                      {connectionNote(connection)}
+                    </span>
+                  </span>
+                </ChoiceCard>
+              ))}
+            </div>
+            <StepFooter host={footer}>
+              <ContinueButton
+                onClick={() => {
+                  setChosen(connections.find((connection) => connection.id === picked) ?? null);
+                }}
+                disabled={picked === ''}
+              />
+            </StepFooter>
+          </>
+        )}
+      </div>
     </Modal>
   );
 }

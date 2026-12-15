@@ -383,7 +383,6 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
                   </div>
                 </div>
               }
-              className="items-start"
             >
               <IconWell tone="thread">
                 <AppIcon id="plus" size={16} />
@@ -421,7 +420,6 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
                   }}
                 />
               }
-              className="items-start"
             >
               <IconWell tone="thread">
                 <AppIcon id="link-2" size={16} />
@@ -493,7 +491,6 @@ function RadioChoice(props: {
     <ChoiceCard
       isChosen={props.isChosen}
       onSelect={props.onSelect}
-      className="items-start"
       trailing={
         radio.model === null ? t('brokers.thread.setup.notRadio', 'Not a radio') : undefined
       }

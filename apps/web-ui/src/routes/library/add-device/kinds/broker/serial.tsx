@@ -217,7 +217,7 @@ export function SerialFlow(props: BrokerFlowProps) {
         onSelect={() => {
           pick({ kind: 'integration', vendor: each });
         }}
-        className="items-start py-3.5"
+        className="py-3.5"
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised font-mono text-mono-ui text-primary">
           {each.name.slice(0, 1).toUpperCase()}
@@ -270,7 +270,7 @@ export function SerialFlow(props: BrokerFlowProps) {
             onSelect={() => {
               pick({ kind: 'thread' });
             }}
-            className="items-start py-3.5"
+            className="py-3.5"
           >
             <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised">
               <ThreadLogo width={18} height={18} />
