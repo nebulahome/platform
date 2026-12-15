@@ -317,7 +317,8 @@ export class BusClient {
         const known = header ?? peekEnvelopeHeader(message.data);
 
         this.#loggerFor(known).warn(
-          { subject: message.subject, error: toBusError(error) },
+          // The error itself too: what crosses may say less than what went wrong.
+          { subject: message.subject, error: toBusError(error), err: error },
           'Request handler failed',
         );
 

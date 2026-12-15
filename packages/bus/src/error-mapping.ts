@@ -32,6 +32,13 @@ import {
 /** How long a message may be before it is truncated to fit the wire schema. */
 const MAX_MESSAGE_LENGTH = 1024;
 
+/**
+ * What the requester is told when a database query failed: the words the API has for a failure that
+ * is nobody's to act on. The query's own text names tables and carries its parameters, and every
+ * message that crosses the bus may end on a screen.
+ */
+const QUERY_FAILED_MESSAGE = 'The request could not be completed';
+
 /** Every platform error, addressable by the code it carries. */
 type NebulaErrorConstructor = new (message: string, options?: NebulaErrorOptions) => NebulaError;
 
@@ -74,12 +81,23 @@ function describeUnknown(error: unknown): string {
 }
 
 /**
+ * Whether a failure is a database query's, as drizzle throws it: the query and its parameters on the
+ * error. Told by its shape, since the bus does not know the database.
+ *
+ * @param error - Whatever was caught.
+ * @returns True for a failed query.
+ */
+function isFailedQuery(error: unknown): boolean {
+  return error instanceof Error && 'query' in error && 'params' in error;
+}
+
+/**
  * Converts a thrown value into the shape that crosses the bus.
  *
  * Anything that is not a platform error becomes `ADAPTER`: from the requester's point of view
  * the far side failed in a way this contract does not describe, which is the same situation as
  * a bad gateway and is reported with the same code rather than being dressed up as one of the
- * specific failures the caller might branch on.
+ * specific failures the caller might branch on. A failed query is `INTERNAL`, without its text.
  *
  * @param error - Whatever the handler threw.
  * @returns The wire representation of that failure.
@@ -91,6 +109,10 @@ export function toBusError(error: unknown): BusError {
       message: error.message.slice(0, MAX_MESSAGE_LENGTH),
       details: error.details,
     };
+  }
+
+  if (isFailedQuery(error)) {
+    return { code: ERROR_CODES.INTERNAL, message: QUERY_FAILED_MESSAGE, details: {} };
   }
 
   return {

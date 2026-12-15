@@ -30,6 +30,20 @@ describe('toBusError', () => {
     );
   });
 
+  it('keeps the text of a failed query, and its parameters, to itself', () => {
+    // The shape of drizzle's `DrizzleQueryError`.
+    const failed = Object.assign(new Error('Failed query: delete from "t" params: hunter2'), {
+      query: 'delete from "t"',
+      params: ['hunter2'],
+    });
+
+    expect(toBusError(failed)).toStrictEqual({
+      code: ERROR_CODES.INTERNAL,
+      message: 'The request could not be completed',
+      details: {},
+    });
+  });
+
   it('survives a thrown non-error', () => {
     expect(toBusError('something went wrong').message).toBe('something went wrong');
     expect(toBusError(undefined).message).toBe('Unknown error');
