@@ -17,13 +17,18 @@
  * batch the Hub refuses for good - a house it blocked, events it cannot read - is dropped rather
  * than sent every minute ahead of the rest. What waits is sent on shutdown, briefly; a report lost
  * to a restart only makes the Hub's count one smaller.
+ *
+ * When the Hub has install reports or registration switched off for now (`503 FEATURE_DISABLED`),
+ * the whole queue is dropped and nothing is tried again: the Hub counts only what happens once
+ * the feature is back, so an event that waited would be a count it does not want. A later install
+ * is sent as usual, and dropped again while the feature is still off.
  */
 import { openSecret, sealSecret } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { HubInstallationStore } from '../persistence/hub-installations.js';
 
-import type { CommunityHubClient, HubInstallEvent } from './hub-client.js';
+import { SwitchedOffError, type CommunityHubClient, type HubInstallEvent } from './hub-client.js';
 import { solveChallenge } from './proof-of-work.js';
 
 /** How long after an install its report goes: the next install of a plan joins the batch. */
@@ -113,6 +118,7 @@ export class HubReporter implements InstallReporter {
         this.#options.platformVersion,
       );
 
+      // 'switched-off' changes nothing here: the release is told again on the next start.
       if (outcome === 'token-refused') {
         await store.remove(hub.url, known.installationId);
       }
@@ -204,6 +210,12 @@ export class HubReporter implements InstallReporter {
           this.#failures = 0;
         }
 
+        if (outcome === 'switched-off') {
+          this.#dropSwitchedOff();
+
+          return;
+        }
+
         if (outcome === 'refused') {
           // A house the Hub blocked, or events it cannot read: sent again, they would only hold
           // up every report after them.
@@ -233,6 +245,13 @@ export class HubReporter implements InstallReporter {
           return;
         }
 
+        // Registration switched off: the same as reports switched off.
+        if (error instanceof SwitchedOffError) {
+          this.#dropSwitchedOff();
+
+          return;
+        }
+
         const retryMs = Math.min(
           (this.#options.retryMs ?? RETRY_MS) * 2 ** this.#failures,
           MAXIMUM_RETRY_MS,
@@ -248,6 +267,21 @@ export class HubReporter implements InstallReporter {
         return;
       }
     }
+  }
+
+  /**
+   * Drops every waiting event, with no retry: the Hub has the feature switched off and counts only
+   * what happens once it is back.
+   */
+  #dropSwitchedOff(): void {
+    this.#options.logger.info(
+      { events: this.#queue.length },
+      'The Community Hub has install reports switched off for now; dropped',
+    );
+    this.#queue.length = 0;
+    this.#failures = 0;
+    clearTimeout(this.#timer);
+    this.#timer = undefined;
   }
 
   /**

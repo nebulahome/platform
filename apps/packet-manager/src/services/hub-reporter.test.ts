@@ -2,8 +2,9 @@
  * Reporting installs to the Community Hub, against a Hub faked over fetch: the house registered
  * once with a proof of work and its token kept sealed, events sent in one batch, a refused token
  * renewed - and only that one forgotten -, a Hub away tried again, later after each failure, a
- * batch refused for good dropped, the release the house runs told on start, and nothing sent while
- * reports are off.
+ * batch refused for good dropped, the release the house runs told on start, nothing sent while
+ * reports are off, and everything that waits dropped - never sent later - while the Hub has
+ * registration and install reports switched off.
  */
 import { describe, expect, it, vi } from 'vitest';
 
@@ -78,6 +79,9 @@ type FakeHubState = {
   refusals: number;
   isBlocked: boolean;
 
+  /** Whether the Hub has registration and install reports switched off (its `installations` switch). */
+  isSwitchedOff: boolean;
+
   /** Run just before a token is refused. */
   beforeRefusal: () => void;
 };
@@ -102,6 +106,7 @@ function fakeHub(options: { isAway?: boolean; refusals?: number } = {}): {
     isAway: options.isAway ?? false,
     refusals: options.refusals ?? 0,
     isBlocked: false,
+    isSwitchedOff: false,
     beforeRefusal: () => undefined,
   };
   const seen = {
@@ -126,6 +131,22 @@ function fakeHub(options: { isAway?: boolean; refusals?: number } = {}): {
     }
 
     const url = String(input instanceof Request ? input.url : input);
+
+    if (state.isSwitchedOff) {
+      return Promise.resolve(
+        Response.json(
+          {
+            error: {
+              code: 'FEATURE_DISABLED',
+              message: 'House registration and install reports is temporarily unavailable',
+              details: { feature: 'installations' },
+            },
+          },
+          { status: 503 },
+        ),
+      );
+    }
+
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Record<
       string,
       unknown
@@ -384,5 +405,69 @@ describe('reporting installs', () => {
     expect(hub.registrations).toBe(0);
     expect(hub.reports).toEqual([]);
     expect(store.rows.size).toBe(0);
+  });
+
+  it('drops what waits while the Hub has reports switched off, never sends it later', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const hub = fakeHub();
+      const { reporter } = reporterOver(hub);
+
+      reporter.report(NVR);
+      await reporter.flush();
+      hub.state.isSwitchedOff = true;
+      reporter.report(ACME);
+      reporter.report({ ...NVR, version: '1.5.0', action: 'update' });
+      await reporter.flush();
+
+      const calls = hub.calls;
+
+      // No retry: an hour later nothing more was asked.
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      expect(hub.calls).toBe(calls);
+
+      // Back on: only what happens from now on is sent.
+      hub.state.isSwitchedOff = false;
+      reporter.report({ ...ACME, version: '2.1.0', action: 'update' });
+      await reporter.flush();
+
+      expect(hub.reports).toEqual([
+        { token: 'nhi_1', events: [NVR] },
+        { token: 'nhi_1', events: [{ ...ACME, version: '2.1.0', action: 'update' }] },
+      ]);
+      reporter.stop();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('drops what waits when registration is switched off, and registers once it is back', async () => {
+    vi.useFakeTimers();
+
+    try {
+      const hub = fakeHub();
+      const { reporter, store } = reporterOver(hub);
+
+      hub.state.isSwitchedOff = true;
+      reporter.report(NVR);
+      await reporter.flush();
+
+      const calls = hub.calls;
+
+      await vi.advanceTimersByTimeAsync(3_600_000);
+      expect(hub.calls).toBe(calls);
+      expect(store.rows.size).toBe(0);
+
+      hub.state.isSwitchedOff = false;
+      reporter.report(ACME);
+      await reporter.flush();
+
+      expect(hub.registrations).toBe(1);
+      expect(hub.reports).toEqual([{ token: 'nhi_1', events: [ACME] }]);
+      reporter.stop();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
