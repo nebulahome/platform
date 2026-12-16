@@ -481,6 +481,12 @@ export type ModalProps = Pick<VariantProps<typeof dialogBox>, 'size'> & {
   /** Called when the person dismisses it, by Escape, by the backdrop or by a control. */
   readonly onClose: () => void;
 
+  /**
+   * Called on Escape instead of `onClose`: a dialog with views steps back one (a question, a view
+   * opened from another) where the backdrop and the close button shut it all.
+   */
+  readonly onEscape?: () => void;
+
   /** The heading. */
   readonly title: string;
 
@@ -577,6 +583,7 @@ export function Modal(props: ModalProps) {
   const {
     isOpen,
     onClose,
+    onEscape: onEscapeGiven,
     title,
     description,
     size,
@@ -737,7 +744,7 @@ export function Modal(props: ModalProps) {
      */
     const onEscape = (event: globalThis.KeyboardEvent): void => {
       if (event.key === 'Escape') {
-        onClose();
+        (onEscapeGiven ?? onClose)();
       }
     };
 
@@ -746,7 +753,7 @@ export function Modal(props: ModalProps) {
     return () => {
       globalThis.document.removeEventListener('keydown', onEscape);
     };
-  }, [isOpen, onClose]);
+  }, [isOpen, onClose, onEscapeGiven]);
 
   /**
    * Whether a press landed outside every card: on the dialog element, or on the frame of a pair.

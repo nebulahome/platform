@@ -347,6 +347,24 @@ describe('Modal motion', () => {
     expect(animate.mock.calls[0]?.[0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   });
 
+  it('hands Escape to its own handler when given one, and keeps the rest closing', () => {
+    const onClose = vi.fn();
+    const onEscape = vi.fn();
+
+    render(
+      <Modal isOpen onClose={onClose} onEscape={onEscape} title="Edit tag" layout="card">
+        <p>the form</p>
+      </Modal>,
+    );
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onEscape).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close', hidden: true }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps one tall height when asked, and follows its content otherwise', () => {
     const { rerender } = render(
       <Modal isOpen onClose={vi.fn()} title="Pick" layout="card" height="tall" isSheetOnPhone>
