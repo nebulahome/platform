@@ -22,6 +22,7 @@ import {
   TagFormFields,
   type TagDraft,
 } from '@/routes/library/tag-form';
+import { tagPickView } from '@/routes/library/tags/tag-pick-view';
 import type { TagsDialogContext, TagsFrame, TagsView } from '@/routes/library/tags/tags-dialogs';
 import { describeTagLong, rolesCarrying } from '@/routes/library/tags/use-tag-carriers';
 
@@ -116,12 +117,12 @@ function TagFormBody(props: {
     }
 
     // After the dialog has opened, which moves the focus to its first control.
-    const frame = globalThis.requestAnimationFrame(() => {
+    const timer = globalThis.setTimeout(() => {
       name.current?.focus();
     });
 
     return () => {
-      globalThis.cancelAnimationFrame(frame);
+      globalThis.clearTimeout(timer);
     };
   }, []);
 
@@ -182,7 +183,8 @@ export function tagFormFrame(view: TagFormView, context: TagsDialogContext): Tag
 
       context.onCreated();
       context.pulse(made.id);
-      context.closeAll();
+      // Made: what does it group? From here Skip shuts the dialog - there is no way back.
+      context.go(tagPickView(made, context.house, { fresh: true }));
     } catch (error) {
       patch({ isBusy: false, problem: toMessage(error) });
     }

@@ -19,6 +19,7 @@ import { useSession } from '@/auth/session-store';
 import type { DeviceIcons } from '@/routes/library/device-icon';
 import { tagContentsFrame, type TagContentsView } from '@/routes/library/tags/tag-contents-view';
 import { tagFormFrame, type TagFormView } from '@/routes/library/tags/tag-form-view';
+import { tagPickFrame, type TagPickView } from '@/routes/library/tags/tag-pick-view';
 import type { TagHouse } from '@/routes/library/tags/use-tag-carriers';
 import { useTags } from '@/routes/library/use-tags';
 
@@ -26,7 +27,7 @@ import { useTags } from '@/routes/library/use-tags';
 export type TagsOpening = { readonly view: TagsView; readonly origin: HTMLElement | null };
 
 /** A view of the dialog, with what it holds. */
-export type TagsView = TagFormView | TagContentsView;
+export type TagsView = TagFormView | TagContentsView | TagPickView;
 
 /** What a view puts in the dialog. */
 export type TagsFrame = {
@@ -214,7 +215,9 @@ export function TagsDialogs(props: TagsDialogsProps) {
       ? tagFormFrame(view, context)
       : tag === undefined
         ? null
-        : tagContentsFrame(view, tag, context);
+        : view.kind === 'contents'
+          ? tagContentsFrame(view, tag, context)
+          : tagPickFrame(view, tag, context);
 
   if (frame === null) {
     return null;

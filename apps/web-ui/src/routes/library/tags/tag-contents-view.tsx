@@ -9,6 +9,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { TagView } from '@nebulahome/contracts';
 import {
   AppIcon,
+  Button,
   Callout,
   CheckGroup,
   GroupLabel,
@@ -17,6 +18,7 @@ import {
   ListRow,
   markMatch,
   matchesQuery,
+  ModalActions,
   ModalMark,
   playMotion,
   queryWords,
@@ -28,6 +30,7 @@ import { listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
 import { retag } from '@/routes/library/tags/retag';
 import { editTagForm } from '@/routes/library/tags/tag-form-view';
+import { tagPickView } from '@/routes/library/tags/tag-pick-view';
 import { TAG_MARK, TagGlyph, ThingGlyph } from '@/routes/library/tags/tag-tile';
 import type { TagsDialogContext, TagsFrame, TagsView } from '@/routes/library/tags/tags-dialogs';
 import {
@@ -411,5 +414,21 @@ export function tagContentsFrame(
       : {}),
     size: 'large',
     body: <TagContentsBody view={view} tag={tag} context={context} />,
+    ...(context.canWrite
+      ? {
+          footer: (
+            <ModalActions>
+              <Button
+                onClick={() => {
+                  context.go(tagPickView(tag, context.house, { back: view }));
+                }}
+              >
+                <AppIcon id="plus" size={15} />
+                {t('library.tags.add', 'Add')}
+              </Button>
+            </ModalActions>
+          ),
+        }
+      : {}),
   };
 }

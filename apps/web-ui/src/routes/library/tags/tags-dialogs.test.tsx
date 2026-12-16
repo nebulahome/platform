@@ -12,11 +12,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from '@nebulahome/ui';
 
 import {
+  createTag,
   fetchDevices,
   fetchEntities,
   fetchIcons,
   fetchTags,
   updateDevice,
+  updateEntity,
   updateTag,
 } from '@/library/api';
 import { TagsPage } from '@/routes/library/tags-page';
@@ -85,6 +87,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.clearAllMocks();
   vi.restoreAllMocks();
 });
 
@@ -199,5 +202,132 @@ describe('the tag form', () => {
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(dialog().textContent).not.toContain('loses access');
     expect(within(dialog()).getByRole('heading', { name: 'Edit tag', hidden: true })).toBeTruthy();
+  });
+});
+
+/**
+ * Opens what a tag groups from its contents' Add.
+ *
+ * @param name - The tag's name.
+ */
+function openPick(name: string): void {
+  openTag(name);
+  fireEvent.click(within(dialog()).getByRole('button', { name: 'Add', hidden: true }));
+}
+
+/**
+ * A checkbox in the dialog, by its name.
+ *
+ * @param name - What it is called.
+ * @returns It.
+ */
+function tick(name: string): HTMLElement {
+  return within(dialog()).getByRole('checkbox', { name, hidden: true });
+}
+
+describe('what a tag groups', () => {
+  it('ticks the shown devices of a room at once, mixed while only some are', () => {
+    renderPage();
+    openPick('Clima');
+
+    expect(
+      within(dialog()).getByRole('heading', { name: 'What Clima groups', hidden: true }),
+    ).toBeTruthy();
+    expect(tick('Every device in Camera').getAttribute('aria-checked')).toBe('mixed');
+
+    fireEvent.click(tick('Every device in Camera'));
+
+    expect(tick('Every device in Camera').getAttribute('aria-checked')).toBe('true');
+    expect(tick('Lampada comodino').getAttribute('aria-checked')).toBe('true');
+    expect(dialog().textContent).toContain('2 to add');
+  });
+
+  it('ticks a device and its entities apart', () => {
+    renderPage();
+    openPick('Clima');
+
+    expect(tick('Termometro cucina').getAttribute('aria-checked')).toBe('false');
+    expect(tick('Termometro cucina · Humidity').getAttribute('aria-checked')).toBe('true');
+    expect(dialog().textContent).toContain('2 of 3 entities');
+
+    fireEvent.click(tick('Termometro cucina'));
+
+    expect(tick('Termometro cucina').getAttribute('aria-checked')).toBe('true');
+    expect(tick('Termometro cucina · Humidity').getAttribute('aria-checked')).toBe('true');
+    expect(within(dialog()).getByText('Added')).toBeTruthy();
+  });
+
+  it('sends only what changed, and puts it back on Undo', async () => {
+    const success = vi.spyOn(toast, 'success');
+
+    vi.mocked(updateDevice).mockResolvedValue(TAG_SAMPLE_DEVICES[0]!);
+    vi.mocked(updateEntity).mockResolvedValue(TAG_SAMPLE_ENTITIES[0]!);
+    renderPage();
+    openPick('Clima');
+
+    const save = within(dialog()).getByRole('button', { name: 'Save', hidden: true });
+
+    expect(save.hasAttribute('disabled')).toBe(true);
+
+    fireEvent.click(tick('Termometro cucina'));
+    fireEvent.keyDown(tick('Termometro cucina · Humidity'), { key: ' ' });
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Save', hidden: true }));
+
+    await waitFor(() => {
+      expect(success).toHaveBeenCalled();
+    });
+    expect(updateDevice).toHaveBeenCalledTimes(1);
+    expect(updateDevice).toHaveBeenCalledWith('termometro-cucina', { tagIds: ['t2', 't7'] });
+    expect(updateEntity).toHaveBeenCalledTimes(1);
+    expect(updateEntity).toHaveBeenCalledWith('sensor.termometro_cucina_umidita', { tagIds: [] });
+
+    const said = success.mock.calls.at(-1)?.[0];
+
+    expect(said?.title).toBe('Clima: 1 added, 1 taken off');
+    said?.action?.onSelect();
+
+    await waitFor(() => {
+      expect(updateDevice).toHaveBeenLastCalledWith('termometro-cucina', { tagIds: ['t2'] });
+    });
+    expect(updateEntity).toHaveBeenLastCalledWith('sensor.termometro_cucina_umidita', {
+      tagIds: ['t7'],
+    });
+  });
+
+  it('asks what a new tag groups once it is made, with Skip to leave it empty', async () => {
+    const made = {
+      ...TAG_SAMPLE_TAGS[0]!,
+      id: 't11',
+      key: 'giardino',
+      name: 'Giardino',
+      deviceCount: 0,
+      entityCount: 1,
+    };
+
+    vi.mocked(createTag).mockResolvedValue(made);
+    vi.mocked(fetchTags).mockResolvedValue([...TAG_SAMPLE_TAGS, made]);
+    renderPage();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'New tag' })[0]!);
+    fireEvent.change(within(dialog()).getByRole('textbox', { name: /Name/u, hidden: true }), {
+      target: { value: 'Giardino' },
+    });
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Create tag', hidden: true }));
+
+    const heading = await within(dialog()).findByRole('heading', {
+      name: 'What Giardino groups',
+      hidden: true,
+    });
+
+    expect(heading).toBeTruthy();
+    expect(dialog().textContent).toContain('Tag made.');
+    // The first colour no tag has, and the icon the name suggests.
+    expect(createTag).toHaveBeenCalledWith({ name: 'Giardino', color: 'lime', icon: 'trees' });
+
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Skip', hidden: true }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
+    });
   });
 });

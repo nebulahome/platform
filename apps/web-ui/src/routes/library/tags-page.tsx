@@ -33,6 +33,7 @@ import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { LibraryPage } from '@/routes/library/library-page';
 import { tagContentsView } from '@/routes/library/tags/tag-contents-view';
 import { editTagForm, newTagForm } from '@/routes/library/tags/tag-form-view';
+import { tagPickView } from '@/routes/library/tags/tag-pick-view';
 import { TagGlyph, TagTile } from '@/routes/library/tags/tag-tile';
 import { TagsDialogs, type TagsOpening } from '@/routes/library/tags/tags-dialogs';
 import { carriersOf, isTagShown, useTagCarriers } from '@/routes/library/tags/use-tag-carriers';
@@ -273,6 +274,15 @@ export function TagsPage() {
                        */
                       onEdit: (tile: HTMLElement) => {
                         setOpening({ view: editTagForm(tag), origin: tile });
+                      },
+
+                      /**
+                       * Asks what an empty tag groups, out of its tile.
+                       *
+                       * @param tile - The tile.
+                       */
+                      onPick: (tile: HTMLElement) => {
+                        setOpening({ view: tagPickView(tag, house), origin: tile });
                       },
                     }
                   : {})}
