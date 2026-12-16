@@ -21,9 +21,8 @@ import {
   type ModelChoice,
   type SetupGroup,
 } from '@nebulahome/contracts';
-import { AppIcon, SelectField } from '@nebulahome/ui';
+import { AppIcon } from '@nebulahome/ui';
 
-import { roomChoices } from '@/lib/area-tree';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { initialDraft, type DraftValue, type SetupDraft } from '@/library/setup-values';
@@ -32,6 +31,7 @@ import { Combobox } from '@/routes/library/add-device/combobox';
 import { Folded, OptionRows } from '@/routes/library/add-device/option-rows';
 import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { NameIconField } from '@/routes/library/name-icon-field';
+import { RoomPicker } from '@/routes/library/room-picker';
 import { TagField } from '@/routes/library/tag-field';
 import { useAreas } from '@/routes/library/use-areas';
 
@@ -175,7 +175,7 @@ export function DetailsStep(props: DetailsStepProps) {
   const { vendor, models, details, onChange, errors } = props;
   const isInTheHouse = props.slug !== undefined;
   const { tree } = useAreas();
-  const rooms = roomChoices(tree);
+  const hasNoRoom = tree === null || tree.floors.every((floor) => floor.rooms.length === 0);
   const devices = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.devices,
     queryFn: signalled(fetchDevices),
@@ -304,12 +304,12 @@ export function DetailsStep(props: DetailsStepProps) {
         )}
       </div>
 
-      <SelectField
+      <RoomPicker
         label={t('library.addDevice.room', 'Room')}
-        options={rooms}
-        value={details.areaId ?? ''}
+        value={details.areaId}
+        hasRecents
         hint={
-          rooms.length === 1
+          hasNoRoom
             ? t(
                 'library.addDevice.noRoomsYet',
                 'No rooms yet: make the house, its floors and their rooms under Areas.',
@@ -321,8 +321,8 @@ export function DetailsStep(props: DetailsStepProps) {
                 )
               : undefined
         }
-        onChange={(value) => {
-          onChange({ areaId: value === '' ? null : value });
+        onChange={(areaId) => {
+          onChange({ areaId });
         }}
       />
 
