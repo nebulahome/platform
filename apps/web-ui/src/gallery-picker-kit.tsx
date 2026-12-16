@@ -11,6 +11,9 @@ import {
   CheckMark,
   cn,
   ColorSwatches,
+  GROUP_TILE_GRID,
+  GroupTile,
+  type GroupTileMember,
   IconWell,
   Modal,
   ModalActions,
@@ -312,6 +315,124 @@ export function SearchBoxSample() {
           ))}
         </ul>
       </Modal>
+    </div>
+  );
+}
+
+/**
+ * What the sample buttons do: nothing.
+ *
+ * @returns Nothing.
+ */
+const IGNORE = (): void => undefined;
+
+/** Glyphs for the members of a sample tile. */
+const MEMBER_ICONS = [
+  'house',
+  'tag',
+  'plus',
+  'pencil',
+  'search',
+  'map-pin',
+  'check',
+  'minus',
+] as const;
+
+/**
+ * Members for a sample tile, every third one on.
+ *
+ * @param count - How many.
+ * @param isRound - Whether they are entities.
+ * @returns The members.
+ */
+function sampleMembers(count: number, isRound = false): GroupTileMember[] {
+  return Array.from({ length: count }, (unused, index) => ({
+    key: String(index),
+    icon: <AppIcon id={MEMBER_ICONS[index % MEMBER_ICONS.length] ?? 'house'} size={15} />,
+    isOn: index % 3 === 0,
+    isRound,
+  }));
+}
+
+/**
+ * Tiles of groups: a room with a reading and eight devices, a tag, an empty tag, one that rings,
+ * one being dragged.
+ *
+ * @returns The sample.
+ */
+export function GroupTileSample() {
+  const [ring, setRing] = useState(0);
+
+  return (
+    <div className="flex w-full flex-col gap-3">
+      <div className={GROUP_TILE_GRID}>
+        <GroupTile
+          icon={<AppIcon id="house" size={20} />}
+          color="amber"
+          title="Kitchen"
+          subtitle="8 devices · 3 on"
+          aside={
+            <span className="text-headline-sm font-semibold tabular">
+              21.4°
+              <small className="mt-1 block text-ui-sm font-normal text-foreground-muted">48%</small>
+            </span>
+          }
+          members={sampleMembers(8)}
+          openLabel="Open Kitchen"
+          onOpen={IGNORE}
+          editLabel="Edit room"
+          onEdit={IGNORE}
+        />
+        <GroupTile
+          icon={<AppIcon id="tag" size={20} />}
+          color="teal"
+          title="Night lights"
+          subtitle="3 devices · 2 entities"
+          members={[...sampleMembers(3), ...sampleMembers(2, true)]}
+          openLabel="Open Night lights"
+          onOpen={IGNORE}
+          editLabel="Edit tag"
+          onEdit={IGNORE}
+        />
+        <GroupTile
+          icon={<AppIcon id="tag" size={20} />}
+          color="violet"
+          title="Guests"
+          subtitle="Nothing yet"
+          isIdle
+          emptyAction={{ label: 'Add to Guests', onPress: IGNORE }}
+          openLabel="Open Guests"
+          onOpen={IGNORE}
+          editLabel="Edit tag"
+          onEdit={IGNORE}
+        />
+        <GroupTile
+          key={ring}
+          icon={<AppIcon id="house" size={20} />}
+          color={null}
+          title="Hall"
+          subtitle="No devices"
+          isHighlighted={ring > 0}
+          openLabel="Open Hall"
+          onOpen={() => {
+            setRing(ring + 1);
+          }}
+        />
+        <GroupTile
+          icon={<AppIcon id="house" size={20} />}
+          color="blue"
+          title="Bathroom"
+          subtitle="2 devices"
+          members={sampleMembers(2)}
+          isGhost
+          openLabel="Open Bathroom"
+          onOpen={IGNORE}
+        />
+      </div>
+      <p className="text-caption text-foreground-subtle">
+        Press Hall to play its ring. Under 640 px the tiles go two to a row, without strip or
+        pencil.
+      </p>
     </div>
   );
 }

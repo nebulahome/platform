@@ -653,6 +653,58 @@
       display: none;
     }
   }
+
+  /*
+   * A tile for a group (`group-tile.tsx`): washed in its colour from the top left - `--hue`, set by
+   * a hue class - over the raised surface fading into the card's. It lifts two pixels under the
+   * pointer, its edge takes a little of its colour and a shadow falls under it. An idle group (a
+   * tag with nothing on it) is washed fainter.
+   */
+  .group-tile {
+    background:
+      radial-gradient(
+        120% 90% at 0 0,
+        color-mix(in srgb, var(--hue) 15%, transparent),
+        transparent 60%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-surface-raised) 60%, var(--color-surface)),
+        var(--color-surface) 55%
+      );
+    box-shadow: var(--shadow-edge);
+    transition:
+      transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      box-shadow 240ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 160ms,
+      opacity 160ms;
+  }
+
+  .group-tile[data-idle] {
+    background:
+      radial-gradient(
+        120% 90% at 0 0,
+        color-mix(in srgb, var(--hue) 6%, transparent),
+        transparent 60%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in srgb, var(--color-surface-raised) 50%, var(--color-surface)),
+        var(--color-surface) 55%
+      );
+  }
+
+  .group-tile:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(
+      in srgb,
+      color-mix(in srgb, var(--hue) 55%, var(--color-foreground-muted)) 18%,
+      var(--color-border-strong)
+    );
+    box-shadow:
+      var(--shadow-edge),
+      0 18px 36px -18px rgb(0 0 0 / 0.85);
+  }
 }
 
 /*

@@ -92,6 +92,13 @@ export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export { FieldShell, type FieldIds, type FieldShellProps } from './components/field-shell.js';
 export { Figure, type FigureProps } from './components/figure.js';
 export {
+  GROUP_TILE_GRID,
+  GROUP_TILE_GRID_DENSE,
+  GroupTile,
+  type GroupTileMember,
+  type GroupTileProps,
+} from './components/group-tile.js';
+export {
   DetailHero,
   HeroFact,
   HeroMark,

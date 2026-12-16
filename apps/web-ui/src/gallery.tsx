@@ -2099,6 +2099,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Group tile"
+          note="A room with a reading and eight devices (five and +3, pencil bottom right), a tag (pencil top right), an idle tag with its +, a neutral room that rings when pressed, a tile being dragged."
+        >
+          <PickerKit.GroupTileSample />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >
