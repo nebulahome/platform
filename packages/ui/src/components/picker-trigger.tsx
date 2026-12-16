@@ -3,7 +3,7 @@
  * facet summing up what is ticked. Either opens the picker's panel; a field also opens it as a
  * letter is typed, that letter already searched for.
  */
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
 
 import { cn } from '../lib/cn.js';
 import { controlFace } from '../lib/control-face.js';
@@ -14,6 +14,9 @@ import { AppIcon } from './app-icon.js';
 export type PickerTriggerProps = {
   /** `field`: a form's field; `facet`: a filter in the Filter sheet. */
   readonly look: 'field' | 'facet';
+
+  /** The button: the panel's anchor. */
+  readonly ref?: Ref<HTMLButtonElement> | undefined;
 
   readonly id?: string;
 
@@ -57,6 +60,7 @@ export type PickerTriggerProps = {
 export function PickerTrigger(props: PickerTriggerProps) {
   const {
     look,
+    ref,
     id,
     listId,
     isOpen,
@@ -111,6 +115,7 @@ export function PickerTrigger(props: PickerTriggerProps) {
 
   return (
     <button
+      ref={ref}
       type="button"
       id={id}
       role="combobox"
