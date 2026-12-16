@@ -7,7 +7,7 @@
  * For choices that carry more than words - an icon, a signal, fields of their own, a heading between
  * two of them. A name with a line under it is a `RadioGroup` of cards.
  */
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
 
 import { cn } from '../lib/cn.js';
 
@@ -104,6 +104,9 @@ export type ChoiceCardsProps = {
 
   /** Layout only: a grid, a list that scrolls. */
   readonly className?: string;
+
+  /** The group's element: for a list that scrolls its chosen choice into sight. */
+  readonly ref?: Ref<HTMLDivElement>;
 };
 
 /** Where each arrow key goes among the choices. */
@@ -121,6 +124,8 @@ const STEPS: Readonly<Record<string, number>> = {
  * @returns The group.
  */
 export function ChoiceCards(props: ChoiceCardsProps) {
+  const { label, children, className, ref } = props;
+
   /**
    * Picks the next choice, or the one before, as a radio group does. A key pressed in a choice's
    * own fields is theirs.
@@ -148,13 +153,14 @@ export function ChoiceCards(props: ChoiceCardsProps) {
 
   return (
     <div
+      ref={ref}
       role="radiogroup"
-      aria-label={props.label}
+      aria-label={label}
       tabIndex={-1}
       onKeyDown={onKeyDown}
-      className={cn('flex flex-col gap-2 focus-visible:outline-none', props.className)}
+      className={cn('flex flex-col gap-2 focus-visible:outline-none', className)}
     >
-      {props.children}
+      {children}
     </div>
   );
 }
