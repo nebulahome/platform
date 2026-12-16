@@ -62,6 +62,8 @@ const HOME: AreaView = {
   level: null,
   latitude: 45.4642,
   longitude: 9.19,
+  color: null,
+  radius: null,
   deviceCount: 0,
   entityCount: 0,
 };

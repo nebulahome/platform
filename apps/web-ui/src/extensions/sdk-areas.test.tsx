@@ -24,7 +24,7 @@ const GROUND = '0199f0e0-0000-7000-8000-000000000002';
 
 describe('areaViewsOf', () => {
   it('names each parent by its key, and keeps the owner’s order', () => {
-    const base = { icon: null, deviceCount: 0, entityCount: 0 };
+    const base = { icon: null, color: null, radius: null, deviceCount: 0, entityCount: 0 };
 
     expect(
       areaViewsOf([
@@ -111,6 +111,8 @@ describe('useAreaActions', () => {
     sortOrder: 0,
     latitude: null,
     longitude: null,
+    color: null,
+    radius: null,
   };
   const house = {
     ...base,

@@ -67,6 +67,8 @@ function area(id: string, kind: 'house' | 'floor' | 'room', name: string, parent
     level: kind === 'floor' ? 0 : null,
     latitude: null,
     longitude: null,
+    color: null,
+    radius: null,
     deviceCount: 0,
     entityCount: 0,
   };

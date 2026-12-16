@@ -19,7 +19,7 @@
 import { z } from 'zod';
 
 import { iconIdSchema } from './icons.js';
-import { tagNameSchema } from './tags.js';
+import { tagColorSchema, tagNameSchema } from './tags.js';
 
 /** The kinds, top of the tree first. Mirrors `areas_kind`. */
 export const AREA_KINDS = ['house', 'floor', 'room'] as const;
@@ -47,6 +47,18 @@ export const FLOOR_LEVEL_MAXIMUM = 200;
  * `areas_level_range`.
  */
 export const floorLevelSchema = z.int().min(FLOOR_LEVEL_MINIMUM).max(FLOOR_LEVEL_MAXIMUM);
+
+/** The smallest radius, in metres, of the map kept on the hub around the house. */
+export const HOUSE_RADIUS_MINIMUM = 100;
+
+/** The largest radius, in metres, of the map kept around the house. */
+export const HOUSE_RADIUS_MAXIMUM = 2000;
+
+/** The radius, in metres, of the map kept around a house that has not been given one. */
+export const HOUSE_RADIUS_DEFAULT = 1000;
+
+/** Validates the radius of the map kept around the house. Mirrors `areas_radius_range`. */
+export const houseRadiusSchema = z.int().min(HOUSE_RADIUS_MINIMUM).max(HOUSE_RADIUS_MAXIMUM);
 
 /** A house, a floor or a room. */
 export const areaViewSchema = z.object({
@@ -78,6 +90,18 @@ export const areaViewSchema = z.object({
   latitude: z.number().nullable(),
   longitude: z.number().nullable(),
 
+  /**
+   * A room's colour, a key of the tag palette; null for the colour of its icon, and always for
+   * the rest.
+   */
+  color: tagColorSchema.nullable(),
+
+  /**
+   * How far round the house its map is kept, in metres; null for the default
+   * ({@link HOUSE_RADIUS_DEFAULT}), and always for the rest.
+   */
+  radius: z.int().nullable(),
+
   /** How many devices are in it directly. */
   deviceCount: z.int().min(0),
 
@@ -103,8 +127,17 @@ export const areaCreateSchema = z
     level: floorLevelSchema.optional(),
     latitude: latitudeSchema.optional(),
     longitude: longitudeSchema.optional(),
+    color: tagColorSchema.optional(),
   })
   .superRefine((body, context) => {
+    if (body.kind !== 'room' && body.color !== undefined) {
+      context.addIssue({
+        code: 'custom',
+        path: ['color'],
+        message: 'Only a room has a colour',
+      });
+    }
+
     if (body.kind === 'floor' && body.level === undefined) {
       context.addIssue({
         code: 'custom',
@@ -159,7 +192,10 @@ export type AreaCreate = z.output<typeof areaCreateSchema>;
 
 /**
  * What changing an area takes: a new name, a new icon (null for none), for a floor a new number,
- * or - for a house - a new position, where nulls for both take it away. Never a kind, never a key.
+ * or - for a house - a new position, where nulls for both take it away. A room may also be given a
+ * colour (null for its icon's), moved to another floor, or put elsewhere among its siblings; the
+ * house given the radius of its map (null for the default). Never a kind, never a key. Which kind
+ * may take which field is checked by the API, which knows the kind.
  */
 export const areaUpdateSchema = z
   .object({
@@ -168,6 +204,10 @@ export const areaUpdateSchema = z
     level: floorLevelSchema,
     latitude: latitudeSchema.nullable(),
     longitude: longitudeSchema.nullable(),
+    color: tagColorSchema.nullable(),
+    radius: houseRadiusSchema.nullable(),
+    parentId: z.uuid(),
+    sortOrder: z.int().min(0).max(32767),
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, { message: 'Nothing to change' })

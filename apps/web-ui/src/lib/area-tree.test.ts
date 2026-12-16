@@ -36,6 +36,8 @@ function area(
     level: kind === 'floor' ? 0 : null,
     latitude: null,
     longitude: null,
+    color: null,
+    radius: null,
     deviceCount,
     entityCount: 0,
   };

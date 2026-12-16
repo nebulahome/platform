@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   AREA_KINDS,
+  HOUSE_RADIUS_DEFAULT,
+  HOUSE_RADIUS_MAXIMUM,
+  HOUSE_RADIUS_MINIMUM,
   areaCreateSchema,
   areaUpdateSchema,
   areaViewSchema,
@@ -104,6 +107,32 @@ describe('areaCreateSchema', () => {
       }).icon,
     ).toBe('cooking-pot');
   });
+
+  it('takes a colour from the tag palette for a room, and for nothing else', () => {
+    expect(
+      areaCreateSchema.parse({ kind: 'room', name: 'Kitchen', parentId: HOUSE_ID, color: 'teal' })
+        .color,
+    ).toBe('teal');
+    expect(
+      areaCreateSchema.safeParse({
+        kind: 'room',
+        name: 'Kitchen',
+        parentId: HOUSE_ID,
+        color: '#f00',
+      }).success,
+    ).toBe(false);
+    const floor = areaCreateSchema.safeParse({
+      kind: 'floor',
+      name: 'Ground floor',
+      parentId: HOUSE_ID,
+      level: 0,
+      color: 'teal',
+    });
+
+    expect(floor.error?.issues.map((issue) => [issue.path, issue.message])).toEqual([
+      [['color'], 'Only a room has a colour'],
+    ]);
+  });
 });
 
 describe('areaUpdateSchema', () => {
@@ -121,6 +150,36 @@ describe('areaUpdateSchema', () => {
     expect(areaUpdateSchema.safeParse({ latitude: null, longitude: null }).success).toBe(true);
     expect(areaUpdateSchema.safeParse({ latitude: 45.4 }).success).toBe(false);
     expect(areaUpdateSchema.safeParse({ latitude: 45.4, longitude: null }).success).toBe(false);
+  });
+
+  it('takes a colour, or null for the colour of the icon, from the tag palette only', () => {
+    expect(areaUpdateSchema.parse({ color: 'amber' })).toEqual({ color: 'amber' });
+    expect(areaUpdateSchema.parse({ color: null })).toEqual({ color: null });
+    expect(areaUpdateSchema.safeParse({ color: 'mauve' }).success).toBe(false);
+  });
+
+  it('takes a map radius between its bounds, or null for the default', () => {
+    expect(HOUSE_RADIUS_DEFAULT).toBe(1000);
+    expect(areaUpdateSchema.parse({ radius: HOUSE_RADIUS_MINIMUM })).toEqual({ radius: 100 });
+    expect(areaUpdateSchema.parse({ radius: HOUSE_RADIUS_MAXIMUM })).toEqual({ radius: 2000 });
+    expect(areaUpdateSchema.parse({ radius: null })).toEqual({ radius: null });
+    expect(areaUpdateSchema.safeParse({ radius: 99 }).success).toBe(false);
+    expect(areaUpdateSchema.safeParse({ radius: 2001 }).success).toBe(false);
+    expect(areaUpdateSchema.safeParse({ radius: 500.5 }).success).toBe(false);
+  });
+
+  it('moves an area under another parent, by id only', () => {
+    expect(areaUpdateSchema.parse({ parentId: HOUSE_ID })).toEqual({ parentId: HOUSE_ID });
+    expect(areaUpdateSchema.safeParse({ parentId: 'upstairs' }).success).toBe(false);
+    expect(areaUpdateSchema.safeParse({ parentId: null }).success).toBe(false);
+  });
+
+  it('puts an area elsewhere among its siblings, within a smallint', () => {
+    expect(areaUpdateSchema.parse({ sortOrder: 0 })).toEqual({ sortOrder: 0 });
+    expect(areaUpdateSchema.parse({ sortOrder: 32767 })).toEqual({ sortOrder: 32767 });
+    expect(areaUpdateSchema.safeParse({ sortOrder: -1 }).success).toBe(false);
+    expect(areaUpdateSchema.safeParse({ sortOrder: 32768 }).success).toBe(false);
+    expect(areaUpdateSchema.safeParse({ sortOrder: 1.5 }).success).toBe(false);
   });
 
   it('never takes a kind or a key: both are fixed at creation', () => {
@@ -142,11 +201,40 @@ describe('areaViewSchema', () => {
       level: null,
       latitude: 45.4,
       longitude: 9.19,
+      color: null,
+      radius: 750,
       deviceCount: 0,
       entityCount: 0,
     });
 
-    expect([view.kind, view.latitude, view.longitude]).toEqual(['house', 45.4, 9.19]);
+    expect([view.kind, view.latitude, view.longitude, view.radius]).toEqual([
+      'house',
+      45.4,
+      9.19,
+      750,
+    ]);
+  });
+
+  it("carries a room's colour, and refuses one off the palette", () => {
+    const room = {
+      id: HOUSE_ID,
+      key: 'kitchen',
+      name: 'Kitchen',
+      kind: 'room',
+      parentId: HOUSE_ID,
+      icon: null,
+      sortOrder: 110,
+      level: null,
+      latitude: null,
+      longitude: null,
+      color: 'teal',
+      radius: null,
+      deviceCount: 2,
+      entityCount: 5,
+    };
+
+    expect(areaViewSchema.parse(room).color).toBe('teal');
+    expect(areaViewSchema.safeParse({ ...room, color: '#00ffaa' }).success).toBe(false);
   });
 });
 

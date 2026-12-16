@@ -83,6 +83,8 @@ function area(
     level: kind === 'floor' ? 0 : null,
     latitude: kind === 'house' ? 45.4642 : null,
     longitude: kind === 'house' ? 9.19 : null,
+    color: null,
+    radius: null,
     deviceCount,
     entityCount: 0,
   };
