@@ -4798,6 +4798,7 @@
     "areas": {
       "areas": "Aree",
       "areasCouldNotBe": "Le aree non si sono potute leggere",
+      "climate": "{{degrees}} °C · {{humidity}}%",
       "count_many": "{{count}} aree",
       "count_one": "{{count}} area",
       "count_other": "{{count}} aree",
@@ -4806,11 +4807,14 @@
       "floors_one": "{{count}} piano",
       "floors_other": "{{count}} piani",
       "noHouseYetCreate": "Ancora nessuna casa. Creala e mettila sulla mappa, poi aggiungi i suoi piani e le stanze di ognuno; un dispositivo si mette in una stanza dalla sua finestra.",
+      "off": "Spento",
+      "on": "Acceso",
       "rooms_many": "{{count}} stanze",
       "rooms_one": "{{count}} stanza",
       "rooms_other": "{{count}} stanze",
       "searchFloorsRooms": "Cerca piani, stanze…",
-      "addFloor": "Aggiungi piano"
+      "addFloor": "Aggiungi piano",
+      "temperature": "{{degrees}} °C"
     },
     "automationDraft": {
       "addABlock": "aggiungi un blocco",
