@@ -174,4 +174,25 @@ describe('PickerPanel', () => {
 
     expect(isAllowed).toBe(false);
   });
+
+  it('lights the row it is told to start on', () => {
+    render(<Harness selection={{ mode: 'multiple', values: new Set() }} startValue="kitchen" />);
+
+    expect(lit()).toBe('Kitchen');
+  });
+
+  it('hands search keys to the caller first, and skips its own for one it prevented', () => {
+    const onActivate = vi.fn();
+    const onSearchKeyDown = vi.fn((event: { key: string; preventDefault: () => void }) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+      }
+    });
+
+    render(<Harness startValue="hall" onActivate={onActivate} onSearchKeyDown={onSearchKeyDown} />);
+    fireEvent.keyDown(screen.getByRole('searchbox'), { key: 'Enter' });
+
+    expect(onSearchKeyDown).toHaveBeenCalledOnce();
+    expect(onActivate).not.toHaveBeenCalled();
+  });
 });

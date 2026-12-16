@@ -121,6 +121,15 @@ export type PickerPanelProps = {
 
   /** Its width in pixels; the anchor's width when left out. */
   readonly width?: number | undefined;
+
+  /**
+   * The row lit when the panel opens, is searched or comes back from its form (a tag just made);
+   * by default the chosen row (single) or none (multiple).
+   */
+  readonly startValue?: string | undefined;
+
+  /** Keys in the search before the panel's own: Backspace on an empty search, say. */
+  readonly onSearchKeyDown?: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
 };
 
 /** The curve the panel's motion follows. */
@@ -176,6 +185,8 @@ export function PickerPanel(props: PickerPanelProps) {
     footer,
     form,
     width,
+    startValue,
+    onSearchKeyDown,
   } = props;
   const isMultiple = selection.mode === 'multiple';
   const isBlank = query.trim() === '';
@@ -196,11 +207,18 @@ export function PickerPanel(props: PickerPanelProps) {
       ? option.value === selection.value
       : selection.values.has(option.value));
 
-  const start = isBlank
-    ? selection.mode === 'single'
-      ? order.findIndex((option) => isChosen(option))
-      : -1
-    : 0;
+  const startAt =
+    startValue === undefined
+      ? -1
+      : order.findIndex((option) => option.value === startValue && option.isAction !== true);
+  const start =
+    startAt >= 0
+      ? startAt
+      : isBlank
+        ? selection.mode === 'single'
+          ? order.findIndex((option) => isChosen(option))
+          : -1
+        : 0;
 
   // The lit row lives outside React's state: lighting one must not draw the list again, or the
   // light leaving the last row would not fade.
@@ -364,6 +382,12 @@ export function PickerPanel(props: PickerPanelProps) {
    * @param event - The key.
    */
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    onSearchKeyDown?.(event);
+
+    if (event.defaultPrevented) {
+      return;
+    }
+
     const count = order.length;
     const at = active.current;
 
