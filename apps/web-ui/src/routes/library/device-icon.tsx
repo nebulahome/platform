@@ -20,7 +20,7 @@ import {
   type DeviceView,
   type IconView,
 } from '@nebulahome/contracts';
-import { CatalogueIcon, cn } from '@nebulahome/ui';
+import { AppIcon, CatalogueIcon, cn, type UiIconId } from '@nebulahome/ui';
 
 import { signalled } from '@/lib/signalled';
 import { fetchIcons, fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -29,6 +29,9 @@ import { VendorLogo } from '@/routes/library/vendor-card';
 
 /** The catalogue's answer for the icons some devices carry, by id. */
 export type DeviceIcons = ReadonlyMap<string, IconView>;
+
+/** What a device with no icon of its own is drawn as: the icon Devices has in the sidebar. */
+export const DEVICE_GLYPH: UiIconId = 'cpu';
 
 /** No icons, the same each time: a new empty map per render would undo every memo built on it. */
 const NO_ICONS: DeviceIcons = new Map();
@@ -80,8 +83,17 @@ export type DeviceIconProps = {
   readonly size?: number;
   readonly className?: string;
 
-  /** The device, when it is one: a Matter device with no icon of its own shows whose it is. */
+  /**
+   * The device, when it is one: with no icon of its own, a Matter device shows whose it is and any
+   * other {@link DEVICE_GLYPH}.
+   */
   readonly device?: Pick<DeviceView, 'icon' | 'transport' | 'vendorId'>;
+
+  /**
+   * What is drawn for something that has no icon. Not given while its icon is only being read: the
+   * space stays blank then, so a list does not flash a glyph on every row.
+   */
+  readonly fallback?: UiIconId | undefined;
 };
 
 /**
@@ -123,14 +135,14 @@ function BrokerOwnerMark(props: {
 /**
  * Draws a device's icon, or the space it would take.
  *
- * The space rather than nothing, so a list does not shift when the catalogue answers, and a
- * device without an icon lines up with the ones that have one.
+ * The space rather than nothing, so a list does not shift when the catalogue answers.
  *
  * @param props - See {@link DeviceIconProps}.
  * @returns The icon, or its placeholder.
  */
 export function DeviceIcon(props: DeviceIconProps) {
   const { icon, size = 20, className, device } = props;
+  const fallback = props.fallback ?? (device?.icon === null ? DEVICE_GLYPH : undefined);
 
   if (device?.icon === null && device.transport === MATTER_TRANSPORT) {
     return (
@@ -158,6 +170,10 @@ export function DeviceIcon(props: DeviceIconProps) {
         className={className}
       />
     );
+  }
+
+  if (icon === undefined && fallback !== undefined) {
+    return <AppIcon id={fallback} size={size} className={cn('shrink-0', className)} />;
   }
 
   // An empty drawing takes exactly the space a full one would, in the same element.

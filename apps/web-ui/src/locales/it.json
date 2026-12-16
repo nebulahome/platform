@@ -6532,7 +6532,6 @@
       "model": "Modello",
       "vendorModels": "Modelli {{vendor}}",
       "typeTheModel": "Scrivi il modello o il suo codice",
-      "slugNote": "il suo id nelle automazioni, resta se lo rinomini",
       "room": "Stanza",
       "noRoomsYet": "Ancora nessuna stanza: crea la casa, i suoi piani e le stanze in Aree.",
       "tagsOptional": "Tag · facoltativi",
@@ -9331,6 +9330,11 @@
       },
       "longitude": {
         "label": "Longitudine"
+      },
+      "pollInterval": {
+        "label": "Aggiorna ogni",
+        "help": "Ogni quanto l'hub chiede al dispositivo il suo stato.",
+        "warning": "Più spesso di ogni {{seconds}} s affatica il dispositivo e la rete."
       }
     }
   }

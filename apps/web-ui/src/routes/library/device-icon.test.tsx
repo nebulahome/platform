@@ -42,7 +42,7 @@ describe('DeviceIcon', () => {
     expect(container.querySelector('img')?.getAttribute('src')).toBe(SHELLY_LOGO);
   });
 
-  it("shows the broker's mark for one the platform holds, and nothing for any other device", async () => {
+  it("shows the broker's mark for one the platform holds, and a glyph for any other device", async () => {
     const generic = drawn('matter', 'matter');
 
     await vi.waitFor(() => {
@@ -53,6 +53,20 @@ describe('DeviceIcon', () => {
     const native = drawn('shelly/rpc', 'shelly');
 
     expect(native.container.querySelector('img')).toBeNull();
-    expect(native.container.querySelector('.bg-surface-raised')).not.toBeNull();
+    expect(native.container.querySelectorAll('svg > *').length).toBeGreaterThan(0);
+  });
+
+  it('stays blank while the icon it has is still being read', () => {
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <DeviceIcon
+          icon={undefined}
+          device={{ icon: 'printer', transport: 'http', vendorId: 'shelly' }}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(container.querySelector('svg > *')).toBeNull();
+    expect(container.querySelector('.bg-surface-raised')).not.toBeNull();
   });
 });

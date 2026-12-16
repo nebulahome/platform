@@ -25,9 +25,10 @@ import { roomChoices } from '@/lib/area-tree';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { initialDraft, type DraftValue, type SetupDraft } from '@/library/setup-values';
+import { translatedFields } from '@/library/standard-field-words';
 import { Combobox } from '@/routes/library/add-device/combobox';
 import { Folded, OptionRows } from '@/routes/library/add-device/option-rows';
-import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
+import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { NameIconField } from '@/routes/library/name-icon-field';
 import { TagField } from '@/routes/library/tag-field';
 import { useAreas } from '@/routes/library/use-areas';
@@ -126,9 +127,6 @@ export type DetailsStepProps = {
   readonly vendor: IntegrationVendorView;
   readonly connection: ConnectionView;
 
-  /** What recognition found; null for "Add it anyway". */
-  readonly candidate: DiscoveredDevice | null;
-
   /** The card at the top: what was recognised. Absent when nothing was. */
   readonly summary?: ReactNode;
 
@@ -192,6 +190,24 @@ export function DetailsStep(props: DetailsStepProps) {
   const modelIcons = useCatalogueIcons(vendor.drivers.map((driver) => driver.defaultIcon ?? null));
 
   /**
+   * A model's icon: its driver's.
+   *
+   * @param choice - The model.
+   * @returns The icon.
+   */
+  const leadOf = (choice: ModelChoice): ReactNode => {
+    const icon = vendor.drivers.find((driver) => driver.id === choice.kind)?.defaultIcon;
+
+    return (
+      <DeviceIcon
+        icon={modelIcons.get(icon ?? '')}
+        fallback={icon === undefined ? DEVICE_GLYPH : undefined}
+        size={14}
+      />
+    );
+  };
+
+  /**
    * Takes a model; the name and icon follow it while they are still the defaults.
    *
    * @param model - The model picked.
@@ -224,14 +240,7 @@ export function DetailsStep(props: DetailsStepProps) {
             id: `${choice.kind}:${choice.model}`,
             label: choice.model,
             ...(choice.series === null ? {} : { detail: choice.series }),
-            lead: (
-              <DeviceIcon
-                icon={modelIcons.get(
-                  vendor.drivers.find((driver) => driver.id === choice.kind)?.defaultIcon ?? '',
-                )}
-                size={14}
-              />
-            ),
+            lead: leadOf(choice),
           }))}
           onPick={(option) => {
             pickModel(option.label);
@@ -256,6 +265,7 @@ export function DetailsStep(props: DetailsStepProps) {
             onChange({ name, isNameEdited: true });
           }}
           icon={details.icon}
+          fallback={DEVICE_GLYPH}
           onIconChange={(view) => {
             onChange({ icon: view.id });
           }}
@@ -263,11 +273,11 @@ export function DetailsStep(props: DetailsStepProps) {
           required
         />
         {details.name.trim() === '' ? null : (
-          <p className="flex items-center gap-1.5 pl-14 text-caption text-foreground-subtle">
-            <AppIcon id="hash" size={12} />
-            <span className="font-mono text-foreground-muted">{slug}</span>
-            <span aria-hidden="true">·</span>
-            {t('library.addDevice.slugNote', 'its id in automations, kept if you rename it')}
+          <p className="flex min-w-0 items-center gap-1.5 pl-14 text-caption text-foreground-subtle">
+            <AppIcon id="hash" size={12} className="shrink-0" />
+            <span title={slug} className="truncate font-mono text-foreground-muted">
+              {slug}
+            </span>
           </p>
         )}
       </div>
@@ -308,7 +318,9 @@ export function DetailsStep(props: DetailsStepProps) {
       {props.options === undefined ? null : (
         <Folded
           title={t('library.addDevice.deviceOptions', 'Device options')}
-          summary={props.options.fields.map((field) => field.label).join(', ')}
+          summary={translatedFields(props.options.fields)
+            .map((field) => field.label)
+            .join(', ')}
           isInitiallyOpen={Object.keys(errors.options).length > 0}
         >
           <OptionRows

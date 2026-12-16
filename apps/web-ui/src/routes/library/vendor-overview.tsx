@@ -331,7 +331,7 @@ export function VendorOverview(props: VendorOverviewProps) {
               return (
                 <ListRow
                   key={device.id}
-                  icon={<DeviceIcon icon={icons.get(device.icon ?? '')} />}
+                  icon={<DeviceIcon icon={icons.get(device.icon ?? '')} device={device} />}
                   title={
                     <span className="flex min-w-0 items-center gap-2">
                       <span className="truncate">{device.name}</span>

@@ -3,10 +3,18 @@
  * integration that asks `{ "use": "host" }` gets the platform's label, help, placeholder and
  * pattern message, which the interface translates. A help the integration wrote itself stays its
  * own, in English, like every other word an integration writes.
+ *
+ * The interval of a polled device is the platform's field too, though nobody asks for it by `use`:
+ * the contracts make it from the integration's `polling`.
  */
-import { STANDARD_FIELDS, type SetupField, type StandardFieldId } from '@nebulahome/contracts';
+import {
+  POLL_INTERVAL_KEY,
+  STANDARD_FIELDS,
+  type SetupField,
+  type StandardFieldId,
+} from '@nebulahome/contracts';
 
-import { defineMessage, text, type Message } from '@/i18n/messages';
+import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 
 /** The words of one standard field. */
 type Words = {
@@ -48,6 +56,31 @@ const WORDS: Readonly<Record<StandardFieldId, Words>> = {
  * @returns The same field, its standard words in the person's language.
  */
 export function translatedField<TField extends SetupField>(field: TField): TField {
+  // Told by its English: an integration may have an option of its own under the same key.
+  if (
+    field.key === POLL_INTERVAL_KEY &&
+    field.type === 'number' &&
+    field.label === 'Update every'
+  ) {
+    return {
+      ...field,
+      label: translate('fields.standard.pollInterval.label', 'Update every'),
+      help: translate(
+        'fields.standard.pollInterval.help',
+        'How often the hub asks the device for its state.',
+      ),
+      ...(field.warnBelow === undefined
+        ? {}
+        : {
+            warning: translate(
+              'fields.standard.pollInterval.warning',
+              'More often than every {{seconds}} s loads the device and the network.',
+              { seconds: field.warnBelow },
+            ),
+          }),
+    };
+  }
+
   if (field.use === undefined) {
     return field;
   }

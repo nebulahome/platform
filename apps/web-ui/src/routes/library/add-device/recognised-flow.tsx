@@ -57,7 +57,7 @@ import {
   StepFooter,
   StepHead,
 } from '@/routes/library/add-device/wizard-parts';
-import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
+import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { PairingSteps } from '@/routes/library/pairing/pairing-steps';
 import { usePairing } from '@/routes/library/pairing/use-pairing';
 
@@ -632,11 +632,17 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
   }
 
   // Details, and Options after it.
-  const icon = icons.get(details.icon ?? driver?.defaultIcon ?? '');
+  const iconId = details.icon ?? driver?.defaultIcon;
   const summary =
     candidate === null || !config.isRecognised ? undefined : (
       <DeviceSummary
-        icon={<DeviceIcon icon={icon} size={18} />}
+        icon={
+          <DeviceIcon
+            icon={icons.get(iconId ?? '')}
+            fallback={iconId === undefined ? DEVICE_GLYPH : undefined}
+            size={18}
+          />
+        }
         title={candidate.model ?? candidate.name ?? candidate.address}
         facts={[candidate.address, candidate.mac, candidate.swVersion].filter(
           (fact): fact is string => fact !== null && fact !== '',
@@ -694,7 +700,6 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
           <DetailsStep
             vendor={vendor}
             connection={connection}
-            candidate={candidate}
             {...(summary === undefined ? {} : { summary })}
             details={details}
             onChange={(next) => {

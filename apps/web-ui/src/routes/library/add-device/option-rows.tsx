@@ -8,7 +8,7 @@
  * number under its `warnBelow` warns and does not block. Every option has a default, so the
  * device can be added without opening them.
  */
-import { useState, type ReactNode } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { isFieldShown, type SetupField, type SetupGroup } from '@nebulahome/contracts';
@@ -236,16 +236,18 @@ export function Folded(props: {
   readonly children: ReactNode;
 }) {
   const [isOpen, setOpen] = useState(props.isInitiallyOpen ?? false);
+  const id = useId();
 
   return (
     <div className="flex flex-col rounded-inner border border-border">
       <button
         type="button"
         aria-expanded={isOpen}
+        aria-controls={id}
         onClick={() => {
           setOpen((open) => !open);
         }}
-        className="flex items-center gap-3 px-4 py-3 text-left"
+        className="flex items-center gap-3 rounded-inner px-4 py-3 text-left focus-visible:-outline-offset-2"
       >
         <AppIcon
           id="chevron-right"
@@ -262,7 +264,7 @@ export function Folded(props: {
           )}
         </span>
       </button>
-      <Collapse isOpen={isOpen}>
+      <Collapse isOpen={isOpen} id={id}>
         <div className="flex flex-col gap-3 px-3 pb-3">{props.children}</div>
       </Collapse>
     </div>

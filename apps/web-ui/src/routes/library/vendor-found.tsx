@@ -40,7 +40,7 @@ import { connectionOf } from '@/library/connections';
 import { needsFields } from '@/library/found-needs';
 import { adoptFound, dismissFound, fetchFound, LINK_QUERY_KEYS } from '@/library/links-api';
 import { EditConnectionDialog } from '@/routes/library/add-device/edit-connection-dialog';
-import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
+import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { useMoveDevice, type MoveGoingOn } from '@/routes/library/use-move-device';
 
 /** The sizes a page of the table can be. */
@@ -431,6 +431,7 @@ export function VendorFound(props: VendorFoundProps) {
                         >
                           <DeviceIcon
                             icon={icon === undefined ? undefined : icons.get(icon)}
+                            fallback={icon === undefined ? DEVICE_GLYPH : undefined}
                             size={15}
                           />
                         </span>

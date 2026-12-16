@@ -29,7 +29,7 @@ import { fetchDiscovered, LIBRARY_QUERY_KEYS } from '@/library/api';
 import type { DraftValue, SetupDraft } from '@/library/setup-values';
 import { translatedFields } from '@/library/standard-field-words';
 import { Combobox, type ComboboxOption } from '@/routes/library/add-device/combobox';
-import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
+import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { SetupForm } from '@/routes/library/setup-form';
 import { useAreas } from '@/routes/library/use-areas';
 
@@ -158,7 +158,13 @@ export function ConnectionFields(props: ConnectionFieldsProps) {
         address: candidate.address,
         when: relativeTime(candidate.lastSeenAt),
       }),
-      lead: <DeviceIcon icon={icons.get(icon ?? '')} size={15} />,
+      lead: (
+        <DeviceIcon
+          icon={icons.get(icon ?? '')}
+          fallback={icon === undefined ? DEVICE_GLYPH : undefined}
+          size={15}
+        />
+      ),
     };
   });
 

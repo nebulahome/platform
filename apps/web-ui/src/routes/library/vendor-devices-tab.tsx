@@ -37,6 +37,7 @@ import {
 } from '@nebulahome/ui';
 
 import { collator } from '@/i18n/formatters';
+import { text } from '@/i18n/messages';
 import { relativeTime } from '@/lib/format-time';
 import { markMatch } from '@/lib/mark-match';
 import { queryWords } from '@/lib/search-text';
@@ -52,6 +53,7 @@ import {
   modelOf,
   OPEN_VENDOR_DEVICE_FILTER,
   sortVendorDevices,
+  standingOf,
   VENDOR_DEVICE_FILTER_CODEC,
   type DeviceSort,
 } from '@/library/vendor-device-filters';
@@ -60,6 +62,7 @@ import { devicePath } from '@/routes/library/device/device-path';
 import { DeviceIcon, useDeviceIcons } from '@/routes/library/device-icon';
 import { MatterTag } from '@/routes/library/matter-tag';
 import {
+  STANDING_LABELS,
   VendorDeviceFilterSheet,
   type VendorDeviceChoices,
 } from '@/routes/library/vendor-device-filter';
@@ -331,7 +334,7 @@ export function VendorDevicesTab(props: VendorDevicesTabProps) {
       </span>
       <span className="hidden items-center md:flex">
         <Badge tone={TONES[device.state]} size="small">
-          {device.state}
+          {text(STANDING_LABELS[standingOf(device.state)])}
         </Badge>
       </span>
       <span className="hidden text-caption text-foreground-subtle tabular lg:block">

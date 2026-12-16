@@ -199,7 +199,7 @@ export function PackageOverview(props: PackageOverviewProps) {
             {ownDevices.map((device) => (
               <ListRow
                 key={device.id}
-                icon={<DeviceIcon icon={icons.get(device.icon ?? '')} />}
+                icon={<DeviceIcon icon={icons.get(device.icon ?? '')} device={device} />}
                 title={device.name}
                 subtitle={[
                   t('packages.packageOverview.device', 'Device'),

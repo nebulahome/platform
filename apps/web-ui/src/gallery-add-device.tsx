@@ -456,7 +456,6 @@ function DetailsSample(props: { readonly needsModel?: boolean; readonly badge?: 
     <DetailsStep
       vendor={SHELLY}
       connection={LAN}
-      candidate={found}
       {...(found === null
         ? {}
         : {

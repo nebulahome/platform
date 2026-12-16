@@ -301,7 +301,6 @@ export function BrokerDetails(props: BrokerDetailsProps) {
           <DetailsStep
             vendor={vendor}
             connection={connection}
-            candidate={null}
             {...(props.summary === undefined ? {} : { summary: props.summary })}
             {...(props.slug === undefined ? {} : { slug: props.slug })}
             details={details}
@@ -424,7 +423,7 @@ export function AddedDetails(props: AddedDetailsProps) {
       }}
       summary={
         <DeviceSummary
-          icon={<DeviceIcon icon={icons.get(device.icon ?? '')} size={18} />}
+          icon={<DeviceIcon icon={icons.get(device.icon ?? '')} device={device} size={18} />}
           title={device.model ?? device.driverName}
           facts={[vendor.name, device.mac, device.swVersion].filter(
             (fact): fact is string => fact !== null && fact !== '',

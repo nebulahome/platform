@@ -352,7 +352,7 @@ describe('a vendor page', () => {
     ]);
     expect(rows[1]?.textContent).toContain('X1C');
     expect(rows[1]?.textContent).toMatch(/5 (?:minutes ago|minuti fa)/u);
-    expect(rows[0]?.textContent).toContain('failed');
+    expect(rows[0]?.textContent).toContain('Failed');
     // One line in the list; the message itself, however long, is on the device's page.
     expect(rows[0]?.textContent).toContain('Not working - see why');
     expect(rows[0]?.textContent).not.toContain('ECONNREFUSED');
@@ -372,7 +372,7 @@ describe('a vendor page', () => {
     renderPage('bambu-lab', [], 'devices');
 
     await waitFor(() => {
-      expect(screen.getByRole('listitem').textContent).toContain('disabled');
+      expect(screen.getByRole('listitem').textContent).toContain('Disabled');
     });
     expect(screen.getByRole('listitem').textContent).not.toMatch(/\bOff\b/u);
     expect(screen.queryByText(/Add device connects/u)).toBeNull();
