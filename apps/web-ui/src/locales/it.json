@@ -5833,6 +5833,9 @@
     "vendorDevicesTab": {
       "configureName": "Configura {{name}}",
       "device": "Dispositivo",
+      "deviceCount_many": "{{count}} dispositivi",
+      "deviceCount_one": "{{count}} dispositivo",
+      "deviceCount_other": "{{count}} dispositivi",
       "disabled": "Disattivati",
       "failed": "Con errori",
       "lastUpdated": "Ultimo aggiornamento",
@@ -5847,7 +5850,6 @@
       "stillListeningSeeWhy": "Ancora in ascolto - guarda perché",
       "hideParts": "Nascondi i dispositivi di {{name}}",
       "showParts": "Mostra i dispositivi di {{name}}",
-      "anyArea": "Qualsiasi area",
       "anyConnection": "Qualsiasi",
       "anyModel": "Qualsiasi modello",
       "area": "Area",

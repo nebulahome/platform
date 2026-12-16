@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { DeviceView } from '@nebulahome/contracts';
 
+import { NO_AREA } from '@/lib/area-tree';
 import { PRINTER } from '@/testing/printer-fixtures';
 
 import {
@@ -72,8 +73,13 @@ describe('matchesVendorDevice', () => {
   it('narrows by room, model and connection', () => {
     const lamp = device('Lamp', { areaKey: 'kitchen', model: 'Plus 2PM', connectionId: 'lan' });
 
-    expect(passes(lamp, { areaKey: 'kitchen', model: 'Plus 2PM', connectionId: 'lan' })).toBe(true);
-    expect(passes(lamp, { areaKey: 'garage' })).toBe(false);
+    expect(passes(lamp, { areaKeys: ['kitchen'], model: 'Plus 2PM', connectionId: 'lan' })).toBe(
+      true,
+    );
+    expect(passes(lamp, { areaKeys: ['garage'] })).toBe(false);
+    expect(passes(lamp, { areaKeys: ['garage', 'kitchen'] })).toBe(true);
+    expect(passes(lamp, { areaKeys: [NO_AREA] })).toBe(false);
+    expect(passes(device('Loose', { areaKey: null }), { areaKeys: [NO_AREA] })).toBe(true);
     expect(passes(lamp, { model: 'Pro 3EM' })).toBe(false);
     expect(passes(lamp, { connectionId: 'matter' })).toBe(false);
     expect(passes(device('Hub', { connectionId: null }), { connectionId: 'lan' })).toBe(false);
@@ -185,7 +191,7 @@ describe('the rest', () => {
     const set = filter({
       search: 'ams',
       statuses: ['failed', 'disabled'],
-      areaKey: 'garage',
+      areaKeys: ['garage', NO_AREA],
       model: 'H2D',
       connectionId: 'mqtt',
       show: 'parts',

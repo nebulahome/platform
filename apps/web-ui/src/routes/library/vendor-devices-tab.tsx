@@ -38,6 +38,7 @@ import {
 
 import { collator } from '@/i18n/formatters';
 import { text } from '@/i18n/messages';
+import { NO_AREA } from '@/lib/area-tree';
 import { relativeTime } from '@/lib/format-time';
 import { markMatch } from '@/lib/mark-match';
 import { queryWords } from '@/lib/search-text';
@@ -182,13 +183,11 @@ export function VendorDevicesTab(props: VendorDevicesTabProps) {
   const words = queryWords(filter.search);
   const names = collator();
   const choices: VendorDeviceChoices = {
-    areas: [
-      ...new Map(
-        devices.flatMap((device) =>
-          device.areaKey === null ? [] : [[device.areaKey, device.areaName ?? device.areaKey]],
-        ),
-      ),
-    ].map(([value, label]) => ({ value, label })),
+    areaCounts: devices.reduce((counts, device) => {
+      const key = device.areaKey ?? NO_AREA;
+
+      return counts.set(key, (counts.get(key) ?? 0) + 1);
+    }, new Map<string, number>()),
     models: [...new Set(devices.map(modelOf))].toSorted((a, b) => names.compare(a, b)),
     connections: vendor.connections
       .filter((connection) => devices.some((device) => device.connectionId === connection.id))

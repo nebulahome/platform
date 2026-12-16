@@ -9,7 +9,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { cn, Facet, Segmented, SelectField, ShowOnly, StatusFacet } from '@nebulahome/ui';
+import { Facet, Segmented, SelectField, ShowOnly, StatusFacet } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import {
@@ -21,6 +21,7 @@ import {
   type VendorDeviceFilter,
 } from '@/library/vendor-device-filters';
 import { facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
+import { RoomFilter } from '@/routes/library/room-filter';
 
 /** What each standing is called. */
 export const STANDING_LABELS: Readonly<Record<DeviceStanding, Message>> = {
@@ -51,8 +52,8 @@ const LINKED = defineMessage('library.vendorDevicesTab.linked', 'Reached two way
 
 /** The choices the loaded devices give. */
 export type VendorDeviceChoices = {
-  /** The rooms they are in, by key. */
-  readonly areas: readonly FacetOption[];
+  /** How many are in each room, by key; `NO_AREA`: how many are in none. */
+  readonly areaCounts: ReadonlyMap<string, number>;
 
   /** Their models. */
   readonly models: readonly string[];
@@ -122,52 +123,44 @@ export function VendorDeviceFilterSheet(props: VendorDeviceFilterProps) {
         onToggle={toggleStanding}
       />
 
-      {choices.areas.length < 2 && choices.models.length < 2 ? null : (
-        // Area and Model side by side: two facets sharing one line, half a gutter between them.
-        <div className="grid auto-cols-fr grid-flow-col border-t border-border">
-          {choices.areas.length < 2 ? null : (
-            <Facet
-              title={t('library.vendorDevicesTab.area', 'Area')}
-              className={cn('border-t-0', choices.models.length >= 2 && 'pr-1.5')}
-            >
-              <SelectField
-                label={t('library.vendorDevicesTab.area', 'Area')}
-                isLabelHidden
-                size="compact"
-                options={facetChoices(
-                  choices.areas,
-                  filter.areaKey,
-                  t('library.vendorDevicesTab.anyArea', 'Any area'),
-                )}
-                value={filter.areaKey}
-                onChange={(areaKey) => {
-                  onChange({ ...filter, areaKey });
-                }}
-              />
-            </Facet>
-          )}
-          {choices.models.length < 2 ? null : (
-            <Facet
-              title={t('library.vendorDevicesTab.model', 'Model')}
-              className={cn('border-t-0', choices.areas.length >= 2 && 'pl-1.5')}
-            >
-              <SelectField
-                label={t('library.vendorDevicesTab.model', 'Model')}
-                isLabelHidden
-                size="compact"
-                options={facetChoices(
-                  choices.models.map((model) => ({ value: model, label: model })),
-                  filter.model,
-                  t('library.vendorDevicesTab.anyModel', 'Any model'),
-                )}
-                value={filter.model}
-                onChange={(model) => {
-                  onChange({ ...filter, model });
-                }}
-              />
-            </Facet>
-          )}
-        </div>
+      {/* Two rooms in use, none counting as one, make it a choice. */}
+      {choices.areaCounts.size < 2 && filter.areaKeys.length === 0 ? null : (
+        <Facet title={t('library.vendorDevicesTab.area', 'Area')}>
+          <RoomFilter
+            label={t('library.vendorDevicesTab.area', 'Area')}
+            values={filter.areaKeys}
+            onChange={(areaKeys) => {
+              onChange({ ...filter, areaKeys });
+            }}
+            counts={choices.areaCounts}
+            countWord={(count) =>
+              t('library.vendorDevicesTab.deviceCount', {
+                count,
+                defaultValue_one: '{{count}} device',
+                defaultValue_other: '{{count}} devices',
+              })
+            }
+          />
+        </Facet>
+      )}
+
+      {choices.models.length < 2 ? null : (
+        <Facet title={t('library.vendorDevicesTab.model', 'Model')}>
+          <SelectField
+            label={t('library.vendorDevicesTab.model', 'Model')}
+            isLabelHidden
+            size="compact"
+            options={facetChoices(
+              choices.models.map((model) => ({ value: model, label: model })),
+              filter.model,
+              t('library.vendorDevicesTab.anyModel', 'Any model'),
+            )}
+            value={filter.model}
+            onChange={(model) => {
+              onChange({ ...filter, model });
+            }}
+          />
+        </Facet>
       )}
 
       {choices.connections.length < 2 ? null : (

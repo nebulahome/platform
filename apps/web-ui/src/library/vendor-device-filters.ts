@@ -9,6 +9,7 @@
 import type { DeviceView, IntegrationState } from '@nebulahome/contracts';
 
 import { collator } from '@/i18n/formatters';
+import { isInAreas } from '@/lib/area-tree';
 import { matchesQuery } from '@/lib/search-text';
 import { nonDefault, readChoice, type ListCodec } from '@/lib/use-list-state';
 import type { SortDirection } from '@/lib/use-paging';
@@ -43,8 +44,8 @@ export type VendorDeviceFilter = {
   /** Only devices standing so: any of them. None means any standing. */
   readonly statuses: readonly DeviceStanding[];
 
-  /** Only devices in this room, by key. Blank means any. */
-  readonly areaKey: string;
+  /** Only devices in any of these rooms, by key; `NO_AREA` for none. Empty means any. */
+  readonly areaKeys: readonly string[];
 
   /** Only devices of this model. Blank means any. */
   readonly model: string;
@@ -66,7 +67,7 @@ export type VendorDeviceFilter = {
 export const OPEN_VENDOR_DEVICE_FILTER: VendorDeviceFilter = {
   search: '',
   statuses: [],
-  areaKey: '',
+  areaKeys: [],
   model: '',
   connectionId: '',
   show: 'all',
@@ -92,7 +93,7 @@ export const VENDOR_DEVICE_FILTER_CODEC: ListCodec<VendorDeviceFilter> = {
     statuses: (params.get('status') ?? '')
       .split(',')
       .flatMap((value) => DEVICE_STANDINGS.filter((standing) => standing === value)),
-    areaKey: params.get('area') ?? '',
+    areaKeys: (params.get('area') ?? '').split(',').filter((value) => value !== ''),
     model: params.get('model') ?? '',
     connectionId: params.get('via') ?? '',
     show: readChoice(params, 'show', DEVICE_SHOWS, 'all'),
@@ -110,7 +111,7 @@ export const VENDOR_DEVICE_FILTER_CODEC: ListCodec<VendorDeviceFilter> = {
     nonDefault({
       q: [filter.search, ''],
       status: [filter.statuses.join(','), ''],
-      area: [filter.areaKey, ''],
+      area: [filter.areaKeys.join(','), ''],
       model: [filter.model, ''],
       via: [filter.connectionId, ''],
       show: [filter.show, 'all'],
@@ -129,7 +130,7 @@ export const VENDOR_DEVICE_FILTER_CODEC: ListCodec<VendorDeviceFilter> = {
 export function narrowingCount(filter: VendorDeviceFilter): number {
   return (
     Number(filter.statuses.length > 0) +
-    Number(filter.areaKey !== '') +
+    Number(filter.areaKeys.length > 0) +
     Number(filter.model !== '') +
     Number(filter.connectionId !== '') +
     Number(filter.show !== 'all') +
@@ -252,7 +253,7 @@ export function matchesVendorDevice(
       filter.search,
     ) &&
     (filter.statuses.length === 0 || filter.statuses.includes(standingOf(device.state))) &&
-    (filter.areaKey === '' || device.areaKey === filter.areaKey) &&
+    isInAreas(device.areaKey, filter.areaKeys) &&
     (filter.model === '' || modelOf(device) === filter.model) &&
     (filter.connectionId === '' || device.connectionId === filter.connectionId) &&
     (filter.show !== 'main' || !context.isPart) &&
