@@ -20,6 +20,18 @@
       "rooms_many": "{{count}} stanze",
       "rooms_one": "{{count}} stanza",
       "rooms_other": "{{count}} stanze"
+    },
+    "suggestions": {
+      "kitchen": "Cucina",
+      "livingRoom": "Soggiorno",
+      "bedroom": "Camera da letto",
+      "bathroom": "Bagno",
+      "office": "Studio",
+      "hallway": "Ingresso",
+      "laundry": "Lavanderia",
+      "garage": "Garage",
+      "kidsRoom": "Cameretta",
+      "diningRoom": "Sala da pranzo"
     }
   },
   "auth": {
