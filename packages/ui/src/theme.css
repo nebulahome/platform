@@ -582,6 +582,7 @@
    * back; a picker's face fades in with what was just picked.
    */
   --animate-icon-swap: icon-swap 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-chip-pop: chip-pop 180ms cubic-bezier(0.16, 1, 0.3, 1);
   /* The ring's length and starting alpha are a page's to set: `--pulse-ms`, `--pulse-alpha`. */
   --animate-tile-pulse: tile-pulse var(--pulse-ms, 900ms) cubic-bezier(0.16, 1, 0.3, 1);
   --animate-picker-in-right: picker-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -596,6 +597,13 @@
   to {
     opacity: 0;
     transform: translateY(-4px);
+  }
+}
+
+@keyframes chip-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
   }
 }
 

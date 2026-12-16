@@ -16,6 +16,7 @@ const styles = readFileSync(path.resolve('src/styles.css'), 'utf8');
 const ANIMATIONS = [
   'fall',
   'icon-swap',
+  'chip-pop',
   'tile-pulse',
   'picker-in-right',
   'picker-in-left',
