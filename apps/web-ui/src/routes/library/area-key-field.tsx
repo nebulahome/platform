@@ -3,14 +3,15 @@
  *
  * An automation names an area by its key - `living_room` - because the key never changes. It
  * used to be typed, which asked a person to remember a slug the interface had invented for
- * them; now it is chosen from the house as the areas page arranges it. Before there is a house
- * there is nothing to choose, and the field is typed as it was.
+ * them; now it is picked from the house in the room picker, the whole house and each whole floor
+ * offered too. A key the house no longer has shows as an unknown room and is kept. Before there is
+ * a house there is nothing to choose, and the field is typed as it was.
  */
 import { useTranslation } from 'react-i18next';
 
-import { SelectField, TextField } from '@nebulahome/ui';
+import { TextField } from '@nebulahome/ui';
 
-import { areaChoices } from '@/lib/area-tree';
+import { RoomPicker } from '@/routes/library/room-picker';
 import { useAreas } from '@/routes/library/use-areas';
 
 /** What the field needs. */
@@ -35,7 +36,7 @@ export function AreaKeyField(props: AreaKeyFieldProps) {
   const { t } = useTranslation();
 
   const { label, value, onChange } = props;
-  const { areas, tree } = useAreas();
+  const { tree } = useAreas();
 
   if (tree === null) {
     return (
@@ -51,25 +52,17 @@ export function AreaKeyField(props: AreaKeyFieldProps) {
     );
   }
 
-  const keys = new Map(areas.map((area) => [area.id, area.key]));
-  const options = areaChoices(tree).map((choice) => ({
-    ...choice,
-    value: choice.value === '' ? '' : (keys.get(choice.value) ?? choice.value),
-    label:
-      choice.value === ''
-        ? t('library.areaKeyField.chooseAnArea', 'Choose an area…')
-        : choice.label,
-  }));
-  const isKnown = options.some((option) => option.value === value);
-
   return (
-    <SelectField
+    <RoomPicker
+      by="key"
       label={label}
-      size="compact"
-      // A key the house no longer has is kept visible rather than shown as a blank choice.
-      options={isKnown ? options : [...options, { value, label: value }]}
-      value={value}
-      onChange={onChange}
+      none={t('library.areaKeyField.chooseAnArea', 'Choose an area…')}
+      canPickHouse
+      canPickFloors
+      value={value === '' ? null : value}
+      onChange={(key) => {
+        onChange(key ?? '');
+      }}
     />
   );
 }
