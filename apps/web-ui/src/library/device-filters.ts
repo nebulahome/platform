@@ -15,6 +15,7 @@
 import type { DeviceView, EntityView } from '@nebulahome/contracts';
 
 import { matchesQuery } from '@/lib/search-text';
+import { NO_TAG } from '@/lib/tag-icons';
 import { nonDefault, readChoice, type ListCodec } from '@/lib/use-list-state';
 import { DEVICE_STATUS_ORDER, type DeviceStatusKind } from '@/library/device-status';
 import { DEVICE_SHOWS, modelOf, type DeviceShow } from '@/library/vendor-device-filters';
@@ -42,8 +43,11 @@ export type DeviceFilter = {
    */
   readonly connection: string;
 
-  /** Only devices carrying this tag, by id. Blank means any. */
-  readonly tagId: string;
+  /**
+   * Only devices carrying any of these tags of their own, by id; {@link NO_TAG} for devices with
+   * none. Empty means any.
+   */
+  readonly tagIds: readonly string[];
 
   /** Which of the devices and their parts to show. */
   readonly show: DeviceShow;
@@ -60,7 +64,7 @@ export const OPEN_FILTER: DeviceFilter = {
   areaKey: '',
   model: '',
   connection: '',
-  tagId: '',
+  tagIds: [],
   show: 'all',
   isLinked: false,
 };
@@ -84,7 +88,7 @@ export const DEVICE_FILTER_CODEC: ListCodec<DeviceFilter> = {
     areaKey: params.get('area') ?? '',
     model: params.get('model') ?? '',
     connection: params.get('via') ?? '',
-    tagId: params.get('tag') ?? '',
+    tagIds: (params.get('tag') ?? '').split(',').filter((value) => value !== ''),
     show: readChoice(params, 'show', DEVICE_SHOWS, 'all'),
     isLinked: params.get('linked') === '1',
   }),
@@ -103,7 +107,7 @@ export const DEVICE_FILTER_CODEC: ListCodec<DeviceFilter> = {
       area: [filter.areaKey, ''],
       model: [filter.model, ''],
       via: [filter.connection, ''],
-      tag: [filter.tagId, ''],
+      tag: [filter.tagIds.join(','), ''],
       show: [filter.show, 'all'],
       linked: [filter.isLinked ? '1' : '', ''],
     }),
@@ -123,7 +127,7 @@ export function narrowingCount(filter: DeviceFilter): number {
     Number(filter.areaKey !== '') +
     Number(filter.model !== '') +
     Number(filter.connection !== '') +
-    Number(filter.tagId !== '') +
+    Number(filter.tagIds.length > 0) +
     Number(filter.show !== 'all') +
     Number(filter.isLinked)
   );
@@ -179,7 +183,7 @@ export function matchesFilter(
     (filter.areaKey === '' || device.areaKey === filter.areaKey) &&
     (filter.model === '' || modelOf(device) === filter.model) &&
     (filter.connection === '' || context.connectionName === filter.connection) &&
-    (filter.tagId === '' || device.tagIds.includes(filter.tagId)) &&
+    matchesTags(device, filter.tagIds) &&
     (filter.show !== 'main' || !isPart) &&
     (filter.show !== 'parts' || isPart) &&
     (!filter.isLinked || device.linked !== null) &&
@@ -212,4 +216,19 @@ export function matchesFilter(
  */
 export function matchesStatus(filter: DeviceFilter, kind: DeviceStatusKind): boolean {
   return filter.statuses.length === 0 || filter.statuses.includes(kind);
+}
+
+/**
+ * Whether a device carries any of the chosen tags of its own, or none when "No tag" is chosen.
+ *
+ * @param device - The device.
+ * @param tagIds - The chosen tag ids, perhaps with {@link NO_TAG}; empty for any.
+ * @returns True when the Tag facet admits it.
+ */
+function matchesTags(device: DeviceView, tagIds: readonly string[]): boolean {
+  return (
+    tagIds.length === 0 ||
+    device.tagIds.some((id) => tagIds.includes(id)) ||
+    (tagIds.includes(NO_TAG) && device.tagIds.length === 0)
+  );
 }

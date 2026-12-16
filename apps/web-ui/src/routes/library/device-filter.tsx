@@ -12,10 +12,12 @@ import { useTranslation } from 'react-i18next';
 import { Checkbox, cn, Facet, Segmented, SelectField, ShowOnly } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
+import { NO_TAG } from '@/lib/tag-icons';
 import { narrowingCount, OPEN_FILTER, type DeviceFilter } from '@/library/device-filters';
 import { DEVICE_STATUS_ORDER, type DeviceStatusKind } from '@/library/device-status';
 import { DEVICE_SHOWS, type DeviceShow } from '@/library/vendor-device-filters';
 import { facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
+import { TagFilter } from '@/routes/library/tag-filter';
 
 /** What each standing is called: the words of the Status column's pills. */
 const STATUS_LABELS: Readonly<Record<DeviceStatusKind, Message>> = {
@@ -62,8 +64,8 @@ export type DeviceChoices = {
    */
   readonly connections: readonly { readonly value: string; readonly label: string }[];
 
-  /** The tags on them, by id. */
-  readonly tags: readonly FacetOption[];
+  /** How many of them carry each tag of their own, by tag id; {@link NO_TAG}: how many carry none. */
+  readonly tagCounts: ReadonlyMap<string, number>;
 
   /** Whether any of them is a part of another. */
   readonly hasParts: boolean;
@@ -158,7 +160,7 @@ export function DeviceFilterButton(props: DeviceFilterButtonProps) {
     options: readonly FacetOption[],
     least: number,
     anyLabel: string,
-    key: 'vendorId' | 'areaKey' | 'model' | 'connection' | 'tagId',
+    key: 'vendorId' | 'areaKey' | 'model' | 'connection',
     isOrdered = false,
   ): DropdownFacet | null =>
     // A facet set to a value the devices no longer give stays, so it can be cleared.
@@ -276,17 +278,25 @@ export function DeviceFilterButton(props: DeviceFilterButtonProps) {
       />
 
       {/* One tag in use is still a choice: not every device carries it. */}
-      <FacetLine
-        facets={[
-          dropdown(
-            t('library.deviceFilter.tag', 'Tag'),
-            choices.tags,
-            1,
-            t('library.deviceFilter.anyTag', 'Any tag'),
-            'tagId',
-          ),
-        ]}
-      />
+      {[...choices.tagCounts.keys()].some((id) => id !== NO_TAG) || filter.tagIds.length > 0 ? (
+        <Facet title={t('library.deviceFilter.tag', 'Tag')}>
+          <TagFilter
+            label={t('library.deviceFilter.tag', 'Tag')}
+            values={filter.tagIds}
+            onChange={(tagIds) => {
+              onChange({ ...filter, tagIds });
+            }}
+            counts={choices.tagCounts}
+            countWord={(count) =>
+              t('library.deviceFilter.deviceCount', {
+                count,
+                defaultValue_one: '{{count}} device',
+                defaultValue_other: '{{count}} devices',
+              })
+            }
+          />
+        </Facet>
+      ) : null}
 
       {choices.hasParts || filter.show !== 'all' ? (
         <Facet title={t('library.deviceFilter.show', 'Show')}>

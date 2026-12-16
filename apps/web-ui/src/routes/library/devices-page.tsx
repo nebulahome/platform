@@ -36,6 +36,7 @@ import {
 
 import { areaFacetChoices, buildAreaTree } from '@/lib/area-tree';
 import { signalled } from '@/lib/signalled';
+import { NO_TAG } from '@/lib/tag-icons';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
 import { fetchDevices, fetchEntities, fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -154,6 +155,31 @@ function compareBySeen(left: DeviceLine, right: DeviceLine): number {
 }
 
 /**
+ * How many devices carry each tag of their own, and how many carry none: the Tag facet's counts.
+ *
+ * @param devices - The devices listed.
+ * @param tagsById - The tags there are, so one deleted under the list is not offered.
+ * @returns Devices per tag id; {@link NO_TAG}: devices with no tag, when there are any.
+ */
+function tagCountsOf(
+  devices: readonly DeviceView[],
+  tagsById: ReadonlyMap<string, unknown>,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+
+  for (const device of devices) {
+    const ids =
+      device.tagIds.length === 0 ? [NO_TAG] : device.tagIds.filter((id) => tagsById.has(id));
+
+    for (const id of ids) {
+      counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+  }
+
+  return counts;
+}
+
+/**
  * Renders the devices page.
  *
  * @returns The page.
@@ -199,7 +225,9 @@ export function DevicesPage() {
 
   const icons = useCatalogueIcons((devices.data ?? []).map((device) => device.icon));
   const vendorNames = useMemo(() => vendorNamesOf(vendors.data ?? []), [vendors.data]);
-  const { search, vendorId, areaKey, model, connection, tagId, show, isLinked } = filter;
+  const { search, vendorId, areaKey, model, connection, show, isLinked } = filter;
+  // A key, not the array: a new array each read of the address must not work it all out again.
+  const tagKey = filter.tagIds.join(',');
 
   // What hangs on the lists and the filter alone - the grouping, the filtering, the facets - is
   // worked out again only when they change, not at every flush of readings: those reach each
@@ -258,7 +286,8 @@ export function DevicesPage() {
         return tag === undefined ? [] : [tag.name];
       });
 
-    const facets = { ...OPEN_FILTER, search, vendorId, areaKey, model, connection, tagId, show };
+    const tagIds = tagKey === '' ? [] : tagKey.split(',');
+    const facets = { ...OPEN_FILTER, search, vendorId, areaKey, model, connection, tagIds, show };
     const offered: DeviceChoices = {
       vendors: [...new Set(every.map((entry) => entry.device.vendorId))].map((id) => ({
         value: id,
@@ -293,11 +322,10 @@ export function DevicesPage() {
       ]
         .map(([value, label]) => ({ value, label }))
         .toSorted((a, b) => a.label.localeCompare(b.label)),
-      tags: [...new Set(every.flatMap((entry) => entry.device.tagIds))].flatMap((id) => {
-        const tag = tagsById.get(id);
-
-        return tag === undefined ? [] : [{ value: id, label: tag.name }];
-      }),
+      tagCounts: tagCountsOf(
+        every.map((entry) => entry.device),
+        tagsById,
+      ),
       hasParts: every.some((entry) => isPart(entry.device)),
     };
 
@@ -333,7 +361,7 @@ export function DevicesPage() {
     areaKey,
     model,
     connection,
-    tagId,
+    tagKey,
     show,
     isLinked,
   ]);

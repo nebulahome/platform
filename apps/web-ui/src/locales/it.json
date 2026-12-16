@@ -5010,6 +5010,9 @@
       "anyArea": "Qualsiasi area",
       "anyIntegration": "Qualsiasi integrazione",
       "area": "Area",
+      "deviceCount_many": "{{count}} dispositivi",
+      "deviceCount_one": "{{count}} dispositivo",
+      "deviceCount_other": "{{count}} dispositivi",
       "integration": "Integrazione",
       "narrowTheDevices": "Filtra i dispositivi",
       "showEverything": "Tutto",
@@ -5025,7 +5028,6 @@
       "connection": "Connessione",
       "anyConnection": "Qualsiasi connessione",
       "tag": "Tag",
-      "anyTag": "Qualsiasi tag",
       "show": "Mostra",
       "showOnly": "Mostra solo"
     },

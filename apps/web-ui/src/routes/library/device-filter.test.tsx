@@ -6,10 +6,17 @@
  * the sheet as far as the document is concerned - exactly what shuts the sheet. That the sheet
  * stays open through a choice is the behaviour worth pinning.
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { OPEN_FILTER, type DeviceFilter } from '@/library/device-filters';
+
+vi.mock('@/library/api', () => ({
+  fetchTags: vi.fn(() => Promise.resolve([])),
+  fetchIcons: vi.fn(() => Promise.resolve([])),
+  LIBRARY_QUERY_KEYS: { tags: ['library', 'tags'], icons: ['library', 'icons'] },
+}));
 
 import { DeviceFilterButton, type DeviceChoices } from './device-filter';
 
@@ -25,7 +32,7 @@ const CHOICES: DeviceChoices = {
   ],
   models: ['P1S'],
   connections: [{ value: 'cloud', label: 'Cloud' }],
-  tags: [],
+  tagCounts: new Map(),
   hasParts: false,
 };
 
@@ -43,7 +50,9 @@ function renderOpen(choices: DeviceChoices = CHOICES, filter: DeviceFilter = OPE
   const onChange = vi.fn();
 
   render(
-    <DeviceFilterButton filter={filter} choices={choices} counts={COUNTS} onChange={onChange} />,
+    <QueryClientProvider client={new QueryClient()}>
+      <DeviceFilterButton filter={filter} choices={choices} counts={COUNTS} onChange={onChange} />
+    </QueryClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: /filter/iu }));
 
@@ -97,7 +106,7 @@ describe('DeviceFilterButton', () => {
         { value: 'device', label: 'Local network' },
         { value: 'matter', label: 'Matter' },
       ],
-      tags: [{ value: 'tag-1', label: 'Exterior' }],
+      tagCounts: new Map([['tag-1', 2]]),
       hasParts: true,
     });
 

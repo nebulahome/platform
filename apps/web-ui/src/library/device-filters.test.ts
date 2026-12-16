@@ -133,8 +133,17 @@ describe('matchesFilter', () => {
     expect(matchesFilter(PRINTER, [], matter, { connectionName: 'Local network' })).toBe(false);
     // A device no connection reaches (a package's, a virtual one) matches no connection.
     expect(matchesFilter(PRINTER, [], matter, { connectionName: undefined })).toBe(false);
-    expect(matchesFilter(unnamed, [], { ...OPEN_FILTER, tagId: 'tag-1' })).toBe(true);
-    expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, tagId: 'tag-1' })).toBe(false);
+    expect(matchesFilter(unnamed, [], { ...OPEN_FILTER, tagIds: ['tag-2', 'tag-1'] })).toBe(true);
+    expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, tagIds: ['tag-1'] })).toBe(false);
+  });
+
+  it('takes "No tag" for a device with no tag of its own', () => {
+    const untagged = { ...PRINTER, tagIds: [] };
+    const tagged = { ...PRINTER, tagIds: ['tag-1'] };
+
+    expect(matchesFilter(untagged, [], { ...OPEN_FILTER, tagIds: ['-'] })).toBe(true);
+    expect(matchesFilter(tagged, [], { ...OPEN_FILTER, tagIds: ['-'] })).toBe(false);
+    expect(matchesFilter(tagged, [], { ...OPEN_FILTER, tagIds: ['-', 'tag-1'] })).toBe(true);
   });
 
   it('shows the main devices or the parts, and the ones reached two ways', () => {
@@ -204,7 +213,7 @@ describe('DEVICE_FILTER_CODEC', () => {
       statuses: ['unreachable', 'update'] as const,
       model: 'P1S',
       connection: 'Matter',
-      tagId: 'tag-1',
+      tagIds: ['tag-1', '-'],
       show: 'parts' as const,
       isLinked: true,
     };
@@ -214,7 +223,7 @@ describe('DEVICE_FILTER_CODEC', () => {
       status: 'unreachable,update',
       model: 'P1S',
       via: 'Matter',
-      tag: 'tag-1',
+      tag: 'tag-1,-',
       show: 'parts',
       linked: '1',
     });
@@ -243,7 +252,7 @@ describe('narrowingCount', () => {
       narrowingCount({
         ...OPEN_FILTER,
         statuses: ['silent', 'update'],
-        tagId: 'tag-1',
+        tagIds: ['tag-1', 'tag-2'],
         show: 'main',
         isLinked: true,
       }),
