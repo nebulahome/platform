@@ -25,7 +25,10 @@
 import { cva, type VariantProps } from 'class-variance-authority';
 import { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import type { UiIconId } from '../icons/ui-set.js';
 import { cn } from '../lib/cn.js';
+
+import { AppIcon } from './app-icon.js';
 
 const track = cva(
   'relative isolate flex w-fit shrink-0 items-center rounded-pill border border-border-strong bg-surface',
@@ -88,6 +91,9 @@ export type SegmentedOption<TValue extends string> = {
 
   /** Whether this one cannot be chosen, while the others can. */
   readonly disabled?: boolean;
+
+  /** A glyph before the label; the whole option when the control is icon-only. */
+  readonly icon?: UiIconId;
 };
 
 /** What the control needs. */
@@ -112,6 +118,12 @@ export type SegmentedProps<TValue extends string> = VariantProps<typeof track> &
 
   /** Across the whole width, the options sharing it equally: a choice in a form. */
   readonly isFilled?: boolean;
+
+  /**
+   * Whether the options show only their icons: their labels are then what a screen reader hears
+   * and what the pointer's tooltip says. The dashboard editor's screen widths.
+   */
+  readonly isIconOnly?: boolean;
 };
 
 /** Where the pill sits inside the track. */
@@ -139,6 +151,7 @@ export function Segmented<TValue extends string>(props: SegmentedProps<TValue>) 
     disabled = false,
     className,
     isFilled = false,
+    isIconOnly = false,
   } = props;
 
   const name = useId();
@@ -210,9 +223,12 @@ export function Segmented<TValue extends string>(props: SegmentedProps<TValue>) 
         return (
           <label
             key={choice.value}
+            title={isIconOnly ? choice.label : undefined}
             className={cn(
               option({ size, isChosen, isDisabled }),
               isFilled && 'grow basis-0 justify-center',
+              choice.icon !== undefined && 'gap-1.5',
+              isIconOnly && 'w-9 justify-center px-0',
             )}
           >
             <input
@@ -221,12 +237,14 @@ export function Segmented<TValue extends string>(props: SegmentedProps<TValue>) 
               value={choice.value}
               checked={isChosen}
               disabled={isDisabled}
+              aria-label={isIconOnly ? choice.label : undefined}
               onChange={() => {
                 onChange(choice.value);
               }}
               className="sr-only"
             />
-            {choice.label}
+            {choice.icon === undefined ? null : <AppIcon id={choice.icon} size={16} />}
+            {isIconOnly ? null : choice.label}
           </label>
         );
       })}

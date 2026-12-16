@@ -36,6 +36,7 @@ import {
   type PickerOption,
   type PickerSection,
   SearchField,
+  Segmented,
   TAG_HUE_CLASSES,
 } from '@nebulahome/ui';
 
@@ -1190,5 +1191,29 @@ export function TicksSample() {
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The segmented control with icon-only options: the dashboard editor's screen widths.
+ *
+ * @returns The sample.
+ */
+export function IconSegmentedSample() {
+  const [screen, setScreen] = useState<'phone' | 'tablet' | 'desktop'>('desktop');
+
+  return (
+    <Segmented
+      label="Preview width"
+      size="toolbar"
+      isIconOnly
+      options={[
+        { value: 'phone', label: 'Phone', icon: 'house' },
+        { value: 'tablet', label: 'Tablet', icon: 'tag' },
+        { value: 'desktop', label: 'Desktop', icon: 'search' },
+      ]}
+      value={screen}
+      onChange={setScreen}
+    />
   );
 }
