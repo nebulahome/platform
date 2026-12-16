@@ -5,10 +5,10 @@
  * the glue: a click on the map becomes a position, a position becomes a mark, and the map is
  * taken down with the component.
  */
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HouseMap } from './house-map';
+import { HouseMap, radiusFromDistance, stepRadius } from './house-map';
 
 /** The handlers the fake map was given, by event. */
 const handlers = new Map<string, (event: { latlng: { lat: number; lng: number } }) => void>();
@@ -22,6 +22,39 @@ const fakeMap = {
   addLayer: vi.fn(),
   getZoom: vi.fn(() => 2),
   panTo: vi.fn(),
+  fitBounds: vi.fn(),
+  flyToBounds: vi.fn(),
+};
+
+/** A point, as Leaflet's `latLng` makes one. */
+type FakePoint = { lat: number; lng: number; distanceTo: () => number };
+
+/**
+ * A point.
+ *
+ * @param lat - Its latitude.
+ * @param lng - Its longitude.
+ * @returns The point.
+ */
+function point(lat: number, lng: number): FakePoint {
+  return { lat, lng, distanceTo: () => 0 };
+}
+
+/** The markers made for a ring: the pin, then the handle, each with an element of its own. */
+const markers: {
+  element: HTMLElement;
+  handlers: Map<string, () => void>;
+  at: FakePoint;
+}[] = [];
+
+const fakeCircle = {
+  addTo: vi.fn(function addTo(this: unknown) {
+    return this;
+  }),
+  getBounds: vi.fn(() => 'bounds'),
+  setLatLng: vi.fn(),
+  setRadius: vi.fn(),
+  remove: vi.fn(),
 };
 
 const fakeMarker = {
@@ -47,6 +80,38 @@ vi.mock('leaflet', () => {
     default: {
       map: vi.fn(() => fakeMap),
       circleMarker: vi.fn(() => fakeMarker),
+      latLng: vi.fn((lat: number, lng: number) => point(lat, lng)),
+      circle: vi.fn(() => fakeCircle),
+      divIcon: vi.fn((options: unknown) => options),
+      marker: vi.fn((at: FakePoint) => {
+        const made = {
+          element: document.createElement('div'),
+          handlers: new Map<string, () => void>(),
+          at,
+        };
+        const api = {
+          addTo: () => api,
+          bindTooltip: () => api,
+          on: (event: string, handler: () => void) => {
+            made.handlers.set(event, handler);
+
+            return api;
+          },
+          getElement: () => made.element,
+          getLatLng: () => made.at,
+          setLatLng: (next: FakePoint) => {
+            made.at = next;
+          },
+          setTooltipContent: vi.fn(),
+          openTooltip: vi.fn(),
+          closeTooltip: vi.fn(),
+          remove: vi.fn(),
+        };
+
+        markers.push(made);
+
+        return api;
+      }),
       TileLayer,
     },
   };
@@ -54,6 +119,7 @@ vi.mock('leaflet', () => {
 
 beforeEach(() => {
   handlers.clear();
+  markers.length = 0;
   vi.clearAllMocks();
 });
 
@@ -88,5 +154,59 @@ describe('HouseMap', () => {
     unmount();
 
     expect(fakeMap.remove).toHaveBeenCalledOnce();
+  });
+
+  it('draws the ring and settles on it, and steps the radius by 25 m with the arrows', () => {
+    const onRadiusChange = vi.fn();
+
+    render(
+      <HouseMap
+        value={{ latitude: 45.3452, longitude: 10.7368 }}
+        onChange={vi.fn()}
+        radius={250}
+        onRadiusChange={onRadiusChange}
+      />,
+    );
+
+    expect(fakeMap.fitBounds).toHaveBeenCalledWith('bounds');
+
+    const knob = markers[1]?.element;
+
+    expect(knob?.getAttribute('role')).toBe('slider');
+    expect(knob?.getAttribute('aria-valuenow')).toBe('250');
+
+    fireEvent.keyDown(knob!, { key: 'ArrowRight' });
+    expect(onRadiusChange).toHaveBeenLastCalledWith(275);
+
+    fireEvent.keyDown(knob!, { key: 'ArrowDown' });
+    expect(onRadiusChange).toHaveBeenLastCalledWith(225);
+  });
+
+  it('draws no handle on a static map', () => {
+    render(
+      <HouseMap
+        value={{ latitude: 45.3452, longitude: 10.7368 }}
+        onChange={vi.fn()}
+        radius={250}
+        isStatic
+      />,
+    );
+
+    expect(markers).toHaveLength(1);
+  });
+});
+
+describe('the radius', () => {
+  it('follows the handle on 10 m steps, within 100 m and 2 km', () => {
+    expect(radiusFromDistance(253.4)).toBe(250);
+    expect(radiusFromDistance(256)).toBe(260);
+    expect(radiusFromDistance(12)).toBe(100);
+    expect(radiusFromDistance(9000)).toBe(2000);
+  });
+
+  it('steps 25 m at a time, within its range', () => {
+    expect(stepRadius(250, 1)).toBe(275);
+    expect(stepRadius(110, -1)).toBe(100);
+    expect(stepRadius(1990, 1)).toBe(2000);
   });
 });

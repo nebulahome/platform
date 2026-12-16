@@ -5274,7 +5274,9 @@
       "yourHouse": "La tua casa"
     },
     "houseMap": {
+      "areaAround": "Area intorno alla casa",
       "map": "Mappa",
+      "metres": "{{metres}} m",
       "openstreetmapContributors": "© contributori di OpenStreetMap"
     },
     "housePanel": {

@@ -37,3 +37,112 @@
 .leaflet-container .leaflet-control-attribution a {
   color: var(--color-foreground-muted);
 }
+
+/*
+ * The house's pin: a disc in the primary colour with the house glyph in the canvas colour, a still
+ * halo round it and a halo that pulses outward. Leaflet places the marker's box; the halos are its
+ * pseudo-elements, the disc what React draws into it.
+ */
+.house-map-pin {
+  position: relative;
+  background: none;
+  border: 0;
+}
+
+.house-map-pin::before,
+.house-map-pin::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: 50%;
+  background: color-mix(in oklab, var(--color-primary) 10%, transparent);
+}
+
+.house-map-pin::before {
+  inset: 0;
+  background: color-mix(in oklab, var(--color-primary) 35%, transparent);
+  animation: house-map-pulse 2.8s ease-out infinite;
+}
+
+.house-map-pin-disc {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.5px solid var(--color-canvas);
+  border-radius: 50%;
+  background: var(--color-primary);
+  color: var(--color-canvas);
+}
+
+.house-map:not(.house-map-static) .house-map-pin {
+  cursor: grab;
+}
+
+@keyframes house-map-pulse {
+  from {
+    transform: scale(0.6);
+    opacity: 0.9;
+  }
+
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+
+/* The handle on the ring: a light disc in a primary ring, with room round it to be caught. */
+.house-map-handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: none;
+  cursor: ew-resize;
+}
+
+.house-map-handle::after {
+  content: '';
+  width: 13px;
+  height: 13px;
+  border: 2.5px solid var(--color-primary);
+  border-radius: 50%;
+  background: var(--color-foreground);
+}
+
+.house-map-handle:focus-visible {
+  outline: none;
+}
+
+.house-map-handle:focus-visible::after {
+  border-color: var(--color-foreground);
+  box-shadow: 0 0 0 3px var(--color-primary-ring);
+}
+
+.leaflet-tooltip.house-map-tip {
+  padding: 4px 9px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 8px;
+  background: var(--color-surface-high);
+  box-shadow: none;
+  color: var(--color-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.leaflet-tooltip.house-map-tip::before {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .house-map-pin::before {
+    animation: none;
+  }
+}
+
+:root[data-motion='reduced'] .house-map-pin::before {
+  animation: none;
+}
