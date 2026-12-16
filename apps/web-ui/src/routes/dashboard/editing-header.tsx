@@ -5,7 +5,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, Segmented, type UiIconId } from '@nebulahome/ui';
 
 /** The widths the editor can show the dashboard at. */
 export type PreviewScreen = 'desktop' | 'tablet' | 'phone';
@@ -67,34 +67,18 @@ export function EditingHeader(props: EditingHeaderProps) {
         <span className="truncate text-ui-sm text-foreground-subtle max-md:hidden">{hint}</span>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <div
-          role="radiogroup"
-          aria-label={t('dashboard.editingHeader.previewWidth', 'Preview width')}
-          className="flex gap-0.5 rounded-pill border border-border-strong bg-surface p-0.75"
-        >
-          {SCREENS.map((each) => (
-            <button
-              key={each.value}
-              type="button"
-              role="radio"
-              aria-checked={screen === each.value}
-              aria-label={labels[each.value]}
-              title={labels[each.value]}
-              className={cn(
-                'flex h-7 w-9 items-center justify-center rounded-pill transition-colors duration-150',
-                'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-                screen === each.value
-                  ? 'bg-surface-high text-foreground'
-                  : 'text-foreground-subtle hover:text-foreground',
-              )}
-              onClick={() => {
-                onScreen(each.value);
-              }}
-            >
-              <AppIcon id={each.icon} size={16} />
-            </button>
-          ))}
-        </div>
+        <Segmented
+          label={t('dashboard.editingHeader.previewWidth', 'Preview width')}
+          size="toolbar"
+          isIconOnly
+          options={SCREENS.map((each) => ({
+            value: each.value,
+            label: labels[each.value],
+            icon: each.icon,
+          }))}
+          value={screen}
+          onChange={onScreen}
+        />
         <span className="w-1" />
         <Button variant="ghost" disabled={isSaving} onClick={onCancel}>
           {t('common.cancel', 'Cancel')}
