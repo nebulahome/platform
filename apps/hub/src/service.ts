@@ -77,7 +77,7 @@ import {
   type VendorLoadRequest,
   type FirewallAuthFailed,
 } from '@nebulahome/contracts';
-import { secretsKeyFrom, type Database } from '@nebulahome/db';
+import { failureReason, secretsKeyFrom, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 import {
   findVendorFolder,
@@ -2303,7 +2303,7 @@ export class HubService {
     } catch (error: unknown) {
       // Recorded rather than thrown. An owner who mistyped a broker address should see that one
       // instance red in the interface, not a service that will not come up.
-      const message = error instanceof Error ? error.message : String(error);
+      const message = failureReason(error);
 
       // Taken out whole when it failed after it was running, or its subscriptions would go on
       // sending commands to a connection it no longer holds. Never thrown from: a database that
@@ -2639,7 +2639,7 @@ export class HubService {
         return;
       }
 
-      const message = error instanceof Error ? error.message : String(error);
+      const message = failureReason(error);
 
       await recordStatus(db, id, 'failed', message);
       // A blaster that failed cannot send, whatever its row said before the hub started.

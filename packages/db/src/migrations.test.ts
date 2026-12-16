@@ -68,6 +68,7 @@ describe('the migration set', () => {
       '0018_entity_event_capability.sql',
       '0019_firewall.sql',
       '0020_integrations_v2.sql',
+      '0021_hub_reads_entities.sql',
     ]);
   });
 

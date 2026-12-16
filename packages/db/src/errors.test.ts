@@ -5,7 +5,7 @@
 import { DrizzleQueryError } from 'drizzle-orm/errors';
 import { describe, expect, it } from 'vitest';
 
-import { isUniqueViolation } from './errors.js';
+import { failureReason, isUniqueViolation } from './errors.js';
 
 /**
  * What `postgres` throws: an `Error` carrying the SQLSTATE in `code`.
@@ -36,5 +36,15 @@ describe('isUniqueViolation', () => {
     expect(isUniqueViolation(undefined)).toBe(false);
     expect(isUniqueViolation('23505')).toBe(false);
     expect(isUniqueViolation(looped)).toBe(false);
+  });
+});
+
+describe('failureReason', () => {
+  it('gives the database’s reason for a failed query, and any other failure’s own words', () => {
+    expect(
+      failureReason(new DrizzleQueryError('select 1', ['secret'], postgresError('42501'))),
+    ).toBe('refused');
+    expect(failureReason(new Error('timed out'))).toBe('timed out');
+    expect(failureReason('gone')).toBe('gone');
   });
 });

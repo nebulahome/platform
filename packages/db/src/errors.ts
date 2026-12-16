@@ -4,6 +4,7 @@
  * drizzle throws its own `DrizzleQueryError` with the driver's `PostgresError` as `cause`, so the
  * SQLSTATE a caller branches on is one level down rather than on what was caught.
  */
+import { DrizzleQueryError } from 'drizzle-orm/errors';
 
 /** PostgreSQL's `unique_violation`. */
 const UNIQUE_VIOLATION = '23505';
@@ -36,4 +37,20 @@ export function isUniqueViolation(error: unknown): boolean {
   }
 
   return false;
+}
+
+/**
+ * What to say of a failure where its owner reads it: for a failed query, the database's own reason
+ * ("permission denied for table entities") rather than the query and its parameters, which is all
+ * drizzle puts in its message.
+ *
+ * @param error - Whatever was thrown.
+ * @returns The reason, in one line of text.
+ */
+export function failureReason(error: unknown): string {
+  if (error instanceof DrizzleQueryError && error.cause !== undefined) {
+    return error.cause.message;
+  }
+
+  return error instanceof Error ? error.message : String(error);
 }
