@@ -77,6 +77,7 @@ import {
   useRemovalPreview,
 } from '@/routes/library/device-removal';
 import { NameIconField } from '@/routes/library/name-icon-field';
+import { RoomPicker } from '@/routes/library/room-picker';
 
 import { ImportDialog } from './import-dialog';
 import {
@@ -514,7 +515,6 @@ export function InfraredRemotePage() {
           {isEditing ? (
             <EditRemoteDialog
               remote={current}
-              rooms={rooms}
               onClose={() => {
                 setEditing(false);
               }}
@@ -1013,20 +1013,18 @@ export function CodeCard(props: { readonly button: InfraredButton }) {
 /**
  * Renames the remote, and changes its kind and room.
  *
- * @param props - The remote, the rooms, and how it closes.
+ * @param props - The remote, and how it closes.
  * @param props.remote - The remote.
- * @param props.rooms - The house's rooms.
  * @param props.onClose - Closes it.
  * @returns The dialog.
  */
 function EditRemoteDialog(props: {
   readonly remote: InfraredRemoteDetail;
-  readonly rooms: readonly { readonly id: string; readonly name: string }[];
   readonly onClose: () => void;
 }) {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
-  const { remote, rooms, onClose } = props;
+  const { remote, onClose } = props;
   const [name, setName] = useState(remote.name);
   const [kind, setKind] = useState<InfraredRemoteKind>(remote.kind);
   const [areaId, setAreaId] = useState(remote.areaId ?? '');
@@ -1094,14 +1092,12 @@ function EditRemoteDialog(props: {
           }}
           options={INFRARED_REMOTE_KINDS.map((each) => ({ value: each, label: kindName(each) }))}
         />
-        <SelectField
+        <RoomPicker
           label={t('brokers.infrared.add.room', 'Room')}
-          value={areaId}
-          onChange={setAreaId}
-          options={[
-            { value: '', label: t('brokers.infrared.noRoom', 'No room') },
-            ...rooms.map((room) => ({ value: room.id, label: room.name })),
-          ]}
+          value={areaId === '' ? null : areaId}
+          onChange={(id) => {
+            setAreaId(id ?? '');
+          }}
         />
         <MutationErrors errors={[save.error]} />
       </div>
