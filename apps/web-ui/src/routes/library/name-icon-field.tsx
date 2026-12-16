@@ -14,7 +14,7 @@
  * that follows the name as it is typed - the new glyph grows into place.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useRef, useState, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView, TagColor } from '@nebulahome/contracts';
@@ -81,6 +81,15 @@ export type NameIconFieldProps = {
 
   /** A tag colour to tint the icon button in (a room's, a tag's) while the picker is shut. */
   readonly tagColor?: TagColor | null | undefined;
+
+  /** The longest name the input takes. */
+  readonly maxLength?: number | undefined;
+
+  /** The name input, for a caller that moves focus back to it. */
+  readonly inputRef?: Ref<HTMLInputElement> | undefined;
+
+  /** Keys pressed in the name: Enter to submit, say. */
+  readonly onKeyDown?: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
 };
 
 /** What the icon button needs. */
@@ -225,6 +234,9 @@ export function NameIconField(props: NameIconFieldProps) {
     required = false,
     placeholder,
     tagColor,
+    maxLength,
+    inputRef,
+    onKeyDown,
   } = props;
 
   return (
@@ -240,11 +252,14 @@ export function NameIconField(props: NameIconFieldProps) {
           />
 
           <input
+            ref={inputRef}
             id={ids.id}
             type="text"
             value={value}
             placeholder={placeholder}
             required={required}
+            maxLength={maxLength}
+            onKeyDown={onKeyDown}
             aria-invalid={ids.isInvalid}
             aria-describedby={ids.describedBy}
             onChange={(event) => {

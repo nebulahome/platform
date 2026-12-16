@@ -5541,6 +5541,13 @@
       "narrowTheTags": "Filtra i tag",
       "nothing": "Niente"
     },
+    "tagForm": {
+      "clash": "C'è già un tag chiamato “{{name}}”.",
+      "colour": "Colore",
+      "namePlaceholder": "Esterno, Batteria, Luci notte…",
+      "newTag": "Nuovo tag",
+      "shownAs": "Si vede così"
+    },
     "tagRow": {
       "configureName": "Configura {{name}}",
       "deviceCount_many": "{{count}} dispositivi",

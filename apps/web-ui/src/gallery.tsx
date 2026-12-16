@@ -111,6 +111,7 @@ import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { IntegrationCardsGallery } from '@/gallery-integration-cards';
 import * as PickerKit from '@/gallery-picker-kit';
+import { TagFormSamples } from '@/gallery-tags';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -2166,6 +2167,13 @@ function Gallery() {
           note="Options that show only their icon; each is still named to a screen reader and in its tooltip."
         >
           <PickerKit.IconSegmentedSample />
+        </Section>
+
+        <Section
+          title="Tag form"
+          note="One set of fields for the Tags page's dialog and the tag field's form: the icon follows the name until one is picked, a name another tag has is refused, colours keep focus in the name."
+        >
+          <TagFormSamples />
         </Section>
 
         <Section
