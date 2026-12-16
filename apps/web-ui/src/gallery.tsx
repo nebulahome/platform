@@ -110,7 +110,7 @@ import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { IntegrationCardsGallery } from '@/gallery-integration-cards';
-import { CheckMarkSample, IconWellVariantsSample } from '@/gallery-picker-kit';
+import { CheckMarkSample, HueClassesSample, IconWellVariantsSample } from '@/gallery-picker-kit';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -2068,6 +2068,13 @@ function Gallery() {
           note="Each size: neutral, solid (a picker's chosen row), dashed (no room), a tag colour, framed in it, and round (an entity)."
         >
           <IconWellVariantsSample />
+        </Section>
+
+        <Section
+          title="Hue classes"
+          note="Each palette colour as the --hue a tile mixes its wash from, and the neutral grey last."
+        >
+          <HueClassesSample />
         </Section>
 
         <Section

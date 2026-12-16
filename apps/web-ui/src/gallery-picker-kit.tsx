@@ -2,7 +2,15 @@
  * The gallery's picker kit: the parts the Areas and Tags pages and their pickers are built from,
  * each in every state it has. Development only.
  */
-import { AppIcon, CheckMark, IconWell } from '@nebulahome/ui';
+import { TAG_COLORS } from '@nebulahome/contracts';
+import {
+  AppIcon,
+  CheckMark,
+  cn,
+  IconWell,
+  NEUTRAL_HUE_CLASS,
+  TAG_HUE_CLASSES,
+} from '@nebulahome/ui';
 
 /** Every size an icon well comes in. */
 const WELL_SIZES = [28, 32, 36, 40, 44, 48] as const;
@@ -54,6 +62,35 @@ export function IconWellVariantsSample() {
           </IconWell>
         </div>
       ))}
+    </div>
+  );
+}
+
+/**
+ * The hue each palette colour sets for a wash, and the neutral grey, each as a small washed square.
+ *
+ * @returns The sample.
+ */
+export function HueClassesSample() {
+  return (
+    <div className="flex flex-wrap gap-2">
+      {TAG_COLORS.map((color) => (
+        <span
+          key={color}
+          title={color}
+          className={cn(
+            'size-10 rounded-tile border border-border bg-[radial-gradient(120%_90%_at_0_0,color-mix(in_srgb,var(--hue)_35%,transparent),transparent_70%)]',
+            TAG_HUE_CLASSES[color],
+          )}
+        />
+      ))}
+      <span
+        title="neutral"
+        className={cn(
+          'size-10 rounded-tile border border-border bg-[radial-gradient(120%_90%_at_0_0,color-mix(in_srgb,var(--hue)_35%,transparent),transparent_70%)]',
+          NEUTRAL_HUE_CLASS,
+        )}
+      />
     </div>
   );
 }

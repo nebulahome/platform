@@ -41,3 +41,22 @@ export const TAG_TINT_CLASSES: Record<TagColor, string> = {
   violet: 'border-tag-violet/30 bg-tag-violet/13 text-tag-violet',
   pink: 'border-tag-pink/30 bg-tag-pink/13 text-tag-pink',
 };
+
+/** Sets `--hue` to a palette colour, for surfaces that mix it themselves (a tile's wash). */
+export const TAG_HUE_CLASSES: Record<TagColor, string> = {
+  red: '[--hue:var(--color-tag-red)]',
+  orange: '[--hue:var(--color-tag-orange)]',
+  amber: '[--hue:var(--color-tag-amber)]',
+  yellow: '[--hue:var(--color-tag-yellow)]',
+  lime: '[--hue:var(--color-tag-lime)]',
+  green: '[--hue:var(--color-tag-green)]',
+  teal: '[--hue:var(--color-tag-teal)]',
+  cyan: '[--hue:var(--color-tag-cyan)]',
+  blue: '[--hue:var(--color-tag-blue)]',
+  indigo: '[--hue:var(--color-tag-indigo)]',
+  violet: '[--hue:var(--color-tag-violet)]',
+  pink: '[--hue:var(--color-tag-pink)]',
+};
+
+/** `--hue` for something with no colour: the muted foreground, so the wash reads grey. */
+export const NEUTRAL_HUE_CLASS = '[--hue:var(--color-foreground-muted)]';

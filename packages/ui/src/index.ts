@@ -267,7 +267,12 @@ export {
   type ToastKind,
   type ToastMessage,
 } from './components/toast.js';
-export { TAG_FILL_CLASSES, TAG_TINT_CLASSES } from './lib/tag-colors.js';
+export {
+  NEUTRAL_HUE_CLASS,
+  TAG_FILL_CLASSES,
+  TAG_HUE_CLASSES,
+  TAG_TINT_CLASSES,
+} from './lib/tag-colors.js';
 export {
   IconOverridesProvider,
   useIconOverride,
