@@ -110,7 +110,7 @@ import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { IntegrationCardsGallery } from '@/gallery-integration-cards';
-import { CheckMarkSample, HueClassesSample, IconWellVariantsSample } from '@/gallery-picker-kit';
+import * as PickerKit from '@/gallery-picker-kit';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -2060,21 +2060,28 @@ function Gallery() {
           title="Check mark"
           note="The box of a checkbox for rows that are the control themselves: empty, ticked, partly ticked, warning."
         >
-          <CheckMarkSample />
+          <PickerKit.CheckMarkSample />
         </Section>
 
         <Section
           title="Icon well variants"
           note="Each size: neutral, solid (a picker's chosen row), dashed (no room), a tag colour, framed in it, and round (an entity)."
         >
-          <IconWellVariantsSample />
+          <PickerKit.IconWellVariantsSample />
         </Section>
 
         <Section
           title="Hue classes"
           note="Each palette colour as the --hue a tile mixes its wash from, and the neutral grey last."
         >
-          <HueClassesSample />
+          <PickerKit.HueClassesSample />
+        </Section>
+
+        <Section
+          title="Colour swatches with Auto"
+          note="A room's eight colours after an Auto choice whose dot is the icon's hue; small and medium. Arrows move through Auto and the swatches as one group."
+        >
+          <PickerKit.ColorSwatchesVariantsSample />
         </Section>
 
         <Section

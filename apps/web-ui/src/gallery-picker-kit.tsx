@@ -2,11 +2,14 @@
  * The gallery's picker kit: the parts the Areas and Tags pages and their pickers are built from,
  * each in every state it has. Development only.
  */
-import { TAG_COLORS } from '@nebulahome/contracts';
+import { useState } from 'react';
+
+import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
 import {
   AppIcon,
   CheckMark,
   cn,
+  ColorSwatches,
   IconWell,
   NEUTRAL_HUE_CLASS,
   TAG_HUE_CLASSES,
@@ -91,6 +94,65 @@ export function HueClassesSample() {
           NEUTRAL_HUE_CLASS,
         )}
       />
+    </div>
+  );
+}
+
+/** The eight colours a room offers. */
+const ROOM_COLORS: readonly TagColor[] = [
+  'orange',
+  'amber',
+  'green',
+  'teal',
+  'blue',
+  'indigo',
+  'violet',
+  'pink',
+];
+
+/**
+ * The palette as a room offers it: Auto and eight colours, small and medium.
+ *
+ * @returns The sample.
+ */
+export function ColorSwatchesVariantsSample() {
+  const [color, setColor] = useState<TagColor | null>(null);
+  const [autoColor, setAutoColor] = useState<TagColor | null>('amber');
+  const auto = {
+    label: 'Auto',
+    color: autoColor,
+    /** Chooses Auto: no colour of its own. */
+    onChoose: (): void => {
+      setColor(null);
+    },
+  };
+
+  return (
+    <div className="flex flex-col gap-4">
+      <ColorSwatches
+        label="Colour (small)"
+        value={color}
+        colors={ROOM_COLORS}
+        auto={auto}
+        onChange={setColor}
+      />
+      <ColorSwatches
+        label="Colour (medium)"
+        size="medium"
+        value={color}
+        colors={ROOM_COLORS}
+        auto={auto}
+        onChange={setColor}
+      />
+      <button
+        type="button"
+        className="w-fit text-ui-sm text-primary"
+        onClick={() => {
+          setAutoColor(autoColor === 'amber' ? null : 'amber');
+        }}
+      >
+        Toggle what Auto stands for (amber / none)
+      </button>
     </div>
   );
 }

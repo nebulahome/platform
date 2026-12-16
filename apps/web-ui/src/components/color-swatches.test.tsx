@@ -36,4 +36,70 @@ describe('ColorSwatches', () => {
       expect(radio.disabled).toBe(true);
     }
   });
+
+  it('offers only the colours given, in their order', () => {
+    render(
+      <ColorSwatches
+        label="Colour"
+        value={null}
+        colors={['teal', 'orange', 'pink']}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByRole('radio').map((radio) => radio.getAttribute('aria-label'))).toEqual([
+      'teal',
+      'orange',
+      'pink',
+    ]);
+  });
+
+  it('checks Auto while no colour is chosen, and reports choosing it', () => {
+    const onChoose = vi.fn();
+    const { rerender } = render(
+      <ColorSwatches
+        label="Colour"
+        value={null}
+        colors={['teal', 'pink']}
+        auto={{ label: 'Auto', color: 'teal', onChoose }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: 'Auto' }).checked).toBe(true);
+
+    rerender(
+      <ColorSwatches
+        label="Colour"
+        value="pink"
+        colors={['teal', 'pink']}
+        auto={{ label: 'Auto', color: 'teal', onChoose }}
+        onChange={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'Auto' }));
+
+    expect(onChoose).toHaveBeenCalledOnce();
+  });
+
+  it('puts Auto first in the same radio group, so an arrow from it reaches the first swatch', () => {
+    // jsdom does not move between radios on an arrow key; the browser does, inside one group by
+    // name and in document order - which is what is checked.
+    render(
+      <ColorSwatches
+        label="Colour"
+        value={null}
+        colors={['teal', 'pink']}
+        auto={{ label: 'Auto', color: null, onChoose: vi.fn() }}
+        onChange={vi.fn()}
+      />,
+    );
+
+    const radios = screen.getAllByRole<HTMLInputElement>('radio');
+
+    expect(
+      radios.map((radio) => radio.getAttribute('aria-label') ?? radio.labels?.[0]?.textContent),
+    ).toEqual(['Auto', 'teal', 'pink']);
+    expect(new Set(radios.map((radio) => radio.name)).size).toBe(1);
+  });
 });

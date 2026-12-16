@@ -9,6 +9,10 @@
  * The chosen swatch carries a tick and a ring, not only a larger size: a bigger circle among
  * small ones is a difference nobody is sure they are seeing, and the palette's two blues are
  * close enough that the ring is what says "this one".
+ *
+ * A caller can offer only some of the colours (`colors`), and an "Auto" choice before them
+ * (`auto`): one more radio of the same group, chosen while nothing else is - a room whose colour
+ * follows its icon.
  */
 import { useId } from 'react';
 
@@ -39,6 +43,22 @@ export type ColorSwatchesProps = {
 
   /** Anything extra for the group. */
   readonly className?: string;
+
+  /** The colours offered, in this order; every palette colour when left out. */
+  readonly colors?: readonly TagColor[];
+
+  /**
+   * An "Auto" choice before the swatches: chosen while `value` is null. `color` is what Auto stands
+   * for now (a room's icon hue), drawn as its dot; null draws a neutral dot.
+   */
+  readonly auto?: {
+    readonly label: string;
+    readonly color: TagColor | null;
+    readonly onChoose: () => void;
+  };
+
+  /** small: 28 px swatches (today); medium: 36 px. */
+  readonly size?: 'small' | 'medium';
 };
 
 /**
@@ -48,17 +68,63 @@ export type ColorSwatchesProps = {
  * @returns The radio group.
  */
 export function ColorSwatches(props: ColorSwatchesProps) {
-  const { label, isLabelHidden = false, value, onChange, disabled = false, className } = props;
+  const {
+    label,
+    isLabelHidden = false,
+    value,
+    onChange,
+    disabled = false,
+    className,
+    colors = TAG_COLORS,
+    auto,
+    size = 'small',
+  } = props;
   const name = useId();
   const labelId = `${name}-label`;
+  const isMedium = size === 'medium';
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
       <GroupLabel id={labelId} className={isLabelHidden ? 'sr-only' : undefined}>
         {label}
       </GroupLabel>
-      <div role="radiogroup" aria-labelledby={labelId} className="flex flex-wrap gap-2">
-        {TAG_COLORS.map((color) => {
+      <div
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="flex flex-wrap items-center gap-2"
+      >
+        {auto === undefined ? null : (
+          <label
+            className={cn(
+              'relative flex cursor-pointer items-center gap-2 rounded-pill border pr-3.5 pl-2 text-ui-sm font-medium transition-colors',
+              'has-focus-visible:ring-3 has-focus-visible:ring-primary/35',
+              isMedium ? 'h-9' : 'h-7',
+              value === null
+                ? 'border-primary bg-primary/12'
+                : 'border-border-strong bg-surface-raised',
+              disabled && 'cursor-not-allowed opacity-50',
+            )}
+          >
+            <input
+              type="radio"
+              name={name}
+              value=""
+              checked={value === null}
+              disabled={disabled}
+              onChange={auto.onChoose}
+              className="sr-only"
+            />
+            <span
+              aria-hidden="true"
+              className={cn(
+                'size-4.5 rounded-full transition-colors duration-200',
+                auto.color === null ? 'bg-foreground-muted' : TAG_FILL_CLASSES[auto.color],
+              )}
+            />
+            {auto.label}
+          </label>
+        )}
+        {colors.map((color) => {
           const isChosen = color === value;
 
           return (
@@ -66,7 +132,8 @@ export function ColorSwatches(props: ColorSwatchesProps) {
               key={color}
               title={color}
               className={cn(
-                'relative flex size-7 cursor-pointer items-center justify-center rounded-full transition-transform',
+                'relative flex cursor-pointer items-center justify-center rounded-full transition-transform',
+                isMedium ? 'size-9' : 'size-7',
                 'has-focus-visible:ring-3 has-focus-visible:ring-primary/35',
                 isChosen
                   ? 'ring-2 ring-foreground/70 ring-offset-2 ring-offset-surface'
@@ -88,7 +155,12 @@ export function ColorSwatches(props: ColorSwatchesProps) {
                 className="sr-only"
               />
               {isChosen ? (
-                <AppIcon id="check" size={14} strokeWidth={3} className="text-surface" />
+                <AppIcon
+                  id="check"
+                  size={isMedium ? 16 : 14}
+                  strokeWidth={3}
+                  className="text-surface"
+                />
               ) : null}
             </label>
           );
