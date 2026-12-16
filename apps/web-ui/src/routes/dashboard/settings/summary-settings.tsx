@@ -11,11 +11,9 @@ import {
 } from '@nebulahome/contracts';
 import { SelectField } from '@nebulahome/ui';
 
-import { useAreaChoices } from '@/routes/dashboard/settings/overview-fields';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
-
-/** The choice that stands for the whole house in Where. */
-const HOUSE = '';
+import { RoomPicker } from '@/routes/library/room-picker';
+import { useAreas } from '@/routes/library/use-areas';
 
 /**
  * Renders the settings.
@@ -26,8 +24,9 @@ const HOUSE = '';
 export function SummarySettings(props: TypeSettingsProps<DashboardSummaryCard>) {
   const { t } = useTranslation();
 
-  const { card, data, onChange } = props;
-  const areas = useAreaChoices(data);
+  const { card, onChange } = props;
+  // The whole house is stored as no area.
+  const houseKey = useAreas().tree?.house.key ?? null;
   const names: Readonly<Record<SummarySubject, string>> = {
     openings: t('dashboard.cards.summaryCard.openings', 'Doors and windows'),
     lights: t('dashboard.cards.summaryCard.lights', 'Lights on'),
@@ -54,18 +53,18 @@ export function SummarySettings(props: TypeSettingsProps<DashboardSummaryCard>) 
           }
         }}
       />
-      <SelectField
+      <RoomPicker
+        by="key"
         label={t('dashboard.settings.summary.where', 'Where')}
-        size="compact"
-        options={[
-          { value: HOUSE, label: t('dashboard.cards.summaryCard.wholeHouse', 'Whole house') },
-          ...areas,
-        ]}
-        value={card.areaKey ?? HOUSE}
-        onChange={(areaKey) => {
+        none={null}
+        canPickHouse
+        canPickFloors
+        canAddRoom={false}
+        value={card.areaKey ?? houseKey}
+        onChange={(key) => {
           onChange((current) =>
             current.type === 'summary'
-              ? { ...current, areaKey: areaKey === HOUSE ? null : areaKey }
+              ? { ...current, areaKey: key === houseKey ? null : key }
               : current,
           );
         }}

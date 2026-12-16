@@ -6,12 +6,13 @@ import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardActivityCard } from '@nebulahome/contracts';
-import { Segmented, SelectField } from '@nebulahome/ui';
+import { Segmented } from '@nebulahome/ui';
 
 import { signalled } from '@/lib/signalled';
 import { fetchAreas, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { EntityRows, SettingsField } from '@/routes/dashboard/settings/settings-parts';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
+import { RoomPicker } from '@/routes/library/room-picker';
 
 /**
  * Renders the settings.
@@ -60,13 +61,16 @@ export function ActivitySettings(props: TypeSettingsProps<DashboardActivityCard>
         />
       </SettingsField>
       {scope.kind === 'area' ? (
-        <SelectField
+        <RoomPicker
+          by="key"
           label={t('dashboard.activitySettings.where', 'Where')}
-          size="compact"
-          options={rooms.map((area) => ({ value: area.key, label: area.name }))}
+          none={null}
+          canAddRoom={false}
           value={scope.areaKey}
           onChange={(areaKey) => {
-            follow({ kind: 'area', areaKey });
+            if (areaKey !== null) {
+              follow({ kind: 'area', areaKey });
+            }
           }}
         />
       ) : null}

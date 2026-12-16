@@ -8,9 +8,6 @@ import { useTranslation } from 'react-i18next';
 
 import { AppIcon, type UiIconId } from '@nebulahome/ui';
 
-import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
-import { useAreas } from '@/routes/library/use-areas';
-
 /**
  * Renders a small round button of a chosen row.
  *
@@ -152,26 +149,4 @@ export function moved<TItem>(list: readonly TItem[], index: number, by: -1 | 1):
   }
 
   return next;
-}
-
-/**
- * The areas a card may stand for, by key: the house's rooms and floors as the areas page lists
- * them, and any area an entity names that the list has not (yet) given.
- *
- * @param data - What the page read.
- * @returns Each area's key and name, in the order the owner arranged.
- */
-export function useAreaChoices(data: DashboardData): { value: string; label: string }[] {
-  const { areas } = useAreas();
-  const choices = new Map(
-    areas.filter((area) => area.kind !== 'house').map((area) => [area.key, area.name]),
-  );
-
-  data.entityById.forEach((entity) => {
-    if (entity.areaKey !== null && !choices.has(entity.areaKey)) {
-      choices.set(entity.areaKey, entity.areaName ?? entity.areaKey);
-    }
-  });
-
-  return [...choices].map(([value, label]) => ({ value, label }));
 }

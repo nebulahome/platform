@@ -5,10 +5,10 @@
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardRoomCard } from '@nebulahome/contracts';
-import { SelectField } from '@nebulahome/ui';
 
-import { useAreaChoices } from '@/routes/dashboard/settings/overview-fields';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
+import { RoomPicker } from '@/routes/library/room-picker';
+import { useAreas } from '@/routes/library/use-areas';
 
 /**
  * Renders the settings.
@@ -19,21 +19,29 @@ import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-setting
 export function RoomSettings(props: TypeSettingsProps<DashboardRoomCard>) {
   const { t } = useTranslation();
 
-  const { card, data, isPending, onChange, onSettled } = props;
-  const areas = useAreaChoices(data);
+  const { card, isPending, onChange, onSettled } = props;
+  const { tree } = useAreas();
+  const hasNoRoom = tree === null || tree.floors.every((floor) => floor.rooms.length === 0);
 
   return (
-    <SelectField
+    <RoomPicker
+      by="key"
       label={t('dashboard.settings.room.where', 'Where')}
-      size="compact"
-      options={areas}
-      value={card.areaKey}
+      none={null}
+      canPickFloors
+      canAddRoom={false}
+      // A new card waits for its room under a stand-in key.
+      value={card.areaKey === 'pending' ? null : card.areaKey}
       hint={
-        areas.length === 0
+        hasNoRoom
           ? t('dashboard.settings.room.noAreas', 'Make a room on the Areas page first.')
           : undefined
       }
       onChange={(areaKey) => {
+        if (areaKey === null) {
+          return;
+        }
+
         onChange((current) => (current.type === 'room' ? { ...current, areaKey } : current));
 
         if (isPending) {

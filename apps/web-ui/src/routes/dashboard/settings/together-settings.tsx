@@ -34,6 +34,7 @@ import { MemberMarks, membersCount } from '@/routes/dashboard/cards/together-par
 import { SettingsField } from '@/routes/dashboard/settings/settings-parts';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
 import { NameIconField } from '@/routes/library/name-icon-field';
+import { RoomPicker } from '@/routes/library/room-picker';
 
 /** What the members of each kind are called, together: "lights". */
 const NOUNS: Readonly<Record<TogetherDomain, Message>> = {
@@ -212,6 +213,24 @@ export function TogetherSettings(props: TypeSettingsProps<DashboardTogetherCard>
     ).values(),
   ];
   const areaKey = members.mode === 'rule' ? members.areaKey : null;
+  // The whole house is stored as no area.
+  const houseKey = areas.data?.find((area) => area.kind === 'house')?.key ?? null;
+
+  /**
+   * Gathers the members from another area.
+   *
+   * @param value - The area's key; empty for the whole house.
+   */
+  const whereTo = (value: string): void => {
+    setAdding(false);
+    onChange(
+      withMembers((current) =>
+        current.mode === 'rule'
+          ? { ...current, areaKey: value === '' ? null : value, exclude: [] }
+          : current,
+      ),
+    );
+  };
   const areaName =
     areaKey === null
       ? null
@@ -304,28 +323,35 @@ export function TogetherSettings(props: TypeSettingsProps<DashboardTogetherCard>
 
       {members.mode === 'rule' ? (
         <>
-          <SelectField
-            label={t('dashboard.togetherSettings.where', 'Where')}
-            size="compact"
-            options={[
-              {
-                value: '',
-                label: t('dashboard.togetherSettings.wholeHouse', 'Whole house'),
-              },
-              ...(known ?? named),
-            ]}
-            value={members.areaKey ?? ''}
-            onChange={(value) => {
-              setAdding(false);
-              onChange(
-                withMembers((current) =>
-                  current.mode === 'rule'
-                    ? { ...current, areaKey: value === '' ? null : value, exclude: [] }
-                    : current,
-                ),
-              );
-            }}
-          />
+          {sample === null ? (
+            <RoomPicker
+              by="key"
+              label={t('dashboard.togetherSettings.where', 'Where')}
+              none={null}
+              canPickHouse
+              canPickFloors
+              canAddRoom={false}
+              value={members.areaKey ?? houseKey}
+              onChange={(key) => {
+                whereTo(key === houseKey ? '' : (key ?? ''));
+              }}
+            />
+          ) : (
+            // A sample card has no hub, so no house to pick from: the areas its entities name.
+            <SelectField
+              label={t('dashboard.togetherSettings.where', 'Where')}
+              size="compact"
+              options={[
+                {
+                  value: '',
+                  label: t('dashboard.togetherSettings.wholeHouse', 'Whole house'),
+                },
+                ...named,
+              ]}
+              value={members.areaKey ?? ''}
+              onChange={whereTo}
+            />
+          )}
 
           <SettingsField label={t('dashboard.togetherSettings.leaveOut', 'Leave out')}>
             {/* One child: the field's gap would otherwise stay under the shut list. */}
