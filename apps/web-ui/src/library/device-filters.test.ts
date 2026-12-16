@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import { entityIdSchema, type DeviceView, type EntityView } from '@nebulahome/contracts';
 
+import { NO_AREA } from '@/lib/area-tree';
 import { LINKED_SAMPLE_DEVICE } from '@/testing/linked-samples';
 
 import {
@@ -119,8 +120,19 @@ describe('matchesFilter', () => {
   it('narrows by vendor and by area', () => {
     expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, vendorId: 'bambu-lab' })).toBe(true);
     expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, vendorId: 'shelly' })).toBe(false);
-    expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, areaKey: 'workshop' })).toBe(true);
-    expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, areaKey: 'kitchen' })).toBe(false);
+    expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, areaKeys: ['workshop'] })).toBe(true);
+    expect(matchesFilter(PRINTER, [], { ...OPEN_FILTER, areaKeys: ['kitchen'] })).toBe(false);
+  });
+
+  it('takes either of two areas, and No room for the devices in none', () => {
+    const loose = { ...PRINTER, areaId: null, areaKey: null, areaName: null };
+    const both = { ...OPEN_FILTER, areaKeys: ['kitchen', 'workshop'] };
+    const none = { ...OPEN_FILTER, areaKeys: [NO_AREA] };
+
+    expect(matchesFilter(PRINTER, [], both)).toBe(true);
+    expect(matchesFilter(loose, [], both)).toBe(false);
+    expect(matchesFilter(loose, [], none)).toBe(true);
+    expect(matchesFilter(PRINTER, [], none)).toBe(false);
   });
 
   it('narrows by model - the driver for a device that reported none - connection and tag', () => {
@@ -199,10 +211,10 @@ describe('the search, as every list searches', () => {
 
 describe('DEVICE_FILTER_CODEC', () => {
   it('keeps the filter in the address, and leaves an open one out of it', () => {
-    const filter = { ...OPEN_FILTER, search: 'nozzle', areaKey: 'workshop' };
+    const filter = { ...OPEN_FILTER, search: 'nozzle', areaKeys: ['workshop', NO_AREA] };
     const written = DEVICE_FILTER_CODEC.write(filter);
 
-    expect(written).toEqual({ q: 'nozzle', area: 'workshop' });
+    expect(written).toEqual({ q: 'nozzle', area: 'workshop,-' });
     expect(DEVICE_FILTER_CODEC.read(new URLSearchParams(written))).toEqual(filter);
     expect(DEVICE_FILTER_CODEC.write(OPEN_FILTER)).toEqual({});
   });
@@ -240,7 +252,7 @@ describe('isNarrowing', () => {
     expect(isNarrowing({ ...OPEN_FILTER, search: '  ' })).toBe(false);
     expect(isNarrowing({ ...OPEN_FILTER, search: 'x' })).toBe(true);
     expect(isNarrowing({ ...OPEN_FILTER, vendorId: 'shelly' })).toBe(true);
-    expect(isNarrowing({ ...OPEN_FILTER, areaKey: 'workshop' })).toBe(true);
+    expect(isNarrowing({ ...OPEN_FILTER, areaKeys: ['workshop'] })).toBe(true);
     expect(isNarrowing({ ...OPEN_FILTER, statuses: ['silent'] })).toBe(true);
   });
 });
@@ -252,10 +264,11 @@ describe('narrowingCount', () => {
       narrowingCount({
         ...OPEN_FILTER,
         statuses: ['silent', 'update'],
+        areaKeys: ['a', 'b'],
         tagIds: ['tag-1', 'tag-2'],
         show: 'main',
         isLinked: true,
       }),
-    ).toBe(4);
+    ).toBe(5);
   });
 });

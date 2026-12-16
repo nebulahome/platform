@@ -34,7 +34,7 @@ import {
   useNow,
 } from '@nebulahome/ui';
 
-import { areaFacetChoices, buildAreaTree } from '@/lib/area-tree';
+import { NO_AREA } from '@/lib/area-tree';
 import { signalled } from '@/lib/signalled';
 import { NO_TAG } from '@/lib/tag-icons';
 import { useListState } from '@/lib/use-list-state';
@@ -64,7 +64,6 @@ import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { DEVICE_COLUMNS, DeviceRow } from '@/routes/library/device-row';
 import { LibraryPage } from '@/routes/library/library-page';
 import { TablePanel } from '@/routes/library/table-panel';
-import { useAreas } from '@/routes/library/use-areas';
 import { useTags } from '@/routes/library/use-tags';
 
 /** How often "seen" is re-read against the clock, so "now" turns into "1 minute ago". */
@@ -190,7 +189,6 @@ export function DevicesPage() {
   const readings = useLive((state) => state.readings);
   const navigate = useNavigate();
   const { tags } = useTags();
-  const { areas } = useAreas();
   const [filter, setFilter] = useListState(DEVICE_FILTER_CODEC);
 
   const devices = useQuery({
@@ -225,9 +223,10 @@ export function DevicesPage() {
 
   const icons = useCatalogueIcons((devices.data ?? []).map((device) => device.icon));
   const vendorNames = useMemo(() => vendorNamesOf(vendors.data ?? []), [vendors.data]);
-  const { search, vendorId, areaKey, model, connection, show, isLinked } = filter;
-  // A key, not the array: a new array each read of the address must not work it all out again.
+  const { search, vendorId, model, connection, show, isLinked } = filter;
+  // Keys, not the arrays: a new array each read of the address must not work it all out again.
   const tagKey = filter.tagIds.join(',');
+  const areaKey = filter.areaKeys.join(',');
 
   // What hangs on the lists and the filter alone - the grouping, the filtering, the facets - is
   // worked out again only when they change, not at every flush of readings: those reach each
@@ -287,24 +286,22 @@ export function DevicesPage() {
       });
 
     const tagIds = tagKey === '' ? [] : tagKey.split(',');
-    const facets = { ...OPEN_FILTER, search, vendorId, areaKey, model, connection, tagIds, show };
+    const areaKeys = areaKey === '' ? [] : areaKey.split(',');
+    const facets = { ...OPEN_FILTER, search, vendorId, areaKeys, model, connection, tagIds, show };
+    const areaCounts = new Map<string, number>();
+
+    for (const entry of every) {
+      const key = entry.device.areaKey ?? NO_AREA;
+
+      areaCounts.set(key, (areaCounts.get(key) ?? 0) + 1);
+    }
+
     const offered: DeviceChoices = {
       vendors: [...new Set(every.map((entry) => entry.device.vendorId))].map((id) => ({
         value: id,
         label: vendorNames.get(id) ?? id,
       })),
-      // Each room under its floor, the floors by their number, the way the areas page reads.
-      areas: areaFacetChoices(
-        buildAreaTree(areas),
-        areas,
-        new Map(
-          every.flatMap((entry) =>
-            entry.device.areaKey === null
-              ? []
-              : [[entry.device.areaKey, entry.device.areaName] as const],
-          ),
-        ),
-      ),
+      areaCounts,
       models: [...new Set(every.map((entry) => modelOf(entry.device)))].toSorted((a, b) =>
         a.localeCompare(b),
       ),
@@ -355,7 +352,6 @@ export function DevicesPage() {
     tags,
     vendors.data,
     vendorNames,
-    areas,
     search,
     vendorId,
     areaKey,

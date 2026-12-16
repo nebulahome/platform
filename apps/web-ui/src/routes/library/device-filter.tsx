@@ -17,6 +17,7 @@ import { narrowingCount, OPEN_FILTER, type DeviceFilter } from '@/library/device
 import { DEVICE_STATUS_ORDER, type DeviceStatusKind } from '@/library/device-status';
 import { DEVICE_SHOWS, type DeviceShow } from '@/library/vendor-device-filters';
 import { facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
+import { RoomFilter } from '@/routes/library/room-filter';
 import { TagFilter } from '@/routes/library/tag-filter';
 
 /** What each standing is called: the words of the Status column's pills. */
@@ -52,8 +53,8 @@ export type DeviceChoices = {
   /** The vendors the devices belong to, by id, named the way the catalogue names them. */
   readonly vendors: readonly FacetOption[];
 
-  /** The areas the devices are in, by key, in the house's order: each room under its floor. */
-  readonly areas: readonly FacetOption[];
+  /** How many of them are in each area, by key; "-" (`NO_AREA`): how many are in none. */
+  readonly areaCounts: ReadonlyMap<string, number>;
 
   /** Their models. */
   readonly models: readonly string[];
@@ -152,7 +153,6 @@ export function DeviceFilterButton(props: DeviceFilterButtonProps) {
    * @param least - How many choices it takes to be worth offering.
    * @param anyLabel - What the "any" choice is called.
    * @param key - The field of the filter it sets.
-   * @param isOrdered - Whether the choices already come in the order to show them.
    * @returns The facet, or null.
    */
   const dropdown = (
@@ -160,15 +160,14 @@ export function DeviceFilterButton(props: DeviceFilterButtonProps) {
     options: readonly FacetOption[],
     least: number,
     anyLabel: string,
-    key: 'vendorId' | 'areaKey' | 'model' | 'connection',
-    isOrdered = false,
+    key: 'vendorId' | 'model' | 'connection',
   ): DropdownFacet | null =>
     // A facet set to a value the devices no longer give stays, so it can be cleared.
     options.length < least && filter[key] === ''
       ? null
       : {
           title,
-          options: facetChoices(options, filter[key], anyLabel, isOrdered),
+          options: facetChoices(options, filter[key], anyLabel),
           value: filter[key],
 
           /**
@@ -247,16 +246,29 @@ export function DeviceFilterButton(props: DeviceFilterButtonProps) {
             t('library.deviceFilter.anyIntegration', 'Any integration'),
             'vendorId',
           ),
-          dropdown(
-            t('library.deviceFilter.area', 'Area'),
-            choices.areas,
-            2,
-            t('library.deviceFilter.anyArea', 'Any area'),
-            'areaKey',
-            true,
-          ),
         ]}
       />
+
+      {/* Two areas in use, none counting as one, make it a choice. */}
+      {choices.areaCounts.size >= 2 || filter.areaKeys.length > 0 ? (
+        <Facet title={t('library.deviceFilter.area', 'Area')}>
+          <RoomFilter
+            label={t('library.deviceFilter.area', 'Area')}
+            values={filter.areaKeys}
+            onChange={(areaKeys) => {
+              onChange({ ...filter, areaKeys });
+            }}
+            counts={choices.areaCounts}
+            countWord={(count) =>
+              t('library.deviceFilter.deviceCount', {
+                count,
+                defaultValue_one: '{{count}} device',
+                defaultValue_other: '{{count}} devices',
+              })
+            }
+          />
+        </Facet>
+      ) : null}
 
       <FacetLine
         facets={[

@@ -14,6 +14,7 @@
  */
 import type { DeviceView, EntityView } from '@nebulahome/contracts';
 
+import { isInAreas } from '@/lib/area-tree';
 import { matchesQuery } from '@/lib/search-text';
 import { NO_TAG } from '@/lib/tag-icons';
 import { nonDefault, readChoice, type ListCodec } from '@/lib/use-list-state';
@@ -31,8 +32,11 @@ export type DeviceFilter = {
   /** Only devices of this vendor. Blank means any. */
   readonly vendorId: string;
 
-  /** Only devices in this area, by key. Blank means any. */
-  readonly areaKey: string;
+  /**
+   * Only devices in any of these areas, by key; `NO_AREA` for devices in none. Empty means
+   * any.
+   */
+  readonly areaKeys: readonly string[];
 
   /** Only devices of this model. Blank means any. */
   readonly model: string;
@@ -61,7 +65,7 @@ export const OPEN_FILTER: DeviceFilter = {
   search: '',
   statuses: [],
   vendorId: '',
-  areaKey: '',
+  areaKeys: [],
   model: '',
   connection: '',
   tagIds: [],
@@ -85,7 +89,7 @@ export const DEVICE_FILTER_CODEC: ListCodec<DeviceFilter> = {
       .split(',')
       .flatMap((value) => DEVICE_STATUS_ORDER.filter((kind) => kind === value)),
     vendorId: params.get('vendor') ?? '',
-    areaKey: params.get('area') ?? '',
+    areaKeys: (params.get('area') ?? '').split(',').filter((value) => value !== ''),
     model: params.get('model') ?? '',
     connection: params.get('via') ?? '',
     tagIds: (params.get('tag') ?? '').split(',').filter((value) => value !== ''),
@@ -104,7 +108,7 @@ export const DEVICE_FILTER_CODEC: ListCodec<DeviceFilter> = {
       q: [filter.search, ''],
       status: [filter.statuses.join(','), ''],
       vendor: [filter.vendorId, ''],
-      area: [filter.areaKey, ''],
+      area: [filter.areaKeys.join(','), ''],
       model: [filter.model, ''],
       via: [filter.connection, ''],
       tag: [filter.tagIds.join(','), ''],
@@ -124,7 +128,7 @@ export function narrowingCount(filter: DeviceFilter): number {
   return (
     Number(filter.statuses.length > 0) +
     Number(filter.vendorId !== '') +
-    Number(filter.areaKey !== '') +
+    Number(filter.areaKeys.length > 0) +
     Number(filter.model !== '') +
     Number(filter.connection !== '') +
     Number(filter.tagIds.length > 0) +
@@ -180,7 +184,7 @@ export function matchesFilter(
 
   return (
     (filter.vendorId === '' || device.vendorId === filter.vendorId) &&
-    (filter.areaKey === '' || device.areaKey === filter.areaKey) &&
+    isInAreas(device.areaKey, filter.areaKeys) &&
     (filter.model === '' || modelOf(device) === filter.model) &&
     (filter.connection === '' || context.connectionName === filter.connection) &&
     matchesTags(device, filter.tagIds) &&

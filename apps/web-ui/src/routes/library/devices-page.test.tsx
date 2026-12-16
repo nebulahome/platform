@@ -244,6 +244,12 @@ describe('DevicesPage', () => {
   });
 
   it('narrows the list by vendor and by area, from the filter in the header', async () => {
+    vi.mocked(fetchAreas).mockResolvedValue([
+      anArea('home', 'house', null),
+      anArea('ground', 'floor', 'home', { name: 'Ground' }),
+      anArea('study', 'room', 'ground', { name: 'Study' }),
+      anArea('garage', 'room', 'ground', { name: 'Garage' }),
+    ]);
     vi.mocked(fetchDevices).mockResolvedValue([
       { ...PRINTER, areaKey: 'study', areaName: 'Study' },
       RELAY,
@@ -262,7 +268,7 @@ describe('DevicesPage', () => {
     fireEvent.click(screen.getByRole('combobox', { name: /integration/iu }));
     fireEvent.click(screen.getByRole('option', { name: 'Any integration' }));
     fireEvent.click(screen.getByRole('combobox', { name: /^Area/u }));
-    fireEvent.click(screen.getByRole('option', { name: 'Garage' }));
+    fireEvent.click(await screen.findByRole('option', { name: /^Garage/u }));
 
     expect(screen.queryByRole('link', { name: 'Workshop printer' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Garage relay' })).toBeTruthy();
@@ -330,7 +336,7 @@ describe('DevicesPage', () => {
     expect(screen.queryByRole('button', { name: /Filter/u })).toBeNull();
   });
 
-  it('offers the areas under their floors, the floors by their number', async () => {
+  it('offers the areas in use under their floors, the floors by their number', async () => {
     vi.mocked(fetchAreas).mockResolvedValue([
       anArea('home', 'house', null),
       anArea('upstairs', 'floor', 'home', { name: 'Upstairs', level: 1 }),
@@ -351,9 +357,8 @@ describe('DevicesPage', () => {
 
     await waitFor(() => {
       expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
-        'Any area',
-        'Garage',
-        'Study',
+        'Garage1 device',
+        'Study1 device',
       ]);
     });
   });

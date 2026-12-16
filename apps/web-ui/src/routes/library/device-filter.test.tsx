@@ -11,11 +11,24 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { OPEN_FILTER, type DeviceFilter } from '@/library/device-filters';
+import { anArea } from '@/testing/fixtures';
 
 vi.mock('@/library/api', () => ({
   fetchTags: vi.fn(() => Promise.resolve([])),
   fetchIcons: vi.fn(() => Promise.resolve([])),
-  LIBRARY_QUERY_KEYS: { tags: ['library', 'tags'], icons: ['library', 'icons'] },
+  fetchAreas: vi.fn(() =>
+    Promise.resolve([
+      anArea('home', 'house', null),
+      anArea('ground', 'floor', 'home'),
+      anArea('kitchen', 'room', 'ground'),
+      anArea('study', 'room', 'ground'),
+    ]),
+  ),
+  LIBRARY_QUERY_KEYS: {
+    tags: ['library', 'tags'],
+    icons: ['library', 'icons'],
+    areas: ['library', 'areas'],
+  },
 }));
 
 import { DeviceFilterButton, type DeviceChoices } from './device-filter';
@@ -26,10 +39,10 @@ const CHOICES: DeviceChoices = {
     { value: 'bambu-lab', label: 'Bambu Lab' },
     { value: 'shelly', label: 'Shelly' },
   ],
-  areas: [
-    { value: 'kitchen', label: 'Kitchen' },
-    { value: 'study', label: 'Study' },
-  ],
+  areaCounts: new Map([
+    ['kitchen', 1],
+    ['study', 1],
+  ]),
   models: ['P1S'],
   connections: [{ value: 'cloud', label: 'Cloud' }],
   tagCounts: new Map(),
@@ -75,7 +88,7 @@ describe('DeviceFilterButton', () => {
     expect(onChange).toHaveBeenCalledWith({ ...OPEN_FILTER, statuses: ['unreachable', 'silent'] });
   });
 
-  it('offers the integrations and the rooms as dropdowns, any first', () => {
+  it('offers the integrations as a dropdown, any first, and the rooms in the room filter', () => {
     renderOpen();
 
     fireEvent.click(screen.getByRole('combobox', { name: /integration/iu }));
@@ -85,7 +98,21 @@ describe('DeviceFilterButton', () => {
       'Bambu Lab',
       'Shelly',
     ]);
-    expect(screen.getByRole('combobox', { name: /^Area/u }).textContent).toContain('Any area');
+    expect(screen.getByRole('combobox', { name: /^Area/u }).textContent).toContain('Any');
+  });
+
+  it('keeps the sheet open through a tick in the room filter, and reports it', async () => {
+    const { onChange } = renderOpen();
+
+    fireEvent.click(screen.getByRole('combobox', { name: /^Area/u }));
+
+    const option = await screen.findByRole('option', { name: /Study/u });
+
+    fireEvent.pointerDown(option);
+    fireEvent.click(option);
+
+    expect(onChange).toHaveBeenCalledWith({ ...OPEN_FILTER, areaKeys: ['study'] });
+    expect(screen.getByRole('group', { name: /narrow/iu })).toBeTruthy();
   });
 
   it('leaves out what the devices give no choice in, and offers what they do', () => {
@@ -141,14 +168,18 @@ describe('DeviceFilterButton', () => {
   });
 
   it('turns the linked ones on, and resets every facet but the search', () => {
-    const { onChange } = renderOpen(CHOICES, { ...OPEN_FILTER, search: 'lamp', areaKey: 'study' });
+    const { onChange } = renderOpen(CHOICES, {
+      ...OPEN_FILTER,
+      search: 'lamp',
+      areaKeys: ['study'],
+    });
 
     fireEvent.click(screen.getByRole('switch', { name: 'Reached two ways' }));
 
     expect(onChange).toHaveBeenCalledWith({
       ...OPEN_FILTER,
       search: 'lamp',
-      areaKey: 'study',
+      areaKeys: ['study'],
       isLinked: true,
     });
 

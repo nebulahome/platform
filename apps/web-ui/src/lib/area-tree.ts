@@ -327,3 +327,15 @@ export function recentRoomIds(
 
   return [...new Set(newestFirst.map((device) => device.areaId ?? ''))].slice(0, limit);
 }
+
+/**
+ * Whether a thing passes an Area filter: any area when none is chosen, else one of those chosen
+ * exactly (a floor does not take in its rooms), {@link NO_AREA} taking the things in none.
+ *
+ * @param areaKey - The thing's area, or null.
+ * @param keys - The chosen area keys.
+ * @returns True when it passes.
+ */
+export function isInAreas(areaKey: string | null, keys: readonly string[]): boolean {
+  return keys.length === 0 || keys.includes(areaKey ?? NO_AREA);
+}
