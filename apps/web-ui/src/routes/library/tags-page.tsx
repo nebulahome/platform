@@ -156,7 +156,8 @@ export function TagsPage() {
               placeholder={t('library.tags.searchPlaceholder', "Search tags and what they're on…")}
               label={t('library.tags.searchLabel', 'Search tags and what they are on')}
               value={q}
-              className="w-[min(27rem,100%)]"
+              // As wide as the other pages' searches with a button in them (Automations).
+              className="w-[min(24rem,calc(100vw-12rem))] lg:w-96"
               action={
                 canWrite ? (
                   <Button
