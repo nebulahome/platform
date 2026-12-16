@@ -170,6 +170,7 @@ export {
   type ModalActionsProps,
   type ModalProps,
 } from './components/modal.js';
+export { isMotionReduced } from './lib/motion.js';
 export { PAGE_CRUMB, PageHeader, type PageHeaderProps } from './components/page-header.js';
 export { FileDrop, type FileDropProps } from './components/file-drop.js';
 export { WeekdayPicker, type WeekdayPickerProps } from './components/weekday-picker.js';

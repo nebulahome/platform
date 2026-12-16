@@ -7,10 +7,13 @@ import { useState } from 'react';
 import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
 import {
   AppIcon,
+  Button,
   CheckMark,
   cn,
   ColorSwatches,
   IconWell,
+  Modal,
+  ModalActions,
   NEUTRAL_HUE_CLASS,
   TAG_HUE_CLASSES,
 } from '@nebulahome/ui';
@@ -153,6 +156,89 @@ export function ColorSwatchesVariantsSample() {
       >
         Toggle what Auto stands for (amber / none)
       </button>
+    </div>
+  );
+}
+
+/**
+ * Dialogs that open out of what was pressed, turn into a sheet on a phone, and move from one view
+ * to another; the even footer.
+ *
+ * @returns The sample.
+ */
+export function ModalMotionSample() {
+  const [origin, setOrigin] = useState<HTMLElement | null>(null);
+  const [isOpen, setOpen] = useState(false);
+  const [view, setView] = useState<'room' | 'form'>('room');
+
+  return (
+    <div className="flex flex-wrap gap-3">
+      <Button
+        variant="ghost"
+        onClick={(event) => {
+          setOrigin(event.currentTarget);
+          setView('room');
+          setOpen(true);
+        }}
+      >
+        Open out of this button
+      </Button>
+      <button
+        type="button"
+        className="h-24 w-40 rounded-card border border-border bg-surface-raised text-ui"
+        onClick={(event) => {
+          setOrigin(event.currentTarget);
+          setView('room');
+          setOpen(true);
+        }}
+      >
+        Open out of this tile
+      </button>
+      <Modal
+        isOpen={isOpen}
+        onClose={() => {
+          setOpen(false);
+        }}
+        title={view === 'room' ? 'Kitchen' : 'Edit room'}
+        layout="card"
+        size={view === 'room' ? 'brief' : 'medium'}
+        origin={origin}
+        isSheetOnPhone
+        view={view}
+        footer={
+          <ModalActions layout="even">
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setOpen(false);
+              }}
+            >
+              Close
+            </Button>
+            <Button
+              onClick={() => {
+                setView(view === 'room' ? 'form' : 'room');
+              }}
+            >
+              {view === 'room' ? 'Edit room' : 'Back to the room'}
+            </Button>
+          </ModalActions>
+        }
+      >
+        {view === 'room' ? (
+          <p className="text-ui text-foreground-muted">
+            Six devices, two on. Resize the window under 640 px to see the sheet.
+          </p>
+        ) : (
+          <div className="flex flex-col gap-3 text-ui text-foreground-muted">
+            <p>
+              The form is taller and narrower: the card moves to its size and the form fades in.
+            </p>
+            <p>Name, icon, floor and colour would go here.</p>
+            <p>Back returns to the room.</p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

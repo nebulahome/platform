@@ -43,6 +43,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import {
   Component,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -54,6 +55,7 @@ import {
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '../lib/cn.js';
+import { isMotionReduced, playMotion } from '../lib/motion.js';
 
 import { AppIcon } from './app-icon.js';
 import { IconButton } from './icon-button.js';
@@ -76,7 +78,21 @@ import { IconButton } from './icon-button.js';
  *
  * While it is open the card follows the height of what it holds (`useFollowedHeight`), so a step that
  * takes the place of another slides it to its new height instead of snapping it there.
+ *
+ * A dialog given an `origin` grows out of it instead (the tile or the button it was opened from),
+ * and one shown as a sheet on a phone slides up from the bottom: both played from script, and the
+ * opening's own `dialog-in` is skipped for them (`data-grows`). Neither leaves a transform behind.
  */
+/** The curve the dialog's own motion follows: quick out of the start, settling softly. */
+const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
+/** Below this width a dialog that asks for it is a sheet at the foot of the window. */
+const PHONE_QUERY = '(max-width: 639.98px)';
+
+/** What a dialog shown as a sheet on a phone adds below 640 px. */
+const SHEET_ON_PHONE =
+  'max-sm:mx-0 max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:max-h-[90dvh] max-sm:rounded-b-none max-sm:rounded-t-[1.5rem]';
+
 /** What a card of a dialog is drawn as: the dialog's own, and the one beside it. */
 const CARD =
   'reveal rounded-dialog border border-border-strong bg-surface text-foreground shadow-dialog';
@@ -373,54 +389,82 @@ class Closing extends Component<ClosingProps> {
   }
 }
 
-const dialogBox = cva(cn(DIALOG, CARD, 'open:animate-dialog-in'), {
-  variants: {
-    size: {
-      /** A confirmation, or one field. */
-      small: 'w-[min(92vw,26rem)]',
+// Its width slides too, when a caller changes `size` for another view; no dialog that keeps its
+// size moves.
+const dialogBox = cva(
+  cn(
+    DIALOG,
+    CARD,
+    'open:not-data-grows:animate-dialog-in',
+    'transition-[width] duration-280 ease-[cubic-bezier(0.16,1,0.3,1)]',
+  ),
+  {
+    variants: {
+      size: {
+        /** A confirmation, or one field. */
+        small: 'w-[min(92vw,26rem)]',
 
-      /** The default: a short form. */
-      medium: 'w-[min(92vw,29rem)]',
+        /** The default: a short form. */
+        medium: 'w-[min(92vw,29rem)]',
 
-      /** A few fields and a choice: an entity's settings. */
-      brief: 'w-[min(92vw,35rem)]',
+        /** A few fields and a choice: an entity's settings. */
+        brief: 'w-[min(92vw,35rem)]',
 
-      /** A form of a few sections: a device's settings, the code a Matter device is added by. */
-      form: 'w-[min(92vw,37.5rem)]',
+        /** A form of a few sections: a device's settings, the code a Matter device is added by. */
+        form: 'w-[min(92vw,37.5rem)]',
 
-      /** A form with several fields, or something with a list in it. */
-      large: 'w-[min(92vw,40rem)]',
+        /** A form with several fields, or something with a list in it. */
+        large: 'w-[min(92vw,40rem)]',
 
-      /** Two things side by side, and what joins them: a twin found, offered to link. */
-      wide: 'w-[min(92vw,42.5rem)]',
+        /** Two things side by side, and what joins them: a twin found, offered to link. */
+        wide: 'w-[min(92vw,42.5rem)]',
 
-      /** A picker of choices laid out two to a row: the automation editor's Add a block. */
-      picker: 'w-[min(92vw,45rem)]',
+        /** A picker of choices laid out two to a row: the automation editor's Add a block. */
+        picker: 'w-[min(92vw,45rem)]',
 
-      /** A dialog with pages of its own: the install dialogs' search and an item's page. */
-      xlarge: 'w-[min(94vw,58rem)]',
+        /** A dialog with pages of its own: the install dialogs' search and an item's page. */
+        xlarge: 'w-[min(94vw,58rem)]',
+      },
     },
+    defaultVariants: { size: 'medium' },
   },
-  defaultVariants: { size: 'medium' },
-});
+);
 
 /** What a dialog's actions need. */
-export type ModalActionsProps = {
-  /** The buttons at the end, in order: a quiet one, then the one that acts. */
-  readonly children: ReactNode;
+export type ModalActionsProps =
+  | {
+      /** The buttons at the end, in order: a quiet one, then the one that acts. */
+      readonly children: ReactNode;
 
-  /** What sits at the start, apart from them: a secondary action, a short note. */
-  readonly start?: ReactNode;
-};
+      /** What sits at the start, apart from them: a secondary action, a short note. */
+      readonly start?: ReactNode;
+
+      /** `ends`, the default: the start at one end, the buttons at the other. */
+      readonly layout?: 'ends';
+    }
+  | {
+      /** Two buttons, side by side, each half the footer's width. */
+      readonly children: ReactNode;
+
+      /** `even`: the buttons share the footer equally; nothing stands at the start. */
+      readonly layout: 'even';
+
+      readonly start?: never;
+    };
 
 /**
  * The footer of a `card` or `sections` dialog: something at the start, the buttons at the end.
- * Those layouts spread the footer to its two ends, so the start is kept, empty if need be.
+ * Those layouts spread the footer to its two ends, so the start is kept, empty if need be. Laid
+ * out `even`, two buttons take half of it each instead.
  *
  * @param props - See {@link ModalActionsProps}.
  * @returns The footer's content.
  */
 export function ModalActions(props: ModalActionsProps) {
+  if (props.layout === 'even') {
+    return <span className="grid w-full grid-cols-2 gap-2">{props.children}</span>;
+  }
+
   return (
     <>
       {props.start ?? <span />}
@@ -498,6 +542,21 @@ export type ModalProps = Pick<VariantProps<typeof dialogBox>, 'size'> & {
    * is typed in), which would otherwise jump up and down around the window's middle.
    */
   readonly placement?: 'centre' | 'top';
+
+  /**
+   * The element the dialog opens out of (a tile, a button): it grows from that element's centre and
+   * size to its own. Left out, it opens as today.
+   */
+  readonly origin?: HTMLElement | null;
+
+  /** On a phone (< 640 px) the dialog is a sheet at the bottom of the window that slides up. */
+  readonly isSheetOnPhone?: boolean;
+
+  /**
+   * Which of several contents the dialog shows (a room, then its form): when it changes while open, the
+   * card keeps its place, its width and height move to the new content's, and the content fades in.
+   */
+  readonly view?: string;
 };
 
 /**
@@ -526,6 +585,9 @@ export function Modal(props: ModalProps) {
     hasCloseButton = false,
     className,
     placement = 'centre',
+    origin,
+    isSheetOnPhone = false,
+    view,
   } = props;
   const closeLabel = givenCloseLabel ?? t('ui.modal.close', 'Close');
 
@@ -552,14 +614,84 @@ export function Modal(props: ModalProps) {
   const titleId = `${id}-title`;
   const descriptionId = `${id}-description`;
 
+  /**
+   * Opens the dialog: out of its origin, up from the foot of a phone, or as every dialog does.
+   *
+   * @param element - The dialog.
+   */
+  const open = useEffectEvent((element: HTMLDialogElement): void => {
+    const isSheet =
+      isSheetOnPhone &&
+      typeof globalThis.matchMedia === 'function' &&
+      globalThis.matchMedia(PHONE_QUERY).matches;
+    const from =
+      !isSheet && origin?.isConnected === true && !isMotionReduced() ? origin : undefined;
+
+    element.toggleAttribute('data-grows', isSheet || from !== undefined);
+    openModal(element);
+
+    if (isSheet) {
+      playMotion(element, [{ transform: 'translateY(100%)' }, { transform: 'none' }], {
+        duration: 380,
+        easing: EASE,
+      });
+    } else if (from !== undefined) {
+      const start = from.getBoundingClientRect();
+      const end = element.getBoundingClientRect();
+      const dx = start.left + start.width / 2 - (end.left + end.width / 2);
+      const dy = start.top + start.height / 2 - (end.top + end.height / 2);
+      const sx = Math.max(0.3, end.width === 0 ? 1 : start.width / end.width);
+      const sy = Math.max(0.2, end.height === 0 ? 1 : start.height / end.height);
+
+      // No fill: a transform left on the dialog would hold its fixed descendants inside it.
+      playMotion(
+        element,
+        [
+          {
+            opacity: 0,
+            transform: `translate(${String(dx)}px, ${String(dy)}px) scale(${String(sx)}, ${String(sy)})`,
+          },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 380, easing: EASE },
+      );
+    }
+  });
+
   // Closing is `Closing`'s, which has to copy the dialog before this render reaches the page.
   useEffect(() => {
     const element = dialog.current;
 
     if (isOpen && element !== null && !element.open) {
-      openModal(element);
+      open(element);
     }
   }, [isOpen]);
+
+  // Another view while open: what the card holds now fades in as the card moves to its size.
+  const shownView = useRef(view);
+
+  useLayoutEffect(() => {
+    if (shownView.current === view) {
+      return;
+    }
+
+    shownView.current = view;
+
+    if (!isOpen) {
+      return;
+    }
+
+    for (const part of [head, content, foot]) {
+      if (part.current !== null) {
+        playMotion(part.current, [{ opacity: 0 }, { opacity: 1 }], {
+          duration: 220,
+          delay: 60,
+          easing: EASE,
+          fill: 'backwards',
+        });
+      }
+    }
+  }, [view, isOpen]);
 
   // Unmounted while open - the way most dialogs close, with whatever held them - it fades out too.
   // Copied while it is still in the page, faded once React has taken it out: strict mode runs this
@@ -805,9 +937,10 @@ export function Modal(props: ModalProps) {
             : dialogBox({ size }),
           isFollowing &&
             cn(
-              'transition-[height] duration-250 ease-out data-moving:overflow-hidden data-still:transition-none',
+              'transition-[height,width] duration-250 ease-out data-moving:overflow-hidden data-still:transition-none',
               layout === 'card' ? 'h-[min(var(--modal-height),88vh)]' : 'h-(--modal-height)',
             ),
+          isSheetOnPhone && SHEET_ON_PHONE,
           className,
         )}
       >

@@ -2085,6 +2085,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Dialog motion"
+          note="Opens out of the button or tile pressed; under 640 px it is a sheet that slides up. Edit room changes the view: the card moves to the form's width and height and the form fades in. The footer's two buttons are laid out evenly."
+        >
+          <PickerKit.ModalMotionSample />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >

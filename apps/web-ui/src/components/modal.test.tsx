@@ -14,9 +14,9 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Modal } from '@nebulahome/ui';
+import { Button, Modal, ModalActions } from '@nebulahome/ui';
 
 /**
  * An edit dialog with a picker dialog inside it, the way a device's icon is chosen.
@@ -248,5 +248,103 @@ describe('Modal', () => {
     fireEvent.click(dialog);
 
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe('Modal motion', () => {
+  let animate: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    animate = vi.fn();
+    // jsdom does not animate: a stand-in records what would play.
+    Object.defineProperty(HTMLElement.prototype, 'animate', {
+      configurable: true,
+      writable: true,
+      value: animate,
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'animate');
+    delete document.documentElement.dataset['motion'];
+  });
+
+  it('grows out of the element it was opened from', () => {
+    const tile = document.createElement('button');
+
+    document.body.append(tile);
+    render(
+      <Modal isOpen onClose={vi.fn()} title="Kitchen" origin={tile}>
+        <p>the room</p>
+      </Modal>,
+    );
+
+    expect(animate).toHaveBeenCalledOnce();
+
+    const [keyframes] = animate.mock.calls[0] as [Keyframe[]];
+
+    expect(String(keyframes[0]?.['transform'])).toMatch(/^translate\(.*\) scale\(.*\)$/u);
+    expect(screen.getByRole('dialog', { hidden: true }).hasAttribute('data-grows')).toBe(true);
+    tile.remove();
+  });
+
+  it('plays nothing when motion is reduced', () => {
+    const tile = document.createElement('button');
+
+    document.body.append(tile);
+    document.documentElement.dataset['motion'] = 'reduced';
+    render(
+      <Modal isOpen onClose={vi.fn()} title="Kitchen" origin={tile}>
+        <p>the room</p>
+      </Modal>,
+    );
+
+    expect(animate).not.toHaveBeenCalled();
+    tile.remove();
+  });
+
+  it('fades the new content in when the view changes', () => {
+    const { rerender } = render(
+      <Modal isOpen onClose={vi.fn()} title="Kitchen" layout="card" view="room">
+        <p>the room</p>
+      </Modal>,
+    );
+
+    expect(animate).not.toHaveBeenCalled();
+
+    rerender(
+      <Modal isOpen onClose={vi.fn()} title="Edit room" layout="card" view="form">
+        <p>the form</p>
+      </Modal>,
+    );
+
+    expect(animate).toHaveBeenCalled();
+    expect(animate.mock.calls[0]?.[0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
+  });
+});
+
+describe('ModalActions', () => {
+  it('lays two buttons out evenly', () => {
+    render(
+      <Modal
+        isOpen
+        onClose={vi.fn()}
+        title="Add room"
+        layout="card"
+        footer={
+          <ModalActions layout="even">
+            <Button variant="ghost">Cancel</Button>
+            <Button>Add room</Button>
+          </ModalActions>
+        }
+      >
+        <p>the form</p>
+      </Modal>,
+    );
+
+    const row = screen.getByRole('button', { name: 'Cancel', hidden: true }).parentElement;
+
+    expect(row?.className).toContain('grid-cols-2');
+    expect(row?.className).toContain('grid');
   });
 });
