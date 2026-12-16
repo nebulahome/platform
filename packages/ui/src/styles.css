@@ -705,6 +705,114 @@
       var(--shadow-edge),
       0 18px 36px -18px rgb(0 0 0 / 0.85);
   }
+
+  /*
+   * The tile that makes a new group (`add-tile.tsx`): a faint primary wash, and under the pointer
+   * or the keyboard's focus its parts fill in - the "+" box turns solid and its plus turns, the
+   * placeholder reading brightens, the slots fill as their glyphs drop in and the colour dots rise,
+   * each part after its own delay (`--d`).
+   */
+  .add-tile {
+    color: var(--color-foreground-muted);
+    background: radial-gradient(
+      120% 90% at 0 0,
+      color-mix(in srgb, var(--color-primary) 5%, transparent),
+      transparent 60%
+    );
+    transition:
+      border-color 200ms,
+      background-color 200ms;
+  }
+
+  .add-tile:is(:hover, :focus-visible) {
+    border-color: color-mix(in srgb, var(--color-primary) 30%, var(--color-border));
+    background-color: color-mix(in srgb, var(--color-primary) 4%, transparent);
+  }
+
+  .add-tile-plus {
+    transition:
+      background-color 200ms,
+      border-color 200ms,
+      color 200ms;
+  }
+
+  .add-tile-plus > svg {
+    transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .add-tile:is(:hover, :focus-visible) .add-tile-plus {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: var(--color-primary-foreground);
+  }
+
+  .add-tile:is(:hover, :focus-visible) .add-tile-plus > svg {
+    transform: rotate(90deg);
+  }
+
+  .add-tile-aside {
+    color: var(--color-border-strong);
+    transition: color 260ms cubic-bezier(0.16, 1, 0.3, 1) 120ms;
+  }
+
+  .add-tile:is(:hover, :focus-visible) .add-tile-aside {
+    color: var(--color-foreground-subtle);
+  }
+
+  .add-tile-label {
+    transition: color 200ms;
+  }
+
+  .add-tile:is(:hover, :focus-visible) .add-tile-label {
+    color: var(--color-foreground);
+  }
+
+  .add-tile-dots {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    height: 20px;
+  }
+
+  .add-tile-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    opacity: 0.35;
+    transition:
+      opacity 200ms var(--d, 0ms),
+      transform 320ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms);
+  }
+
+  .add-tile:is(:hover, :focus-visible) .add-tile-dot {
+    opacity: 0.9;
+    transform: translateY(-2px);
+  }
+
+  .add-tile-slot {
+    border: 1px solid color-mix(in srgb, var(--color-border) 90%, transparent);
+    transition:
+      background-color 220ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms),
+      border-color 220ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms);
+  }
+
+  .add-tile:is(:hover, :focus-visible) .add-tile-slot {
+    border-color: var(--color-border);
+    background-color: var(--color-surface-raised);
+  }
+
+  .add-tile-glyph {
+    opacity: 0;
+    transform: translateY(5px) scale(0.7);
+    transition:
+      opacity 240ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms),
+      transform 360ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms);
+  }
+
+  .add-tile:is(:hover, :focus-visible) .add-tile-glyph {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 /*

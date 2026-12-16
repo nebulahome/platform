@@ -2106,6 +2106,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Add tile"
+          note="Add room and New tag: point at one (or Tab to it) to fill the plus, turn it, drop the icons into the slots one after another and light the dots."
+        >
+          <PickerKit.AddTileSample />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >

@@ -6,6 +6,7 @@ import { useState } from 'react';
 
 import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
 import {
+  AddTile,
   AppIcon,
   Button,
   CheckMark,
@@ -433,6 +434,41 @@ export function GroupTileSample() {
         Press Hall to play its ring. Under 640 px the tiles go two to a row, without strip or
         pencil.
       </p>
+    </div>
+  );
+}
+
+/**
+ * The tiles that make a group: Add room (five slots, eight dots, a placeholder reading) and New tag
+ * (four slots, twelve dots).
+ *
+ * @returns The sample.
+ */
+export function AddTileSample() {
+  return (
+    <div className={cn(GROUP_TILE_GRID, 'w-full')}>
+      <AddTile
+        label="Add room"
+        ariaLabel="Add a room to Ground floor"
+        colors={ROOM_COLORS}
+        slots={['house', 'tag', 'search', 'map-pin', 'pencil'].map((id) => (
+          <AppIcon key={id} id={id as 'house'} size={14} />
+        ))}
+        aside={
+          <span className="text-headline-sm font-semibold">
+            —°<small className="mt-1 block text-ui-sm font-normal">—%</small>
+          </span>
+        }
+        onPress={IGNORE}
+      />
+      <AddTile
+        label="New tag"
+        colors={TAG_COLORS}
+        slots={['tag', 'house', 'search', 'pencil'].map((id) => (
+          <AppIcon key={id} id={id as 'house'} size={14} />
+        ))}
+        onPress={IGNORE}
+      />
     </div>
   );
 }

@@ -19,6 +19,7 @@
  * signed in, and replaced by the catalogue's answer once somebody has. Nothing here draws a
  * glyph of its own.
  */
+export { AddTile, type AddTileProps } from './components/add-tile.js';
 export { AppIcon, type AppIconProps } from './components/app-icon.js';
 export { Badge, type BadgeProps, type BadgeTone } from './components/badge.js';
 export {
