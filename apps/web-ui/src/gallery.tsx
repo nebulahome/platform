@@ -106,6 +106,7 @@ import { CONTAINER_QUERY_KEYS } from '@/containers/api';
 import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import { AddDeviceGallery, TrustPromptSample } from '@/gallery-add-device';
 import { AppWindowsSample } from '@/gallery-app-windows';
+import * as Areas from '@/gallery-areas';
 import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
@@ -2215,6 +2216,13 @@ function Gallery() {
           note="One dialog, its views opened from these buttons: it grows out of the button, moves between views keeping its place, and Escape steps back one."
         >
           <TagsDialogSamples />
+        </Section>
+
+        <Section
+          title="Room form"
+          note="One set of fields for the Areas page's room dialog and the room picker's Add room form: the icon follows the name until one is picked, names already on the floor are not suggested, Auto colours the room in its icon's colour."
+        >
+          <Areas.RoomFormSamples />
         </Section>
 
         <Section

@@ -5386,6 +5386,20 @@
     "quickPressButton": {
       "pressName": "Premi {{name}}"
     },
+    "roomForm": {
+      "auto": "Auto",
+      "autoHint": "Auto prende il colore dell'icona, così le stanze dello stesso tipo si somigliano.",
+      "colour": "Colore",
+      "empty": "Vuoto",
+      "floor": "Piano",
+      "iconFollows": "L'icona segue il nome finché non ne scegli una.",
+      "iconPicked": "Clicca l'icona per sceglierne un'altra.",
+      "nameAndIcon": "Nome e icona",
+      "namePlaceholder": "Cucina, Camera…",
+      "rooms_one": "{{count}} stanza",
+      "rooms_many": "{{count}} stanze",
+      "rooms_other": "{{count}} stanze"
+    },
     "scene": {
       "reading": "Lettura…",
       "thereIsNoScene": "Non c'è nessuna scena con quell'id."

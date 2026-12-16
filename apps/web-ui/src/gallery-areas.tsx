@@ -1,0 +1,131 @@
+/**
+ * The areas redesign in the gallery: the room form, the room picker and filter, and the Areas page
+ * with its dialogs, over the mockups' sample house (Casa: Piano Terra and Secondo Piano).
+ *
+ * Room glyphs come from the hub's catalogue, so without a hub the icons may show as empty squares.
+ */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState } from 'react';
+
+import type { AreaView } from '@nebulahome/contracts';
+
+import { buildAreaTree } from '@/lib/area-tree';
+import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import {
+  newRoomDraft,
+  roomDraftOf,
+  RoomFormFields,
+  type RoomDraft,
+} from '@/routes/library/room-form';
+import { AREA_SAMPLE_AREAS, TALL_AREA_SAMPLES } from '@/testing/area-samples';
+
+/**
+ * A cache with a house in it, read without a hub.
+ *
+ * @param areas - The house's areas.
+ * @returns The cache.
+ */
+function seededCache(areas: readonly AreaView[]): QueryClient {
+  const cache = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+  });
+
+  cache.setQueryData(LIBRARY_QUERY_KEYS.areas, areas);
+
+  return cache;
+}
+
+/** The sample house. */
+const AREAS_CACHE = seededCache(AREA_SAMPLE_AREAS);
+
+/**
+ * A sample area by id.
+ *
+ * @param id - Its id.
+ * @param areas - Where to look.
+ * @returns The area.
+ * @throws {Error} When the samples have no such area.
+ */
+function sampleArea(id: string, areas: readonly AreaView[] = AREA_SAMPLE_AREAS): AreaView {
+  const found = areas.find((area) => area.id === id);
+
+  if (found === undefined) {
+    throw new Error(`No sample area ${id}`);
+  }
+
+  return found;
+}
+
+/**
+ * One room form around a draft it owns.
+ *
+ * @param props - What it starts from.
+ * @param props.title - What the sample shows.
+ * @param props.start - The draft to begin with.
+ * @param props.isNew - Whether the room is being made.
+ * @param props.areas - The house.
+ * @returns The sample.
+ */
+function RoomFormSample(props: {
+  readonly title: string;
+  readonly start: RoomDraft;
+  readonly isNew: boolean;
+  readonly areas?: readonly AreaView[];
+}) {
+  const [draft, setDraft] = useState(props.start);
+  const floors = buildAreaTree(props.areas ?? AREA_SAMPLE_AREAS)?.floors ?? [];
+
+  return (
+    <div className="flex w-[35rem] max-w-full flex-col gap-3 rounded-card border border-border px-6 py-5.5">
+      <p className="text-caption text-foreground-subtle">{props.title}</p>
+      <RoomFormFields
+        draft={draft}
+        onChange={setDraft}
+        floors={floors}
+        isNew={props.isNew}
+        onSubmit={() => undefined}
+      />
+    </div>
+  );
+}
+
+/**
+ * The room form: new (type Bagno: the bath, teal), typed, a picked icon, many floors, an edit.
+ *
+ * @returns The samples.
+ */
+export function RoomFormSamples() {
+  return (
+    <QueryClientProvider client={AREAS_CACHE}>
+      <div className="flex flex-wrap gap-4">
+        <RoomFormSample
+          title="New on Piano Terra: Cucina is not suggested, type Bagno"
+          start={newRoomDraft('piano_terra')}
+          isNew
+        />
+        <RoomFormSample title="Typed" start={newRoomDraft('piano_terra', 'Bagno')} isNew />
+        <RoomFormSample
+          title="A picked icon, a colour"
+          start={{
+            ...newRoomDraft('secondo_piano', 'Biblioteca'),
+            icon: 'book-open',
+            isIconAuto: false,
+            color: 'violet',
+          }}
+          isNew
+        />
+        <RoomFormSample
+          title="Many floors: the list scrolls, Mansarda centred"
+          start={newRoomDraft('mansarda')}
+          isNew
+          areas={TALL_AREA_SAMPLES}
+        />
+        <RoomFormSample
+          title="Edit Cucina"
+          start={roomDraftOf(sampleArea('cucina'))}
+          isNew={false}
+        />
+      </div>
+    </QueryClientProvider>
+  );
+}
