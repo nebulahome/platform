@@ -4520,6 +4520,10 @@ type Sighting = {
 type GatewayHandle = {
   /** The gateway's id: what its children say as their `parent`. */
   readonly externalId: string;
+  /** Its driver, by folder: what it is, and so what its children can be. */
+  readonly driverId: string;
+  /** What its owner called it when it was added or last set up, to name its children after. */
+  readonly name: string;
   /** What it is reached with, secrets opened. */
   readonly config: JsonObject;
 };
@@ -4571,8 +4575,9 @@ type DiscoveryListenContext = {
    */
   readonly accounts?: () => Promise<readonly AccountHandle[]>;
   /**
-   * For a gateway connection's children listener: the vendor's gateways in the house added
-   * through that connection, to ask each for its children. Absent for any other listener.
+   * For a connection's children listener: the vendor's devices in the house added through that
+   * connection - its gateways, or the devices with parts - to ask each for its children. Those
+   * of `children.drivers` are the children and are not among them. Absent for any other listener.
    */
   readonly gateways?: () => Promise<readonly GatewayHandle[]>;
 };
@@ -4642,6 +4647,27 @@ type AdoptionJudge = {
  * - `ask` names only fields the connection has.
  */
 declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
+  children: z.ZodOptional<z.ZodObject<{
+    find: z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
+      mdns: z.ZodString;
+      identity: z.ZodOptional<z.ZodObject<{
+        model: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        externalId: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        name: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        swVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        hwVersion: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        manufacturer: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        mac: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        serialNumber: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        parent: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+        auth: z.ZodOptional<z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>>;
+      }, z.core.$strict>>;
+    }, z.core.$strict>, z.ZodObject<{
+      module: z.ZodString;
+      lan: z.ZodDefault<z.ZodBoolean>;
+    }, z.core.$strict>]>>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
+  }, z.core.$strict>>;
   find: z.ZodDefault<z.ZodArray<z.ZodUnion<readonly [z.ZodObject<{
     mdns: z.ZodString;
     identity: z.ZodOptional<z.ZodObject<{
@@ -5088,6 +5114,7 @@ declare const connectionFileSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
       module: z.ZodString;
       lan: z.ZodDefault<z.ZodBoolean>;
     }, z.core.$strict>]>>;
+    drivers: z.ZodOptional<z.ZodArray<z.ZodString>>;
   }, z.core.$strict>;
   pairing: z.ZodOptional<z.ZodObject<{
     driver: z.ZodString;

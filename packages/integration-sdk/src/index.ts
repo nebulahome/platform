@@ -165,6 +165,7 @@ export type {
   AdoptionJudgeFactory,
   AdoptionVerdict,
   DiscoveryListenContext,
+  GatewayHandle,
   DiscoverySource,
   DiscoverySourceFactory,
   ListenerStatus,

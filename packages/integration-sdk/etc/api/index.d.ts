@@ -2762,6 +2762,10 @@ type Sighting = {
 type GatewayHandle = {
   /** The gateway's id: what its children say as their `parent`. */
   readonly externalId: string;
+  /** Its driver, by folder: what it is, and so what its children can be. */
+  readonly driverId: string;
+  /** What its owner called it when it was added or last set up, to name its children after. */
+  readonly name: string;
   /** What it is reached with, secrets opened. */
   readonly config: JsonObject;
 };
@@ -2813,8 +2817,9 @@ type DiscoveryListenContext = {
    */
   readonly accounts?: () => Promise<readonly AccountHandle[]>;
   /**
-   * For a gateway connection's children listener: the vendor's gateways in the house added
-   * through that connection, to ask each for its children. Absent for any other listener.
+   * For a connection's children listener: the vendor's devices in the house added through that
+   * connection - its gateways, or the devices with parts - to ask each for its children. Those
+   * of `children.drivers` are the children and are not among them. Absent for any other listener.
    */
   readonly gateways?: () => Promise<readonly GatewayHandle[]>;
 };
@@ -2949,4 +2954,4 @@ export declare function defineConnectionModule(factory: ConnectionFactory): Conn
  */
 export declare function defineStreamModule(factory: StreamFactory): StreamFactory;
 //#endregion
-export type { AccountFactory, AccountHandle, AccountIdentity, AccountModule, AccountModuleStep, AccountStepContext, AdoptionJudge, AdoptionJudgeFactory, AdoptionVerdict, BluetoothAdvert, BluetoothAdvertInput, BluetoothGattDatabase, BluetoothProxyConnectArgs, BluetoothProxyConnectReply, BluetoothProxyExchangeArgs, BluetoothProxyFilterArgs, BluetoothProxyGattEvent, BluetoothProxyGattEventInput, BluetoothProxyInstallArgs, BluetoothProxyLinkArgs, BluetoothProxyNotifyArgs, BluetoothProxyProfile, BluetoothProxyReadArgs, BluetoothProxyState, BluetoothProxyWriteArgs, BluetoothScanMode, BluetoothScanner, BluetoothScannerOptions, BluetoothSighting, BundleBluetooth, BundleCodecs, BundleImages, BundleLogFn, BundleLogger, BundleSdk, Claim, CommandStep, CommandTarget, ConnectionDevice, ConnectionFactory, ConnectionModule, ConnectionModuleStep, ConnectionStepContext, DeviceDescriptor, DeviceInfo, Discovered, DiscoveryListenContext, DiscoverySource, DiscoverySourceFactory, EntityDescriptor, EntityLookup, EntityPlace, FlipperIrCode, FlipperIrFile, HistoryImport, HistoryRange, ImageBlob, InfraredCode, InfraredCodec, InfraredImportProblem, InfraredLearnArgs, InfraredProfile, InfraredProtocol, InfraredProtocolName, InfraredSendArgs, InfraredSignal, InfraredSweepArgs, InfraredSweepResult, Integration, IntegrationFactory, ListenerStatus, ManagedMqtt, ManagedMqttOptions, ManagedSocket, ManagedSocketClose, ManagedSocketHeaders, ManagedSocketOptions, ManagedUdpSocket, ManagedUdpSocketOptions, MappingContext, MdnsAnnouncement, ModuleAnswerContext, ModuleAskStep, ModuleLinkStep, OpenMqtt, OpenRtsp, OpenSerial, OpenUdpSocket, OpenWebSocket, PaletteColour, PalettedPicture, PassedOverSighting, PastReading, PastReadings, PlatformMqtt, PlatformServices, ReportedState, RtspFrame, RtspOptions, SerialDeviceConfig, SerialLine, SerialLineInput, SerialSession, SerialSighting, Sighting, StreamFactory, StreamFrame, StreamRequest, StreamSink, StreamSource, StreamSourceSpec, StreamTrack, Transport, TransportContext, TransportFactory, TransportInbound, TransportLookContext, TransportRequest, TransportSession, TransportSpec, TransportStatus, TransportSubscription, UdpPeer };
+export type { AccountFactory, AccountHandle, AccountIdentity, AccountModule, AccountModuleStep, AccountStepContext, AdoptionJudge, AdoptionJudgeFactory, AdoptionVerdict, BluetoothAdvert, BluetoothAdvertInput, BluetoothGattDatabase, BluetoothProxyConnectArgs, BluetoothProxyConnectReply, BluetoothProxyExchangeArgs, BluetoothProxyFilterArgs, BluetoothProxyGattEvent, BluetoothProxyGattEventInput, BluetoothProxyInstallArgs, BluetoothProxyLinkArgs, BluetoothProxyNotifyArgs, BluetoothProxyProfile, BluetoothProxyReadArgs, BluetoothProxyState, BluetoothProxyWriteArgs, BluetoothScanMode, BluetoothScanner, BluetoothScannerOptions, BluetoothSighting, BundleBluetooth, BundleCodecs, BundleImages, BundleLogFn, BundleLogger, BundleSdk, Claim, CommandStep, CommandTarget, ConnectionDevice, ConnectionFactory, ConnectionModule, ConnectionModuleStep, ConnectionStepContext, DeviceDescriptor, DeviceInfo, Discovered, DiscoveryListenContext, DiscoverySource, DiscoverySourceFactory, EntityDescriptor, EntityLookup, EntityPlace, FlipperIrCode, FlipperIrFile, GatewayHandle, HistoryImport, HistoryRange, ImageBlob, InfraredCode, InfraredCodec, InfraredImportProblem, InfraredLearnArgs, InfraredProfile, InfraredProtocol, InfraredProtocolName, InfraredSendArgs, InfraredSignal, InfraredSweepArgs, InfraredSweepResult, Integration, IntegrationFactory, ListenerStatus, ManagedMqtt, ManagedMqttOptions, ManagedSocket, ManagedSocketClose, ManagedSocketHeaders, ManagedSocketOptions, ManagedUdpSocket, ManagedUdpSocketOptions, MappingContext, MdnsAnnouncement, ModuleAnswerContext, ModuleAskStep, ModuleLinkStep, OpenMqtt, OpenRtsp, OpenSerial, OpenUdpSocket, OpenWebSocket, PaletteColour, PalettedPicture, PassedOverSighting, PastReading, PastReadings, PlatformMqtt, PlatformServices, ReportedState, RtspFrame, RtspOptions, SerialDeviceConfig, SerialLine, SerialLineInput, SerialSession, SerialSighting, Sighting, StreamFactory, StreamFrame, StreamRequest, StreamSink, StreamSource, StreamSourceSpec, StreamTrack, Transport, TransportContext, TransportFactory, TransportInbound, TransportLookContext, TransportRequest, TransportSession, TransportSpec, TransportStatus, TransportSubscription, UdpPeer };

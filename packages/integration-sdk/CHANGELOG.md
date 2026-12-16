@@ -3,6 +3,24 @@
 The SDK's version is the version of the integration contract the platform implements: a minor
 version adds to the contract, a major one breaks it, and a patch leaves it as it is.
 
+## 2.1.0
+
+All of it is optional: a bundle built before loads as it is. One that uses it needs a platform that
+has 2.1.0, and says so in its manifest (`"sdk": "^2.1.0"`).
+
+- **A device's parts:** a `device` connection may have `children`, as a gateway does: the channels of
+  a relay, each a device of its own added by itself under the device it is part of. The connection
+  stays a device's - adding one that has no parts is as it was.
+- **`children.drivers`:** the drivers that are the children's alone, on a `device` or a `gateway`
+  connection. They are not proposed for what the connection itself finds, nor offered as a model to
+  pick, and `context.gateways()` lists the devices without their children. Two drivers sharing a
+  code stay possible beside them, as long as the connection probes.
+- **`context.gateways()`** (`GatewayHandle`, now exported) says each one's `driverId` and the `name` its owner gave it, to know what
+  its children can be and name them after it.
+- **Parts follow their device:** a child at its parent's address, through the same connection, takes
+  the parent's new address and credentials when the owner changes them. A parent that is removed
+  takes its children with it, and they are not added back.
+
 ## 2.0.1
 
 A patch that adds to the contract, an exception to the rule above. All of it is optional: a bundle

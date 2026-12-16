@@ -77,6 +77,7 @@ import {
 } from './bundle.js';
 import type { ConnectionModule } from './connection-module.js';
 import {
+  childrenOf,
   composeChildrenDiscovery,
   composeDiscovery,
   connectionFileSchema,
@@ -1100,6 +1101,28 @@ function checkNamedTransports(
 }
 
 /**
+ * A connection's drivers by what they are for: what it finds itself, and its children. The two
+ * share every driver unless `children.drivers` sets the children's apart.
+ *
+ * @param file - The connection.
+ * @param reached - The drivers it reaches.
+ * @returns Each side's drivers.
+ */
+function driversBySide<TDriver extends { readonly driverId: string }>(
+  file: ConnectionFile,
+  reached: readonly TDriver[],
+): { readonly own: readonly TDriver[]; readonly children: readonly TDriver[] } {
+  const named = childrenOf(file)?.drivers;
+
+  return named === undefined
+    ? { own: reached, children: reached }
+    : {
+        own: reached.filter((driver) => !named.includes(driver.driverId)),
+        children: reached.filter((driver) => named.includes(driver.driverId)),
+      };
+}
+
+/**
  * Checks a connection's discovery against its drivers: one code mapped by two drivers of a
  * connection that does not probe, pairing through a driver it does not reach.
  *
@@ -1155,13 +1178,26 @@ function declareConnection(
     );
   }
 
+  const unknown = (childrenOf(file)?.drivers ?? []).filter(
+    (id) => !reached.some((driver) => driver.driverId === id),
+  );
+
+  if (unknown.length > 0) {
+    throw new Error(
+      `children.drivers names ${unknown.join(', ')}, which ${file.id} does not reach: a driver's folder, of a transport the connection lists`,
+    );
+  }
+
   const discovery = composeDiscovery(file);
   const childrenDiscovery = composeChildrenDiscovery(file);
+  const sides = driversBySide(file, reached);
 
-  for (const composed of [discovery, childrenDiscovery]) {
-    if (composed !== undefined) {
-      planDiscovery(vendorId, composed, reached);
-    }
+  if (discovery !== undefined) {
+    planDiscovery(vendorId, discovery, sides.own);
+  }
+
+  if (childrenDiscovery !== undefined) {
+    planDiscovery(vendorId, childrenDiscovery, sides.children);
   }
 
   return {
@@ -1529,11 +1565,12 @@ async function instantiateConnection(
   const { file, discovery, childrenDiscovery } = connection;
   const reached = drivers.filter((driver) => connection.driverIds.includes(driver.driverId));
   // Again, against the drivers that loaded: a kind that did not is not proposed.
-  const plan = discovery === undefined ? undefined : planDiscovery(vendorId, discovery, reached);
+  const sides = driversBySide(file, reached);
+  const plan = discovery === undefined ? undefined : planDiscovery(vendorId, discovery, sides.own);
   const childrenPlan =
     childrenDiscovery === undefined
       ? undefined
-      : planDiscovery(vendorId, childrenDiscovery, reached);
+      : planDiscovery(vendorId, childrenDiscovery, sides.children);
 
   /**
    * Builds one module of the connection: its default export, called with the SDK.

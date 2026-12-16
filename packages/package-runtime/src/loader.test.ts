@@ -687,6 +687,45 @@ describe('loadBundleDirectory', () => {
     expect(lan?.children?.plan.drivers.map((driver) => driver.id)).toEqual(['relay']);
   });
 
+  it("keeps the drivers of a device's parts apart from its own, and refuses one it does not reach", async () => {
+    /**
+     * Writes the vendor with a device connection whose parts have a driver of their own.
+     *
+     * @param drivers - What `children.drivers` names.
+     * @returns The vendors loaded, and what failed.
+     */
+    const load = async (drivers: string[]): ReturnType<typeof loadBundleDirectory> => {
+      await writeVendor('acme', VENDOR, {
+        ...LAN,
+        children: { find: [{ module: './children.js', lan: false }], drivers },
+      });
+      await write('acme/connections/lan', {
+        'children.js': 'export default () => ({ listen: async function* listen() {} });',
+      });
+      await write('acme/drivers/channel', {
+        'driver.json': { ...DRIVER, id: 'channel', name: 'Channel' },
+        'options.json': OPTIONS,
+        'profile.json': PROFILE,
+      });
+
+      return loadBundleDirectory({ directory: root, ...options() });
+    };
+    const { vendors, failures } = await load(['channel']);
+    const [lan] = vendors[0]?.connections ?? [];
+
+    expect(failures).toEqual([]);
+    expect(lan?.file.kind).toBe('device');
+    expect(lan?.plan?.drivers.map((driver) => driver.id)).toEqual(['relay']);
+    expect(lan?.children?.plan.drivers.map((driver) => driver.id)).toEqual(['channel']);
+    expect([...(lan?.driverIds ?? [])].sort()).toEqual(['channel', 'relay']);
+
+    const refused = await load(['chanel']);
+
+    expect(refused.failures.map((failure) => failure.message).join()).toContain(
+      'children.drivers names chanel, which lan does not reach',
+    );
+  });
+
   it('reports a connection whose module builds nothing, and loads the vendor without it', async () => {
     await writeVendor('acme', VENDOR, { ...LAN, identify: { module: './identify.js' } });
     await write('acme/connections/lan', { 'identify.js': 'export default () => ({});' });

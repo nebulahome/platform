@@ -891,6 +891,12 @@ export type GatewayHandle = {
   /** The gateway's id: what its children say as their `parent`. */
   readonly externalId: string;
 
+  /** Its driver, by folder: what it is, and so what its children can be. */
+  readonly driverId: string;
+
+  /** What its owner called it when it was added or last set up, to name its children after. */
+  readonly name: string;
+
   /** What it is reached with, secrets opened. */
   readonly config: JsonObject;
 };
@@ -951,8 +957,9 @@ export type DiscoveryListenContext = {
   readonly accounts?: () => Promise<readonly AccountHandle[]>;
 
   /**
-   * For a gateway connection's children listener: the vendor's gateways in the house added
-   * through that connection, to ask each for its children. Absent for any other listener.
+   * For a connection's children listener: the vendor's devices in the house added through that
+   * connection - its gateways, or the devices with parts - to ask each for its children. Those
+   * of `children.drivers` are the children and are not among them. Absent for any other listener.
    */
   readonly gateways?: () => Promise<readonly GatewayHandle[]>;
 };

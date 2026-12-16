@@ -208,13 +208,13 @@ pass. Signing in or out starts the vendor's instances again and asks its listene
 A connection is one way the vendor's devices are reached: the **Add device** wizard asks which,
 then its fields, then recognises the device. Its `kind` fixes what else it has:
 
-| `kind`    | What it is                                                                 | Its own fields                                  |
-| --------- | -------------------------------------------------------------------------- | ----------------------------------------------- |
-| `device`  | one address, one device                                                    | `transports`, `streams`, `find`, `identify`     |
-| `gateway` | one address: the gateway, then every device behind it, added by themselves | as `device`, plus `children` and `pairing`      |
-| `service` | no address and no recognition: a weather service, a price feed             | `transports`, `streams`                         |
-| `cloud`   | a signed-in account, and every device on it, added by themselves           | `transports`, `streams`, `find` (the account's) |
-| `broker`  | one of the platform's brokers runs the steps; the vendor recognises        | `use`, `match` (and `transports` for `serial`)  |
+| `kind`    | What it is                                                                 | Its own fields                                          |
+| --------- | -------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `device`  | one address, one device, and its parts when it has any                     | `transports`, `streams`, `find`, `identify`, `children` |
+| `gateway` | one address: the gateway, then every device behind it, added by themselves | as `device`, plus `children` and `pairing`              |
+| `service` | no address and no recognition: a weather service, a price feed             | `transports`, `streams`                                 |
+| `cloud`   | a signed-in account, and every device on it, added by themselves           | `transports`, `streams`, `find` (the account's)         |
+| `broker`  | one of the platform's brokers runs the steps; the vendor recognises        | `use`, `match` (and `transports` for `serial`)          |
 
 Every kind has:
 
@@ -432,8 +432,8 @@ A **gateway** is added like a device, and then every device behind it is added b
 reporting each child as `{ externalId, modelCode, name?, mac?, serialNumber?, swVersion?, hwVersion?, parent? }`,
 `parent` the gateway's `externalId`. A child is reached through the gateway by its `externalId`.
 The children's listener gets `context.gateways()`: the vendor's gateways in the house added
-through that connection, each `{ externalId, config }` with its secrets opened, to ask each for its
-children. What a child is reached with that must stay secret - the gateway's key - goes in the
+through that connection, each `{ externalId, driverId, name, config }` with its secrets opened, to
+ask each for its children: `driverId` is its driver's folder, `name` what its owner called it. What a child is reached with that must stay secret - the gateway's key - goes in the
 sighting's `secrets`, not its `config`: the hub seals it into the child's configuration and never
 lists it, where `config` is shown on the Found tab.
 `pairing` names, by entity [key](#keys-index-and-renamedfrom), the entities of one of the vendor's
@@ -459,6 +459,28 @@ refused.
   }
 }
 ```
+
+A **device** connection may have `children` too, for a device whose parts are devices of their own:
+the channels of a relay, each with its name, its room and its meter. The listener and what it reports
+are a gateway's, `context.gateways()` listing the connection's devices, and a device with no parts
+reports none - adding it is as it is without `children`.
+
+```json
+"children": {
+  "find": [{ "module": "./channels.js", "lan": false }],
+  "drivers": ["channel-switch", "channel-meter"]
+}
+```
+
+`children.drivers` names, by folder, the drivers that are the children's alone. Those are never
+proposed for what the connection itself finds, never offered as a model to pick, and their devices
+are not in `context.gateways()`; the others are never a child's. A children's listener has no probe,
+so each of these drivers has model codes of its own. Without `drivers`, every driver of the
+connection is for both sides.
+
+A child that has its parent's `host` (or `url`) in its `config` is reached at its parent's address:
+when the owner changes the parent's address or password, the child is given the same ones. One with
+an address of its own keeps it.
 
 A **service** has no address and recognises nothing: its fields go to its one driver, and a
 service connection that reaches more than one driver is refused - nothing would say which a

@@ -155,6 +155,21 @@ const addressed = {
   identify: z.union([identifyRulesSchema, moduleRefSchema]).optional(),
 };
 
+/**
+ * The devices behind or inside the connection's own - a gateway's, a relay's channels - each added
+ * by itself under the device it belongs to.
+ */
+const childrenSchema = z.strictObject({
+  /** Where they are heard, once the device they belong to is in the house. */
+  find: z.array(listenSourceSchema).min(1).max(MAXIMUM_SOURCES),
+
+  /**
+   * The drivers that are theirs alone, by folder: never proposed for what the connection itself
+   * finds, as the others are never proposed for a child. Absent, every driver is for both.
+   */
+  drivers: z.array(z.string().min(1).max(64)).min(1).max(64).optional(),
+});
+
 /** What a broker connection names its devices by, per broker. */
 const brokerConnections = [
   z.strictObject({
@@ -199,14 +214,21 @@ const brokerConnections = [
 
 /** The contents of a `connection.json`, before the rules across its fields. */
 const connectionShape = z.discriminatedUnion('kind', [
-  z.strictObject({ ...connectionBase, kind: z.literal('device'), ...addressed }),
+  z.strictObject({
+    ...connectionBase,
+    kind: z.literal('device'),
+    ...addressed,
+
+    /** The parts of a device that are devices of their own; a device may have none. */
+    children: childrenSchema.optional(),
+  }),
   z.strictObject({
     ...connectionBase,
     kind: z.literal('gateway'),
     ...addressed,
 
     /** Where the gateway's own devices are heard, once the gateway is in the house. */
-    children: z.strictObject({ find: z.array(listenSourceSchema).min(1).max(MAXIMUM_SOURCES) }),
+    children: childrenSchema,
 
     /**
      * The gateway's pairing, when the owner opens it from the gateway: the driver and, by entity
@@ -472,21 +494,37 @@ export function composeDiscovery(connection: ConnectionFile): VendorDiscovery | 
 }
 
 /**
- * What a gateway says about finding its children, once it is in the house: its `children.find` as
- * where to listen, each device read by the fields a module answers with, and every one added by
- * itself (D25) - the owner added the gateway, and its devices with it.
+ * What a gateway, or a device with parts, says about finding its children once it is in the house:
+ * its `children.find` as where to listen, each device read by the fields a module answers with, and
+ * every one added by itself (D25) - the owner added the gateway, and its devices with it.
  *
  * @param connection - The connection.
- * @returns The children's discovery; undefined for a connection that is not a gateway.
+ * @returns The children's discovery; undefined for a connection that has none.
  */
 export function composeChildrenDiscovery(connection: ConnectionFile): VendorDiscovery | undefined {
-  return connection.kind === 'gateway'
-    ? {
-        listen: connection.children.find,
+  const children = childrenOf(connection);
+
+  return children === undefined
+    ? undefined
+    : {
+        listen: children.find,
         match: [],
         identity: MODULE_SIGHTING_IDENTITY,
         adopt: 'automatic',
-      }
+      };
+}
+
+/**
+ * What a connection says of its children.
+ *
+ * @param connection - The connection.
+ * @returns Its `children`; undefined for a connection that has none.
+ */
+export function childrenOf(
+  connection: ConnectionFile,
+): z.output<typeof childrenSchema> | undefined {
+  return connection.kind === 'gateway' || connection.kind === 'device'
+    ? connection.children
     : undefined;
 }
 
@@ -516,10 +554,7 @@ export function connectionModulesOf(connection: ConnectionFile): string[] {
     return [...new Set(named)];
   }
 
-  const sources = [
-    ...connection.find,
-    ...(connection.kind === 'gateway' ? connection.children.find : []),
-  ];
+  const sources = [...connection.find, ...(childrenOf(connection)?.find ?? [])];
 
   named.push(...sources.flatMap((source) => ('module' in source ? [source.module] : [])));
 

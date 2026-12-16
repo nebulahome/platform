@@ -1,6 +1,6 @@
 {
   "name": "@nebulahome/integration-sdk",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Write a NebulaHome integration: check it, build it, test it and release it for the platform.",
   "license": "MIT",
   "type": "module",
