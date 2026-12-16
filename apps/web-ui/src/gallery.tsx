@@ -31,6 +31,7 @@ import {
   CardHead,
   Chip,
   ChoiceCard,
+  ChoiceCards,
   ColorSwatches,
   ConfirmDialog,
   CopyButton,
@@ -1412,12 +1413,14 @@ function Gallery() {
               <CopyButton value="a4:c1:38:0f:22:9e" />
               <CopyButton value="a4:c1:38:0f:22:9e" isCompact />
             </span>
-            <ChoiceCard isChosen onSelect={() => undefined} trailing="Recommended">
-              This server’s adapter
-            </ChoiceCard>
-            <ChoiceCard isChosen={false} isDisabled onSelect={() => undefined} trailing="In use">
-              A proxy
-            </ChoiceCard>
+            <ChoiceCards label="Scanner">
+              <ChoiceCard isChosen onSelect={() => undefined} trailing="Recommended">
+                This server’s adapter
+              </ChoiceCard>
+              <ChoiceCard isChosen={false} isDisabled onSelect={() => undefined} trailing="In use">
+                A proxy
+              </ChoiceCard>
+            </ChoiceCards>
             <Snippet code={'devices:\n  - /dev/ttyUSB0:/dev/ttyUSB0'} />
           </div>
         </Section>

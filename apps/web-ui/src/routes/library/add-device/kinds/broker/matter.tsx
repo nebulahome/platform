@@ -21,10 +21,21 @@ import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 
 import type { LinkSuggestionView, MatterCommissionMode, MatterStatus } from '@nebulahome/contracts';
-import { AppIcon, Button, buttonFace, ChoiceCard, Note, TextField } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  buttonFace,
+  Callout,
+  ChoiceCard,
+  ChoiceCards,
+  IconWell,
+  Note,
+  TextField,
+} from '@nebulahome/ui';
 
 import exampleQr from '@/assets/matter/example-qr.svg';
 import { MatterLogo } from '@/components/brand-logos';
+import { PasswordField } from '@/components/password-field';
 import { translate } from '@/i18n/messages';
 import { signalled } from '@/lib/signalled';
 import {
@@ -216,11 +227,7 @@ export function MatterFlow(props: BrokerFlowProps) {
           }
         />
         <fieldset disabled={commission.isPending} className="contents">
-          <div
-            role="radiogroup"
-            aria-label={t('library.addDevice.broker.pairingCode', 'Pairing code')}
-            className="flex flex-col gap-2"
-          >
+          <ChoiceCards label={t('library.addDevice.broker.pairingCode', 'Pairing code')}>
             <ChoiceCard
               isChosen={mode === 'new'}
               isDisabled={!isBleAvailable}
@@ -228,9 +235,9 @@ export function MatterFlow(props: BrokerFlowProps) {
                 setPicked('new');
               }}
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-bluetooth/12 text-bluetooth">
+              <IconWell tone="bluetooth">
                 <AppIcon id="bluetooth" size={16} />
-              </span>
+              </IconWell>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-ui font-medium text-foreground">
                   {t('brokers.matter.add.new', 'New device')}
@@ -261,9 +268,9 @@ export function MatterFlow(props: BrokerFlowProps) {
                 setPicked('shared');
               }}
             >
-              <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-primary/12 text-primary">
+              <IconWell tone="primary">
                 <AppIcon id="qr-code" size={16} />
-              </span>
+              </IconWell>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-ui font-medium text-foreground">
                   {t('brokers.matter.add.shared', 'Already in another app')}
@@ -276,7 +283,7 @@ export function MatterFlow(props: BrokerFlowProps) {
                 </span>
               </span>
             </ChoiceCard>
-          </div>
+          </ChoiceCards>
           <PairingCodeField
             value={code}
             onChange={setCode}
@@ -422,20 +429,18 @@ export function MatterFlow(props: BrokerFlowProps) {
         </div>
       </div>
       {isAsking ? (
-        <div className="flex gap-3 rounded-inner border border-warning/30 bg-warning/7 px-4 py-3.5">
-          <AppIcon id="shield-alert" size={18} className="shrink-0 text-warning" />
-          <span className="flex flex-col gap-1">
-            <span className="text-ui font-medium text-foreground">
-              {t('brokers.matter.adding.anyway', 'Add it anyway?')}
-            </span>
-            <span className="text-ui-sm leading-normal text-foreground-muted">
-              {t(
-                'brokers.matter.adding.anywayLine',
-                'Its certificate is a test one: a development sample, or a device not certified yet. It can work well, but no one has checked it.',
-              )}
-            </span>
-          </span>
-        </div>
+        <Callout
+          tone="warning"
+          icon="shield-alert"
+          title={t('brokers.matter.adding.anyway', 'Add it anyway?')}
+        >
+          <p className="text-ui-sm leading-normal text-foreground-muted">
+            {t(
+              'brokers.matter.adding.anywayLine',
+              'Its certificate is a test one: a development sample, or a device not certified yet. It can work well, but no one has checked it.',
+            )}
+          </p>
+        </Callout>
       ) : null}
       {question === 'needs-thread' ? (
         <Note tone="warning">
@@ -463,14 +468,12 @@ export function MatterFlow(props: BrokerFlowProps) {
                 setSsid(event.target.value);
               }}
             />
-            <TextField
+            <PasswordField
               label={t('brokers.matter.new.password', 'Password')}
-              type="password"
               value={password}
-              autoComplete="new-password"
-              onChange={(event) => {
-                setPassword(event.target.value);
-              }}
+              autoComplete="off"
+              hasRules={false}
+              onChange={setPassword}
             />
           </div>
           <span className="text-caption text-foreground-subtle">

@@ -7,6 +7,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import type { LinkReason, LinkSuggestionView } from '@nebulahome/contracts';
 import { AppIcon, cn, IconWell } from '@nebulahome/ui';
 
+import { InsetList, InsetRow } from '@/routes/library/inset-list';
 import { TransportMark, useVendorsById, wayName } from '@/routes/library/transport-marks';
 import { FALLBACK_COLOR } from '@/routes/library/vendor-card';
 
@@ -83,17 +84,14 @@ export function MatterTwin(props: { readonly suggestion: LinkSuggestionView }) {
           isNew
         />
       </div>
-      <ul className="flex flex-col gap-2 rounded-inner border border-border bg-rail px-4 py-3.5">
+      <InsetList>
         {props.suggestion.reasons.map((reason) => (
-          <li
-            key={reason.kind}
-            className="flex items-center gap-2.5 text-ui-sm text-foreground-muted"
-          >
+          <InsetRow key={reason.kind}>
             <AppIcon id="check" size={14} className="text-success" />
-            {reasonLine(reason)}
-          </li>
+            <span className="text-ui-sm text-foreground-muted">{reasonLine(reason)}</span>
+          </InsetRow>
         ))}
-      </ul>
+      </InsetList>
     </div>
   );
 }

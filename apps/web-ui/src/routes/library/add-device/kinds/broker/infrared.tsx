@@ -17,7 +17,16 @@ import {
   type InfraredRemote,
   type InfraredRemoteKind,
 } from '@nebulahome/contracts';
-import { AppIcon, ChoiceCard, cn, DeviceTag, StatusDot, type UiIconId } from '@nebulahome/ui';
+import {
+  AppIcon,
+  ChoiceCard,
+  ChoiceCards,
+  cn,
+  DeviceTag,
+  IconWell,
+  StatusDot,
+  type UiIconId,
+} from '@nebulahome/ui';
 
 import { signalled } from '@/lib/signalled';
 import { updateDevice } from '@/library/api';
@@ -232,7 +241,7 @@ export function InfraredFlow(props: BrokerFlowProps) {
         blasterList.length === 0 ? (
           <EmptyLine>{t('brokers.infrared.addBlasterFirst', 'Add an IR blaster first')}</EmptyLine>
         ) : (
-          <div role="radiogroup" className="flex flex-col gap-2.5">
+          <ChoiceCards label={t('brokers.infrared.add.blaster', 'Blaster')}>
             {blasterList.map((each) => (
               <ChoiceCard
                 key={each.deviceId}
@@ -274,15 +283,14 @@ export function InfraredFlow(props: BrokerFlowProps) {
                 </span>
               </ChoiceCard>
             ))}
-          </div>
+          </ChoiceCards>
         )
       ) : null}
 
       {phase === 'type' ? (
-        <div
-          role="radiogroup"
-          aria-label={t('library.addDevice.broker.remoteType', 'Remote type')}
-          className="grid grid-cols-3 gap-2"
+        <ChoiceCards
+          label={t('library.addDevice.broker.remoteType', 'Remote type')}
+          className="grid grid-cols-3"
         >
           {INFRARED_REMOTE_KINDS.map((each) => (
             <button
@@ -308,11 +316,11 @@ export function InfraredFlow(props: BrokerFlowProps) {
               {kindName(each)}
             </button>
           ))}
-        </div>
+        </ChoiceCards>
       ) : null}
 
       {phase === 'buttons' ? (
-        <div role="radiogroup" className="flex flex-col gap-2.5">
+        <ChoiceCards label={t('brokers.infrared.add.firstButtons', 'First buttons')}>
           {firsts.map((each) => (
             <ChoiceCard
               key={each.id}
@@ -322,21 +330,16 @@ export function InfraredFlow(props: BrokerFlowProps) {
               }}
               className="py-4"
             >
-              <span
-                className={cn(
-                  'flex size-11 shrink-0 items-center justify-center rounded-field bg-infrared/12',
-                  INFRARED_TEXT,
-                )}
-              >
+              <IconWell size={44} tone="infrared">
                 <AppIcon id={each.icon} size={19} />
-              </span>
+              </IconWell>
               <span className="flex min-w-0 flex-col gap-0.5">
                 <span className="text-ui font-medium text-foreground">{each.title}</span>
                 <span className="text-ui-sm leading-normal text-foreground-muted">{each.line}</span>
               </span>
             </ChoiceCard>
           ))}
-        </div>
+        </ChoiceCards>
       ) : null}
 
       <StepFooter host={props.footer} onBack={back}>

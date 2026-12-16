@@ -8,13 +8,18 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon } from '@nebulahome/ui';
-
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AccountStep } from '@/routes/library/add-device/account-step';
 import type { KindProps } from '@/routes/library/add-device/kinds/kind';
-import { ContinueButton, StepFooter, StepHead } from '@/routes/library/add-device/wizard-parts';
+import {
+  AddedDevices,
+  ContinueButton,
+  StepFooter,
+  StepHead,
+  WaitingRow,
+} from '@/routes/library/add-device/wizard-parts';
+import { InsetRow } from '@/routes/library/inset-list';
 
 /** How many devices the list shows before "and N more". */
 const LISTED = 6;
@@ -81,38 +86,22 @@ export function CloudKind(props: KindProps) {
           { account: label },
         )}
       />
-      <ul className="flex flex-col divide-y divide-border rounded-inner border border-border">
-        {added.slice(0, LISTED).map((device) => (
-          <li key={device.id} className="flex items-center gap-3 px-4 py-2.5">
-            <span className="flex min-w-0 grow flex-col">
-              <span className="truncate text-ui font-medium text-foreground">{device.name}</span>
-              <span className="truncate text-ui-sm text-foreground-muted">
-                {device.model ?? device.driverName}
-              </span>
-            </span>
-            <span className="flex items-center gap-1.5 text-ui-sm text-success">
-              <AppIcon id="check" size={14} />
-              {t('library.addDevice.addedMark', 'Added')}
-            </span>
-          </li>
-        ))}
+      <AddedDevices devices={added.slice(0, LISTED)}>
         {added.length > LISTED ? (
-          <li className="px-4 py-2.5 text-ui-sm text-foreground-muted">
-            {t('library.addDevice.andMore', 'and {{total}} more', {
-              total: added.length - LISTED,
-            })}
-          </li>
+          <InsetRow>
+            <span className="text-ui-sm text-foreground-muted">
+              {t('library.addDevice.andMore', 'and {{total}} more', {
+                total: added.length - LISTED,
+              })}
+            </span>
+          </InsetRow>
         ) : null}
         {added.length === 0 ? (
-          <li
-            role="status"
-            className="flex items-center gap-2.5 px-4 py-2.5 text-ui-sm text-foreground-muted"
-          >
-            <AppIcon id="loader-circle" size={14} className="animate-spin text-primary" />
+          <WaitingRow>
             {t('library.addDevice.waitingForTheAccount', 'Waiting for the account’s devices')}
-          </li>
+          </WaitingRow>
         ) : null}
-      </ul>
+      </AddedDevices>
       <StepFooter host={footer}>
         <ContinueButton onClick={onDone} label={t('common.done', 'Done')} icon="check" />
       </StepFooter>

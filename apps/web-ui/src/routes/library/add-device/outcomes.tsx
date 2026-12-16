@@ -8,7 +8,16 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DiscoveredDevice } from '@nebulahome/contracts';
-import { AppIcon, Button, buttonFace, ChoiceCard } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  buttonFace,
+  Callout,
+  ChoiceCard,
+  ChoiceCards,
+  ListRow,
+  RowList,
+} from '@nebulahome/ui';
 
 import { devicePath } from '@/routes/library/device/device-path';
 
@@ -34,24 +43,22 @@ export function AlreadyAdded(props: AlreadyAddedProps) {
   }
 
   return (
-    <div className="flex items-center gap-3.5 rounded-inner border border-border px-4 py-3">
-      <span className="flex size-9 shrink-0 items-center justify-center rounded-field border border-border text-foreground-muted">
-        <AppIcon id="plug" size={16} />
-      </span>
-      <span className="flex min-w-0 grow flex-col gap-0.5">
-        <span className="truncate text-ui font-medium text-foreground">{existing.name}</span>
-        <span className="truncate text-ui-sm text-foreground-muted">
-          {[props.candidate.model, props.candidate.address].filter(Boolean).join(' · ')}
-        </span>
-      </span>
-      <Link
-        to={devicePath(existing.deviceId)}
-        className={buttonFace({ variant: 'ghost', size: 'compact' })}
-      >
-        {t('library.addDevice.open', 'Open')}
-        <AppIcon id="arrow-up-right" size={14} />
-      </Link>
-    </div>
+    <RowList>
+      <ListRow
+        icon={<AppIcon id="plug" size={16} />}
+        title={existing.name}
+        subtitle={[props.candidate.model, props.candidate.address].filter(Boolean).join(' · ')}
+        trailing={
+          <Link
+            to={devicePath(existing.deviceId)}
+            className={buttonFace({ variant: 'ghost', size: 'compact' })}
+          >
+            {t('library.addDevice.open', 'Open')}
+            <AppIcon id="arrow-up-right" size={14} />
+          </Link>
+        }
+      />
+    </RowList>
   );
 }
 
@@ -88,30 +95,30 @@ export function TwinChoice(props: TwinChoiceProps) {
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-start gap-3 rounded-inner border border-primary/35 bg-primary/8 px-4 py-3">
-        <AppIcon id="link-2" size={16} className="mt-0.5 shrink-0 text-primary" />
-        <span className="flex flex-col gap-0.5">
-          <span className="text-ui font-medium text-foreground">
-            {t('library.addDevice.sameHardwareAs', 'Same hardware as {{name}}', {
-              name: twin.name,
-            })}
-          </span>
-          <span className="text-ui-sm text-foreground-muted">
-            {props.candidate.mac === null
-              ? t(
-                  'library.addDevice.itsSerialMatches',
-                  'Its serial number matches the one the other way reported.',
-                )
-              : t(
-                  'library.addDevice.itsMacMatches',
-                  'Its MAC address, {{mac}}, matches the one the other way reported.',
-                  { mac: props.candidate.mac },
-                )}
-          </span>
-        </span>
-      </div>
+      <Callout
+        tone="info"
+        icon="link-2"
+        title={t('library.addDevice.sameHardwareAs', 'Same hardware as {{name}}', {
+          name: twin.name,
+        })}
+      >
+        <p className="text-ui-sm text-foreground-muted">
+          {props.candidate.mac === null
+            ? t(
+                'library.addDevice.itsSerialMatches',
+                'Its serial number matches the one the other way reported.',
+              )
+            : t(
+                'library.addDevice.itsMacMatches',
+                'Its MAC address, {{mac}}, matches the one the other way reported.',
+                { mac: props.candidate.mac },
+              )}
+        </p>
+      </Callout>
 
-      <div role="radiogroup" className="flex flex-col gap-2">
+      <ChoiceCards
+        label={t('library.addDevice.alreadyInTheHouse', 'Already in the house another way')}
+      >
         <ChoiceCard
           isChosen={props.isSecondWay}
           onSelect={() => {
@@ -152,7 +159,7 @@ export function TwinChoice(props: TwinChoiceProps) {
             </span>
           </span>
         </ChoiceCard>
-      </div>
+      </ChoiceCards>
     </div>
   );
 }
@@ -180,22 +187,18 @@ export function NoAnswer(props: NoAnswerProps) {
   const { t } = useTranslation();
 
   return (
-    <div className="flex flex-col gap-3 rounded-inner border border-warning/35 bg-warning/8 px-4 py-3.5">
-      <span className="flex items-start gap-3">
-        <AppIcon id="moon" size={16} className="mt-0.5 shrink-0 text-warning" />
-        <span className="flex flex-col gap-1">
-          <span className="text-ui font-medium text-foreground">
-            {t('library.addDevice.mayBeAsleep', 'It may be asleep')}
-          </span>
-          <span className="text-ui-sm leading-relaxed text-foreground-muted">
-            {t(
-              'library.addDevice.asleepNote',
-              'Battery devices sleep between readings: wake it and try again, or add it now and Nebula recognises it the next time it wakes.',
-            )}
-          </span>
-        </span>
-      </span>
-      <span className="flex flex-wrap items-center gap-2 pl-7">
+    <Callout
+      tone="warning"
+      icon="moon"
+      title={t('library.addDevice.mayBeAsleep', 'It may be asleep')}
+    >
+      <p className="text-ui-sm leading-relaxed text-foreground-muted">
+        {t(
+          'library.addDevice.asleepNote',
+          'Battery devices sleep between readings: wake it and try again, or add it now and Nebula recognises it the next time it wakes.',
+        )}
+      </p>
+      <span className="flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="compact" isBusy={props.isBusy} onClick={props.onTryAgain}>
           <AppIcon id="refresh-cw" size={14} />
           {t('library.addDevice.tryAgain', 'Try again')}
@@ -204,6 +207,6 @@ export function NoAnswer(props: NoAnswerProps) {
           {t('library.addDevice.addItAnyway', 'Add it anyway')}
         </Button>
       </span>
-    </div>
+    </Callout>
   );
 }

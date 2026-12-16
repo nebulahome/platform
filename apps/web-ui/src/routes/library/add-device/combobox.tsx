@@ -10,7 +10,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { cn, Kbd, Popover, TextField } from '@nebulahome/ui';
+import { cn, GroupLabel, IconWell, Kbd, Popover, TextField } from '@nebulahome/ui';
 
 /** One suggestion. */
 export type ComboboxOption = {
@@ -172,9 +172,9 @@ export function Combobox(props: ComboboxProps) {
         }}
         label={props.listTitle}
       >
-        <div className="flex shrink-0 items-center justify-between px-3.5 pt-3 pb-1.5 font-mono text-mono-caption tracking-wide text-foreground-subtle uppercase">
-          <span>{props.listTitle}</span>
-          {props.listCount === undefined ? null : <span>{props.listCount}</span>}
+        <div className="flex shrink-0 items-center justify-between px-3.5 pt-3 pb-1.5">
+          <GroupLabel>{props.listTitle}</GroupLabel>
+          {props.listCount === undefined ? null : <GroupLabel>{props.listCount}</GroupLabel>}
         </div>
         <ul
           ref={list}
@@ -206,9 +206,9 @@ export function Combobox(props: ComboboxProps) {
               }}
             >
               {option.lead === undefined ? null : (
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-field border border-border text-foreground-muted">
+                <IconWell size={28} look="framed">
                   {option.lead}
-                </span>
+                </IconWell>
               )}
               <span className="flex min-w-0 grow flex-col">
                 <span className="truncate text-ui font-medium text-foreground">{option.label}</span>

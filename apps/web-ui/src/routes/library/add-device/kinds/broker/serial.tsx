@@ -20,7 +20,7 @@ import type {
   SerialLine,
   SerialPort,
 } from '@nebulahome/contracts';
-import { ChoiceCard, GroupLabel, Note } from '@nebulahome/ui';
+import { ChoiceCard, ChoiceCards, GroupLabel, IconWell, Note } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
 import { signalled } from '@/lib/signalled';
@@ -219,9 +219,9 @@ export function SerialFlow(props: BrokerFlowProps) {
         }}
         className="py-3.5"
       >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised font-mono text-mono-ui text-primary">
+        <IconWell className="font-mono text-mono-ui text-primary">
           {each.name.slice(0, 1).toUpperCase()}
-        </span>
+        </IconWell>
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="text-ui font-medium text-foreground">{each.name}</span>
           <span className="text-ui-sm leading-normal text-foreground-muted">
@@ -247,7 +247,7 @@ export function SerialFlow(props: BrokerFlowProps) {
             { port: port?.name ?? '' },
           )}
         />
-        <div role="radiogroup" className="flex flex-col gap-2.5">
+        <ChoiceCards label={t('library.addDevice.broker.integration', 'Integration')}>
           {recognised.length === 0 ? null : (
             <>
               <GroupLabel>{t('brokers.serial.useWith.recognised', 'Recognised')}</GroupLabel>
@@ -272,9 +272,9 @@ export function SerialFlow(props: BrokerFlowProps) {
             }}
             className="py-3.5"
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-field bg-surface-raised">
+            <IconWell className="text-foreground">
               <ThreadLogo width={18} height={18} />
-            </span>
+            </IconWell>
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-ui font-medium text-foreground">
                 {t('brokers.serial.useWith.threadRadio', 'Thread radio')}
@@ -293,7 +293,7 @@ export function SerialFlow(props: BrokerFlowProps) {
               'Containers are not offered here: a port given to a managed container is released from the container’s own page.',
             )}
           </p>
-        </div>
+        </ChoiceCards>
         {useWith?.kind === 'integration' ? (
           <LineFields
             line={config.line}
@@ -366,11 +366,7 @@ export function SerialFlow(props: BrokerFlowProps) {
             )}
           </EmptyLine>
         ) : (
-          <div
-            role="radiogroup"
-            aria-label={t('library.serialPort.title', 'Serial port')}
-            className="flex flex-col gap-2"
-          >
+          <ChoiceCards label={t('library.serialPort.title', 'Serial port')}>
             {shown.map((each) => (
               <PortChoice
                 key={each.id}
@@ -382,7 +378,7 @@ export function SerialFlow(props: BrokerFlowProps) {
                 }}
               />
             ))}
-          </div>
+          </ChoiceCards>
         )
       ) : (
         <SerialPortFields

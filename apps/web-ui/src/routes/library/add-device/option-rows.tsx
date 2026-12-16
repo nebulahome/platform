@@ -16,7 +16,7 @@ import { AppIcon, cn, Collapse, Segmented, SelectField, Switch, TextField } from
 
 import type { DraftValue, SetupDraft } from '@/library/setup-values';
 import { translatedFields } from '@/library/standard-field-words';
-import { SetupForm } from '@/routes/library/setup-form';
+import { SetupForm, warningOf } from '@/routes/library/setup-form';
 
 /** The most plain options Details holds; more get their own step. */
 const MOST_IN_DETAILS = 4;
@@ -84,7 +84,6 @@ type RowProps = {
  * @returns The row.
  */
 function OptionRow(props: RowProps) {
-  const { t } = useTranslation();
   const { field, value, error } = props;
   const head = (
     <span className="flex min-w-0 grow flex-col gap-0.5">
@@ -129,14 +128,6 @@ function OptionRow(props: RowProps) {
         />
       );
   } else if (field.type === 'number') {
-    const typed = typeof value === 'string' ? value : '';
-    const number = Number(typed);
-    const isLow =
-      field.warnBelow !== undefined &&
-      typed.trim() !== '' &&
-      Number.isFinite(number) &&
-      number < field.warnBelow;
-
     control = (
       <div className="w-52">
         <TextField
@@ -144,18 +135,13 @@ function OptionRow(props: RowProps) {
           isLabelHidden
           type="number"
           inputMode="decimal"
-          value={typed}
+          value={typeof value === 'string' ? value : ''}
           min={field.min}
           max={field.max}
           step={field.isInteger ? 1 : 'any'}
           {...(field.unit === undefined ? {} : { trail: field.unit })}
           error={error}
-          warning={
-            isLow
-              ? (field.warning ??
-                t('library.addDevice.lowerThanAdvised', 'Lower than advised: it loads the device.'))
-              : undefined
-          }
+          warning={warningOf(field, value)}
           className="font-mono"
           onChange={(event) => {
             props.onChange(event.target.value);

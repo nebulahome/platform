@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppIcon, Button, FormMessage } from '@nebulahome/ui';
 
+import { InsetList, InsetRow } from '@/routes/library/inset-list';
 import type { Pairing } from '@/routes/library/pairing/use-pairing';
 import { SetupForm } from '@/routes/library/setup-form';
 
@@ -36,7 +37,7 @@ function StatusLine(props: {
   readonly children: string;
 }) {
   return (
-    <li className="flex items-center gap-2.5 text-ui text-foreground">
+    <InsetRow>
       {props.state === 'done' ? (
         <AppIcon id="circle-check" size={16} className="shrink-0 text-success" />
       ) : props.state === 'needs' ? (
@@ -44,8 +45,8 @@ function StatusLine(props: {
       ) : (
         <AppIcon id="loader-circle" size={16} className="shrink-0 animate-spin text-primary" />
       )}
-      {props.children}
-    </li>
+      <span className="text-ui text-foreground">{props.children}</span>
+    </InsetRow>
   );
 }
 
@@ -63,14 +64,14 @@ export function PairingSteps(props: PairingStepsProps) {
   if (stage.kind === 'ask') {
     return (
       <div className="flex flex-col gap-4">
-        <ul className="flex flex-col gap-3 rounded-inner border border-border p-4">
+        <InsetList>
           {reached === undefined ? null : (
             <StatusLine state="done">
               {t('library.pairing.reachedAddress', 'Reached {{address}}', { address: reached })}
             </StatusLine>
           )}
           <StatusLine state="needs">{stage.message}</StatusLine>
-        </ul>
+        </InsetList>
         <fieldset disabled={pairing.isBusy} className="contents">
           <SetupForm
             group={stage.group}
@@ -140,18 +141,20 @@ export function PairingSteps(props: PairingStepsProps) {
           </a>
         )}
 
-        <ul role="status" className="flex flex-col gap-3 rounded-inner border border-border p-4">
-          {reached === undefined ? null : (
-            <StatusLine state="done">
-              {t('library.pairing.reachedAddress', 'Reached {{address}}', { address: reached })}
+        <div role="status">
+          <InsetList>
+            {reached === undefined ? null : (
+              <StatusLine state="done">
+                {t('library.pairing.reachedAddress', 'Reached {{address}}', { address: reached })}
+              </StatusLine>
+            )}
+            <StatusLine state="waiting">
+              {isAtTheDevice
+                ? t('library.pairing.waitingForTheDevice', 'Waiting for the device')
+                : t('library.pairing.waitingForApproval', 'Waiting for it to be approved')}
             </StatusLine>
-          )}
-          <StatusLine state="waiting">
-            {isAtTheDevice
-              ? t('library.pairing.waitingForTheDevice', 'Waiting for the device')
-              : t('library.pairing.waitingForApproval', 'Waiting for it to be approved')}
-          </StatusLine>
-        </ul>
+          </InsetList>
+        </div>
       </div>
     );
   }

@@ -18,7 +18,7 @@ import type {
   SetupField,
   SetupGroup,
 } from '@nebulahome/contracts';
-import { AppIcon, FormMessage, toast } from '@nebulahome/ui';
+import { FormMessage, toast } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -52,10 +52,12 @@ import type { KindProps } from '@/routes/library/add-device/kinds/kind';
 import { OptionRows, optionsPlacement } from '@/routes/library/add-device/option-rows';
 import { AlreadyAdded, NoAnswer, TwinChoice } from '@/routes/library/add-device/outcomes';
 import {
+  AddedDevices,
   ContinueButton,
   DeviceSummary,
   StepFooter,
   StepHead,
+  WaitingRow,
 } from '@/routes/library/add-device/wizard-parts';
 import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { PairingSteps } from '@/routes/library/pairing/pairing-steps';
@@ -599,31 +601,13 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
             'Everything it knows is added. Rename, move or turn off any of them later from the list.',
           )}
         />
-        <ul className="flex flex-col divide-y divide-border rounded-inner border border-border">
-          {kids.map((kid) => (
-            <li key={kid.id} className="flex items-center gap-3 px-4 py-2.5">
-              <span className="flex min-w-0 grow flex-col">
-                <span className="truncate text-ui font-medium text-foreground">{kid.name}</span>
-                <span className="truncate text-ui-sm text-foreground-muted">
-                  {kid.model ?? kid.driverName}
-                </span>
-              </span>
-              <span className="flex items-center gap-1.5 text-ui-sm text-success">
-                <AppIcon id="check" size={14} />
-                {t('library.addDevice.addedMark', 'Added')}
-              </span>
-            </li>
-          ))}
-          <li
-            role="status"
-            className="flex items-center gap-2.5 px-4 py-2.5 text-ui-sm text-foreground-muted"
-          >
-            <AppIcon id="loader-circle" size={14} className="animate-spin text-primary" />
+        <AddedDevices devices={kids}>
+          <WaitingRow>
             {kids.length === 0
               ? t('library.addDevice.waitingForItsDevices', 'Waiting for its devices')
               : t('library.addDevice.moreArriving', 'More are added as they arrive')}
-          </li>
-        </ul>
+          </WaitingRow>
+        </AddedDevices>
         <StepFooter host={footer}>
           <ContinueButton onClick={onDone} label={t('common.done', 'Done')} icon="check" />
         </StepFooter>

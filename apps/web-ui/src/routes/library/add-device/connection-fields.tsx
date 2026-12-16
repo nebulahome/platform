@@ -21,7 +21,7 @@ import type {
   SetupField,
   SetupGroup,
 } from '@nebulahome/contracts';
-import { AppIcon, ChoiceCard, FieldShell, Segmented } from '@nebulahome/ui';
+import { AppIcon, ChoiceCard, ChoiceCards, FieldShell, IconWell, Segmented } from '@nebulahome/ui';
 
 import { relativeTime } from '@/lib/format-time';
 import { signalled } from '@/lib/signalled';
@@ -258,16 +258,16 @@ export function ConnectionFields(props: ConnectionFieldsProps) {
       )}
 
       {housePosition === null ? null : (
-        <div role="radiogroup" className="flex flex-col gap-2">
+        <ChoiceCards label={t('library.addDevice.location', 'Location')}>
           <ChoiceCard
             isChosen={isAtHouse}
             onSelect={() => {
               setElsewhere(false);
             }}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-field border border-border text-foreground-muted">
+            <IconWell size={32}>
               <AppIcon id="house" size={15} />
-            </span>
+            </IconWell>
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-ui font-medium text-foreground">
                 {t('library.addDevice.housesLocation', 'The house’s location')}
@@ -291,9 +291,9 @@ export function ConnectionFields(props: ConnectionFieldsProps) {
               setElsewhere(true);
             }}
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-field border border-border text-foreground-muted">
+            <IconWell size={32}>
               <AppIcon id="map-pin" size={15} />
-            </span>
+            </IconWell>
             <span className="flex min-w-0 flex-col gap-0.5">
               <span className="text-ui font-medium text-foreground">
                 {t('library.addDevice.anotherLocation', 'Another location')}
@@ -303,7 +303,7 @@ export function ConnectionFields(props: ConnectionFieldsProps) {
               </span>
             </span>
           </ChoiceCard>
-        </div>
+        </ChoiceCards>
       )}
 
       {fillable.map((field: SetupField) => (

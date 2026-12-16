@@ -15,7 +15,7 @@ import type {
   DiscoveredDevice,
   IntegrationVendorView,
 } from '@nebulahome/contracts';
-import { AppIcon, ChoiceCard, Modal } from '@nebulahome/ui';
+import { AppIcon, ChoiceCard, ChoiceCards, IconWell, Modal } from '@nebulahome/ui';
 
 import {
   addableConnections,
@@ -183,7 +183,7 @@ export function AddDeviceWizard(props: AddDeviceWizardProps) {
                 'How Nebula reaches the device. A second way can be added later and joins the same device.',
               )}
             />
-            <div role="radiogroup" aria-label={connectionStep} className="flex flex-col gap-2">
+            <ChoiceCards label={connectionStep}>
               {connections.map((connection) => (
                 <ChoiceCard
                   key={connection.id}
@@ -193,9 +193,9 @@ export function AddDeviceWizard(props: AddDeviceWizardProps) {
                   }}
                   className="py-3.5"
                 >
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-field border border-border bg-surface-raised text-primary">
+                  <IconWell tone="primary">
                     <AppIcon id={connectionIcon(connection)} size={16} />
-                  </span>
+                  </IconWell>
                   <span className="flex min-w-0 flex-col gap-0.5">
                     <span className="text-ui font-medium text-foreground">
                       {connectionLabel(connection)}
@@ -206,7 +206,7 @@ export function AddDeviceWizard(props: AddDeviceWizardProps) {
                   </span>
                 </ChoiceCard>
               ))}
-            </div>
+            </ChoiceCards>
             <StepFooter host={footer}>
               <ContinueButton
                 onClick={() => {

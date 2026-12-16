@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IntegrationVendorView } from '@nebulahome/contracts';
-import { AppIcon, ChoiceCard, FormMessage } from '@nebulahome/ui';
+import { AppIcon, ChoiceCard, ChoiceCards, FormMessage, IconWell } from '@nebulahome/ui';
 
 import { beginAccountSignIn } from '@/library/api';
 import { initialDraft, toValues, type SetupDraft } from '@/library/setup-values';
@@ -114,84 +114,82 @@ export function AccountStep(props: AccountStepProps) {
       <StepHead {...props.head} />
 
       {isSigningIn ? null : (
-        <fieldset
-          disabled={pairing.isBusy}
-          role="radiogroup"
-          className="flex min-w-0 flex-col gap-2"
-        >
-          {signedIn.map((each) => (
+        <fieldset disabled={pairing.isBusy} className="contents">
+          <ChoiceCards label={props.head.title}>
+            {signedIn.map((each) => (
+              <ChoiceCard
+                key={each.id}
+                isChosen={pick === each.id}
+                onSelect={() => {
+                  setPick(each.id);
+                }}
+              >
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="truncate text-ui font-medium text-foreground">{each.label}</span>
+                  <span className="text-ui-sm text-foreground-muted">
+                    {t('library.addDevice.signedIn', 'Signed in')}
+                  </span>
+                </span>
+              </ChoiceCard>
+            ))}
             <ChoiceCard
-              key={each.id}
-              isChosen={pick === each.id}
+              isChosen={pick === 'new'}
               onSelect={() => {
-                setPick(each.id);
+                setPick('new');
               }}
+              extra={
+                pick === 'new' ? (
+                  <div className="flex flex-col gap-4 px-4 pt-1 pb-4">
+                    <SetupForm
+                      group={fields}
+                      draft={draft}
+                      errors={{ ...pairing.errors, ...formErrors }}
+                      kept={[]}
+                      onChange={(key, value) => {
+                        setDraft((current) => ({ ...current, [key]: value }));
+                      }}
+                    />
+                  </div>
+                ) : undefined
+              }
             >
+              <IconWell size={32}>
+                <AppIcon id="plus" size={15} />
+              </IconWell>
               <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="truncate text-ui font-medium text-foreground">{each.label}</span>
-                <span className="text-ui-sm text-foreground-muted">
-                  {t('library.addDevice.signedIn', 'Signed in')}
-                </span>
-              </span>
-            </ChoiceCard>
-          ))}
-          <ChoiceCard
-            isChosen={pick === 'new'}
-            onSelect={() => {
-              setPick('new');
-            }}
-            extra={
-              pick === 'new' ? (
-                <div className="flex flex-col gap-4 px-4 pt-1 pb-4">
-                  <SetupForm
-                    group={fields}
-                    draft={draft}
-                    errors={{ ...pairing.errors, ...formErrors }}
-                    kept={[]}
-                    onChange={(key, value) => {
-                      setDraft((current) => ({ ...current, [key]: value }));
-                    }}
-                  />
-                </div>
-              ) : undefined
-            }
-          >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-field border border-border text-foreground-muted">
-              <AppIcon id="plus" size={15} />
-            </span>
-            <span className="flex min-w-0 flex-col gap-0.5">
-              <span className="text-ui font-medium text-foreground">
-                {signedIn.length === 0
-                  ? t('library.addDevice.signInToYour', 'Sign in to your {{account}}', {
-                      account: account?.name ?? t('library.addDevice.account', 'account'),
-                    })
-                  : t('library.addDevice.signInToAnother', 'Sign in to another account')}
-              </span>
-              {account?.help === undefined ? null : (
-                <span className="text-ui-sm text-foreground-muted">{account.help}</span>
-              )}
-            </span>
-          </ChoiceCard>
-          {isOptional ? (
-            <ChoiceCard
-              isChosen={pick === 'none'}
-              onSelect={() => {
-                setPick('none');
-              }}
-            >
-              <span className="flex flex-col gap-0.5">
                 <span className="text-ui font-medium text-foreground">
-                  {t('library.addDevice.withoutAnAccount', 'Without an account')}
+                  {signedIn.length === 0
+                    ? t('library.addDevice.signInToYour', 'Sign in to your {{account}}', {
+                        account: account?.name ?? t('library.addDevice.account', 'account'),
+                      })
+                    : t('library.addDevice.signInToAnother', 'Sign in to another account')}
                 </span>
-                <span className="text-ui-sm text-foreground-muted">
-                  {t(
-                    'library.addDevice.withoutAnAccountNote',
-                    'The device works on its own; an account adds what only the cloud knows.',
-                  )}
-                </span>
+                {account?.help === undefined ? null : (
+                  <span className="text-ui-sm text-foreground-muted">{account.help}</span>
+                )}
               </span>
             </ChoiceCard>
-          ) : null}
+            {isOptional ? (
+              <ChoiceCard
+                isChosen={pick === 'none'}
+                onSelect={() => {
+                  setPick('none');
+                }}
+              >
+                <span className="flex flex-col gap-0.5">
+                  <span className="text-ui font-medium text-foreground">
+                    {t('library.addDevice.withoutAnAccount', 'Without an account')}
+                  </span>
+                  <span className="text-ui-sm text-foreground-muted">
+                    {t(
+                      'library.addDevice.withoutAnAccountNote',
+                      'The device works on its own; an account adds what only the cloud knows.',
+                    )}
+                  </span>
+                </span>
+              </ChoiceCard>
+            ) : null}
+          </ChoiceCards>
         </fieldset>
       )}
 

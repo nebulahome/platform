@@ -80,7 +80,7 @@ function unitWords(unit: string): string {
  * @returns The bundle's warning, or a plain one, when the value is a number below `warnBelow`;
  * undefined otherwise - including while the value is not a number yet, which is the error's job.
  */
-function warningOf(
+export function warningOf(
   field: Extract<SetupField, { type: 'number' }>,
   value: DraftValue | undefined,
 ): string | undefined {

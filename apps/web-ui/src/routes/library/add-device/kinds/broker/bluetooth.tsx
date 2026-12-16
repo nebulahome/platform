@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { BluetoothClaim, BluetoothNearby } from '@nebulahome/contracts';
-import { ChoiceCard, cn, Note, SignalBars } from '@nebulahome/ui';
+import { ChoiceCard, ChoiceCards, cn, Note, SignalBars } from '@nebulahome/ui';
 
 import { signalled } from '@/lib/signalled';
 import {
@@ -148,52 +148,52 @@ export function BluetoothFlow(props: BrokerFlowProps) {
               )}
         </EmptyLine>
       ) : (
-        <fieldset
-          disabled={add.isPending}
-          role="radiogroup"
-          aria-label={t('library.addDevice.broker.nearbyTitle', 'Nearby devices')}
-          className="flex max-h-80 min-w-0 flex-col gap-2 overflow-y-auto"
-        >
-          {rows.map((item) => {
-            const isInHouse = item.deviceId !== null;
-            const label = claimOf(item)?.model ?? item.name;
+        <fieldset disabled={add.isPending} className="contents">
+          <ChoiceCards
+            label={t('library.addDevice.broker.nearbyTitle', 'Nearby devices')}
+            className="max-h-80 min-w-0 overflow-y-auto"
+          >
+            {rows.map((item) => {
+              const isInHouse = item.deviceId !== null;
+              const label = claimOf(item)?.model ?? item.name;
 
-            return (
-              <ChoiceCard
-                key={item.address}
-                isChosen={item.address === chosen?.address}
-                isDisabled={isInHouse}
-                onSelect={() => {
-                  setPicked(item.address);
-                }}
-                trailing={
-                  isInHouse ? (
-                    t('brokers.bluetooth.nearby.inHouse', 'In the house')
-                  ) : (
-                    <SignalBars
-                      lit={rssiBars(item.rssi)}
-                      label={t('brokers.bluetooth.dbm', '{{rssi}} dBm', { rssi: item.rssi })}
-                    />
-                  )
-                }
-              >
-                <span className="flex min-w-0 flex-col gap-0.5">
-                  <span
-                    className={cn(
-                      'truncate text-ui font-medium',
-                      label === null ? 'text-foreground-muted italic' : 'text-foreground',
-                    )}
-                  >
-                    {label ?? t('brokers.bluetooth.unnamed', 'Unnamed')}
+              return (
+                <ChoiceCard
+                  key={item.address}
+                  isChosen={item.address === chosen?.address}
+                  isDisabled={isInHouse}
+                  onSelect={() => {
+                    setPicked(item.address);
+                  }}
+                  trailing={
+                    isInHouse ? (
+                      t('brokers.bluetooth.nearby.inHouse', 'In the house')
+                    ) : (
+                      <SignalBars
+                        lit={rssiBars(item.rssi)}
+                        label={t('brokers.bluetooth.dbm', '{{rssi}} dBm', { rssi: item.rssi })}
+                      />
+                    )
+                  }
+                >
+                  <span className="flex min-w-0 flex-col gap-0.5">
+                    <span
+                      className={cn(
+                        'truncate text-ui font-medium',
+                        label === null ? 'text-foreground-muted italic' : 'text-foreground',
+                      )}
+                    >
+                      {label ?? t('brokers.bluetooth.unnamed', 'Unnamed')}
+                    </span>
+                    <span className="truncate font-mono text-mono-caption text-foreground-muted">
+                      {item.address} ·{' '}
+                      {t('brokers.bluetooth.dbm', '{{rssi}} dBm', { rssi: item.rssi })}
+                    </span>
                   </span>
-                  <span className="truncate font-mono text-mono-caption text-foreground-muted">
-                    {item.address} ·{' '}
-                    {t('brokers.bluetooth.dbm', '{{rssi}} dBm', { rssi: item.rssi })}
-                  </span>
-                </span>
-              </ChoiceCard>
-            );
-          })}
+                </ChoiceCard>
+              );
+            })}
+          </ChoiceCards>
         </fieldset>
       )}
       {heardBy.length === 0 ? null : (

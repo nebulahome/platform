@@ -22,7 +22,15 @@ import {
   type ModbusTarget,
   type ModbusTemplateRecord,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, RadioGroup, Segmented, SelectField, TextField } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Callout,
+  RadioGroup,
+  Segmented,
+  SelectField,
+  TextField,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -301,19 +309,15 @@ export function ModbusFlow(props: BrokerFlowProps) {
       </fieldset>
 
       {reply === undefined && askFailure === null ? null : (
-        <div className="flex items-start gap-3 rounded-inner border border-border bg-surface-raised px-3.5 py-3">
-          <AppIcon
-            id={reply?.isAnswering === true ? 'circle-check' : 'circle-x'}
-            size={16}
-            className={reply?.isAnswering === true ? 'text-success' : 'text-danger'}
-          />
-          <span className="flex flex-col gap-0.5 text-ui-sm">
-            <span className="text-foreground">{answer}</span>
-            {reply?.isAnswering === true && reply.error !== null ? (
-              <span className="text-foreground-muted">{reply.error}</span>
-            ) : null}
-          </span>
-        </div>
+        <Callout
+          tone={reply?.isAnswering === true ? 'success' : 'danger'}
+          icon={reply?.isAnswering === true ? 'circle-check' : 'circle-x'}
+          title={answer}
+        >
+          {reply?.isAnswering === true && reply.error !== null ? (
+            <p className="text-ui-sm text-foreground-muted">{reply.error}</p>
+          ) : null}
+        </Callout>
       )}
 
       <RadioGroup<Way>
