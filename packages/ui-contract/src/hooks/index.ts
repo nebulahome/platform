@@ -11,7 +11,7 @@ import { createElement, type ReactElement } from 'react';
 import { ENGLISH } from '../english.js';
 import type { EntityId } from '../entities.js';
 import type { StateHistoryPoint } from '../history.js';
-import { hostMember, lentMember, UI_CONTRACT_VERSION, UI_HOOKS_MODULE } from '../host.js';
+import { hostMember, lentMember, UI_CONTRACT_BASE, UI_HOOKS_MODULE } from '../host.js';
 
 import type {
   AreaActions,
@@ -50,7 +50,7 @@ export type * from './types.js';
  */
 function hooks<TName extends keyof UiHooksHost>(
   name: TName,
-  since: string = UI_CONTRACT_VERSION,
+  since: string = UI_CONTRACT_BASE,
 ): UiHooksHost[TName] {
   return hostMember<UiHooksHost, TName>(UI_HOOKS_MODULE, name, since);
 }

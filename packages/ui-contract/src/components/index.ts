@@ -4,7 +4,7 @@
  */
 import { createElement, type ReactElement } from 'react';
 
-import { hostMember, UI_COMPONENTS_MODULE, UI_CONTRACT_VERSION } from '../host.js';
+import { hostMember, UI_COMPONENTS_MODULE, UI_CONTRACT_BASE } from '../host.js';
 
 import type {
   BadgeProps,
@@ -52,7 +52,7 @@ export type * from './types.js';
  */
 function lent<TName extends keyof ComponentsHost>(
   name: TName,
-  since: string = UI_CONTRACT_VERSION,
+  since: string = UI_CONTRACT_BASE,
 ): ComponentsHost[TName] {
   return hostMember<ComponentsHost, TName>(UI_COMPONENTS_MODULE, name, since);
 }

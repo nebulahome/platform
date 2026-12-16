@@ -12,7 +12,7 @@ describe('an interface’s entry', () => {
       [
         'export default {',
         "  kind: 'nebula.ui',",
-        '  contract: "2.0",',
+        '  contract: "2.1",',
         '  cards: { duo: () => import("/x/cards/duo/card.tsx") },',
         '  locales: {',
         '    "it": () => import("C:/x/locales/it.json"),',
@@ -39,7 +39,7 @@ describe('an interface’s entry', () => {
       'const ui = definition.ui;',
       'export default {',
       "  kind: 'nebula.ui',",
-      '  contract: "2.0",',
+      '  contract: "2.1",',
       '  page: ui.page?.component,',
       '  background: ui.background?.component,',
       '  cards: ui.cards ?? {},',

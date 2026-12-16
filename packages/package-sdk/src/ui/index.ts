@@ -14,7 +14,7 @@ import { createElement, type ReactElement } from 'react';
 import {
   hostMember,
   lentMember,
-  UI_CONTRACT_VERSION,
+  UI_CONTRACT_BASE,
   type EntityId,
   type JsonValue,
 } from '@nebulahome/ui-contract';
@@ -77,7 +77,7 @@ export type { BackgroundProps, CardProps, EntityViewProps, PageProps } from '../
  */
 function ui<TName extends keyof PackageUiHost>(
   name: TName,
-  since: string = UI_CONTRACT_VERSION,
+  since: string = UI_CONTRACT_BASE,
 ): PackageUiHost[TName] {
   return hostMember<PackageUiHost, TName>(PACKAGE_UI_MODULE, name, since);
 }

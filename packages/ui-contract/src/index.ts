@@ -57,6 +57,7 @@ export {
   hostMember,
   lentMember,
   UI_COMPONENTS_MODULE,
+  UI_CONTRACT_BASE,
   UI_CONTRACT_VERSION,
   UI_HOOKS_MODULE,
   type NebulaGlobal,

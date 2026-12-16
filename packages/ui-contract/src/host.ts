@@ -11,7 +11,13 @@
  */
 
 /** The version of the contract the SDKs' forwarders are written against: `<major>.<minor>`. */
-export const UI_CONTRACT_VERSION = '2.0';
+export const UI_CONTRACT_VERSION = '2.1';
+
+/**
+ * The first version of this major: what every member lent from the start needs. A member added
+ * later says the version that added it (`lent('RoomField', '2.1')`).
+ */
+export const UI_CONTRACT_BASE = '2.0';
 
 /** The key of the interface's implementation of the hooks both SDKs share. */
 export const UI_HOOKS_MODULE = '@nebulahome/ui/hooks@2';
@@ -21,7 +27,7 @@ export const UI_COMPONENTS_MODULE = '@nebulahome/ui/components@2';
 
 /** What the interface puts on `globalThis`. */
 export type NebulaGlobal = {
-  /** The contract version the interface implements, `2.0`. */
+  /** The contract version the interface implements, `2.1`. */
   readonly contract: string;
 
   /** What it lends, by module key: React, its DOM renderer and JSX runtime, and the contract's. */

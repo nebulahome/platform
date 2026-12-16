@@ -97,7 +97,7 @@ describe('building a package', () => {
 
     const background = await (definition['background'] as () => Promise<{ default: unknown }>)();
 
-    expect(definition).toMatchObject({ kind: 'nebula.ui', contract: '2.0' });
+    expect(definition).toMatchObject({ kind: 'nebula.ui', contract: '2.1' });
     expect(typeof forecastCard).toBe('function');
     expect(typeof background.default).toBe('function');
     expect(Object.keys(locales)).toEqual(['it']);
