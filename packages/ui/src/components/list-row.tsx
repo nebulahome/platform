@@ -74,10 +74,20 @@ export type ListRowProps = {
    * @returns The row.
    */
   readonly wrap?: (className: string, parts: ReactNode) => ReactNode;
+
+  /**
+   * `divided`, the default: a line above each row but the first, as in a panel. `lit`: no lines,
+   * a compact row that lights under the pointer (`.row-lit`), in a dialog's list; its trailing
+   * controls can show on hover with `group-hover/row:`.
+   */
+  readonly look?: 'divided' | 'lit';
 };
 
-/** The classes every row shares, whether it is a link or not. */
-const ROW = 'flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 first:border-t-0';
+/** The classes every row shares, whether it is a link or not, by its look. */
+const ROW = {
+  divided: 'flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 first:border-t-0',
+  lit: 'row-lit group/row flex min-h-13 min-w-0 items-center gap-3 rounded-tile py-1 pr-1 pl-1.5',
+} as const;
 
 /**
  * Renders one row.
@@ -86,11 +96,21 @@ const ROW = 'flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 fir
  * @returns The row.
  */
 export function ListRow(props: ListRowProps) {
-  const { lead, icon, title, subtitle, meta, trailing, hasChevron = false, wrap } = props;
+  const {
+    lead,
+    icon,
+    title,
+    subtitle,
+    meta,
+    trailing,
+    hasChevron = false,
+    wrap,
+    look = 'divided',
+  } = props;
 
   const parts = (
     <>
-      <span className="flex min-w-0 grow items-center gap-3.5">
+      <span className={cn('flex min-w-0 grow items-center', look === 'lit' ? 'gap-3' : 'gap-3.5')}>
         {lead}
         {icon === undefined ? null : <IconWell>{icon}</IconWell>}
         <span className="flex min-w-0 flex-col gap-0.5">
@@ -117,8 +137,8 @@ export function ListRow(props: ListRowProps) {
   );
 
   if (wrap !== undefined) {
-    return wrap(cn(ROW, 'transition-colors hover:text-foreground'), parts);
+    return wrap(cn(ROW[look], 'transition-colors hover:text-foreground'), parts);
   }
 
-  return <div className={ROW}>{parts}</div>;
+  return <div className={ROW[look]}>{parts}</div>;
 }

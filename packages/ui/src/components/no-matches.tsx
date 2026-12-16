@@ -34,6 +34,15 @@ export type NoMatchesProps = {
 
   /** Drawn inside a panel, which is its outline. */
   readonly isInPanel?: boolean;
+
+  /** The sentence, in place of "Nothing matches “…”." - a page that says what it searched. */
+  readonly message?: ReactNode;
+
+  /** What the clear button says, in place of "Clear search and filters": a page with no filters. */
+  readonly clearLabel?: string;
+
+  /** Beside the clear button: the one thing to make instead ("New tag “…”"). */
+  readonly action?: ReactNode;
 };
 
 /**
@@ -45,7 +54,7 @@ export type NoMatchesProps = {
 export function NoMatches(props: NoMatchesProps) {
   const { t } = useTranslation();
 
-  const { query, onClear, hint, footer, isInPanel = false } = props;
+  const { query, onClear, hint, footer, isInPanel = false, message, clearLabel, action } = props;
   const trimmed = query.trim();
 
   return (
@@ -72,19 +81,26 @@ export function NoMatches(props: NoMatchesProps) {
           isInPanel ? 'text-subhead font-medium text-foreground' : 'text-ui text-foreground-muted',
         )}
       >
-        {trimmed === ''
-          ? t('library.noMatches.nothingMatchesTheseFilters', 'Nothing matches these filters.')
-          : t('library.noMatches.nothingMatchesTrimmed', 'Nothing matches “{{trimmed}}”.', {
-              trimmed,
-            })}
+        {message ??
+          (trimmed === ''
+            ? t('library.noMatches.nothingMatchesTheseFilters', 'Nothing matches these filters.')
+            : t('library.noMatches.nothingMatchesTrimmed', 'Nothing matches “{{trimmed}}”.', {
+                trimmed,
+              }))}
       </p>
       {hint === undefined || trimmed === '' ? null : (
         <p className="-mt-1.5 max-w-md text-ui-sm text-foreground-muted">{hint}</p>
       )}
-      {onClear === undefined ? null : (
-        <Button variant="ghost" size="compact" onClick={onClear}>
-          {t('library.noMatches.clearSearchAndFilters', 'Clear search and filters')}
-        </Button>
+      {onClear === undefined && action === undefined ? null : (
+        <span className="flex flex-wrap justify-center gap-2">
+          {onClear === undefined ? null : (
+            <Button variant="ghost" size="compact" onClick={onClear}>
+              {clearLabel ??
+                t('library.noMatches.clearSearchAndFilters', 'Clear search and filters')}
+            </Button>
+          )}
+          {action}
+        </span>
       )}
       {footer === undefined ? null : (
         <p className="mt-2 max-w-md text-ui-sm text-foreground-subtle">{footer}</p>
