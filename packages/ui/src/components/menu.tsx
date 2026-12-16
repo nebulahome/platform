@@ -23,6 +23,7 @@ import type { UiIconId } from '../icons/ui-set.js';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
+import { CheckGlyph } from './check-mark.js';
 
 /**
  * The surface every list that opens over the page sits on: a menu, a select's options, the
@@ -40,6 +41,9 @@ export type MenuItem = {
 
   /** A glyph before it. */
   readonly icon?: UiIconId;
+
+  /** Whether it is the current choice: a drawn tick before it, in place of an icon. */
+  readonly isChosen?: boolean;
 
   /** A choice that destroys something: drawn in `danger`. */
   readonly tone?: 'danger';
@@ -192,7 +196,11 @@ export function Menu(props: MenuProps) {
                 item.tone === 'danger' ? 'text-danger' : 'text-foreground',
               )}
             >
-              {item.icon === undefined ? null : (
+              {item.isChosen === true ? (
+                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-primary">
+                  <CheckGlyph size={14} />
+                </span>
+              ) : item.icon === undefined ? null : (
                 <AppIcon
                   id={item.icon}
                   size={16}

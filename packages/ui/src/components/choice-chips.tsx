@@ -11,7 +11,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
 
-import { AppIcon } from './app-icon.js';
+import { CheckGlyph } from './check-mark.js';
 
 /** One chip. */
 export type ChipChoice = {
@@ -87,7 +87,17 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 );
               }}
             />
-            {hasCheck && isChosen ? <AppIcon id="check" size={12} className="mr-1.5" /> : null}
+            {hasCheck ? (
+              // Kept, and its room with it: the tick draws in as the chip makes room for it.
+              <span
+                className={cn(
+                  'flex shrink-0 overflow-hidden transition-[width] duration-180',
+                  isChosen ? 'w-3.5' : 'w-0',
+                )}
+              >
+                <CheckGlyph size={12} isShown={isChosen} />
+              </span>
+            ) : null}
             {option.leading}
             {option.label}
           </label>

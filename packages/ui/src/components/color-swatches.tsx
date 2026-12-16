@@ -21,7 +21,7 @@ import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
 import { cn } from '../lib/cn.js';
 import { TAG_FILL_CLASSES } from '../lib/tag-colors.js';
 
-import { AppIcon } from './app-icon.js';
+import { CheckGlyph } from './check-mark.js';
 import { GroupLabel } from './group-label.js';
 
 /** What the swatches need. */
@@ -154,14 +154,12 @@ export function ColorSwatches(props: ColorSwatchesProps) {
                 }}
                 className="sr-only"
               />
-              {isChosen ? (
-                <AppIcon
-                  id="check"
-                  size={isMedium ? 16 : 14}
-                  strokeWidth={3}
-                  className="text-surface"
-                />
-              ) : null}
+              <CheckGlyph
+                size={isMedium ? 16 : 14}
+                strokeWidth={3}
+                isShown={isChosen}
+                className="text-surface"
+              />
             </label>
           );
         })}
