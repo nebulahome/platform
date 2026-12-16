@@ -4,11 +4,18 @@
  *
  * The curve follows the size, so a small well sits in a chip's curve and a large one in a card's:
  * 28 a chip, 32 and 36 a field, 40 and 44 a tile, 48 an inner card.
+ *
+ * A well can also be drawn in a tag colour (`tagColor`, which wins over `tone`), solid (the chosen
+ * row of a picker), dashed and empty (a "No room" row), and round (an entity, beside the square
+ * wells of devices).
  */
 import { cva, type VariantProps } from 'class-variance-authority';
 import type { ReactNode } from 'react';
 
+import type { TagColor } from '@nebulahome/contracts';
+
 import { cn } from '../lib/cn.js';
+import { TAG_TINT_CLASSES } from '../lib/tag-colors.js';
 
 const well = cva('flex shrink-0 items-center justify-center', {
   variants: {
@@ -32,16 +39,28 @@ const well = cva('flex shrink-0 items-center justify-center', {
       bluetooth: 'bg-bluetooth/14 text-bluetooth',
       infrared: 'bg-infrared/14 text-infrared',
       serial: 'bg-serial/14 text-serial',
+      solid: 'bg-primary text-primary-foreground',
     },
-    look: { soft: '', framed: 'border border-border-strong' },
+    look: {
+      soft: '',
+      framed: 'border border-border-strong',
+      dashed: 'border border-dashed border-border-strong bg-transparent',
+    },
+    shape: { square: '', round: 'rounded-full' },
   },
-  defaultVariants: { size: 36, tone: 'neutral', look: 'soft' },
+  defaultVariants: { size: 36, tone: 'neutral', look: 'soft', shape: 'square' },
 });
 
 /** What an icon well needs. */
 export type IconWellProps = VariantProps<typeof well> & {
   /** The icon, or a short mark (a letter, a count). */
   readonly children: ReactNode;
+
+  /**
+   * A tag colour to draw it in: a faint fill and the glyph in the colour, the border too when
+   * `framed`. Wins over `tone`.
+   */
+  readonly tagColor?: TagColor | undefined;
 
   /** Layout only. */
   readonly className?: string | undefined;
@@ -54,7 +73,17 @@ export type IconWellProps = VariantProps<typeof well> & {
  * @returns The well.
  */
 export function IconWell(props: IconWellProps) {
-  const { children, size, tone, look, className } = props;
+  const { children, size, tone, look, shape, tagColor, className } = props;
 
-  return <span className={cn(well({ size, tone, look }), className)}>{children}</span>;
+  return (
+    <span
+      className={cn(
+        well({ size, tone: tagColor === undefined ? tone : null, look, shape }),
+        tagColor === undefined ? null : TAG_TINT_CLASSES[tagColor],
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
 }

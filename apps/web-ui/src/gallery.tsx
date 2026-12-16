@@ -110,7 +110,7 @@ import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { IntegrationCardsGallery } from '@/gallery-integration-cards';
-import { CheckMarkSample } from '@/gallery-picker-kit';
+import { CheckMarkSample, IconWellVariantsSample } from '@/gallery-picker-kit';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -2061,6 +2061,13 @@ function Gallery() {
           note="The box of a checkbox for rows that are the control themselves: empty, ticked, partly ticked, warning."
         >
           <CheckMarkSample />
+        </Section>
+
+        <Section
+          title="Icon well variants"
+          note="Each size: neutral, solid (a picker's chosen row), dashed (no room), a tag colour, framed in it, and round (an entity)."
+        >
+          <IconWellVariantsSample />
         </Section>
 
         <Section

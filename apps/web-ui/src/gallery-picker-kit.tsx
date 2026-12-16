@@ -2,7 +2,10 @@
  * The gallery's picker kit: the parts the Areas and Tags pages and their pickers are built from,
  * each in every state it has. Development only.
  */
-import { CheckMark } from '@nebulahome/ui';
+import { AppIcon, CheckMark, IconWell } from '@nebulahome/ui';
+
+/** Every size an icon well comes in. */
+const WELL_SIZES = [28, 32, 36, 40, 44, 48] as const;
 
 /**
  * The box of a checkbox, without a checkbox: empty, ticked, partly ticked, and as a warning.
@@ -17,6 +20,40 @@ export function CheckMarkSample() {
       <CheckMark state="mixed" />
       <CheckMark state tone="warning" />
       <CheckMark state="mixed" tone="warning" />
+    </div>
+  );
+}
+
+/**
+ * Icon wells in every size, neutral, solid, dashed, in a tag colour and round.
+ *
+ * @returns The sample.
+ */
+export function IconWellVariantsSample() {
+  return (
+    <div className="flex flex-col gap-3">
+      {WELL_SIZES.map((size) => (
+        <div key={size} className="flex items-center gap-3">
+          <IconWell size={size}>
+            <AppIcon id="house" size={16} />
+          </IconWell>
+          <IconWell size={size} tone="solid">
+            <AppIcon id="house" size={16} />
+          </IconWell>
+          <IconWell size={size} look="dashed">
+            <AppIcon id="map-pin" size={16} />
+          </IconWell>
+          <IconWell size={size} tagColor="teal">
+            <AppIcon id="house" size={16} />
+          </IconWell>
+          <IconWell size={size} tagColor="teal" look="framed">
+            <AppIcon id="house" size={16} />
+          </IconWell>
+          <IconWell size={size} shape="round">
+            <AppIcon id="house" size={16} />
+          </IconWell>
+        </div>
+      ))}
     </div>
   );
 }
