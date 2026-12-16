@@ -254,6 +254,7 @@ export {
   type PickerSection,
   type PickerSelection,
 } from './components/picker-panel.js';
+export { PickerTrigger, type PickerTriggerProps } from './components/picker-trigger.js';
 export { Pill, type PillProps, type PillTone } from './components/pill.js';
 export { Popover, type PopoverProps } from './components/popover.js';
 export { ProgressBar, type ProgressBarProps } from './components/progress-bar.js';

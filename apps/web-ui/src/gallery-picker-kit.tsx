@@ -24,6 +24,7 @@ import {
   PickerFooterAction,
   PickerFooterClear,
   PickerPanel,
+  PickerTrigger,
   type PickerOption,
   type PickerSection,
   SearchField,
@@ -816,6 +817,91 @@ export function PickerPanelSample() {
           />
         }
       />
+    </div>
+  );
+}
+
+/**
+ * The pickers' closed faces: a field showing the chosen room and its floor (type a letter on it to
+ * search), and a filter's facet summing up what is ticked.
+ *
+ * @returns The sample.
+ */
+export function PickerTriggerSample() {
+  const field = useRef<HTMLDivElement>(null);
+  const [isOpen, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [room, setRoom] = useState<string | null>('Kitchen');
+  const floor = SAMPLE_FLOORS.find((each) => room !== null && each.rooms.includes(room));
+
+  return (
+    <div className="flex w-full max-w-md flex-col gap-3">
+      <div ref={field}>
+        <PickerTrigger
+          look="field"
+          listId="gallery-trigger-list"
+          isOpen={isOpen}
+          onToggle={() => {
+            setOpen(!isOpen);
+          }}
+          onTypeahead={(character) => {
+            setQuery(character);
+            setOpen(true);
+          }}
+          label="Room"
+          lead={
+            <IconWell size={28} {...(room === null ? { look: 'dashed' as const } : {})}>
+              <AppIcon id={room === null ? 'map-pin' : 'house'} size={15} />
+            </IconWell>
+          }
+          value={room ?? 'No room'}
+          note={floor?.name}
+          isPlaceholder={room === null}
+        />
+      </div>
+      <PickerPanel
+        anchor={field}
+        isOpen={isOpen}
+        onClose={() => {
+          setOpen(false);
+          setQuery('');
+        }}
+        listId="gallery-trigger-list"
+        label="Rooms"
+        query={query}
+        onQueryChange={setQuery}
+        searchLabel="Search rooms"
+        searchPlaceholder="Search rooms or floors"
+        sections={roomSections(query, new Set(room === null ? [] : [room]))}
+        selection={{ mode: 'single', value: room }}
+        onActivate={(option) => {
+          setRoom(option.value);
+          setOpen(false);
+          setQuery('');
+        }}
+      />
+      <div className="flex gap-3">
+        <div className="w-44">
+          <PickerTrigger
+            look="facet"
+            listId="gallery-facet-empty"
+            isOpen={false}
+            onToggle={IGNORE}
+            label="Area"
+            summary={{ text: 'Any room', more: 0, isEmpty: true }}
+          />
+        </div>
+        <div className="w-44">
+          <PickerTrigger
+            look="facet"
+            listId="gallery-facet-some"
+            isOpen={false}
+            onToggle={IGNORE}
+            label="Area"
+            summary={{ text: 'Kitchen', more: 2, isEmpty: false }}
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -2127,6 +2127,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Picker trigger"
+          note="A field showing the chosen room and its floor (its face fades in after a pick, its chevron turns; type a letter on it to open it searching), and a filter's facet, empty and with a selection and +2."
+        >
+          <PickerKit.PickerTriggerSample />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >
