@@ -1,11 +1,5 @@
 {
   "areas": {
-    "choices": {
-      "noRoom": "Nessuna stanza",
-      "none": "Nessuna",
-      "wholeFloor": "Tutto il piano",
-      "wholeHouse": "Tutta la casa"
-    },
     "removal": {
       "devicesLeft_many": "{{count}} dispositivi restano senza stanza",
       "devicesLeft_one": "{{count}} dispositivo resta senza stanza",

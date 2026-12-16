@@ -39,15 +39,6 @@ export type RemovalImpact = {
   readonly devices: number;
 };
 
-/** One option of a room dropdown. */
-export type RoomChoice = {
-  readonly value: string;
-  readonly label: string;
-
-  /** The floor it is listed under; none for "No room" and for the house itself. */
-  readonly group?: string;
-};
-
 /**
  * Orders floors by the storey each is - the cellar, the ground, the one above - whatever they are
  * called. A floor with no number goes after the numbered ones; ties keep the order they came in.
@@ -165,81 +156,6 @@ export function describeRemoval(impact: RemovalImpact): string {
         things,
         left,
       });
-}
-
-/**
- * The rooms as a dropdown offers them: none first, then each listed under its floor.
- *
- * @param tree - The tree, or null while there is no house.
- * @returns The options.
- */
-export function roomChoices(tree: HouseTree | null): RoomChoice[] {
-  return [
-    { value: '', label: translate('areas.choices.noRoom', 'No room') },
-    ...(tree?.floors ?? []).flatMap((floor) =>
-      floor.rooms.map((room) => ({ value: room.id, label: room.name, group: floor.floor.name })),
-    ),
-  ];
-}
-
-/**
- * Every area as a dropdown offers it, for what may be placed on a whole floor or the whole house:
- * none, the house, then each floor followed by its rooms, listed under the floor.
- *
- * @param tree - The tree, or null while there is no house.
- * @returns The options.
- */
-export function areaChoices(tree: HouseTree | null): RoomChoice[] {
-  const none = { value: '', label: translate('areas.choices.none', 'None') };
-
-  if (tree === null) {
-    return [none];
-  }
-
-  return [
-    none,
-    { value: tree.house.id, label: translate('areas.choices.wholeHouse', 'Whole house') },
-    ...tree.floors.flatMap((floor) => [
-      {
-        value: floor.floor.id,
-        label: translate('areas.choices.wholeFloor', 'Whole floor'),
-        group: floor.floor.name,
-      },
-      ...floor.rooms.map((room) => ({ value: room.id, label: room.name, group: floor.floor.name })),
-    ]),
-  ];
-}
-
-/**
- * The areas some things are in, by key, as a filter offers them: in the house's own order - the
- * house, then each floor by its number with its rooms under it - so a filter reads like the
- * areas page rather than like an alphabet. A key the house no longer has is listed last, as it is.
- *
- * @param tree - The tree, or null while there is no house.
- * @param areas - Every area, flat, for the keys.
- * @param keys - The areas the things are in, by key, each with the name the things carry for
- * it - what a key the house does not list is called.
- * @returns The options, keyed by area key, in order.
- */
-export function areaFacetChoices(
-  tree: HouseTree | null,
-  areas: readonly AreaView[],
-  keys: ReadonlyMap<string, string | null>,
-): RoomChoice[] {
-  const keyById = new Map(areas.map((area) => [area.id, area.key]));
-  const known = areaChoices(tree).flatMap((choice): RoomChoice[] => {
-    const key = keyById.get(choice.value);
-
-    return key === undefined || !keys.has(key) ? [] : [{ ...choice, value: key }];
-  });
-  const listed = new Set(known.map((choice) => choice.value));
-
-  return [
-    ...known,
-    ...[...keys]
-      .filter(([key]) => !listed.has(key))
-      .map(([key, name]) => ({ value: key, label: name ?? key })),
-  ];
 }
 
 /** How the pickers list the rooms. */

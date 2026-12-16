@@ -3,12 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { AreaView } from '@nebulahome/contracts';
 
 import {
-  areaChoices,
   buildAreaTree,
   describeRemoval,
   recentRoomIds,
   removalImpact,
-  roomChoices,
   roomSections,
   twinRoomNames,
 } from '@/lib/area-tree';
@@ -83,18 +81,6 @@ describe('buildAreaTree', () => {
     ]);
   });
 
-  it('offers the rooms under their floors in the floors’ order', () => {
-    const upstairs = { ...FIRST, level: 1 };
-    const ground = { ...GROUND, level: 0 };
-    const tree = buildAreaTree([HOUSE, upstairs, ground, STUDY, KITCHEN]);
-
-    expect(roomChoices(tree).map((choice) => choice.group ?? null)).toEqual([
-      null,
-      'Ground floor',
-      'First floor',
-    ]);
-  });
-
   it('leaves out a room whose floor is not there, rather than inventing a floor', () => {
     const tree = buildAreaTree([HOUSE, GROUND, area('attic-room', 'room', 'attic')]);
 
@@ -131,39 +117,6 @@ describe('describeRemoval', () => {
     expect(describeRemoval({ floors: 2, rooms: 1, devices: 0 })).toBe(
       'Its 2 floors and 1 room go with it.',
     );
-  });
-});
-
-describe('roomChoices', () => {
-  it('offers no room first, then every room by its floor', () => {
-    const tree = buildAreaTree([HOUSE, GROUND, FIRST, KITCHEN, HALL, STUDY]);
-
-    expect(roomChoices(tree)).toEqual([
-      { value: '', label: 'No room' },
-      { value: 'kitchen', label: 'Kitchen', group: 'Ground floor' },
-      { value: 'hall', label: 'Hall', group: 'Ground floor' },
-      { value: 'study', label: 'Study', group: 'First floor' },
-    ]);
-  });
-
-  it('offers only no room when there is no house yet', () => {
-    expect(roomChoices(null)).toEqual([{ value: '', label: 'No room' }]);
-  });
-});
-
-describe('areaChoices', () => {
-  it('offers the house, then each floor as a whole and its rooms, under the floor', () => {
-    const tree = buildAreaTree([HOUSE, GROUND, FIRST, KITCHEN, HALL, STUDY]);
-
-    expect(areaChoices(tree).map((choice) => [choice.label, choice.group ?? null])).toEqual([
-      ['None', null],
-      ['Whole house', null],
-      ['Whole floor', 'Ground floor'],
-      ['Kitchen', 'Ground floor'],
-      ['Hall', 'Ground floor'],
-      ['Whole floor', 'First floor'],
-      ['Study', 'First floor'],
-    ]);
   });
 });
 
