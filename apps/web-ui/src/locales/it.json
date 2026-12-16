@@ -5457,6 +5457,7 @@
       "members": "Membri",
       "nameCannotBeBlank": "Il nome non può essere vuoto.",
       "newScene": "Nuova scena",
+      "noArea": "Nessuna",
       "noneYetAddAn": "Ancora nessuno. Aggiungi un'entità per catturare come è in questo momento.",
       "onPartialFailure": "Se fallisce in parte",
       "removeQuestion": "Rimuovere {{name}}? Non sarà più possibile applicarla.",

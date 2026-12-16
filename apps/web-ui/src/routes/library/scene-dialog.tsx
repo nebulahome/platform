@@ -38,12 +38,10 @@ import {
   Panel,
   Section,
   Segmented,
-  SelectField,
   TextField,
   toast,
 } from '@nebulahome/ui';
 
-import { areaChoices } from '@/lib/area-tree';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import {
@@ -73,6 +71,7 @@ import { FilePanel, PanelBody } from '@/routes/library/file-panel';
 import type { ImportResult } from '@/routes/library/library-import-flow';
 import { PageScroll } from '@/routes/library/library-page';
 import { NameIconField } from '@/routes/library/name-icon-field';
+import { RoomPicker } from '@/routes/library/room-picker';
 import { SceneMemberFields } from '@/routes/library/scene-member-fields';
 import { useAreas } from '@/routes/library/use-areas';
 
@@ -135,7 +134,7 @@ export function SceneDialog(props: SceneDialogProps) {
   const { target, onClose, onSaved, onDeleted, presentation = 'dialog', onApply } = props;
   const queryClient = useQueryClient();
   const existing = target?.mode === 'edit' ? target.scene : undefined;
-  const { areas, tree } = useAreas();
+  const { areas } = useAreas();
 
   const entities = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.entities,
@@ -389,12 +388,15 @@ export function SceneDialog(props: SceneDialogProps) {
         }}
       />
 
-      <SelectField
+      <RoomPicker
         label={t('library.sceneDialog.area', 'Area')}
-        size="medium"
-        options={areaChoices(tree)}
-        value={areaId}
-        onChange={setAreaId}
+        none={t('library.sceneDialog.noArea', 'None')}
+        canPickHouse
+        canPickFloors
+        value={areaId === '' ? null : areaId}
+        onChange={(id) => {
+          setAreaId(id ?? '');
+        }}
       />
     </>
   );
