@@ -110,6 +110,7 @@ import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { IntegrationCardsGallery } from '@/gallery-integration-cards';
+import { CheckMarkSample } from '@/gallery-picker-kit';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -2053,6 +2054,13 @@ function Gallery() {
               />
             </div>
           </div>
+        </Section>
+
+        <Section
+          title="Check mark"
+          note="The box of a checkbox for rows that are the control themselves: empty, ticked, partly ticked, warning."
+        >
+          <CheckMarkSample />
         </Section>
 
         <Section

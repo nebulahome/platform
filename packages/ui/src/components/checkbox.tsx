@@ -13,7 +13,7 @@ import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
 
-import { AppIcon } from './app-icon.js';
+import { CheckMark } from './check-mark.js';
 
 /** What a checkbox needs. */
 export type CheckboxProps = {
@@ -63,7 +63,6 @@ export function Checkbox(props: CheckboxProps) {
     tone = 'primary',
     className,
   } = props;
-  const isFilled = isChecked || isMixed;
 
   return (
     <label
@@ -87,29 +86,16 @@ export function Checkbox(props: CheckboxProps) {
           onChange(event.target.checked);
         }}
       />
-      {/* The width in brackets: Tailwind 4 makes no class of `border-1.5`, and an empty box with no
-          edge was simply not there. */}
-      <span
-        aria-hidden="true"
+      <CheckMark
+        state={isMixed ? 'mixed' : isChecked}
+        tone={tone}
         className={cn(
-          'mt-px flex size-4.5 shrink-0 items-center justify-center rounded-check border-[1.5px] transition-colors',
-          'peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2',
+          'mt-px peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2',
           tone === 'warning'
             ? 'peer-focus-visible:outline-warning'
             : 'peer-focus-visible:outline-primary',
-          !isFilled
-            ? 'border-border-strong bg-transparent'
-            : tone === 'warning'
-              ? 'border-warning bg-warning text-canvas'
-              : 'border-primary bg-primary text-primary-foreground',
         )}
-      >
-        {isMixed ? (
-          <AppIcon id="minus" size={12} strokeWidth={2.5} />
-        ) : isChecked ? (
-          <AppIcon id="check" size={12} strokeWidth={2.5} />
-        ) : null}
-      </span>
+      />
       <span className="flex min-w-0 grow flex-col gap-0.5">
         <span className="text-foreground">{label}</span>
         {note === undefined ? null : (
