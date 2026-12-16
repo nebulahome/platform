@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { JsonObject, LawnMowerActivity, VacuumActivity } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, CheckGlyph, cn, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { durationText } from '@/lib/format-time';
@@ -490,7 +490,15 @@ export function VacuumCard(props: { readonly model: EntityCardModel }) {
                         );
                       }}
                     >
-                      {isPicked ? <AppIcon id="check" size={12} /> : null}
+                      {/* Kept, and its room with it: the tick draws in as the chip makes room. */}
+                      <span
+                        className={cn(
+                          'flex shrink-0 overflow-hidden transition-[width,margin] duration-180',
+                          isPicked ? 'w-3' : '-mr-1.5 w-0',
+                        )}
+                      >
+                        <CheckGlyph size={12} isShown={isPicked} />
+                      </span>
                       {room.name}
                     </button>
                   );

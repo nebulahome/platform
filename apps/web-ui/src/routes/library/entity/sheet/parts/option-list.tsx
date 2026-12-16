@@ -12,7 +12,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, CheckGlyph, cn, type UiIconId } from '@nebulahome/ui';
 
 import {
   SheetHead,
@@ -436,7 +436,12 @@ export function ListViewPanel(props: ListViewPanelProps) {
                   />
                 )}
                 <span className="grow text-foreground">{option.label ?? option.value}</span>
-                {isChosen ? <AppIcon id="check" size={17} className={TONE_TEXT[tone]} /> : null}
+                <CheckGlyph
+                  size={17}
+                  strokeWidth={2}
+                  isShown={isChosen}
+                  className={TONE_TEXT[tone]}
+                />
               </button>
             );
           })}

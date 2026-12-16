@@ -19,6 +19,7 @@ import {
   AppIcon,
   Button,
   Card,
+  CheckGlyph,
   cn,
   GroupLabel,
   Popover,
@@ -329,9 +330,12 @@ function TestDeviceCard(props: TemplateAsideProps) {
                           : ''}
                       </span>
                     </span>
-                    {choice === picked ? (
-                      <AppIcon id="check" size={14} className="text-primary" />
-                    ) : null}
+                    <CheckGlyph
+                      size={14}
+                      strokeWidth={2}
+                      isShown={choice === picked}
+                      className="text-primary"
+                    />
                   </button>
                 ))}
               </div>

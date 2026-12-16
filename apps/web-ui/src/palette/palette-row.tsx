@@ -9,7 +9,7 @@
 import { useCallback, useState, type CSSProperties, type Ref } from 'react';
 
 import type { IconView } from '@nebulahome/contracts';
-import { AppIcon, cn } from '@nebulahome/ui';
+import { AppIcon, CheckGlyph, cn } from '@nebulahome/ui';
 
 import { markMatch } from '@/lib/mark-match';
 import { capabilityStateOf } from '@/library/entity-control';
@@ -226,11 +226,10 @@ export function PaletteRow(props: PaletteRowProps) {
           isActive || isApplied ? 'opacity-100' : 'opacity-0',
         )}
       >
-        {isApplied ? (
-          <AppIcon id="check" size={15} className="palette-check" />
-        ) : (
-          <AppIcon id="corner-down-left" size={15} />
-        )}
+        <span className="relative flex">
+          <AppIcon id="corner-down-left" size={15} className={cn(isApplied && 'invisible')} />
+          <CheckGlyph size={15} strokeWidth={2} isShown={isApplied} className="absolute inset-0" />
+        </span>
       </span>
     </div>
   );

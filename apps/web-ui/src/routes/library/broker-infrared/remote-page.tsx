@@ -642,7 +642,7 @@ function BlasterPicker(props: {
           : t('brokers.infrared.remote.offlineVendor', '{{vendor}} · offline', {
               vendor: blaster.vendorName,
             }),
-        ...(blaster.deviceId === remote.blasterId ? { icon: 'check' as const } : {}),
+        isChosen: blaster.deviceId === remote.blasterId,
         disabled: blaster.deviceId === remote.blasterId,
         /** Moves the remote there. */
         onSelect: () => {

@@ -19,7 +19,7 @@ import type {
   TogetherDomain,
   TogetherMembers,
 } from '@nebulahome/contracts';
-import { AppIcon, cn, Collapse, Segmented, SelectField } from '@nebulahome/ui';
+import { AppIcon, CheckMark, cn, Collapse, Segmented, SelectField } from '@nebulahome/ui';
 
 import { kindIcon, kindName } from '@/dashboard/card-options';
 import { cardKindOf } from '@/dashboard/card-sizes';
@@ -144,9 +144,7 @@ function PickList(props: PickListProps) {
                     onToggle(entity);
                   }}
                 >
-                  <span className="inline-flex w-3.5 shrink-0 text-primary">
-                    {isChosen ? <AppIcon id="check" size={14} /> : null}
-                  </span>
+                  <CheckMark state={isChosen} />
                   <span className="min-w-0 grow truncate text-ui-sm text-foreground">
                     {entity.name}
                   </span>

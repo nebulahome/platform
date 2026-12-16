@@ -9,7 +9,7 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn } from '@nebulahome/ui';
+import { AppIcon, CheckMark, cn } from '@nebulahome/ui';
 
 import { Avatar } from '@/components/avatar';
 
@@ -125,7 +125,11 @@ export function PeopleField<TPerson extends Person>(props: PeopleFieldProps<TPer
                   onChange={() => {
                     toggle(person.id);
                   }}
-                  className="accent-primary"
+                  className="peer sr-only"
+                />
+                <CheckMark
+                  state={why !== undefined || chosen.has(person.id)}
+                  className="peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-primary peer-disabled:opacity-50"
                 />
                 <Avatar
                   displayName={person.displayName}

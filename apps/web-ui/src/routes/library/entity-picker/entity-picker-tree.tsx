@@ -15,7 +15,7 @@ import { useState, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
-import { AppIcon, cn } from '@nebulahome/ui';
+import { AppIcon, CheckMark, cn } from '@nebulahome/ui';
 
 import { capabilityStateOf } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
@@ -146,17 +146,21 @@ export function EntityPickerTree(props: EntityPickerTreeProps) {
               </span>
             </span>
             <EntityStateSummary reading={reading} state={state} className="shrink-0" />
-            <span
-              aria-hidden="true"
-              className={cn(
-                'flex size-5 shrink-0 items-center justify-center rounded-full border',
-                isChosen
-                  ? 'border-primary bg-primary text-primary-foreground'
-                  : 'border-border-strong',
-              )}
-            >
-              {isChosen ? <AppIcon id="check" size={12} strokeWidth={3} /> : null}
-            </span>
+            {isMultiple ? (
+              <CheckMark state={isChosen} />
+            ) : (
+              <span
+                aria-hidden="true"
+                className={cn(
+                  'flex size-5 shrink-0 items-center justify-center rounded-full border',
+                  isChosen
+                    ? 'border-primary bg-primary text-primary-foreground'
+                    : 'border-border-strong',
+                )}
+              >
+                {isChosen ? <AppIcon id="check" size={12} strokeWidth={3} /> : null}
+              </span>
+            )}
           </button>
         </li>
       );

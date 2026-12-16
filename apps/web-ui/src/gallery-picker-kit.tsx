@@ -9,6 +9,11 @@ import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
 import {
   AddTile,
   AppIcon,
+  Checkbox,
+  CheckGlyph,
+  ChoiceChips,
+  MenuButton,
+  RadioGroup,
   Button,
   CheckGroup,
   CheckMark,
@@ -1074,5 +1079,116 @@ export function LiftedChoiceSample() {
         A flat on one floor
       </ChoiceCard>
     </ChoiceCards>
+  );
+}
+
+/**
+ * Every selection mark of the app, side by side, all drawn with the one tick or the growing dot:
+ * press the switch to watch them draw in and out together.
+ *
+ * @returns The sample.
+ */
+export function TicksSample() {
+  const [isOn, setOn] = useState(true);
+
+  return (
+    <div className="flex w-full flex-col gap-4">
+      <Button
+        variant="ghost"
+        className="w-fit"
+        onClick={() => {
+          setOn(!isOn);
+        }}
+      >
+        {isOn ? 'Untick everything' : 'Tick everything'}
+      </Button>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] items-start gap-5 text-ui-sm text-foreground-muted">
+        <div className="flex flex-col gap-2">
+          1 · Checkbox
+          <Checkbox label="Notify me" isChecked={isOn} onChange={setOn} />
+        </div>
+        <div className="flex flex-col gap-2">
+          2 · Colour swatch
+          <ColorSwatches
+            label="Colour"
+            isLabelHidden
+            value={isOn ? 'teal' : 'pink'}
+            colors={['teal', 'pink']}
+            onChange={(color) => {
+              setOn(color === 'teal');
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          3 · Choice chips
+          <ChoiceChips
+            label="Rooms"
+            hasCheck
+            options={[
+              { value: 'hall', label: 'Hall' },
+              { value: 'attic', label: 'Attic' },
+            ]}
+            value={isOn ? ['hall'] : ['attic']}
+            onChange={(value) => {
+              setOn(value.includes('hall'));
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          4 · Radio
+          <RadioGroup
+            label="Radio"
+            isLabelHidden
+            options={[
+              { value: 'on', label: 'On' },
+              { value: 'off', label: 'Off' },
+            ]}
+            value={isOn ? 'on' : 'off'}
+            onChange={(value) => {
+              setOn(value === 'on');
+            }}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          5 · Menu&apos;s current item
+          <MenuButton
+            label="Blaster"
+            variant="ghost"
+            items={[
+              { label: 'Hall', isChosen: isOn, onSelect: IGNORE },
+              { label: 'Garage', isChosen: !isOn, onSelect: IGNORE },
+            ]}
+          />
+        </div>
+        <div className="flex flex-col gap-2">
+          6–8 · People, members, entities (several)
+          <span className="flex items-center gap-2.5 text-foreground">
+            <CheckMark state={isOn} /> Anna
+          </span>
+        </div>
+        <div className="flex flex-col gap-2">
+          9 · Vacuum room chip
+          <span className="inline-flex h-7 w-fit items-center gap-1.5 rounded-pill border border-primary/60 bg-primary/12 px-2.5 text-caption text-foreground">
+            <span
+              className={cn(
+                'flex shrink-0 overflow-hidden transition-[width,margin] duration-180',
+                isOn ? 'w-3' : '-mr-1.5 w-0',
+              )}
+            >
+              <CheckGlyph size={12} isShown={isOn} />
+            </span>
+            Kitchen
+          </span>
+        </div>
+        <div className="flex flex-col gap-2">
+          10–12 · Entity option, palette, template
+          <span className="flex items-center gap-3 text-foreground">
+            <CheckGlyph size={17} strokeWidth={2} isShown={isOn} className="text-tag-amber" />
+            <CheckGlyph size={15} strokeWidth={2} isShown={isOn} className="text-primary" />
+            <CheckGlyph size={14} strokeWidth={2} isShown={isOn} className="text-primary" />
+          </span>
+        </div>
+      </div>
+    </div>
   );
 }
