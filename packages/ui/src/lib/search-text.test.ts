@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { foldForSearch, matchesQuery, queryWords } from '@/lib/search-text';
+import { foldForSearch, matchesQuery, queryWords } from './search-text.js';
 
 describe('foldForSearch', () => {
   it('ignores case and accents', () => {

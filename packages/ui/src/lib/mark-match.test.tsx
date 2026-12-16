@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { markMatch } from '@/lib/mark-match';
+import { markMatch } from './mark-match.js';
 
 /**
  * The marked parts of a title, as rendered.

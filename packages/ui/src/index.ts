@@ -185,6 +185,8 @@ export {
   type ModalProps,
 } from './components/modal.js';
 export { isMotionReduced } from './lib/motion.js';
+export { markMatch } from './lib/mark-match.js';
+export { foldForSearch, matchesQuery, queryWords } from './lib/search-text.js';
 export { PAGE_CRUMB, PageHeader, type PageHeaderProps } from './components/page-header.js';
 export { FileDrop, type FileDropProps } from './components/file-drop.js';
 export { WeekdayPicker, type WeekdayPickerProps } from './components/weekday-picker.js';
