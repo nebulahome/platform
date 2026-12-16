@@ -134,6 +134,7 @@ export function IconPicker(props: IconPickerProps) {
       onClose={close}
       label={t('library.iconPicker.chooseAnIcon', 'Choose an icon')}
       width={WIDTH}
+      hasExit
     >
       <label className="flex h-11 shrink-0 items-center gap-2.5 border-b border-border-strong px-3.5 text-foreground-subtle">
         <AppIcon id="search" size={16} />

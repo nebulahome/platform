@@ -598,6 +598,7 @@ export function PickerPanel(props: PickerPanelProps) {
       isOpen={isOpen}
       onClose={onClose}
       label={label}
+      hasExit
       {...(width === undefined ? {} : { width })}
       // Rows light up in the raised surface, so the panel is the plain one (the mockups' look).
       className={cn('bg-surface', isForm && 'overflow-visible')}

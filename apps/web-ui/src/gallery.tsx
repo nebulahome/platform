@@ -2121,7 +2121,7 @@ function Gallery() {
 
         <Section
           title="Picker panel"
-          note="Single: a None row, floors as sticky headings, arrows from the chosen room, Enter picks, an Add row for a query, the footer's Add room turning the list into a form. Several: the floors' headings tick their rooms, Clear stays in place when nothing is ticked."
+          note="Single: a None row, floors as sticky headings, arrows from the chosen room, Enter picks, an Add row for a query, the footer's Add room turning the list into a form; the panel fades up and out as it closes. Several: the floors' headings tick their rooms, Clear stays in place when nothing is ticked."
         >
           <PickerKit.PickerPanelSample />
         </Section>

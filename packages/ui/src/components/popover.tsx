@@ -14,8 +14,13 @@
  * listens for it too, so one press closes the popover alone. Where the focus goes is the
  * content's business: a picker moves it into its own search,
  * the settings search keeps it in the field that opened it.
+ *
+ * One that asks for it (`hasExit`) leaves as it came: it stays a moment after it closes, fading up
+ * and out (`animate-fall`) and out of the pointer's way, and is then removed - at once, for
+ * somebody who asked for less motion.
  */
 import {
+  useEffect,
   useEffectEvent,
   useLayoutEffect,
   useRef,
@@ -28,12 +33,16 @@ import { createPortal } from 'react-dom';
 
 import { hostFor, placeBeside, placeUnder, type Placement } from '../lib/anchored-list.js';
 import { cn } from '../lib/cn.js';
+import { isMotionReduced } from '../lib/motion.js';
 
 /** The tallest a popover gets before its content scrolls. */
 const MAX_POPOVER_HEIGHT = 520;
 
 /** The space kept between a popover and the edge of the window. */
 const EDGE = 8;
+
+/** How long a popover that leaves (`hasExit`) stays after it closes: its `fall`, and a frame. */
+const EXIT_MS = 120;
 
 /**
  * Each open panel's control, so a popover can tell a press in one opened from inside it - the
@@ -72,6 +81,9 @@ export type PopoverProps = {
 
   /** Extra classes for the panel. */
   readonly className?: string;
+
+  /** Whether it fades out as it closes, instead of going at once. */
+  readonly hasExit?: boolean;
 };
 
 /**
@@ -91,8 +103,38 @@ export function Popover(props: PopoverProps) {
     align = 'start',
     children,
     className,
+    hasExit = false,
   } = props;
   const panel = useRef<HTMLDivElement>(null);
+
+  // Closing, one that leaves stays while it fades; opened again meanwhile, it simply stays.
+  const [isLeaving, setLeaving] = useState(false);
+  const [wasOpen, setWasOpen] = useState(isOpen);
+
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    // Where nothing animates (a test's DOM) there is nothing to wait for, as for a dialog.
+    setLeaving(
+      !isOpen &&
+        hasExit &&
+        !isMotionReduced() &&
+        typeof globalThis.document.body.getAnimations === 'function',
+    );
+  }
+
+  useEffect(() => {
+    if (!isLeaving) {
+      return undefined;
+    }
+
+    const timer = setTimeout(() => {
+      setLeaving(false);
+    }, EXIT_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isLeaving]);
   const [place, setPlace] = useState<{ at: Placement; host: HTMLElement } | null>(null);
 
   // Beside the control, how tall the panel came out: what keeps its foot inside the window.
@@ -228,7 +270,7 @@ export function Popover(props: PopoverProps) {
     }
   }, [side, place]);
 
-  if (!isOpen || place === null) {
+  if ((!isOpen && !isLeaving) || place === null) {
     return null;
   }
 
@@ -286,6 +328,7 @@ export function Popover(props: PopoverProps) {
         'reveal z-50 flex animate-rise flex-col overflow-hidden rounded-card border border-border-strong',
         'bg-surface-raised text-foreground shadow-popover',
         className,
+        isLeaving && 'pointer-events-none animate-fall',
       )}
     >
       {children}

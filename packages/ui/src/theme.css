@@ -587,6 +587,16 @@
   --animate-picker-in-right: picker-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-picker-in-left: picker-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-picker-swap: picker-swap 200ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /** A panel leaving the way it came: up and out, quicker than it arrived. */
+  --animate-fall: fall 110ms ease-in forwards;
+}
+
+@keyframes fall {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 @keyframes icon-swap {

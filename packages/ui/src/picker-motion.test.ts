@@ -13,7 +13,14 @@ const theme = readFileSync(path.resolve('src/theme.css'), 'utf8');
 const styles = readFileSync(path.resolve('src/styles.css'), 'utf8');
 
 /** The animations the picker kit adds. */
-const ANIMATIONS = ['icon-swap', 'tile-pulse', 'picker-in-right', 'picker-in-left', 'picker-swap'];
+const ANIMATIONS = [
+  'fall',
+  'icon-swap',
+  'tile-pulse',
+  'picker-in-right',
+  'picker-in-left',
+  'picker-swap',
+];
 
 describe('picker kit motion', () => {
   it.each(ANIMATIONS)('defines %s with its keyframes', (name) => {
