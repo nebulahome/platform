@@ -557,6 +557,13 @@ export type ModalProps = Pick<VariantProps<typeof dialogBox>, 'size'> & {
    * card keeps its place, its width and height move to the new content's, and the content fades in.
    */
   readonly view?: string;
+
+  /**
+   * In the `card` layout: `content`, the default, follows what the card holds; `tall` keeps one
+   * tall height (760 px, or the window less a margin; on a phone sheet, 90% of it), so a list that is
+   * searched does not make the card jump.
+   */
+  readonly height?: 'content' | 'tall';
 };
 
 /**
@@ -588,7 +595,9 @@ export function Modal(props: ModalProps) {
     origin,
     isSheetOnPhone = false,
     view,
+    height = 'content',
   } = props;
+  const isTall = height === 'tall';
   const closeLabel = givenCloseLabel ?? t('ui.modal.close', 'Close');
 
   const dialog = useRef<HTMLDialogElement>(null);
@@ -841,7 +850,7 @@ export function Modal(props: ModalProps) {
   );
 
   const card = (
-    <div className="flex h-full max-h-[88vh] flex-col">
+    <div className={cn('flex h-full flex-col', isTall ? 'max-h-none' : 'max-h-[88vh]')}>
       <header
         ref={head}
         className="flex shrink-0 items-center gap-3.5 border-b border-border px-6 py-5"
@@ -944,7 +953,11 @@ export function Modal(props: ModalProps) {
               view === undefined
                 ? 'duration-250 ease-out'
                 : 'duration-280 ease-[cubic-bezier(0.16,1,0.3,1)]',
-              layout === 'card' ? 'h-[min(var(--modal-height),88vh)]' : 'h-(--modal-height)',
+              layout === 'card'
+                ? isTall
+                  ? cn('h-[min(47.5rem,calc(100dvh-3rem))]', isSheetOnPhone && 'max-sm:h-[90dvh]')
+                  : 'h-[min(var(--modal-height),88vh)]'
+                : 'h-(--modal-height)',
             ),
           isSheetOnPhone && SHEET_ON_PHONE,
           className,

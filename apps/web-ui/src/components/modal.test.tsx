@@ -346,6 +346,29 @@ describe('Modal motion', () => {
     expect(animate).toHaveBeenCalled();
     expect(animate.mock.calls[0]?.[0]).toEqual([{ opacity: 0 }, { opacity: 1 }]);
   });
+
+  it('keeps one tall height when asked, and follows its content otherwise', () => {
+    const { rerender } = render(
+      <Modal isOpen onClose={vi.fn()} title="Pick" layout="card" height="tall" isSheetOnPhone>
+        <p>the list</p>
+      </Modal>,
+    );
+
+    const dialog = screen.getByRole('dialog', { hidden: true });
+
+    expect(dialog.className).toContain('h-[min(47.5rem,calc(100dvh-3rem))]');
+    expect(dialog.className).toContain('max-sm:h-[90dvh]');
+    expect(dialog.className).not.toContain('var(--modal-height)');
+
+    rerender(
+      <Modal isOpen onClose={vi.fn()} title="Pick" layout="card">
+        <p>the list</p>
+      </Modal>,
+    );
+
+    expect(dialog.className).toContain('h-[min(var(--modal-height),88vh)]');
+    expect(dialog.className).not.toContain('47.5rem');
+  });
 });
 
 describe('ModalActions', () => {
