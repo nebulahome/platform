@@ -3718,6 +3718,26 @@
       "cannot": "Questo non può fare da proxy."
     }
   },
+  "deviceKind": {
+    "groups": {
+      "climate": "Clima",
+      "cover": "Tapparelle",
+      "light": "Luci",
+      "media": "Media",
+      "other": "Altro",
+      "power": "Prese e interruttori",
+      "sensor": "Sensori"
+    },
+    "names": {
+      "climate": "Sensore climatico",
+      "cover": "Tapparella",
+      "light": "Luce",
+      "media": "Lettore multimediale",
+      "other": "Dispositivo",
+      "power": "Presa o interruttore",
+      "sensor": "Sensore"
+    }
+  },
   "duration": {
     "day": "g"
   },
