@@ -380,7 +380,7 @@ const MEMBER_ICONS = [
  */
 function sampleMembers(count: number, isRound = false): GroupTileMember[] {
   return Array.from({ length: count }, (unused, index) => ({
-    key: String(index),
+    key: `${isRound ? 'entity' : 'device'}-${String(index)}`,
     icon: <AppIcon id={MEMBER_ICONS[index % MEMBER_ICONS.length] ?? 'house'} size={15} />,
     isOn: index % 3 === 0,
     isRound,
