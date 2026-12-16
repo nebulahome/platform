@@ -2141,6 +2141,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Tinted name and icon"
+          note="The icon button in the room's colour (primary while picking); the icon follows the typed name and grows into place, until one is picked."
+        >
+          <PickerKit.TintedNameIconSample />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >

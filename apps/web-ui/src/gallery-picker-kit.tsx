@@ -2,6 +2,7 @@
  * The gallery's picker kit: the parts the Areas and Tags pages and their pickers are built from,
  * each in every state it has. Development only.
  */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
@@ -30,6 +31,9 @@ import {
   SearchField,
   TAG_HUE_CLASSES,
 } from '@nebulahome/ui';
+
+import { useIconFollowsName, type IconRule } from '@/lib/icon-from-name';
+import { NameIconField } from '@/routes/library/name-icon-field';
 
 /** Every size an icon well comes in. */
 const WELL_SIZES = [28, 32, 36, 40, 44, 48] as const;
@@ -950,5 +954,64 @@ export function RowLitSample() {
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Rules for the sample's rooms: the icon a name stands for. */
+const SAMPLE_ICON_RULES: readonly IconRule[] = [
+  [/kitchen|cucina/u, 'cooking-pot'],
+  [/bed|camera/u, 'bed-double'],
+  [/bath|bagno/u, 'bath'],
+  [/garage/u, 'car'],
+];
+
+/** The sample's icons, read without a hub. */
+const ICON_SAMPLE_CACHE = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+/**
+ * The name and icon field tinted in the room's colour, its icon following the name until one is
+ * picked (it grows into place as it changes).
+ *
+ * @returns The sample.
+ */
+export function TintedNameIconSample() {
+  const [name, setName] = useState('');
+  const [color, setColor] = useState<TagColor | null>('teal');
+  const follows = useIconFollowsName({
+    rules: SAMPLE_ICON_RULES,
+    fallback: 'house',
+    initialIcon: null,
+    isNew: true,
+  });
+
+  return (
+    <QueryClientProvider client={ICON_SAMPLE_CACHE}>
+      <div className="flex w-full max-w-md flex-col gap-3">
+        <NameIconField
+          label="Name and icon"
+          value={name}
+          onChange={(value) => {
+            setName(value);
+            follows.onNameChange(value);
+          }}
+          icon={follows.icon}
+          onIconChange={(view) => {
+            follows.onPick(view.id);
+          }}
+          tagColor={color}
+          placeholder="Kitchen, Bedroom…"
+          hint={
+            follows.isAuto
+              ? 'The icon follows the name until you pick one.'
+              : 'Click the icon to pick another.'
+          }
+        />
+        <ColorSwatches label="Colour" value={color} colors={ROOM_COLORS} onChange={setColor} />
+        <p className="text-caption text-foreground-subtle">
+          Type Kitchen, Bedroom, Bath or Garage. The glyphs come from the hub&apos;s catalogue, so
+          here the button may show an empty square.
+        </p>
+      </div>
+    </QueryClientProvider>
   );
 }
