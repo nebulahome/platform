@@ -1,158 +1,56 @@
 /**
- * The tags page: every tag, what each is on, and the ways to narrow the list.
+ * The tags page: a tile per tag with what it is on, a search that finds a tag by its things, the
+ * empty page's suggestions and the no-match message.
  *
- * The API is stood in for. The join between a tag and what carries it is done on the page from
- * the devices and entities it already reads, so that is what is asserted: a tag row opens to
- * the device and the entity that carry it, by name.
+ * The library's reads are the sample house, seeded in the cache; only the icons and the writes are
+ * stood in for.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-  entityIdSchema,
-  type DeviceView,
-  type EntityView,
-  type TagView,
-} from '@nebulahome/contracts';
+import type { TagView } from '@nebulahome/contracts';
 
-import { useSession } from '@/auth/session-store';
-import { fetchDevices, fetchEntities, fetchIcons, fetchTags } from '@/library/api';
+import { fetchIcons } from '@/library/api';
+import { signIn } from '@/testing/alias-samples';
+import { seedTagSamples } from '@/testing/tag-samples';
 
 import { TagsPage } from './tags-page';
 
-vi.mock('@/library/api', () => ({
-  fetchTags: vi.fn(),
-  fetchDevices: vi.fn(),
-  fetchEntities: vi.fn(),
+vi.mock('@/library/api', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   fetchIcons: vi.fn(),
   createTag: vi.fn(),
   updateTag: vi.fn(),
   deleteTag: vi.fn(),
-  LIBRARY_QUERY_KEYS: {
-    tags: ['library', 'tags'],
-    devices: ['library', 'devices'],
-    entities: ['library', 'entities'],
-    icons: ['library', 'icons'],
-  },
+  updateDevice: vi.fn(),
+  updateEntity: vi.fn(),
 }));
 
-const EXTERIOR: TagView = {
-  id: '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f',
-  key: 'exterior',
-  name: 'Exterior',
-  color: 'green',
-  icon: 'sun',
-  deviceCount: 1,
-  entityCount: 1,
-};
-
-const SPARE: TagView = {
-  id: '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e70',
-  key: 'spare',
-  name: 'Spare',
-  color: 'pink',
-  icon: null,
-  deviceCount: 0,
-  entityCount: 0,
-};
-
-const RELAY: DeviceView = {
-  id: 'shelly-bench',
-  name: 'Bench relay',
-  icon: 'relay',
-  kind: 'shelly/1pm-mini-g3',
-  origin: 'integration',
-  kindVersion: '1.0.0',
-  vendorId: 'shelly',
-  driverId: '1pm-mini-g3',
-  driverName: '1PM Mini Gen3',
-  model: '1PM Mini Gen3',
-  series: null,
-  reportedModel: null,
-  connectionId: null,
-  transport: 'http',
-  transportConfig: {},
-  options: {},
-  isEnabled: true,
-  state: 'running',
-  lastError: null,
-  lastStartedAt: null,
-  lastUpdatedAt: null,
-  externalId: null,
-  manufacturer: 'Shelly',
-  swVersion: null,
-  hwVersion: null,
-  areaId: null,
-  areaKey: null,
-  areaName: null,
-  entityIds: [entityIdSchema.parse('switch.shelly_bench_switch')],
-  tagIds: [EXTERIOR.id],
-  mac: null,
-  serialNumber: null,
-  createdAt: null,
-  linked: null,
-  suggestedLinks: [],
-  parentId: null,
-  childIds: [],
-};
-
-const SWITCH: EntityView = {
-  entityId: entityIdSchema.parse('switch.shelly_bench_switch'),
-  domain: 'switch',
-  name: 'Switch',
-  icon: 'switch',
-  areaKey: null,
-  areaName: null,
-  deviceId: '00000000-0000-4000-8000-000000000010',
-  source: 'shelly-bench',
-  unitOfMeasurement: null,
-  deviceClass: null,
-  isEnabled: true,
-  isHidden: false,
-  capabilities: [{ capability: 'on_off', params: {} }],
-  searchAliases: [],
-  state: null,
-  attributes: {},
-  isAvailable: true,
-  lastChanged: null,
-  lastUpdated: null,
-  tagIds: [EXTERIOR.id],
-  addresses: [],
-  linked: null,
-  key: null,
-  index: null,
-  createdAt: null,
-  original: null,
-};
-
 /**
- * Renders the page with somebody who may edit tags signed in.
+ * Renders the page over the sample house.
  *
- * @param permissions - What they hold.
+ * @param options - What differs.
+ * @param options.at - Where it opens.
+ * @param options.tags - The tags listed.
+ * @param options.permissions - What the viewer holds.
  */
-function renderPage(permissions: string[] = ['tag:read', 'tag:write']): void {
-  useSession.setState({
-    status: 'signed-in',
-    user: {
-      id: '00000000-0000-4000-8000-000000000001',
-      username: 'mattia',
-      displayName: 'Mattia Carli',
-      role: 'owner',
-      permissions: permissions.map((key) => ({ key, scope: '*', effect: 'allow' })),
-      avatarUrl: null,
-      locale: 'it',
-      houseLocale: 'en',
-      timezone: 'Europe/Rome',
-      isTwoFactorEnabled: false,
-      mustChangePassword: false,
-    },
+function renderPage(
+  options: {
+    readonly at?: string;
+    readonly tags?: readonly TagView[];
+    readonly permissions?: readonly string[];
+  } = {},
+): void {
+  const cache = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
   });
 
+  signIn(options.permissions ?? ['tag:read', 'tag:write', 'device:write', 'entity:write']);
   render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/tags']}>
+    <QueryClientProvider client={seedTagSamples(cache, options.tags)}>
+      <MemoryRouter initialEntries={[options.at ?? '/tags']}>
         <TagsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -160,132 +58,79 @@ function renderPage(permissions: string[] = ['tag:read', 'tag:write']): void {
 }
 
 beforeEach(() => {
-  vi.mocked(fetchTags).mockResolvedValue([EXTERIOR, SPARE]);
-  vi.mocked(fetchDevices).mockResolvedValue([RELAY]);
-  vi.mocked(fetchEntities).mockResolvedValue([SWITCH]);
   vi.mocked(fetchIcons).mockResolvedValue([]);
 });
 
 describe('TagsPage', () => {
-  it('lists every tag by name, with how many devices and entities carry it', async () => {
+  it('draws a tile per tag, by name, with what it is on', () => {
     renderPage();
 
-    const row = await screen.findByRole('button', { name: /^Exterior/u });
+    const tiles = screen.getAllByRole('button', { name: /^Open / });
 
-    expect(row.textContent).toContain('1 device');
-    expect(row.textContent).toContain('1 entity');
-    expect(screen.getByRole('button', { name: /^Spare/u }).textContent).toContain('On nothing yet');
+    expect(tiles.map((tile) => tile.getAttribute('aria-label'))).toEqual([
+      'Open aaa, Nothing yet',
+      'Open Batteria, 6 devices · 6 entities',
+      'Open Clima, 1 device · 2 entities',
+      'Open Consumi, 2 entities',
+      'Open Esterno, 3 devices',
+      'Open Luci notte, 2 devices',
+      'Open Natale, Nothing yet',
+      'Open Ospiti, 1 device',
+      'Open Sicurezza, 4 devices',
+      'Open Vacanza, 2 devices',
+    ]);
+    expect(screen.getByRole('button', { name: 'Edit Esterno' })).toBeTruthy();
+    // In the search, and the tile after the last tag.
+    expect(screen.getAllByRole('button', { name: 'New tag' })).toHaveLength(2);
   });
 
-  it('draws a tag by its own icon, read from the catalogue', async () => {
-    vi.mocked(fetchIcons).mockImplementation((request) =>
-      Promise.resolve(
-        (request.ids ?? []).includes('sun')
-          ? [
-              {
-                id: 'sun',
-                name: 'Sun',
-                keywords: [],
-                origin: 'builtin',
-                isOverridden: false,
-                node: [['rect', { x: '2', y: '2', width: '20', height: '20' }]],
-                frame: { x: 0, y: 0, size: 24 },
-              },
-            ]
-          : [],
-      ),
-    );
-    renderPage();
+  it('finds a tag by what it is on, and says so under its name', () => {
+    renderPage({ at: '/tags?q=giardino' });
 
-    const row = await screen.findByRole('button', { name: /^Exterior/u });
+    const tiles = screen.getAllByRole('button', { name: /^Open / });
 
-    await waitFor(() => {
-      expect(row.querySelector('svg rect')).toBeTruthy();
-    });
-    // The chip is open here: an owner scanning the page should not have to hover each glyph to
-    // learn what it is.
-    expect(screen.getByTitle('Exterior').className).not.toContain('group-hover');
-    expect(row.textContent).toContain('Exterior');
+    expect(tiles.map((tile) => tile.getAttribute('aria-label'))).toEqual([
+      'Open Esterno, 3 devices',
+      'Open Luci notte, 2 devices',
+    ]);
+    expect(tiles[0]?.parentElement?.textContent).toContain('On Luce giardino');
+    // The New tag tile is for a blank search.
+    expect(screen.queryByText('New tag', { selector: '.add-tile-label' })).toBeNull();
   });
 
-  it('opens a tag to the devices and the entities that carry it', async () => {
-    renderPage();
+  it('offers suggestions on an empty page, and one fills the form', async () => {
+    renderPage({ tags: [] });
 
-    fireEvent.click(await screen.findByRole('button', { name: /^Exterior/u }));
+    fireEvent.click(screen.getByRole('button', { name: 'Outdoors' }));
 
-    await waitFor(() => {
-      expect(screen.getByRole('link', { name: /Bench relay/u }).getAttribute('href')).toBe(
-        '/devices/shelly-bench',
-      );
-    });
-    expect(screen.getByText('Switch')).toBeTruthy();
-    expect(screen.getByText('switch.shelly_bench_switch')).toBeTruthy();
+    const name = await screen.findByRole('textbox', { name: /Name/u, hidden: true });
+
+    expect((name as HTMLInputElement).value).toBe('Outdoors');
+    expect(screen.getByRole('heading', { name: 'New tag', hidden: true })).toBeTruthy();
   });
 
-  it('narrows the list by what is typed, and by what carries a tag', async () => {
-    renderPage();
-    await screen.findByRole('button', { name: /^Exterior/u });
+  it('shows neither suggestions nor New tag to somebody who may only read', () => {
+    renderPage({ tags: [], permissions: ['tag:read'] });
 
-    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'spa' } });
-
-    expect(screen.queryByRole('button', { name: /^Exterior/u })).toBeNull();
-    expect(screen.getByRole('button', { name: /^Spare/u })).toBeTruthy();
-
-    fireEvent.change(screen.getByLabelText('Search'), { target: { value: '' } });
-    fireEvent.click(screen.getByRole('button', { name: /Filter/u }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Nothing' }));
-
-    expect(screen.queryByRole('button', { name: /^Exterior/u })).toBeNull();
-    expect(screen.getByRole('button', { name: /^Spare/u })).toBeTruthy();
-  });
-
-  it('counts a facet set on the Filter button, and resets it keeping the search', async () => {
-    renderPage();
-    await screen.findByRole('button', { name: /^Exterior/u });
-
-    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'e' } });
-    fireEvent.click(screen.getByRole('button', { name: /Filter/u }));
-    fireEvent.click(screen.getByRole('radio', { name: 'Nothing' }));
-
-    expect(screen.queryByRole('button', { name: /^Exterior/u })).toBeNull();
-    expect(screen.getByRole('button', { name: /Filter/u }).textContent).toContain('1');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
-
-    expect(screen.getByRole('button', { name: /^Exterior/u })).toBeTruthy();
-    expect(screen.getByLabelText<HTMLInputElement>('Search').value).toBe('e');
-  });
-
-  it('offers a new tag to somebody who may make one, and not to somebody who may not', async () => {
-    renderPage();
-
-    expect(await screen.findByRole('button', { name: 'New tag' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'New tag' }));
-
-    expect(screen.getByRole('dialog').textContent).toContain('New tag');
-  });
-
-  it('opens the dialog for the first tag too, when there are none yet', async () => {
-    vi.mocked(fetchTags).mockResolvedValue([]);
-
-    renderPage();
-
-    // The page frame shows a notice instead of its children while the list is empty, and the
-    // dialog used to be one of those children - so the first tag could never be made.
-    expect(await screen.findByText(/Create your first tag/u)).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'New tag' }));
-
-    expect(screen.getByRole('dialog').textContent).toContain('New tag');
-  });
-
-  it('keeps the spanner and the new-tag button from somebody who may only read', async () => {
-    renderPage(['tag:read']);
-
-    await screen.findByRole('button', { name: /^Exterior/u });
-
+    expect(screen.queryByRole('button', { name: 'Outdoors' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'New tag' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Configure Exterior/u })).toBeNull();
+  });
+
+  it('says when nothing matches, and offers to make the tag searched for', async () => {
+    renderPage({ at: '/tags?q=zzz' });
+
+    expect(screen.getByText('No tag, and nothing tagged, matches “zzz”.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'New tag “zzz”' }));
+
+    const name = await screen.findByRole('textbox', { name: /Name/u, hidden: true });
+
+    expect((name as HTMLInputElement).value).toBe('zzz');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /^Open / })).toHaveLength(10);
+    });
   });
 });

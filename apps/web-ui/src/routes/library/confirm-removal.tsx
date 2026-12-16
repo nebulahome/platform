@@ -6,6 +6,7 @@
  * says what goes with the thing - "its 6 entities", "off 3 devices" - because "Are you sure?"
  * asks for a nerve rather than a decision.
  */
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from '@nebulahome/ui';
@@ -13,7 +14,7 @@ import { Button } from '@nebulahome/ui';
 /** What the confirmation needs. */
 export type ConfirmRemovalProps = {
   /** What is asked, naming what goes with it. */
-  readonly question: string;
+  readonly question: ReactNode;
 
   /** What the confirming button says; `Remove` unless said otherwise. */
   readonly label?: string;

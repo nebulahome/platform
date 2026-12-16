@@ -111,7 +111,13 @@ import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { IntegrationCardsGallery } from '@/gallery-integration-cards';
 import * as PickerKit from '@/gallery-picker-kit';
-import { TagFieldSamples, TagFormSamples } from '@/gallery-tags';
+import {
+  TagFieldSamples,
+  TagFormSamples,
+  TagsDialogSamples,
+  TagsPageSample,
+  TagTileSamples,
+} from '@/gallery-tags';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -2181,6 +2187,34 @@ function Gallery() {
           note="The tag picker: chips folding to two rows with +N, a panel with search, ticks, Add “x” and the Add tag form."
         >
           <TagFieldSamples />
+        </Section>
+
+        <Section
+          title="Tag tiles"
+          note="A tag on many things (the strip folds to +N), one on nothing (fainter, with a + that asks what it groups), one found by a thing it is on (On …), one ringing after a save (Ring plays it again), and the New tag tile: under the pointer its plus turns, glyphs drop into the slots and the colours light up."
+        >
+          <TagTileSamples />
+        </Section>
+
+        <Section
+          title="Tags page"
+          note="The sample house: a tile per tag, the search finds tags by what they are on, a tile opens its tag out of itself."
+        >
+          <TagsPageSample />
+        </Section>
+
+        <Section
+          title="Tags page, no tags"
+          note="The empty page: five suggestions, each opening the form filled in, then New tag."
+        >
+          <TagsPageSample isEmpty />
+        </Section>
+
+        <Section
+          title="Tag dialogs"
+          note="One dialog, its views opened from these buttons: it grows out of the button, moves between views keeping its place, and Escape steps back one."
+        >
+          <TagsDialogSamples />
         </Section>
 
         <Section
