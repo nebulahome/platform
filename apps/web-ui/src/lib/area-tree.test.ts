@@ -6,8 +6,11 @@ import {
   areaChoices,
   buildAreaTree,
   describeRemoval,
+  recentRoomIds,
   removalImpact,
   roomChoices,
+  roomSections,
+  twinRoomNames,
 } from '@/lib/area-tree';
 
 /**
@@ -161,5 +164,79 @@ describe('areaChoices', () => {
       ['Whole floor', 'First floor'],
       ['Study', 'First floor'],
     ]);
+  });
+});
+
+describe('roomSections', () => {
+  const LOFT = { ...area('loft', 'floor', 'home'), level: 2 };
+  const tree = buildAreaTree([HOUSE, GROUND, { ...FIRST, level: 1 }, LOFT, KITCHEN, HALL, STUDY]);
+
+  /**
+   * The sections as floor ids and room ids.
+   *
+   * @param query - The search.
+   * @param canPickFloors - Whether floors are offered whole.
+   * @returns What is listed.
+   */
+  const listed = (query: string, canPickFloors = false) =>
+    roomSections(tree, { query, canPickFloors, locale: 'en' }).map((section) => [
+      section.floor.id,
+      section.isFloorPick,
+      section.rooms.map((room) => room.id),
+    ]);
+
+  it('lists every floor by level, rooms by name, empty floors too', () => {
+    expect(listed('')).toEqual([
+      ['ground-floor', false, ['hall', 'kitchen']],
+      ['first-floor', false, ['study']],
+      ['loft', false, []],
+    ]);
+  });
+
+  it('keeps the rooms whose names match, accents folded, and drops floors with none', () => {
+    expect(listed('KÌT')).toEqual([['ground-floor', false, ['kitchen']]]);
+  });
+
+  it('keeps every room of a floor whose name matches', () => {
+    expect(listed('ground')).toEqual([['ground-floor', false, ['hall', 'kitchen']]]);
+  });
+
+  it('offers a floor whole when asked, and a matching empty floor while searching', () => {
+    expect(listed('', true).map(([id, isFloorPick]) => [id, isFloorPick])).toEqual([
+      ['ground-floor', true],
+      ['first-floor', true],
+      ['loft', true],
+    ]);
+    expect(listed('loft', true)).toEqual([['loft', true, []]]);
+    expect(listed('loft')).toEqual([]);
+    expect(listed('kit', true)).toEqual([['ground-floor', false, ['kitchen']]]);
+  });
+});
+
+describe('twinRoomNames', () => {
+  it('finds the names on more than one floor', () => {
+    const twin = { ...area('bagno-2', 'room', 'first-floor'), name: 'Bàgno' };
+    const one = { ...area('bagno', 'room', 'ground-floor'), name: 'Bagno' };
+    const tree = buildAreaTree([HOUSE, GROUND, FIRST, one, twin, KITCHEN]);
+
+    expect([...twinRoomNames(tree)]).toEqual(['bagno']);
+  });
+});
+
+describe('recentRoomIds', () => {
+  it('takes the rooms of the newest devices, once each, without the chosen one', () => {
+    const at = (day: number) => new Date(Date.UTC(2026, 0, day));
+    const devices = [
+      { areaId: 'a', createdAt: at(1) },
+      { areaId: 'b', createdAt: at(5) },
+      { areaId: null, createdAt: at(9) },
+      { areaId: 'c', createdAt: at(4) },
+      { areaId: 'b', createdAt: at(3) },
+      { areaId: 'd', createdAt: at(2) },
+      { areaId: 'e', createdAt: null },
+    ];
+
+    expect(recentRoomIds(devices, 3, null)).toEqual(['b', 'c', 'd']);
+    expect(recentRoomIds(devices, 3, 'c')).toEqual(['b', 'd', 'a']);
   });
 });

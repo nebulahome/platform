@@ -6,10 +6,14 @@
  * to say what goes with what. Built here, once, from what the API said and nothing else: a
  * room whose floor is not in the list is left out rather than given a floor that is not there.
  */
-import type { AreaView } from '@nebulahome/contracts';
+import type { AreaView, DeviceView } from '@nebulahome/contracts';
 
 import { listFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
+import { foldForSearch, matchesQuery } from '@/lib/search-text';
+
+/** "No room" inside a filter's value list: it cannot be an area key, which starts with a letter. */
+export const NO_AREA = '-';
 
 /** A floor and the rooms on it. */
 export type FloorNode = {
@@ -236,4 +240,90 @@ export function areaFacetChoices(
       .filter(([key]) => !listed.has(key))
       .map(([key, name]) => ({ value: key, label: name ?? key })),
   ];
+}
+
+/** How the pickers list the rooms. */
+export type RoomListOptions = {
+  /** As typed; folded inside. */
+  readonly query: string;
+
+  /** Whether each floor starts with a "Whole floor" entry. */
+  readonly canPickFloors: boolean;
+
+  /** The interface's language, for the rooms' order. */
+  readonly locale: string;
+};
+
+/** One floor of a picker: its rooms, and whether it is offered whole. */
+export type RoomSection = {
+  readonly floor: AreaView;
+  readonly isFloorPick: boolean;
+  readonly rooms: readonly AreaView[];
+};
+
+/**
+ * The picker's sections: one per floor by level, its rooms in name order. While searching, a floor
+ * whose name matches keeps all its rooms, else only the rooms whose names match, and a floor with
+ * nothing to show is left out. An empty floor shows nothing itself: the caller adds its own row.
+ *
+ * @param tree - The house, or null while there is none.
+ * @param options - See {@link RoomListOptions}.
+ * @returns The sections.
+ */
+export function roomSections(tree: HouseTree | null, options: RoomListOptions): RoomSection[] {
+  const { query, canPickFloors, locale } = options;
+  const collator = new Intl.Collator(locale, { sensitivity: 'base' });
+  const isBlank = query.trim() === '';
+
+  return (tree?.floors ?? []).flatMap((node) => {
+    const isFloorFound = !isBlank && matchesQuery([node.floor.name], query);
+    const rooms = [...node.rooms]
+      .sort((one, other) => collator.compare(one.name, other.name))
+      .filter((room) => isBlank || isFloorFound || matchesQuery([room.name], query));
+    const isFloorPick = canPickFloors && (isBlank || isFloorFound);
+
+    return isBlank || isFloorPick || rooms.length > 0
+      ? [{ floor: node.floor, isFloorPick, rooms }]
+      : [];
+  });
+}
+
+/**
+ * The room names found on more than one floor, folded: their rows say which floor they are on.
+ *
+ * @param tree - The house, or null.
+ * @returns The folded names.
+ */
+export function twinRoomNames(tree: HouseTree | null): ReadonlySet<string> {
+  const floorsOf = new Map<string, Set<string>>();
+
+  for (const node of tree?.floors ?? []) {
+    for (const room of node.rooms) {
+      const name = foldForSearch(room.name);
+
+      floorsOf.set(name, (floorsOf.get(name) ?? new Set()).add(node.floor.id));
+    }
+  }
+
+  return new Set([...floorsOf].filter(([, floors]) => floors.size > 1).map(([name]) => name));
+}
+
+/**
+ * The rooms of the latest-added devices: distinct, newest first.
+ *
+ * @param devices - Every device.
+ * @param limit - How many at most.
+ * @param exclude - A room to leave out (the chosen one), or null.
+ * @returns The room ids.
+ */
+export function recentRoomIds(
+  devices: readonly Pick<DeviceView, 'areaId' | 'createdAt'>[],
+  limit: number,
+  exclude: string | null,
+): string[] {
+  const newestFirst = devices
+    .filter((device) => device.areaId !== null && device.areaId !== exclude)
+    .sort((one, other) => (other.createdAt?.getTime() ?? 0) - (one.createdAt?.getTime() ?? 0));
+
+  return [...new Set(newestFirst.map((device) => device.areaId ?? ''))].slice(0, limit);
 }
