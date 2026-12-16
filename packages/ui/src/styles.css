@@ -859,13 +859,14 @@
   }
 
   /* Less motion: tiles do not lift, rows do not fade and ticks do not draw; they simply change. */
-  [data-motion='reduced'] :is(.row-lit, .group-tile, .add-tile, .add-tile *, .check-glyph path) {
+  [data-motion='reduced']
+    :is(.row-lit, .group-tile, .add-tile, .add-tile *, .check-glyph path, .radio-dot) {
     transition: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
     :root:not([data-motion='full'])
-      :is(.row-lit, .group-tile, .add-tile, .add-tile *, .check-glyph path) {
+      :is(.row-lit, .group-tile, .add-tile, .add-tile *, .check-glyph path, .radio-dot) {
       transition: none;
     }
   }

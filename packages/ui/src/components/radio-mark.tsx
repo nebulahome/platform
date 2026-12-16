@@ -4,6 +4,9 @@
  *
  * A 16px ring with a 1px edge round an 8px dot leaves three whole pixels on each side. An edge of a
  * pixel and a half left three and a half, and the dot sat off its centre.
+ *
+ * The dot is always there, shrunk to nothing until its choice is picked: picked, it grows into the
+ * ring as the ring takes the colour.
  */
 import { cn } from '../lib/cn.js';
 
@@ -27,12 +30,17 @@ export function RadioMark(props: RadioMarkProps) {
     <span
       aria-hidden="true"
       className={cn(
-        'flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors',
+        'flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-160',
         props.isChosen ? 'border-primary' : 'border-foreground-subtle',
         props.className,
       )}
     >
-      {props.isChosen ? <span className="size-2 rounded-full bg-primary" /> : null}
+      <span
+        className={cn(
+          'radio-dot size-2 rounded-full bg-primary transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)]',
+          props.isChosen ? 'scale-100' : 'scale-0',
+        )}
+      />
     </span>
   );
 }
