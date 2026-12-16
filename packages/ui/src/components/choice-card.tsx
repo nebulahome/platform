@@ -1,9 +1,13 @@
 /**
  * One choice of a list a person picks one of: its radio on the left, then what it is, then
  * anything about it on the right. A choice that cannot be taken is greyed with no radio, its
- * reason on the right.
+ * reason on the right. The choices sit in {@link ChoiceCards}, which names them and moves between
+ * them with the arrow keys.
+ *
+ * For choices that carry more than words - an icon, a signal, fields of their own, a heading between
+ * two of them. A name with a line under it is a `RadioGroup` of cards.
  */
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
 
@@ -73,6 +77,71 @@ export function ChoiceCard(props: ChoiceCardProps) {
         )}
       </button>
       {isChosen && extra !== undefined ? <div className="px-4 pb-4 pl-12">{extra}</div> : null}
+    </div>
+  );
+}
+
+/** What the group needs. */
+export type ChoiceCardsProps = {
+  /** What is being chosen, read out with the group. */
+  readonly label: string;
+
+  /** The {@link ChoiceCard}s, or any buttons that are radios, and what stands between them. */
+  readonly children: ReactNode;
+
+  /** Layout only: a grid, a list that scrolls. */
+  readonly className?: string;
+};
+
+/** Where each arrow key goes among the choices. */
+const STEPS: Readonly<Record<string, number>> = {
+  ArrowDown: 1,
+  ArrowRight: 1,
+  ArrowUp: -1,
+  ArrowLeft: -1,
+};
+
+/**
+ * Renders the group: one under the other, unless the caller lays them out.
+ *
+ * @param props - See {@link ChoiceCardsProps}.
+ * @returns The group.
+ */
+export function ChoiceCards(props: ChoiceCardsProps) {
+  /**
+   * Picks the next choice, or the one before, as a radio group does. A key pressed in a choice's
+   * own fields is theirs.
+   *
+   * @param event - The key.
+   */
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const step = STEPS[event.key];
+    const choices = [
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'),
+    ];
+    const at = choices.findIndex((choice) => choice === event.target);
+
+    if (step === undefined || at === -1) {
+      return;
+    }
+
+    event.preventDefault();
+
+    const next = choices[(at + step + choices.length) % choices.length];
+
+    next?.focus();
+    next?.click();
+  };
+
+  return (
+    <div
+      role="radiogroup"
+      aria-label={props.label}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      className={cn('flex flex-col gap-2 focus-visible:outline-none', props.className)}
+    >
+      {props.children}
     </div>
   );
 }

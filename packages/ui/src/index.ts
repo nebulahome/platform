@@ -194,7 +194,12 @@ export {
   type CopyButtonProps,
   type SnippetProps,
 } from './components/copy-button.js';
-export { ChoiceCard, type ChoiceCardProps } from './components/choice-card.js';
+export {
+  ChoiceCard,
+  ChoiceCards,
+  type ChoiceCardProps,
+  type ChoiceCardsProps,
+} from './components/choice-card.js';
 export { SignalBars, type SignalBarsProps } from './components/signal-bars.js';
 export { DeviceTag, type DeviceTagProps } from './components/device-tag.js';
 export {
