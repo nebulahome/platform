@@ -44,6 +44,8 @@ const WELL_SIZES = [28, 32, 36, 40, 44, 48] as const;
  * @returns The sample.
  */
 export function CheckMarkSample() {
+  const [state, setState] = useState<boolean | 'mixed'>(false);
+
   return (
     <div className="flex items-center gap-4">
       <CheckMark state={false} />
@@ -51,6 +53,16 @@ export function CheckMarkSample() {
       <CheckMark state="mixed" />
       <CheckMark state tone="warning" />
       <CheckMark state="mixed" tone="warning" />
+      <button
+        type="button"
+        className="flex items-center gap-2 text-ui-sm text-primary"
+        onClick={() => {
+          setState(state === false ? true : state === true ? 'mixed' : false);
+        }}
+      >
+        <CheckMark state={state} />
+        Press to draw the tick, the dash, and back
+      </button>
     </div>
   );
 }

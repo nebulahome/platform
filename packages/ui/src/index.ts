@@ -92,7 +92,12 @@ export {
   type CheckRowProps,
 } from './components/check-group.js';
 export { Checkbox, type CheckboxProps } from './components/checkbox.js';
-export { CheckMark, type CheckMarkProps } from './components/check-mark.js';
+export {
+  CheckGlyph,
+  CheckMark,
+  type CheckGlyphProps,
+  type CheckMarkProps,
+} from './components/check-mark.js';
 export { Collapse, type CollapseProps } from './components/collapse.js';
 export { ColorSwatches, type ColorSwatchesProps } from './components/color-swatches.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';

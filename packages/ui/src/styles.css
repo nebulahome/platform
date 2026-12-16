@@ -844,13 +844,28 @@
     transition-duration: 0s;
   }
 
-  /* Less motion: tiles do not lift and rows do not fade, they simply change. */
-  [data-motion='reduced'] :is(.row-lit, .group-tile, .add-tile, .add-tile *) {
+  /*
+   * A selection mark's tick or dash (`CheckGlyph`): a stroke drawn along its path as it is shown,
+   * and drawn back as it is hidden.
+   */
+  .check-glyph path {
+    stroke-dasharray: 14;
+    stroke-dashoffset: 14;
+    transition: stroke-dashoffset 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .check-glyph[data-shown] path {
+    stroke-dashoffset: 0;
+  }
+
+  /* Less motion: tiles do not lift, rows do not fade and ticks do not draw; they simply change. */
+  [data-motion='reduced'] :is(.row-lit, .group-tile, .add-tile, .add-tile *, .check-glyph path) {
     transition: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
-    :root:not([data-motion='full']) :is(.row-lit, .group-tile, .add-tile, .add-tile *) {
+    :root:not([data-motion='full'])
+      :is(.row-lit, .group-tile, .add-tile, .add-tile *, .check-glyph path) {
       transition: none;
     }
   }

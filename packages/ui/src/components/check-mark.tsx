@@ -3,10 +3,60 @@
  * partly chosen. Only the picture - the control is whatever holds it: a native checkbox
  * (`Checkbox`), a row that is itself a `checkbox` or an `option` (the pickers). The sibling of
  * `RadioMark`.
+ *
+ * Its tick and its dash are drawn, not swapped in: both are always there (`CheckGlyph`), and the
+ * one that shows draws itself in while the other draws itself out, as the box fills or empties.
  */
 import { cn } from '../lib/cn.js';
 
-import { AppIcon } from './app-icon.js';
+/** What the drawn tick needs. */
+export type CheckGlyphProps = {
+  /** Whether it is shown: drawn in when it turns true, drawn out when it turns false. */
+  readonly isShown?: boolean;
+
+  /** A tick, or the dash of a group partly ticked. */
+  readonly shape?: 'tick' | 'dash';
+
+  /** In pixels; 12 by default. */
+  readonly size?: number;
+
+  /** 2.2 by default. */
+  readonly strokeWidth?: number;
+
+  /** Its colour (it draws in `currentColor`), and where it sits. */
+  readonly className?: string;
+};
+
+/**
+ * The tick (or the dash), drawn in when shown and drawn out when hidden. Kept mounted and toggled,
+ * which is what lets it draw both ways; one that is shown from the start simply is there.
+ *
+ * Its stroke is the picture: a line drawn along a path, as the selection marks of the pickers are.
+ *
+ * @param props - See {@link CheckGlyphProps}.
+ * @returns The mark, hidden from a screen reader.
+ */
+export function CheckGlyph(props: CheckGlyphProps) {
+  const { isShown = true, shape = 'tick', size = 12, strokeWidth = 2.2, className } = props;
+
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width={size}
+      height={size}
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      data-shown={isShown ? '' : undefined}
+      className={cn('check-glyph shrink-0', className)}
+    >
+      <path d={shape === 'tick' ? 'M3.5 8.5l3 3 6-6.5' : 'M4 8h8'} />
+    </svg>
+  );
+}
 
 /** What the mark needs. */
 export type CheckMarkProps = {
@@ -35,7 +85,7 @@ export function CheckMark(props: CheckMarkProps) {
     <span
       aria-hidden="true"
       className={cn(
-        'flex size-4.5 shrink-0 items-center justify-center rounded-check border-[1.5px] transition-colors',
+        'relative flex size-4.5 shrink-0 items-center justify-center rounded-check border-[1.5px] transition-colors duration-120',
         state === false
           ? 'border-border-strong bg-transparent'
           : tone === 'warning'
@@ -44,11 +94,8 @@ export function CheckMark(props: CheckMarkProps) {
         className,
       )}
     >
-      {state === 'mixed' ? (
-        <AppIcon id="minus" size={12} strokeWidth={2.5} />
-      ) : state ? (
-        <AppIcon id="check" size={12} strokeWidth={2.5} />
-      ) : null}
+      <CheckGlyph isShown={state === true} />
+      <CheckGlyph shape="dash" isShown={state === 'mixed'} className="absolute" />
     </span>
   );
 }
