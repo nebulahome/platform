@@ -69,6 +69,7 @@ describe('the migration set', () => {
       '0019_firewall.sql',
       '0020_integrations_v2.sql',
       '0021_hub_reads_entities.sql',
+      '0022_area_colour_and_house_radius.sql',
     ]);
   });
 

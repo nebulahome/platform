@@ -66,6 +66,16 @@ export const areas = registrySchema.table(
     /** Where a house stands, in degrees; null for a house not yet placed, and for the rest. */
     latitude: doublePrecision('latitude'),
     longitude: doublePrecision('longitude'),
+    /**
+     * A room's colour, a key of the tag palette (`orange`, `teal`); null draws the colour of its
+     * icon. Set on rooms only.
+     */
+    color: text('color'),
+    /**
+     * How far round the house its map is kept, in metres (100-2000); null is the default
+     * kilometre. Set on the house only.
+     */
+    radius: smallint('radius'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
