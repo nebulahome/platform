@@ -59,6 +59,7 @@ import {
   CircleAlert,
   CircleArrowUp,
   CircleCheck,
+  CircleCheckBig,
   CircleDot,
   CirclePause,
   CirclePlay,
@@ -108,6 +109,7 @@ import {
   Hourglass,
   House,
   Image,
+  Inbox,
   Info,
   Key,
   KeyRound,
@@ -131,6 +133,7 @@ import {
   LockOpen,
   LogOut,
   MapPin,
+  MapPinOff,
   Maximize,
   Maximize2,
   MemoryStick,
@@ -403,6 +406,11 @@ export const BUILTIN_UI_NODES = {
 
   // Where the house stands, in the first-run setup.
   'map-pin': drawing(MapPin),
+
+  // The room pickers' "No room", and the Areas page's devices without a room.
+  'map-pin-off': drawing(MapPinOff),
+  inbox: drawing(Inbox),
+  'circle-check-big': drawing(CircleCheckBig),
   'link-2': drawing(Link2),
   'unlink-2': drawing(Unlink2),
   'clipboard-paste': drawing(ClipboardPaste),
