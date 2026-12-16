@@ -675,6 +675,7 @@
    * tag with nothing on it) is washed fainter.
    */
   .group-tile {
+    border-color: var(--color-border);
     background:
       radial-gradient(
         120% 90% at 0 0,
@@ -727,6 +728,7 @@
    * each part after its own delay (`--d`).
    */
   .add-tile {
+    border-color: color-mix(in srgb, var(--color-border) 70%, transparent);
     color: var(--color-foreground-muted);
     background: radial-gradient(
       120% 90% at 0 0,
@@ -744,6 +746,8 @@
   }
 
   .add-tile-plus {
+    border-color: var(--color-border-strong);
+    color: var(--color-foreground-subtle);
     transition:
       background-color 200ms,
       border-color 200ms,

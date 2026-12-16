@@ -138,7 +138,8 @@ export function GroupTile(props: GroupTileProps) {
       ref={root}
       data-idle={isIdle ? '' : undefined}
       className={cn(
-        'group-tile reveal group/tile relative flex min-h-42 flex-col gap-3 rounded-card border border-border p-4',
+        // The border's colour is `.group-tile`'s, so its hover rule can change it (a utility would win).
+        'group-tile reveal group/tile relative flex min-h-42 flex-col gap-3 rounded-card border p-4',
         'max-sm:min-h-35.5 max-sm:p-3.5',
         color === null ? NEUTRAL_HUE_CLASS : TAG_HUE_CLASSES[color],
         isHighlighted && 'animate-tile-pulse',

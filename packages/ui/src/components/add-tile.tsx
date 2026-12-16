@@ -80,13 +80,14 @@ export function AddTile(props: AddTileProps) {
         onPress(event.currentTarget);
       }}
       className={cn(
-        'add-tile reveal relative flex min-h-42 flex-col gap-3 rounded-card border border-border/70 p-4 text-left',
+        // Border and "+" colours are `.add-tile`'s, so its hover rules can change them (utilities would win).
+        'add-tile reveal relative flex min-h-42 flex-col gap-3 rounded-card border p-4 text-left',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         'max-sm:min-h-35.5 max-sm:p-3.5',
       )}
     >
       <span className="flex items-start justify-between gap-2">
-        <span className="add-tile-plus flex size-10 items-center justify-center rounded-tile border border-border-strong text-foreground-subtle">
+        <span className="add-tile-plus flex size-10 items-center justify-center rounded-tile border">
           <AppIcon id="plus" size={19} />
         </span>
         {aside === undefined ? null : (
