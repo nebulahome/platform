@@ -15,6 +15,7 @@ import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { vendorNamesOf } from '@/library/device-entities';
 import { TagField } from '@/routes/library/tag-field';
 import { newTagDraft, tagDraftOf, TagFormFields, type TagDraft } from '@/routes/library/tag-form';
+import { tagContentsView } from '@/routes/library/tags/tag-contents-view';
 import { editTagForm, newTagForm } from '@/routes/library/tags/tag-form-view';
 import { TagTile } from '@/routes/library/tags/tag-tile';
 import { TagsDialogs, type TagsOpening, type TagsView } from '@/routes/library/tags/tags-dialogs';
@@ -300,6 +301,9 @@ export function TagsPageSample(props: { readonly isEmpty?: boolean }) {
 
 /** The Tags page dialog's views, each opened by a button. */
 const DIALOG_SAMPLES: readonly { readonly label: string; readonly view: TagsView }[] = [
+  { label: 'Ospiti (role note)', view: tagContentsView(sampleTag('Ospiti')) },
+  { label: 'Batteria (searchable)', view: tagContentsView(sampleTag('Batteria')) },
+  { label: 'Natale (empty)', view: tagContentsView(sampleTag('Natale')) },
   { label: 'New tag', view: newTagForm(TAG_SAMPLE_TAGS) },
   { label: 'Edit Ospiti', view: editTagForm(sampleTag('Ospiti')) },
   {

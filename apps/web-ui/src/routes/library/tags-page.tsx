@@ -31,6 +31,7 @@ import { byTagName, TAG_SUGGESTIONS } from '@/lib/tag-icons';
 import { useListState, type ListCodec } from '@/lib/use-list-state';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { LibraryPage } from '@/routes/library/library-page';
+import { tagContentsView } from '@/routes/library/tags/tag-contents-view';
 import { editTagForm, newTagForm } from '@/routes/library/tags/tag-form-view';
 import { TagGlyph, TagTile } from '@/routes/library/tags/tag-tile';
 import { TagsDialogs, type TagsOpening } from '@/routes/library/tags/tags-dialogs';
@@ -151,7 +152,7 @@ export function TagsPage() {
         tools={
           tags.length === 0 ? undefined : (
             <SearchField
-              placeholder={t('library.tags.searchPlaceholder', 'Search tags and what they’re on…')}
+              placeholder={t('library.tags.searchPlaceholder', "Search tags and what they're on…")}
               label={t('library.tags.searchLabel', 'Search tags and what they are on')}
               value={q}
               className="w-[min(27rem,100%)]"
@@ -261,9 +262,7 @@ export function TagsPage() {
                 tagIcons={tagIcons}
                 isHighlighted={pulsed === tag.id}
                 onOpen={(tile) => {
-                  if (canWrite) {
-                    setOpening({ view: editTagForm(tag), origin: tile });
-                  }
+                  setOpening({ view: tagContentsView(tag), origin: tile });
                 }}
                 {...(canWrite
                   ? {

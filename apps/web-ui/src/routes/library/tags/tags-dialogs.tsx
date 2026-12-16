@@ -15,7 +15,9 @@ import { useTranslation } from 'react-i18next';
 import type { RoleView, TagCreate, TagView } from '@nebulahome/contracts';
 import { Modal } from '@nebulahome/ui';
 
+import { useSession } from '@/auth/session-store';
 import type { DeviceIcons } from '@/routes/library/device-icon';
+import { tagContentsFrame, type TagContentsView } from '@/routes/library/tags/tag-contents-view';
 import { tagFormFrame, type TagFormView } from '@/routes/library/tags/tag-form-view';
 import type { TagHouse } from '@/routes/library/tags/use-tag-carriers';
 import { useTags } from '@/routes/library/use-tags';
@@ -24,7 +26,7 @@ import { useTags } from '@/routes/library/use-tags';
 export type TagsOpening = { readonly view: TagsView; readonly origin: HTMLElement | null };
 
 /** A view of the dialog, with what it holds. */
-export type TagsView = TagFormView;
+export type TagsView = TagFormView | TagContentsView;
 
 /** What a view puts in the dialog. */
 export type TagsFrame = {
@@ -53,6 +55,9 @@ export type TagsDialogContext = {
   readonly tagIcons: DeviceIcons;
   readonly roles: readonly RoleView[];
   readonly queryClient: QueryClient;
+
+  /** Whether the viewer may make, change and delete tags. */
+  readonly canWrite: boolean;
 
   /**
    * A tag by id.
@@ -140,6 +145,7 @@ export function TagsDialogs(props: TagsDialogsProps) {
   const { opening, tags, house, icons, tagIcons, roles, onClose, onPulse, onCreated } = props;
   const queryClient = useQueryClient();
   const { create } = useTags();
+  const canWrite = useSession((state) => state.can)('tag:write');
   const byId = new Map(tags.map((tag) => [tag.id, tag]));
 
   /**
@@ -169,6 +175,7 @@ export function TagsDialogs(props: TagsDialogsProps) {
     tagIcons,
     roles,
     queryClient,
+    canWrite,
     tagOf,
     pulse: onPulse,
     create,
@@ -185,7 +192,7 @@ export function TagsDialogs(props: TagsDialogsProps) {
      */
     update: (kind, change) => {
       setView((current) =>
-        (current.kind as string) === kind
+        current.kind === kind
           ? change(current as Extract<TagsView, { kind: typeof kind }>)
           : current,
       );
@@ -193,7 +200,8 @@ export function TagsDialogs(props: TagsDialogsProps) {
   };
 
   // The tag went while it was open - deleted, here or elsewhere: nothing is left to show.
-  const isGone = view.tagId !== null && !byId.has(view.tagId);
+  const tag = view.tagId === null ? undefined : byId.get(view.tagId);
+  const isGone = view.tagId !== null && tag === undefined;
 
   useEffect(() => {
     if (isGone) {
@@ -201,15 +209,20 @@ export function TagsDialogs(props: TagsDialogsProps) {
     }
   }, [isGone, onClose]);
 
-  if (isGone) {
+  const frame =
+    view.kind === 'form'
+      ? tagFormFrame(view, context)
+      : tag === undefined
+        ? null
+        : tagContentsFrame(view, tag, context);
+
+  if (frame === null) {
     return null;
   }
 
-  const frame = tagFormFrame(view, context);
-
   /** Escape: the delete question first, then the view before, then the dialog. */
   const onEscape = (): void => {
-    if (view.isConfirming) {
+    if (view.kind === 'form' && view.isConfirming) {
       context.update('form', (current) => ({ ...current, isConfirming: false }));
     } else {
       cancel();
