@@ -104,6 +104,18 @@ describe('creating an area', () => {
     expect(response.statusCode).toBe(400);
     expect(JSON.stringify(response.json())).toContain('no-such-glyph');
   });
+
+  it('refuses a colour on a floor, naming the field', async () => {
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/areas',
+      headers: { authorization: await bearer('area:write') },
+      payload: { kind: 'floor', name: 'Ground floor', parentId: AREA_ID, level: 0, color: 'teal' },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(JSON.stringify(response.json())).toContain('color');
+  });
 });
 
 describe('changing and removing an area', () => {
@@ -116,6 +128,32 @@ describe('changing and removing an area', () => {
     });
 
     expect(response.statusCode).toBe(400);
+  });
+
+  it('refuses a map radius out of its range, naming the field', async () => {
+    for (const radius of [99, 2001]) {
+      const response = await server.inject({
+        method: 'PATCH',
+        url: `/api/v1/areas/${AREA_ID}`,
+        headers: { authorization: await bearer('area:write') },
+        payload: { radius },
+      });
+
+      expect(response.statusCode).toBe(400);
+      expect(JSON.stringify(response.json())).toContain('radius');
+    }
+  });
+
+  it('refuses a colour off the palette, naming the field', async () => {
+    const response = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/areas/${AREA_ID}`,
+      headers: { authorization: await bearer('area:write') },
+      payload: { color: '#ff0000' },
+    });
+
+    expect(response.statusCode).toBe(400);
+    expect(JSON.stringify(response.json())).toContain('color');
   });
 
   it('refuses a kind: the kind is fixed at creation', async () => {

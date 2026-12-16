@@ -54,6 +54,8 @@ let server: FastifyInstance;
 let house: AreaView;
 let floor: AreaView;
 let room: AreaView;
+let upperFloor: AreaView;
+let pantry: AreaView;
 
 /** Whether the run made the house, and so may move it and must remove it. */
 let isHouseOurs = false;
@@ -140,6 +142,9 @@ afterAll(async () => {
   await database.db
     .delete(schema.registry.areas)
     .where(eq(schema.registry.areas.name, `Ground floor ${instanceId.slice(-8)}`));
+  await database.db
+    .delete(schema.registry.areas)
+    .where(eq(schema.registry.areas.name, `Upper floor ${instanceId.slice(-8)}`));
   await database.close();
 });
 
@@ -262,6 +267,103 @@ describe('the house, a floor and a room', () => {
 
     expect(moved.status).toBe(200);
     expect(areaViewSchema.parse(moved.body)).toMatchObject({ latitude: 41.9, longitude: 12.5 });
+  });
+
+  it('gives a room a colour and takes it back', async () => {
+    const coloured = await call('PATCH', `/areas/${room.id}`, { color: 'teal' });
+
+    expect(coloured.status).toBe(200);
+    expect(areaViewSchema.parse(coloured.body).color).toBe('teal');
+    expect((await listed()).find((each) => each.id === room.id)?.color).toBe('teal');
+
+    const plain = await call('PATCH', `/areas/${room.id}`, { color: null });
+
+    expect(plain.status).toBe(200);
+    expect(areaViewSchema.parse(plain.body).color).toBeNull();
+  });
+
+  it('refuses a colour on a floor', async () => {
+    const { status, body } = await call('PATCH', `/areas/${floor.id}`, { color: 'teal' });
+
+    expect(status).toBe(400);
+    expect(JSON.stringify(body)).toContain('color');
+  });
+
+  it('puts a new room after the others', async () => {
+    expect(room.sortOrder).toBe(100);
+
+    const { status, body } = await call('POST', '/areas', {
+      kind: 'room',
+      name: 'Pantry',
+      parentId: floor.id,
+      color: 'amber',
+    });
+
+    expect(status).toBe(201);
+    pantry = areaViewSchema.parse(body);
+    expect([pantry.sortOrder, pantry.color]).toEqual([110, 'amber']);
+  });
+
+  it('orders rooms by the order given', async () => {
+    const { status } = await call('PATCH', `/areas/${pantry.id}`, { sortOrder: 50 });
+
+    expect(status).toBe(200);
+
+    const onFloor = (await listed()).filter((each) => each.parentId === floor.id);
+
+    expect(onFloor.map((each) => each.id)).toEqual([pantry.id, room.id]);
+  });
+
+  it('moves a room to another floor', async () => {
+    const upperReply = await call('POST', '/areas', {
+      kind: 'floor',
+      name: `Upper floor ${instanceId.slice(-8)}`,
+      parentId: house.id,
+      level: floorLevel - 1,
+    });
+
+    expect(upperReply.status).toBe(201);
+    upperFloor = areaViewSchema.parse(upperReply.body);
+
+    const moved = await call('PATCH', `/areas/${pantry.id}`, { parentId: upperFloor.id });
+
+    expect(moved.status).toBe(200);
+    expect(areaViewSchema.parse(moved.body)).toMatchObject({
+      parentId: upperFloor.id,
+      sortOrder: 50,
+      color: 'amber',
+    });
+
+    // A room goes on a floor, not in another room nor straight in the house.
+    const intoRoom = await call('PATCH', `/areas/${pantry.id}`, { parentId: room.id });
+
+    expect(intoRoom.status).toBe(400);
+    expect(JSON.stringify(intoRoom.body)).toContain('parentId');
+    expect((await call('PATCH', `/areas/${pantry.id}`, { parentId: house.id })).status).toBe(400);
+    expect((await call('PATCH', `/areas/${house.id}`, { parentId: floor.id })).status).toBe(400);
+  });
+
+  it('keeps the house radius and refuses one on a room', async () => {
+    const onRoom = await call('PATCH', `/areas/${room.id}`, { radius: 500 });
+
+    expect(onRoom.status).toBe(400);
+    expect(JSON.stringify(onRoom.body)).toContain('radius');
+    expect((await call('PATCH', `/areas/${house.id}`, { radius: 50 })).status).toBe(400);
+
+    // The owner's house keeps the radius they gave it; only a house this run made is changed.
+    if (!isHouseOurs) {
+      return;
+    }
+
+    const sized = await call('PATCH', `/areas/${house.id}`, { radius: 500 });
+
+    expect(sized.status).toBe(200);
+    expect(areaViewSchema.parse(sized.body).radius).toBe(500);
+    expect((await listed()).find((each) => each.id === house.id)?.radius).toBe(500);
+
+    const reset = await call('PATCH', `/areas/${house.id}`, { radius: null });
+
+    expect(areaViewSchema.parse(reset.body).radius).toBeNull();
   });
 
   it('has a map around it that is fetched onto disk on request', async () => {

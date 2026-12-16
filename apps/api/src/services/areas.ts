@@ -15,6 +15,7 @@
 import { and, asc, eq, like, sql } from 'drizzle-orm';
 
 import {
+  areaKindSchema,
   areaViewSchema,
   ConflictError,
   NotFoundError,
@@ -52,7 +53,32 @@ const AREA_COLUMNS = {
   level: schema.registry.areas.level,
   latitude: schema.registry.areas.latitude,
   longitude: schema.registry.areas.longitude,
+  color: schema.registry.areas.color,
+  radius: schema.registry.areas.radius,
 };
+
+/** The largest `sort_order` a row can hold: the column is a smallint. */
+const SORT_ORDER_MAXIMUM = 32767;
+
+/**
+ * The place a new floor or room takes among its siblings: after the last of them.
+ *
+ * Every row used to take the column's default and tie with the rest; ten apart leaves room to
+ * put one between two without renumbering both.
+ *
+ * @param db - The database.
+ * @param parentId - The parent the new area goes under.
+ * @returns Ten past the largest sibling's, or 100 - the column's default - for the first.
+ */
+async function nextSortOrder(db: Database, parentId: string): Promise<number> {
+  const { areas } = schema.registry;
+  const [row] = await db
+    .select({ top: sql<number | null>`max(${areas.sortOrder})` })
+    .from(areas)
+    .where(eq(areas.parentId, parentId));
+
+  return Math.min((row?.top ?? 90) + 10, SORT_ORDER_MAXIMUM);
+}
 
 /**
  * Refuses a parent that is not there, or not of the kind above the child.
@@ -312,6 +338,8 @@ export async function createArea(
   }
 
   const key = await freeKeyFor(db, body.name);
+  const sortOrder =
+    body.parentId === undefined ? undefined : await nextSortOrder(db, body.parentId);
 
   try {
     const [row] = await db
@@ -325,6 +353,8 @@ export async function createArea(
         level: body.level ?? null,
         latitude: body.latitude ?? null,
         longitude: body.longitude ?? null,
+        color: body.color ?? null,
+        ...(sortOrder === undefined ? {} : { sortOrder }),
       })
       .returning(AREA_COLUMNS);
 
@@ -348,15 +378,17 @@ export async function createArea(
 }
 
 /**
- * Renames, redraws, renumbers or moves an area. The kind and the key stay.
+ * Renames, redraws, renumbers, recolours, reorders or moves an area. The kind and the key stay.
  *
  * @param db - The database.
  * @param icons - The catalogue, to refuse an icon that is not in it.
  * @param id - Which area.
  * @param body - What changes.
  * @returns The area as it now stands.
- * @throws {ValidationError} When the icon is not in the catalogue, a position is put on
- * something that is not a house, or a number on something that is not a floor.
+ * @throws {ValidationError} When the icon is not in the catalogue, a position or a map radius is
+ * put on something that is not a house, a number on something that is not a floor, a colour on
+ * something that is not a room, a parent or a place among siblings on the house, or the new
+ * parent is not the kind above.
  * @throws {ConflictError} When another floor has the number.
  * @throws {NotFoundError} When no area has that id.
  */
@@ -372,7 +404,15 @@ export async function updateArea(
 
   const isPlaced = body.latitude !== undefined && body.latitude !== null;
 
-  if (isPlaced || body.level !== undefined) {
+  const needsKind =
+    isPlaced ||
+    body.level !== undefined ||
+    body.color !== undefined ||
+    body.radius !== undefined ||
+    body.parentId !== undefined ||
+    body.sortOrder !== undefined;
+
+  if (needsKind) {
     const [area] = await db
       .select({ kind: schema.registry.areas.kind })
       .from(schema.registry.areas)
@@ -388,6 +428,36 @@ export async function updateArea(
       throw new ValidationError('Only a floor has a number', {
         details: { issues: [{ path: 'level', message: `A ${area.kind} has no floor number` }] },
       });
+    }
+
+    if (body.color !== undefined && area !== undefined && area.kind !== 'room') {
+      throw new ValidationError('Only a room has a colour', {
+        details: { issues: [{ path: 'color', message: `A ${area.kind} has no colour` }] },
+      });
+    }
+
+    if (body.radius !== undefined && area !== undefined && area.kind !== 'house') {
+      throw new ValidationError('Only the house has a map radius', {
+        details: { issues: [{ path: 'radius', message: `A ${area.kind} has no map radius` }] },
+      });
+    }
+
+    if (body.parentId !== undefined && area?.kind === 'house') {
+      throw new ValidationError('A house is the top of its tree and has no parent', {
+        details: { issues: [{ path: 'parentId', message: 'A house has no parent' }] },
+      });
+    }
+
+    if (body.sortOrder !== undefined && area?.kind === 'house') {
+      throw new ValidationError('The house has no siblings to be ordered among', {
+        details: {
+          issues: [{ path: 'sortOrder', message: 'A house has no place among siblings' }],
+        },
+      });
+    }
+
+    if (body.parentId !== undefined && area !== undefined) {
+      await checkParent(db, areaKindSchema.parse(area.kind), body.parentId);
     }
   }
 
@@ -406,6 +476,10 @@ export async function updateArea(
         ...(body.level === undefined ? {} : { level: body.level }),
         ...(body.latitude === undefined ? {} : { latitude: body.latitude }),
         ...(body.longitude === undefined ? {} : { longitude: body.longitude }),
+        ...(body.color === undefined ? {} : { color: body.color }),
+        ...(body.radius === undefined ? {} : { radius: body.radius }),
+        ...(body.parentId === undefined ? {} : { parentId: body.parentId }),
+        ...(body.sortOrder === undefined ? {} : { sortOrder: body.sortOrder }),
         updatedAt: new Date(),
       })
       .where(eq(schema.registry.areas.id, id))
