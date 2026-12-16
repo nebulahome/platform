@@ -2,7 +2,7 @@
  * The gallery's picker kit: the parts the Areas and Tags pages and their pickers are built from,
  * each in every state it has. Development only.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
 import {
@@ -21,6 +21,11 @@ import {
   Modal,
   ModalActions,
   NEUTRAL_HUE_CLASS,
+  PickerFooterAction,
+  PickerFooterClear,
+  PickerPanel,
+  type PickerOption,
+  type PickerSection,
   SearchField,
   TAG_HUE_CLASSES,
 } from '@nebulahome/ui';
@@ -570,6 +575,247 @@ export function CheckGroupSample() {
           badge={<span className="text-caption text-danger">Removed</span>}
         />
       </CheckGroup>
+    </div>
+  );
+}
+
+/** The sample house's floors and rooms. */
+const SAMPLE_FLOORS: readonly {
+  readonly id: string;
+  readonly name: string;
+  readonly rooms: readonly string[];
+}[] = [
+  { id: 'cellar', name: 'Cellar', rooms: ['Laundry', 'Storage'] },
+  { id: 'ground', name: 'Ground floor', rooms: ['Hall', 'Kitchen', 'Living room', 'Studio'] },
+  { id: 'first', name: 'First floor', rooms: ['Bathroom', 'Bedroom', 'Office'] },
+  { id: 'attic', name: 'Attic', rooms: [] },
+];
+
+/**
+ * A room as a picker row.
+ *
+ * @param room - Its name.
+ * @param isChosen - Whether it is the chosen one (a solid well).
+ * @returns The row.
+ */
+function roomOption(room: string, isChosen: boolean): PickerOption {
+  return {
+    value: room,
+    label: room,
+    lead: (
+      <IconWell size={28} tone={isChosen ? 'solid' : 'neutral'}>
+        <AppIcon id="house" size={15} />
+      </IconWell>
+    ),
+    meta: `${String(room.length % 4)} devices`,
+  };
+}
+
+/**
+ * The floors narrowed to a query: a floor whose name matches keeps every room.
+ *
+ * @param query - As typed.
+ * @param chosen - The chosen room, drawn solid.
+ * @returns The sections.
+ */
+function roomSections(query: string, chosen: ReadonlySet<string>): PickerSection[] {
+  const word = query.trim().toLowerCase();
+
+  return SAMPLE_FLOORS.flatMap((floor) => {
+    const rooms = floor.name.toLowerCase().includes(word)
+      ? floor.rooms
+      : floor.rooms.filter((room) => room.toLowerCase().includes(word));
+
+    return rooms.length === 0 && word !== ''
+      ? []
+      : [
+          {
+            id: floor.id,
+            heading: floor.name,
+            options: rooms.map((room) => roomOption(room, chosen.has(room))),
+          },
+        ];
+  });
+}
+
+/**
+ * The picker's panel, single and several: a list of floors and rooms to search and move through
+ * with the arrows, a None row, an Add row for a query, and the form that takes the list's place.
+ *
+ * @returns The sample.
+ */
+export function PickerPanelSample() {
+  const single = useRef<HTMLButtonElement>(null);
+  const multiple = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState<'single' | 'multiple' | null>(null);
+  const [query, setQuery] = useState('');
+  const [room, setRoom] = useState<string | null>('Kitchen');
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set(['Hall']));
+  const [isForm, setForm] = useState(false);
+  const none: PickerOption = {
+    value: '',
+    label: 'No room',
+    lead: (
+      <IconWell size={28} look="dashed">
+        <AppIcon id="map-pin" size={15} />
+      </IconWell>
+    ),
+  };
+  const add: PickerOption | undefined =
+    query.trim() === ''
+      ? undefined
+      : {
+          value: 'add',
+          label: `Add “${query.trim()}”`,
+          isAction: true,
+          lead: (
+            <IconWell size={28} tone="primary">
+              <AppIcon id="plus" size={15} />
+            </IconWell>
+          ),
+        };
+
+  /**
+   * Shuts the panel and forgets its query.
+   */
+  const close = (): void => {
+    setOpen(null);
+    setQuery('');
+    setForm(false);
+  };
+
+  return (
+    <div className="flex flex-wrap gap-3">
+      <Button
+        ref={single}
+        variant="ghost"
+        onClick={() => {
+          setOpen(open === 'single' ? null : 'single');
+        }}
+      >
+        Room: {room ?? 'No room'}
+      </Button>
+      <Button
+        ref={multiple}
+        variant="ghost"
+        onClick={() => {
+          setOpen(open === 'multiple' ? null : 'multiple');
+        }}
+      >
+        Rooms: {String(ticked.size)} ticked
+      </Button>
+
+      <PickerPanel
+        anchor={single}
+        isOpen={open === 'single'}
+        onClose={close}
+        width={340}
+        listId="gallery-room-list"
+        label="Rooms"
+        query={query}
+        onQueryChange={setQuery}
+        searchLabel="Search rooms"
+        searchPlaceholder="Search rooms or floors"
+        leading={[none]}
+        sections={roomSections(query, new Set(room === null ? [] : [room]))}
+        trailing={add}
+        emptyText={`No room or floor called “${query.trim()}”.`}
+        selection={{ mode: 'single', value: room ?? '' }}
+        onActivate={(option) => {
+          if (option.isAction === true) {
+            setForm(true);
+
+            return;
+          }
+
+          setRoom(option.value === '' ? null : option.value);
+          close();
+        }}
+        footer={
+          <PickerFooterAction
+            label="Add room"
+            onPress={() => {
+              setForm(true);
+            }}
+          />
+        }
+        form={
+          isForm ? (
+            <div className="flex flex-col gap-4 p-3.5">
+              <p className="text-ui font-semibold">Add room</p>
+              <p className="text-ui-sm text-foreground-muted">
+                The room form goes here. It is taller than the list, so the panel grows to it.
+              </p>
+              <p className="text-ui-sm text-foreground-muted">Name, icon, floor and colour.</p>
+              <ModalActions layout="even">
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setForm(false);
+                  }}
+                >
+                  Cancel
+                </Button>
+                <Button onClick={close}>Add room</Button>
+              </ModalActions>
+            </div>
+          ) : undefined
+        }
+      />
+
+      <PickerPanel
+        anchor={multiple}
+        isOpen={open === 'multiple'}
+        onClose={close}
+        width={340}
+        listId="gallery-room-filter"
+        label="Rooms"
+        query={query}
+        onQueryChange={setQuery}
+        searchLabel="Search rooms"
+        searchPlaceholder="Search rooms or floors"
+        sections={roomSections(query, new Set())}
+        emptyText={`No room or floor called “${query.trim()}”.`}
+        selection={{ mode: 'multiple', values: ticked }}
+        groupState={(section) => {
+          const count = section.options.filter((option) => ticked.has(option.value)).length;
+
+          return count === 0 ? false : count === section.options.length ? true : 'mixed';
+        }}
+        onGroupToggle={(section) => {
+          const next = new Set(ticked);
+          const isAll = section.options.every((option) => ticked.has(option.value));
+
+          for (const option of section.options) {
+            if (isAll) {
+              next.delete(option.value);
+            } else {
+              next.add(option.value);
+            }
+          }
+
+          setTicked(next);
+        }}
+        onActivate={(option) => {
+          const next = new Set(ticked);
+
+          if (next.has(option.value)) {
+            next.delete(option.value);
+          } else {
+            next.add(option.value);
+          }
+
+          setTicked(next);
+        }}
+        footer={
+          <PickerFooterClear
+            count={ticked.size}
+            onClear={() => {
+              setTicked(new Set());
+            }}
+          />
+        }
+      />
     </div>
   );
 }

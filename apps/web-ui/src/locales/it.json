@@ -7885,6 +7885,10 @@
       "previous": "Pagina precedente",
       "range": "<0>{{from}}–{{to}}</0> di <1>{{total}}</1>"
     },
+    "pickerPanel": {
+      "clear": "Cancella",
+      "clearCount": "Cancella {{count}}"
+    },
     "pickFacet": {
       "any": "Qualsiasi",
       "matches": "{{n}} su {{total}} contengono “{{query}}”"
