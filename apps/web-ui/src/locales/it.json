@@ -7818,6 +7818,15 @@
     "waiting": "In attesa della prima lettura",
     "openDevice": "Apri dispositivo"
   },
+  "tags": {
+    "suggestions": {
+      "battery": "Batteria",
+      "holiday": "Vacanza",
+      "nightLights": "Luci notte",
+      "outdoors": "Esterno",
+      "security": "Sicurezza"
+    }
+  },
   "time": {
     "days_many": "{{count}} giorni",
     "days_one": "{{count}} giorno",
