@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { aliasType } from '@nebulahome/contracts';
 
+import { NO_AREA } from '@/lib/area-tree';
 import { NO_READING } from '@/library/entity-reading';
 import {
   GUEST_MODE,
@@ -243,6 +244,27 @@ describe('the list', () => {
       'House temperature',
       'Living room thermostat',
       'Washing done',
+    ]);
+  });
+
+  it('narrows by areas: either of two, or none for the aliases in no area', () => {
+    const inEither = items.filter((item) =>
+      matchesAliasList(item, { ...OPEN_ALIAS_LIST_FILTER, areas: ['garage', 'laundry'] }),
+    );
+    const nowhere = items.map((item) => ({ ...item, area: null }));
+    const inNone = nowhere.filter((item) =>
+      matchesAliasList(item, { ...OPEN_ALIAS_LIST_FILTER, areas: [NO_AREA] }),
+    );
+
+    expect(inEither.map((item) => item.area?.key).sort()).toEqual(['garage', 'laundry']);
+    expect(inNone).toHaveLength(items.length);
+    expect(
+      items.some((item) => matchesAliasList(item, { ...OPEN_ALIAS_LIST_FILTER, areas: [NO_AREA] })),
+    ).toBe(false);
+    expect(aliasFacetCount({ ...OPEN_ALIAS_LIST_FILTER, areas: ['garage', 'laundry'] })).toBe(1);
+    expect(ALIAS_LIST_CODEC.read(new URLSearchParams(`area=garage,${NO_AREA}`)).areas).toEqual([
+      'garage',
+      NO_AREA,
     ]);
   });
 

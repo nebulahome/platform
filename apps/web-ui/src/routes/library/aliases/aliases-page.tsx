@@ -16,7 +16,6 @@ import {
   AppIcon,
   Button,
   Card,
-  cn,
   EmptyState,
   Facet,
   NoMatches,
@@ -35,6 +34,7 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { defineMessage, type Message, text } from '@/i18n/messages';
+import { NO_AREA } from '@/lib/area-tree';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -79,7 +79,7 @@ import { NewAliasDialog } from '@/routes/library/aliases/alias-new-dialog';
 import { devicePath } from '@/routes/library/device/device-path';
 import { facetChoices, FilterSheet, type FacetOption } from '@/routes/library/filter-sheet';
 import { LibraryPage } from '@/routes/library/library-page';
-import { useAreas } from '@/routes/library/use-areas';
+import { RoomFilter } from '@/routes/library/room-filter';
 
 /** The columns, shared by the header and every row. */
 const COLUMNS =
@@ -105,8 +105,8 @@ type AliasChoices = {
   /** The types they behave as, in the types' order. */
   readonly types: readonly FacetOption[];
 
-  /** The areas they are in, by key, in the house's order. */
-  readonly areas: readonly FacetOption[];
+  /** How many are in each area, by key; `NO_AREA`: how many are in none. */
+  readonly areaCounts: ReadonlyMap<string, number>;
 };
 
 /**
@@ -332,7 +332,6 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
   const readings = useLive((state) => state.readings);
   const canWrite = useSession((state) => state.can('alias:write'));
   const [filter, setFilter] = useListState(ALIAS_LIST_CODEC);
-  const { areas } = useAreas();
   const actions = useAliasActions();
   const [dialog, setDialog] = useState<
     | { readonly at: 'none' | 'new' | 'import' }
@@ -371,9 +370,11 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
   const groups = groupAliases(paging.rows(ordered));
   const choices: AliasChoices = {
     types: groupAliases(items).map(({ type }) => ({ value: type.id, label: typeLabel(type) })),
-    areas: areas
-      .filter((area) => items.some((item) => item.area?.key === area.key))
-      .map((area) => ({ value: area.key, label: area.name })),
+    areaCounts: items.reduce((counts, item) => {
+      const key = item.area?.key ?? NO_AREA;
+
+      return counts.set(key, (counts.get(key) ?? 0) + 1);
+    }, new Map<string, number>()),
   };
 
   /** Unsets every facet, keeping what was typed. */
@@ -535,54 +536,47 @@ export function AliasesPage(props: { readonly isCreating?: boolean }) {
                   onToggle={toggleHealth}
                 />
 
-                {choices.types.length < 2 && choices.areas.length < 2 ? null : (
-                  // Type and Area side by side: two facets sharing one line, half a gutter between.
-                  <div className="grid auto-cols-fr grid-flow-col border-t border-border">
-                    {choices.types.length < 2 ? null : (
-                      <Facet
-                        title={t('library.aliases.type', 'Type')}
-                        className={cn('border-t-0', choices.areas.length >= 2 && 'pr-1.5')}
-                      >
-                        <SelectField
-                          label={t('library.aliases.type', 'Type')}
-                          isLabelHidden
-                          size="compact"
-                          options={facetChoices(
-                            choices.types,
-                            filter.type,
-                            t('library.aliases.anyType', 'Any type'),
-                            true,
-                          )}
-                          value={filter.type}
-                          onChange={(type) => {
-                            setFilter({ ...filter, type });
-                          }}
-                        />
-                      </Facet>
-                    )}
-                    {choices.areas.length < 2 ? null : (
-                      <Facet
-                        title={t('library.aliases.area', 'Area')}
-                        className={cn('border-t-0', choices.types.length >= 2 && 'pl-1.5')}
-                      >
-                        <SelectField
-                          label={t('library.aliases.area', 'Area')}
-                          isLabelHidden
-                          size="compact"
-                          options={facetChoices(
-                            choices.areas,
-                            filter.area,
-                            t('library.aliases.anyArea', 'Any area'),
-                            true,
-                          )}
-                          value={filter.area}
-                          onChange={(area) => {
-                            setFilter({ ...filter, area });
-                          }}
-                        />
-                      </Facet>
-                    )}
-                  </div>
+                {choices.types.length < 2 ? null : (
+                  <Facet title={t('library.aliases.type', 'Type')}>
+                    <SelectField
+                      label={t('library.aliases.type', 'Type')}
+                      isLabelHidden
+                      size="compact"
+                      options={facetChoices(
+                        choices.types,
+                        filter.type,
+                        t('library.aliases.anyType', 'Any type'),
+                        true,
+                      )}
+                      value={filter.type}
+                      onChange={(type) => {
+                        setFilter({ ...filter, type });
+                      }}
+                    />
+                  </Facet>
+                )}
+
+                {/* Two areas in use, none counting as one, make it a choice. */}
+                {choices.areaCounts.size < 2 && filter.areas.length === 0 ? null : (
+                  <Facet title={t('library.aliases.area', 'Area')}>
+                    <RoomFilter
+                      label={t('library.aliases.area', 'Area')}
+                      values={filter.areas}
+                      onChange={(next) => {
+                        setFilter({ ...filter, areas: next });
+                      }}
+                      counts={choices.areaCounts}
+                      countWord={(count) =>
+                        t('library.aliases.aliasCount', {
+                          count,
+                          defaultValue_one: '{{count}} alias',
+                          defaultValue_other: '{{count}} aliases',
+                        })
+                      }
+                      canPickHouse
+                      canPickFloors
+                    />
+                  </Facet>
                 )}
 
                 <Facet title={t('library.aliases.device', 'Device')}>

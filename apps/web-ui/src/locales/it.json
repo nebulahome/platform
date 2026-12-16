@@ -4680,6 +4680,9 @@
       "writeItWithThe": "Scrivila con le variabili delle sorgenti, per esempio (t1 + t2) / 2."
     },
     "aliases": {
+      "aliasCount_many": "{{count}} alias",
+      "aliasCount_one": "{{count}} alias",
+      "aliasCount_other": "{{count}} alias",
       "aliases": "Alias",
       "count_many": "{{count}} alias",
       "count_one": "{{count}} alias",
@@ -4756,7 +4759,6 @@
       "anyDevice": "Qualsiasi",
       "virtualDevices": "Virtuali",
       "existingDevices": "Esistenti",
-      "anyArea": "Qualsiasi area",
       "importExport": "Importa ed esporta",
       "importFileMenu": "Importa un file…",
       "exportAll": "Esporta tutti in un file",

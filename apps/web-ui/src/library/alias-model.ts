@@ -27,6 +27,7 @@ import { UI_ICON_IDS, type StatusDotTone, type UiIconId } from '@nebulahome/ui';
 
 import { collator, numberFormat } from '@/i18n/formatters';
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
+import { isInAreas } from '@/lib/area-tree';
 import { matchesQuery } from '@/lib/search-text';
 import { nonDefault, readChoice, type ListCodec } from '@/lib/use-list-state';
 import type { SortDirection } from '@/lib/use-paging';
@@ -404,8 +405,8 @@ export type AliasListFilter = {
 
   readonly device: AliasDeviceKind;
 
-  /** One area by key, or blank for any. */
-  readonly area: string;
+  /** Only aliases in any of these areas, by key; `NO_AREA` for none; empty for any. */
+  readonly areas: readonly string[];
 };
 
 /** Nothing set: every alias shows. */
@@ -414,7 +415,7 @@ export const OPEN_ALIAS_LIST_FILTER: AliasListFilter = {
   statuses: [],
   type: '',
   device: 'any',
-  area: '',
+  areas: [],
 };
 
 /** How the list's filter lives in the address. */
@@ -434,7 +435,7 @@ export const ALIAS_LIST_CODEC: ListCodec<AliasListFilter> = {
       .flatMap((value) => ALIAS_HEALTHS.filter((health) => health === value)),
     type: params.get('type') ?? '',
     device: readChoice(params, 'device', ALIAS_DEVICE_KINDS, 'any'),
-    area: params.get('area') ?? '',
+    areas: (params.get('area') ?? '').split(',').filter((value) => value !== ''),
   }),
 
   /**
@@ -449,7 +450,7 @@ export const ALIAS_LIST_CODEC: ListCodec<AliasListFilter> = {
       status: [filter.statuses.join(','), ''],
       type: [filter.type, ''],
       device: [filter.device, 'any'],
-      area: [filter.area, ''],
+      area: [filter.areas.join(','), ''],
     }),
 };
 
@@ -464,7 +465,7 @@ export function aliasFacetCount(filter: AliasListFilter): number {
     Number(filter.statuses.length > 0) +
     Number(filter.type !== '') +
     Number(filter.device !== 'any') +
-    Number(filter.area !== '')
+    Number(filter.areas.length > 0)
   );
 }
 
@@ -492,7 +493,7 @@ export function matchesAliasList(item: AliasListItem, filter: AliasListFilter): 
     return false;
   }
 
-  if (filter.area !== '' && item.area?.key !== filter.area) {
+  if (!isInAreas(item.area?.key ?? null, filter.areas)) {
     return false;
   }
 
