@@ -1,38 +1,59 @@
 /**
- * The tags on a device or an entity, as a field: chips for what is on it, a box to type in, and
- * a list of what could go on.
+ * The tags on a device or an entity, as a field: their chips in a box, and the tag picker that
+ * drops from it - every tag with a tick, a search that can turn into "Add “x”", and an Add tag form
+ * that takes the panel's place.
  *
- * One control for two dialogs, because a tag means the same thing on both and the way it is
- * put on should be the same too. The box is a combobox in the dropdown's mould - focus stays in
- * the input, the list is named by `aria-activedescendant`, the arrow keys move and Enter
- * chooses - with two things a dropdown does not have: Backspace in an empty box takes the last
- * chip off, and typing a name no tag has offers to make one, colour and all, without leaving
- * the field. Making a tag is a step of its own inside the list - a colour, then a button - so
- * that nothing is created by a keystroke that was meant to search.
+ * The box is the combobox (a `div`, since it holds the chips and their buttons): a press or the
+ * arrows open the panel, a letter opens it searching for that letter, Backspace takes the last tag
+ * off. The chips keep to two rows; what does not fit folds into one "+N tags" chip at the end.
  *
- * The list floats the way the dropdown's does, through `useAnchoredPlacement`, for the same
- * reasons; and because focus does enter it for the colour step, it shuts on a pointer press
- * outside both the field and the list rather than on blur alone.
+ * It reads the tags itself (`useTags`), as `EntityField` reads entities, so its callers only say
+ * which tags are on the row.
  */
-import { useId, useRef, useState, type KeyboardEvent } from 'react';
-import { createPortal } from 'react-dom';
-import { Trans, useTranslation } from 'react-i18next';
-
-import { TAG_COLORS, type IconView, type TagColor, type TagView } from '@nebulahome/contracts';
 import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react';
+import { useTranslation } from 'react-i18next';
+
+import type { TagView } from '@nebulahome/contracts';
+import {
+  AppIcon,
   Button,
-  ColorSwatches,
+  CatalogueIcon,
   cn,
   FieldShell,
-  hostFor,
-  TAG_FILL_CLASSES,
+  FormMessage,
+  IconWell,
+  PickerFooterAction,
+  PickerPanel,
   TagChip,
-  useAnchoredPlacement,
-  useClickOutside,
+  type PickerOption,
 } from '@nebulahome/ui';
 
+import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
-import { creatableTagName, filterTagChoices } from '@/library/tag-choices';
+import { foldForSearch } from '@/lib/search-text';
+import { byTagName, TAG_ICON_FALLBACK, tagNamed } from '@/lib/tag-icons';
+import { useCatalogueIcons } from '@/routes/library/device-icon';
+import {
+  newTagDraft,
+  storedIconOf,
+  tagDraftClash,
+  TagFormFields,
+  type TagDraft,
+} from '@/routes/library/tag-form';
+import { useTags } from '@/routes/library/use-tags';
+
+/** The distance between two rows of chips: a chip (26 px) and the gap (6 px). */
+const ROW_PX = 32;
+
+/** The value of the "Add “x”" row. */
+const ADD_VALUE = '+add';
 
 /** What the field needs. */
 export type TagFieldProps = {
@@ -45,122 +66,200 @@ export type TagFieldProps = {
   /** Called with the whole set as it should now be. */
   readonly onChange: (next: string[]) => void;
 
-  /** Every tag there is, in the order the list should read. */
-  readonly tags: readonly TagView[];
+  /** What the rows count: the devices a tag is on (tagging a device), or the entities. */
+  readonly counts?: 'devices' | 'entities';
 
-  /** The catalogue's icons for the tags, by id; a chip without one draws the tag glyph. */
-  readonly icons?: ReadonlyMap<string, IconView> | undefined;
-
-  /** Whether a name no tag has may become one. */
-  readonly canCreate: boolean;
-
-  /**
-   * Makes a tag.
-   *
-   * @param name - What was typed.
-   * @param color - The colour picked.
-   * @returns The tag, once the server has it.
-   */
-  readonly onCreate: (name: string, color: TagColor) => Promise<TagView>;
+  /** Whether a tag can be made from here; whether the person may change tags when not said. */
+  readonly canCreate?: boolean;
 
   /** A line under the control, for what the label cannot say. */
   readonly hint?: string;
+
+  /** What is wrong, when something is. */
+  readonly error?: string | undefined;
 
   /** Whether the tags can be changed at all. */
   readonly disabled?: boolean;
 };
 
-/** A tag being made: what it will be called, and which colour is picked so far. */
-type Draft = {
-  readonly name: string;
-  readonly color: TagColor;
-};
-
 /**
- * The colour a new tag starts with: the first of the palette no tag uses yet, else the first.
+ * Where the chips fold: every chip is shown and measured, those past the second row are hidden,
+ * and one more goes while the "+N" chip would land on a third. Done in the DOM before the paint;
+ * the caller keeps the answer in state so the render agrees.
  *
- * @param tags - Every tag.
- * @returns A colour.
+ * @param element - The box.
+ * @returns The index of the first hidden chip, or null when every chip fits.
  */
-function freshColor(tags: readonly TagView[]): TagColor {
-  const used = new Set(tags.map((tag) => tag.color));
+function foldIndexOf(element: HTMLElement): number | null {
+  const chips = [...element.querySelectorAll<HTMLElement>('[data-chip]')];
+  const more = element.querySelector<HTMLElement>('[data-more]');
+  const first = chips[0];
 
-  return TAG_COLORS.find((color) => !used.has(color)) ?? TAG_COLORS[0];
+  if (first === undefined || more === null) {
+    return null;
+  }
+
+  for (const chip of chips) {
+    chip.hidden = false;
+  }
+
+  more.hidden = true;
+
+  /**
+   * The row a chip sits on.
+   *
+   * @param chip - The chip.
+   * @returns 0 for the first row.
+   */
+  const rowOf = (chip: HTMLElement): number =>
+    Math.round((chip.offsetTop - first.offsetTop) / ROW_PX);
+  let at = chips.findIndex((chip) => rowOf(chip) >= 2);
+
+  if (at < 0) {
+    return null;
+  }
+
+  for (const chip of chips.slice(at)) {
+    chip.hidden = true;
+  }
+
+  // Measured with the text it had last: a count that grows a digit is caught on the next pass.
+  more.hidden = false;
+
+  while (at > 0 && rowOf(more) >= 2) {
+    at -= 1;
+
+    const chip = chips[at];
+
+    if (chip !== undefined) {
+      chip.hidden = true;
+    }
+  }
+
+  return at;
 }
 
 /**
  * Renders the field.
  *
  * @param props - See {@link TagFieldProps}.
- * @returns The field, and its list when open.
+ * @returns The field, and its panel when open.
  */
 export function TagField(props: TagFieldProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const can = useSession((state) => state.can);
 
   const {
     label = t('library.tagField.tags', 'Tags'),
     value,
     onChange,
-    tags,
-    icons,
-    canCreate,
-    onCreate,
+    counts = 'devices',
+    canCreate = can('tag:write'),
     hint,
+    error,
     disabled = false,
   } = props;
 
-  const root = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLUListElement>(null);
+  const { tags, create } = useTags();
+  const icons = useCatalogueIcons(tags.map((tag) => tag.icon));
+  const box = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const { placement, open, close } = useAnchoredPlacement(root);
+  const [isOpen, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [draft, setDraft] = useState<Draft | null>(null);
+  const [draft, setDraft] = useState<TagDraft | null>(null);
   const [isCreating, setCreating] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  const [made, setMade] = useState<string | undefined>(undefined);
+  const [foldAt, setFoldAt] = useState<number | null>(null);
 
-  const isOpen = placement !== null;
+  // Chips put on after the field appeared pop in; those it started with simply show.
+  const [startedWith] = useState(() => new Set(value));
+
   const byId = new Map(tags.map((tag) => [tag.id, tag]));
   const chosen = value.flatMap((id) => {
     const tag = byId.get(id);
 
     return tag === undefined ? [] : [tag];
   });
-  const matches = filterTagChoices(tags, value, query);
-  const creatable = canCreate ? creatableTagName(tags, query) : null;
-  const choices: readonly (TagView | { readonly create: string })[] = [
-    ...matches,
-    ...(creatable === null ? [] : [{ create: creatable }]),
-  ];
-
-  // A press outside both the field and the list shuts it.
-  useClickOutside(
-    [root, list],
-    () => {
-      close();
-      setDraft(null);
-    },
-    isOpen,
-  );
-
-  /** Shuts the list and forgets a tag being made. */
-  const shut = (): void => {
-    close();
-    setDraft(null);
-    setActiveIndex(0);
-  };
+  const hidden = foldAt === null ? [] : chosen.slice(foldAt);
 
   /**
-   * Puts a tag on the row.
+   * Says "+N tags".
    *
-   * @param id - Which tag.
+   * @param count - How many are folded.
+   * @returns The chip's text.
    */
-  const put = (id: string): void => {
-    onChange([...value, id]);
-    setQuery('');
-    setActiveIndex(0);
-    input.current?.focus();
+  const moreText = (count: number): string =>
+    t('library.tagField.more', {
+      count,
+      defaultValue_one: '+{{count}} tag',
+      defaultValue_other: '+{{count}} tags',
+    });
+
+  /**
+   * Draws a tag's glyph.
+   *
+   * @param tag - The tag.
+   * @param size - In pixels.
+   * @returns Its catalogue icon, or the tag glyph.
+   */
+  const glyphOf = (tag: TagView, size: number) => {
+    const icon = tag.icon === null ? undefined : icons.get(tag.icon);
+
+    return icon === undefined ? (
+      <AppIcon id={TAG_ICON_FALLBACK} size={size} />
+    ) : (
+      <CatalogueIcon node={icon.node} frame={icon.frame} size={size} />
+    );
+  };
+
+  /** Folds the chips past the second row, as measured now. */
+  const refit = (): void => {
+    if (box.current !== null) {
+      setFoldAt(foldIndexOf(box.current));
+    }
+  };
+
+  useLayoutEffect(refit);
+
+  useLayoutEffect(() => {
+    const element = box.current;
+
+    if (element === null || typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+
+    // Observed once: `refit` reads the box as it stands each time.
+    const observer = new ResizeObserver(refit);
+
+    observer.observe(element);
+
+    return () => {
+      observer.disconnect();
+    };
+  }, []);
+
+  /**
+   * Opens the panel.
+   *
+   * @param startQuery - What the search starts with.
+   */
+  const show = (startQuery = ''): void => {
+    if (disabled) {
+      return;
+    }
+
+    setQuery(startQuery);
+    setMade(undefined);
+    setDraft(null);
+    setOpen(true);
+  };
+
+  /** Shuts the panel and forgets a tag being made. */
+  const shut = (): void => {
+    setOpen(false);
+    setDraft(null);
+    setProblem(null);
   };
 
   /**
@@ -173,305 +272,344 @@ export function TagField(props: TagFieldProps) {
   };
 
   /**
-   * Acts on a choice: a tag goes on, or the making of one begins.
+   * Starts the Add tag form.
    *
-   * @param index - Which choice.
+   * @param name - The name it starts with.
    */
-  const choose = (index: number): void => {
-    const choice = choices[index];
-
-    if (choice === undefined) {
-      return;
-    }
-
-    if ('create' in choice) {
-      setDraft({ name: choice.create, color: freshColor(tags) });
-      setProblem(null);
-
-      return;
-    }
-
-    put(choice.id);
+  const startForm = (name: string): void => {
+    setDraft(newTagDraft(tags, name.trim()));
+    setProblem(null);
   };
 
-  /** Makes the tag being drafted, and puts it on. */
-  const create = async (): Promise<void> => {
-    if (draft === null) {
+  /** Leaves the form for the list. */
+  const backToList = (): void => {
+    setDraft(null);
+    setProblem(null);
+  };
+
+  /** Makes the drafted tag, ticks it, and goes back to the list with it lit. */
+  const submit = async (): Promise<void> => {
+    if (draft === null || draft.name.trim() === '' || tagDraftClash(draft, tags) !== undefined) {
       return;
     }
+
+    const icon = storedIconOf(draft);
 
     setCreating(true);
     setProblem(null);
 
     try {
-      const made = await onCreate(draft.name, draft.color);
+      const tag = await create({
+        name: draft.name.trim(),
+        color: draft.color,
+        ...(icon === null ? {} : { icon }),
+      });
 
+      onChange([...value, tag.id]);
+      setMade(tag.id);
       setDraft(null);
-      put(made.id);
-    } catch (error: unknown) {
-      setProblem(toMessage(error));
+    } catch (failure: unknown) {
+      setProblem(toMessage(failure));
     } finally {
       setCreating(false);
     }
   };
 
   /**
-   * Handles every key the box responds to.
+   * The keys of the closed box: open, open searching, take the last tag off.
    *
    * @param event - The key press.
    */
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    if (event.key === 'Escape') {
-      if (isOpen) {
-        // Kept from bubbling: a dialog listens for Escape on the document, and one press should
-        // shut the list somebody is looking at rather than the form underneath it.
-        event.stopPropagation();
-        shut();
-      }
-
+  const onBoxKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (disabled || isOpen || event.target !== event.currentTarget) {
       return;
     }
 
-    if (event.key === 'Tab') {
-      // Not prevented: Tab is how somebody leaves, and a field that swallows it is a trap. It
-      // may land in the list when a tag is being made, which is where it should go.
-      if (draft === null) {
-        shut();
-      }
-
-      return;
-    }
-
-    if (event.key === 'Backspace' && query === '' && value.length > 0) {
-      take(value[value.length - 1] ?? '');
-
-      return;
-    }
-
-    if (!isOpen) {
-      if (['ArrowDown', 'ArrowUp', 'Enter'].includes(event.key)) {
-        event.preventDefault();
-        open();
-      }
-
-      return;
-    }
-
-    if (event.key === 'Enter') {
+    if (['ArrowDown', 'ArrowUp', 'Enter', ' '].includes(event.key)) {
       event.preventDefault();
-      choose(activeIndex);
-
-      return;
-    }
-
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      show();
+    } else if (event.key === 'Backspace' && value.length > 0) {
       event.preventDefault();
-
-      if (choices.length > 0) {
-        const by = event.key === 'ArrowDown' ? 1 : -1;
-
-        setActiveIndex((current) => (current + by + choices.length) % choices.length);
-      }
+      take(value.at(-1) ?? '');
+    } else if (
+      event.key.length === 1 &&
+      event.key !== ' ' &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      !event.altKey
+    ) {
+      event.preventDefault();
+      show(event.key);
     }
   };
 
-  const shownIndex = Math.min(activeIndex, Math.max(0, choices.length - 1));
+  /**
+   * A press on the box opens or shuts the panel, unless it was on a chip's ×.
+   *
+   * @param event - The press.
+   */
+  const onBoxClick = (event: MouseEvent<HTMLDivElement>): void => {
+    if ((event.target as HTMLElement).closest('button') !== null) {
+      return;
+    }
+
+    if (isOpen) {
+      shut();
+    } else {
+      show();
+    }
+  };
+
+  const folded = foldForSearch(query.trim());
+  const listed = byTagName(tags, i18n.language).filter((tag) =>
+    foldForSearch(tag.name).includes(folded),
+  );
+  const options: PickerOption[] = listed.map((tag) => {
+    const count = counts === 'devices' ? tag.deviceCount : tag.entityCount;
+
+    return {
+      value: tag.id,
+      label: tag.name,
+      lead: (
+        <IconWell size={28} tagColor={tag.color}>
+          {glyphOf(tag, 15)}
+        </IconWell>
+      ),
+      meta:
+        counts === 'devices'
+          ? count === 0
+            ? t('library.tagField.noDevices', 'No devices')
+            : t('library.tagField.devices', {
+                count,
+                defaultValue_one: '{{count}} device',
+                defaultValue_other: '{{count}} devices',
+              })
+          : count === 0
+            ? t('library.tagField.noEntities', 'No entities')
+            : t('library.tagField.entities', {
+                count,
+                defaultValue_one: '{{count}} entity',
+                defaultValue_other: '{{count}} entities',
+              }),
+    };
+  });
+  const canAdd = canCreate && folded !== '' && tagNamed(tags, query) === undefined;
+  const isValid =
+    draft !== null && draft.name.trim() !== '' && tagDraftClash(draft, tags) === undefined;
 
   return (
-    <FieldShell label={label} hint={hint}>
+    <FieldShell label={label} hint={hint} error={error}>
       {(ids) => (
         <>
           <div
-            ref={root}
+            ref={box}
+            id={ids.id}
+            role="combobox"
+            tabIndex={disabled ? -1 : 0}
+            aria-haspopup="listbox"
+            aria-expanded={isOpen}
+            aria-controls={listId}
+            aria-labelledby={ids.labelId}
+            aria-describedby={ids.describedBy}
+            aria-invalid={ids.isInvalid}
+            aria-disabled={disabled}
+            onKeyDown={onBoxKeyDown}
+            onClick={onBoxClick}
             className={cn(
-              'min-h-control flex w-full flex-wrap items-center gap-1.5 rounded-field border border-border bg-surface-raised px-2 py-1.5 transition-colors',
-              'focus-within:border-primary focus-within:shadow-focus',
-              disabled && 'cursor-not-allowed opacity-60',
+              'flex min-h-11 w-full cursor-pointer items-start gap-2 rounded-field border border-border-strong bg-surface-raised py-1.75 pr-3 pl-1.75 transition-[border-color,box-shadow] duration-150',
+              'hover:border-primary/40 focus-visible:border-primary focus-visible:shadow-focus focus-visible:outline-none',
+              isOpen && 'border-primary shadow-focus',
+              ids.isInvalid && 'border-danger',
+              disabled && 'cursor-not-allowed opacity-50 hover:border-border-strong',
             )}
           >
-            {chosen.map((tag) => (
-              <TagChip
-                key={tag.id}
-                color={tag.color}
-                icon={icons?.get(tag.icon ?? '')}
-                size="small"
-                onRemove={
-                  disabled
-                    ? undefined
-                    : () => {
-                        take(tag.id);
-                      }
-                }
+            <span className="flex min-h-7 grow flex-wrap items-center gap-1.5">
+              {chosen.length === 0 ? (
+                <span className="flex items-center text-ui text-foreground-muted">
+                  <IconWell size={28} look="dashed">
+                    <AppIcon id={TAG_ICON_FALLBACK} size={15} />
+                  </IconWell>
+                  <span className="ml-3">{t('library.tagField.noTags', 'No tags')}</span>
+                </span>
+              ) : null}
+              {chosen.map((tag, index) => (
+                <span
+                  key={tag.id}
+                  data-chip=""
+                  hidden={foldAt !== null && index >= foldAt}
+                  className={cn('flex', !startedWith.has(tag.id) && 'animate-chip-pop')}
+                >
+                  <TagChip
+                    color={tag.color}
+                    icon={tag.icon === null ? undefined : icons.get(tag.icon)}
+                    onRemove={
+                      disabled
+                        ? undefined
+                        : () => {
+                            take(tag.id);
+                          }
+                    }
+                  >
+                    {tag.name}
+                  </TagChip>
+                </span>
+              ))}
+              <button
+                type="button"
+                data-more=""
+                hidden={hidden.length === 0}
+                tabIndex={-1}
+                title={hidden.map((tag) => tag.name).join(', ')}
+                onClick={() => {
+                  if (!isOpen) {
+                    show();
+                  }
+                }}
+                className="h-6.5 rounded-pill border border-border-strong bg-surface-high px-2.5 text-ui-sm font-medium text-foreground-muted transition-colors duration-120 hover:border-primary/40 hover:text-foreground"
               >
-                {tag.name}
-              </TagChip>
-            ))}
-            <input
-              ref={input}
-              id={ids.id}
-              type="text"
-              role="combobox"
-              aria-expanded={isOpen}
-              aria-controls={listId}
-              aria-autocomplete="list"
-              aria-activedescendant={
-                isOpen && choices.length > 0 ? `${listId}-option-${String(shownIndex)}` : undefined
-              }
-              aria-describedby={ids.describedBy}
-              placeholder={
-                chosen.length === 0 ? t('library.tagField.addATag', 'Add a tag…') : undefined
-              }
-              disabled={disabled}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setActiveIndex(0);
-                setDraft(null);
-
-                if (!isOpen) {
-                  open();
-                }
-              }}
-              onFocus={() => {
-                if (!isOpen) {
-                  open();
-                }
-              }}
-              onKeyDown={onKeyDown}
-              className="min-w-24 flex-1 bg-transparent px-1 text-ui text-foreground outline-none placeholder:text-foreground-disabled"
+                {moreText(hidden.length)}
+              </button>
+            </span>
+            <AppIcon
+              id="chevron-down"
+              size={16}
+              className={cn(
+                'mt-1.5 shrink-0 text-foreground-subtle transition-transform duration-220 ease-[cubic-bezier(0.16,1,0.3,1)]',
+                isOpen && 'rotate-180',
+              )}
             />
           </div>
 
-          {placement === null || root.current === null
-            ? null
-            : createPortal(
-                <ul
-                  ref={list}
-                  id={listId}
-                  role="listbox"
-                  aria-labelledby={ids.labelId}
-                  /* eslint-disable-next-line react/forbid-dom-props -- a position measured from
-                     the field at the moment the list opens, and again whenever anything under it
-                     scrolls: the RULES.md 15.3 exception, a value no class can carry. */
-                  style={{
-                    position: 'fixed',
-                    left: placement.left,
-                    width: placement.width,
-                    maxHeight: placement.maxHeight,
-                    ...(placement.top === undefined ? {} : { top: placement.top }),
-                    ...(placement.bottom === undefined ? {} : { bottom: placement.bottom }),
+          <PickerPanel
+            anchor={box}
+            isOpen={isOpen}
+            onClose={shut}
+            listId={listId}
+            label={t('library.tagField.tags', 'Tags')}
+            query={query}
+            onQueryChange={(next) => {
+              setQuery(next);
+              setMade(undefined);
+            }}
+            searchLabel={t('library.tagField.searchTags', 'Search tags')}
+            searchPlaceholder={t('library.tagField.searchOrAdd', 'Search or add a tag')}
+            sections={[{ id: 'tags', options }]}
+            trailing={
+              canAdd
+                ? {
+                    value: ADD_VALUE,
+                    label: t('library.tagField.addName', 'Add “{{name}}”', { name: query.trim() }),
+                    lead: (
+                      <IconWell size={28} tone="primary">
+                        <AppIcon id="plus" size={15} />
+                      </IconWell>
+                    ),
+                    isAction: true,
+                  }
+                : undefined
+            }
+            emptyText={t('library.tagField.noTagCalled', 'No tag called “{{name}}”.', {
+              name: query.trim(),
+            })}
+            empty={
+              tags.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 text-center">
+                  <IconWell size={40}>
+                    <AppIcon id="tags" size={20} />
+                  </IconWell>
+                  <p className="text-ui font-medium text-foreground">
+                    {t('library.tagField.noTagsYet', 'No tags yet')}
+                  </p>
+                  <p className="max-w-[34ch] text-caption text-foreground-subtle">
+                    {t(
+                      'library.tagField.whatTagsDo',
+                      'Tags group devices and entities across rooms, for automations, scenes and filters.',
+                    )}
+                  </p>
+                </div>
+              ) : undefined
+            }
+            selection={{ mode: 'multiple', values: new Set(value) }}
+            onActivate={(option) => {
+              if (option.isAction === true) {
+                startForm(query);
+              } else if (value.includes(option.value)) {
+                take(option.value);
+              } else {
+                onChange([...value, option.value]);
+              }
+            }}
+            footer={
+              canCreate ? (
+                <PickerFooterAction
+                  label={t('library.tagField.addTag', 'Add tag')}
+                  onPress={() => {
+                    startForm(query);
                   }}
-                  className={cn(
-                    'z-50 overflow-y-auto rounded-field border border-border-strong',
-                    'animate-rise bg-surface p-1 shadow-dialog',
-                  )}
+                />
+              ) : undefined
+            }
+            startValue={made}
+            onSearchKeyDown={(event) => {
+              if (event.key === 'Backspace' && query === '' && value.length > 0) {
+                event.preventDefault();
+                take(value.at(-1) ?? '');
+              } else if (event.key === 'Escape') {
+                box.current?.focus();
+              }
+            }}
+            form={
+              draft === null ? undefined : (
+                // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape in any of the form's fields goes back to the list.
+                <div
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') {
+                      event.stopPropagation();
+                      backToList();
+                    }
+                  }}
                 >
-                  {draft === null ? (
-                    choices.length === 0 ? (
-                      <li className="px-2.5 py-2 text-caption text-foreground-subtle">
-                        {tags.length === 0
-                          ? t('library.tagField.noTagsYet', 'No tags yet.')
-                          : t('library.tagField.everyTagIsOn', 'Every tag is on it already.')}
-                      </li>
-                    ) : (
-                      choices.map((choice, index) => (
-                        /* eslint-disable-next-line jsx-a11y/click-events-have-key-events -- an
-                           option in an `aria-activedescendant` listbox is not a focus target;
-                           every key is handled on the combobox above. */
-                        <li
-                          key={'create' in choice ? `create:${choice.create}` : choice.id}
-                          id={`${listId}-option-${String(index)}`}
-                          role="option"
-                          aria-selected={index === shownIndex}
-                          onMouseDown={(event) => {
-                            // The box must keep focus: losing it would shut the list before the
-                            // click ever landed.
-                            event.preventDefault();
-                          }}
-                          onMouseEnter={() => {
-                            setActiveIndex(index);
-                          }}
-                          onClick={() => {
-                            choose(index);
-                          }}
-                          className={cn(
-                            'flex h-8 cursor-pointer items-center gap-2 rounded-chip px-2.5 text-ui',
-                            index === shownIndex
-                              ? 'bg-surface-raised text-foreground'
-                              : 'text-foreground-muted',
-                          )}
-                        >
-                          {'create' in choice ? (
-                            <span>
-                              <Trans
-                                i18nKey="library.tagField.createTag"
-                                defaults="Create tag <0>“{{name}}”</0>"
-                                values={{ name: choice.create }}
-                                components={[<span key="name" className="font-medium" />]}
-                              />
-                            </span>
-                          ) : (
-                            <>
-                              <span
-                                aria-hidden="true"
-                                className={cn(
-                                  'size-2 shrink-0 rounded-full',
-                                  TAG_FILL_CLASSES[choice.color],
-                                )}
-                              />
-                              <span className="truncate">{choice.name}</span>
-                            </>
-                          )}
-                        </li>
-                      ))
-                    )
-                  ) : (
-                    <li className="flex flex-col gap-3 p-2">
-                      <ColorSwatches
-                        label={t('library.tagField.colourForName', 'Colour for {{name}}', {
-                          name: draft.name,
-                        })}
-                        isLabelHidden
-                        value={draft.color}
-                        disabled={isCreating}
-                        onChange={(color) => {
-                          setDraft({ ...draft, color });
-                        }}
-                      />
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          size="compact"
-                          variant="ghost"
-                          disabled={isCreating}
-                          onClick={() => {
-                            setDraft(null);
-                            input.current?.focus();
-                          }}
-                        >
-                          {t('common.cancel', 'Cancel')}
-                        </Button>
-                        <Button
-                          size="compact"
-                          isBusy={isCreating}
-                          onClick={() => {
-                            void create();
-                          }}
-                        >
-                          {t('library.tagField.createName', 'Create {{name}}', {
-                            name: draft.name,
-                          })}
-                        </Button>
-                      </div>
-                      {problem === null ? null : (
-                        <p role="alert" className="text-caption text-danger">
-                          {problem}
-                        </p>
-                      )}
-                    </li>
+                  <div className="flex items-center gap-2.5 border-b border-border px-3.5 py-3 text-ui">
+                    <IconWell size={28} tone="primary">
+                      <AppIcon id="plus" size={15} />
+                    </IconWell>
+                    <span className="font-semibold text-foreground">
+                      {t('library.tagField.addTag', 'Add tag')}
+                    </span>
+                  </div>
+                  <div className="p-3.5">
+                    <TagFormFields
+                      draft={draft}
+                      onChange={setDraft}
+                      tags={tags}
+                      swatchSize="small"
+                      hasPreview={false}
+                      onSubmit={() => {
+                        void submit();
+                      }}
+                    />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 border-t border-border px-3.5 py-3">
+                    <Button variant="ghost" disabled={isCreating} onClick={backToList}>
+                      {t('common.cancel', 'Cancel')}
+                    </Button>
+                    <Button
+                      disabled={!isValid}
+                      isBusy={isCreating}
+                      onClick={() => {
+                        void submit();
+                      }}
+                    >
+                      {t('library.tagField.addTag', 'Add tag')}
+                    </Button>
+                  </div>
+                  {problem === null ? null : (
+                    <FormMessage className="px-3.5 pb-3">{problem}</FormMessage>
                   )}
-                </ul>,
-                hostFor(root.current),
-              )}
+                </div>
+              )
+            }
+          />
         </>
       )}
     </FieldShell>

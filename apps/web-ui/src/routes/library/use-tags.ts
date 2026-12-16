@@ -7,7 +7,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import type { TagColor, TagView } from '@nebulahome/contracts';
+import type { TagCreate, TagView } from '@nebulahome/contracts';
 
 import { signalled } from '@/lib/signalled';
 import { createTag, fetchTags, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -23,11 +23,10 @@ export type Tags = {
   /**
    * Makes a tag.
    *
-   * @param name - What the owner typed.
-   * @param color - The colour they picked.
-   * @returns The tag, once the server has it.
+   * @param request - Its name, colour and perhaps icon.
+   * @returns The tag, once the server has it and every list has read it.
    */
-  readonly create: (name: string, color: TagColor) => Promise<TagView>;
+  readonly create: (request: TagCreate) => Promise<TagView>;
 };
 
 /**
@@ -48,12 +47,10 @@ export function useTags(): Tags {
     /**
      * Makes a tag.
      *
-     * @param request - The name and the colour.
-     * @param request.name - What the owner typed.
-     * @param request.color - The colour they picked.
+     * @param request - Its name, colour and perhaps icon.
      * @returns The tag.
      */
-    mutationFn: async (request: { name: string; color: TagColor }) => createTag(request),
+    mutationFn: async (request: TagCreate) => createTag(request),
 
     /** Reads the tags again, so every list that shows them has the new one. */
     onSuccess: async () => {
@@ -68,10 +65,9 @@ export function useTags(): Tags {
     /**
      * Makes a tag.
      *
-     * @param name - What the owner typed.
-     * @param color - The colour they picked.
-     * @returns The tag, once the server has it.
+     * @param request - Its name, colour and perhaps icon.
+     * @returns The tag, once every list has read it.
      */
-    create: async (name, color) => creation.mutateAsync({ name, color }),
+    create: async (request) => creation.mutateAsync(request),
   };
 }

@@ -34,7 +34,6 @@ import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/de
 import { NameIconField } from '@/routes/library/name-icon-field';
 import { TagField } from '@/routes/library/tag-field';
 import { useAreas } from '@/routes/library/use-areas';
-import { useTags } from '@/routes/library/use-tags';
 
 /** What Details holds, kept by the flow so Back and Options do not lose it. */
 export type Details = {
@@ -175,8 +174,6 @@ export function DetailsStep(props: DetailsStepProps) {
   const { t } = useTranslation();
   const { vendor, models, details, onChange, errors } = props;
   const isInTheHouse = props.slug !== undefined;
-  const { tags, create: createTagNamed } = useTags();
-  const tagIcons = useCatalogueIcons(tags.map((tag) => tag.icon));
   const { tree } = useAreas();
   const rooms = roomChoices(tree);
   const devices = useQuery({
@@ -335,10 +332,7 @@ export function DetailsStep(props: DetailsStepProps) {
         onChange={(tagIds) => {
           onChange({ tagIds });
         }}
-        tags={tags}
-        icons={tagIcons}
         canCreate={props.canCreateTags}
-        onCreate={createTagNamed}
         hint={t(
           'library.addDevice.whatAutomationsPickBy',
           'What automations and scenes will pick this device by.',

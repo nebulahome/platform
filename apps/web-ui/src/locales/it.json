@@ -5525,13 +5525,26 @@
       "onExisting": "Su {{existing}}."
     },
     "tagField": {
-      "addATag": "Aggiungi un tag…",
-      "colourForName": "Colore per {{name}}",
-      "createName": "Crea {{name}}",
-      "createTag": "Crea il tag <0>“{{name}}”</0>",
-      "everyTagIsOn": "Ha già tutti i tag.",
-      "noTagsYet": "Ancora nessun tag.",
-      "tags": "Tag"
+      "addName": "Aggiungi “{{name}}”",
+      "addTag": "Aggiungi tag",
+      "devices_many": "{{count}} dispositivi",
+      "devices_one": "{{count}} dispositivo",
+      "devices_other": "{{count}} dispositivi",
+      "entities_many": "{{count}} entità",
+      "entities_one": "{{count}} entità",
+      "entities_other": "{{count}} entità",
+      "more_many": "+{{count}} tag",
+      "more_one": "+{{count}} tag",
+      "more_other": "+{{count}} tag",
+      "noDevices": "Nessun dispositivo",
+      "noEntities": "Nessuna entità",
+      "noTagCalled": "Nessun tag chiamato “{{name}}”.",
+      "noTags": "Nessun tag",
+      "noTagsYet": "Ancora nessun tag",
+      "searchOrAdd": "Cerca o aggiungi un tag",
+      "searchTags": "Cerca tag",
+      "tags": "Tag",
+      "whatTagsDo": "I tag raggruppano dispositivi ed entità tra le stanze, per automazioni, scene e filtri."
     },
     "tagFilter": {
       "anyColour": "Qualsiasi colore",

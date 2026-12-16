@@ -32,7 +32,6 @@ import { useEntityWays } from '@/routes/library/entity/entity-ways';
 import { RaisedHead } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import { NameIconField } from '@/routes/library/name-icon-field';
 import { TagField } from '@/routes/library/tag-field';
-import { useTags } from '@/routes/library/use-tags';
 
 /** What a save asks for. */
 export type SheetSettingsChange = {
@@ -142,8 +141,6 @@ export function SettingsSheet(props: SettingsSheetProps) {
   const { t } = useTranslation();
   const { entity, deviceName, onSave, onClose, onOpenDevice, onUnlink } = props;
   const canEdit = props.canEdit ?? true;
-  const { tags, create } = useTags();
-  const tagIcons = useCatalogueIcons(tags.map((tag) => tag.icon));
   const ways = useEntityWays(entity);
 
   const [name, setName] = useState(entity.name);
@@ -262,10 +259,9 @@ export function SettingsSheet(props: SettingsSheetProps) {
             label={t('entity.sheet.settings.tags', 'Tags')}
             value={tagIds}
             onChange={setTagIds}
-            tags={tags}
-            icons={tagIcons}
+            counts="entities"
+            disabled={!canEdit}
             canCreate={canEdit && (props.canCreateTags ?? true)}
-            onCreate={create}
           />
 
           <div className="flex flex-col rounded-inner border border-border bg-well">
