@@ -553,7 +553,6 @@
   --animate-palette-scrim-in: backdrop-in 160ms ease-out;
   --animate-palette-row: palette-row 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   --animate-palette-pop: palette-pop 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
-  --animate-palette-check: palette-check 140ms cubic-bezier(0.16, 1, 0.3, 1);
   --animate-palette-shake: palette-shake 240ms ease-out;
 
   /**
@@ -809,13 +808,6 @@
 @keyframes palette-pop {
   40% {
     scale: 1.12;
-  }
-}
-
-@keyframes palette-check {
-  from {
-    opacity: 0;
-    scale: 0.6;
   }
 }
 

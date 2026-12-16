@@ -2305,10 +2305,6 @@ dialog[data-replaces]::backdrop {
   animation: var(--animate-palette-pop);
 }
 
-.palette-check {
-  animation: var(--animate-palette-check);
-}
-
 .palette-shake {
   animation: var(--animate-palette-shake);
 }
@@ -2331,15 +2327,7 @@ dialog[data-replaces]::backdrop {
 
 /* With less motion nothing moves; colours still change, and the state stays live. */
 [data-motion='reduced']
-  :is(
-    .palette-panel,
-    .palette-row,
-    .palette-action,
-    .palette-tick,
-    .palette-pop,
-    .palette-check,
-    .palette-shake
-  ),
+  :is(.palette-panel, .palette-row, .palette-action, .palette-tick, .palette-pop, .palette-shake),
 [data-motion='reduced'] .palette-dialog::backdrop {
   animation: none;
 }
@@ -2350,15 +2338,7 @@ dialog[data-replaces]::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion='full'])
-    :is(
-      .palette-panel,
-      .palette-row,
-      .palette-action,
-      .palette-tick,
-      .palette-pop,
-      .palette-check,
-      .palette-shake
-    ),
+    :is(.palette-panel, .palette-row, .palette-action, .palette-tick, .palette-pop, .palette-shake),
   :root:not([data-motion='full']) .palette-dialog::backdrop {
     animation: none;
   }

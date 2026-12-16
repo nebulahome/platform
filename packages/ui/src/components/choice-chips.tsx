@@ -91,8 +91,8 @@ export function ChoiceChips(props: ChoiceChipsProps) {
               // Kept, and its room with it: the tick draws in as the chip makes room for it.
               <span
                 className={cn(
-                  'flex shrink-0 overflow-hidden transition-[width] duration-180',
-                  isChosen ? 'w-3.5' : 'w-0',
+                  'flex shrink-0 overflow-hidden transition-[width,margin] duration-180',
+                  isChosen ? 'mr-1.5 w-3' : 'w-0',
                 )}
               >
                 <CheckGlyph size={12} isShown={isChosen} />
