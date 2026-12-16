@@ -11,6 +11,7 @@
  * which tags are on the row.
  */
 import {
+  useEffect,
   useId,
   useLayoutEffect,
   useRef,
@@ -163,6 +164,7 @@ export function TagField(props: TagFieldProps) {
   const { tags, create } = useTags();
   const icons = useCatalogueIcons(tags.map((tag) => tag.icon));
   const box = useRef<HTMLDivElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
   const listId = useId();
   const [isOpen, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -171,6 +173,14 @@ export function TagField(props: TagFieldProps) {
   const [problem, setProblem] = useState<string | null>(null);
   const [made, setMade] = useState<string | undefined>(undefined);
   const [foldAt, setFoldAt] = useState<number | null>(null);
+  const isForm = draft !== null;
+
+  // The form takes the panel with its name ready to type in.
+  useEffect(() => {
+    if (isForm) {
+      nameInput.current?.focus();
+    }
+  }, [isForm]);
 
   // Chips put on after the field appeared pop in; those it started with simply show.
   const [startedWith] = useState(() => new Set(value));
@@ -584,6 +594,7 @@ export function TagField(props: TagFieldProps) {
                       tags={tags}
                       swatchSize="small"
                       hasPreview={false}
+                      nameRef={nameInput}
                       onSubmit={() => {
                         void submit();
                       }}

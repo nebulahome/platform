@@ -111,7 +111,7 @@ import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
 import { IntegrationCardsGallery } from '@/gallery-integration-cards';
 import * as PickerKit from '@/gallery-picker-kit';
-import { TagFormSamples } from '@/gallery-tags';
+import { TagFieldSamples, TagFormSamples } from '@/gallery-tags';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AuthLayout } from '@/routes/auth-layout';
@@ -2174,6 +2174,13 @@ function Gallery() {
           note="One set of fields for the Tags page's dialog and the tag field's form: the icon follows the name until one is picked, a name another tag has is refused, colours keep focus in the name."
         >
           <TagFormSamples />
+        </Section>
+
+        <Section
+          title="Tag field"
+          note="The tag picker: chips folding to two rows with +N, a panel with search, ticks, Add “x” and the Add tag form."
+        >
+          <TagFieldSamples />
         </Section>
 
         <Section

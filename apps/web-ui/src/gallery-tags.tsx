@@ -9,11 +9,17 @@ import { useState } from 'react';
 
 import type { TagView } from '@nebulahome/contracts';
 
+import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import { TagField } from '@/routes/library/tag-field';
 import { newTagDraft, tagDraftOf, TagFormFields, type TagDraft } from '@/routes/library/tag-form';
 import { ESTERNO_TAG, FEW_TAGS } from '@/testing/tag-samples';
 
-/** The samples' icons, read without a hub. */
-const TAG_SAMPLE_CACHE = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+/** The samples' tags and icons, read without a hub: the tags are seeded, the icons stay empty. */
+const TAG_SAMPLE_CACHE = new QueryClient({
+  defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+});
+
+TAG_SAMPLE_CACHE.setQueryData(LIBRARY_QUERY_KEYS.tags, FEW_TAGS);
 
 /**
  * One tag form around a draft it owns.
@@ -85,6 +91,48 @@ export function TagFormSamples() {
           swatchSize="small"
           hasPreview={false}
         />
+      </div>
+    </QueryClientProvider>
+  );
+}
+
+/**
+ * One tag field around the ids it owns.
+ *
+ * @param props - What it starts from.
+ * @param props.title - What the sample shows.
+ * @param props.start - The tag ids on the row.
+ * @param props.disabled - Whether it is read-only.
+ * @returns The sample.
+ */
+function TagFieldSample(props: {
+  readonly title: string;
+  readonly start: readonly string[];
+  readonly disabled?: boolean;
+}) {
+  const [value, setValue] = useState(props.start);
+
+  return (
+    <div className="flex w-[30rem] max-w-full flex-col gap-2">
+      <p className="text-caption text-foreground-subtle">{props.title}</p>
+      <TagField value={value} onChange={setValue} canCreate disabled={props.disabled ?? false} />
+    </div>
+  );
+}
+
+/**
+ * The tag field: none, a few, so many they fold, read-only.
+ *
+ * @returns The samples.
+ */
+export function TagFieldSamples() {
+  return (
+    <QueryClientProvider client={TAG_SAMPLE_CACHE}>
+      <div className="flex flex-wrap gap-6">
+        <TagFieldSample title="No tags" start={[]} />
+        <TagFieldSample title="A few" start={['t1', 't3']} />
+        <TagFieldSample title="Folded to two rows" start={FEW_TAGS.map((tag) => tag.id)} />
+        <TagFieldSample title="Read-only" start={['t2', 't5']} disabled />
       </div>
     </QueryClientProvider>
   );
