@@ -2150,6 +2150,18 @@
   }
 }
 
+/* A dialog shown as a sheet on a phone leaves downwards, the way it came. */
+.modal-ghost[data-sheet] {
+  animation: sheet-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
+}
+
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    translate: 0 40%;
+  }
+}
+
 /* One dialog taking the place of another keeps the backdrop: whole at once, and taken off the copy. */
 dialog[data-replaces]::backdrop {
   animation: none;

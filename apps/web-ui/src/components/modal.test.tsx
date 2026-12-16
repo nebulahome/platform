@@ -265,6 +265,7 @@ describe('Modal motion', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     Reflect.deleteProperty(HTMLElement.prototype, 'animate');
     delete document.documentElement.dataset['motion'];
   });
@@ -301,6 +302,30 @@ describe('Modal motion', () => {
 
     expect(animate).not.toHaveBeenCalled();
     tile.remove();
+  });
+
+  it('moves between views at their own pace, and marks a phone sheet', () => {
+    const phone = globalThis.matchMedia;
+
+    // A phone's width, and no wish for less motion.
+    vi.spyOn(globalThis, 'matchMedia').mockImplementation((query: string) =>
+      Object.assign(phone(query), { matches: query.includes('max-width') }),
+    );
+
+    render(
+      <Modal isOpen onClose={vi.fn()} title="Kitchen" layout="card" view="room" isSheetOnPhone>
+        <p>the room</p>
+      </Modal>,
+    );
+
+    const dialog = screen.getByRole('dialog', { hidden: true });
+
+    expect(dialog.className).toContain('duration-280');
+    expect(dialog.hasAttribute('data-sheet')).toBe(true);
+    expect(animate.mock.calls[0]?.[0]).toEqual([
+      { transform: 'translateY(100%)' },
+      { transform: 'none' },
+    ]);
   });
 
   it('fades the new content in when the view changes', () => {

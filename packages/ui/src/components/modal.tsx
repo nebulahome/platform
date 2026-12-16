@@ -628,6 +628,8 @@ export function Modal(props: ModalProps) {
       !isSheet && origin?.isConnected === true && !isMotionReduced() ? origin : undefined;
 
     element.toggleAttribute('data-grows', isSheet || from !== undefined);
+    // Its copy closes as a sheet too: down and out (`sheet-out`).
+    element.toggleAttribute('data-sheet', isSheet);
     openModal(element);
 
     if (isSheet) {
@@ -937,7 +939,11 @@ export function Modal(props: ModalProps) {
             : dialogBox({ size }),
           isFollowing &&
             cn(
-              'transition-[height,width] duration-250 ease-out data-moving:overflow-hidden data-still:transition-none',
+              'transition-[height,width] data-moving:overflow-hidden data-still:transition-none',
+              // Moving from one view to another, the card goes at the views' own pace.
+              view === undefined
+                ? 'duration-250 ease-out'
+                : 'duration-280 ease-[cubic-bezier(0.16,1,0.3,1)]',
               layout === 'card' ? 'h-[min(var(--modal-height),88vh)]' : 'h-(--modal-height)',
             ),
           isSheetOnPhone && SHEET_ON_PHONE,
