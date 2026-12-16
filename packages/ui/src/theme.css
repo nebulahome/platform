@@ -591,6 +591,15 @@
 
   /** A panel leaving the way it came: up and out, quicker than it arrived. */
   --animate-fall: fall 110ms ease-in forwards;
+
+  /** A status dot of something under way (the map being saved): it dims and comes back. */
+  --animate-blink: blink 1s ease-in-out infinite alternate;
+}
+
+@keyframes blink {
+  to {
+    opacity: 0.3;
+  }
 }
 
 @keyframes fall {
