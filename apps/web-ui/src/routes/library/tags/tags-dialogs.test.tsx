@@ -294,7 +294,7 @@ describe('what a tag groups', () => {
     });
   });
 
-  it('asks what a new tag groups once it is made, with Skip to leave it empty', async () => {
+  it('shuts the dialog once a tag is made, and says so', async () => {
     const made = {
       ...TAG_SAMPLE_TAGS[0]!,
       id: 't11',
@@ -306,6 +306,8 @@ describe('what a tag groups', () => {
 
     vi.mocked(createTag).mockResolvedValue(made);
     vi.mocked(fetchTags).mockResolvedValue([...TAG_SAMPLE_TAGS, made]);
+    const success = vi.spyOn(toast, 'success');
+
     renderPage();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'New tag' })[0]!);
@@ -314,20 +316,11 @@ describe('what a tag groups', () => {
     });
     fireEvent.click(within(dialog()).getByRole('button', { name: 'Create tag', hidden: true }));
 
-    const heading = await within(dialog()).findByRole('heading', {
-      name: 'What Giardino groups',
-      hidden: true,
-    });
-
-    expect(heading).toBeTruthy();
-    expect(dialog().textContent).toContain('Tag made.');
-    // The first colour no tag has, and the icon the name suggests.
-    expect(createTag).toHaveBeenCalledWith({ name: 'Giardino', color: 'lime', icon: 'trees' });
-
-    fireEvent.click(within(dialog()).getByRole('button', { name: 'Skip', hidden: true }));
-
     await waitFor(() => {
       expect(screen.queryByRole('dialog', { hidden: true })).toBeNull();
     });
+    // The first colour no tag has, and the icon the name suggests; no "What Giardino groups".
+    expect(createTag).toHaveBeenCalledWith({ name: 'Giardino', color: 'lime', icon: 'trees' });
+    expect(success).toHaveBeenCalledWith({ title: 'Created Giardino' });
   });
 });

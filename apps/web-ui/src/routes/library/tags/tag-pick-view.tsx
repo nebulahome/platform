@@ -43,9 +43,6 @@ export type TagPickView = {
   readonly kind: 'pick';
   readonly tagId: string;
 
-  /** Just made: "Tag made.", and Skip for Cancel. */
-  readonly fresh: boolean;
-
   /** The devices and the entities ticked now. */
   readonly devices: readonly string[];
   readonly entities: readonly string[];
@@ -75,14 +72,13 @@ const PHONE_QUERY = '(max-width: 639.98px)';
  * @param tag - The tag.
  * @param house - The house.
  * @param options - How it opened.
- * @param options.fresh - The tag was just made.
  * @param options.back - The view Cancel goes back to.
  * @returns The view.
  */
 export function tagPickView(
   tag: TagView,
   house: TagHouse,
-  options: { readonly fresh?: boolean; readonly back?: TagsView } = {},
+  options: { readonly back?: TagsView } = {},
 ): TagPickView {
   const carriers = carriersOf(tag, house);
   const devices = carriers.devices.map((device) => device.id);
@@ -96,7 +92,6 @@ export function tagPickView(
   return {
     kind: 'pick',
     tagId: tag.id,
-    fresh: options.fresh ?? false,
     devices,
     entities,
     savedDevices: devices,
@@ -619,7 +614,7 @@ export function tagPickFrame(
   return {
     key: `pick:${tag.id}`,
     title: t('library.tags.whatGroups', 'What {{name}} groups', { name: tag.name }),
-    description: view.fresh ? `${t('library.tags.tagMade', 'Tag made.')} ${state}` : state,
+    description: state,
     lead: (
       <ModalMark tagColor={tag.color}>
         <TagGlyph icon={tag.icon} icons={context.tagIcons} size={21} />
@@ -642,7 +637,7 @@ export function tagPickFrame(
         }
       >
         <Button variant="ghost" disabled={view.isBusy} onClick={context.cancel}>
-          {view.fresh ? t('library.tags.skip', 'Skip') : t('common.cancel', 'Cancel')}
+          {t('common.cancel', 'Cancel')}
         </Button>
         <Button
           disabled={changes.length === 0}

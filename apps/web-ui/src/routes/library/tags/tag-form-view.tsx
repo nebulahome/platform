@@ -22,7 +22,6 @@ import {
   TagFormFields,
   type TagDraft,
 } from '@/routes/library/tag-form';
-import { tagPickView } from '@/routes/library/tags/tag-pick-view';
 import type { TagsDialogContext, TagsFrame, TagsView } from '@/routes/library/tags/tags-dialogs';
 import { describeTagLong, rolesCarrying } from '@/routes/library/tags/use-tag-carriers';
 
@@ -168,7 +167,7 @@ export function tagFormFrame(view: TagFormView, context: TagsDialogContext): Tag
     context.update('form', (current) => ({ ...current, ...patch }));
   };
 
-  /** Makes the tag, then asks what it groups. */
+  /** Makes the tag, then shuts the dialog with its tile ringing. */
   const create = async (): Promise<void> => {
     const icon = storedIconOf(view.draft);
 
@@ -183,8 +182,8 @@ export function tagFormFrame(view: TagFormView, context: TagsDialogContext): Tag
 
       context.onCreated();
       context.pulse(made.id);
-      // Made: what does it group? From here Skip shuts the dialog - there is no way back.
-      context.go(tagPickView(made, context.house, { fresh: true }));
+      context.closeAll();
+      toast.success({ title: t('library.tags.created', 'Created {{name}}', { name }) });
     } catch (error) {
       patch({ isBusy: false, problem: toMessage(error) });
     }
@@ -323,10 +322,7 @@ export function tagFormFrame(view: TagFormView, context: TagsDialogContext): Tag
         : t('library.tags.editTagTitle', 'Edit tag'),
     description:
       tag === undefined
-        ? t(
-            'library.tags.formIntro',
-            'A name, an icon and a colour. Next you choose what it groups.',
-          )
+        ? t('library.tags.formIntro', 'A name, an icon and a colour.')
         : t('library.tags.onUse', 'On {{use}}.', { use: describeTagLong(tag) }),
     size: 'brief',
     body: <TagFormBody view={view} context={context} onSubmit={submit} />,

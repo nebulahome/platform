@@ -311,10 +311,6 @@ const DIALOG_SAMPLES: readonly { readonly label: string; readonly view: TagsView
     label: 'Delete Ospiti (role)',
     view: { ...editTagForm(sampleTag('Ospiti')), isConfirming: true },
   },
-  {
-    label: 'What aaa groups (just made)',
-    view: tagPickView(sampleTag('aaa'), SAMPLE_HOUSE, { fresh: true }),
-  },
   { label: 'What Clima groups', view: tagPickView(sampleTag('Clima'), SAMPLE_HOUSE) },
   {
     label: 'What Clima groups, searched',
