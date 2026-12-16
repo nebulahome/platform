@@ -2113,6 +2113,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Check group and row"
+          note="A foldable group whose heading tick is mixed while some lights are ticked; a plain group naming its rows; rows with a badge, a chosen ground and a button outside the tick."
+        >
+          <PickerKit.CheckGroupSample />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >

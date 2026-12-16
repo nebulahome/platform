@@ -9,7 +9,9 @@ import {
   AddTile,
   AppIcon,
   Button,
+  CheckGroup,
   CheckMark,
+  CheckRow,
   cn,
   ColorSwatches,
   GROUP_TILE_GRID,
@@ -469,6 +471,105 @@ export function AddTileSample() {
         ))}
         onPress={IGNORE}
       />
+    </div>
+  );
+}
+
+/**
+ * Groups of rows to tick: a foldable group whose tick is mixed, a plain group naming its rows, and
+ * rows with a badge and a button of their own.
+ *
+ * @returns The sample.
+ */
+export function CheckGroupSample() {
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set(['lamp']));
+  const [isOpen, setOpen] = useState(true);
+  const lights = ['lamp', 'ceiling', 'strip'];
+  const onCount = lights.filter((light) => ticked.has(light)).length;
+
+  /**
+   * Ticks or unticks one row.
+   *
+   * @param key - The row.
+   */
+  const toggle = (key: string): void => {
+    const next = new Set(ticked);
+
+    if (next.has(key)) {
+      next.delete(key);
+    } else {
+      next.add(key);
+    }
+
+    setTicked(next);
+  };
+
+  return (
+    <div className="flex w-full max-w-md flex-col rounded-card border border-border bg-surface px-4">
+      <CheckGroup
+        label="Lights"
+        summary={`${String(onCount)} of 3`}
+        isSummaryLit={onCount > 0}
+        state={onCount === 0 ? false : onCount === lights.length ? true : 'mixed'}
+        onToggle={() => {
+          setTicked(onCount === lights.length ? new Set() : new Set(lights));
+        }}
+        checkLabel="Every light"
+        isOpen={isOpen}
+        onOpenChange={setOpen}
+      >
+        {lights.map((light) => (
+          <CheckRow
+            key={light}
+            state={ticked.has(light)}
+            onToggle={() => {
+              toggle(light);
+            }}
+            label={`Select ${light}`}
+            lead={
+              <IconWell size={32}>
+                <AppIcon id="house" size={16} />
+              </IconWell>
+            }
+            title={light}
+            subtitle="Light · Shelly"
+          />
+        ))}
+      </CheckGroup>
+      <CheckGroup label="Kitchen" note="Ground floor" summary="2 devices">
+        <CheckRow
+          state
+          onToggle={IGNORE}
+          label="Select Kettle"
+          lead={
+            <IconWell size={32}>
+              <AppIcon id="house" size={16} />
+            </IconWell>
+          }
+          title="Kettle"
+          subtitle="Plug or switch"
+          badge={<span className="text-caption text-success">Added</span>}
+          isSelected
+          trailing={
+            <Button variant="ghost" size="compact">
+              Choose room
+            </Button>
+          }
+        />
+        <CheckRow
+          state={false}
+          onToggle={IGNORE}
+          label="Select Power"
+          lead={
+            <IconWell size={28} shape="round">
+              <AppIcon id="house" size={14} />
+            </IconWell>
+          }
+          title="Power"
+          subtitle="Entity of Kettle"
+          badge={<span className="text-caption text-danger">Removed</span>}
+        />
+      </CheckGroup>
     </div>
   );
 }

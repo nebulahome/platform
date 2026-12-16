@@ -85,6 +85,12 @@ export { Callout, type CalloutProps } from './components/callout.js';
 export { Card, CardHead, type CardHeadProps, type CardProps } from './components/card.js';
 export { CardHeading, type CardHeadingProps } from './components/card-heading.js';
 export { CatalogueIcon, type CatalogueIconProps } from './components/catalogue-icon.js';
+export {
+  CheckGroup,
+  CheckRow,
+  type CheckGroupProps,
+  type CheckRowProps,
+} from './components/check-group.js';
 export { Checkbox, type CheckboxProps } from './components/checkbox.js';
 export { CheckMark, type CheckMarkProps } from './components/check-mark.js';
 export { Collapse, type CollapseProps } from './components/collapse.js';
