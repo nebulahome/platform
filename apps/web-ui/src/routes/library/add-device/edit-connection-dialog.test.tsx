@@ -7,10 +7,10 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { SetupField } from '@nebulahome/contracts';
+import type { ConnectionView, DeviceView, SetupField } from '@nebulahome/contracts';
 
-import { beginConnectionEdit } from '@/library/api';
-import { aConnection, aDevice, aVendor } from '@/testing/fixtures';
+import { beginConnectionEdit, fetchAreas } from '@/library/api';
+import { aConnection, aDevice, anArea, aVendor } from '@/testing/fixtures';
 
 import { EditConnectionDialog } from './edit-connection-dialog';
 
@@ -18,6 +18,7 @@ vi.mock('@/library/api', async (original) => ({
   ...(await original<object>()),
   fetchDiscovered: vi.fn(() => Promise.resolve([])),
   fetchIcons: vi.fn(() => Promise.resolve({ items: [], total: 0 })),
+  fetchAreas: vi.fn(() => Promise.resolve([])),
   beginConnectionEdit: vi.fn(),
   cancelPairing: vi.fn(() => Promise.resolve()),
 }));
@@ -42,15 +43,25 @@ const DEVICE = aDevice({
   transportConfig: { host: '192.168.1.61', password: '' },
 });
 
-/** Draws the dialog for the coffee machine. */
-function renderDialog(): void {
+/**
+ * Draws the dialog.
+ *
+ * @param device - The device; the coffee machine unless said.
+ * @param connection - What reaches it.
+ * @param vendor - What differs in its vendor.
+ */
+function renderDialog(
+  device: DeviceView = DEVICE,
+  connection: ConnectionView = CONNECTION,
+  vendor: Parameters<typeof aVendor>[0] = {},
+): void {
   render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
         <EditConnectionDialog
-          device={DEVICE}
-          vendor={aVendor({ connections: [CONNECTION] })}
-          connection={CONNECTION}
+          device={device}
+          vendor={aVendor({ connections: [connection], ...vendor })}
+          connection={connection}
           onClose={vi.fn()}
         />
       </MemoryRouter>
@@ -105,5 +116,71 @@ describe('changing a connection', () => {
     expect(await screen.findByText('This address is another device (H&T Gen3).')).toBeTruthy();
     expect(screen.getByText('Coffee machine stays at 192.168.1.61.')).toBeTruthy();
     expect(screen.queryByText('Saved')).toBeNull();
+  });
+
+  it('keeps a weather place where it is, when that is not the house', async () => {
+    vi.mocked(fetchAreas).mockResolvedValue([
+      anArea('home', 'house', null, { latitude: 45.4642, longitude: 9.19 }),
+    ]);
+    renderDialog(
+      aDevice({ connectionId: 'place', transportConfig: { latitude: 41.9, longitude: 12.5 } }),
+      aConnection({
+        id: 'place',
+        kind: 'service',
+        fields: [
+          {
+            key: 'latitude',
+            use: 'latitude',
+            type: 'number',
+            isInteger: false,
+            label: 'Latitude',
+            isRequired: true,
+          },
+          {
+            key: 'longitude',
+            use: 'longitude',
+            type: 'number',
+            isInteger: false,
+            label: 'Longitude',
+            isRequired: true,
+          },
+        ],
+      }),
+    );
+
+    expect(
+      (await screen.findByRole('radio', { name: /Another location/u })).getAttribute(
+        'aria-checked',
+      ),
+    ).toBe('true');
+    expect(screen.getByLabelText<HTMLInputElement>('Latitude').value).toBe('41.9');
+    expect(screen.getByLabelText<HTMLInputElement>('Longitude').value).toBe('12.5');
+  });
+
+  it('does not offer to take a password from an account, which only adding does', () => {
+    renderDialog(
+      DEVICE,
+      aConnection({
+        fields: FIELDS.map((field) =>
+          field.key === 'password' ? { ...field, fromAccount: true } : field,
+        ),
+      }),
+      {
+        accounts: [
+          {
+            vendorId: 'shelly',
+            id: 'bobby',
+            label: 'bobby@casa.lan',
+            status: 'connected',
+            lastError: null,
+            connectedAt: new Date(),
+            updatedAt: new Date(),
+          },
+        ],
+      },
+    );
+
+    expect(screen.queryByRole('radio', { name: /From my/u })).toBeNull();
+    expect(screen.getByLabelText('Password')).toBeTruthy();
   });
 });

@@ -21,7 +21,7 @@ import type {
   SetupField,
   SetupGroup,
 } from '@nebulahome/contracts';
-import { AppIcon, ChoiceCard, Segmented } from '@nebulahome/ui';
+import { AppIcon, ChoiceCard, FieldShell, Segmented } from '@nebulahome/ui';
 
 import { relativeTime } from '@/lib/format-time';
 import { signalled } from '@/lib/signalled';
@@ -56,12 +56,13 @@ export type ConnectionFieldsProps = {
   readonly fromAccount: Readonly<Record<string, string>>;
 
   /**
-   * Called when a field is switched between typed and taken from an account.
+   * Called when a field is switched between typed and taken from an account. Absent where it can
+   * only be typed - a change of connection - and the switch is then not offered.
    *
    * @param key - The field.
    * @param accountId - The account it is taken from, or null to type it.
    */
-  readonly onFromAccountChange: (key: string, accountId: string | null) => void;
+  readonly onFromAccountChange?: (key: string, accountId: string | null) => void;
 
   /** Secrets the device already has, which a blank leaves as they are: a change of connection. */
   readonly kept?: readonly string[];
@@ -95,7 +96,7 @@ const isSuggested = (candidate: DiscoveredDevice, typed: string): boolean => {
  */
 export function ConnectionFields(props: ConnectionFieldsProps) {
   const { t } = useTranslation();
-  const { vendor, connection, draft, errors, onChange, fromAccount } = props;
+  const { vendor, connection, draft, errors, onChange, fromAccount, onFromAccountChange } = props;
   const hasSuggestions = props.hasSuggestions ?? false;
   const fields = useMemo(() => translatedFields(connection.fields), [connection.fields]);
   const host = fields.find((field) => field.use === 'host' && field.type === 'text');
@@ -112,7 +113,18 @@ export function ConnectionFields(props: ConnectionFieldsProps) {
     house.longitude == null
       ? null
       : { latitude: house.latitude, longitude: house.longitude, name: house.name };
-  const [isElsewhere, setElsewhere] = useState(false);
+  // Null until one of the two is picked: a place that already has coordinates is where they say,
+  // and one being added starts at the house.
+  const [pickedElsewhere, setElsewhere] = useState<boolean | null>(null);
+  const [startsAt] = useState(() => ({
+    latitude: String(latitude === undefined ? '' : (draft[latitude.key] ?? '')),
+    longitude: String(longitude === undefined ? '' : (draft[longitude.key] ?? '')),
+  }));
+  const isElsewhere =
+    pickedElsewhere ??
+    ((startsAt.latitude !== '' || startsAt.longitude !== '') &&
+      (startsAt.latitude !== String(housePosition?.latitude) ||
+        startsAt.longitude !== String(housePosition?.longitude)));
   const isAtHouse = housePosition !== null && !isElsewhere;
 
   // The house's location arrives with the areas: it fills the two fields while it is the one picked.
@@ -207,7 +219,9 @@ export function ConnectionFields(props: ConnectionFieldsProps) {
     ),
   };
   const fillable =
-    accounts.length === 0 ? [] : fields.filter((field) => field.fromAccount === true);
+    accounts.length === 0 || onFromAccountChange === undefined
+      ? []
+      : fields.filter((field) => field.fromAccount === true);
 
   return (
     <div className="flex flex-col gap-4">
@@ -293,24 +307,27 @@ export function ConnectionFields(props: ConnectionFieldsProps) {
       )}
 
       {fillable.map((field: SetupField) => (
-        <Segmented
-          key={field.key}
-          label={field.label}
-          options={[
-            { value: '', label: t('library.addDevice.typeIt', 'Type it') },
-            {
-              value: accounts[0]?.id ?? '',
-              label: t('library.addDevice.fromMyAccount', 'From my {{account}}', {
-                account: accountName,
-              }),
-            },
-          ]}
-          value={fromAccount[field.key] ?? ''}
-          onChange={(value) => {
-            props.onFromAccountChange(field.key, value === '' ? null : value);
-          }}
-          isFilled
-        />
+        <FieldShell key={field.key} label={field.label}>
+          {() => (
+            <Segmented
+              label={field.label}
+              options={[
+                { value: '', label: t('library.addDevice.typeIt', 'Type it') },
+                {
+                  value: accounts[0]?.id ?? '',
+                  label: t('library.addDevice.fromMyAccount', 'From my {{account}}', {
+                    account: accountName,
+                  }),
+                },
+              ]}
+              value={fromAccount[field.key] ?? ''}
+              onChange={(value) => {
+                onFromAccountChange?.(field.key, value === '' ? null : value);
+              }}
+              isFilled
+            />
+          )}
+        </FieldShell>
       ))}
 
       {rest.fields.length === 0 ? null : (

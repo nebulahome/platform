@@ -15,7 +15,7 @@ import type {
   JsonObject,
   PairingStep,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, FormMessage, Modal } from '@nebulahome/ui';
+import { Button, Callout, FormMessage, Modal, ModalActions, ModalMark } from '@nebulahome/ui';
 
 import { beginConnectionEdit, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { initialDraft, keptSecrets, toValues, type SetupDraft } from '@/library/setup-values';
@@ -117,37 +117,33 @@ export function EditConnectionDialog(props: EditConnectionDialogProps) {
         : {
             description: [device.name, device.model ?? device.driverName].join(' · '),
             lead: (
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-inner border border-border-strong bg-surface-raised text-foreground-muted">
-                <DeviceIcon icon={icons.get(device.icon ?? '')} device={device} size={18} />
-              </span>
+              <ModalMark>
+                <DeviceIcon icon={icons.get(device.icon ?? '')} device={device} size={20} />
+              </ModalMark>
             ),
           })}
       footer={
         isSaved ? (
-          <>
-            <span />
+          <ModalActions>
             <Button variant="ghost" onClick={onClose}>
               {t('common.close', 'Close')}
             </Button>
-          </>
+          </ModalActions>
         ) : (
-          <>
-            <span />
-            <span className="flex items-center gap-2">
-              <Button variant="bare" onClick={onClose}>
-                {t('common.cancel', 'Cancel')}
+          <ModalActions>
+            <Button variant="bare" onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+            {stage.kind === 'link' ? null : (
+              <Button
+                isBusy={pairing.isBusy && pairing.busyAction === null}
+                disabled={pairing.isBusy}
+                onClick={save}
+              >
+                {t('common.save', 'Save')}
               </Button>
-              {stage.kind === 'link' ? null : (
-                <Button
-                  isBusy={pairing.isBusy && pairing.busyAction === null}
-                  disabled={pairing.isBusy}
-                  onClick={save}
-                >
-                  {t('common.save', 'Save')}
-                </Button>
-              )}
-            </span>
-          </>
+            )}
+          </ModalActions>
         )
       }
     >
@@ -175,7 +171,6 @@ export function EditConnectionDialog(props: EditConnectionDialogProps) {
               setDraft((current) => ({ ...current, [key]: value }));
             }}
             fromAccount={{}}
-            onFromAccountChange={() => undefined}
             kept={kept}
           />
         </fieldset>
@@ -184,22 +179,17 @@ export function EditConnectionDialog(props: EditConnectionDialogProps) {
       <PairingSteps pairing={pairing} />
 
       {isSaved && device !== null ? (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-inner border border-success/35 bg-success/8 px-4 py-3"
+        <Callout
+          tone="success"
+          icon="circle-check"
+          title={t('library.editConnection.saved', 'Saved')}
         >
-          <AppIcon id="circle-check" size={16} className="mt-0.5 shrink-0 text-success" />
-          <span className="flex flex-col gap-0.5">
-            <span className="text-ui font-medium text-foreground">
-              {t('library.editConnection.saved', 'Saved')}
-            </span>
-            <span className="text-ui-sm text-foreground-muted">
-              {t('library.editConnection.restarts', '{{name}} restarts on its new connection.', {
-                name: device.name,
-              })}
-            </span>
-          </span>
-        </div>
+          <p className="text-ui-sm text-foreground-muted">
+            {t('library.editConnection.restarts', '{{name}} restarts on its new connection.', {
+              name: device.name,
+            })}
+          </p>
+        </Callout>
       ) : null}
 
       {failure === null ? null : <FormMessage>{failure}</FormMessage>}
