@@ -28,7 +28,7 @@ import {
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { LibraryPage } from '@/routes/library/library-page';
 import { TagDialog, type TagDialogTarget } from '@/routes/library/tag-dialog';
-import { TagFilterButton } from '@/routes/library/tag-filter';
+import { TagFilterButton } from '@/routes/library/tag-filter-button';
 import { TAG_COLUMNS, TagRow } from '@/routes/library/tag-row';
 import { useTags } from '@/routes/library/use-tags';
 

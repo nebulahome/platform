@@ -1,127 +1,180 @@
 /**
- * The filter on the tags page: which colour, and what the tag is on.
+ * The Tag facet of a filter: a trigger that says what is chosen ("Any", "Esterno, Notte",
+ * "Esterno +2") and the tag picker panel with a tick per tag, "No tag" for things with none, and
+ * Clear. Several tags mean any of them; the choice applies as it is ticked.
  *
- * The colour is a dropdown of the twelve, each with its dot; what a tag is on is four words,
- * segmented. The button and the sheet are the library's shared shell.
+ * It lists the tags the caller counts (those in use where it filters), plus any chosen tag no longer
+ * counted, so it can still be unticked.
  */
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
+import type { TagView } from '@nebulahome/contracts';
 import {
-  cn,
-  Facet,
-  Segmented,
-  SelectField,
-  TAG_FILL_CLASSES,
-  type SelectOption,
+  AppIcon,
+  CatalogueIcon,
+  IconWell,
+  PickerFooterClear,
+  PickerPanel,
+  PickerTrigger,
+  type PickerOption,
 } from '@nebulahome/ui';
 
-import { defineMessage, type Message, text, translate } from '@/i18n/messages';
-import { tagColorName } from '@/lib/tag-color-names';
-import { OPEN_TAG_FILTER, type TagFilter, type TagUsage } from '@/library/tag-filters';
-import { FilterSheet } from '@/routes/library/filter-sheet';
+import { foldForSearch } from '@/lib/search-text';
+import { byTagName, NO_TAG, TAG_ICON_FALLBACK } from '@/lib/tag-icons';
+import { useCatalogueIcons } from '@/routes/library/device-icon';
+import { useTags } from '@/routes/library/use-tags';
 
-/**
- * The colours, with any first, each shown as well as named.
- *
- * @returns The choices, in the reader's language.
- */
-function colorOptions(): readonly SelectOption[] {
-  return [
-    { value: '', label: translate('library.tagFilter.anyColour', 'Any colour') },
-    ...TAG_COLORS.map((color) => ({
-      value: color,
-      label: tagColorName(color),
-      leading: (
-        <span
-          aria-hidden="true"
-          className={cn('size-2 shrink-0 rounded-full', TAG_FILL_CLASSES[color])}
-        />
-      ),
-    })),
-  ];
-}
+/** What the facet needs. */
+export type TagFilterProps = {
+  /** The facet's name: "Tag". */
+  readonly label: string;
 
-/** What a tag may be on. The facet above says "On"; these do not say it again. */
-const USAGES: readonly { readonly value: TagUsage; readonly label: Message }[] = [
-  { value: 'any', label: defineMessage('common.any', 'Any') },
-  { value: 'devices', label: defineMessage('library.tagFilter.devices', 'Devices') },
-  { value: 'entities', label: defineMessage('library.tagFilter.entities', 'Entities') },
-  { value: 'unused', label: defineMessage('library.tagFilter.nothing', 'Nothing') },
-];
+  /** The chosen tag ids; {@link NO_TAG} for "No tag". */
+  readonly values: readonly string[];
 
-/**
- * Reads a dropdown value back as a colour, or blank.
- *
- * @param value - What the dropdown chose.
- * @returns The colour it names, or blank for any.
- */
-function toColor(value: string): TagColor | '' {
-  return TAG_COLORS.find((color) => color === value) ?? '';
-}
+  /** Called with the choice as it should now be. */
+  readonly onChange: (values: string[]) => void;
 
-/**
- * Reads a segmented value back as a usage.
- *
- * @param value - What was chosen.
- * @returns The usage it names, or any.
- */
-function toUsage(value: string): TagUsage {
-  return USAGES.find((usage) => usage.value === value)?.value ?? 'any';
-}
+  /** How many things each tag id is on, where this filters; {@link NO_TAG}: how many have none. */
+  readonly counts: ReadonlyMap<string, number>;
 
-/** What the filter needs. */
-export type TagFilterButtonProps = {
-  readonly filter: TagFilter;
+  /** Says a count: "3 devices". */
+  readonly countWord: (count: number) => string;
 
-  /** Called with the filter as it now stands. */
-  readonly onChange: (filter: TagFilter) => void;
+  /** The "No tag" row's name; null for no such row. "No tag" when not said. */
+  readonly none?: string | null;
 };
 
 /**
- * Renders the button and its sheet.
+ * Renders the facet.
  *
- * @param props - See {@link TagFilterButtonProps}.
- * @returns The control.
+ * @param props - See {@link TagFilterProps}.
+ * @returns The trigger, and its panel when open.
  */
-export function TagFilterButton(props: TagFilterButtonProps) {
-  const { t } = useTranslation();
+export function TagFilter(props: TagFilterProps) {
+  const { t, i18n } = useTranslation();
+  const { label, values, onChange, counts, countWord } = props;
+  const noneLabel = props.none === undefined ? t('library.tagFilter.noTag', 'No tag') : props.none;
 
-  const { filter, onChange } = props;
-  const count = Number(filter.color !== '') + Number(filter.usage !== 'any');
+  const { tags } = useTags();
+  const icons = useCatalogueIcons(tags.map((tag) => tag.icon));
+  const trigger = useRef<HTMLButtonElement>(null);
+  const listId = useId();
+  const [isOpen, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+
+  const chosen = new Set(values);
+  const byId = new Map(tags.map((tag) => [tag.id, tag]));
+  const folded = foldForSearch(query.trim());
+
+  /**
+   * Draws a tag's glyph.
+   *
+   * @param tag - The tag.
+   * @returns Its catalogue icon, or the tag glyph.
+   */
+  const glyphOf = (tag: TagView) => {
+    const icon = tag.icon === null ? undefined : icons.get(tag.icon);
+
+    return icon === undefined ? (
+      <AppIcon id={TAG_ICON_FALLBACK} size={15} />
+    ) : (
+      <CatalogueIcon node={icon.node} frame={icon.frame} size={15} />
+    );
+  };
+
+  const options: PickerOption[] = byTagName(tags, i18n.language)
+    .filter((tag) => counts.has(tag.id) || chosen.has(tag.id))
+    .filter((tag) => foldForSearch(tag.name).includes(folded))
+    .map((tag) => ({
+      value: tag.id,
+      label: tag.name,
+      lead: (
+        <IconWell size={28} tagColor={tag.color}>
+          {glyphOf(tag)}
+        </IconWell>
+      ),
+      meta: countWord(counts.get(tag.id) ?? 0),
+    }));
+
+  const leading: PickerOption[] =
+    noneLabel !== null && counts.has(NO_TAG)
+      ? [
+          {
+            value: NO_TAG,
+            label: noneLabel,
+            lead: (
+              <IconWell size={28} look="dashed">
+                <AppIcon id="tag-x" size={15} />
+              </IconWell>
+            ),
+            meta: countWord(counts.get(NO_TAG) ?? 0),
+          },
+        ]
+      : [];
+
+  const names = values.flatMap((value) => {
+    const name = value === NO_TAG ? noneLabel : byId.get(value)?.name;
+
+    return name === undefined || name === null ? [] : [name];
+  });
+  const summary =
+    names.length === 0
+      ? { text: t('library.tagFilter.any', 'Any'), more: 0, isEmpty: true }
+      : names.length <= 2
+        ? { text: names.join(', '), more: 0, isEmpty: false }
+        : { text: names[0] ?? '', more: names.length - 1, isEmpty: false };
 
   return (
-    <FilterSheet
-      label={t('library.tagFilter.narrowTheTags', 'Narrow the tags')}
-      count={count}
-      onClear={() => {
-        onChange({ ...OPEN_TAG_FILTER, search: filter.search });
-      }}
-    >
-      <Facet title={t('library.tagFilter.colour', 'Colour')}>
-        <SelectField
-          label={t('library.tagFilter.colour', 'Colour')}
-          isLabelHidden
-          size="compact"
-          options={colorOptions()}
-          value={filter.color}
-          onChange={(value) => {
-            onChange({ ...filter, color: toColor(value) });
-          }}
-        />
-      </Facet>
-      <Facet title={t('common.on', 'On')}>
-        <Segmented
-          label={t('common.on', 'On')}
-          size="compact"
-          isFilled
-          options={USAGES.map((usage) => ({ ...usage, label: text(usage.label) }))}
-          value={filter.usage}
-          onChange={(value) => {
-            onChange({ ...filter, usage: toUsage(value) });
-          }}
-        />
-      </Facet>
-    </FilterSheet>
+    <>
+      <PickerTrigger
+        ref={trigger}
+        look="facet"
+        listId={listId}
+        isOpen={isOpen}
+        onToggle={() => {
+          setQuery('');
+          setOpen(!isOpen);
+        }}
+        label={label}
+        summary={summary}
+      />
+      <PickerPanel
+        anchor={trigger}
+        isOpen={isOpen}
+        onClose={() => {
+          setOpen(false);
+        }}
+        listId={listId}
+        label={label}
+        query={query}
+        onQueryChange={setQuery}
+        searchLabel={t('library.tagFilter.searchTags', 'Search tags')}
+        searchPlaceholder={t('library.tagFilter.searchTags', 'Search tags')}
+        leading={leading}
+        sections={[{ id: 'tags', options }]}
+        emptyText={t('library.tagFilter.noTagCalled', 'No tag called “{{name}}”.', {
+          name: query.trim(),
+        })}
+        selection={{ mode: 'multiple', values: chosen }}
+        onActivate={(option) => {
+          onChange(
+            chosen.has(option.value)
+              ? values.filter((value) => value !== option.value)
+              : [...values, option.value],
+          );
+        }}
+        footer={
+          <PickerFooterClear
+            count={values.length}
+            onClear={() => {
+              onChange([]);
+            }}
+          />
+        }
+        width={340}
+      />
+    </>
   );
 }

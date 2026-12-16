@@ -5547,12 +5547,16 @@
       "whatTagsDo": "I tag raggruppano dispositivi ed entità tra le stanze, per automazioni, scene e filtri."
     },
     "tagFilter": {
+      "any": "Qualsiasi",
       "anyColour": "Qualsiasi colore",
       "colour": "Colore",
       "devices": "Dispositivi",
       "entities": "Entità",
       "narrowTheTags": "Filtra i tag",
-      "nothing": "Niente"
+      "noTag": "Nessun tag",
+      "noTagCalled": "Nessun tag chiamato “{{name}}”.",
+      "nothing": "Niente",
+      "searchTags": "Cerca tag"
     },
     "tagForm": {
       "clash": "C'è già un tag chiamato “{{name}}”.",
