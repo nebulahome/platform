@@ -35,8 +35,8 @@ export type CollapseProps = {
   readonly children: ReactNode;
 
   /**
-   * How it slides: `brisk`, the default, 250 ms easing out; `calm`, 300 ms on the pickers' curve -
-   * a group of rows folding.
+   * How it slides: `brisk`, the default, 250 ms easing out; `calm`, 300 ms easing in and out - a
+   * group of rows folding, as quick to open as to close.
    */
   readonly pace?: 'brisk' | 'calm';
 };
@@ -64,7 +64,8 @@ export function Collapse(props: CollapseProps) {
       className={cn(
         'grid transition-[grid-template-rows,opacity] motion-reduce:transition-none',
         pace === 'calm'
-          ? 'duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
+          ? // Symmetric: the pickers' steep curve threw a fold open far faster than it shut.
+            'duration-300 ease-[cubic-bezier(0.4,0,0.2,1)]'
           : 'duration-250 ease-out',
         isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
       )}
