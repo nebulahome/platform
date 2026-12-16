@@ -576,6 +576,52 @@
   --animate-shimmer: shimmer 2s linear infinite;
   --animate-enter: enter 0.8s cubic-bezier(0.2, 0.7, 0.2, 1) both;
   --animate-arrive: arrive 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+
+  /*
+   * The pickers and the group tiles (Areas, Tags): an icon that changes with a name grows into
+   * place; a tile just made, saved or moved rings once; a picker's panel slides to a form and
+   * back; a picker's face fades in with what was just picked.
+   */
+  --animate-icon-swap: icon-swap 280ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-tile-pulse: tile-pulse 900ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-picker-in-right: picker-in-right 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-picker-in-left: picker-in-left 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-picker-swap: picker-swap 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes icon-swap {
+  from {
+    transform: scale(0.4);
+  }
+}
+
+@keyframes tile-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-primary) 60%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 14px color-mix(in srgb, var(--color-primary) 0%, transparent);
+  }
+}
+
+@keyframes picker-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+
+@keyframes picker-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+
+@keyframes picker-swap {
+  from {
+    opacity: 0.35;
+  }
 }
 
 /* The core of the mark breathing while Nebula Home works on itself. */

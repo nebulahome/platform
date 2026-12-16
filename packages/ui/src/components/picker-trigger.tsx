@@ -140,7 +140,7 @@ export function PickerTrigger(props: PickerTriggerProps) {
         <>
           <span
             key={typeof value === 'string' ? value : undefined}
-            className="animate-picker-swap flex min-w-0 grow items-center gap-2.5"
+            className="flex min-w-0 grow animate-picker-swap items-center gap-2.5"
           >
             {lead}
             <span className="flex min-w-0 items-baseline gap-2 truncate">

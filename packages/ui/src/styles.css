@@ -535,6 +535,11 @@
   [data-motion='reduced'] .animate-sweep,
   [data-motion='reduced'] .animate-shimmer,
   [data-motion='reduced'] .animate-enter,
+  [data-motion='reduced'] .animate-icon-swap,
+  [data-motion='reduced'] .animate-tile-pulse,
+  [data-motion='reduced'] .animate-picker-in-right,
+  [data-motion='reduced'] .animate-picker-in-left,
+  [data-motion='reduced'] .animate-picker-swap,
   [data-motion='reduced'] .animate-arrive {
     animation: none;
   }
@@ -557,6 +562,11 @@
     :root:not([data-motion='full']) .animate-sweep,
     :root:not([data-motion='full']) .animate-shimmer,
     :root:not([data-motion='full']) .animate-enter,
+    :root:not([data-motion='full']) .animate-icon-swap,
+    :root:not([data-motion='full']) .animate-tile-pulse,
+    :root:not([data-motion='full']) .animate-picker-in-right,
+    :root:not([data-motion='full']) .animate-picker-in-left,
+    :root:not([data-motion='full']) .animate-picker-swap,
     :root:not([data-motion='full']) .animate-arrive {
       animation: none;
     }
@@ -812,6 +822,35 @@
   .add-tile:is(:hover, :focus-visible) .add-tile-glyph {
     opacity: 1;
     transform: none;
+  }
+
+  /*
+   * A row of a list moved through with the pointer or the keys (a picker's options, a row to
+   * tick): it lights at once and fades out behind the pointer in 140 ms. `data-active` is the row
+   * the keys have lit.
+   */
+  .row-lit {
+    transition:
+      background-color 140ms cubic-bezier(0.16, 1, 0.3, 1),
+      color 140ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .row-lit:hover,
+  .row-lit[data-active] {
+    background-color: var(--color-surface-raised);
+    color: var(--color-foreground);
+    transition-duration: 0s;
+  }
+
+  /* Less motion: tiles do not lift and rows do not fade, they simply change. */
+  [data-motion='reduced'] :is(.row-lit, .group-tile, .add-tile, .add-tile *) {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion='full']) :is(.row-lit, .group-tile, .add-tile, .add-tile *) {
+      transition: none;
+    }
   }
 }
 

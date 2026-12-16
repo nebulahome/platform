@@ -905,3 +905,50 @@ export function PickerTriggerSample() {
     </div>
   );
 }
+
+/** Icons the swap sample steps through. */
+const SWAP_ICONS = ['house', 'tag', 'search', 'pencil'] as const;
+
+/**
+ * Rows that light at once and fade out behind the pointer, and an icon that grows into place when
+ * it changes.
+ *
+ * @returns The sample.
+ */
+export function RowLitSample() {
+  const [step, setStep] = useState(0);
+  const icon = SWAP_ICONS[step % SWAP_ICONS.length] ?? 'house';
+
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <div className="flex w-64 flex-col rounded-card border border-border bg-surface p-1">
+        {SAMPLE_ROOMS.slice(0, 5).map((room) => (
+          <div
+            key={room}
+            className="row-lit flex min-h-9.5 items-center gap-2.5 rounded-chip py-1 pr-2.5 pl-1.5 text-ui text-foreground-muted"
+          >
+            <IconWell size={28}>
+              <AppIcon id="house" size={15} />
+            </IconWell>
+            {room}
+          </div>
+        ))}
+      </div>
+      <div className="flex items-center gap-3">
+        <IconWell size={44} tagColor="amber">
+          <span key={icon} className="flex animate-icon-swap">
+            <AppIcon id={icon} size={18} />
+          </span>
+        </IconWell>
+        <Button
+          variant="ghost"
+          onClick={() => {
+            setStep(step + 1);
+          }}
+        >
+          Change the icon
+        </Button>
+      </div>
+    </div>
+  );
+}

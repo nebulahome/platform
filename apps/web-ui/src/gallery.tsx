@@ -2134,6 +2134,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Row light and icon swap"
+          note="Rows that light at once under the pointer and fade out behind it; an icon that grows into place when it changes. The tile ring is in Group tile (press Hall)."
+        >
+          <PickerKit.RowLitSample />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >
