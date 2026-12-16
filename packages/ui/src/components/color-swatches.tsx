@@ -91,7 +91,8 @@ export function ColorSwatches(props: ColorSwatchesProps) {
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        className="flex flex-wrap items-center gap-2"
+        // Medium is tighter so the whole palette fits one row of a brief dialog (12 × 36 px).
+        className={cn('flex flex-wrap items-center', size === 'medium' ? 'gap-1.5' : 'gap-2')}
       >
         {auto === undefined ? null : (
           <label
