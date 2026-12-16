@@ -170,7 +170,8 @@ export function Menu(props: MenuProps) {
             'absolute top-full z-30 mt-1.5 flex animate-rise flex-col',
             MENU_SURFACE,
             align === 'end' ? 'right-0' : 'left-0',
-            width === 'wide' ? 'w-72' : 'min-w-48',
+            // As wide as its words: left to itself it is sized from the button it hangs off.
+            width === 'wide' ? 'w-72' : 'w-max max-w-72 min-w-48',
           )}
         >
           {items.map((item) => (
