@@ -325,10 +325,12 @@ export function Popover(props: PopoverProps) {
         ...(placement.bottom === undefined ? {} : { bottom: placement.bottom }),
       }}
       className={cn(
-        'reveal z-50 flex animate-rise flex-col overflow-hidden rounded-card border border-border-strong',
+        'reveal z-50 flex flex-col overflow-hidden rounded-card border border-border-strong',
         'bg-surface-raised text-foreground shadow-popover',
         className,
-        isLeaving && 'pointer-events-none animate-fall',
+        // One animation at a time: `cn` does not know the theme's animation names, so with both
+        // classes the stylesheet's order would keep `rise` and the leaving panel would not move.
+        isLeaving ? 'pointer-events-none animate-fall' : 'animate-rise',
       )}
     >
       {children}

@@ -57,6 +57,8 @@ describe('Popover hasExit', () => {
     const panel = screen.getByRole('dialog', { name: 'Icons' });
 
     expect(panel.className).toContain('animate-fall');
+    // Not with its entrance as well: that one would win and the panel would sit still.
+    expect(panel.className).not.toContain('animate-rise');
     expect(panel.className).toContain('pointer-events-none');
 
     act(() => {
