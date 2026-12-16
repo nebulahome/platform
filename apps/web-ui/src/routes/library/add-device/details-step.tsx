@@ -1,12 +1,14 @@
 /**
  * Details, the step every way of adding a device ends on (ROOT PLAN_INTEGRATIONS_V2.md §5.9): the
  * name with its icon and, in small type under it, the id the name gives the device (D3); the room
- * and the tags as the device dialog asks them (D28); the model, as a combobox like the address,
- * when recognition could not name it (D2); and up to four options folded under "Device options"
- * (D30).
+ * and the tags (D28); the model, as a combobox like the address, when recognition could not name it
+ * (D2); and up to four options folded under "Device options" (D30).
+ *
+ * The settings of a device already in the house are the same fields (`DeviceDialog`): given its
+ * `slug`, the model comes after what is changed more often, and picking one changes nothing else.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -124,8 +126,11 @@ export function initialDetails(
 
 /** What the step needs. */
 export type DetailsStepProps = {
-  readonly vendor: IntegrationVendorView;
-  readonly connection: ConnectionView;
+  /** The vendor; none for a device no integration reaches, which then has a `slug`. */
+  readonly vendor: IntegrationVendorView | undefined;
+
+  /** The models to pick from, when the model is asked. */
+  readonly models: readonly ModelChoice[];
 
   /** The card at the top: what was recognised. Absent when nothing was. */
   readonly summary?: ReactNode;
@@ -150,8 +155,14 @@ export type DetailsStepProps = {
   /** Whether tags may be made here. */
   readonly canCreateTags: boolean;
 
-  /** The id the device already has, when a broker added it before Details: shown as it is. */
+  /** The id of a device already in the house: shown as it is. */
   readonly slug?: string;
+
+  /** The options that are secrets and already saved: a blank leaves them as they are. */
+  readonly kept?: readonly string[];
+
+  /** More fields, between the tags and the model. */
+  readonly children?: ReactNode;
 };
 
 /**
@@ -162,7 +173,8 @@ export type DetailsStepProps = {
  */
 export function DetailsStep(props: DetailsStepProps) {
   const { t } = useTranslation();
-  const { vendor, connection, details, onChange, errors } = props;
+  const { vendor, models, details, onChange, errors } = props;
+  const isInTheHouse = props.slug !== undefined;
   const { tags, create: createTagNamed } = useTags();
   const tagIcons = useCatalogueIcons(tags.map((tag) => tag.icon));
   const { tree } = useAreas();
@@ -174,20 +186,24 @@ export function DetailsStep(props: DetailsStepProps) {
   const slug =
     props.slug ??
     suggestDeviceId(
-      vendor.id,
+      vendor?.id ?? '',
       details.name.trim(),
       (devices.data ?? []).map((device) => device.id),
     );
 
-  const models = useMemo(() => modelsOf(vendor, connection), [vendor, connection]);
+  const drivers = vendor?.drivers ?? [];
   const typedModel = details.model.trim().toLowerCase();
-  const narrowed = models.filter(
-    (choice) =>
-      typedModel === '' ||
-      choice.model.toLowerCase().includes(typedModel) ||
-      (choice.series ?? '').toLowerCase().includes(typedModel),
-  );
-  const modelIcons = useCatalogueIcons(vendor.drivers.map((driver) => driver.defaultIcon ?? null));
+  const picked = models.find((choice) => choice.model.toLowerCase() === typedModel);
+  // A model in full is a pick, not a search: the others follow it, so it can be changed for one.
+  const narrowed =
+    picked === undefined
+      ? models.filter(
+          (choice) =>
+            choice.model.toLowerCase().includes(typedModel) ||
+            (choice.series ?? '').toLowerCase().includes(typedModel),
+        )
+      : [picked, ...models.filter((choice) => choice !== picked)];
+  const modelIcons = useCatalogueIcons(drivers.map((driver) => driver.defaultIcon ?? null));
 
   /**
    * A model's icon: its driver's.
@@ -196,7 +212,7 @@ export function DetailsStep(props: DetailsStepProps) {
    * @returns The icon.
    */
   const leadOf = (choice: ModelChoice): ReactNode => {
-    const icon = vendor.drivers.find((driver) => driver.id === choice.kind)?.defaultIcon;
+    const icon = drivers.find((driver) => driver.id === choice.kind)?.defaultIcon;
 
     return (
       <DeviceIcon
@@ -208,13 +224,20 @@ export function DetailsStep(props: DetailsStepProps) {
   };
 
   /**
-   * Takes a model; the name and icon follow it while they are still the defaults.
+   * Takes a model. On a device being added the name, while it is still the default, the icon and
+   * the options follow it; on one in the house they are the owner's.
    *
    * @param model - The model picked.
    */
   const pickModel = (model: string): void => {
+    if (isInTheHouse) {
+      onChange({ model });
+
+      return;
+    }
+
     const choice = models.find((each) => each.model === model);
-    const driver = vendor.drivers.find((each) => each.id === choice?.kind);
+    const driver = drivers.find((each) => each.id === choice?.kind);
 
     onChange({
       model,
@@ -225,38 +248,40 @@ export function DetailsStep(props: DetailsStepProps) {
     });
   };
 
+  const modelField = props.needsModel ? (
+    <Combobox
+      label={t('library.addDevice.model', 'Model')}
+      value={details.model}
+      onChange={(value) => {
+        onChange({ model: value });
+      }}
+      options={narrowed.map((choice) => ({
+        id: `${choice.kind}:${choice.model}`,
+        label: choice.model,
+        ...(choice.series === null ? {} : { detail: choice.series }),
+        lead: leadOf(choice),
+      }))}
+      onPick={(option) => {
+        pickModel(option.label);
+      }}
+      listTitle={t('library.addDevice.vendorModels', '{{vendor}} models', {
+        vendor: vendor?.name ?? '',
+      })}
+      listCount={t('library.addDevice.someOf', '{{shown}} of {{total}}', {
+        shown: narrowed.length,
+        total: models.length,
+      })}
+      placeholder={t('library.addDevice.typeTheModel', 'Type the model or its code')}
+      error={errors.model}
+      required
+    />
+  ) : null;
+
   return (
     <div className="flex flex-col gap-5">
       {props.summary}
 
-      {props.needsModel ? (
-        <Combobox
-          label={t('library.addDevice.model', 'Model')}
-          value={details.model}
-          onChange={(value) => {
-            onChange({ model: value });
-          }}
-          options={narrowed.map((choice) => ({
-            id: `${choice.kind}:${choice.model}`,
-            label: choice.model,
-            ...(choice.series === null ? {} : { detail: choice.series }),
-            lead: leadOf(choice),
-          }))}
-          onPick={(option) => {
-            pickModel(option.label);
-          }}
-          listTitle={t('library.addDevice.vendorModels', '{{vendor}} models', {
-            vendor: vendor.name,
-          })}
-          listCount={t('library.addDevice.someOf', '{{shown}} of {{total}}', {
-            shown: narrowed.length,
-            total: models.length,
-          })}
-          placeholder={t('library.addDevice.typeTheModel', 'Type the model or its code')}
-          error={errors.model}
-          required
-        />
-      ) : null}
+      {isInTheHouse ? null : modelField}
 
       <div className="flex flex-col gap-1.5">
         <NameIconField
@@ -292,7 +317,12 @@ export function DetailsStep(props: DetailsStepProps) {
                 'library.addDevice.noRoomsYet',
                 'No rooms yet: make the house, its floors and their rooms under Areas.',
               )
-            : undefined
+            : isInTheHouse
+              ? t(
+                  'library.deviceDialog.itsEntitiesAreIn',
+                  'Its entities are in the same room unless one of them says otherwise.',
+                )
+              : undefined
         }
         onChange={(value) => {
           onChange({ areaId: value === '' ? null : value });
@@ -315,6 +345,10 @@ export function DetailsStep(props: DetailsStepProps) {
         )}
       />
 
+      {props.children}
+
+      {isInTheHouse ? modelField : null}
+
       {props.options === undefined ? null : (
         <Folded
           title={t('library.addDevice.deviceOptions', 'Device options')}
@@ -327,6 +361,7 @@ export function DetailsStep(props: DetailsStepProps) {
             group={props.options}
             draft={details.options}
             errors={errors.options}
+            kept={props.kept}
             onChange={(key: string, value: DraftValue) => {
               onChange({ options: { ...details.options, [key]: value } });
             }}

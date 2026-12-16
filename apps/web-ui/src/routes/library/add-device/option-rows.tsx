@@ -63,6 +63,9 @@ export type OptionRowsProps = {
    * @param value - What it now holds.
    */
   readonly onChange: (key: string, value: DraftValue) => void;
+
+  /** The secrets already saved: a blank leaves them as they are. */
+  readonly kept?: readonly string[] | undefined;
 };
 
 /** What one row needs. */
@@ -70,6 +73,7 @@ type RowProps = {
   readonly field: SetupField;
   readonly value: DraftValue | undefined;
   readonly error: string | undefined;
+  readonly kept: readonly string[];
   readonly onChange: (value: DraftValue) => void;
 };
 
@@ -167,7 +171,7 @@ function OptionRow(props: RowProps) {
           group={{ constants: {}, fields: [field] }}
           draft={{ [field.key]: value ?? '' }}
           errors={error === undefined ? {} : { [field.key]: error }}
-          kept={[]}
+          kept={props.kept}
           onChange={(fieldKey, next) => {
             props.onChange(next);
           }}
@@ -192,6 +196,7 @@ function OptionRow(props: RowProps) {
  * @param props.group - The whole group, for `shownWhen`.
  * @param props.draft - What they hold.
  * @param props.errors - What is wrong.
+ * @param props.kept - The secrets already saved.
  * @param props.onChange - Called when one changes.
  * @returns The card, or null when none is shown.
  */
@@ -210,6 +215,7 @@ function RowCard(props: OptionRowsProps & { readonly fields: readonly SetupField
           field={field}
           value={props.draft[field.key]}
           error={props.errors[field.key]}
+          kept={props.kept ?? []}
           onChange={(value) => {
             props.onChange(field.key, value);
           }}

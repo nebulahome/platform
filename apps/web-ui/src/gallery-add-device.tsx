@@ -7,13 +7,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 
-import type {
-  ConnectionView,
-  DiscoveredDevice,
-  IntegrationKind,
-  IntegrationVendorView,
-  PairingStep,
-  SetupField,
+import {
+  integrationIdSchema,
+  type ConnectionView,
+  type DiscoveredDevice,
+  type IntegrationKind,
+  type IntegrationVendorView,
+  type PairingStep,
+  type SetupField,
 } from '@nebulahome/contracts';
 import { AppIcon, Button, IconButton, ModalActions } from '@nebulahome/ui';
 
@@ -24,18 +25,20 @@ import { ConnectionFields } from '@/routes/library/add-device/connection-fields'
 import {
   DetailsStep,
   initialDetails,
+  modelsOf,
   type Details,
 } from '@/routes/library/add-device/details-step';
 import { EditConnectionDialog } from '@/routes/library/add-device/edit-connection-dialog';
 import { OptionRows } from '@/routes/library/add-device/option-rows';
 import { AlreadyAdded, NoAnswer, TwinChoice } from '@/routes/library/add-device/outcomes';
 import { ContinueButton, DeviceSummary, StepHead } from '@/routes/library/add-device/wizard-parts';
+import { DeviceDialog, type DeviceDialogTarget } from '@/routes/library/device-dialog';
 import { DeviceIcon } from '@/routes/library/device-icon';
 import { PairingSteps } from '@/routes/library/pairing/pairing-steps';
 import type { Pairing, PairingStage } from '@/routes/library/pairing/use-pairing';
 import { TrustPrompt } from '@/routes/library/trust-prompt';
 import { VendorLogo } from '@/routes/library/vendor-card';
-import { aConnection, aDevice, anArea, aTag, aVendor } from '@/testing/fixtures';
+import { aConnection, aDevice, aDeviceWay, anArea, aTag, aVendor } from '@/testing/fixtures';
 
 /** The address and the password, as the platform spells them out. */
 const LAN_FIELDS: SetupField[] = [
@@ -455,7 +458,7 @@ function DetailsSample(props: { readonly needsModel?: boolean; readonly badge?: 
   return (
     <DetailsStep
       vendor={SHELLY}
-      connection={LAN}
+      models={modelsOf(SHELLY, LAN)}
       {...(found === null
         ? {}
         : {
@@ -562,6 +565,7 @@ export function AddDeviceGallery() {
   const [open, setOpen] = useState<'shelly' | 'switchbot' | 'solax' | 'saved' | 'refused' | null>(
     null,
   );
+  const [settings, setSettings] = useState<string | null>(null);
   const [twin, setTwin] = useState(true);
   const [draft, setDraft] = useState<Record<string, string | boolean>>({ host: '' });
   const [options, setOptions] = useState<Record<string, string | boolean>>({
@@ -580,6 +584,47 @@ export function AddDeviceGallery() {
     connectionId: 'lan',
     transportConfig: { host: '192.168.1.61' },
   });
+  // The settings of every kind of device: what they ask depends on it.
+  const settingsOf: Readonly<Record<string, DeviceDialogTarget>> = {
+    plug: {
+      vendor: SHELLY,
+      device: {
+        ...coffee,
+        kind: 'shelly/plug',
+        vendorId: 'shelly',
+        name: 'Coffee machine in the kitchen on the ground floor',
+        id: integrationIdSchema.parse('shelly-coffee-machine-in-the-kitchen-on-the-ground-floor'),
+      },
+    },
+    'plug without an icon or a model': {
+      vendor: SHELLY,
+      device: { ...coffee, kind: 'shelly/plug', vendorId: 'shelly', icon: null, model: null },
+    },
+    inverter: {
+      vendor: SOLAX,
+      device: aDevice({
+        id: 'solax-power-roof',
+        name: 'Roof inverter',
+        kind: 'solax-power/inverter',
+        vendorId: 'solax-power',
+        model: 'X3 Hybrid G4',
+      }),
+    },
+    'linked plug': {
+      vendor: SHELLY,
+      device: {
+        ...coffee,
+        linked: {
+          preferred: integrationIdSchema.parse('shelly-coffee'),
+          ways: [aDeviceWay('shelly-coffee', 'shelly'), aDeviceWay('matter-coffee', 'matter')],
+        },
+      },
+    },
+    'the system': {
+      vendor: undefined,
+      device: aDevice({ id: 'system', name: 'This machine', origin: 'system', model: null }),
+    },
+  };
 
   return (
     <QueryClientProvider client={client}>
@@ -613,6 +658,20 @@ export function AddDeviceGallery() {
             >
               Change connection: another device
             </Button>
+          </div>
+
+          <div className="flex flex-wrap gap-2">
+            {Object.keys(settingsOf).map((which) => (
+              <Button
+                key={which}
+                variant="ghost"
+                onClick={() => {
+                  setSettings(which);
+                }}
+              >
+                Settings: {which}
+              </Button>
+            ))}
           </div>
 
           <div className="flex flex-wrap items-start gap-6">
@@ -903,6 +962,16 @@ export function AddDeviceGallery() {
           canCreateTags={false}
           onClose={() => {
             setOpen(null);
+          }}
+        />
+        <DeviceDialog
+          key={settings ?? 'settings-shut'}
+          target={settings === null ? null : (settingsOf[settings] ?? null)}
+          onClose={() => {
+            setSettings(null);
+          }}
+          onSaved={() => {
+            setSettings(null);
           }}
         />
         <EditConnectionDialog

@@ -10,7 +10,8 @@
  * and its switch at hand, then the facts about it. Activity is what changed on it, newest first.
  *
  * Changing the device is a dialog behind Settings, the one a vendor's page opens for the same
- * device: its name, icon, tags and room, the model and the connection, and a Remove.
+ * device: its name, icon, tags and room, the model and the options. What acts on the device as a
+ * whole is in the ⋮ menu: its connection, switching it off and on, and Remove, which asks first.
  *
  * A device reached two ways - a Shelly over RPC and over Matter - is one page: the linked tag in
  * the hero, a health card per way (which answers, and which is read first), its firmware as both
@@ -19,7 +20,7 @@
  * and "Unlink devices…" in the ⋮ menu. `?link=<device>` opens the question of linking this
  * device with that one: the Matter broker sends a twin it found here.
  */
-import { useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
@@ -53,7 +54,9 @@ import {
   TabPanel,
   Tabs,
   TagChip,
+  toast,
   type Fact,
+  type MenuItem,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -61,8 +64,9 @@ import { navPageOf } from '@/components/sidebar';
 import { text, translate } from '@/i18n/messages';
 import { useCameFrom } from '@/lib/back-trail';
 import { deviceWebPageOf } from '@/lib/device-web-page';
+import { toMessage } from '@/lib/error-message';
 import { useTab } from '@/lib/use-tab';
-import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import { deleteDevice, LIBRARY_QUERY_KEYS, updateDevice } from '@/library/api';
 import { connectionOf } from '@/library/connections';
 import {
   deviceConnectionHealth,
@@ -86,6 +90,7 @@ import { useTransportFacts } from '@/routes/library/device/transport-facts';
 import { useDevicePage, type DevicePageView } from '@/routes/library/device/use-device-page';
 import { DeviceDialog } from '@/routes/library/device-dialog';
 import { DeviceIcon } from '@/routes/library/device-icon';
+import { DeviceRemovalDialog } from '@/routes/library/device-removal';
 import { entityPath } from '@/routes/library/entity/entity-path';
 import { EntityRow, type EntityLine } from '@/routes/library/entity-row';
 import {
@@ -616,6 +621,7 @@ export function DevicePage() {
   const { view, isPending, error, isMissing } = useDevicePage(deviceId);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [isConnectionOpen, setConnectionOpen] = useState(false);
+  const [isRemoving, setRemoving] = useState(false);
   const [tab, setTab] = useTab<DeviceTab>(TABS);
   const [linking, setLinking] = useState<LinkRequest | null>(null);
   const [search, setSearch] = useSearchParams();
@@ -636,6 +642,73 @@ export function DevicePage() {
       void queryClient.invalidateQueries({ queryKey: key });
     }
   };
+
+  const enabling = useMutation({
+    /**
+     * Switches the device on or off.
+     *
+     * @param device - The device, as it stands.
+     * @returns The device as it now stands.
+     */
+    mutationFn: async (device: DeviceView) =>
+      updateDevice(device.id, { isEnabled: !device.isEnabled }),
+
+    /**
+     * Says which it is now.
+     *
+     * @param device - The device as it now stands.
+     */
+    onSuccess: (device): void => {
+      refresh();
+      toast.success({
+        title: device.isEnabled
+          ? t('device.device.enabled', '{{name}} enabled', { name: device.name })
+          : t('device.device.disabled', '{{name}} disabled', { name: device.name }),
+      });
+    },
+
+    /**
+     * Says why it stays as it was.
+     *
+     * @param failure - What the request threw.
+     */
+    onError: (failure: unknown): void => {
+      toast.error({
+        title: t('device.device.notChanged', 'The device could not be changed'),
+        message: toMessage(failure),
+      });
+    },
+  });
+
+  const removal = useMutation({
+    /**
+     * Removes the device: the hub lets go, and its rows and entities go with it.
+     *
+     * @param id - The device.
+     * @returns Once it is gone.
+     */
+    mutationFn: async (id: string) => deleteDevice(id),
+
+    /** Leaves the page of a device that is gone. */
+    onSuccess: (): void => {
+      setRemoving(false);
+      refresh();
+      void navigate('/devices', { replace: true });
+    },
+
+    /**
+     * Says why it was refused; the device stays.
+     *
+     * @param failure - What the request threw.
+     */
+    onError: (failure: unknown): void => {
+      setRemoving(false);
+      toast.error({
+        title: t('device.device.notRemoved', 'The device could not be removed'),
+        message: toMessage(failure),
+      });
+    },
+  });
 
   // The Matter broker sends a twin it found here: the question of linking it is asked at once.
   const shownId = view?.device.id;
@@ -685,6 +758,72 @@ export function DevicePage() {
   const wayNameOf = (way: DeviceWay): string => wayName(way, vendors, matter);
   const versions = new Set(ways.map((way) => way.swVersion));
   const transportFacts = useTransportFacts(view?.device);
+
+  // What acts on the device as a whole. The platform's own devices have no connection to change, no
+  // instance to switch off, and go with what they belong to. One reached two ways is not switched
+  // off here: each way is an instance of its own.
+  const isFromIntegration = view?.device.origin === 'integration';
+  const menu: MenuItem[] =
+    view === undefined
+      ? []
+      : [
+          ...(changeableConnection === undefined || !view.canWrite
+            ? []
+            : [
+                {
+                  label: t('device.device.changeConnection', 'Connection'),
+                  icon: 'cable' as const,
+                  /** Opens the change of the device's address and password. */
+                  onSelect: () => {
+                    setConnectionOpen(true);
+                  },
+                },
+              ]),
+          ...(isFromIntegration && !isLinked && view.canWrite
+            ? [
+                {
+                  label: view.device.isEnabled
+                    ? t('device.device.disable', 'Disable device')
+                    : t('device.device.enable', 'Enable device'),
+                  icon: view.device.isEnabled ? ('power-off' as const) : ('power' as const),
+                  disabled: enabling.isPending,
+                  /** Switches the device off, or on again. */
+                  onSelect: () => {
+                    enabling.mutate(view.device);
+                  },
+                },
+              ]
+            : []),
+          ...(isLinked && view.canWrite
+            ? [
+                {
+                  label: t('device.device.unlinkDevices', 'Unlink devices…'),
+                  icon: 'unlink-2' as const,
+                  tone: 'danger' as const,
+                  /** Asks to unlink the two devices. */
+                  onSelect: () => {
+                    setLinking({
+                      action: 'unlink',
+                      target: { scope: 'device', id: view.device.id },
+                    });
+                  },
+                },
+              ]
+            : []),
+          ...(isFromIntegration && view.canRemove
+            ? [
+                {
+                  label: t('common.remove', 'Remove'),
+                  icon: 'trash-2' as const,
+                  tone: 'danger' as const,
+                  /** Asks before removing the device. */
+                  onSelect: () => {
+                    setRemoving(true);
+                  },
+                },
+              ]
+            : []),
+        ];
 
   const canConfigure =
     view !== undefined &&
@@ -811,43 +950,14 @@ export function DevicePage() {
                       {t('device.device.settings', 'Settings')}
                     </Button>
                   ) : null}
-                  {(isLinked || changeableConnection !== undefined) && view.canWrite ? (
+                  {menu.length === 0 ? null : (
                     <OverflowMenu
                       label={t('device.device.moreFor', 'More for {{name}}', {
                         name: view.device.name,
                       })}
-                      items={[
-                        ...(changeableConnection === undefined
-                          ? []
-                          : [
-                              {
-                                label: t('device.device.changeConnection', 'Change connection…'),
-                                icon: 'cable' as const,
-                                /** Opens the change of the device's address and password. */
-                                onSelect: () => {
-                                  setConnectionOpen(true);
-                                },
-                              },
-                            ]),
-                        ...(isLinked
-                          ? [
-                              {
-                                label: t('device.device.unlinkDevices', 'Unlink devices…'),
-                                icon: 'unlink-2' as const,
-                                tone: 'danger' as const,
-                                /** Asks to unlink the two devices. */
-                                onSelect: () => {
-                                  setLinking({
-                                    action: 'unlink',
-                                    target: { scope: 'device', id: view.device.id },
-                                  });
-                                },
-                              },
-                            ]
-                          : []),
-                      ]}
+                      items={menu}
                     />
-                  ) : null}
+                  )}
                 </>
               )
             }
@@ -1034,15 +1144,26 @@ export function DevicePage() {
         />
       )}
 
+      {/* Only while removing: it asks what the removal would do as soon as it is drawn. */}
+      {view === undefined || !isRemoving ? null : (
+        <DeviceRemovalDialog
+          device={view.device}
+          isBusy={removal.isPending}
+          onCancel={() => {
+            setRemoving(false);
+          }}
+          onConfirm={() => {
+            removal.mutate(view.device.id);
+          }}
+        />
+      )}
+
       {view === undefined ? null : (
         <DeviceDialog
           // Keyed on the device and on whether it is open, so every opening starts from the device
           // as it now is.
           key={isSettingsOpen ? `device-${view.device.id}` : 'device-shut'}
-          target={
-            isSettingsOpen ? { mode: 'edit', vendor: view.vendor, device: view.device } : null
-          }
-          canRemove={view.canRemove}
+          target={isSettingsOpen ? { vendor: view.vendor, device: view.device } : null}
           canCreateTags={view.canCreateTags}
           onClose={() => {
             setSettingsOpen(false);
@@ -1050,11 +1171,6 @@ export function DevicePage() {
           onSaved={() => {
             setSettingsOpen(false);
             refresh();
-          }}
-          onRemoved={() => {
-            setSettingsOpen(false);
-            refresh();
-            void navigate('/devices', { replace: true });
           }}
         />
       )}

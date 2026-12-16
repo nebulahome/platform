@@ -13,22 +13,12 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
   entityIdSchema,
-  parseEntityId,
-  type DeviceRemoval,
   type DeviceView,
   type IconView,
   type IntegrationVendorView,
 } from '@nebulahome/contracts';
 
-import { ApiError } from '@/lib/api-error';
-import {
-  deleteDevice,
-  fetchAreas,
-  fetchIcons,
-  fetchTags,
-  previewDeviceRemoval,
-  updateDevice,
-} from '@/library/api';
+import { fetchAreas, fetchIcons, fetchTags, updateDevice } from '@/library/api';
 import { aConnection } from '@/testing/fixtures';
 
 import { DeviceDialog } from './device-dialog';
@@ -36,8 +26,6 @@ import { DeviceDialog } from './device-dialog';
 vi.mock('@/library/api', () => ({
   fetchVendors: vi.fn(() => Promise.resolve([])),
   updateDevice: vi.fn(),
-  deleteDevice: vi.fn(),
-  previewDeviceRemoval: vi.fn(),
   fetchDevices: vi.fn(() => Promise.resolve([])),
   fetchIcons: vi.fn(),
   fetchTags: vi.fn(),
@@ -55,27 +43,6 @@ vi.mock('@/library/api', () => ({
 
 const HOUSE_ID = '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e80';
 
-/**
- * What removing the printer would do, as the API says it.
- *
- * @param fields - What to change.
- * @returns The removal: the printer alone, one automation stopping, nothing blocking.
- */
-function removalOf(fields: Partial<DeviceRemoval> = {}): DeviceRemoval {
-  return {
-    devices: [
-      { id: 'bambu-lab-x1c', name: 'Studio printer', model: 'X1C', entities: 1, parentId: null },
-    ],
-    usedBy: {
-      automations: [{ id: 'night-print', name: 'Night print' }],
-      scenes: [],
-      dashboards: [],
-      aliases: [],
-    },
-    blockedBy: { aliases: [] },
-    ...fields,
-  };
-}
 const FLOOR_ID = '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e81';
 const ROOM_ID = '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e82';
 
@@ -271,37 +238,30 @@ beforeAll(() => {
  * Renders the dialog inside what it needs.
  *
  * @param target - What it is for.
- * @param canRemove - Whether the person may remove the device.
  * @returns The callbacks it was given.
  */
-function renderDialog(target: Parameters<typeof DeviceDialog>[0]['target'], canRemove = true) {
+function renderDialog(target: Parameters<typeof DeviceDialog>[0]['target']) {
   const onSaved = vi.fn();
   const onClose = vi.fn();
-  const onRemoved = vi.fn();
 
   render(
     <MemoryRouter>
       <QueryClientProvider client={new QueryClient()}>
-        <DeviceDialog
-          target={target}
-          canRemove={canRemove}
-          onClose={onClose}
-          onSaved={onSaved}
-          onRemoved={onRemoved}
-        />
+        <DeviceDialog target={target} onClose={onClose} onSaved={onSaved} />
       </QueryClientProvider>
     </MemoryRouter>,
   );
 
-  return { onSaved, onClose, onRemoved };
+  return { onSaved, onClose };
 }
 
 describe('changing a device', () => {
-  it('is titled by the name, keeps the connection to its pairing, and saves the rest', async () => {
+  it('names the device, keeps the connection to its pairing, and saves the rest', async () => {
     vi.mocked(updateDevice).mockResolvedValue(EXISTING);
-    const { onSaved } = renderDialog({ mode: 'edit', vendor: BAMBU, device: EXISTING });
+    const { onSaved } = renderDialog({ vendor: BAMBU, device: EXISTING });
 
-    expect(screen.getByRole('heading', { name: 'Configure Studio printer' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Device settings' })).toBeTruthy();
+    expect(screen.getByText('Studio printer · X1C')).toBeTruthy();
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Studio printer');
     expect(screen.queryByLabelText('Id')).toBeNull();
     // The address and the code are changed through a pairing, which checks the printer first.
@@ -317,17 +277,15 @@ describe('changing a device', () => {
     expect(updateDevice).toHaveBeenCalledWith('bambu-lab-x1c', {
       name: 'Office printer',
       icon: 'printer',
-      isEnabled: true,
       tagIds: [],
       areaId: null,
-      model: 'X1C',
       options: {},
     });
   });
 
   it('offers the rooms by floor, and puts the device in the one picked', async () => {
     vi.mocked(updateDevice).mockResolvedValue(EXISTING);
-    renderDialog({ mode: 'edit', vendor: BAMBU, device: EXISTING });
+    renderDialog({ vendor: BAMBU, device: EXISTING });
 
     fireEvent.click(await screen.findByRole('combobox', { name: /^Room/u }));
     fireEvent.click(await screen.findByRole('option', { name: 'Kitchen' }));
@@ -341,108 +299,107 @@ describe('changing a device', () => {
     });
   });
 
-  it('removes the device after a second press, saying what stops working, and tells the page', async () => {
-    vi.mocked(deleteDevice).mockResolvedValue(undefined);
-    vi.mocked(previewDeviceRemoval).mockResolvedValue(removalOf());
-    const { onRemoved } = renderDialog({ mode: 'edit', vendor: BAMBU, device: EXISTING });
+  it('leaves the model, the running state and the connection alone on a rename', async () => {
+    vi.mocked(updateDevice).mockClear().mockResolvedValue(EXISTING);
+    renderDialog({ vendor: BAMBU, device: { ...EXISTING, model: null, isEnabled: false } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-
-    expect(deleteDevice).not.toHaveBeenCalled();
-    expect(await screen.findByText('Automations · 1')).toBeTruthy();
-    expect(screen.getByText('Remove Studio printer?')).toBeTruthy();
-    expect(screen.getByText(/Its entity goes with it/u)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Office printer' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(deleteDevice).toHaveBeenCalledWith('bambu-lab-x1c');
-      expect(onRemoved).toHaveBeenCalledWith('bambu-lab-x1c');
+      expect(updateDevice).toHaveBeenCalledTimes(1);
     });
+
+    const sent = vi.mocked(updateDevice).mock.calls[0]?.[1];
+
+    expect(sent).not.toHaveProperty('model');
+    expect(sent).not.toHaveProperty('isEnabled');
   });
 
-  it('shows why a removal was refused, and keeps the dialog', async () => {
-    vi.mocked(deleteDevice).mockRejectedValue(
-      new ApiError({
-        status: 409,
-        code: 'CONFLICT',
-        message: 'Derived entities still read this device',
-        details: {},
-      }),
-    );
-    vi.mocked(previewDeviceRemoval).mockResolvedValue(removalOf());
-    const { onRemoved } = renderDialog({ mode: 'edit', vendor: BAMBU, device: EXISTING });
+  it("offers the models of the device's own driver, and changes nothing else with one", async () => {
+    vi.mocked(updateDevice).mockClear().mockResolvedValue(EXISTING);
+    const [printer] = BAMBU.drivers;
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
-    await screen.findByText('Automations · 1');
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    if (printer === undefined) {
+      throw new Error('No printer driver');
+    }
 
-    await waitFor(() => {
-      expect(screen.getByRole('alert').textContent).toContain('Derived entities');
-    });
-    expect(onRemoved).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
-  });
-
-  it('takes the parts with their parent, saying so on the button', async () => {
-    vi.mocked(previewDeviceRemoval).mockResolvedValue(
-      removalOf({
-        devices: [
-          {
-            id: 'bambu-lab-x1c',
-            name: 'Studio printer',
-            model: 'X1C',
-            entities: 1,
-            parentId: null,
-          },
-          { id: 'ams-1', name: 'AMS 1', model: 'AMS', entities: 4, parentId: 'bambu-lab-x1c' },
+    renderDialog({
+      vendor: {
+        ...BAMBU,
+        drivers: [
+          printer,
+          { ...printer, id: 'bambu-lab/ams', driverId: 'ams', name: 'AMS', models: ['AMS 2'] },
         ],
-      }),
-    );
-    renderDialog({ mode: 'edit', vendor: BAMBU, device: EXISTING });
+      },
+      device: { ...EXISTING, icon: 'relay' },
+    });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.focus(screen.getByRole('combobox', { name: 'Model' }));
 
-    expect(await screen.findByText('Removed with it · 1')).toBeTruthy();
-    expect(screen.getByText('AMS · 4 entities')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Remove 2 devices' })).toBeTruthy();
+    // The one it has first, then the others: never another driver's.
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      expect.stringContaining('X1C'),
+      'P1S',
+    ]);
+
+    fireEvent.mouseDown(screen.getByRole('option', { name: 'P1S' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(updateDevice).toHaveBeenCalledWith(
+        'bambu-lab-x1c',
+        expect.objectContaining({ name: 'Studio printer', icon: 'relay', model: 'P1S' }),
+      );
+    });
   });
 
-  it('says an alias blocks the removal, and offers the alias instead', async () => {
-    vi.mocked(previewDeviceRemoval).mockResolvedValue(
-      removalOf({
-        blockedBy: {
-          aliases: [
-            {
-              id: '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e99',
-              name: 'Print watts',
-              reads: [
-                {
-                  entityId: parseEntityId('sensor.bambu_lab_x1c_power'),
-                  name: 'Power',
-                  deviceName: 'Studio printer',
-                },
-              ],
-            },
-          ],
-        },
-      }),
-    );
-    renderDialog({ mode: 'edit', vendor: BAMBU, device: EXISTING });
+  it('refuses a model that is not on the list', () => {
+    vi.mocked(updateDevice).mockClear();
+    renderDialog({ vendor: BAMBU, device: EXISTING });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Model' }), { target: { value: 'X9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByText("Studio printer can't be removed yet")).toBeTruthy();
-    expect(screen.getByText('Reads Power')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Open Print watts/u })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(screen.getByText('Pick a model from the list.')).toBeTruthy();
+    expect(updateDevice).not.toHaveBeenCalled();
   });
 
-  it('offers no removal to somebody who may not remove', () => {
-    renderDialog({ mode: 'edit', vendor: BAMBU, device: EXISTING }, false);
+  it('keeps a saved secret among the options when it is left blank', async () => {
+    vi.mocked(updateDevice).mockClear().mockResolvedValue(EXISTING);
+    renderDialog({
+      vendor: {
+        ...BAMBU,
+        drivers: BAMBU.drivers.map((driver) => ({
+          ...driver,
+          options: {
+            constants: {},
+            fields: [{ key: 'pin', type: 'secret', label: 'Pin', isRequired: true, maxLength: 16 }],
+          },
+        })),
+      },
+      device: { ...EXISTING, options: { pin: { $sealed: true } } },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /Device options/u }));
+
+    expect(screen.getByPlaceholderText('Kept as saved · type to replace')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => {
+      expect(updateDevice).toHaveBeenCalledWith(
+        'bambu-lab-x1c',
+        expect.objectContaining({ options: {} }),
+      );
+    });
+  });
+
+  it('leaves switching off and removing to the page of the device', () => {
+    renderDialog({ vendor: BAMBU, device: EXISTING });
 
     expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Disabled' })).toBeNull();
   });
 });
 
@@ -466,7 +423,6 @@ describe('a Matter device', () => {
 
   it('keeps to its own driver when it is changed, never the printer form', () => {
     renderDialog({
-      mode: 'edit',
       vendor: WITH_MATTER,
       device: {
         ...EXISTING,
@@ -477,6 +433,6 @@ describe('a Matter device', () => {
     });
 
     expect(screen.queryByLabelText('Printer address')).toBeNull();
-    expect(screen.queryByRole('listbox', { name: 'Model' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: 'Model' })).toBeNull();
   });
 });

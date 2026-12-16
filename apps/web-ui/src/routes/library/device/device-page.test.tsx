@@ -10,11 +10,14 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { entityIdSchema } from '@nebulahome/contracts';
+import { entityIdSchema, type DeviceRemoval } from '@nebulahome/contracts';
+import { Toaster } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { ApiError } from '@/lib/api-error';
 import {
   commandEntity,
+  deleteDevice,
   fetchAreas,
   fetchDeviceActivity,
   fetchDevices,
@@ -22,6 +25,8 @@ import {
   fetchIcons,
   fetchTags,
   fetchVendors,
+  previewDeviceRemoval,
+  updateDevice,
 } from '@/library/api';
 import { useLive } from '@/live/live-store';
 import {
@@ -47,10 +52,12 @@ vi.mock('@/library/api', () => ({
   updateDevice: vi.fn(),
   createDevice: vi.fn(),
   deleteDevice: vi.fn(),
+  previewDeviceRemoval: vi.fn(),
   commandEntity: vi.fn(),
   LIBRARY_QUERY_KEYS: {
     activity: ['library', 'activity'],
     areas: ['library', 'areas'],
+    aliases: ['library', 'aliases'],
     devices: ['library', 'devices'],
     entities: ['library', 'entities'],
     vendors: ['library', 'vendors'],
@@ -108,10 +115,38 @@ function renderPage(
               </>
             }
           />
+          <Route path="/devices" element={<p>The devices list</p>} />
         </Routes>
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+/**
+ * What removing the printer would do, as the API says it.
+ *
+ * @param fields - What to change.
+ * @returns The removal: the printer alone, one automation stopping, nothing blocking.
+ */
+function removalOf(fields: Partial<DeviceRemoval> = {}): DeviceRemoval {
+  return {
+    devices: [{ id: PRINTER.id, name: PRINTER.name, model: 'P1S', entities: 1, parentId: null }],
+    usedBy: {
+      automations: [{ id: 'night-print', name: 'Night print' }],
+      scenes: [],
+      dashboards: [],
+      aliases: [],
+    },
+    blockedBy: { aliases: [] },
+    ...fields,
+  };
+}
+
+/** Opens the page's menu, for somebody who may change and remove the device. */
+async function openMenu(): Promise<void> {
+  renderPage(PRINTER.id, ['device:write', 'device:delete', 'integration:read']);
+  fireEvent.click(await screen.findByRole('button', { name: `More for ${PRINTER.name}` }));
 }
 
 beforeEach(() => {
@@ -332,7 +367,8 @@ describe('DevicePage', () => {
 
     fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
 
-    expect(screen.getByRole('dialog').textContent).toContain('Configure Workshop printer');
+    expect(screen.getByRole('dialog').textContent).toContain('Device settings');
+    expect(screen.getByRole('dialog').textContent).toContain('Workshop printer');
   });
 
   it('keeps the settings from someone who may only look', async () => {
@@ -341,6 +377,118 @@ describe('DevicePage', () => {
     await screen.findByRole('region', { name: 'Sensors' });
 
     expect(screen.queryByRole('button', { name: 'Settings' })).toBeNull();
+  });
+
+  it('switches the device off from its menu, and on again', async () => {
+    vi.mocked(updateDevice).mockResolvedValue({ ...PRINTER, isEnabled: false });
+    await openMenu();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Disable device' }));
+
+    await waitFor(() => {
+      expect(updateDevice).toHaveBeenCalledWith(PRINTER.id, { isEnabled: false });
+    });
+    expect(await screen.findByText(`${PRINTER.name} disabled`)).toBeTruthy();
+    cleanup();
+
+    vi.mocked(fetchDevices).mockResolvedValue([
+      { ...PRINTER, isEnabled: false, state: 'disabled' },
+    ]);
+    await openMenu();
+
+    expect(screen.getByRole('menuitem', { name: 'Enable device' })).toBeTruthy();
+  });
+
+  it('removes the device from its menu, saying first what stops working', async () => {
+    vi.mocked(deleteDevice).mockResolvedValue(undefined);
+    vi.mocked(previewDeviceRemoval).mockResolvedValue(removalOf());
+    await openMenu();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+
+    expect(await screen.findByText('Automations · 1')).toBeTruthy();
+    expect(screen.getByText(`Remove ${PRINTER.name}?`)).toBeTruthy();
+    expect(deleteDevice).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+    expect(await screen.findByText('The devices list')).toBeTruthy();
+    expect(deleteDevice).toHaveBeenCalledWith(PRINTER.id);
+  });
+
+  it('says why a removal was refused, and stays on the page', async () => {
+    vi.mocked(deleteDevice).mockRejectedValue(
+      new ApiError({
+        status: 409,
+        code: 'CONFLICT',
+        message: 'Derived entities still read this device',
+        details: {},
+      }),
+    );
+    vi.mocked(previewDeviceRemoval).mockResolvedValue(removalOf());
+    await openMenu();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+    await screen.findByText('Automations · 1');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+
+    expect(await screen.findByText(/Derived entities/u)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: PRINTER.name, level: 1 })).toBeTruthy();
+  });
+
+  it('takes the parts with their parent, saying so on the button', async () => {
+    vi.mocked(previewDeviceRemoval).mockResolvedValue(
+      removalOf({
+        devices: [
+          ...removalOf().devices,
+          { id: 'ams-1', name: 'AMS 1', model: 'AMS', entities: 4, parentId: PRINTER.id },
+        ],
+      }),
+    );
+    await openMenu();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+
+    expect(await screen.findByText('Removed with it · 1')).toBeTruthy();
+    expect(screen.getByText('AMS · 4 entities')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Remove 2 devices' })).toBeTruthy();
+  });
+
+  it('says an alias blocks the removal, and offers the alias instead', async () => {
+    vi.mocked(previewDeviceRemoval).mockResolvedValue(
+      removalOf({
+        blockedBy: {
+          aliases: [
+            {
+              id: '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e99',
+              name: 'Print heat',
+              reads: [{ entityId: NOZZLE_ID, name: 'Nozzle', deviceName: PRINTER.name }],
+            },
+          ],
+        },
+      }),
+    );
+    await openMenu();
+
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+
+    expect(await screen.findByText(`${PRINTER.name} can't be removed yet`)).toBeTruthy();
+    expect(screen.getByText('Reads Nozzle')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Open Print heat/u })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull();
+  });
+
+  it('holds the menu to what the person may do', async () => {
+    renderPage(PRINTER.id, ['device:write', 'integration:read']);
+    fireEvent.click(await screen.findByRole('button', { name: `More for ${PRINTER.name}` }));
+
+    expect(screen.queryByRole('menuitem', { name: 'Remove' })).toBeNull();
+    cleanup();
+
+    renderPage(PRINTER.id, ['integration:read']);
+    await screen.findByRole('heading', { name: PRINTER.name, level: 1 });
+
+    expect(screen.queryByRole('button', { name: `More for ${PRINTER.name}` })).toBeNull();
   });
 
   it('says so when there is no such device', async () => {

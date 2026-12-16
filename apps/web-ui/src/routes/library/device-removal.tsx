@@ -1,7 +1,7 @@
 /**
  * What removing devices does, said before it is done: the parts that go with their parent, what
  * stops working until pointed elsewhere, and the aliases that read one of the entities, which
- * block the removal. One reading for every place a device is removed from - its settings, a
+ * block the removal. One reading for every place a device is removed from - its page, a
  * broker's list, an account signed out of, a vendor uninstalled - so the owner hears it the same
  * way everywhere.
  */

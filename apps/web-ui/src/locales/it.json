@@ -3630,7 +3630,13 @@
       "entityCount_one": "{{count}} entità",
       "entityCount_other": "{{count}} entità",
       "parentOf": "È composto da",
-      "changeConnection": "Cambia connessione…"
+      "changeConnection": "Connessione",
+      "disable": "Disattiva dispositivo",
+      "enable": "Attiva dispositivo",
+      "disabled": "{{name}} disattivato",
+      "enabled": "{{name}} attivato",
+      "notChanged": "Impossibile modificare il dispositivo",
+      "notRemoved": "Impossibile rimuovere il dispositivo"
     },
     "deviceProblem": {
       "deviceIsNotWorking": "Il dispositivo non funziona. L'ultima cosa che ha detto l'hub:",
@@ -4972,26 +4978,12 @@
       "yesterday": "Ieri"
     },
     "deviceDialog": {
-      "configureName": "Configura {{name}}",
-      "containerOfThisMachine": "Un container di questa macchina: come si chiama, i suoi tag e la sua stanza.",
-      "deviceNeedsAName": "Il dispositivo ha bisogno di un nome.",
-      "deviceOfTheDrivername": "Un dispositivo del pacchetto {{driverName}}: come si chiama, i suoi tag e la sua stanza.",
-      "virtualDevice": "Un dispositivo virtuale che contiene alias: come si chiama, i suoi tag e la sua stanza.",
-      "disabled": "Disattivato",
-      "enabled": "Attivo",
+      "title": "Impostazioni del dispositivo",
       "hubNoLongerHas": "L'hub non ha più il driver {{kind}}, quindi i suoi campi non si possono mostrare.",
       "itsEntitiesAreIn": "Le sue entità stanno nella stessa stanza, a meno che una di esse dica altrimenti.",
-      "machineNebulahomeRunsOn": "La macchina su cui gira NebulaHome: come si chiama, i suoi tag e la sua stanza.",
       "modelLinked": "{{model}} · collegato",
-      "models": "Modelli",
-      "noRoomsYetMake": "Ancora nessuna stanza: crea la casa, i suoi piani e le loro stanze in Aree.",
       "otherTakesOver": "L'altro subentra quando questo non risponde.",
-      "modelOverTransport": "{{model}}, via {{transport}}.",
       "preferredTransport": "Transport preferito",
-      "room": "Stanza",
-      "running": "In funzione",
-      "whatAutomationsAndScenes": "Le parole con cui automazioni e scene sceglieranno questo dispositivo.",
-      "whichModelAndWhat": "Quale modello, e cosa serve per raggiungerlo.",
       "pickAPort": "Scegli la porta seriale a cui è collegato."
     },
     "deviceFilter": {
@@ -5343,16 +5335,6 @@
       "shownOf": "{{shown}} di {{counted}}"
     },
     "matterTag": "Matter",
-    "modelList": {
-      "model": "Modello",
-      "modelSearch": "Ricerca del modello",
-      "models_many": "{{count}} modelli",
-      "models_one": "{{count}} modello",
-      "models_other": "{{count}} modelli",
-      "noModelMatches": "Nessun modello corrisponde a “{{search}}”.",
-      "searchModels": "Cerca modelli",
-      "searchModels2": "Cerca modelli…"
-    },
     "moveDevice": {
       "failed": "Impossibile spostare il dispositivo",
       "moved": "{{name}} spostato qui"
@@ -5506,7 +5488,6 @@
     "setupValues": {
       "mustBeANumber": "Deve essere un numero"
     },
-    "shownOfTotal": "{{shown}} di {{total}}",
     "tagDialog": {
       "colour": "Colore",
       "configureName": "Configura {{name}}",

@@ -111,7 +111,6 @@ export function VendorPage() {
   const canConfigure = can('integration:configure');
   const canInstall = can('integration:install');
   const canWrite = can('device:write');
-  const canRemove = can('device:delete');
   const canCreateTags = can('tag:write');
   const [open, setOpen] = useState<DeviceDialogTarget | null>(null);
   // The Add device wizard, open: from the button, or on a device found on the network.
@@ -515,7 +514,7 @@ export function VendorPage() {
                          * @param device - The device.
                          */
                         onConfigure: (device: (typeof devices)[number]) => {
-                          setOpen({ mode: 'edit', vendor: found, device });
+                          setOpen({ vendor: found, device });
                         },
                       }
                     : {})}
@@ -543,22 +542,12 @@ export function VendorPage() {
         // start from what the row holds rather than from what the last one held.
         key={open === null ? 'device-shut' : `device-${open.device.id}`}
         target={open}
-        canRemove={canRemove}
         canCreateTags={canCreateTags}
         onClose={() => {
           setOpen(null);
         }}
         onSaved={(device) => {
           settle(device.state);
-        }}
-        onRemoved={() => {
-          // The device, its entities and the tags on them are gone: every list that showed
-          // them reads again.
-          setOpen(null);
-          void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.devices });
-          void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.entities });
-          void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.vendors });
-          void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.tags });
         }}
       />
 

@@ -2088,7 +2088,7 @@ function Gallery() {
               setOpenModal('device');
             }}
           >
-            Open one with a side card
+            Open the settings of a device
           </Button>
         </Section>
       </div>
@@ -2096,11 +2096,7 @@ function Gallery() {
       <QueryClientProvider client={pickerCache}>
         <DeviceDialog
           key={openModal === 'device' ? 'device-open' : 'device-shut'}
-          target={
-            openModal === 'device'
-              ? { mode: 'edit', vendor: SAMPLE_VENDOR, device: aDevice() }
-              : null
-          }
+          target={openModal === 'device' ? { vendor: SAMPLE_VENDOR, device: aDevice() } : null}
           onClose={() => {
             setOpenModal(null);
           }}

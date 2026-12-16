@@ -379,7 +379,7 @@ describe('a vendor page', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Configure Studio printer' }));
 
-    expect(screen.getByRole('dialog').textContent).toContain('Configure Studio printer');
+    expect(screen.getByRole('dialog').textContent).toContain('Device settings');
   });
 
   it('says what the vendor is under About: its id, its version, its site', async () => {

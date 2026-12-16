@@ -300,7 +300,7 @@ export function BrokerDetails(props: BrokerDetailsProps) {
         ) : (
           <DetailsStep
             vendor={vendor}
-            connection={connection}
+            models={modelsOf(vendor, connection)}
             {...(props.summary === undefined ? {} : { summary: props.summary })}
             {...(props.slug === undefined ? {} : { slug: props.slug })}
             details={details}

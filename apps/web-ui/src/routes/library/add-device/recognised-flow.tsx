@@ -699,7 +699,7 @@ export function RecognisedFlow(props: KindProps & { readonly config: RecognisedF
         ) : (
           <DetailsStep
             vendor={vendor}
-            connection={connection}
+            models={modelsOf(vendor, connection)}
             {...(summary === undefined ? {} : { summary })}
             details={details}
             onChange={(next) => {
