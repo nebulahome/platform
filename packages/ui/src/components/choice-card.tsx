@@ -35,6 +35,9 @@ export type ChoiceCardProps = {
 
   /** Fields under the choice, shown while it is chosen: outside its button, in its card. */
   readonly extra?: ReactNode;
+
+  /** Whether it lifts a little under the pointer: a card that starts something (onboarding). */
+  readonly isLifted?: boolean;
 };
 
 /**
@@ -44,7 +47,15 @@ export type ChoiceCardProps = {
  * @returns The card.
  */
 export function ChoiceCard(props: ChoiceCardProps) {
-  const { isChosen, isDisabled = false, onSelect, children, trailing, extra } = props;
+  const {
+    isChosen,
+    isDisabled = false,
+    onSelect,
+    children,
+    trailing,
+    extra,
+    isLifted = false,
+  } = props;
 
   return (
     <div
@@ -54,6 +65,8 @@ export function ChoiceCard(props: ChoiceCardProps) {
           ? 'border-primary/70 bg-primary/8 ring-1 ring-primary/30'
           : 'border-border bg-surface hover:border-border-strong',
         isDisabled && 'opacity-55 hover:border-border',
+        isLifted &&
+          'transition-[border-color,background-color,translate] duration-[140ms,140ms,200ms] ease-[ease,ease,cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5',
       )}
     >
       <button

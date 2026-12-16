@@ -52,3 +52,30 @@ describe('ChoiceCards', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 });
+
+describe('ChoiceCard isLifted', () => {
+  it('lifts under the pointer only when asked', () => {
+    const { rerender } = render(
+      <ChoiceCard isChosen={false} onSelect={vi.fn()} isLifted>
+        Start fresh
+      </ChoiceCard>,
+    );
+
+    /**
+     * The card round the choice.
+     *
+     * @returns The card.
+     */
+    const card = (): HTMLElement | null => screen.getByRole('radio').parentElement;
+
+    expect(card()?.className).toContain('hover:-translate-y-0.5');
+
+    rerender(
+      <ChoiceCard isChosen={false} onSelect={vi.fn()}>
+        Start fresh
+      </ChoiceCard>,
+    );
+
+    expect(card()?.className).not.toContain('hover:-translate-y-0.5');
+  });
+});

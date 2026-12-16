@@ -2148,6 +2148,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Lifted choice cards"
+          note="Choice cards that lift two pixels under the pointer; the radio's dot grows as one is picked."
+        >
+          <PickerKit.LiftedChoiceSample />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >

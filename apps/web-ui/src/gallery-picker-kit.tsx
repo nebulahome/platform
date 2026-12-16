@@ -13,6 +13,8 @@ import {
   CheckGroup,
   CheckMark,
   CheckRow,
+  ChoiceCard,
+  ChoiceCards,
   cn,
   ColorSwatches,
   GROUP_TILE_GRID,
@@ -1040,5 +1042,37 @@ export function TintedNameIconSample() {
         </p>
       </div>
     </QueryClientProvider>
+  );
+}
+
+/**
+ * Choice cards that lift under the pointer: the Areas page's first-run cards.
+ *
+ * @returns The sample.
+ */
+export function LiftedChoiceSample() {
+  const [choice, setChoice] = useState('floors');
+
+  return (
+    <ChoiceCards label="How to start" className="w-full max-w-md">
+      <ChoiceCard
+        isLifted
+        isChosen={choice === 'floors'}
+        onSelect={() => {
+          setChoice('floors');
+        }}
+      >
+        A house with floors
+      </ChoiceCard>
+      <ChoiceCard
+        isLifted
+        isChosen={choice === 'flat'}
+        onSelect={() => {
+          setChoice('flat');
+        }}
+      >
+        A flat on one floor
+      </ChoiceCard>
+    </ChoiceCards>
   );
 }
