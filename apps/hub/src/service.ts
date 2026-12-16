@@ -2085,9 +2085,15 @@ export class HubService {
     }
 
     const instance = this.#running.get(id)?.instance ?? (await loadInstance(this.#options.db, id));
+    const externalId = await loadExternalId(this.#options.db, id);
 
     // In turn: a reload under way would otherwise start it again once this stopped it.
     await this.#inTurn(id, async () => this.#stopInstance(id));
+
+    if (instance !== undefined && externalId !== null) {
+      // Nothing is behind a device that goes: what was heard of its children would add them back.
+      this.#discovery?.forgetChildrenOf(instance.kind.split('/')[0] ?? '', externalId);
+    }
 
     if (instance?.transport === MATTER_TRANSPORT || instance?.transport === MQTT_HOUSE_TRANSPORT) {
       const deviceKey = await loadExternalId(this.#options.db, id);
@@ -2459,6 +2465,8 @@ export class HubService {
       .flatMap(({ instance, book }) =>
         book.bindings().map((binding) => ({
           externalId: binding.claim.externalId,
+          driverId: instance.kind.slice(vendorId.length + 1),
+          name: instance.name,
           config: instance.transportConfig,
         })),
       );
@@ -2496,7 +2504,16 @@ export class HubService {
       .get(vendorId)
       ?.connections.find((each) => each.file.id === instance.connectionId);
     const { file } = connection ?? {};
+    // A part is reached at its device's address, which answers as the device: only the children's
+    // listeners say which part it is, and what they say is waited for.
+    const [, driverId = ''] = instance.integration.id.split('/');
+    const children = connection?.children;
+    const isChild =
+      children !== undefined &&
+      children.plan.drivers.some((driver) => driver.id === driverId) &&
+      connection?.plan?.drivers.some((driver) => driver.id === driverId) !== true;
     const rules =
+      !isChild &&
       (file?.kind === 'device' || file?.kind === 'gateway') &&
       file.identify !== undefined &&
       !('module' in file.identify)
@@ -2526,12 +2543,6 @@ export class HubService {
     // A connection that listens for this device hears it again - a gateway's children by the
     // children's listeners, the gateway itself by its own - and the sighting then carries what
     // its templates read: wait for it rather than bind with nothing to read.
-    const [, driverId = ''] = instance.integration.id.split('/');
-    const children = connection?.children;
-    const isChild =
-      children !== undefined &&
-      children.plan.drivers.some((driver) => driver.id === driverId) &&
-      connection?.plan?.drivers.some((driver) => driver.id === driverId) !== true;
     const sources = isChild ? children.sources : (connection?.sources ?? []);
     const listens = sources.length > 0;
 

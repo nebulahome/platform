@@ -351,6 +351,7 @@ describe('the catalogue', () => {
         constants: { username: 'bblp' },
         transports: ['fake'],
         driverIds: ['fake-printer'],
+        childDriverIds: [],
         adoption: 'owner',
       },
       {
@@ -365,6 +366,7 @@ describe('the catalogue', () => {
         constants: {},
         transports: ['fake'],
         driverIds: ['fake-printer'],
+        childDriverIds: [],
         // Every device on the account is added by itself (D25).
         adoption: 'automatic',
       },

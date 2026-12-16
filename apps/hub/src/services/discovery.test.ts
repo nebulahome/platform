@@ -379,7 +379,14 @@ async function start(
       logger: silent(),
       vendorSettings: () => Promise.resolve(options.settings ?? {}),
       vendorGateways: () =>
-        Promise.resolve([{ externalId: 'bridge-1', config: { host: '10.0.0.2', key: 's3cret' } }]),
+        Promise.resolve([
+          {
+            externalId: 'bridge-1',
+            driverId: 'bridge',
+            name: 'Bridge',
+            config: { host: '10.0.0.2', key: 's3cret' },
+          },
+        ]),
       secretsKey: Buffer.alloc(32, 7),
       taken: () => Promise.resolve(built.taken),
       publishChanged: (count) => {
@@ -1861,8 +1868,11 @@ describe('typed candidates, twins and gateway children', () => {
       throw new Error('No plan for the children');
     }
 
-    const { service } = await start({ vendor: gateway });
+    const built = await start({ vendor: gateway });
+    const { service } = built;
 
+    built.taken = { ...built.taken, externalIds: new Set(['acme\nbridge-1']) };
+    await service.refresh();
     await until(() => service.list().length > 0);
 
     expect(service.list()[0]).toMatchObject({
@@ -1888,5 +1898,19 @@ describe('typed candidates, twins and gateway children', () => {
     expect(service.adoptionConfig(listed?.id ?? '')?.config).toEqual({
       key: { $sealed: expect.any(String) as unknown },
     });
+
+    // Its gateway gone, it is nobody's to add; back, it is proposed as it was.
+    built.taken = { ...built.taken, externalIds: new Set() };
+    await service.refresh();
+    expect(service.list()).toEqual([]);
+    built.taken = { ...built.taken, externalIds: new Set(['acme\nbridge-1']) };
+    await service.refresh();
+    expect(service.list()).toHaveLength(1);
+
+    // Let go of by the hub, before its row goes: the children heard are forgotten with it.
+    service.forgetChildrenOf('acme', 'another');
+    expect(service.list()).toHaveLength(1);
+    service.forgetChildrenOf('acme', 'bridge-1');
+    expect(service.list()).toEqual([]);
   });
 });

@@ -73,6 +73,9 @@ export const connectionViewSchema = z.object({
   /** The drivers it reaches, by id: what a model picked on this connection is looked up in. */
   driverIds: z.array(z.string().min(1).max(64)),
 
+  /** Those of them that are only its children's: never a model the owner picks. */
+  childDriverIds: z.array(z.string().min(1).max(64)).default([]),
+
   /**
    * Who adds what it finds: the owner, from the Found list, or the platform on its own (a cloud,
    * a gateway's children, a judge that adopted). Gateway children are always added on their own.

@@ -979,6 +979,25 @@ export class DiscoveryService {
   }
 
   /**
+   * Forgets the children heard of a device the owner is removing: added by themselves, they would
+   * be back before the device is gone. Heard again, if the device stays, they are proposed again.
+   *
+   * @param vendorId - The vendor.
+   * @param externalId - The device.
+   */
+  public forgetChildrenOf(vendorId: string, externalId: string): void {
+    for (const [id, { device, claim }] of this.#candidates) {
+      if (
+        device.origin === 'gateway' &&
+        device.vendorId === vendorId &&
+        claim?.identity?.parent === externalId
+      ) {
+        this.#candidates.delete(id);
+      }
+    }
+  }
+
+  /**
    * Reads again what is already added, after an instance was added, removed or identified.
    *
    * @returns A promise that settles once the proposals reflect it.
@@ -2313,6 +2332,16 @@ export class DiscoveryService {
     return [...this.#candidates.values()]
       .flatMap((candidate): Candidate[] => {
         const { device } = candidate;
+        const parent = candidate.claim?.identity?.parent;
+
+        // Heard while the device it is part of was being removed: there is nothing to add it under.
+        if (
+          device.origin === 'gateway' &&
+          parent !== undefined &&
+          !externalIds.has(`${device.vendorId}\n${parent}`)
+        ) {
+          return [];
+        }
 
         if (!device.isListed) {
           // Typed in the wizard, it goes once it is added; until then the owner may adopt it

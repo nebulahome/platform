@@ -72,7 +72,7 @@ import {
 import type { JsonObject } from '@nebulahome/contracts';
 import { sealSecrets } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
-import { vendorAdoption } from '@nebulahome/package-runtime';
+import { childrenOf, vendorAdoption } from '@nebulahome/package-runtime';
 
 import type { LoadedBundle, LoadedCard, LoadedConnection, LoadedVendor } from './bundles.js';
 import type { VendorHearing } from './discovery.js';
@@ -236,6 +236,7 @@ function connectionOf(connection: LoadedConnection): ConnectionView {
     constants: { ...connection.constants },
     transports: [...connection.transports],
     driverIds: [...connection.driverIds],
+    childDriverIds: [...(childrenOf(file)?.drivers ?? [])],
     // A cloud's plan is `automatic` already; a judge decides device by device, so the owner adds.
     adoption:
       plan !== undefined && vendorAdoption(plan.discovery) === 'automatic' ? 'automatic' : 'owner',

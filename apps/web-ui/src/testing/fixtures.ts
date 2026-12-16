@@ -193,6 +193,7 @@ export function aConnection(overrides: Partial<ConnectionView> = {}): Connection
     constants: {},
     transports: ['shelly/rpc'],
     driverIds: [],
+    childDriverIds: [],
     adoption: 'owner',
     ...overrides,
   };

@@ -242,6 +242,7 @@ const SHELLY_LAN: IntegrationVendorView['connections'][number] = {
   constants: {},
   transports: ['shelly/rpc'],
   driverIds: SHELLY_DRIVER_IDS,
+  childDriverIds: [],
   adoption: 'owner',
 };
 

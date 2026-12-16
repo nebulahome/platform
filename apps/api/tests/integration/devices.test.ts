@@ -693,6 +693,67 @@ describe('a device part of another', () => {
     });
   });
 
+  it('takes the parts at its address with it when its connection changes, and no other child', async () => {
+    const far = `${instanceId}-far`;
+
+    await database.db.insert(schema.registry.devices).values(
+      integrationDevice({
+        kind: 'bambu-lab/printer',
+        model: 'X1C',
+        transport: 'mqtt',
+        state: 'running',
+        slug: far,
+        externalId: 'H450:far',
+        parentExternalId: 'H450',
+        transportConfig: { url: 'mqtts://192.168.1.99:8883' },
+        name: 'Elsewhere',
+      }),
+    );
+    await database.db
+      .update(schema.registry.devices)
+      .set({ transportConfig: { url: 'mqtts://192.168.1.61:8883', part: 'eps' } })
+      .where(eq(schema.registry.devices.slug, eps));
+    reloaded.length = 0;
+
+    try {
+      const authorization = await bearer('device:write');
+
+      await server.inject({
+        method: 'POST',
+        url: `/api/v1/devices/${inverter}/connection/pairing`,
+        headers: { authorization },
+        payload: { values: { url: 'mqtts://192.168.1.62:8883', password: '12345678' } },
+      });
+      await server.inject({
+        method: 'POST',
+        url: `/api/v1/pairing/${EDIT_FLOW_ID}/answer`,
+        headers: { authorization },
+        payload: { answers: { password: '87654321' } },
+      });
+
+      const rows = await database.db
+        .select({
+          slug: schema.registry.devices.slug,
+          transportConfig: schema.registry.devices.transportConfig,
+        })
+        .from(schema.registry.devices)
+        .where(inArray(schema.registry.devices.slug, [eps, far]));
+      const configOf = (slug: string): JsonObject =>
+        rows.find((row) => row.slug === slug)?.transportConfig as JsonObject;
+
+      expect(configOf(eps)['password']).toMatchObject({ $sealed: expect.any(String) as unknown });
+      expect(openSecrets(configOf(eps), SECRETS_KEY)).toEqual({
+        url: 'mqtts://192.168.1.62:8883',
+        part: 'eps',
+        password: '87654321',
+      });
+      expect(configOf(far)).toEqual({ url: 'mqtts://192.168.1.99:8883' });
+      expect(reloaded).toEqual([inverter, eps]);
+    } finally {
+      await eraseIntegrationDevices(database.db, [far]);
+    }
+  });
+
   it('says a removal takes the parts, and what blocks it', async () => {
     const [readerEntity] = await database.db
       .insert(schema.registry.entities)
@@ -759,6 +820,8 @@ describe('a device part of another', () => {
 
     expect(response.statusCode).toBe(204);
     expect(unregistered).toEqual([eps, inverter]);
+    // The parent stops first: running, it would have its parts found and added back.
+    expect(forgotten).toEqual([inverter, eps, inverter]);
 
     const [entry] = await database.db
       .select({ details: schema.system.auditLog.details })

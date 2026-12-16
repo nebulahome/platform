@@ -1325,7 +1325,8 @@ function mergedForStorage(
 /**
  * Saves a device's changed connection once the same hardware answered at it (D13): the hub
  * checks, this writes - the values the owner typed, and what they answered along the way - and
- * the hub starts the device again with them.
+ * the hub starts the device again with them. The devices that are part of it and reached at its
+ * address are the same hardware, and follow it.
  *
  * @param caller - The request's collaborators.
  * @param id - Which device.
@@ -1344,6 +1345,7 @@ export async function saveEditedConnection(
       rowId: schema.registry.devices.id,
       kind: integrationDeviceColumns.kind,
       connectionId: integrationDeviceColumns.connectionId,
+      externalId: schema.registry.devices.externalId,
       transportConfig: schema.registry.devices.transportConfig,
       options: schema.registry.devices.options,
     })
@@ -1363,13 +1365,104 @@ export async function saveEditedConnection(
   const kept = Object.fromEntries(Object.entries(change).filter(([key]) => fields.has(key)));
   const stored = mergedForStorage(context, found, current, { transportConfig: kept });
 
-  await context.db
-    .update(schema.registry.devices)
-    .set({ transportConfig: stored.transportConfig, updatedAt: new Date() })
-    .where(eq(schema.registry.devices.id, current.rowId));
+  const moved = await context.db.transaction(async (tx) => {
+    await tx
+      .update(schema.registry.devices)
+      .set({ transportConfig: stored.transportConfig, updatedAt: new Date() })
+      .where(eq(schema.registry.devices.id, current.rowId));
+
+    const parts = await partsAtAddressOf(tx, current);
+
+    for (const part of parts) {
+      // eslint-disable-next-line no-await-in-loop -- a handful of rows, in one transaction
+      await tx
+        .update(schema.registry.devices)
+        .set({
+          transportConfig: {
+            ...asObject(part.transportConfig),
+            ...Object.fromEntries(
+              Object.keys(kept).flatMap((key) => {
+                const value = stored.transportConfig[key];
+
+                return value === undefined ? [] : [[key, value]];
+              }),
+            ),
+          },
+          updatedAt: new Date(),
+        })
+        .where(eq(schema.registry.devices.id, part.rowId));
+    }
+
+    return parts;
+  });
+
   await reloadOnHub(context, id);
 
+  for (const part of moved) {
+    // eslint-disable-next-line no-await-in-loop -- they share the device's one connection
+    await reloadOnHub(context, part.slug);
+  }
+
   return readDevice(context, id);
+}
+
+/**
+ * The devices that are part of one and reached at its address, through the same connection: an
+ * inverter's outputs, a relay's channels. A child with an address of its own is not among them.
+ *
+ * @param db - The database, or the transaction it is read in.
+ * @param parent - The device, as it was before the change.
+ * @param parent.kind - Its driver, which names the vendor.
+ * @param parent.connectionId - Its connection.
+ * @param parent.externalId - What its parts name as their parent.
+ * @param parent.transportConfig - How it was reached.
+ * @returns Their rows.
+ */
+async function partsAtAddressOf(
+  db: Pick<DevicesContext['db'], 'select'>,
+  parent: {
+    readonly kind: string;
+    readonly connectionId: string;
+    readonly externalId: string | null;
+    readonly transportConfig: unknown;
+  },
+): Promise<{ readonly rowId: string; readonly slug: string; readonly transportConfig: unknown }[]> {
+  const { devices } = schema.registry;
+  /**
+   * Where a device is reached: its host, or the address it is spoken to at.
+   *
+   * @param config - Its transport values.
+   * @returns The address, when it has one.
+   */
+  const addressIn = (config: unknown): unknown =>
+    asObject(config)['host'] ?? asObject(config)['url'];
+  const address = addressIn(parent.transportConfig);
+
+  if (parent.externalId === null || typeof address !== 'string') {
+    return [];
+  }
+
+  const children = await db
+    .select({
+      rowId: devices.id,
+      slug: integrationDeviceColumns.id,
+      kind: integrationDeviceColumns.kind,
+      transportConfig: devices.transportConfig,
+    })
+    .from(devices)
+    .where(
+      and(
+        eq(devices.parentExternalId, parent.externalId),
+        eq(devices.connectionId, parent.connectionId),
+        isIntegrationDevice,
+      ),
+    );
+
+  return children.filter(
+    (child) =>
+      vendorIdOf(child.kind) === vendorIdOf(parent.kind) &&
+      addressIn(child.transportConfig) === address,
+  );
 }
 
 /** The transports of the platform's brokers: their devices need no vendor account or setup. */
@@ -1834,6 +1927,11 @@ export async function deleteDevice(context: DevicesContext, id: string): Promise
 
   const entityIds: string[] = [];
 
+  if (children.length > 0) {
+    // Let go first, so nothing lists its children again while they are removed one by one.
+    await forgetOnHub(context, id);
+  }
+
   // Not one transaction: a part that fails to go leaves its parent, and the removal is asked again.
   for (const each of order) {
     // eslint-disable-next-line no-await-in-loop -- one way at a time, the device last
@@ -1922,16 +2020,9 @@ async function deleteVirtualDevice(
  * @returns The entities released.
  */
 async function releaseOne(context: DevicesContext, id: string): Promise<string[]> {
-  const bus = busOf(context);
+  await forgetOnHub(context, id);
 
-  await bus.request(
-    busSubjects.service(HUB_SERVICE, HUB_FORGET_METHOD),
-    { integrationId: id },
-    forgetReplySchema,
-    { traceId: context.traceId, timeoutMs: HUB_CALL_TIMEOUT_MS },
-  );
-
-  const released = await bus.request(
+  const released = await busOf(context).request(
     busSubjects.service(CORE_SERVICE, CORE_UNREGISTER_METHOD),
     { integrationId: id },
     unregisterDeviceReplySchema,
@@ -1939,4 +2030,19 @@ async function releaseOne(context: DevicesContext, id: string): Promise<string[]
   );
 
   return released.entityIds;
+}
+
+/**
+ * Has the hub stop a device and let go of it.
+ *
+ * @param context - The request's collaborators.
+ * @param id - The device.
+ */
+async function forgetOnHub(context: DevicesContext, id: string): Promise<void> {
+  await busOf(context).request(
+    busSubjects.service(HUB_SERVICE, HUB_FORGET_METHOD),
+    { integrationId: id },
+    forgetReplySchema,
+    { traceId: context.traceId, timeoutMs: HUB_CALL_TIMEOUT_MS },
+  );
 }

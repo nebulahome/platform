@@ -263,6 +263,7 @@ function connection(
     broker: null,
     fields: [],
     constants: {},
+    childDriverIds: [],
     adoption: 'owner',
     ...fields,
   };

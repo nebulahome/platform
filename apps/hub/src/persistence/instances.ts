@@ -22,6 +22,9 @@ export type IntegrationInstance = {
   /** The device's slug: the bus's `integrationId`, and what its entity ids start with. */
   readonly id: string;
 
+  /** What its owner called it, as it was when the instance started. */
+  readonly name: string;
+
   /** The bundle providing the driver. */
   readonly kind: string;
   readonly kindVersion: string;
@@ -37,6 +40,7 @@ export type IntegrationInstance = {
 /** The columns an instance is built from. */
 const INSTANCE_COLUMNS = {
   id: schema.registry.devices.slug,
+  name: schema.registry.devices.name,
   kind: schema.registry.devices.kind,
   kindVersion: schema.registry.devices.kindVersion,
   transport: schema.registry.devices.transport,
@@ -48,6 +52,7 @@ const INSTANCE_COLUMNS = {
 
 /** One row, as {@link INSTANCE_COLUMNS} selects it. */
 type InstanceRow = Readonly<Record<'id' | 'kind' | 'kindVersion' | 'transport', string | null>> & {
+  readonly name: string;
   readonly transportConfig: unknown;
   readonly options: unknown;
   readonly isEnabled: boolean;
@@ -72,6 +77,7 @@ function asInstance(row: InstanceRow): IntegrationInstance[] {
     : [
         {
           id,
+          name: row.name,
           kind,
           kindVersion,
           transport,

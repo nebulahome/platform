@@ -70,7 +70,10 @@ export function modelsOf(
   vendor: IntegrationVendorView,
   connection: ConnectionView,
 ): readonly ModelChoice[] {
-  return modelChoicesOf(vendor).filter((choice) => connection.driverIds.includes(choice.driverId));
+  return modelChoicesOf(vendor).filter(
+    ({ driverId }) =>
+      connection.driverIds.includes(driverId) && !connection.childDriverIds.includes(driverId),
+  );
 }
 
 /**

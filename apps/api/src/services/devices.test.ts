@@ -40,6 +40,7 @@ const CATALOGUE: IntegrationVendor[] = [
         constants: {},
         transports: ['mqtt'],
         driverIds: ['printer'],
+        childDriverIds: [],
         adoption: 'owner',
       },
     ],
