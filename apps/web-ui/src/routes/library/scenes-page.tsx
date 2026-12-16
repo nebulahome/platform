@@ -25,7 +25,6 @@ import {
   NoMatches,
   OverflowMenu,
   SearchField,
-  SelectField,
   ShowOnly,
   SortHeader,
   TableFooter,
@@ -33,7 +32,7 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { areaFacetChoices } from '@/lib/area-tree';
+import { NO_AREA } from '@/lib/area-tree';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -55,9 +54,10 @@ import {
 } from '@/library/list-filters';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
-import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
+import { FilterSheet } from '@/routes/library/filter-sheet';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
+import { RoomFilter } from '@/routes/library/room-filter';
 import { TablePanel } from '@/routes/library/table-panel';
 import { useAreas } from '@/routes/library/use-areas';
 
@@ -115,7 +115,7 @@ export function ScenesPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [filter, setFilter] = useListState(SCENE_FILTER_CODEC);
-  const { areas, tree } = useAreas();
+  const { areas } = useAreas();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<SceneView | null>(null);
 
@@ -167,23 +167,14 @@ export function ScenesPage() {
     return <SortHeader paging={paging} column={column} label={label} className={className} />;
   };
 
-  // Each area under its floor, the floors by their number, the way the areas page reads.
-  const areaOptions = facetChoices(
-    areaFacetChoices(
-      tree,
-      areas,
-      new Map(
-        items.flatMap((scene) =>
-          scene.areaKey === null
-            ? []
-            : [[scene.areaKey, scene.areaKey.replaceAll('_', ' ')] as const],
-        ),
-      ),
-    ),
-    filter.areaKey,
-    t('library.scenes.anyArea', 'Any area'),
-    true,
-  );
+  // How many scenes stand on each area, by key; NO_AREA: on none.
+  const areaCounts = new Map<string, number>();
+
+  for (const scene of items) {
+    const key = scene.areaKey ?? NO_AREA;
+
+    areaCounts.set(key, (areaCounts.get(key) ?? 0) + 1);
+  }
 
   const apply = useMutation({
     /**
@@ -351,18 +342,25 @@ export function ScenesPage() {
             count={sceneNarrowingCount(filter)}
             onClear={clearFacets}
           >
-            {/* "Any area" and fewer than two areas is no choice at all. */}
-            {areaOptions.length < 3 ? null : (
+            {/* Fewer than two areas in use, none counting as one, is no choice at all. */}
+            {areaCounts.size < 2 && filter.areaKeys.length === 0 ? null : (
               <Facet title={t('library.scenes.area', 'Area')}>
-                <SelectField
+                <RoomFilter
                   label={t('library.scenes.area', 'Area')}
-                  isLabelHidden
-                  size="compact"
-                  options={areaOptions}
-                  value={filter.areaKey}
-                  onChange={(areaKey) => {
-                    setFilter({ ...filter, areaKey });
+                  values={filter.areaKeys}
+                  onChange={(areaKeys) => {
+                    setFilter({ ...filter, areaKeys });
                   }}
+                  counts={areaCounts}
+                  countWord={(count) =>
+                    t('library.scenes.sceneCount', {
+                      count,
+                      defaultValue_one: '{{count}} scene',
+                      defaultValue_other: '{{count}} scenes',
+                    })
+                  }
+                  canPickHouse
+                  canPickFloors
                 />
               </Facet>
             )}

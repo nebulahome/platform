@@ -5514,7 +5514,6 @@
       "hue": "Tinta"
     },
     "scenes": {
-      "anyArea": "Qualsiasi area",
       "apply": "Applica",
       "area": "Area",
       "count_many": "{{count}} scene",
@@ -5529,6 +5528,9 @@
       "narrowTheScenes": "Filtra le scene",
       "newScene": "Nuova scena",
       "scene": "Scena",
+      "sceneCount_many": "{{count}} scene",
+      "sceneCount_one": "{{count}} scena",
+      "sceneCount_other": "{{count}} scene",
       "sceneRemembersHowA": "Una scena ricorda come deve stare un gruppo di dispositivi: lampade abbassate, tapparelle a metà, musica bassa. Con un tocco rimette tutto a posto, e può farlo anche un'automazione.",
       "scenes": "Scene",
       "searchScenesMembers": "Cerca scene, membri…",

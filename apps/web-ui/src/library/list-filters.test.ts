@@ -5,6 +5,8 @@ import { describe, expect, it } from 'vitest';
 
 import type { SceneView } from '@nebulahome/contracts';
 
+import { NO_AREA } from '@/lib/area-tree';
+
 import {
   matchesSceneFilter,
   OPEN_PACKAGE_FILTER,
@@ -48,9 +50,18 @@ describe('matchesSceneFilter', () => {
     expect(matchesSceneFilter(EVENING, { ...OPEN_SCENE_FILTER, search: 'morning' })).toBe(false);
   });
 
-  it('narrows by area', () => {
-    expect(matchesSceneFilter(EVENING, { ...OPEN_SCENE_FILTER, areaKey: 'lounge' })).toBe(true);
-    expect(matchesSceneFilter(EVENING, { ...OPEN_SCENE_FILTER, areaKey: 'kitchen' })).toBe(false);
+  it('narrows by area: either of two, or No room for the scenes on none', () => {
+    const nowhere = { ...EVENING, areaKey: null };
+
+    expect(matchesSceneFilter(EVENING, { ...OPEN_SCENE_FILTER, areaKeys: ['lounge'] })).toBe(true);
+    expect(matchesSceneFilter(EVENING, { ...OPEN_SCENE_FILTER, areaKeys: ['kitchen'] })).toBe(
+      false,
+    );
+    expect(
+      matchesSceneFilter(EVENING, { ...OPEN_SCENE_FILTER, areaKeys: ['kitchen', 'lounge'] }),
+    ).toBe(true);
+    expect(matchesSceneFilter(nowhere, { ...OPEN_SCENE_FILTER, areaKeys: [NO_AREA] })).toBe(true);
+    expect(matchesSceneFilter(EVENING, { ...OPEN_SCENE_FILTER, areaKeys: [NO_AREA] })).toBe(false);
   });
 
   it('keeps only the scenes with members waiting for an entity when asked', () => {
@@ -68,13 +79,15 @@ describe('matchesSceneFilter', () => {
 describe('sceneNarrowingCount', () => {
   it('counts the facets set, not the search', () => {
     expect(sceneNarrowingCount({ ...OPEN_SCENE_FILTER, search: 'evening' })).toBe(0);
-    expect(sceneNarrowingCount({ search: '', areaKey: 'lounge', isWaiting: true })).toBe(2);
+    expect(sceneNarrowingCount({ search: '', areaKeys: ['lounge', 'den'], isWaiting: true })).toBe(
+      2,
+    );
   });
 });
 
 describe('the codecs', () => {
   it('round-trip what they hold and leave the defaults out of the address', () => {
-    const scene = { search: 'evening', areaKey: 'lounge', isWaiting: true };
+    const scene = { search: 'evening', areaKeys: ['lounge', NO_AREA], isWaiting: true };
 
     expect(SCENE_FILTER_CODEC.read(new URLSearchParams(SCENE_FILTER_CODEC.write(scene)))).toEqual(
       scene,

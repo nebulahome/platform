@@ -7,6 +7,7 @@
  */
 import type { PackageState, SceneView } from '@nebulahome/contracts';
 
+import { isInAreas } from '@/lib/area-tree';
 import { matchesQuery } from '@/lib/search-text';
 import { nonDefault, readChoice, type ListCodec } from '@/lib/use-list-state';
 
@@ -16,15 +17,15 @@ import { nonDefault, readChoice, type ListCodec } from '@/lib/use-list-state';
 export type SceneFilter = {
   readonly search: string;
 
-  /** Only scenes placed in this area, by key; blank for any. */
-  readonly areaKey: string;
+  /** Only scenes placed in any of these areas, by key; `NO_AREA` for none; empty for any. */
+  readonly areaKeys: readonly string[];
 
   /** Only scenes with members still waiting for an entity. */
   readonly isWaiting: boolean;
 };
 
 /** Every scene. */
-export const OPEN_SCENE_FILTER: SceneFilter = { search: '', areaKey: '', isWaiting: false };
+export const OPEN_SCENE_FILTER: SceneFilter = { search: '', areaKeys: [], isWaiting: false };
 
 /** How the scenes filter lives in the address. */
 export const SCENE_FILTER_CODEC: ListCodec<SceneFilter> = {
@@ -38,7 +39,7 @@ export const SCENE_FILTER_CODEC: ListCodec<SceneFilter> = {
    */
   read: (params) => ({
     search: params.get('q') ?? '',
-    areaKey: params.get('area') ?? '',
+    areaKeys: (params.get('area') ?? '').split(',').filter((value) => value !== ''),
     isWaiting: params.get('waiting') === '1',
   }),
 
@@ -51,7 +52,7 @@ export const SCENE_FILTER_CODEC: ListCodec<SceneFilter> = {
   write: (filter) =>
     nonDefault({
       q: [filter.search, ''],
-      area: [filter.areaKey, ''],
+      area: [filter.areaKeys.join(','), ''],
       waiting: [filter.isWaiting ? '1' : '', ''],
     }),
 };
@@ -64,7 +65,7 @@ export const SCENE_FILTER_CODEC: ListCodec<SceneFilter> = {
  * @returns The count.
  */
 export function sceneNarrowingCount(filter: SceneFilter): number {
-  return Number(filter.areaKey !== '') + Number(filter.isWaiting);
+  return Number(filter.areaKeys.length > 0) + Number(filter.isWaiting);
 }
 
 /**
@@ -82,7 +83,7 @@ export function matchesSceneFilter(
   filter: SceneFilter,
   words: { readonly areaName?: string | undefined; readonly memberNames?: readonly string[] } = {},
 ): boolean {
-  if (filter.areaKey !== '' && scene.areaKey !== filter.areaKey) {
+  if (!isInAreas(scene.areaKey, filter.areaKeys)) {
     return false;
   }
 
