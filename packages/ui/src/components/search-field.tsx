@@ -42,6 +42,15 @@ export type SearchFieldProps = {
    * calendar's New event). The pill is then drawn round both, and lights while the box is typed in.
    */
   readonly action?: ReactNode;
+
+  /** pill: on the page's ground (today). box: a 44 px field inside a dialog or panel. */
+  readonly look?: 'pill' | 'box';
+
+  /**
+   * Sticks to the top of the dialog body it is in while the list under it scrolls, with a short fade
+   * under it. Only inside a `Modal layout="card"` body (its padding is what the offsets cancel).
+   */
+  readonly isSticky?: boolean;
 };
 
 /**
@@ -61,16 +70,23 @@ export function SearchField(props: SearchFieldProps) {
     className,
     trail,
     action,
+    look = 'pill',
+    isSticky = false,
   } = props;
+  const isBox = look === 'box';
 
-  return (
-    <FieldShell label={label} isLabelHidden className={cn('w-44 lg:w-72', className)}>
+  const field = (
+    <FieldShell
+      label={label}
+      isLabelHidden
+      className={cn(isBox ? 'w-full' : 'w-44 lg:w-72', className)}
+    >
       {(ids) => {
         const box = (
           <div className="relative min-w-0 grow">
             <AppIcon
               id="search"
-              size={14}
+              size={isBox ? 16 : 14}
               className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-foreground-subtle"
             />
             <input
@@ -85,6 +101,8 @@ export function SearchField(props: SearchFieldProps) {
                 // A search is a pill on the page's own ground, as tall as the buttons beside it. The
                 // browser's own cross is hidden: this box draws one that every browser shows.
                 'h-control rounded-pill bg-surface pr-8 pl-8.5 text-ui [&::-webkit-search-cancel-button]:appearance-none',
+                // In a dialog or a panel: a field's box, 44 px, its edge lit on focus without a halo.
+                isBox && 'h-11 rounded-tile bg-surface-raised pl-9.5 focus-visible:shadow-none',
                 trail !== undefined && 'pr-28',
                 // Inside the pill drawn round it and its action: the pill has the border and the light.
                 action !== undefined &&
@@ -134,5 +152,15 @@ export function SearchField(props: SearchFieldProps) {
         );
       }}
     </FieldShell>
+  );
+
+  // The card body is padded inside an unpadded scroller: the negative margins cancel that padding
+  // at rest, and the wrapper's own keeps the field where it was, stuck or not.
+  return isSticky ? (
+    <div className="sticky top-0 z-2 -mx-6 -mt-5.5 bg-surface px-6 pt-5.5 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-3.5 after:bg-gradient-to-b after:from-surface after:to-transparent after:content-['']">
+      {field}
+    </div>
+  ) : (
+    field
   );
 }

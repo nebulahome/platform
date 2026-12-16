@@ -15,6 +15,7 @@ import {
   Modal,
   ModalActions,
   NEUTRAL_HUE_CLASS,
+  SearchField,
   TAG_HUE_CLASSES,
 } from '@nebulahome/ui';
 
@@ -238,6 +239,78 @@ export function ModalMotionSample() {
             <p>Back returns to the room.</p>
           </div>
         )}
+      </Modal>
+    </div>
+  );
+}
+
+/** Rooms to scroll under a sticky search. */
+const SAMPLE_ROOMS = [
+  'Attic',
+  'Bathroom',
+  'Bedroom',
+  'Cellar',
+  'Dining room',
+  'Garage',
+  'Hall',
+  'Kitchen',
+  'Laundry',
+  'Living room',
+  'Office',
+  'Pantry',
+  'Porch',
+  'Studio',
+  'Utility room',
+];
+
+/**
+ * The search box as a 44 px field, and stuck to the top of a dialog's body over a long list.
+ *
+ * @returns The sample.
+ */
+export function SearchBoxSample() {
+  const [query, setQuery] = useState('');
+  const [isOpen, setOpen] = useState(false);
+  const shown = SAMPLE_ROOMS.filter((room) => room.toLowerCase().includes(query.toLowerCase()));
+
+  return (
+    <div className="flex w-full max-w-md flex-col gap-3">
+      <SearchField look="box" value={query} onChange={setQuery} placeholder="Search rooms" />
+      <Button
+        variant="ghost"
+        className="w-fit"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Open a dialog with a sticky search
+      </Button>
+      <Modal
+        isOpen={isOpen}
+        onClose={() => {
+          setOpen(false);
+        }}
+        title="Without a room"
+        layout="card"
+        size="brief"
+      >
+        <SearchField
+          look="box"
+          isSticky
+          value={query}
+          onChange={setQuery}
+          placeholder="Search devices"
+        />
+        <ul className="flex flex-col gap-2">
+          {[...shown, ...shown].map((room, index) => (
+            <li
+              key={`${room}-${String(index)}`}
+              className="rounded-tile border border-border px-3 py-2.5 text-ui"
+            >
+              {room}
+            </li>
+          ))}
+        </ul>
       </Modal>
     </div>
   );
