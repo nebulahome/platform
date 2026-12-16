@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Slider, sliderPercent } from './slider.js';
-import { Stepper, stepValue } from './stepper.js';
+import { readTypedNumber, Stepper, stepValue } from './stepper.js';
 import { Switch } from './switch.js';
 
 describe('Slider', () => {
@@ -114,5 +114,46 @@ describe('Stepper', () => {
 
     fireEvent.keyDown(screen.getByRole('spinbutton', { name: 'Target' }), { key: 'Home' });
     expect(onChange).toHaveBeenLastCalledWith(7);
+  });
+
+  it('reads a typed whole number, either minus sign', () => {
+    expect(readTypedNumber(' 12 ')).toBe(12);
+    expect(readTypedNumber('-1')).toBe(-1);
+    expect(readTypedNumber('\u22122')).toBe(-2);
+    expect(readTypedNumber('1.5')).toBeNull();
+    expect(readTypedNumber('-')).toBeNull();
+  });
+
+  it('takes a typed number in range, tells every text, and steps with the arrows', () => {
+    const onChange = vi.fn();
+    const onText = vi.fn();
+
+    render(
+      <Stepper
+        label="Level"
+        value={1}
+        min={-20}
+        max={200}
+        step={1}
+        size="field"
+        isTypeable
+        format={String}
+        onChange={onChange}
+        onText={onText}
+      />,
+    );
+
+    const box = screen.getByRole<HTMLInputElement>('spinbutton', { name: 'Level' });
+
+    fireEvent.change(box, { target: { value: '\u22123' } });
+    expect(onChange).toHaveBeenLastCalledWith(-3);
+
+    fireEvent.change(box, { target: { value: 'x' } });
+    expect(onText).toHaveBeenLastCalledWith('x');
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(box.value).toBe('x');
+
+    fireEvent.keyDown(box, { key: 'ArrowUp' });
+    expect(onChange).toHaveBeenLastCalledWith(2);
   });
 });
