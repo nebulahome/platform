@@ -2233,6 +2233,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Room filter"
+          note="The Area facet in the Filter sheet: open the sheet, then the facet. Rooms in house order with a tick each, a floor's heading ticks its rooms, No room, a key the house lost under Other, Clear."
+        >
+          <Areas.RoomFilterSample />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >

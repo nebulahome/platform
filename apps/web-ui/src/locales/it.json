@@ -5386,6 +5386,16 @@
     "quickPressButton": {
       "pressName": "Premi {{name}}"
     },
+    "roomFilter": {
+      "any": "Qualsiasi",
+      "gone": "{{key}} (non c'è più)",
+      "noMatch": "Nessuna stanza o piano si chiama “{{query}}”.",
+      "noRoom": "Nessuna stanza",
+      "other": "Altro",
+      "searchPlaceholder": "Cerca stanze o piani",
+      "wholeFloor": "Tutto il piano",
+      "wholeHouse": "Tutta la casa"
+    },
     "roomForm": {
       "auto": "Auto",
       "autoHint": "Auto prende il colore dell'icona, così le stanze dello stesso tipo si somigliano.",

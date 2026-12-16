@@ -8,9 +8,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import type { AreaView } from '@nebulahome/contracts';
+import { Facet } from '@nebulahome/ui';
 
-import { buildAreaTree } from '@/lib/area-tree';
+import { buildAreaTree, NO_AREA } from '@/lib/area-tree';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import { FilterSheet } from '@/routes/library/filter-sheet';
+import { RoomFilter } from '@/routes/library/room-filter';
 import {
   newRoomDraft,
   roomDraftOf,
@@ -217,5 +220,48 @@ export function RoomPickerSamples() {
         </div>
       </QueryClientProvider>
     </div>
+  );
+}
+
+/** What the sample devices are in, by area key: a few rooms, no room, and a key the house lost. */
+const FILTER_COUNTS = new Map([
+  ['cucina', 4],
+  ['sala', 14],
+  ['bagno', 1],
+  ['camera', 3],
+  ['taverna', 2],
+  [NO_AREA, 6],
+]);
+
+/**
+ * The Area facet in a Filter sheet, ticked as it is used.
+ *
+ * @returns The sample.
+ */
+export function RoomFilterSample() {
+  const [values, setValues] = useState<string[]>(['sala']);
+
+  return (
+    <QueryClientProvider client={AREAS_CACHE}>
+      <div className="flex justify-center">
+        <FilterSheet
+          label="Narrow the devices"
+          count={values.length === 0 ? 0 : 1}
+          onClear={() => {
+            setValues([]);
+          }}
+        >
+          <Facet title="Area">
+            <RoomFilter
+              label="Area"
+              values={values}
+              onChange={setValues}
+              counts={FILTER_COUNTS}
+              countWord={(count) => `${String(count)} ${count === 1 ? 'device' : 'devices'}`}
+            />
+          </Facet>
+        </FilterSheet>
+      </div>
+    </QueryClientProvider>
   );
 }
