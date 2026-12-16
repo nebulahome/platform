@@ -444,6 +444,19 @@ export function GroupTileSample() {
           }}
         />
         <GroupTile
+          key={`tag-${String(ring)}`}
+          className="[--pulse-alpha:.55] [--pulse-ms:1100ms]"
+          icon={<AppIcon id="tag" size={20} />}
+          color="pink"
+          title="Holiday"
+          subtitle="Rings as a tag does: longer, a little fainter"
+          isHighlighted={ring > 0}
+          openLabel="Open Holiday"
+          onOpen={() => {
+            setRing(ring + 1);
+          }}
+        />
+        <GroupTile
           icon={<AppIcon id="house" size={20} />}
           color="blue"
           title="Bathroom"

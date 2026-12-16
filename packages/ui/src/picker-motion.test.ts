@@ -33,6 +33,11 @@ describe('picker kit motion', () => {
     expect(styles).toContain(`:root:not([data-motion='full']) .animate-${name},`);
   });
 
+  it('rings a tile for as long, and as bright, as the page says', () => {
+    expect(theme).toContain('--animate-tile-pulse: tile-pulse var(--pulse-ms, 900ms)');
+    expect(theme).toContain('calc(var(--pulse-alpha, 0.6) * 100%)');
+  });
+
   it('lights a row at once and fades it out', () => {
     expect(styles).toMatch(/\.row-lit\[data-active\] \{[^}]*transition-duration: 0s;/u);
   });
