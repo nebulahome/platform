@@ -2226,6 +2226,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Room picker"
+          note="The room field: rooms by name under their floors, a search that folds accents and turns into Add “x”, the Add room form in the panel, recents for a device, whole floor and whole house for a scene or a card."
+        >
+          <Areas.RoomPickerSamples />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >

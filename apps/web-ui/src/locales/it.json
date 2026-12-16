@@ -5400,6 +5400,26 @@
       "rooms_many": "{{count}} stanze",
       "rooms_other": "{{count}} stanze"
     },
+    "roomPicker": {
+      "addName": "Aggiungi “{{name}}”",
+      "addRoom": "Aggiungi stanza",
+      "cancel": "Annulla",
+      "chooseRoom": "Scegli una stanza",
+      "devices_one": "{{count}} dispositivo",
+      "devices_many": "{{count}} dispositivi",
+      "devices_other": "{{count}} dispositivi",
+      "empty": "Vuota",
+      "floorWhole": "{{floor}} · Tutto il piano",
+      "noMatch": "Nessuna stanza o piano si chiama “{{query}}”.",
+      "noRoom": "Nessuna stanza",
+      "recent": "Recenti",
+      "rooms": "Stanze",
+      "searchPlaceholder": "Cerca stanze o piani",
+      "searchRooms": "Cerca stanze",
+      "unknownRoom": "Stanza sconosciuta",
+      "wholeFloor": "Tutto il piano",
+      "wholeHouse": "Tutta la casa"
+    },
     "scene": {
       "reading": "Lettura…",
       "thereIsNoScene": "Non c'è nessuna scena con quell'id."

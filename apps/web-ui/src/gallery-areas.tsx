@@ -17,7 +17,9 @@ import {
   RoomFormFields,
   type RoomDraft,
 } from '@/routes/library/room-form';
+import { RoomPicker, type RoomPickerVariants } from '@/routes/library/room-picker';
 import { AREA_SAMPLE_AREAS, TALL_AREA_SAMPLES } from '@/testing/area-samples';
+import { aDevice } from '@/testing/fixtures';
 
 /**
  * A cache with a house in it, read without a hub.
@@ -37,6 +39,16 @@ function seededCache(areas: readonly AreaView[]): QueryClient {
 
 /** The sample house. */
 const AREAS_CACHE = seededCache(AREA_SAMPLE_AREAS);
+
+/** The taller house, with devices added lately in Sala, Studio and Garage: the recents. */
+const TALL_CACHE = seededCache(TALL_AREA_SAMPLES);
+
+TALL_CACHE.setQueryData(LIBRARY_QUERY_KEYS.devices, [
+  aDevice({ id: 'g1', areaId: 'sala', createdAt: new Date('2026-12-03') }),
+  aDevice({ id: 'g2', areaId: 'studio', createdAt: new Date('2026-12-02') }),
+  aDevice({ id: 'g3', areaId: 'garage', createdAt: new Date('2026-12-01') }),
+  aDevice({ id: 'g4', areaId: 'bagno_2', createdAt: new Date('2026-11-01') }),
+]);
 
 /**
  * A sample area by id.
@@ -127,5 +139,83 @@ export function RoomFormSamples() {
         />
       </div>
     </QueryClientProvider>
+  );
+}
+
+/**
+ * One room picker around a value it owns.
+ *
+ * @param props - What it starts from.
+ * @param props.title - What the sample shows.
+ * @param props.label - The field's label.
+ * @param props.start - The value to begin with.
+ * @param props.variants - The picker's variants.
+ * @returns The sample.
+ */
+function RoomPickerSample(props: {
+  readonly title: string;
+  readonly label: string;
+  readonly start: string | null;
+  readonly variants?: RoomPickerVariants;
+}) {
+  const [value, setValue] = useState(props.start);
+
+  return (
+    <div className="flex w-[22rem] max-w-full flex-col gap-2">
+      <p className="text-caption text-foreground-subtle">{props.title}</p>
+      <RoomPicker
+        label={props.label}
+        value={value}
+        onChange={setValue}
+        canAddRoom
+        {...props.variants}
+      />
+    </div>
+  );
+}
+
+/**
+ * The room picker: a device's room (recents, Add room), a scene's area (whole house, whole floor),
+ * a dashboard card's place (keys, no none row, no Add room), and a stored key the house lost.
+ *
+ * @returns The samples.
+ */
+export function RoomPickerSamples() {
+  return (
+    <div className="flex flex-col gap-6">
+      <QueryClientProvider client={TALL_CACHE}>
+        <div className="flex flex-wrap gap-6">
+          <RoomPickerSample
+            title="A device's room: recents over the list, two Bagno with their floor"
+            label="Room"
+            start="bagno"
+            variants={{ hasRecents: true }}
+          />
+          <RoomPickerSample title="No room yet" label="Room" start={null} />
+        </div>
+      </QueryClientProvider>
+      <QueryClientProvider client={AREAS_CACHE}>
+        <div className="flex flex-wrap gap-6">
+          <RoomPickerSample
+            title="A scene's area: whole house, whole floors"
+            label="Area"
+            start="secondo_piano"
+            variants={{ none: 'None', canPickHouse: true, canPickFloors: true }}
+          />
+          <RoomPickerSample
+            title="A card's place: keys, no none row, no Add room"
+            label="Where"
+            start={null}
+            variants={{ by: 'key', none: null, canPickFloors: true, canAddRoom: false }}
+          />
+          <RoomPickerSample
+            title="A key the house no longer has"
+            label="Area"
+            start="taverna"
+            variants={{ by: 'key' }}
+          />
+        </div>
+      </QueryClientProvider>
+    </div>
   );
 }
