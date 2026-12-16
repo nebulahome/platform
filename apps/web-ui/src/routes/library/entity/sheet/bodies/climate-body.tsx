@@ -14,7 +14,7 @@ import type { PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { CapabilityState, THERMOSTAT_ACTIONS, THERMOSTAT_MODES } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, ChoiceCards, cn, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
@@ -625,9 +625,8 @@ export function ClimateBody(props: SheetBodyProps) {
         </div>
       )}
 
-      <div
-        role="radiogroup"
-        aria-label={t('entity.sheet.climate.modeTitle', 'Mode')}
+      <ChoiceCards
+        label={t('entity.sheet.climate.modeTitle', 'Mode')}
         className={cn(
           'grid gap-2',
           // Up to five on one row; six or seven on two.
@@ -680,7 +679,7 @@ export function ClimateBody(props: SheetBodyProps) {
             </button>
           );
         })}
-      </div>
+      </ChoiceCards>
 
       {params.hasTargetHumidity ? (
         <div className="flex flex-col gap-2">

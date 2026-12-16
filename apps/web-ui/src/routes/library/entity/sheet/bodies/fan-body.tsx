@@ -11,7 +11,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn } from '@nebulahome/ui';
+import { AppIcon, ChoiceCards, cn } from '@nebulahome/ui';
 
 import { paramsOf } from '@/library/entity-control';
 import { FanPicture } from '@/routes/library/entity/sheet/illustrations/fan-picture';
@@ -148,11 +148,7 @@ export function FanBody(props: SheetBodyProps) {
           />
         </>
       ) : count > 0 ? (
-        <div
-          role="radiogroup"
-          aria-label={t('entity.sheet.fan.speed', 'Speed')}
-          className="flex gap-1.5"
-        >
+        <ChoiceCards label={t('entity.sheet.fan.speed', 'Speed')} className="flex-row gap-1.5">
           {[...Array.from({ length: count }).keys()].map((index) => {
             const isLit = isOn && index < step;
             const isCurrent = isOn && index === step - 1;
@@ -194,14 +190,13 @@ export function FanBody(props: SheetBodyProps) {
               </button>
             );
           })}
-        </div>
+        </ChoiceCards>
       ) : null}
 
       {presets.length === 0 ? null : count === 0 ? (
         <SheetBlock title={t('entity.sheet.fan.preset', 'Preset')}>
-          <div
-            role="radiogroup"
-            aria-label={t('entity.sheet.fan.preset', 'Preset')}
+          <ChoiceCards
+            label={t('entity.sheet.fan.preset', 'Preset')}
             className="grid grid-cols-2 gap-2"
           >
             {presets.map((name) => {
@@ -229,7 +224,7 @@ export function FanBody(props: SheetBodyProps) {
                 </button>
               );
             })}
-          </div>
+          </ChoiceCards>
         </SheetBlock>
       ) : (
         <SheetBlock

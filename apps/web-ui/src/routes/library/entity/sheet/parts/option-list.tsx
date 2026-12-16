@@ -12,7 +12,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, CheckGlyph, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, CheckGlyph, ChoiceCards, cn, type UiIconId } from '@nebulahome/ui';
 
 import {
   SheetHead,
@@ -229,7 +229,7 @@ export function OptionList(props: OptionListProps) {
 
     return (
       <div className="rounded-pill border border-border-strong bg-well p-0.75">
-        <div role="radiogroup" aria-label={title} className="relative flex">
+        <ChoiceCards label={title} className="relative flex-row gap-0">
           {chosenAt < 0 ? null : (
             // One pill, travelling to the option chosen rather than reappearing under it.
             <span
@@ -271,7 +271,7 @@ export function OptionList(props: OptionListProps) {
               </button>
             );
           })}
-        </div>
+        </ChoiceCards>
       </div>
     );
   }
@@ -289,7 +289,7 @@ export function OptionList(props: OptionListProps) {
         );
 
   return (
-    <div role="radiogroup" aria-label={title} className="flex flex-wrap gap-2">
+    <ChoiceCards label={title} className="flex-row flex-wrap gap-2">
       {shown.map((option) => {
         const isChosen = option.value === value;
 
@@ -330,7 +330,7 @@ export function OptionList(props: OptionListProps) {
           <AppIcon id="chevron-right" size={14} />
         </button>
       ) : null}
-    </div>
+    </ChoiceCards>
   );
 }
 
@@ -397,9 +397,8 @@ export function ListViewPanel(props: ListViewPanelProps) {
             what: title.toLowerCase(),
           })}
         />
-        <div
-          role="radiogroup"
-          aria-label={title}
+        <ChoiceCards
+          label={title}
           className="entity-stagger flex max-h-105 flex-col gap-1.5 overflow-auto"
         >
           {found.map((option) => {
@@ -445,7 +444,7 @@ export function ListViewPanel(props: ListViewPanelProps) {
               </button>
             );
           })}
-        </div>
+        </ChoiceCards>
       </div>
     </div>
   );

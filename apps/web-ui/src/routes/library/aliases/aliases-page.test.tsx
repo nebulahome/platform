@@ -139,4 +139,16 @@ describe('AliasesPage', () => {
       'true',
     );
   });
+
+  it('moves between the types with the arrow keys', () => {
+    renderList(sampleAliasCache(false), '/aliases/new');
+
+    const sensor = screen.getByRole('radio', { name: /Sensor/u });
+
+    sensor.focus();
+    fireEvent.keyDown(sensor, { key: 'ArrowDown' });
+
+    expect(sensor.getAttribute('aria-checked')).toBe('false');
+    expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
+  });
 });

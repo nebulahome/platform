@@ -22,6 +22,7 @@ import {
 import {
   AppIcon,
   Button,
+  ChoiceCards,
   Modal,
   ModalMark,
   SearchField,
@@ -163,9 +164,8 @@ export function TypePicker(props: TypePickerProps) {
           isSearching ? 'max-h-80' : 'h-36.5'
         }`}
       >
-        <div
-          role="radiogroup"
-          aria-label={t('library.aliases.type', 'Type')}
+        <ChoiceCards
+          label={t('library.aliases.type', 'Type')}
           className={`grid gap-1 ${columns === 2 ? 'grid-cols-2' : 'grid-cols-2 sm:grid-cols-3'}`}
         >
           {found.map(({ type, word }) => {
@@ -200,7 +200,7 @@ export function TypePicker(props: TypePickerProps) {
               </button>
             );
           })}
-        </div>
+        </ChoiceCards>
       </div>
     </fieldset>
   );

@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
-import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, ChoiceCards, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 
 import { clockText } from '@/lib/format-time';
 import { usePicked } from '@/routes/library/entity/sheet/parts/option-list';
@@ -610,7 +610,7 @@ export function LevelSteps(props: LevelStepsProps) {
   }
 
   return (
-    <div role="radiogroup" aria-label={title} className="flex grow gap-1">
+    <ChoiceCards label={title} className="grow flex-row gap-1">
       {levels.map((level, index) => {
         const isChosen = index === chosen;
         const isBelow = chosen >= 0 && index < chosen;
@@ -646,7 +646,7 @@ export function LevelSteps(props: LevelStepsProps) {
           </button>
         );
       })}
-    </div>
+    </ChoiceCards>
   );
 }
 

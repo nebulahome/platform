@@ -118,3 +118,38 @@ describe('a bar of levels', () => {
     expect(screen.getByRole('slider', { name: 'Suction' })).toBeTruthy();
   });
 });
+
+describe('the arrow keys', () => {
+  it('move along a short list and pick as they go', () => {
+    const onPick = vi.fn();
+
+    render(
+      <OptionList title="Preset" options={names(4)} value="Option 2" onPick={onPick} tone="cyan" />,
+    );
+
+    const second = screen.getByRole('radio', { name: /Option 2/u });
+
+    second.focus();
+    fireEvent.keyDown(second, { key: 'ArrowRight' });
+
+    expect(onPick).toHaveBeenCalledWith('Option 3');
+    expect(document.activeElement).toBe(screen.getByRole('radio', { name: /Option 3/u }));
+  });
+
+  it('move along a bar of levels', () => {
+    const onPick = vi.fn();
+    const levels = [0, 1, 2].map((index) => ({
+      value: `l${String(index)}`,
+      label: `Level ${String(index)}`,
+    }));
+
+    render(<LevelSteps title="Suction" levels={levels} value="l1" onPick={onPick} tone="cyan" />);
+
+    const chosen = screen.getByRole('radio', { checked: true });
+
+    chosen.focus();
+    fireEvent.keyDown(chosen, { key: 'ArrowLeft' });
+
+    expect(onPick).toHaveBeenCalledWith('l0');
+  });
+});

@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, ChoiceCards, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 
 import { TONE_FILL, TONE_TEXT, type SheetTone } from '@/routes/library/entity/sheet/tones';
 
@@ -460,11 +460,10 @@ export function RangePill<TValue extends string>(props: RangePillProps<TValue>) 
   const { choices, value, onChange, size = 'small', ground = 'surface' } = props;
 
   return (
-    <div
-      role="radiogroup"
-      aria-label={t('entity.sheet.range', 'Range')}
+    <ChoiceCards
+      label={t('entity.sheet.range', 'Range')}
       className={cn(
-        'inline-flex shrink-0 gap-0.5 rounded-pill border border-border-strong p-0.75',
+        'inline-flex shrink-0 flex-row gap-0.5 rounded-pill border border-border-strong p-0.75',
         ground === 'well' ? 'bg-well' : 'bg-surface',
       )}
     >
@@ -492,7 +491,7 @@ export function RangePill<TValue extends string>(props: RangePillProps<TValue>) 
           </button>
         );
       })}
-    </div>
+    </ChoiceCards>
   );
 }
 

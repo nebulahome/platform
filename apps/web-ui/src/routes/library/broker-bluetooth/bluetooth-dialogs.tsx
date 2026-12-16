@@ -24,6 +24,7 @@ import {
   AppIcon,
   Button,
   ChoiceCard,
+  ChoiceCards,
   ConfirmDialog,
   Modal,
   ModalActions,
@@ -281,7 +282,10 @@ export function AddProxyDialog(props: AddProxyDialogProps) {
               value={search}
               onChange={setSearch}
             />
-            <div role="radiogroup" className="flex flex-col gap-2.5">
+            <ChoiceCards
+              label={t('brokers.bluetooth.proxy.pick', 'Pick a device')}
+              className="flex flex-col gap-2.5"
+            >
               {shown.length === 0 ? (
                 <p className="text-ui-sm text-foreground-subtle">
                   {candidates.isPending
@@ -355,7 +359,7 @@ export function AddProxyDialog(props: AddProxyDialogProps) {
                   );
                 })
               )}
-            </div>
+            </ChoiceCards>
           </>
         ) : null}
 

@@ -22,6 +22,7 @@ import {
   Button,
   Chip,
   ChoiceCard,
+  ChoiceCards,
   cn,
   GroupLabel,
   IconWell,
@@ -245,90 +246,101 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
         />
 
         {step === 0 ? (
-          <div role="radiogroup" className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-2.5">
             <GroupLabel>{t('brokers.thread.setup.freePorts', 'Free serial ports')}</GroupLabel>
-            {radioList.length === 0 ? (
-              <p className="text-ui-sm text-foreground-subtle">
-                {t(
-                  'brokers.thread.setup.noRadio',
-                  'No free serial port: plug in a SkyConnect, ZBT-1 or another OpenThread RCP radio.',
-                )}
-              </p>
-            ) : (
-              radioList.map((radio) => (
-                <RadioChoice
-                  key={radio.portId}
-                  radio={radio}
-                  isChosen={firstPort === radio.portId}
-                  onSelect={() => {
-                    setBorder(radio.portId);
-                  }}
-                  check={firstPort === radio.portId ? check.data : undefined}
-                  isChecking={firstPort === radio.portId && check.isFetching}
-                />
-              ))
-            )}
-            <GroupLabel className="mt-1">{t('brokers.thread.setup.or', 'Or')}</GroupLabel>
-            <ChoiceCard
-              isChosen={isExternal}
-              onSelect={() => {
-                setBorder('external');
-              }}
-              extra={
-                <TextField
-                  label={t('brokers.thread.setup.url', 'REST API address')}
-                  value={url}
-                  placeholder={t('brokers.thread.setup.urlPlaceholder', 'http://192.168.1.20:8081')}
-                  className="font-mono"
-                  onChange={(event) => {
-                    setUrl(event.target.value);
-                  }}
-                />
-              }
+            <ChoiceCards
+              label={t('brokers.thread.setup.freePorts', 'Free serial ports')}
+              className="gap-2.5"
             >
-              <IconWell>
-                <AppIcon id="globe" size={16} />
-              </IconWell>
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-ui font-medium text-foreground">
-                  {t('brokers.thread.setup.external', 'Use an external border router')}
-                </span>
-                <span className="text-ui-sm text-foreground-muted">
+              {radioList.length === 0 ? (
+                <p className="text-ui-sm text-foreground-subtle">
                   {t(
-                    'brokers.thread.setup.externalLine',
-                    'One already running elsewhere, by the address of its REST API.',
+                    'brokers.thread.setup.noRadio',
+                    'No free serial port: plug in a SkyConnect, ZBT-1 or another OpenThread RCP radio.',
                   )}
-                </span>
-              </span>
-            </ChoiceCard>
-            {isZigbee && picked !== undefined ? (
-              <Note
-                tone="danger"
-                action={
-                  picked.flasherUrl === null ? undefined : (
-                    <a
-                      href={picked.flasherUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-ui-sm font-medium text-foreground hover:text-primary"
-                    >
-                      {t('brokers.thread.setup.flasher', 'Open the flasher')}
-                      <AppIcon id="external-link" size={13} />
-                    </a>
-                  )
+                </p>
+              ) : (
+                radioList.map((radio) => (
+                  <RadioChoice
+                    key={radio.portId}
+                    radio={radio}
+                    isChosen={firstPort === radio.portId}
+                    onSelect={() => {
+                      setBorder(radio.portId);
+                    }}
+                    check={firstPort === radio.portId ? check.data : undefined}
+                    isChecking={firstPort === radio.portId && check.isFetching}
+                  />
+                ))
+              )}
+              <GroupLabel className="mt-1">{t('brokers.thread.setup.or', 'Or')}</GroupLabel>
+              <ChoiceCard
+                isChosen={isExternal}
+                onSelect={() => {
+                  setBorder('external');
+                }}
+                extra={
+                  <TextField
+                    label={t('brokers.thread.setup.url', 'REST API address')}
+                    value={url}
+                    placeholder={t(
+                      'brokers.thread.setup.urlPlaceholder',
+                      'http://192.168.1.20:8081',
+                    )}
+                    className="font-mono"
+                    onChange={(event) => {
+                      setUrl(event.target.value);
+                    }}
+                  />
                 }
               >
-                {t(
-                  'brokers.thread.setup.zigbee',
-                  'This radio runs Zigbee firmware. Flash the OpenThread RCP firmware first.',
-                )}
-              </Note>
-            ) : null}
+                <IconWell>
+                  <AppIcon id="globe" size={16} />
+                </IconWell>
+                <span className="flex min-w-0 flex-col gap-0.5">
+                  <span className="text-ui font-medium text-foreground">
+                    {t('brokers.thread.setup.external', 'Use an external border router')}
+                  </span>
+                  <span className="text-ui-sm text-foreground-muted">
+                    {t(
+                      'brokers.thread.setup.externalLine',
+                      'One already running elsewhere, by the address of its REST API.',
+                    )}
+                  </span>
+                </span>
+              </ChoiceCard>
+              {isZigbee && picked !== undefined ? (
+                <Note
+                  tone="danger"
+                  action={
+                    picked.flasherUrl === null ? undefined : (
+                      <a
+                        href={picked.flasherUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-ui-sm font-medium text-foreground hover:text-primary"
+                      >
+                        {t('brokers.thread.setup.flasher', 'Open the flasher')}
+                        <AppIcon id="external-link" size={13} />
+                      </a>
+                    )
+                  }
+                >
+                  {t(
+                    'brokers.thread.setup.zigbee',
+                    'This radio runs Zigbee firmware. Flash the OpenThread RCP firmware first.',
+                  )}
+                </Note>
+              ) : null}
+            </ChoiceCards>
           </div>
         ) : null}
 
         {step === 1 ? (
-          <div role="radiogroup" className="flex flex-col gap-2.5">
+          <ChoiceCards
+            label={t('brokers.thread.setup.network', 'Network')}
+            className="flex flex-col gap-2.5"
+          >
             <ChoiceCard
               isChosen={action === 'create'}
               onSelect={() => {
@@ -436,7 +448,7 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
                 </span>
               </span>
             </ChoiceCard>
-          </div>
+          </ChoiceCards>
         ) : null}
 
         {step === 2 ? (

@@ -12,7 +12,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { secondsOfDay, type EntityView } from '@nebulahome/contracts';
-import { AppIcon, Button, Calendar, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, Calendar, ChoiceCards, cn, type UiIconId } from '@nebulahome/ui';
 
 import { dateTimeFormat } from '@/i18n/formatters';
 import { paramsOf } from '@/library/entity-control';
@@ -462,9 +462,8 @@ function ClockParts(props: ClockPartsProps) {
         );
       })}
       {is12 ? (
-        <div
-          role="radiogroup"
-          aria-label={t('entity.sheet.time.dayHalf', 'AM or PM')}
+        <ChoiceCards
+          label={t('entity.sheet.time.dayHalf', 'AM or PM')}
           className="ml-1 flex h-18 w-14 shrink-0 flex-col justify-between rounded-card border border-border bg-surface-raised p-0.75"
         >
           {[am, pm].map((word, half) => {
@@ -500,7 +499,7 @@ function ClockParts(props: ClockPartsProps) {
               </button>
             );
           })}
-        </div>
+        </ChoiceCards>
       ) : null}
     </div>
   );

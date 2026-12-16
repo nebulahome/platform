@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, ChoiceCards, cn, type UiIconId } from '@nebulahome/ui';
 
 import { CameraView } from '@/components/camera-view';
 import { clockText } from '@/lib/format-time';
@@ -149,11 +149,7 @@ export function SelectBody(props: SheetBodyProps) {
   if (options.length <= 8) {
     return (
       <div className="flex grow flex-col justify-center gap-5">
-        <div
-          role="radiogroup"
-          aria-label={entity.name}
-          className="entity-stagger flex flex-col gap-2"
-        >
+        <ChoiceCards label={entity.name} className="entity-stagger flex flex-col gap-2">
           {options.map((option) => (
             <ChoiceRow
               key={option.value}
@@ -166,7 +162,7 @@ export function SelectBody(props: SheetBodyProps) {
               }}
             />
           ))}
-        </div>
+        </ChoiceCards>
         <span className="text-ui-sm text-foreground-subtle">
           {t('entity.sheet.select.oneOf', 'One of the options the device offers.')}
         </span>
@@ -191,10 +187,9 @@ export function SelectBody(props: SheetBodyProps) {
           aside={t('entity.sheet.select.count', '{{count}} options', { count: options.length })}
         />
         {/* One list, the option chosen lit where it stands: never shown twice. */}
-        <div
+        <ChoiceCards
           ref={list}
-          role="radiogroup"
-          aria-label={entity.name}
+          label={entity.name}
           className="entity-stagger -mr-2 flex max-h-96 flex-col gap-1.5 overflow-auto pr-2"
         >
           {found.map((option) => (
@@ -209,7 +204,7 @@ export function SelectBody(props: SheetBodyProps) {
               }}
             />
           ))}
-        </div>
+        </ChoiceCards>
       </div>
     </div>
   );
