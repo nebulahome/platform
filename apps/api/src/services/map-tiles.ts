@@ -81,18 +81,28 @@ export type MapTileService = {
    *
    * @param latitude - Where the house stands.
    * @param longitude - Where the house stands.
+   * @param radiusMetres - How far round the house the buffer reaches.
    * @returns The tiles the buffer is made of, and how many are here.
    */
-  readonly status: (latitude: number, longitude: number) => Promise<TileCacheStatus>;
+  readonly status: (
+    latitude: number,
+    longitude: number,
+    radiusMetres: number,
+  ) => Promise<TileCacheStatus>;
 
   /**
    * Fetches what the buffer around a place is missing.
    *
    * @param latitude - Where the house stands.
    * @param longitude - Where the house stands.
+   * @param radiusMetres - How far round the house the buffer reaches.
    * @returns How many tiles the buffer has, how many are on disk now, how many could not be had.
    */
-  readonly prefetch: (latitude: number, longitude: number) => Promise<TilePrefetchResult>;
+  readonly prefetch: (
+    latitude: number,
+    longitude: number,
+    radiusMetres: number,
+  ) => Promise<TilePrefetchResult>;
 };
 
 /**
@@ -247,13 +257,15 @@ export function createMapTileService(options: MapTileServiceOptions): MapTileSer
    *
    * @param latitude - Where the house stands.
    * @param longitude - Where the house stands.
+   * @param radiusMetres - How far round the house the buffer reaches.
    * @returns How many tiles the buffer has, how many are on disk now, how many could not be had.
    */
   const prefetchAround = async (
     latitude: number,
     longitude: number,
+    radiusMetres: number,
   ): Promise<TilePrefetchResult> => {
-    const tiles = tilesAround(latitude, longitude);
+    const tiles = tilesAround(latitude, longitude, radiusMetres);
     let cached = 0;
     let failed = 0;
 
@@ -306,10 +318,11 @@ export function createMapTileService(options: MapTileServiceOptions): MapTileSer
      *
      * @param latitude - Where the house stands.
      * @param longitude - Where the house stands.
+     * @param radiusMetres - How far round the house the buffer reaches.
      * @returns The tiles the buffer is made of, and how many are here.
      */
-    status: async (latitude, longitude): Promise<TileCacheStatus> => {
-      const tiles = tilesAround(latitude, longitude);
+    status: async (latitude, longitude, radiusMetres): Promise<TileCacheStatus> => {
+      const tiles = tilesAround(latitude, longitude, radiusMetres);
       const present = await Promise.all(tiles.map((tile) => exists(pathOf(tile))));
 
       return { total: tiles.length, cached: present.filter(Boolean).length };
@@ -320,17 +333,18 @@ export function createMapTileService(options: MapTileServiceOptions): MapTileSer
      *
      * @param latitude - Where the house stands.
      * @param longitude - Where the house stands.
+     * @param radiusMetres - How far round the house the buffer reaches.
      * @returns How many tiles the buffer has, how many are on disk now, how many could not be had.
      */
-    prefetch: async (latitude, longitude): Promise<TilePrefetchResult> => {
-      const key = `${String(latitude)},${String(longitude)}`;
+    prefetch: async (latitude, longitude, radiusMetres): Promise<TilePrefetchResult> => {
+      const key = `${String(latitude)},${String(longitude)},${String(radiusMetres)}`;
       const running = prefetching.get(key);
 
       if (running !== undefined) {
         return running;
       }
 
-      const started = prefetchAround(latitude, longitude).finally(() => {
+      const started = prefetchAround(latitude, longitude, radiusMetres).finally(() => {
         prefetching.delete(key);
       });
 

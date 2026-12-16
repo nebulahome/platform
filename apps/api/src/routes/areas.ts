@@ -15,6 +15,7 @@ import {
   areaCreateSchema,
   areaUpdateSchema,
   areaViewSchema,
+  HOUSE_RADIUS_DEFAULT,
   tileCacheStatusSchema,
   tilePrefetchResultSchema,
   ValidationError,
@@ -36,14 +37,14 @@ import { syncHouseOnCore } from '../services/automations-core.js';
  *
  * @param context - The service's collaborators.
  * @param areaId - The id.
- * @returns The house's position.
+ * @returns The house's position, and how far round it its map reaches.
  * @throws {ValidationError} When the area is not a house, or the house is not placed. When no
  * area has that id, `readArea` says so.
  */
 async function placedHouse(
   context: ApiContext,
   areaId: string,
-): Promise<{ latitude: number; longitude: number }> {
+): Promise<{ latitude: number; longitude: number; radius: number }> {
   const area = await readArea(context.db, areaId);
 
   if (area.kind !== 'house') {
@@ -58,7 +59,11 @@ async function placedHouse(
     });
   }
 
-  return { latitude: area.latitude, longitude: area.longitude };
+  return {
+    latitude: area.latitude,
+    longitude: area.longitude,
+    radius: area.radius ?? HOUSE_RADIUS_DEFAULT,
+  };
 }
 
 /** Which area a request is about. */
@@ -242,9 +247,9 @@ export function registerAreaRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<TileCacheStatus> => {
       requirePermission(route.identity, 'area:read');
 
-      const { latitude, longitude } = await placedHouse(context, route.params.areaId);
+      const { latitude, longitude, radius } = await placedHouse(context, route.params.areaId);
 
-      return context.mapTiles.status(latitude, longitude);
+      return context.mapTiles.status(latitude, longitude, radius);
     },
   );
 
@@ -269,8 +274,8 @@ export function registerAreaRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<TilePrefetchResult> => {
       requirePermission(route.identity, 'area:write');
 
-      const { latitude, longitude } = await placedHouse(context, route.params.areaId);
-      const result = await context.mapTiles.prefetch(latitude, longitude);
+      const { latitude, longitude, radius } = await placedHouse(context, route.params.areaId);
+      const result = await context.mapTiles.prefetch(latitude, longitude, radius);
 
       await context.audit.record({
         action: 'area.map.fetch',

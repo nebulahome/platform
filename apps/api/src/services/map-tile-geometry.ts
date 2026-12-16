@@ -9,13 +9,15 @@
  *
  * The buffer runs from zoom ten, where a tile is a town, to seventeen, where it is a street.
  * Zoom eighteen and beyond is where the servers ask that nothing be taken in bulk, and a house
- * needs no closer. Close in, the buffer is a kilometre each way; far out, where a kilometre is
- * a corner of one tile, it is the three-by-three block around the house's tile instead, so that
- * the map has somewhere to be when it is zoomed out. Each zoom is capped at a few tiles a side,
+ * needs no closer. Close in, the buffer reaches the house's radius each way - a kilometre unless
+ * the owner chose another; far out, where that is a corner of one tile, it is the three-by-three
+ * block around the house's tile instead, so that the map has somewhere to be when it is zoomed
+ * out. Each zoom is capped at a few tiles a side,
  * more the closer in: near the poles a kilometre is many tiles, and the caps are what keep the
  * street zoom under the two hundred and fifty the servers name and the whole buffer around
  * three hundred at worst, two hundred where people live.
  */
+import { HOUSE_RADIUS_DEFAULT } from '@nebulahome/contracts';
 
 /** One tile, by its zoom and its column and row at that zoom. */
 export type Tile = {
@@ -33,12 +35,11 @@ export const TILE_ZOOM_MAXIMUM = 17;
 /** The deepest zoom the tile route serves at all. */
 export const TILE_ZOOM_SERVED_MAXIMUM = 19;
 
-/** How far from the house the buffer reaches, close in. */
-const BUFFER_RADIUS_METRES = 1000;
-
 /** The zoom from which the buffer is measured in metres rather than in tiles. */
 const METRIC_FROM_ZOOM = 14;
 
+// shortcut: past about 1 km the deepest zooms keep only the centre (the caps stay polite to the
+// tile server); raise the caps if owners need the whole ring at street level.
 /** How many tiles a side the buffer may be, by zoom; the block of three below the metric zooms. */
 const TILES_PER_SIDE_MAXIMUM: Readonly<Record<number, number>> = { 14: 5, 15: 7, 16: 9, 17: 11 };
 
@@ -127,16 +128,21 @@ function span(from: number, to: number, centre: number, side: number, cap: numbe
  *
  * @param latitude - Where the house stands, in degrees.
  * @param longitude - Where the house stands, in degrees.
+ * @param radiusMetres - How far from the house the buffer reaches, close in.
  * @returns Every tile of the buffer, zoomed-out first, each once.
  */
-export function tilesAround(latitude: number, longitude: number): Tile[] {
+export function tilesAround(
+  latitude: number,
+  longitude: number,
+  radiusMetres: number = HOUSE_RADIUS_DEFAULT,
+): Tile[] {
   const tiles: Tile[] = [];
-  const north = clampLatitude(latitude + BUFFER_RADIUS_METRES / METRES_PER_DEGREE);
-  const south = clampLatitude(latitude - BUFFER_RADIUS_METRES / METRES_PER_DEGREE);
+  const north = clampLatitude(latitude + radiusMetres / METRES_PER_DEGREE);
+  const south = clampLatitude(latitude - radiusMetres / METRES_PER_DEGREE);
   const metresPerDegreeOfLongitude =
     METRES_PER_DEGREE * Math.cos((clampLatitude(latitude) * Math.PI) / 180);
-  const west = Math.max(-180, longitude - BUFFER_RADIUS_METRES / metresPerDegreeOfLongitude);
-  const east = Math.min(180, longitude + BUFFER_RADIUS_METRES / metresPerDegreeOfLongitude);
+  const west = Math.max(-180, longitude - radiusMetres / metresPerDegreeOfLongitude);
+  const east = Math.min(180, longitude + radiusMetres / metresPerDegreeOfLongitude);
 
   for (let z = TILE_ZOOM_MINIMUM; z <= TILE_ZOOM_MAXIMUM; z += 1) {
     const side = 2 ** z;

@@ -72,6 +72,29 @@ describe('tilesAround', () => {
     }
   });
 
+  it('reaches a kilometre round the house unless told otherwise', () => {
+    expect(tilesAround(45.4642, 9.19, 1000)).toEqual(tilesAround(45.4642, 9.19));
+  });
+
+  it('takes fewer street-level tiles for a smaller radius, and the same town-level ones', () => {
+    const count = (radius: number, from: number, to: number): number[] =>
+      Array.from(
+        { length: to - from + 1 },
+        (nothing, index) =>
+          tilesAround(45.4642, 9.19, radius).filter((tile) => tile.z === from + index).length,
+      );
+    const near = count(100, 14, 17);
+    const wide = count(1000, 14, 17);
+
+    near.forEach((tiles, index) => {
+      expect(tiles).toBeLessThanOrEqual(wide[index] ?? 0);
+    });
+    expect(near.reduce((sum, tiles) => sum + tiles, 0)).toBeLessThan(
+      wide.reduce((sum, tiles) => sum + tiles, 0),
+    );
+    expect(count(100, 10, 13)).toEqual(count(1000, 10, 13));
+  });
+
   it('lists each tile once', () => {
     const tiles = tilesAround(45.4642, 9.19);
     const keys = new Set(

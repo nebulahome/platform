@@ -74,10 +74,11 @@ export function testMapTiles(): MapTileService {
      *
      * @param latitude - Where the house stands.
      * @param longitude - Where the house stands.
+     * @param radiusMetres - How far round the house the buffer reaches.
      * @returns The buffer's size, and how much of it is there.
      */
-    status: (latitude, longitude): Promise<{ total: number; cached: number }> => {
-      const tiles = tilesAround(latitude, longitude);
+    status: (latitude, longitude, radiusMetres): Promise<{ total: number; cached: number }> => {
+      const tiles = tilesAround(latitude, longitude, radiusMetres);
 
       return Promise.resolve({
         total: tiles.length,
@@ -90,10 +91,15 @@ export function testMapTiles(): MapTileService {
      *
      * @param latitude - Where the house stands.
      * @param longitude - Where the house stands.
+     * @param radiusMetres - How far round the house the buffer reaches.
      * @returns What a real prefetch would have said.
      */
-    prefetch: (latitude, longitude): Promise<{ total: number; cached: number; failed: number }> => {
-      const tiles = tilesAround(latitude, longitude);
+    prefetch: (
+      latitude,
+      longitude,
+      radiusMetres,
+    ): Promise<{ total: number; cached: number; failed: number }> => {
+      const tiles = tilesAround(latitude, longitude, radiusMetres);
 
       if (!isMapServerUp) {
         return Promise.resolve({ total: tiles.length, cached: 0, failed: tiles.length });
