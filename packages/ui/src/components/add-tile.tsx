@@ -33,14 +33,16 @@ export type AddTileProps = {
 
   /** Makes the group, with the tile to open the form out of. */
   readonly onPress: (tile: HTMLElement) => void;
+
+  /** How long the first slot waits, in ms; 80 by default (rooms), 60 for tags. */
+  readonly slotDelay?: number;
+
+  /** How much longer each next dot waits, in ms; 30 by default (rooms), 25 for tags. */
+  readonly dotStagger?: number;
 };
 
-/** How long the first slot waits, and how much longer each next one does. */
-const SLOT_DELAY_MS = 80;
+/** How much longer each next slot waits. */
 const SLOT_STEP_MS = 55;
-
-/** How much longer each next dot waits. */
-const DOT_STAGGER_MS = 30;
 
 /**
  * The delay of one part of the tile's motion, as the variable its transition reads.
@@ -59,7 +61,16 @@ function delay(ms: number): CSSProperties {
  * @returns The button.
  */
 export function AddTile(props: AddTileProps) {
-  const { label, ariaLabel, colors, slots, aside, onPress } = props;
+  const {
+    label,
+    ariaLabel,
+    colors,
+    slots,
+    aside,
+    onPress,
+    slotDelay = 80,
+    dotStagger = 30,
+  } = props;
 
   return (
     <button
@@ -93,7 +104,7 @@ export function AddTile(props: AddTileProps) {
               key={color}
               className={cn('add-tile-dot', TAG_FILL_CLASSES[color])}
               // eslint-disable-next-line react/forbid-dom-props -- each dot's own delay, from its place
-              style={delay(index * DOT_STAGGER_MS)}
+              style={delay(index * dotStagger)}
             />
           ))}
         </span>
@@ -106,7 +117,7 @@ export function AddTile(props: AddTileProps) {
             key={index}
             className="add-tile-slot flex size-7 items-center justify-center rounded-chip"
             // eslint-disable-next-line react/forbid-dom-props -- each slot's own delay, from its place
-            style={delay(SLOT_DELAY_MS + index * SLOT_STEP_MS)}
+            style={delay(slotDelay + index * SLOT_STEP_MS)}
           >
             <span className="add-tile-glyph flex">{slot}</span>
           </span>

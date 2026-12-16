@@ -29,6 +29,32 @@ describe('AddTile', () => {
     expect(button.querySelectorAll('.add-tile-slot')).toHaveLength(2);
   });
 
+  it('staggers its slots and dots as the page asks', () => {
+    render(
+      <AddTile
+        label="New tag"
+        colors={['orange', 'teal']}
+        slots={[<i key="a">a</i>, <i key="b">b</i>]}
+        slotDelay={60}
+        dotStagger={25}
+        onPress={vi.fn()}
+      />,
+    );
+
+    const button = screen.getByRole('button', { name: 'New tag' });
+
+    expect(
+      [...button.querySelectorAll<HTMLElement>('.add-tile-slot')].map((slot) =>
+        slot.style.getPropertyValue('--d'),
+      ),
+    ).toEqual(['60ms', '115ms']);
+    expect(
+      [...button.querySelectorAll<HTMLElement>('.add-tile-dot')].map((dot) =>
+        dot.style.getPropertyValue('--d'),
+      ),
+    ).toEqual(['0ms', '25ms']);
+  });
+
   it('staggers its slots and dots', () => {
     render(
       <AddTile

@@ -58,6 +58,16 @@ describe('CheckGroup', () => {
     ).not.toBeNull();
   });
 
+  it('folds at the calm pace', () => {
+    const { container } = render(
+      <CheckGroup label="Lights" isOpen onOpenChange={vi.fn()}>
+        <CheckRow state={false} onToggle={vi.fn()} label="Select Lamp" title="Lamp" />
+      </CheckGroup>,
+    );
+
+    expect(container.querySelector('.grid')?.className).toContain('duration-300');
+  });
+
   it('names its rows without a tick of its own', () => {
     render(
       <CheckGroup label="Kitchen" note="Ground floor">

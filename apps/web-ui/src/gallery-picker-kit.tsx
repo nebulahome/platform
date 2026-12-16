@@ -504,6 +504,8 @@ export function AddTileSample() {
         slots={['tag', 'house', 'search', 'pencil'].map((id) => (
           <AppIcon key={id} id={id as 'house'} size={14} />
         ))}
+        slotDelay={60}
+        dotStagger={25}
         onPress={IGNORE}
       />
     </div>

@@ -163,7 +163,7 @@ export function CheckGroup(props: CheckGroupProps) {
         )}
       </div>
 
-      <Collapse id={bodyId} isOpen={isShown} className="pb-2">
+      <Collapse id={bodyId} isOpen={isShown} pace="calm" className="pb-2">
         {children}
       </Collapse>
     </section>

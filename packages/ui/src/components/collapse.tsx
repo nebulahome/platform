@@ -33,6 +33,12 @@ export type CollapseProps = {
 
   /** What it holds. */
   readonly children: ReactNode;
+
+  /**
+   * How it slides: `brisk`, the default, 250 ms easing out; `calm`, 300 ms on the pickers' curve -
+   * a group of rows folding.
+   */
+  readonly pace?: 'brisk' | 'calm';
 };
 
 /**
@@ -42,7 +48,7 @@ export type CollapseProps = {
  * @returns The part.
  */
 export function Collapse(props: CollapseProps) {
-  const { isOpen, id, className, isAlwaysRendered = false, children } = props;
+  const { isOpen, id, className, isAlwaysRendered = false, children, pace = 'brisk' } = props;
   const [hasOpened, setHasOpened] = useState(isOpen);
 
   // Adjusted while rendering rather than in an effect, so what it holds is there in the very render
@@ -56,7 +62,10 @@ export function Collapse(props: CollapseProps) {
       id={id}
       inert={!isOpen}
       className={cn(
-        'grid transition-[grid-template-rows,opacity] duration-250 ease-out motion-reduce:transition-none',
+        'grid transition-[grid-template-rows,opacity] motion-reduce:transition-none',
+        pace === 'calm'
+          ? 'duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]'
+          : 'duration-250 ease-out',
         isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
       )}
     >
