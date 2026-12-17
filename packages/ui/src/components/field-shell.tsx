@@ -15,6 +15,9 @@ import { useId, type ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
 
+/** How a field's label reads; a group of choices in a form (its floor, its colour) reads the same. */
+export const FIELD_LABEL_CLASSES = 'text-caption font-medium text-foreground-muted';
+
 /** What the shell hands to the control it wraps. */
 export type FieldIds = {
   /** The id the control must carry, so the label points at it. */
@@ -99,10 +102,7 @@ export function FieldShell(props: FieldShellProps) {
       <label
         id={labelId}
         htmlFor={id}
-        className={cn(
-          'text-caption font-medium text-foreground-muted',
-          isLabelHidden ? 'sr-only' : undefined,
-        )}
+        className={cn(FIELD_LABEL_CLASSES, isLabelHidden ? 'sr-only' : undefined)}
       >
         {label}
       </label>

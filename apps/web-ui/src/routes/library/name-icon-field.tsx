@@ -70,6 +70,9 @@ export type NameIconFieldProps = {
   /** A line under the control, for what the label cannot say. */
   readonly hint?: ReactNode;
 
+  /** What sits right under the name, before the hint: names to pick from. */
+  readonly below?: ReactNode;
+
   /** What is wrong with the name, when something is. */
   readonly error?: string | undefined;
 
@@ -230,6 +233,7 @@ export function NameIconField(props: NameIconFieldProps) {
     fallback,
     onIconChange,
     hint,
+    below,
     error,
     required = false,
     placeholder,
@@ -242,32 +246,38 @@ export function NameIconField(props: NameIconFieldProps) {
   return (
     <FieldShell label={label} hint={hint} error={error}>
       {(ids) => (
-        <div className="flex gap-2">
-          <IconPickButton
-            icon={icon}
-            fallback={fallback}
-            onPick={onIconChange}
-            describedBy={ids.describedBy}
-            tagColor={tagColor}
-          />
+        <>
+          <div className="flex gap-2">
+            <IconPickButton
+              icon={icon}
+              fallback={fallback}
+              onPick={onIconChange}
+              describedBy={ids.describedBy}
+              tagColor={tagColor}
+            />
 
-          <input
-            ref={inputRef}
-            id={ids.id}
-            type="text"
-            value={value}
-            placeholder={placeholder}
-            required={required}
-            maxLength={maxLength}
-            onKeyDown={onKeyDown}
-            aria-invalid={ids.isInvalid}
-            aria-describedby={ids.describedBy}
-            onChange={(event) => {
-              onChange(event.target.value);
-            }}
-            className={cn(controlFace({ size: 'large', isInvalid: ids.isInvalid }), 'min-w-0 grow')}
-          />
-        </div>
+            <input
+              ref={inputRef}
+              id={ids.id}
+              type="text"
+              value={value}
+              placeholder={placeholder}
+              required={required}
+              maxLength={maxLength}
+              onKeyDown={onKeyDown}
+              aria-invalid={ids.isInvalid}
+              aria-describedby={ids.describedBy}
+              onChange={(event) => {
+                onChange(event.target.value);
+              }}
+              className={cn(
+                controlFace({ size: 'large', isInvalid: ids.isInvalid }),
+                'min-w-0 grow',
+              )}
+            />
+          </div>
+          {below}
+        </>
       )}
     </FieldShell>
   );

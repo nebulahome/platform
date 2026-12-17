@@ -1035,11 +1035,7 @@ export function TintedNameIconSample() {
           }}
           tagColor={color}
           placeholder="Kitchen, Bedroom…"
-          hint={
-            follows.isAuto
-              ? 'The icon follows the name until you pick one.'
-              : 'Click the icon to pick another.'
-          }
+          hint={follows.isAuto ? undefined : 'Click the icon to pick another.'}
         />
         <ColorSwatches label="Colour" value={color} colors={ROOM_COLORS} onChange={setColor} />
         <p className="text-caption text-foreground-subtle">

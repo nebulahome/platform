@@ -15,6 +15,9 @@ const chip = cva(
     variants: {
       tone: {
         neutral: 'border-border-strong text-foreground-muted',
+        // On a raised ground, for a chip inside a button (a name suggested): its button lights it.
+        quiet:
+          'border-border bg-surface-raised text-foreground-muted transition-colors duration-120',
         primary: 'border-primary/45 bg-primary/10 text-primary',
         success: 'border-success/45 bg-success/10 text-success',
         warning: 'border-warning/45 bg-warning/10 text-warning',
@@ -25,7 +28,11 @@ const chip = cva(
         infrared: 'border-infrared/45 bg-infrared/10 text-infrared',
         serial: 'border-serial/45 bg-serial/10 text-serial',
       },
-      size: { small: 'h-5 px-1.5', medium: 'h-5.5 px-2' },
+      size: {
+        small: 'h-5 px-1.5',
+        medium: 'h-5.5 px-2',
+        large: 'h-8 gap-1.5 pr-2.75 pl-2.25 text-ui-sm',
+      },
     },
     defaultVariants: { tone: 'neutral', size: 'medium' },
   },

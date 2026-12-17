@@ -17,6 +17,9 @@ export type RadioMarkProps = {
 
   /** The caller's classes: where it sits, what it does on focus. */
   readonly className?: string;
+
+  /** medium: the 16 px ring; large: an 18 px ring with a 2 px edge, for a roomy card row. */
+  readonly size?: 'medium' | 'large';
 };
 
 /**
@@ -30,8 +33,13 @@ export function RadioMark(props: RadioMarkProps) {
     <span
       aria-hidden="true"
       className={cn(
-        'flex size-4 shrink-0 items-center justify-center rounded-full border transition-colors duration-160',
-        props.isChosen ? 'border-primary' : 'border-foreground-subtle',
+        'flex shrink-0 items-center justify-center rounded-full transition-colors duration-160',
+        props.size === 'large' ? 'size-4.5 border-2' : 'size-4 border',
+        props.isChosen
+          ? 'border-primary'
+          : props.size === 'large'
+            ? 'border-border-strong'
+            : 'border-foreground-subtle',
         props.className,
       )}
     >

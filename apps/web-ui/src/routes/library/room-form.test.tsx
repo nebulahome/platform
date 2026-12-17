@@ -123,7 +123,7 @@ describe('the icon', () => {
     fireEvent.change(nameBox(), { target: { value: 'Bagno' } });
 
     expect(draft().icon).toBe('bath');
-    expect(screen.getByText('The icon follows the name until you pick one.')).toBeTruthy();
+    expect(screen.queryByText('Click the icon to pick another.')).toBeNull();
   });
 
   it('stays put while editing a room', () => {

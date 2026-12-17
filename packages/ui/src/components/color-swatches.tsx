@@ -22,6 +22,7 @@ import { cn } from '../lib/cn.js';
 import { TAG_FILL_CLASSES } from '../lib/tag-colors.js';
 
 import { CheckGlyph } from './check-mark.js';
+import { FIELD_LABEL_CLASSES } from './field-shell.js';
 import { GroupLabel } from './group-label.js';
 
 /** What the swatches need. */
@@ -57,8 +58,14 @@ export type ColorSwatchesProps = {
     readonly onChoose: () => void;
   };
 
-  /** small: 28 px swatches (today); medium: 36 px. */
+  /**
+   * small: 28 px swatches (today); medium: a 36 px target round a 26 px colour, ringed when chosen
+   * (the areas and tags boards).
+   */
   readonly size?: 'small' | 'medium';
+
+  /** How the label reads: a group's small capitals (the default), or a field's label. */
+  readonly labelLook?: 'group' | 'field';
 };
 
 /**
@@ -78,6 +85,7 @@ export function ColorSwatches(props: ColorSwatchesProps) {
     colors = TAG_COLORS,
     auto,
     size = 'small',
+    labelLook = 'group',
   } = props;
   const name = useId();
   const labelId = `${name}-label`;
@@ -85,21 +93,31 @@ export function ColorSwatches(props: ColorSwatchesProps) {
 
   return (
     <div className={cn('flex flex-col gap-2', className)}>
-      <GroupLabel id={labelId} className={isLabelHidden ? 'sr-only' : undefined}>
-        {label}
-      </GroupLabel>
+      {labelLook === 'field' ? (
+        <span id={labelId} className={cn(FIELD_LABEL_CLASSES, isLabelHidden && 'sr-only')}>
+          {label}
+        </span>
+      ) : (
+        <GroupLabel id={labelId} className={isLabelHidden ? 'sr-only' : undefined}>
+          {label}
+        </GroupLabel>
+      )}
       <div
         role="radiogroup"
         aria-labelledby={labelId}
-        // Medium is tighter so the whole palette fits one row of a brief dialog (12 × 36 px).
-        className={cn('flex flex-wrap items-center', size === 'medium' ? 'gap-1.5' : 'gap-2')}
+        // Medium is tighter so the whole palette fits one row of a brief dialog (12 × 36 px); with
+        // Auto it is a room's eight colours, which fit at the boards' 8 px.
+        className={cn(
+          'flex flex-wrap items-center',
+          isMedium && auto === undefined ? 'gap-1.5' : 'gap-2',
+        )}
       >
         {auto === undefined ? null : (
           <label
             className={cn(
-              'relative flex cursor-pointer items-center gap-2 rounded-pill border pr-3.5 pl-2 text-ui-sm font-medium transition-colors',
+              'relative flex cursor-pointer items-center gap-2 rounded-pill border text-ui-sm font-medium transition-colors',
               'has-focus-visible:ring-3 has-focus-visible:ring-primary/35',
-              isMedium ? 'h-9' : 'h-7',
+              isMedium ? 'h-9 pr-3.25 pl-2.25' : 'h-7 pr-3.5 pl-2',
               value === null
                 ? 'border-primary bg-primary/12'
                 : 'border-border-strong bg-surface-raised',
@@ -133,12 +151,22 @@ export function ColorSwatches(props: ColorSwatchesProps) {
               key={color}
               title={color}
               className={cn(
-                'relative flex cursor-pointer items-center justify-center rounded-full transition-transform',
-                isMedium ? 'size-9' : 'size-7',
+                'relative flex cursor-pointer items-center justify-center rounded-full',
                 'has-focus-visible:ring-3 has-focus-visible:ring-primary/35',
-                isChosen
-                  ? 'ring-2 ring-foreground/70 ring-offset-2 ring-offset-surface'
-                  : 'hover:scale-110',
+                isMedium
+                  ? // The colour fills the content box only: a 3 px gap, then the 2 px ring.
+                    cn(
+                      'size-9 border-2 bg-clip-content p-0.75 transition-[border-color,scale] duration-120 active:scale-94',
+                      isChosen
+                        ? 'border-foreground/70'
+                        : 'border-transparent hover:border-border-strong',
+                    )
+                  : cn(
+                      'size-7 transition-transform',
+                      isChosen
+                        ? 'ring-2 ring-foreground/70 ring-offset-2 ring-offset-surface'
+                        : 'hover:scale-110',
+                    ),
                 disabled && 'cursor-not-allowed opacity-50 hover:scale-100',
                 TAG_FILL_CLASSES[color],
               )}
@@ -155,12 +183,7 @@ export function ColorSwatches(props: ColorSwatchesProps) {
                 }}
                 className="sr-only"
               />
-              <CheckGlyph
-                size={isMedium ? 16 : 14}
-                strokeWidth={3}
-                isShown={isChosen}
-                className="text-surface"
-              />
+              <CheckGlyph size={14} strokeWidth={3} isShown={isChosen} className="text-surface" />
             </label>
           );
         })}

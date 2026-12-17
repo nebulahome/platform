@@ -143,11 +143,11 @@ export function RoomFormFields(props: RoomFormFieldsProps) {
 
   // The chosen floor in the middle of its list as the form opens; never the page scrolled.
   useLayoutEffect(() => {
-    const box = floorBox.current;
-    const chosen = box?.querySelector('input:checked')?.closest('label');
+    const chosen = floorBox.current?.querySelector('input:checked')?.closest('label');
+    const list = chosen?.parentElement;
 
-    if (box !== null && chosen instanceof HTMLElement) {
-      box.scrollTop = chosen.offsetTop - (box.clientHeight - chosen.offsetHeight) / 2;
+    if (chosen instanceof HTMLElement && list instanceof HTMLElement) {
+      list.scrollTop = chosen.offsetTop - (list.clientHeight - chosen.offsetHeight) / 2;
     }
   }, []);
 
@@ -195,54 +195,59 @@ export function RoomFormFields(props: RoomFormFieldsProps) {
 
   return (
     <div className="flex flex-col gap-5.5">
-      <div className="flex flex-col gap-2.5">
-        <NameIconField
-          label={t('library.roomForm.nameAndIcon', 'Name and icon')}
-          value={draft.name}
-          onChange={rename}
-          icon={draft.icon}
-          onIconChange={(view) => {
-            onChange({ ...draft, icon: view.id, isIconAuto: false });
-          }}
-          tagColor={draft.color ?? hue}
-          placeholder={t('library.roomForm.namePlaceholder', 'Kitchen, Bedroom…')}
-          maxLength={TAG_NAME_MAXIMUM_LENGTH}
-          inputRef={name}
-          onKeyDown={onKeyDown}
-          hint={
-            draft.isIconAuto
-              ? t('library.roomForm.iconFollows', 'The icon follows the name until you pick one.')
-              : t('library.roomForm.iconPicked', 'Click the icon to pick another.')
-          }
-        />
-        {suggestions.length === 0 ? null : (
-          <div className="flex h-8 flex-wrap gap-1.5 overflow-hidden">
-            {suggestions.map((suggestion) => (
-              <button
-                key={suggestion.name}
-                type="button"
-                className="press rounded-pill"
-                onClick={() => {
-                  rename(suggestion.name);
-                  name.current?.focus();
-                }}
-              >
-                <Chip
-                  size="medium"
-                  icon={<DeviceIcon icon={icons.get(suggestion.icon)} size={14} />}
+      <NameIconField
+        label={t('library.roomForm.nameAndIcon', 'Name and icon')}
+        value={draft.name}
+        onChange={rename}
+        icon={draft.icon}
+        onIconChange={(view) => {
+          onChange({ ...draft, icon: view.id, isIconAuto: false });
+        }}
+        tagColor={draft.color ?? hue}
+        placeholder={t('library.roomForm.namePlaceholder', 'Kitchen, Bedroom…')}
+        maxLength={TAG_NAME_MAXIMUM_LENGTH}
+        inputRef={name}
+        onKeyDown={onKeyDown}
+        hint={
+          draft.isIconAuto
+            ? undefined
+            : t('library.roomForm.iconPicked', 'Click the icon to pick another.')
+        }
+        below={
+          suggestions.length === 0 ? undefined : (
+            // One line, as many as fit, 10 px under the name (the boards' gap).
+            <div className="mt-0.5 flex h-8 flex-wrap gap-1.5 overflow-hidden">
+              {suggestions.map((suggestion) => (
+                <button
+                  key={suggestion.name}
+                  type="button"
+                  className="press rounded-pill hover:*:bg-surface-high hover:*:text-foreground"
+                  onClick={() => {
+                    rename(suggestion.name);
+                    name.current?.focus();
+                  }}
                 >
-                  {suggestion.name}
-                </Chip>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
+                  <Chip
+                    size="large"
+                    tone="quiet"
+                    icon={<DeviceIcon icon={icons.get(suggestion.icon)} size={14} />}
+                  >
+                    {suggestion.name}
+                  </Chip>
+                </button>
+              ))}
+            </div>
+          )
+        }
+      />
 
-      <div ref={floorBox} className="relative max-h-56.5 overflow-y-auto">
+      <div ref={floorBox}>
         <RadioGroup
           label={t('library.roomForm.floor', 'Floor')}
           look="cards"
+          size="small"
+          labelLook="field"
+          listClassName="relative max-h-56.5 overflow-y-auto"
           value={draft.floorId}
           onChange={(floorId) => {
             onChange({ ...draft, floorId });
@@ -250,11 +255,7 @@ export function RoomFormFields(props: RoomFormFieldsProps) {
           options={floors.map((node) => ({
             value: node.floor.id,
             label: node.floor.name,
-            trail: (
-              <span className="text-caption text-foreground-subtle tabular">
-                {roomsWord(node.rooms.length)}
-              </span>
-            ),
+            meta: roomsWord(node.rooms.length),
           }))}
         />
       </div>
@@ -262,6 +263,7 @@ export function RoomFormFields(props: RoomFormFieldsProps) {
       <div className="flex flex-col gap-2">
         <ColorSwatches
           label={t('library.roomForm.colour', 'Colour')}
+          labelLook="field"
           size="medium"
           colors={ROOM_COLORS}
           auto={{
