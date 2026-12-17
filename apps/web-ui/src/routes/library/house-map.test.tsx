@@ -27,7 +27,12 @@ const fakeMap = {
 };
 
 /** A point, as Leaflet's `latLng` makes one. */
-type FakePoint = { lat: number; lng: number; distanceTo: () => number };
+type FakePoint = {
+  lat: number;
+  lng: number;
+  distanceTo: () => number;
+  toBounds: () => string;
+};
 
 /**
  * A point.
@@ -37,7 +42,7 @@ type FakePoint = { lat: number; lng: number; distanceTo: () => number };
  * @returns The point.
  */
 function point(lat: number, lng: number): FakePoint {
-  return { lat, lng, distanceTo: () => 0 };
+  return { lat, lng, distanceTo: () => 0, toBounds: () => 'bounds' };
 }
 
 /** The markers made for a ring: the pin, then the handle, each with an element of its own. */
@@ -51,7 +56,6 @@ const fakeCircle = {
   addTo: vi.fn(function addTo(this: unknown) {
     return this;
   }),
-  getBounds: vi.fn(() => 'bounds'),
   setLatLng: vi.fn(),
   setRadius: vi.fn(),
   remove: vi.fn(),

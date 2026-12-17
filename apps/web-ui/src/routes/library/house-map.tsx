@@ -271,11 +271,14 @@ export function HouseMap(props: HouseMapProps) {
 
   /** Settles the view on the ring, moving there unless motion is reduced. */
   const refit = (): void => {
-    const bounds = ring.current?.getBounds();
+    const at = pin.current?.getLatLng();
 
-    if (map.current === null || bounds === undefined) {
+    if (map.current === null || at === undefined) {
       return;
     }
+
+    // From the house and the radius: the ring's own bounds need a map already in view.
+    const bounds = at.toBounds(latest.current.radius * 2);
 
     if (isMotionReduced()) {
       map.current.fitBounds(bounds);
@@ -367,10 +370,8 @@ export function HouseMap(props: HouseMapProps) {
       });
       pin.current = made;
 
-      const bounds = ring.current.getBounds();
-
-      // The house card's map is drawn already settled; a dialog's settles as it opens.
-      current.fitBounds(bounds);
+      // Drawn already settled on the ring.
+      current.fitBounds(at.toBounds(latest.current.radius * 2));
     } else {
       pin.current.setLatLng(at);
       ring.current?.setLatLng(at);
