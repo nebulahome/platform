@@ -48,16 +48,16 @@ export const FLOOR_LEVEL_MAXIMUM = 200;
  */
 export const floorLevelSchema = z.int().min(FLOOR_LEVEL_MINIMUM).max(FLOOR_LEVEL_MAXIMUM);
 
-/** The smallest radius, in metres, of the map kept on the hub around the house. */
-export const HOUSE_RADIUS_MINIMUM = 100;
+/** The smallest radius, in metres, of the area the house covers: the ring round it on its map. */
+export const HOUSE_RADIUS_MINIMUM = 10;
 
-/** The largest radius, in metres, of the map kept around the house. */
-export const HOUSE_RADIUS_MAXIMUM = 2000;
+/** The largest radius, in metres, of the area the house covers. */
+export const HOUSE_RADIUS_MAXIMUM = 200;
 
-/** The radius, in metres, of the map kept around a house that has not been given one. */
-export const HOUSE_RADIUS_DEFAULT = 1000;
+/** The radius, in metres, of the area of a house that has not been given one. */
+export const HOUSE_RADIUS_DEFAULT = 50;
 
-/** Validates the radius of the map kept around the house. Mirrors `areas_radius_range`. */
+/** Validates the radius of the area the house covers. Mirrors `areas_radius_range`. */
 export const houseRadiusSchema = z.int().min(HOUSE_RADIUS_MINIMUM).max(HOUSE_RADIUS_MAXIMUM);
 
 /** A house, a floor or a room. */
@@ -194,7 +194,7 @@ export type AreaCreate = z.output<typeof areaCreateSchema>;
  * What changing an area takes: a new name, a new icon (null for none), for a floor a new number,
  * or - for a house - a new position, where nulls for both take it away. A room may also be given a
  * colour (null for its icon's), moved to another floor, or put elsewhere among its siblings; the
- * house given the radius of its map (null for the default). Never a kind, never a key. Which kind
+ * house given the radius of its area (null for the default). Never a kind, never a key. Which kind
  * may take which field is checked by the API, which knows the kind.
  */
 export const areaUpdateSchema = z

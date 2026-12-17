@@ -158,14 +158,14 @@ describe('areaUpdateSchema', () => {
     expect(areaUpdateSchema.safeParse({ color: 'mauve' }).success).toBe(false);
   });
 
-  it('takes a map radius between its bounds, or null for the default', () => {
-    expect(HOUSE_RADIUS_DEFAULT).toBe(1000);
-    expect(areaUpdateSchema.parse({ radius: HOUSE_RADIUS_MINIMUM })).toEqual({ radius: 100 });
-    expect(areaUpdateSchema.parse({ radius: HOUSE_RADIUS_MAXIMUM })).toEqual({ radius: 2000 });
+  it('takes a house radius between its bounds, or null for the default', () => {
+    expect(HOUSE_RADIUS_DEFAULT).toBe(50);
+    expect(areaUpdateSchema.parse({ radius: HOUSE_RADIUS_MINIMUM })).toEqual({ radius: 10 });
+    expect(areaUpdateSchema.parse({ radius: HOUSE_RADIUS_MAXIMUM })).toEqual({ radius: 200 });
     expect(areaUpdateSchema.parse({ radius: null })).toEqual({ radius: null });
-    expect(areaUpdateSchema.safeParse({ radius: 99 }).success).toBe(false);
-    expect(areaUpdateSchema.safeParse({ radius: 2001 }).success).toBe(false);
-    expect(areaUpdateSchema.safeParse({ radius: 500.5 }).success).toBe(false);
+    expect(areaUpdateSchema.safeParse({ radius: 9 }).success).toBe(false);
+    expect(areaUpdateSchema.safeParse({ radius: 201 }).success).toBe(false);
+    expect(areaUpdateSchema.safeParse({ radius: 50.5 }).success).toBe(false);
   });
 
   it('moves an area under another parent, by id only', () => {
@@ -202,7 +202,7 @@ describe('areaViewSchema', () => {
       latitude: 45.4,
       longitude: 9.19,
       color: null,
-      radius: 750,
+      radius: 75,
       deviceCount: 0,
       entityCount: 0,
     });
@@ -211,7 +211,7 @@ describe('areaViewSchema', () => {
       'house',
       45.4,
       9.19,
-      750,
+      75,
     ]);
   });
 
