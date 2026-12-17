@@ -79,6 +79,12 @@ export type GroupTileProps = Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'col
   /** Edits the group, with the tile to open the form out of. */
   readonly onEdit?: (tile: HTMLElement) => void;
 
+  /**
+   * Where the pencil sits: at the bottom right (rooms), or at the top right (tags). By default at
+   * the top, or at the bottom when the top right holds a reading.
+   */
+  readonly editAt?: 'top' | 'bottom';
+
   /** Nothing in it: a fainter wash (tags). */
   readonly isIdle?: boolean;
 
@@ -109,6 +115,7 @@ export function GroupTile(props: GroupTileProps) {
     onOpen,
     editLabel,
     onEdit,
+    editAt,
     isIdle = false,
     isHighlighted = false,
     isGhost = false,
@@ -217,7 +224,7 @@ export function GroupTile(props: GroupTileProps) {
           className={cn(
             'absolute right-2.5 z-2 size-8.5 bg-surface/60 opacity-0 transition-opacity duration-140',
             'group-hover/tile:opacity-100 focus-visible:opacity-100 max-sm:hidden [@media(hover:none)]:opacity-100',
-            hasAside ? 'bottom-2.5' : 'top-2.5',
+            (editAt ?? (hasAside ? 'bottom' : 'top')) === 'bottom' ? 'bottom-2.5' : 'top-2.5',
           )}
         >
           <AppIcon id="pencil" size={15} />
