@@ -5364,9 +5364,12 @@
     },
     "houseMap": {
       "areaAround": "Area intorno alla casa",
+      "centre": "Torna sulla casa",
       "map": "Mappa",
       "metres": "{{metres}} m",
-      "openstreetmapContributors": "© contributori di OpenStreetMap"
+      "openstreetmapContributors": "© contributori di OpenStreetMap",
+      "zoomIn": "Ingrandisci",
+      "zoomOut": "Riduci"
     },
     "housePanel": {
       "notPlaced": "Non posizionata"

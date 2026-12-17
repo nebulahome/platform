@@ -277,7 +277,7 @@ export function PersonCard(props: { readonly model: EntityCardModel }) {
               <Suspense fallback={null}>
                 <HouseMap
                   value={{ latitude: location.latitude ?? 0, longitude: location.longitude ?? 0 }}
-                  className="absolute inset-0 h-full rounded-none border-0 bg-transparent [&_.leaflet-control-attribution]:text-[9px] [&_.leaflet-control-zoom]:hidden"
+                  className="absolute inset-0 h-full rounded-none border-0 bg-transparent [&_.house-map-controls]:hidden [&_.leaflet-control-attribution]:text-[9px]"
                   onChange={() => undefined}
                 />
               </Suspense>

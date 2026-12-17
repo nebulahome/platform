@@ -4,18 +4,22 @@
  * Leaflet, driven by hand inside effects: the map is an imperative thing with its own DOM, and an
  * effect that creates it on mount and removes it on unmount is the honest way to hold one
  * (RULES.md 15.2). Nothing else about it is React's business - the tiles it asks for, the click it
- * turns into a position, the marks it draws - so nothing is state here. The pin's house glyph is
- * the kit's icon, drawn hidden by React and copied into the pin Leaflet makes.
+ * turns into a position, the marks it draws - so the only state here is what React draws round it:
+ * whether the first tiles are in, and whether the zoom buttons can go further. The pin's house
+ * glyph is the kit's icon, drawn hidden by React and copied into the pin Leaflet makes.
  *
  * The tiles come from the API, not from a tile server. A plain `<img>` cannot carry the
  * session's credential, so the layer below fetches each tile through the client and hands the
  * picture to the image as a blob. That is also what makes the map work with the internet away:
  * the API serves the buffer it keeps on disk around the house.
  *
- * Given a radius, the map draws the ring of the area the house covers, and with `onRadiusChange` a
- * handle on its east edge that drags (or steps with the arrows) the radius; the pin drags too, and
- * on release the view settles on the ring. `isStatic` is the house card's map: no dragging,
- * zooming, controls or credit line (the dialog's map carries OpenStreetMap's credit).
+ * Given a radius, the map draws the ring of the area the house covers. With `onRadiusChange` a handle
+ * shows on the ring where the pointer comes near it, anywhere round it, and drags the radius to a
+ * tenth of a metre (or steps it with the arrows when focused; always shown where there is no
+ * hover). The pin drags too. Nothing flies the view on a release: the round buttons zoom and bring
+ * the view back onto the house. `isStatic` is the house card's map: no dragging, zooming,
+ * buttons or credit line (the dialog's map carries OpenStreetMap's credit). The map fades in once
+ * its first tiles are in, house, ring and all, rather than the pin showing on an empty box.
  *
  * On the dark theme the tiles go through the night filter drawn below: the street map is light,
  * and the filter lays it out in the page's navy - the ground as dark as the card, the streets a
@@ -27,11 +31,15 @@
  * update of the page flew the map back onto the ring - the map shook, and undid a zoom.
  */
 import L from 'leaflet';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { HOUSE_RADIUS_MAXIMUM, HOUSE_RADIUS_MINIMUM } from '@nebulahome/contracts';
-import { AppIcon, cn, isMotionReduced } from '@nebulahome/ui';
+import {
+  HOUSE_RADIUS_MAXIMUM,
+  HOUSE_RADIUS_MINIMUM,
+  HOUSE_RADIUS_STEP,
+} from '@nebulahome/contracts';
+import { AppIcon, cn, IconButton, isMotionReduced } from '@nebulahome/ui';
 
 import { numberFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
@@ -83,11 +91,17 @@ const POSITION_DECIMALS = 6;
 /** How wide the mark on the house is, without a ring. */
 const MARK_RADIUS = 9;
 
-/** How far one arrow press moves the radius, in metres. */
-const RADIUS_KEY_STEP = 10;
+/** How far one arrow press moves the radius, in metres; ten times that with Shift. */
+const RADIUS_KEY_STEP = 1;
 
-/** The steps a dragged radius keeps to, in metres. */
-const RADIUS_DRAG_STEP = 5;
+/** How near the ring the pointer brings up the handle, in pixels. */
+const RING_REACH = 12;
+
+/** Nearer the house than this the pointer is on the pin, and the handle stays away, in pixels. */
+const PIN_REACH = 18;
+
+/** How long the map waits for its first tiles before it shows anyway, in ms (offline). */
+const LOAD_FALLBACK_MS = 2500;
 
 /** How long after a pin or the handle is let go a click on the map is the release, not a click. */
 const RELEASE_CLICK_MS = 400;
@@ -143,7 +157,7 @@ const REFIT_SECONDS = 0.38;
 /** Metres in a degree of latitude. */
 const METRES_PER_DEGREE = 111_320;
 
-/** How long the radius stays shown after an arrow press before the view settles, in ms. */
+/** How long the radius stays shown after an arrow press, in ms. */
 const KEY_TIP_MS = 1400;
 
 /**
@@ -227,13 +241,26 @@ function clampRadius(metres: number): number {
 }
 
 /**
- * The radius a handle dragged so far from the house sets: in its range, on 5 m steps.
+ * A radius to a tenth of a metre, as it is kept.
+ *
+ * @param metres - Any radius.
+ * @returns It, to a tenth, in its range.
+ */
+function tenths(metres: number): number {
+  // Divided, not multiplied by the step: 123 / 10 is 12.3, where 123 * 0.1 is 12.300000000000001.
+  const perMetre = Math.round(1 / HOUSE_RADIUS_STEP);
+
+  return clampRadius(Math.round(metres * perMetre) / perMetre);
+}
+
+/**
+ * The radius a handle dragged so far from the house sets: in its range, to a tenth of a metre.
  *
  * @param metres - The handle's distance from the house.
  * @returns The radius.
  */
 export function radiusFromDistance(metres: number): number {
-  return clampRadius(Math.round(metres / RADIUS_DRAG_STEP) * RADIUS_DRAG_STEP);
+  return tenths(metres);
 }
 
 /**
@@ -241,10 +268,11 @@ export function radiusFromDistance(metres: number): number {
  *
  * @param radius - The radius now.
  * @param direction - 1 for larger, -1 for smaller.
- * @returns The radius, 10 m away, in its range.
+ * @param isLarge - Shift is held: ten times as far.
+ * @returns The radius, 1 m away (10 m with Shift), in its range.
  */
-export function stepRadius(radius: number, direction: 1 | -1): number {
-  return clampRadius(radius + direction * RADIUS_KEY_STEP);
+export function stepRadius(radius: number, direction: 1 | -1, isLarge = false): number {
+  return tenths(radius + direction * RADIUS_KEY_STEP * (isLarge ? 10 : 1));
 }
 
 /**
@@ -261,14 +289,32 @@ function eastOf(at: L.LatLng, radius: number): L.LatLng {
 }
 
 /**
- * Says a radius: "250 m".
+ * Where the ring is at an angle round the house: the handle's place.
+ *
+ * @param map - The map, for its pixels.
+ * @param at - The house.
+ * @param radius - The ring's radius, in metres.
+ * @param angle - Round from the east, clockwise on the screen, in radians.
+ * @returns The point.
+ */
+function ringPoint(map: L.Map, at: L.LatLng, radius: number, angle: number): L.LatLng {
+  const centre = map.latLngToLayerPoint(at);
+  const reach = map.latLngToLayerPoint(eastOf(at, radius)).x - centre.x;
+
+  return map.layerPointToLatLng(
+    L.point(centre.x + reach * Math.cos(angle), centre.y + reach * Math.sin(angle)),
+  );
+}
+
+/**
+ * Says a radius: "12.5 m".
  *
  * @param radius - In metres.
  * @returns The words.
  */
 function radiusText(radius: number): string {
   return translate('library.houseMap.metres', '{{metres}} m', {
-    metres: numberFormat().format(radius),
+    metres: numberFormat({ maximumFractionDigits: 1 }).format(radius),
   });
 }
 
@@ -279,6 +325,79 @@ function radiusText(radius: number): string {
  */
 function primaryColor(): string {
   return getComputedStyle(document.documentElement).getPropertyValue('--color-primary').trim();
+}
+
+/**
+ * The map's round buttons at its top left: zoom in, zoom out and, a step apart, back onto the
+ * house. Leaflet is told their presses and wheel are not the map's, so a click on one never
+ * places the house.
+ *
+ * @param props - What the buttons do.
+ * @param props.zoomEdge - Which way the zoom can go no further, if either.
+ * @param props.canCentre - Whether there is a house to go back to.
+ * @param props.onZoomIn - Zooms in.
+ * @param props.onZoomOut - Zooms out.
+ * @param props.onCentre - Brings the view back onto the house and its ring.
+ * @returns The buttons.
+ */
+function MapButtons(props: {
+  readonly zoomEdge: 'in' | 'out' | null;
+  readonly canCentre: boolean;
+  readonly onZoomIn: () => void;
+  readonly onZoomOut: () => void;
+  readonly onCentre: () => void;
+}) {
+  const { t } = useTranslation();
+  const { zoomEdge, canCentre, onZoomIn, onZoomOut, onCentre } = props;
+  const box = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (box.current !== null) {
+      L.DomEvent.disableClickPropagation(box.current);
+      L.DomEvent.disableScrollPropagation(box.current);
+    }
+  }, []);
+
+  const face = 'size-8.5 bg-surface/75 text-foreground backdrop-blur-sm';
+
+  return (
+    <div
+      ref={box}
+      className="house-map-controls absolute top-3 left-3 z-1000 flex flex-col gap-1.5"
+    >
+      <IconButton
+        variant="raised"
+        label={t('library.houseMap.zoomIn', 'Zoom in')}
+        title={t('library.houseMap.zoomIn', 'Zoom in')}
+        disabled={zoomEdge === 'in'}
+        className={face}
+        onClick={onZoomIn}
+      >
+        <AppIcon id="plus" size={16} />
+      </IconButton>
+      <IconButton
+        variant="raised"
+        label={t('library.houseMap.zoomOut', 'Zoom out')}
+        title={t('library.houseMap.zoomOut', 'Zoom out')}
+        disabled={zoomEdge === 'out'}
+        className={face}
+        onClick={onZoomOut}
+      >
+        <AppIcon id="minus" size={16} />
+      </IconButton>
+      {canCentre ? (
+        <IconButton
+          variant="raised"
+          label={t('library.houseMap.centre', 'Back to the house')}
+          title={t('library.houseMap.centre', 'Back to the house')}
+          className={cn(face, 'mt-1.5')}
+          onClick={onCentre}
+        >
+          <AppIcon id="locate-fixed" size={16} />
+        </IconButton>
+      ) : null}
+    </div>
+  );
 }
 
 /**
@@ -300,6 +419,10 @@ export function HouseMap(props: HouseMapProps) {
   const glyph = useRef<HTMLSpanElement>(null);
   // When a pin or the handle was last let go: the click the release makes is not a click.
   const releasedAt = useRef(Number.NEGATIVE_INFINITY);
+  // Where round the ring the handle stands, in radians from the east.
+  const handleAngle = useRef(0);
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [zoomEdge, setZoomEdge] = useState<'in' | 'out' | null>(null);
   const nightId = `house-map-night-${useId().replace(/[^\w-]/gu, '')}`;
   const hasRing = radius !== undefined;
   const isPlaced = value !== null;
@@ -358,12 +481,12 @@ export function HouseMap(props: HouseMapProps) {
       // Quarter zooms (any zoom on the card), so the ring is framed as the board frames it.
       zoomSnap: isStatic ? 0 : 0.25,
       renderer: L.svg({ padding: RING_PADDING }),
-      // The wheel zooms smoothly, below.
+      // The wheel zooms smoothly, below; the buttons are the page's own, drawn by React.
       scrollWheelZoom: false,
+      zoomControl: false,
       ...(isStatic
         ? {
             dragging: false,
-            zoomControl: false,
             doubleClickZoom: false,
             boxZoom: false,
             keyboard: false,
@@ -371,6 +494,11 @@ export function HouseMap(props: HouseMapProps) {
           }
         : {}),
     });
+
+    // The map shows once its first tiles are in, or after a while without them.
+    const fallback = window.setTimeout(() => {
+      setIsLoaded(true);
+    }, LOAD_FALLBACK_MS);
 
     new ApiTileLayer('', {
       attribution: translate(
@@ -382,8 +510,22 @@ export function HouseMap(props: HouseMapProps) {
       // Tiles of the zooms passed through while zooming are not fetched; more are kept round the view.
       updateWhenZooming: false,
       keepBuffer: 4,
-    }).addTo(created);
+    })
+      .on('load', () => {
+        window.clearTimeout(fallback);
+        setIsLoaded(true);
+      })
+      .addTo(created);
     const stopWheel = isStatic ? null : smoothWheelZoom(created);
+
+    // The zoom buttons go grey at the ends of the zoom.
+    created.on('zoomend', () => {
+      const zoom = created.getZoom();
+
+      setZoomEdge(
+        zoom >= created.getMaxZoom() ? 'in' : zoom <= created.getMinZoom() ? 'out' : null,
+      );
+    });
 
     if (!isStatic) {
       // OpenStreetMap's credit stays; Leaflet's own link and flag are not required.
@@ -415,6 +557,7 @@ export function HouseMap(props: HouseMapProps) {
     observer?.observe(element);
 
     return () => {
+      window.clearTimeout(fallback);
       observer?.disconnect();
       stopWheel?.();
       created.remove();
@@ -497,25 +640,31 @@ export function HouseMap(props: HouseMapProps) {
         const moved = made.getLatLng();
 
         ring.current?.setLatLng(moved);
-        handle.current?.setLatLng(eastOf(moved, latest.current.radius));
+        handle.current?.setLatLng(
+          ringPoint(current, moved, latest.current.radius, handleAngle.current),
+        );
       });
       made.on('dragend', () => {
         const moved = made.getLatLng();
 
+        // Left where it was dropped: the view stays put.
         releasedAt.current = performance.now();
         latest.current.onChange({ latitude: round(moved.lat), longitude: round(moved.lng) });
-        refitRef.current();
       });
       pin.current = made;
 
       // Drawn already settled on the ring.
       current.fitBounds(at.toBounds(latest.current.radius * 2), frameOf(current, isStatic));
     } else if (!pin.current.getLatLng().equals(at, SAME_PLACE)) {
-      // Moved from outside (the boxes, a click): a pin dragged is already there and has settled.
+      // Moved from outside (the boxes, a click; a pin dragged is already there). The view goes to
+      // it only when it is out of sight - the card's always follows.
       pin.current.setLatLng(at);
       ring.current?.setLatLng(at);
-      handle.current?.setLatLng(eastOf(at, latest.current.radius));
-      refitRef.current();
+      handle.current?.setLatLng(ringPoint(current, at, latest.current.radius, handleAngle.current));
+
+      if (isStatic || !current.getBounds().contains(at)) {
+        refitRef.current();
+      }
     }
   }, [latitude, longitude, hasRing, isStatic]);
 
@@ -528,7 +677,11 @@ export function HouseMap(props: HouseMapProps) {
     }
 
     ring.current?.setRadius(radius);
-    handle.current?.setLatLng(eastOf(at, radius));
+
+    if (map.current !== null) {
+      handle.current?.setLatLng(ringPoint(map.current, at, radius, handleAngle.current));
+    }
+
     handle.current?.setTooltipContent(radiusText(radius));
 
     const element = handle.current?.getElement();
@@ -544,7 +697,8 @@ export function HouseMap(props: HouseMapProps) {
 
   const canResize = onRadiusChange !== undefined && !isStatic;
 
-  // The handle on the ring, while the radius can change.
+  // The handle on the ring, while the radius can change: shown where the pointer comes near the
+  // ring, wherever round it, or always where nothing hovers.
   useEffect(() => {
     const current = map.current;
     const house = pin.current;
@@ -553,12 +707,16 @@ export function HouseMap(props: HouseMapProps) {
       return undefined;
     }
 
-    const made = L.marker(eastOf(house.getLatLng(), latest.current.radius), {
-      // A 32 px target round the 16 px disc, as the board's knob.
-      icon: L.divIcon({ className: 'house-map-handle', iconSize: [32, 32] }),
-      draggable: true,
-      keyboard: false,
-    })
+    const isAlwaysShown = window.matchMedia('(hover: none)').matches;
+    const made = L.marker(
+      ringPoint(current, house.getLatLng(), latest.current.radius, handleAngle.current),
+      {
+        // A 32 px target round the 16 px disc, as the board's knob.
+        icon: L.divIcon({ className: 'house-map-handle', iconSize: [32, 32] }),
+        draggable: true,
+        keyboard: false,
+      },
+    )
       .bindTooltip(radiusText(latest.current.radius), {
         direction: 'top',
         offset: [0, -8],
@@ -567,7 +725,18 @@ export function HouseMap(props: HouseMapProps) {
       })
       .addTo(current);
     const element = made.getElement();
+    let isDragging = false;
 
+    /**
+     * Shows or hides the handle.
+     *
+     * @param isShown - Whether it shows.
+     */
+    const show = (isShown: boolean): void => {
+      element?.classList.toggle('is-shown', isShown || isAlwaysShown);
+    };
+
+    show(false);
     element?.setAttribute('tabindex', '0');
     element?.setAttribute('role', 'slider');
     element?.setAttribute(
@@ -581,25 +750,69 @@ export function HouseMap(props: HouseMapProps) {
 
     let keyTimer = 0;
 
+    /**
+     * Brings the handle to the ring where the pointer is, when the pointer is near the ring.
+     *
+     * @param event - The pointer.
+     */
+    const onPointerMove = (event: PointerEvent): void => {
+      if (isDragging || event.pointerType === 'touch') {
+        return;
+      }
+
+      const at = house.getLatLng();
+      const pointer = current.mouseEventToLayerPoint(event);
+      const centre = current.latLngToLayerPoint(at);
+      const reach = current.latLngToLayerPoint(eastOf(at, latest.current.radius)).x - centre.x;
+      const distance = pointer.distanceTo(centre);
+      const isNear = distance > PIN_REACH && Math.abs(distance - reach) <= RING_REACH;
+
+      if (isNear) {
+        handleAngle.current = Math.atan2(pointer.y - centre.y, pointer.x - centre.x);
+        made.setLatLng(ringPoint(current, at, latest.current.radius, handleAngle.current));
+      }
+
+      show(isNear);
+    };
+
+    /** Hides the handle once the pointer has left the map, unless it is held. */
+    const onPointerLeave = (): void => {
+      if (!isDragging) {
+        show(false);
+      }
+    };
+
+    const box = current.getContainer();
+
+    box.addEventListener('pointermove', onPointerMove);
+    box.addEventListener('pointerleave', onPointerLeave);
+
     made.on('dragstart', () => {
+      isDragging = true;
       window.clearTimeout(keyTimer);
+      show(true);
     });
     made.on('drag', () => {
-      const next = radiusFromDistance(house.getLatLng().distanceTo(made.getLatLng()));
+      const at = house.getLatLng();
+      const next = radiusFromDistance(at.distanceTo(made.getLatLng()));
+      const centre = current.latLngToLayerPoint(at);
+      const held = current.latLngToLayerPoint(made.getLatLng());
 
-      // The handle keeps to the ring's east edge whichever way it is pulled.
-      made.setLatLng(eastOf(house.getLatLng(), next));
+      // The handle keeps to the ring, at the angle it is pulled to.
+      handleAngle.current = Math.atan2(held.y - centre.y, held.x - centre.x);
+      made.setLatLng(ringPoint(current, at, next, handleAngle.current));
       made.openTooltip();
       latest.current.onRadiusChange?.(next);
     });
     made.on('dragend', () => {
+      // Let go, the view stays as it is: the round button brings it back onto the house.
+      isDragging = false;
       releasedAt.current = performance.now();
       made.closeTooltip();
-      refitRef.current();
     });
 
     /**
-     * Steps the radius with the arrows.
+     * Steps the radius with the arrows: a metre, ten with Shift.
      *
      * @param event - The key.
      */
@@ -616,14 +829,13 @@ export function HouseMap(props: HouseMapProps) {
       }
 
       event.preventDefault();
-      latest.current.onRadiusChange?.(stepRadius(latest.current.radius, direction));
+      latest.current.onRadiusChange?.(stepRadius(latest.current.radius, direction, event.shiftKey));
       made.openTooltip();
 
-      // The radius stays shown a moment after the last press, then the view settles on the ring.
+      // The radius stays shown a moment after the last press.
       window.clearTimeout(keyTimer);
       keyTimer = window.setTimeout(() => {
         made.closeTooltip();
-        refitRef.current();
       }, KEY_TIP_MS);
     };
 
@@ -632,6 +844,8 @@ export function HouseMap(props: HouseMapProps) {
 
     return () => {
       window.clearTimeout(keyTimer);
+      box.removeEventListener('pointermove', onPointerMove);
+      box.removeEventListener('pointerleave', onPointerLeave);
       element?.removeEventListener('keydown', onKey);
       made.remove();
       handle.current = null;
@@ -644,6 +858,7 @@ export function HouseMap(props: HouseMapProps) {
       role="application"
       aria-label={t('library.houseMap.map', 'Map')}
       aria-hidden={isStatic || undefined}
+      data-loading={isLoaded ? undefined : ''}
       className={cn(
         'house-map h-72 w-full overflow-hidden rounded-field border border-border bg-surface-raised',
         isStatic && 'house-map-static',
@@ -653,6 +868,21 @@ export function HouseMap(props: HouseMapProps) {
       <span ref={glyph} hidden>
         <AppIcon id="house" size={14} />
       </span>
+      {isStatic ? null : (
+        <MapButtons
+          zoomEdge={zoomEdge}
+          canCentre={hasRing && isPlaced}
+          onZoomIn={() => {
+            map.current?.zoomIn();
+          }}
+          onZoomOut={() => {
+            map.current?.zoomOut();
+          }}
+          onCentre={() => {
+            refitRef.current();
+          }}
+        />
+      )}
       {/* Not hidden: a filter in a hidden subtree draws nothing. */}
       <svg aria-hidden="true" className="pointer-events-none absolute size-0">
         <filter

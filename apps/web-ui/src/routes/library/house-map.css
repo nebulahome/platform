@@ -120,7 +120,8 @@
 
 /*
  * The handle on the ring: a light disc in a primary ring (the board's 6.5 px circle under a 2.5 px
- * stroke), in a 32 px target round it to be caught.
+ * stroke), in a 32 px target round it to be caught. It shows only where the pointer comes near the
+ * ring (the map moves it there and says `is-shown`), while it is held, or while it has the focus.
  */
 .house-map-handle {
   display: flex;
@@ -128,7 +129,19 @@
   justify-content: center;
   border-radius: 50%;
   background: none;
-  cursor: ew-resize;
+  cursor: grab;
+}
+
+.leaflet-marker-icon.house-map-handle {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+.leaflet-marker-icon.house-map-handle.is-shown,
+.leaflet-marker-icon.house-map-handle:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
 }
 
 .house-map-handle::after {
@@ -140,9 +153,9 @@
   background: var(--color-foreground);
 }
 
-/* Held, it keeps its resize cursor over Leaflet's grabbing hand. */
+/* Held, the hand closes. */
 .leaflet-dragging .leaflet-marker-draggable.house-map-handle {
-  cursor: ew-resize;
+  cursor: grabbing;
 }
 
 .house-map-handle:focus-visible {
@@ -170,14 +183,34 @@
   display: none;
 }
 
+/*
+ * The map comes in once its first tiles are there - house, ring and streets together - instead of
+ * the pin standing on an empty box while the streets arrive round it.
+ */
+.house-map .leaflet-map-pane {
+  transition: opacity 480ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.house-map[data-loading] .leaflet-map-pane {
+  opacity: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .house-map-pin::before {
     animation: none;
+  }
+
+  .house-map .leaflet-map-pane {
+    transition: none;
   }
 }
 
 :root[data-motion='reduced'] .house-map-pin::before {
   animation: none;
+}
+
+:root[data-motion='reduced'] .house-map .leaflet-map-pane {
+  transition: none;
 }
 
 /*

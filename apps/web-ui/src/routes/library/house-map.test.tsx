@@ -5,7 +5,7 @@
  * the glue: a click on the map becomes a position, a position becomes a mark, and the map is
  * taken down with the component.
  */
-import { fireEvent, render } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HouseMap, radiusFromDistance, stepRadius } from './house-map';
@@ -27,6 +27,19 @@ const fakeMap = {
   invalidateSize: vi.fn(),
   getSize: vi.fn(() => ({ x: 512, y: 256 })),
   getContainer: vi.fn(() => document.createElement('div')),
+  getBounds: vi.fn(() => ({ contains: () => false })),
+  getMinZoom: vi.fn(() => 0),
+  getMaxZoom: vi.fn(() => 19),
+  zoomIn: vi.fn(),
+  zoomOut: vi.fn(),
+  latLngToLayerPoint: vi.fn((at: { lat: number; lng: number }) => ({
+    x: at.lng * 1e5,
+    y: -at.lat * 1e5,
+  })),
+  layerPointToLatLng: vi.fn((at: { x: number; y: number }) => ({
+    lat: -at.y / 1e5,
+    lng: at.x / 1e5,
+  })),
   attributionControl: { setPrefix: vi.fn() },
 };
 
@@ -89,6 +102,15 @@ vi.mock('leaflet', () => {
     public addTo(): this {
       return this;
     }
+
+    /**
+     * Listens to the layer.
+     *
+     * @returns The layer.
+     */
+    public on(): this {
+      return this;
+    }
   }
 
   return {
@@ -96,6 +118,7 @@ vi.mock('leaflet', () => {
       map: vi.fn(() => fakeMap),
       circleMarker: vi.fn(() => fakeMarker),
       svg: vi.fn(() => ({})),
+      DomEvent: { disableClickPropagation: vi.fn(), disableScrollPropagation: vi.fn() },
       point: vi.fn((x: number, y: number) => ({ x, y })),
       latLng: vi.fn((lat: number, lng: number) => point(lat, lng)),
       circle: vi.fn(() => fakeCircle),
@@ -173,7 +196,7 @@ describe('HouseMap', () => {
     expect(fakeMap.remove).toHaveBeenCalledOnce();
   });
 
-  it('draws the ring and settles on it, and steps the radius by 10 m with the arrows', () => {
+  it('draws the ring and settles on it, and steps the radius by a metre with the arrows', () => {
     const onRadiusChange = vi.fn();
 
     render(
@@ -193,10 +216,13 @@ describe('HouseMap', () => {
     expect(knob?.getAttribute('aria-valuenow')).toBe('100');
 
     fireEvent.keyDown(knob!, { key: 'ArrowRight' });
-    expect(onRadiusChange).toHaveBeenLastCalledWith(110);
+    expect(onRadiusChange).toHaveBeenLastCalledWith(101);
 
     fireEvent.keyDown(knob!, { key: 'ArrowDown' });
-    expect(onRadiusChange).toHaveBeenLastCalledWith(90);
+    expect(onRadiusChange).toHaveBeenLastCalledWith(99);
+
+    fireEvent.keyDown(knob!, { key: 'ArrowUp', shiftKey: true });
+    expect(onRadiusChange).toHaveBeenLastCalledWith(110);
   });
 
   it('takes the click a release off the handle makes for no click on the map', () => {
@@ -245,6 +271,25 @@ describe('HouseMap', () => {
     expect(fakeMap.flyToBounds).toHaveBeenCalledOnce();
   });
 
+  it('zooms with its own buttons, and brings the view back onto the house', () => {
+    render(
+      <HouseMap
+        value={{ latitude: 45.3452, longitude: 10.7368 }}
+        onChange={vi.fn()}
+        radius={100}
+        onRadiusChange={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom out' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the house' }));
+
+    expect(fakeMap.zoomIn).toHaveBeenCalledOnce();
+    expect(fakeMap.zoomOut).toHaveBeenCalledOnce();
+    expect(fakeMap.flyToBounds).toHaveBeenCalledOnce();
+  });
+
   it('draws no handle on a static map', () => {
     render(
       <HouseMap
@@ -260,16 +305,17 @@ describe('HouseMap', () => {
 });
 
 describe('the radius', () => {
-  it('follows the handle on 5 m steps, within 10 m and 200 m', () => {
-    expect(radiusFromDistance(52.4)).toBe(50);
-    expect(radiusFromDistance(53)).toBe(55);
+  it('follows the handle to a tenth of a metre, within 10 m and 200 m', () => {
+    expect(radiusFromDistance(52.44)).toBe(52.4);
+    expect(radiusFromDistance(12.25)).toBe(12.3);
     expect(radiusFromDistance(3)).toBe(10);
     expect(radiusFromDistance(9000)).toBe(200);
   });
 
-  it('steps 10 m at a time, within its range', () => {
-    expect(stepRadius(50, 1)).toBe(60);
-    expect(stepRadius(15, -1)).toBe(10);
-    expect(stepRadius(195, 1)).toBe(200);
+  it('steps a metre at a time, ten with Shift, within its range', () => {
+    expect(stepRadius(50, 1)).toBe(51);
+    expect(stepRadius(11.3, 1)).toBe(12.3);
+    expect(stepRadius(10.5, -1)).toBe(10);
+    expect(stepRadius(195, 1, true)).toBe(200);
   });
 });
