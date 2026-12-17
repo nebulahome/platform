@@ -412,23 +412,25 @@ export function floorFrame(view: FloorView, context: AreasDialogContext): AreasF
     body: (
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-end gap-3">
-          <TextField
-            label={t('library.areas.floorName', 'Name')}
-            size="medium"
-            value={view.name}
-            placeholder={t('library.areas.floorPlaceholder', 'Ground floor, Attic…')}
-            autoComplete="off"
-            className="min-w-40 flex-1"
-            onChange={(event) => {
-              patch({ name: event.target.value, isNameAuto: false });
-            }}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                void submit();
-              }
-            }}
-          />
+          {/* The field's class is its input's: the room to grow is the box round it. */}
+          <div className="min-w-40 flex-1">
+            <TextField
+              label={t('library.areas.floorName', 'Name')}
+              size="medium"
+              value={view.name}
+              placeholder={t('library.areas.floorPlaceholder', 'Ground floor, Attic…')}
+              autoComplete="off"
+              onChange={(event) => {
+                patch({ name: event.target.value, isNameAuto: false });
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void submit();
+                }
+              }}
+            />
+          </div>
           <Stepper
             label={t('library.areas.level', 'Level')}
             size="field"
