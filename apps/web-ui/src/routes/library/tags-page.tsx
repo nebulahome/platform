@@ -6,8 +6,11 @@
  * (`useTagCarriers`), so the search covers what a tag is on as well as its name: a tag found by one
  * of its things says which ("On Luce giardino"). A tile opens the tag in a dialog that grows out of
  * it; every dialog of the page is one (`TagsDialogs`), which moves between its views.
+ *
+ * The tiles move as on the Areas page (`useFlip`): the first time they appear they fade up one
+ * after another, and a search narrowing the grid slides the ones left into their new places.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
@@ -37,6 +40,7 @@ import { tagPickView } from '@/routes/library/tags/tag-pick-view';
 import { TagGlyph, TagTile } from '@/routes/library/tags/tag-tile';
 import { TagsDialogs, type TagsOpening } from '@/routes/library/tags/tags-dialogs';
 import { carriersOf, isTagShown, useTagCarriers } from '@/routes/library/tags/use-tag-carriers';
+import { useFlip } from '@/routes/library/use-flip';
 import { useTags } from '@/routes/library/use-tags';
 
 /** The page's search, the one thing kept in the address. */
@@ -66,6 +70,9 @@ const NEW_TAG_SLOTS = ['lightbulb', 'thermometer', 'plug', 'blinds'] as const;
 /** How long a tile's ring plays after a change, and a little more. */
 const PULSE_MS = 1200;
 
+/** How long a tile takes to slide into its new place, as on the Areas page. */
+const MOVE_MS = 360;
+
 /**
  * Renders the tags page.
  *
@@ -87,6 +94,9 @@ export function TagsPage() {
   const [{ q }, setFilter] = useListState(TAGS_CODEC);
   const [opening, setOpening] = useState<TagsOpening | null>(null);
   const [pulsed, setPulsed] = useState<string | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
+
+  useFlip(grid, MOVE_MS);
 
   const shown = byTagName(tags, i18n.language).flatMap((tag) => {
     const carriers = carriersOf(tag, house);
@@ -253,10 +263,11 @@ export function TagsPage() {
             }
           />
         ) : (
-          <div className={GROUP_TILE_GRID}>
+          <div ref={grid} className={GROUP_TILE_GRID}>
             {shown.map(({ tag, carriers }) => (
               <TagTile
                 key={tag.id}
+                data-flip={`tag:${tag.id}`}
                 tag={tag}
                 carriers={carriers}
                 query={q}
@@ -290,18 +301,20 @@ export function TagsPage() {
               />
             ))}
             {q.trim() === '' && canWrite ? (
-              <AddTile
-                label={t('library.tags.newTag', 'New tag')}
-                colors={TAG_COLORS}
-                slots={NEW_TAG_SLOTS.map((icon) => (
-                  <DeviceIcon key={icon} icon={tagIcons.get(icon)} size={15} />
-                ))}
-                slotDelay={60}
-                dotStagger={25}
-                onPress={(tile) => {
-                  openNew(tile);
-                }}
-              />
+              <div data-flip="add" className="grid">
+                <AddTile
+                  label={t('library.tags.newTag', 'New tag')}
+                  colors={TAG_COLORS}
+                  slots={NEW_TAG_SLOTS.map((icon) => (
+                    <DeviceIcon key={icon} icon={tagIcons.get(icon)} size={15} />
+                  ))}
+                  slotDelay={60}
+                  dotStagger={25}
+                  onPress={(tile) => {
+                    openNew(tile);
+                  }}
+                />
+              </div>
             ) : null}
           </div>
         )}

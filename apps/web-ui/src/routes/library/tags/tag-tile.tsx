@@ -106,6 +106,9 @@ export type TagTileProps = {
 
   /** Asks what an empty tag groups; left out without the right to. */
   readonly onPick?: ((tile: HTMLElement) => void) | undefined;
+
+  /** The tile's key for the page's moves (`useFlip`). */
+  readonly 'data-flip'?: string | undefined;
 };
 
 /**
@@ -118,6 +121,7 @@ export function TagTile(props: TagTileProps) {
   const { t } = useTranslation();
 
   const { tag, carriers, query, icons, tagIcons, isHighlighted, onOpen, onEdit, onPick } = props;
+  const flip = props['data-flip'];
   const words = queryWords(query);
   const hits = tagHits(tag, carriers, query);
   const total = tag.deviceCount + tag.entityCount;
@@ -142,6 +146,7 @@ export function TagTile(props: TagTileProps) {
 
   return (
     <GroupTile
+      data-flip={flip}
       icon={<TagGlyph icon={tag.icon} icons={tagIcons} size={20} />}
       color={tag.color}
       title={markMatch(tag.name, words, TAG_MARK)}

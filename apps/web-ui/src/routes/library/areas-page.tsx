@@ -44,7 +44,6 @@ import { HouseCard } from '@/routes/library/areas/house-card';
 import { looseView } from '@/routes/library/areas/loose-dialog';
 import { editRoomForm, newRoomForm } from '@/routes/library/areas/room-form-view';
 import { roomView } from '@/routes/library/areas/room-view';
-import { useFlip } from '@/routes/library/areas/use-flip';
 import {
   moveRoom,
   placesOf,
@@ -56,6 +55,7 @@ import { useRoomSummaries, type RoomDevice } from '@/routes/library/areas/use-ro
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { houseView } from '@/routes/library/house-dialog';
 import { LibraryPage } from '@/routes/library/library-page';
+import { useFlip } from '@/routes/library/use-flip';
 
 /** How often the map's state is read again while it is being fetched. */
 const TILE_POLL_MS = 3000;

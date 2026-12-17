@@ -1,8 +1,9 @@
 /**
- * The Areas page's tiles and floors moving into their new places when the page is drawn again - a
- * search narrowing it, a room added, moved or dragged - rather than jumping there: each element
- * marked `data-flip` that moved more than a pixel slides from where it was (FLIP), and each new
- * one fades up 10 px. The first time anything appears, the new ones come one after another.
+ * A library page's tiles moving into their new places when the page is drawn again - a search
+ * narrowing it, a tile added, moved or dragged - rather than jumping there: each element marked
+ * `data-flip` that moved more than a pixel slides from where it was (FLIP), and each new one fades
+ * up 10 px. The first time anything appears, the new ones come one after another. Shared by the
+ * Areas page (its floors and rooms) and the Tags page (its tiles).
  *
  * Measured in a layout effect after every render, as layout offsets within the container: no
  * transform counts, so a tile lifted under the pointer, or one still sliding or arriving, is
@@ -76,7 +77,7 @@ export function slideFrom(
  * Slides what moved and fades in what is new, after each render.
  *
  * @param container - What holds the `data-flip` elements.
- * @param moveMs - How long a move takes: 360 ms, 220 ms while a room is dragged.
+ * @param moveMs - How long a move takes (the Areas page: 360 ms, 220 ms while a room is dragged).
  */
 export function useFlip(container: RefObject<HTMLElement | null>, moveMs: number): void {
   const places = useRef<Map<string, Place> | null>(null);
