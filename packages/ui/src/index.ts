@@ -268,7 +268,7 @@ export { Segmented, type SegmentedOption, type SegmentedProps } from './componen
 export { SetupSteps, type SetupStep, type SetupStepsProps } from './components/setup-steps.js';
 export { Slider, sliderPercent, type SliderProps } from './components/slider.js';
 export { StatusDot, type StatusDotProps, type StatusDotTone } from './components/status-dot.js';
-export { Stepper, stepValue, type StepperProps } from './components/stepper.js';
+export { readTypedNumber, Stepper, stepValue, type StepperProps } from './components/stepper.js';
 export { Switch, type SwitchProps } from './components/switch.js';
 export {
   SelectField,
