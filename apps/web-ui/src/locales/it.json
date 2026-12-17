@@ -4608,6 +4608,7 @@
       "signedInAsLabel": "Accesso fatto come {{label}}. I dispositivi dell'account vengono aggiunti tra un momento."
     },
     "actionFields": {
+      "addCommand": "Aggiungi un comando",
       "automation": "Automazione",
       "automationkeyNotFound": "{{automationKey}} (non trovata)",
       "channel": "Canale",
@@ -4630,6 +4631,7 @@
       "nvr": "nvr",
       "package": "Pacchetto",
       "record": "registra",
+      "removeCommand": "Rimuovi questo comando",
       "scene": "Scena",
       "scenekeyNotFound": "{{sceneKey}} (non trovata)",
       "separatedByCommas": "Separati da virgole.",

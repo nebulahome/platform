@@ -23,11 +23,19 @@ import type {
   JsonObject,
   JsonValue,
 } from '@nebulahome/contracts';
-import { CAPABILITIES, commandSchemaFor, isParamFormula } from '@nebulahome/contracts';
+import {
+  CAPABILITIES,
+  commandSchemaFor,
+  isParamFormula,
+  MAX_COMMANDS_PER_BLOCK,
+} from '@nebulahome/contracts';
 import {
   AppIcon,
+  BlockAdd,
   ChoiceChips,
+  IconButton,
   Note,
+  PanelRow,
   Segmented,
   SelectField,
   Slider,
@@ -37,6 +45,7 @@ import {
 } from '@nebulahome/ui';
 
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
+import { useRowIds } from '@/lib/block-ids';
 import {
   choiceOf,
   choicesByCapability,
@@ -325,33 +334,24 @@ function FormulaParam(props: {
 }
 
 /**
- * The fields of Set entity: the entity, what to tell it, and that command's own fields.
+ * One command of Set entity: what to tell the entity, and that command's own fields.
  *
- * @param props - The action and its change handler.
- * @param props.action - The command action.
- * @param props.onChange - Called with it as it now stands.
+ * @param props - The command and its change handler.
+ * @param props.step - The command.
+ * @param props.entity - The entity it goes to, when the house has it.
+ * @param props.leading - What sits before the command in the first row: the entity field.
+ * @param props.onChange - Called with the command as it now stands.
  * @returns The fields.
  */
-function CommandFields(props: {
-  readonly action: Extract<AutomationAction, { type: 'command' }>;
-  readonly onChange: (action: AutomationAction) => void;
+function CommandStepFields(props: {
+  readonly step: CommandStep;
+  readonly entity: EntityView | undefined;
+  readonly leading?: ReactNode;
+  readonly onChange: (step: CommandStep) => void;
 }) {
   const { t } = useTranslation();
 
-  const { action, onChange } = props;
-  const step = action.commands[0] ?? { capability: 'on_off', params: {} };
-
-  /**
-   * Writes the first command back into the block, the others as they are.
-   *
-   * @param next - The command as it now stands.
-   */
-  const setStep = (next: CommandStep): void => {
-    onChange({ ...action, commands: [next, ...action.commands.slice(1)] });
-  };
-
-  const house = useEditorHouse();
-  const entity = house.entityOf(action.entityId);
+  const { step, entity, leading, onChange: setStep } = props;
   const choices = commandChoicesFor(commandableCapabilities(entity));
   const chosen = choiceOf(choices, step.capability, step.params);
   const fields = chosen?.fields ?? [];
@@ -391,26 +391,7 @@ function CommandFields(props: {
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <EntityField
-          label={t('library.actionFields.entity', 'Entity')}
-          accept={isCommandable}
-          value={action.entityId}
-          onChange={(entityId, next) => {
-            const nextChoices = commandChoicesFor(commandableCapabilities(next));
-            const keeps = choiceOf(nextChoices, step.capability, step.params);
-            const first = nextChoices[0];
-
-            // A command the new entity does not take would be refused when the run reaches it;
-            // its first one is the likelier meaning.
-            onChange({
-              ...action,
-              entityId: partialEntityId(entityId),
-              ...(keeps !== undefined || first === undefined
-                ? {}
-                : { commands: [{ capability: first.capability, params: defaultParams(first) }] }),
-            });
-          }}
-        />
+        {leading}
         <SelectField
           label={t('library.actionFields.command', 'Command')}
           size="compact"
@@ -518,6 +499,138 @@ function CommandFields(props: {
             />
           ) : null}
         </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * The fields of Set entity: the entity, then each command it is sent, in order, with a way to
+ * add one more.
+ *
+ * @param props - The action and its change handler.
+ * @param props.action - The command action.
+ * @param props.onChange - Called with it as it now stands.
+ * @returns The fields.
+ */
+function CommandFields(props: {
+  readonly action: Extract<AutomationAction, { type: 'command' }>;
+  readonly onChange: (action: AutomationAction) => void;
+}) {
+  const { t } = useTranslation();
+
+  const { action, onChange } = props;
+  const house = useEditorHouse();
+  const entity = house.entityOf(action.entityId);
+  const choices = commandChoicesFor(commandableCapabilities(entity));
+  const isMany = action.commands.length > 1;
+  const rows = useRowIds(action.commands.length);
+  // The next command to offer: the first the entity takes that the block does not send yet.
+  const unused = choices.find(
+    (choice) =>
+      !action.commands.some(
+        (step) =>
+          step.capability === choice.capability && step.params['command'] === choice.command,
+      ),
+  );
+
+  /**
+   * Writes one command back into the block, the others as they are.
+   *
+   * @param index - Which.
+   * @param next - The command as it now stands.
+   */
+  const setStep = (index: number, next: CommandStep): void => {
+    onChange({
+      ...action,
+      commands: action.commands.map((step, at) => (at === index ? next : step)),
+    });
+  };
+
+  const entityField = (
+    <EntityField
+      label={t('library.actionFields.entity', 'Entity')}
+      accept={isCommandable}
+      value={action.entityId}
+      onChange={(entityId, next) => {
+        const nextChoices = commandChoicesFor(commandableCapabilities(next));
+        const kept = action.commands.filter(
+          (step) => choiceOf(nextChoices, step.capability, step.params) !== undefined,
+        );
+        const first = nextChoices[0];
+
+        // A command the new entity does not take would be refused when the run reaches it:
+        // those go, and with none left its first one is the likelier meaning.
+        onChange({
+          ...action,
+          entityId: partialEntityId(entityId),
+          ...(kept.length > 0 || first === undefined
+            ? { commands: kept.length > 0 ? kept : action.commands }
+            : { commands: [{ capability: first.capability, params: defaultParams(first) }] }),
+        });
+      }}
+    />
+  );
+
+  return (
+    <>
+      {isMany ? entityField : null}
+      {action.commands.map((step, index) => {
+        const fields = (
+          <CommandStepFields
+            key={rows.keyOf(index)}
+            step={step}
+            entity={entity}
+            leading={isMany ? undefined : entityField}
+            onChange={(next) => {
+              setStep(index, next);
+            }}
+          />
+        );
+
+        // Several commands: each under a row naming it, with its own remove.
+        return isMany ? (
+          <div key={rows.keyOf(index)} className="grid gap-3">
+            <PanelRow
+              title={commandCapabilityLabel(step.capability as CapabilityName, entity?.domain)}
+              control={
+                <IconButton
+                  label={t('library.actionFields.removeCommand', 'Remove this command')}
+                  variant="danger"
+                  size="small"
+                  onClick={() => {
+                    rows.removed(index);
+                    onChange({
+                      ...action,
+                      commands: action.commands.filter((unused, at) => at !== index),
+                    });
+                  }}
+                >
+                  <AppIcon id="x" size={13} />
+                </IconButton>
+              }
+            />
+            {fields}
+          </div>
+        ) : (
+          fields
+        );
+      })}
+      {unused === undefined || action.commands.length >= MAX_COMMANDS_PER_BLOCK ? null : (
+        <BlockAdd
+          onClick={() => {
+            rows.added();
+            onChange({
+              ...action,
+              commands: [
+                ...action.commands,
+                { capability: unused.capability, params: defaultParams(unused) },
+              ],
+            });
+          }}
+        >
+          {t('library.actionFields.addCommand', 'Add a command')}
+        </BlockAdd>
       )}
     </>
   );

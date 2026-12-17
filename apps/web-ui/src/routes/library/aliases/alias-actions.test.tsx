@@ -85,6 +85,30 @@ describe('the actions of a part', () => {
   });
 });
 
+describe('a Set entity step of an action', () => {
+  it('sends one more command, and saves both', async () => {
+    vi.mocked(updateAlias).mockResolvedValue(LIGHTS);
+    await openBrightness();
+
+    fireEvent.click(screen.getAllByRole('button', { name: /Set level/u })[0]!);
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Open Set entity' }))[0]!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add a command' }));
+
+    expect(screen.getAllByRole('button', { name: 'Remove this command' })).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: /Save/u }));
+
+    await waitFor(() => {
+      expect(updateAlias).toHaveBeenCalledTimes(1);
+    });
+
+    const [, body] = vi.mocked(updateAlias).mock.calls[0] ?? [];
+    const step = body?.parts?.['brightness']?.actions?.[0]?.then[0];
+
+    expect(step?.type === 'command' ? step.commands.length : 0).toBe(2);
+  });
+});
+
 describe('keeping and moving actions', () => {
   it('keeps a part’s actions when its source changes', () => {
     const def = aliasTypeParts(aliasType('light')).find((each) => each.key === 'brightness');
