@@ -8,7 +8,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
 import { MemoryRouter } from 'react-router';
 
-import type { AreaView } from '@nebulahome/contracts';
+import type { AreaView, DeviceView } from '@nebulahome/contracts';
 import { Button, Facet } from '@nebulahome/ui';
 
 import { buildAreaTree, NO_AREA } from '@/lib/area-tree';
@@ -41,7 +41,7 @@ import {
   seedAreaSamples,
   TALL_AREA_SAMPLES,
 } from '@/testing/area-samples';
-import { aDevice } from '@/testing/fixtures';
+import { aDevice, anArea } from '@/testing/fixtures';
 
 /** The fetch the page had, for everything the gallery does not answer itself. */
 const realFetch = globalThis.fetch.bind(globalThis);
@@ -351,6 +351,38 @@ const MANY_LOOSE_CACHE = pageCache(AREA_SAMPLE_AREAS, [
   ),
 ]);
 
+/** How many rooms the gallery has added to the sample house. */
+let addedRooms = 0;
+
+/**
+ * Adds a room to Piano Terra as the Add room dialog does - the house read again, then the devices
+ * a moment later, so the page draws again while its tiles are still moving.
+ *
+ * @param cache - The sample house.
+ */
+function addSampleRoom(cache: QueryClient): void {
+  addedRooms += 1;
+
+  const areas = cache.getQueryData<readonly AreaView[]>(LIBRARY_QUERY_KEYS.areas) ?? [];
+
+  cache.setQueryData(LIBRARY_QUERY_KEYS.areas, [
+    ...areas,
+    anArea(`studio_${String(addedRooms)}`, 'room', 'piano_terra', {
+      name: `Studio ${String(addedRooms)}`,
+      icon: 'briefcase',
+      sortOrder: 100 + addedRooms,
+    }),
+  ]);
+  window.setTimeout(() => {
+    const devices = cache.getQueryData<readonly DeviceView[]>(LIBRARY_QUERY_KEYS.devices);
+
+    cache.setQueryData(
+      LIBRARY_QUERY_KEYS.devices,
+      devices === undefined ? undefined : [...devices],
+    );
+  }, 120);
+}
+
 /**
  * The Areas page over a sample house.
  *
@@ -369,6 +401,17 @@ export function AreasPageSample(props: { readonly variant?: 'house' | 'new' | 'm
   return (
     <QueryClientProvider client={cache}>
       <MemoryRouter initialEntries={['/areas']}>
+        {props.variant === undefined || props.variant === 'house' ? (
+          <Button
+            variant="ghost"
+            className="self-start"
+            onClick={() => {
+              addSampleRoom(cache);
+            }}
+          >
+            Add a room to Piano Terra (the tiles after it move)
+          </Button>
+        ) : null}
         <div className="h-[52rem] w-full overflow-hidden rounded-card border border-border">
           <AreasPage />
         </div>
