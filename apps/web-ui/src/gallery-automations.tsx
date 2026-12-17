@@ -77,6 +77,7 @@ function anAutomation(
     isEnabled: true,
     lastTriggeredAt: null,
     lastRun: null,
+    recentRuns: [],
     missingEntities: [],
     ...overrides,
   };
@@ -104,6 +105,7 @@ const EVENING: AutomationView = anAutomation('e1', 'Evening lights', {
   description: 'Warm light in the living room when someone comes in after sunset.',
   mode: 'restart',
   lastRun: lastRun('success', 20),
+  recentRuns: [],
   missingEntities: [],
   definition: {
     triggers: [
@@ -337,21 +339,25 @@ const AUTOMATIONS: AutomationView[] = [
   anAutomation('e2', 'Bathroom fan after a shower', {
     mode: 'restart',
     lastRun: lastRun('success', 90),
+    recentRuns: [],
     missingEntities: [],
   }),
   anAutomation('e3', 'Dehumidifier in the cellar', {
     lastRun: lastRun('failed', 300),
+    recentRuns: [],
     missingEntities: [entity('sensor.cellar_humidity')],
   }),
   anAutomation('e4', 'Garden irrigation', {
     mode: 'queued',
     lastRun: lastRun('condition_not_met', 600),
+    recentRuns: [],
     missingEntities: [],
   }),
   anAutomation('e5', 'Christmas lights', { isEnabled: false }),
   anAutomation('e6', 'Doorbell on the TV', {
     mode: 'parallel',
     lastRun: lastRun('cancelled', 60 * 30),
+    recentRuns: [],
     missingEntities: [],
   }),
 ];

@@ -8,7 +8,11 @@
  */
 import { z } from 'zod';
 
-import { automationLastRunSchema } from './api-history.js';
+import {
+  AUTOMATION_RECENT_RUNS,
+  automationLastRunSchema,
+  automationRecentRunSchema,
+} from './api-history.js';
 import { automationDefinitionSchema } from './automation-definition.js';
 import { capabilityStateSchema } from './capabilities.js';
 import { connectionIdSchema } from './connections.js';
@@ -572,6 +576,9 @@ export const automationViewSchema = z.object({
 
   /** How its latest recorded run went. Null when it has none on record. */
   lastRun: automationLastRunSchema.nullable(),
+
+  /** Its latest runs, oldest first and newest last; empty when it has never run. */
+  recentRuns: z.array(automationRecentRunSchema).max(AUTOMATION_RECENT_RUNS),
 
   /**
    * The entities it names that do not exist, by address. While there is any it does not run:
