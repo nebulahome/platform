@@ -385,7 +385,7 @@ export async function createArea(
  * @param id - Which area.
  * @param body - What changes.
  * @returns The area as it now stands.
- * @throws {ValidationError} When the icon is not in the catalogue, a position or a map radius is
+ * @throws {ValidationError} When the icon is not in the catalogue, a position or a house radius is
  * put on something that is not a house, a number on something that is not a floor, a colour on
  * something that is not a room, a parent or a place among siblings on the house, or the new
  * parent is not the kind above.
@@ -437,8 +437,8 @@ export async function updateArea(
     }
 
     if (body.radius !== undefined && area !== undefined && area.kind !== 'house') {
-      throw new ValidationError('Only the house has a map radius', {
-        details: { issues: [{ path: 'radius', message: `A ${area.kind} has no map radius` }] },
+      throw new ValidationError('Only the house has a radius', {
+        details: { issues: [{ path: 'radius', message: `A ${area.kind} has no radius` }] },
       });
     }
 

@@ -10,16 +10,16 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { HOUSE_RADIUS_DEFAULT, UpstreamError } from '@nebulahome/contracts';
+import { UpstreamError } from '@nebulahome/contracts';
 import { createLogger } from '@nebulahome/logging';
 
-import { tilesAround } from './map-tile-geometry.js';
+import { BUFFER_RADIUS_METRES, tilesAround } from './map-tile-geometry.js';
 import { createMapTileService, type MapTileService } from './map-tiles.js';
 
 /** Somewhere in Milan. */
 const LATITUDE = 45.4642;
 const LONGITUDE = 9.19;
-const RADIUS = HOUSE_RADIUS_DEFAULT;
+const RADIUS = BUFFER_RADIUS_METRES;
 
 /** What a tile server answers with: a few bytes that say they are a picture. */
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);

@@ -9,15 +9,14 @@
  *
  * The buffer runs from zoom ten, where a tile is a town, to seventeen, where it is a street.
  * Zoom eighteen and beyond is where the servers ask that nothing be taken in bulk, and a house
- * needs no closer. Close in, the buffer reaches the house's radius each way - a kilometre unless
- * the owner chose another; far out, where that is a corner of one tile, it is the three-by-three
- * block around the house's tile instead, so that the map has somewhere to be when it is zoomed
- * out. Each zoom is capped at a few tiles a side,
- * more the closer in: near the poles a kilometre is many tiles, and the caps are what keep the
+ * needs no closer. Close in, the buffer reaches a kilometre each way (the house's own radius, a
+ * few dozen metres, is its area on the map, not how much map is kept); far out, where that is a
+ * corner of one tile, it is the three-by-three block around the house's tile instead, so that the
+ * map has somewhere to be when it is zoomed out. Each zoom is capped at a few tiles a side, more
+ * the closer in: near the poles a kilometre is many tiles, and the caps are what keep the
  * street zoom under the two hundred and fifty the servers name and the whole buffer around
  * three hundred at worst, two hundred where people live.
  */
-import { HOUSE_RADIUS_DEFAULT } from '@nebulahome/contracts';
 
 /** One tile, by its zoom and its column and row at that zoom. */
 export type Tile = {
@@ -34,6 +33,9 @@ export const TILE_ZOOM_MAXIMUM = 17;
 
 /** The deepest zoom the tile route serves at all. */
 export const TILE_ZOOM_SERVED_MAXIMUM = 19;
+
+/** How far from the house the buffer reaches, close in, in metres. */
+export const BUFFER_RADIUS_METRES = 1000;
 
 /** The zoom from which the buffer is measured in metres rather than in tiles. */
 const METRIC_FROM_ZOOM = 14;
@@ -134,7 +136,7 @@ function span(from: number, to: number, centre: number, side: number, cap: numbe
 export function tilesAround(
   latitude: number,
   longitude: number,
-  radiusMetres: number = HOUSE_RADIUS_DEFAULT,
+  radiusMetres: number = BUFFER_RADIUS_METRES,
 ): Tile[] {
   const tiles: Tile[] = [];
   const north = clampLatitude(latitude + radiusMetres / METRES_PER_DEGREE);

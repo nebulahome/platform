@@ -130,8 +130,8 @@ describe('changing and removing an area', () => {
     expect(response.statusCode).toBe(400);
   });
 
-  it('refuses a map radius out of its range, naming the field', async () => {
-    for (const radius of [99, 2001]) {
+  it('refuses a house radius out of its range, naming the field', async () => {
+    for (const radius of [9, 201]) {
       const response = await server.inject({
         method: 'PATCH',
         url: `/api/v1/areas/${AREA_ID}`,

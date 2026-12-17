@@ -15,7 +15,6 @@ import {
   areaCreateSchema,
   areaUpdateSchema,
   areaViewSchema,
-  HOUSE_RADIUS_DEFAULT,
   tileCacheStatusSchema,
   tilePrefetchResultSchema,
   ValidationError,
@@ -31,20 +30,21 @@ import { defineRoute, type RouteEnvironment } from '../http/route.js';
 import { createArea, deleteArea, listAreas, readArea, updateArea } from '../services/areas.js';
 import { auditOrigin } from '../services/audit.js';
 import { syncHouseOnCore } from '../services/automations-core.js';
+import { BUFFER_RADIUS_METRES } from '../services/map-tile-geometry.js';
 
 /**
  * Reads the house an id names, placed, or says why the map cannot be had.
  *
  * @param context - The service's collaborators.
  * @param areaId - The id.
- * @returns The house's position, and how far round it its map reaches.
+ * @returns The house's position.
  * @throws {ValidationError} When the area is not a house, or the house is not placed. When no
  * area has that id, `readArea` says so.
  */
 async function placedHouse(
   context: ApiContext,
   areaId: string,
-): Promise<{ latitude: number; longitude: number; radius: number }> {
+): Promise<{ latitude: number; longitude: number }> {
   const area = await readArea(context.db, areaId);
 
   if (area.kind !== 'house') {
@@ -59,11 +59,7 @@ async function placedHouse(
     });
   }
 
-  return {
-    latitude: area.latitude,
-    longitude: area.longitude,
-    radius: area.radius ?? HOUSE_RADIUS_DEFAULT,
-  };
+  return { latitude: area.latitude, longitude: area.longitude };
 }
 
 /** Which area a request is about. */
@@ -247,9 +243,9 @@ export function registerAreaRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<TileCacheStatus> => {
       requirePermission(route.identity, 'area:read');
 
-      const { latitude, longitude, radius } = await placedHouse(context, route.params.areaId);
+      const { latitude, longitude } = await placedHouse(context, route.params.areaId);
 
-      return context.mapTiles.status(latitude, longitude, radius);
+      return context.mapTiles.status(latitude, longitude, BUFFER_RADIUS_METRES);
     },
   );
 
@@ -274,8 +270,8 @@ export function registerAreaRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<TilePrefetchResult> => {
       requirePermission(route.identity, 'area:write');
 
-      const { latitude, longitude, radius } = await placedHouse(context, route.params.areaId);
-      const result = await context.mapTiles.prefetch(latitude, longitude, radius);
+      const { latitude, longitude } = await placedHouse(context, route.params.areaId);
+      const result = await context.mapTiles.prefetch(latitude, longitude, BUFFER_RADIUS_METRES);
 
       await context.audit.record({
         action: 'area.map.fetch',
