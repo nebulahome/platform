@@ -1,28 +1,47 @@
 /**
- * The areas page: the house, its floors, their rooms, and the map kept around the house.
+ * The areas page: the house card, the floors and their room tiles, the search through devices, the
+ * onboarding of a house with no floors, moving a room from the keyboard, and the map kept around
+ * the house - fetched when the house is placed, finished when found half-fetched.
  *
- * The API and the map are stood in for. What is checked is what the page shows for a house
- * that is and is not there, who gets which buttons, that placing the house is what fetches the
- * map around it, and that a map left half-fetched is finished without a button.
+ * The API and the map are stood in for; the house is the mockups' sample house.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AreaView } from '@nebulahome/contracts';
-
 import { useSession } from '@/auth/session-store';
-import { createArea, fetchAreas, fetchIcons, fetchTileStatus, prefetchTiles } from '@/library/api';
+import {
+  createArea,
+  fetchAreas,
+  fetchDevices,
+  fetchEntities,
+  fetchIcons,
+  fetchTileStatus,
+  fetchVendors,
+  prefetchTiles,
+  updateArea,
+} from '@/library/api';
+import {
+  AREA_SAMPLE_AREAS,
+  AREA_SAMPLE_DEVICES,
+  AREA_SAMPLE_ENTITIES,
+  AREA_SAMPLE_VENDORS,
+} from '@/testing/area-samples';
+import { anArea } from '@/testing/fixtures';
 
 import { AreasPage } from './areas-page';
 import type { HouseMapProps } from './house-map';
 
 vi.mock('@/library/api', () => ({
   fetchAreas: vi.fn(),
+  fetchDevices: vi.fn(),
+  fetchEntities: vi.fn(),
+  fetchVendors: vi.fn(),
   createArea: vi.fn(),
   updateArea: vi.fn(),
   deleteArea: vi.fn(),
+  updateDevice: vi.fn(),
   fetchTileStatus: vi.fn(),
   prefetchTiles: vi.fn(),
   fetchIcons: vi.fn(),
@@ -31,6 +50,7 @@ vi.mock('@/library/api', () => ({
     tiles: ['library', 'tiles'],
     devices: ['library', 'devices'],
     entities: ['library', 'entities'],
+    vendors: ['library', 'vendors'],
     icons: ['library', 'icons'],
   },
 }));
@@ -55,47 +75,11 @@ vi.mock('./house-map', () => ({
   ),
 }));
 
-/**
- * An area as the API serves it.
- *
- * @param id - Its id.
- * @param kind - House, floor or room.
- * @param name - What it is called.
- * @param parentId - What it is in.
- * @param deviceCount - How many devices are in it.
- * @returns The area.
- */
-function area(
-  id: string,
-  kind: AreaView['kind'],
-  name: string,
-  parentId: string | null,
-  deviceCount = 0,
-): AreaView {
-  return {
-    id,
-    key: id.replaceAll('-', '_'),
-    name,
-    kind,
-    parentId,
-    icon: null,
-    sortOrder: 100,
-    level: kind === 'floor' ? 0 : null,
-    latitude: kind === 'house' ? 45.4642 : null,
-    longitude: kind === 'house' ? 9.19 : null,
-    color: null,
-    radius: null,
-    deviceCount,
-    entityCount: 0,
-  };
-}
-
-const HOUSE_ID = '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f';
-const FLOOR_ID = '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e70';
-const ROOM_ID = '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e71';
-const HOME = area(HOUSE_ID, 'house', 'Home', null);
-const GROUND = area(FLOOR_ID, 'floor', 'Ground floor', HOUSE_ID);
-const KITCHEN = area(ROOM_ID, 'room', 'Kitchen', FLOOR_ID, 2);
+const HOUSE = anArea('casa', 'house', null, {
+  name: 'Casa',
+  latitude: 45.3452,
+  longitude: 10.7368,
+});
 
 /**
  * Renders the page with somebody signed in.
@@ -132,12 +116,17 @@ function renderPage(permissions: string[] = ['area:read', 'area:write']): void {
 }
 
 beforeEach(() => {
-  vi.mocked(fetchAreas).mockReset();
+  vi.mocked(fetchAreas)
+    .mockReset()
+    .mockResolvedValue([...AREA_SAMPLE_AREAS]);
+  vi.mocked(fetchDevices).mockResolvedValue([...AREA_SAMPLE_DEVICES]);
+  vi.mocked(fetchEntities).mockResolvedValue([...AREA_SAMPLE_ENTITIES]);
+  vi.mocked(fetchVendors).mockResolvedValue([...AREA_SAMPLE_VENDORS]);
   vi.mocked(createArea).mockReset();
-  vi.mocked(fetchTileStatus).mockReset();
+  vi.mocked(updateArea).mockReset();
   vi.mocked(prefetchTiles).mockReset();
   vi.mocked(fetchIcons).mockResolvedValue([]);
-  vi.mocked(fetchTileStatus).mockResolvedValue({ total: 180, cached: 12 });
+  vi.mocked(fetchTileStatus).mockReset().mockResolvedValue({ total: 180, cached: 180 });
 });
 
 describe('AreasPage', () => {
@@ -159,46 +148,105 @@ describe('AreasPage', () => {
     expect(screen.queryByRole('button', { name: 'Create your house' })).toBeNull();
   });
 
-  it('shows the house, its floors and their rooms, with what is in each', async () => {
-    vi.mocked(fetchAreas).mockResolvedValue([HOME, GROUND, KITCHEN]);
+  it('shows the house card, the floors by level and their rooms as tiles', async () => {
+    renderPage();
+
+    expect(await screen.findByRole('heading', { name: 'Casa' })).toBeTruthy();
+    expect(await screen.findByText('Map saved for offline use')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /6\s*without a room/u })).toBeTruthy();
+
+    const ground = screen.getByRole('region', { name: 'Piano Terra' });
+
+    expect(within(ground).getByText('3 rooms · 19 devices')).toBeTruthy();
+    expect(within(ground).getByRole('button', { name: 'Open Cucina' })).toBeTruthy();
+    expect(within(ground).getByText('4 devices · 1 on')).toBeTruthy();
+    expect(within(ground).getByText('22.4°')).toBeTruthy();
+    expect(within(ground).getByRole('button', { name: 'Add a room to Piano Terra' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add floor' })).toBeTruthy();
+  });
+
+  it('keeps every write from somebody who may only read', async () => {
+    renderPage(['area:read']);
+
+    expect(await screen.findByRole('heading', { name: 'Casa' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add floor' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add a room/u })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit house' })).toBeNull();
+  });
+
+  it('finds a room by a device in it, and says which', async () => {
+    renderPage();
+
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search rooms and devices' }), {
+      target: { value: 'soundbar' },
+    });
+
+    expect(await screen.findByRole('button', { name: 'Open Sala' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open Cucina' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add a room/u })).toBeNull();
+  });
+
+  it('offers the devices without a room a search finds', async () => {
+    renderPage();
+
+    fireEvent.change(await screen.findByRole('searchbox', { name: 'Search rooms and devices' }), {
+      target: { value: 'router' },
+    });
+
+    expect(await screen.findByText(/has no room yet/u)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Choose a room' })).toBeTruthy();
+  });
+
+  it('makes the floors of a shape for a house with none', async () => {
+    vi.mocked(fetchAreas).mockResolvedValue([HOUSE]);
+    vi.mocked(createArea).mockResolvedValue(HOUSE);
 
     renderPage();
 
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy();
-    expect(screen.getByText('Ground floor')).toBeTruthy();
-    expect(screen.getByText('Kitchen')).toBeTruthy();
-    expect(screen.getByText('2 devices')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Add floor' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Add room/u })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Create your house' })).toBeNull();
+    fireEvent.click(await screen.findByRole('radio', { name: /With a basement/u }));
+
+    await waitFor(() => {
+      expect(createArea).toHaveBeenCalledTimes(3);
+    });
+    expect(createArea).toHaveBeenCalledWith({
+      kind: 'floor',
+      name: 'Basement',
+      parentId: HOUSE.id,
+      level: -1,
+    });
   });
 
-  it('finishes a half-fetched map in the background, with a tag and no button', async () => {
-    vi.mocked(fetchAreas).mockResolvedValue([HOME]);
+  it('moves a room one place later with Alt+Down', async () => {
+    vi.mocked(updateArea).mockResolvedValue(HOUSE);
+
+    renderPage();
+
+    const cucina = await screen.findByRole('button', { name: 'Open Cucina' });
+
+    fireEvent.keyDown(cucina, { key: 'ArrowDown', altKey: true });
+
+    await waitFor(() => {
+      expect(updateArea).toHaveBeenCalledWith('cucina', { sortOrder: 20 });
+    });
+    expect(updateArea).toHaveBeenCalledWith('bagno', { sortOrder: 10 });
+  });
+
+  it('finishes a half-fetched map in the background, and says so', async () => {
+    vi.mocked(fetchTileStatus).mockResolvedValue({ total: 180, cached: 12 });
     vi.mocked(prefetchTiles).mockResolvedValue({ total: 180, cached: 180, failed: 0 });
 
     renderPage();
 
     await waitFor(() => {
-      expect(prefetchTiles).toHaveBeenCalledWith(HOUSE_ID);
+      expect(prefetchTiles).toHaveBeenCalledWith('casa');
     });
     expect(prefetchTiles).toHaveBeenCalledTimes(1);
-    expect(screen.queryByRole('button', { name: /offline map/iu })).toBeNull();
-  });
-
-  it('tags a map that is all on disk as cached, and fetches nothing', async () => {
-    vi.mocked(fetchAreas).mockResolvedValue([HOME]);
-    vi.mocked(fetchTileStatus).mockResolvedValue({ total: 180, cached: 180 });
-
-    renderPage();
-
-    expect(await screen.findByText('Map cached')).toBeTruthy();
-    expect(prefetchTiles).not.toHaveBeenCalled();
+    expect(screen.getByText('Saving the map for offline use…')).toBeTruthy();
   });
 
   it('fetches the map around the house as soon as the house is placed', async () => {
     vi.mocked(fetchAreas).mockResolvedValue([]);
-    vi.mocked(createArea).mockResolvedValue(HOME);
+    vi.mocked(createArea).mockResolvedValue(HOUSE);
     vi.mocked(prefetchTiles).mockResolvedValue({ total: 180, cached: 180, failed: 0 });
 
     renderPage();
@@ -207,40 +255,12 @@ describe('AreasPage', () => {
 
     const dialog = within(screen.getByRole('dialog'));
 
-    fireEvent.change(dialog.getByLabelText('Name'), { target: { value: 'Home' } });
+    fireEvent.change(dialog.getByLabelText(/^Name/u), { target: { value: 'Casa' } });
     fireEvent.click(dialog.getByRole('button', { name: 'Place in Milan' }));
-    fireEvent.click(dialog.getByRole('button', { name: 'Create' }));
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(prefetchTiles).toHaveBeenCalledWith(HOUSE_ID);
+      expect(prefetchTiles).toHaveBeenCalledWith('casa');
     });
-  });
-
-  it('opens a room for configuring from its row', async () => {
-    vi.mocked(fetchAreas).mockResolvedValue([HOME, GROUND, KITCHEN]);
-
-    renderPage();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Configure Kitchen' }));
-
-    expect(screen.getByRole('dialog').textContent).toContain('Configure Kitchen');
-  });
-
-  it('adds a floor from the search, and keeps it from somebody who may only read', async () => {
-    vi.mocked(fetchAreas).mockResolvedValue([HOME, GROUND, KITCHEN]);
-
-    renderPage();
-
-    // Add floor sits in the search's pill now, not on the house.
-    fireEvent.click(await screen.findByRole('button', { name: 'Add floor' }));
-
-    expect(screen.getByRole('dialog').textContent).toContain('New floor');
-    expect(screen.getByLabelText('Floor number')).toBeTruthy();
-
-    cleanup();
-    renderPage(['area:read']);
-
-    expect(await screen.findByRole('heading', { name: 'Home' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add floor' })).toBeNull();
   });
 });

@@ -68,6 +68,9 @@ export type RoomSummaries = {
   readonly loose: readonly RoomDevice[];
   readonly icons: DeviceIcons;
   readonly isPending: boolean;
+
+  /** Whether the areas could not be read. */
+  readonly isError: boolean;
 };
 
 /**
@@ -166,7 +169,7 @@ export function summariseRooms(input: {
  * @returns See {@link RoomSummaries}.
  */
 export function useRoomSummaries(): RoomSummaries {
-  const { tree, areas, isPending } = useAreas();
+  const { tree, areas, isPending, isError } = useAreas();
   const directory = useEntityDirectory();
   const vendors = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.vendors,
@@ -179,5 +182,13 @@ export function useRoomSummaries(): RoomSummaries {
     [tree, devices, entities, readings, vendorNames],
   );
 
-  return { tree, areas, rooms, loose, icons, isPending: isPending || directory.isPending };
+  return {
+    tree,
+    areas,
+    rooms,
+    loose,
+    icons,
+    isPending: isPending || directory.isPending,
+    isError,
+  };
 }

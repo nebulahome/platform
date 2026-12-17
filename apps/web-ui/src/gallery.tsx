@@ -2240,6 +2240,34 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Areas page"
+          note="The sample house: the house card with its map and ring, a block per floor with room tiles (reading, devices, the Add room tile), the search finds rooms by their devices, a tile opens its room out of itself, tiles drag and move with Alt+arrows."
+        >
+          <Areas.AreasPageSample />
+        </Section>
+
+        <Section
+          title="Areas page, no floors"
+          note="A house with no floors: the shapes of house that make them in one press."
+        >
+          <Areas.AreasPageSample variant="new" />
+        </Section>
+
+        <Section
+          title="Areas page, many devices without a room"
+          note="Thirty-six devices in no room: the pill opens them grouped by kind, a heading ticking its group."
+        >
+          <Areas.AreasPageSample variant="many" />
+        </Section>
+
+        <Section
+          title="Areas dialogs"
+          note="One dialog, its views opened from these buttons: it grows out of the button, moves from a room to its form and back keeping its place, and Escape steps back one."
+        >
+          <Areas.AreasDialogSamples />
+        </Section>
+
+        <Section
           title="Floating windows"
           note="Two packages' windows beside a rail: drag or throw one to a corner, drop it on the other to swap, throw it right to tuck it and click the strip to bring it back, arrows move it, × closes it. A toast tucks the bottom-right one away until it has gone; a reload puts both back where they were."
         >

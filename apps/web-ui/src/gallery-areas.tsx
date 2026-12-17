@@ -6,13 +6,27 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
 
 import type { AreaView } from '@nebulahome/contracts';
-import { Facet } from '@nebulahome/ui';
+import { Button, Facet } from '@nebulahome/ui';
 
 import { buildAreaTree, NO_AREA } from '@/lib/area-tree';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import {
+  AreasDialogs,
+  type AreasOpening,
+  type AreasView,
+} from '@/routes/library/areas/areas-dialogs';
+import { editFloorForm, newFloorForm } from '@/routes/library/areas/floor-view';
+import { looseView } from '@/routes/library/areas/loose-dialog';
+import { editRoomForm, newRoomForm } from '@/routes/library/areas/room-form-view';
+import { roomView } from '@/routes/library/areas/room-view';
+import { useRoomSummaries } from '@/routes/library/areas/use-room-summaries';
+import { AreasPage } from '@/routes/library/areas-page';
+import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { FilterSheet } from '@/routes/library/filter-sheet';
+import { houseView } from '@/routes/library/house-dialog';
 import { RoomFilter } from '@/routes/library/room-filter';
 import {
   newRoomDraft,
@@ -21,7 +35,12 @@ import {
   type RoomDraft,
 } from '@/routes/library/room-form';
 import { RoomPicker, type RoomPickerVariants } from '@/routes/library/room-picker';
-import { AREA_SAMPLE_AREAS, TALL_AREA_SAMPLES } from '@/testing/area-samples';
+import {
+  AREA_SAMPLE_AREAS,
+  AREA_SAMPLE_DEVICES,
+  seedAreaSamples,
+  TALL_AREA_SAMPLES,
+} from '@/testing/area-samples';
 import { aDevice } from '@/testing/fixtures';
 
 /**
@@ -262,6 +281,156 @@ export function RoomFilterSample() {
           </Facet>
         </FilterSheet>
       </div>
+    </QueryClientProvider>
+  );
+}
+
+/**
+ * A fresh cache with the sample house in it.
+ *
+ * @param areas - The house's areas.
+ * @param devices - Its devices.
+ * @returns The cache.
+ */
+function pageCache(
+  areas: readonly AreaView[] = AREA_SAMPLE_AREAS,
+  devices = AREA_SAMPLE_DEVICES,
+): QueryClient {
+  return seedAreaSamples(
+    new QueryClient({
+      defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } },
+    }),
+    areas,
+    devices,
+  );
+}
+
+/** The sample house. */
+const PAGE_CACHE = pageCache();
+
+/** The sample house with no floors yet: the onboarding. */
+const NEW_HOUSE_CACHE = pageCache(
+  AREA_SAMPLE_AREAS.filter((area) => area.kind === 'house'),
+  [],
+);
+
+/** Thirty more devices in no room: the Without-a-room list grouped by kind. */
+const MANY_LOOSE_CACHE = pageCache(AREA_SAMPLE_AREAS, [
+  ...AREA_SAMPLE_DEVICES,
+  ...Array.from({ length: 30 }, (unused, index) =>
+    aDevice({
+      id: `extra-${String(index)}`,
+      name: `${['Luce', 'Presa', 'Sensore'][index % 3] ?? 'Luce'} ${String(index + 1)}`,
+      icon: ['lightbulb', 'plug', 'droplets'][index % 3] ?? 'lightbulb',
+    }),
+  ),
+]);
+
+/**
+ * The Areas page over a sample house.
+ *
+ * @param props - Which house.
+ * @param props.variant - The sample house, a new one with no floors, or one with many loose devices.
+ * @returns The page.
+ */
+export function AreasPageSample(props: { readonly variant?: 'house' | 'new' | 'many' }) {
+  const cache =
+    props.variant === 'new'
+      ? NEW_HOUSE_CACHE
+      : props.variant === 'many'
+        ? MANY_LOOSE_CACHE
+        : PAGE_CACHE;
+
+  return (
+    <QueryClientProvider client={cache}>
+      <MemoryRouter initialEntries={['/areas']}>
+        <div className="h-[52rem] w-full overflow-hidden rounded-card border border-border">
+          <AreasPage />
+        </div>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+}
+
+/**
+ * Opens a view of the page's dialog over the sample house.
+ *
+ * @returns The buttons, and the dialog when open.
+ */
+function AreasDialogButtons() {
+  const { tree, areas, rooms, loose, icons } = useRoomSummaries();
+  const roomIcons = useCatalogueIcons(areas.map((area) => area.icon));
+  const [opening, setOpening] = useState<AreasOpening | null>(null);
+  const cucina = sampleArea('cucina');
+  const samples: readonly { readonly label: string; readonly view: AreasView }[] = [
+    { label: 'Sala (14 devices, searchable)', view: roomView('sala') },
+    { label: 'Cucina', view: roomView('cucina') },
+    { label: 'Bagno upstairs (empty)', view: roomView('bagno_2') },
+    { label: 'Add room', view: newRoomForm('piano_terra') },
+    { label: 'Edit Cucina', view: editRoomForm(cucina) },
+    { label: 'Delete Cucina', view: { ...editRoomForm(cucina), isConfirming: true } },
+    { label: 'Add floor', view: newFloorForm(tree) },
+    { label: 'Edit Piano Terra', view: editFloorForm(sampleArea('piano_terra')) },
+    {
+      label: 'Level taken',
+      view: { ...editFloorForm(sampleArea('piano_terra')), level: 1, levelText: null },
+    },
+    { label: 'Edit house', view: houseView(sampleArea('casa')) },
+    { label: 'Without a room', view: looseView() },
+  ];
+
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {samples.map((sample) => (
+          <Button
+            key={sample.label}
+            variant="ghost"
+            onClick={(event) => {
+              setOpening({ view: sample.view, origin: event.currentTarget });
+            }}
+          >
+            {sample.label}
+          </Button>
+        ))}
+      </div>
+      {opening === null ? null : (
+        <AreasDialogs
+          opening={opening}
+          tree={tree}
+          rooms={rooms}
+          loose={loose}
+          icons={icons}
+          roomIcons={roomIcons}
+          areas={areas}
+          onClose={() => {
+            setOpening(null);
+          }}
+          onPulse={doNothing}
+          onHouseSaved={doNothing}
+          onFloorAdded={doNothing}
+        />
+      )}
+    </>
+  );
+}
+
+/** Does nothing: a sample's callback. */
+function doNothing(): void {
+  // A sample.
+}
+
+/**
+ * The Areas page's dialog, one button per view.
+ *
+ * @returns The samples.
+ */
+export function AreasDialogSamples() {
+  return (
+    <QueryClientProvider client={PAGE_CACHE}>
+      <MemoryRouter>
+        <AreasDialogButtons />
+      </MemoryRouter>
     </QueryClientProvider>
   );
 }

@@ -1,299 +1,324 @@
 /**
- * Making the house, or changing it: what to call it, and where it stands.
+ * The house view of the Areas page's dialog: what the house is called, where it stands and how
+ * far round it its map is kept - making the house the first time, editing it after.
  *
- * There is one house, and it is drawn as a house: the catalogue's `house`, always, so the
- * dialog asks for a name and a place and nothing about its look. Where it stands
- * is set two ways that agree with each other: a click on the map fills the two coordinate
- * boxes, and what is typed in the boxes moves the mark on the map. The boxes are there because
- * a person may know their coordinates better than the map knows their street, and because a
- * map is nothing to a screen reader.
- *
- * Only what changed is sent, and the page is told whether the house moved: that is what decides
- * whether the map around it is fetched onto disk again.
+ * Where it stands is set three ways that agree with each other: the pin dragged (or the map
+ * clicked), the two coordinate boxes typed in (a comma taken as the decimal point), and the ring's
+ * handle for the area kept on the hub. The boxes are there because a person may know their
+ * coordinates better than the map knows their street, and because a map is nothing to a screen
+ * reader. A line in the footer says what saving will do. Only what changed is sent, and the page
+ * is told whether the house moved or its ring changed: that is what fetches the map again.
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import type { ReactNode } from 'react';
 
-import type { AreaUpdate, AreaView } from '@nebulahome/contracts';
-import { FormMessage, Modal, TextField } from '@nebulahome/ui';
+import { HOUSE_RADIUS_DEFAULT, type AreaUpdate, type AreaView } from '@nebulahome/contracts';
+import { Button, cn, FormMessage, GroupLabel, ModalActions, TextField } from '@nebulahome/ui';
 
-import { describeRemoval, type RemovalImpact } from '@/lib/area-tree';
 import { toMessage } from '@/lib/error-message';
-import { parsePosition, positionText, type HousePosition } from '@/lib/house-position';
-import { createArea, deleteArea, LIBRARY_QUERY_KEYS, updateArea } from '@/library/api';
-import { ConfirmRemoval } from '@/routes/library/confirm-removal';
-import { EditFooter } from '@/routes/library/edit-footer';
+import { parsePosition, type HousePosition } from '@/lib/house-position';
+import { createArea, updateArea } from '@/library/api';
+import type {
+  AreasDialogContext,
+  AreasFrame,
+  AreasView,
+} from '@/routes/library/areas/areas-dialogs';
+import { refreshAreas } from '@/routes/library/areas/room-form-view';
 import { HouseMap } from '@/routes/library/house-map';
-import { HOUSE_ICON } from '@/routes/library/house-panel';
 
-/** What the dialog is for: the house to be made, or the one that exists. */
-export type HouseDialogTarget =
-  { readonly mode: 'create' } | { readonly mode: 'edit'; readonly house: AreaView };
+/** The catalogue icon every house is drawn with. */
+export const HOUSE_ICON = 'house';
 
-/** What the dialog needs. */
-export type HouseDialogProps = {
-  /** What it is for, or null while it is shut. */
-  readonly target: HouseDialogTarget | null;
+/** The house's form, as it stands. */
+export type HouseView = {
+  readonly kind: 'house';
 
-  /** What removing the house would take with it; only read for one that exists. */
-  readonly removal: RemovalImpact;
+  /** The house being edited; null while there is none. */
+  readonly houseId: string | null;
+  readonly name: string;
+  readonly latitudeText: string;
+  readonly longitudeText: string;
 
-  /** Called when the dialog should shut, saved or not. */
-  readonly onClose: () => void;
-
-  /** Called with the house as the server now has it, and whether it now stands somewhere new. */
-  readonly onSaved: (house: AreaView, isMoved: boolean) => void;
-
-  /** Called with the id of the house once it is gone. */
-  readonly onDeleted: (id: string) => void;
+  /** How far round the house its map is kept, in metres. */
+  readonly radius: number;
+  readonly isBusy: boolean;
+  readonly problem: string | null;
+  readonly back?: AreasView;
 };
 
 /**
- * Whether a position differs from where the house stood.
+ * Writes a coordinate for its box: four decimals.
+ *
+ * @param value - The coordinate, or null.
+ * @returns The text.
+ */
+function coordinateText(value: number | null): string {
+  return value === null ? '' : value.toFixed(4);
+}
+
+/**
+ * The house's form.
+ *
+ * @param house - The house, or null to make one.
+ * @returns The view.
+ */
+export function houseView(house: AreaView | null): HouseView {
+  return {
+    kind: 'house',
+    houseId: house?.id ?? null,
+    name: house?.name ?? '',
+    latitudeText: coordinateText(house?.latitude ?? null),
+    longitudeText: coordinateText(house?.longitude ?? null),
+    radius: house?.radius ?? HOUSE_RADIUS_DEFAULT,
+    isBusy: false,
+    problem: null,
+  };
+}
+
+/**
+ * Reads the boxes, a comma taken for the decimal point.
+ *
+ * @param view - The form.
+ * @returns The position, none, or what is wrong.
+ */
+function positionOf(view: HouseView): ReturnType<typeof parsePosition> {
+  return parsePosition(view.latitudeText.replace(',', '.'), view.longitudeText.replace(',', '.'));
+}
+
+/**
+ * Whether a position is not where the house stood.
  *
  * @param position - Where it stands now, or nowhere.
  * @param house - The house as it was.
- * @returns True when the position changed.
+ * @returns True when it moved.
  */
 function isMovedFrom(position: HousePosition | null, house: AreaView | undefined): boolean {
-  const before =
-    house?.latitude === undefined || house.latitude === null || house.longitude === null
-      ? null
-      : { latitude: house.latitude, longitude: house.longitude };
+  const latitude = house?.latitude ?? null;
+  const longitude = house?.longitude ?? null;
+  const before = latitude === null || longitude === null ? null : { latitude, longitude };
 
   if (position === null || before === null) {
     return position !== before;
   }
 
-  return position.latitude !== before.latitude || position.longitude !== before.longitude;
+  return (
+    Math.abs(position.latitude - before.latitude) > 1e-7 ||
+    Math.abs(position.longitude - before.longitude) > 1e-7
+  );
 }
 
 /**
- * Renders the dialog.
+ * Lays the house's form out in the dialog.
  *
- * @param props - See {@link HouseDialogProps}.
- * @returns The dialog.
+ * @param view - The form.
+ * @param context - The dialog's context.
+ * @returns The frame.
  */
-export function HouseDialog(props: HouseDialogProps) {
-  const { t } = useTranslation();
+export function houseFrame(view: HouseView, context: AreasDialogContext): AreasFrame {
+  const { t } = context;
+  const house = view.houseId === null ? undefined : context.areaOf(view.houseId);
+  const parsed = positionOf(view);
+  const position = 'position' in parsed ? parsed.position : null;
+  const isValid = 'position' in parsed && view.name.trim() !== '';
+  const isMoved =
+    'position' in parsed &&
+    (isMovedFrom(position, house) || view.radius !== (house?.radius ?? HOUSE_RADIUS_DEFAULT));
+  const isRenamed = view.name.trim() !== (house?.name ?? '');
+  const canSave = isValid && (house === undefined || isMoved || isRenamed);
 
-  const { target, removal, onClose, onSaved, onDeleted } = props;
-  const queryClient = useQueryClient();
-  const existing = target?.mode === 'edit' ? target.house : undefined;
-
-  const [name, setName] = useState(existing?.name ?? '');
-  const [latitudeText, setLatitudeText] = useState(positionText(existing?.latitude ?? null));
-  const [longitudeText, setLongitudeText] = useState(positionText(existing?.longitude ?? null));
-  const [isConfirming, setConfirming] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-
-  // What the map shows: the boxes as far as they make a position. A half-typed box shows the
-  // last whole position rather than nothing, so the mark does not jump while somebody types.
-  const parsed = parsePosition(latitudeText, longitudeText);
-  const shown = 'position' in parsed ? parsed.position : null;
-
-  /** Reads everything that shows areas again. */
-  const refresh = async (): Promise<void> => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.areas }),
-      queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.devices }),
-      queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.entities }),
-    ]);
+  /**
+   * Changes the form.
+   *
+   * @param patch - What changes.
+   */
+  const patch = (patch: Partial<HouseView>): void => {
+    context.update('house', (current) => ({ ...current, ...patch, problem: null }));
   };
 
-  const save = useMutation({
-    /**
-     * Makes the house, or sends what changed on it.
-     *
-     * @param position - Where it stands, or nowhere.
-     * @returns The house as it now stands, and whether it moved.
-     */
-    mutationFn: async (
-      position: HousePosition | null,
-    ): Promise<{ house: AreaView; isMoved: boolean }> => {
-      const trimmed = name.trim();
-      const isMoved = isMovedFrom(position, existing);
+  /** Makes the house or sends what changed, then tells the page. */
+  const save = async (): Promise<void> => {
+    if (!canSave || view.isBusy) {
+      return;
+    }
 
-      if (existing === undefined) {
-        const house = await createArea({
+    const name = view.name.trim();
+
+    patch({ isBusy: true });
+
+    try {
+      if (house === undefined) {
+        const made = await createArea({
           kind: 'house',
-          name: trimmed,
+          name,
           icon: HOUSE_ICON,
           ...(position ?? {}),
         });
 
-        return { house, isMoved: position !== null };
+        await refreshAreas(context);
+        context.onHouseSaved(made, position !== null);
+      } else {
+        const isPlaceMoved = isMovedFrom(position, house);
+        const radius = house.radius ?? HOUSE_RADIUS_DEFAULT;
+        const change: AreaUpdate = {
+          ...(isRenamed ? { name } : {}),
+          ...(isPlaceMoved ? (position ?? { latitude: null, longitude: null }) : {}),
+          ...(view.radius === radius ? {} : { radius: view.radius }),
+        };
+        const saved = await updateArea(house.id, change);
+
+        await refreshAreas(context);
+        context.onHouseSaved(saved, isMoved);
       }
 
-      const change: AreaUpdate = {
-        ...(trimmed === existing.name ? {} : { name: trimmed }),
-        ...(isMoved ? (position ?? { latitude: null, longitude: null }) : {}),
-      };
-      const house =
-        Object.keys(change).length === 0 ? existing : await updateArea(existing.id, change);
-
-      return { house, isMoved };
-    },
-
-    /**
-     * Hands the house back once every list has it.
-     *
-     * @param saved - The house as the server has it, and whether it moved.
-     */
-    onSuccess: async (saved) => {
-      await refresh();
-      onSaved(saved.house, saved.isMoved);
-    },
-
-    /**
-     * Shows why the save failed.
-     *
-     * @param error - What went wrong.
-     */
-    onError: (error: unknown) => {
-      setProblem(toMessage(error));
-    },
-  });
-
-  const removing = useMutation({
-    /** Removes the house, and everything in it. */
-    mutationFn: async (): Promise<void> => {
-      if (existing !== undefined) {
-        await deleteArea(existing.id);
-      }
-    },
-
-    /** Tells the page once every list has let go of it. */
-    onSuccess: async () => {
-      await refresh();
-
-      if (existing !== undefined) {
-        onDeleted(existing.id);
-      }
-    },
-
-    /**
-     * Shows why the removal failed.
-     *
-     * @param error - What went wrong.
-     */
-    onError: (error: unknown) => {
-      setConfirming(false);
-      setProblem(toMessage(error));
-    },
-  });
-
-  const isBusy = save.isPending || removing.isPending;
-
-  /** Saves, unless the name is blank or the position is half there. */
-  const submit = (): void => {
-    if (name.trim() === '') {
-      setProblem(t('library.houseDialog.nameCannotBeBlank', 'The name cannot be blank.'));
-
-      return;
+      context.closeAll();
+    } catch (error) {
+      context.update('house', (current) => ({
+        ...current,
+        isBusy: false,
+        problem: toMessage(error),
+      }));
     }
-
-    if ('problem' in parsed) {
-      setProblem(parsed.problem);
-
-      return;
-    }
-
-    setProblem(null);
-    save.mutate(parsed.position);
   };
 
-  return (
-    <Modal
-      isOpen={target !== null}
-      onClose={onClose}
-      title={
-        existing === undefined
-          ? t('library.houseDialog.yourHouse', 'Your house')
-          : t('library.houseDialog.configureName', 'Configure {{name}}', { name: existing.name })
-      }
-      description={t(
-        'library.houseDialog.clickTheMapWhere',
-        'Click the map where the house stands, or type its coordinates. Once it is placed, the map around it is kept on the server for the days the internet is away.',
-      )}
-      size="large"
-      footer={
-        isConfirming && existing !== undefined ? (
-          <ConfirmRemoval
-            question={t('library.houseDialog.removeQuestion', 'Remove {{name}}? {{impact}}', {
-              name: existing.name,
-              impact: describeRemoval(removal),
-            })}
-            isBusy={removing.isPending}
-            onCancel={() => {
-              setConfirming(false);
-            }}
-            onConfirm={() => {
-              removing.mutate();
-            }}
-          />
-        ) : (
-          <EditFooter
-            isNew={existing === undefined}
-            removeLabel={t('common.remove', 'Remove')}
-            isBusy={isBusy}
-            isSaving={save.isPending}
-            isRemoving={removing.isPending}
-            onRemove={() => {
-              setProblem(null);
-              setConfirming(true);
-            }}
-            onCancel={onClose}
-            onSave={submit}
-          />
-        )
-      }
-    >
-      <div className="flex flex-col gap-4">
+  const status: {
+    readonly tone: 'danger' | 'wait' | 'warning' | 'success';
+    readonly text: string;
+  } =
+    'problem' in parsed
+      ? {
+          tone: 'danger',
+          text: t('library.houseDialog.outOfRange', 'The coordinates are out of range.'),
+        }
+      : isMoved
+        ? {
+            tone: 'wait',
+            text: t(
+              'library.houseDialog.fetchedOnSave',
+              'The map for the new area is fetched when you save.',
+            ),
+          }
+        : isRenamed
+          ? { tone: 'warning', text: t('library.houseDialog.unsaved', 'Unsaved changes.') }
+          : { tone: 'success', text: t('library.areas.mapSaved', 'Map saved for offline use') };
+
+  const statusLine: ReactNode =
+    house === undefined && position === null ? null : (
+      <p className="flex items-center gap-2 text-ui-sm text-foreground-muted max-sm:basis-full">
+        <span
+          aria-hidden="true"
+          className={cn(
+            'size-1.75 shrink-0 rounded-full',
+            status.tone === 'danger' && 'bg-danger',
+            status.tone === 'wait' && 'animate-blink bg-warning',
+            status.tone === 'warning' && 'bg-warning',
+            status.tone === 'success' && 'bg-success',
+          )}
+        />
+        {status.text}
+      </p>
+    );
+
+  /**
+   * Saves on Enter in a box.
+   *
+   * @param event - The key.
+   * @param event.key - Which key.
+   * @param event.preventDefault - Keeps the form from submitting itself.
+   */
+  const onEnter = (event: { key: string; preventDefault: () => void }): void => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      void save();
+    }
+  };
+
+  return {
+    key: 'house',
+    title:
+      house === undefined
+        ? t('library.houseDialog.yourHouse', 'Your house')
+        : t('library.houseDialog.editHouse', 'Edit house'),
+    body: (
+      <div className="flex flex-col gap-5.5">
         <TextField
           label={t('library.houseDialog.name', 'Name')}
           size="medium"
-          value={name}
+          value={view.name}
           required
           autoComplete="off"
           onChange={(event) => {
-            setName(event.target.value);
+            patch({ name: event.target.value });
           }}
+          onKeyDown={onEnter}
         />
-        <HouseMap
-          value={shown}
-          onChange={(position) => {
-            setLatitudeText(positionText(position.latitude));
-            setLongitudeText(positionText(position.longitude));
-          }}
-        />
-        <div className="grid grid-cols-2 gap-3">
-          <TextField
-            label={t('library.houseDialog.latitude', 'Latitude')}
-            size="medium"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="45.4642"
-            value={latitudeText}
-            onChange={(event) => {
-              setLatitudeText(event.target.value);
+        <div className="flex flex-col gap-2">
+          <GroupLabel>{t('library.houseDialog.whereItStands', 'Where it stands')}</GroupLabel>
+          <HouseMap
+            value={position}
+            radius={view.radius}
+            onChange={(next) => {
+              patch({
+                latitudeText: coordinateText(next.latitude),
+                longitudeText: coordinateText(next.longitude),
+              });
             }}
-          />
-          <TextField
-            label={t('library.houseDialog.longitude', 'Longitude')}
-            size="medium"
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="9.19"
-            value={longitudeText}
-            onChange={(event) => {
-              setLongitudeText(event.target.value);
+            onRadiusChange={(radius) => {
+              patch({ radius });
             }}
+            className="aspect-2/1 h-auto"
           />
+          <p className="text-caption text-foreground-subtle">
+            {t(
+              'library.houseDialog.mapHint',
+              'Drag the house to move it, and the handle on the ring to change the area around it. The map inside the ring is kept on the hub, so it shows even without internet.',
+            )}
+          </p>
+          <div className="mt-1 grid grid-cols-2 gap-2 max-[420px]:grid-cols-1">
+            <TextField
+              label={t('library.houseDialog.latitude', 'Latitude')}
+              size="medium"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="45.4642"
+              className="font-mono"
+              value={view.latitudeText}
+              onChange={(event) => {
+                patch({ latitudeText: event.target.value });
+              }}
+              onKeyDown={onEnter}
+            />
+            <TextField
+              label={t('library.houseDialog.longitude', 'Longitude')}
+              size="medium"
+              inputMode="decimal"
+              autoComplete="off"
+              placeholder="9.1900"
+              className="font-mono"
+              value={view.longitudeText}
+              onChange={(event) => {
+                patch({ longitudeText: event.target.value });
+              }}
+              onKeyDown={onEnter}
+            />
+          </div>
         </div>
-        {problem === null ? null : <FormMessage>{problem}</FormMessage>}
+        {view.problem === null ? null : <FormMessage>{view.problem}</FormMessage>}
       </div>
-    </Modal>
-  );
+    ),
+    footer: (
+      <ModalActions start={statusLine}>
+        <Button variant="ghost" disabled={view.isBusy} onClick={context.cancel}>
+          {t('common.cancel', 'Cancel')}
+        </Button>
+        <Button
+          disabled={!canSave}
+          isBusy={view.isBusy}
+          onClick={() => {
+            void save();
+          }}
+        >
+          {t('common.save', 'Save')}
+        </Button>
+      </ModalActions>
+    ),
+  };
 }
