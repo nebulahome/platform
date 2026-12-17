@@ -99,7 +99,10 @@ export function missingOfAutomations(
       const block = visited.block;
 
       if (visited.family === 'action' && visited.block.type === 'command') {
-        tally.add(visited.block.entityId, [visited.block.capability as CapabilityName]);
+        tally.add(
+          visited.block.entityId,
+          visited.block.commands.map((step) => step.capability as CapabilityName),
+        );
       } else if (
         'entityId' in block &&
         typeof block.entityId === 'string' &&

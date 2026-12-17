@@ -1516,7 +1516,12 @@ function commands(
   params: JsonObject,
   meta: JsonObject,
 ): JsonObject[] {
-  return entityIds.map((entityId) => ({ ...meta, type: 'command', entityId, capability, params }));
+  return entityIds.map((entityId) => ({
+    ...meta,
+    type: 'command',
+    entityId,
+    commands: [{ capability, params }],
+  }));
 }
 
 /**

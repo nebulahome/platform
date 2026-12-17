@@ -156,12 +156,16 @@ describe('readLibraryFile with Home Assistant automations', async () => {
     expect(then[0]).toEqual({
       type: 'command',
       entityId: 'light.living',
-      capability: 'level',
-      params: { command: 'set_level', level: 60 },
+      commands: [{ capability: 'level', params: { command: 'set_level', level: 60 } }],
     });
-    expect(then[1]).toMatchObject({ capability: 'color_temp', params: { mireds: 370 } });
+    expect(then[1]).toMatchObject({
+      commands: [{ capability: 'color_temp', params: { mireds: 370 } }],
+    });
     // The area it was also aimed at stands in as an entity of its own, to be pointed on import.
-    expect(then[2]).toMatchObject({ entityId: 'light.area_kitchen', capability: 'level' });
+    expect(then[2]).toMatchObject({
+      entityId: 'light.area_kitchen',
+      commands: [{ capability: 'level' }],
+    });
     expect(then[4]).toEqual({ type: 'wait_duration', durationMs: 30_000 });
     expect(then[5]).toMatchObject({
       type: 'if',
@@ -193,16 +197,16 @@ describe('readLibraryFile with Home Assistant automations', async () => {
     expect(then[0]).toMatchObject({
       type: 'do_while',
       conditions: [{ type: 'and', isNot: true }],
-      actions: [{ capability: 'cover', params: { command: 'close' } }],
+      actions: [{ commands: [{ capability: 'cover', params: { command: 'close' } }] }],
     });
     expect(then[1]).toMatchObject({
       type: 'parallel',
       branches: [
         [
-          { params: { command: 'set_mode', mode: 'auto' } },
-          { params: { command: 'set_target', temperature: 21 } },
+          { commands: [{ params: { command: 'set_mode', mode: 'auto' } }] },
+          { commands: [{ params: { command: 'set_target', temperature: 21 } }] },
         ],
-        [{ params: { command: 'set_volume', volume: 30 } }],
+        [{ commands: [{ params: { command: 'set_volume', volume: 30 } }] }],
       ],
     });
     expect(then).toHaveLength(2);
@@ -354,20 +358,17 @@ describe('readLibraryFile with what Home Assistant names by device, area and zon
       {
         type: 'command',
         entityId: 'light.ha_bbbbbbbbbbbb',
-        capability: 'level',
-        params: { command: 'set_level', level: 30 },
+        commands: [{ capability: 'level', params: { command: 'set_level', level: 30 } }],
       },
       {
         type: 'command',
         entityId: 'valve.ha_eeeeeeeeeeee',
-        capability: 'on_off',
-        params: { command: 'turn_on' },
+        commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
       },
       {
         type: 'command',
         entityId: 'switch.ha_1a1a1a1a1a1a',
-        capability: 'on_off',
-        params: { command: 'turn_off' },
+        commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
       },
       { type: 'notify', channel: 'mobile_app', message: 'Power is out' },
     ]);

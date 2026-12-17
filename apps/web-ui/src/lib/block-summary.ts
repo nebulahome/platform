@@ -1011,10 +1011,12 @@ function blocks(count: number): string {
 export function actionSummary(action: AutomationAction, names: BlockNames = NO_NAMES): string {
   switch (action.type) {
     case 'command': {
-      return `${entityName(names, action.entityId)} · ${commandPhrase(
-        action.params,
-        names.isPassword?.(action.entityId),
-      )}`;
+      const isPassword = names.isPassword?.(action.entityId);
+
+      return `${entityName(names, action.entityId)} · ${listFormat({
+        style: 'long',
+        type: 'conjunction',
+      }).format(action.commands.map((step) => commandPhrase(step.params, isPassword)))}`;
     }
     case 'scene': {
       return action.sceneKey === ''

@@ -201,14 +201,22 @@ export const LIGHTS = anAlias({
             {
               type: 'command',
               entityId: 'light.lounge',
-              capability: 'level',
-              params: { command: 'set_level', level: { formula: 'command.level' } },
+              commands: [
+                {
+                  capability: 'level',
+                  params: { command: 'set_level', level: { formula: 'command.level' } },
+                },
+              ],
             },
             {
               type: 'command',
               entityId: 'light.kitchen',
-              capability: 'level',
-              params: { command: 'set_level', level: { formula: 'command.level * 0.6' } },
+              commands: [
+                {
+                  capability: 'level',
+                  params: { command: 'set_level', level: { formula: 'command.level * 0.6' } },
+                },
+              ],
             },
           ],
         },
@@ -219,8 +227,7 @@ export const LIGHTS = anAlias({
             {
               type: 'command',
               entityId: 'light.stairs',
-              capability: 'on_off',
-              params: { command: 'turn_off' },
+              commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
             },
           ],
         },

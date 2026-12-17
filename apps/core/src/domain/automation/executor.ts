@@ -208,6 +208,18 @@ function messageOf(error: unknown): string {
 }
 
 /**
+ * The name of a command body, for a trace line.
+ *
+ * @param params - The body, `{ command: 'set_level', level: 60 }`.
+ * @returns `set_level`, or `a command` when it has none.
+ */
+function commandNameOf(params: Readonly<Record<string, unknown>>): string {
+  const name = params['command'];
+
+  return typeof name === 'string' ? name : 'a command';
+}
+
+/**
  * Formats a duration for a trace line.
  *
  * @param ms - Milliseconds.
@@ -425,23 +437,36 @@ export class Executor {
 
     switch (action.type) {
       case 'command': {
-        try {
-          await this.#ports.command(
-            action.entityId,
-            action.capability as CapabilityName,
-            action.params as JsonObject,
-            signal,
-          );
-        } catch (error: unknown) {
-          this.#checkAbort(signal);
-          throw this.#fail(action, path, at, messageOf(error), action.entityId);
-        }
+        // One after the other, in order; the first refused ends the block and the rest are not sent.
+        const sent: string[] = [];
 
-        const name = action.params['command'];
+        for (const step of action.commands) {
+          const name = commandNameOf(step.params);
+
+          try {
+            // eslint-disable-next-line no-await-in-loop -- each waits for the one before it
+            await this.#ports.command(
+              action.entityId,
+              step.capability as CapabilityName,
+              step.params as JsonObject,
+              signal,
+            );
+          } catch (error: unknown) {
+            this.#checkAbort(signal);
+            this.#record(action, path, at, 'failed', {
+              entityId: action.entityId,
+              error: `${name}: ${messageOf(error)}`,
+              ...(sent.length === 0 ? {} : { detail: `sent ${sent.join(', ')}` }),
+            });
+            throw new ActionFailed(`${name}: ${messageOf(error)}`, path);
+          }
+
+          sent.push(name);
+        }
 
         this.#record(action, path, at, 'ok', {
           entityId: action.entityId,
-          detail: `sent ${typeof name === 'string' ? name : 'a command'}`,
+          detail: `sent ${sent.join(', ')}`,
         });
 
         return;

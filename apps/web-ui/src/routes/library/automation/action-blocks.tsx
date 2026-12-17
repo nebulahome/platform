@@ -87,8 +87,9 @@ const COMMAND_GLYPHS: Readonly<Partial<Record<string, UiIconId>>> = {
  */
 function actionGlyph(action: AutomationAction): UiIconId {
   return (
-    (action.type === 'command' ? COMMAND_GLYPHS[action.capability] : undefined) ??
-    glyphForKind('action', action.type)
+    (action.type === 'command'
+      ? COMMAND_GLYPHS[action.commands[0]?.capability ?? '']
+      : undefined) ?? glyphForKind('action', action.type)
   );
 }
 

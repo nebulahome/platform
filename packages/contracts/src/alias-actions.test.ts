@@ -16,8 +16,7 @@ const LIGHT = aliasType('light');
 const setLevel = (level: unknown) => ({
   type: 'command',
   entityId: 'light.kitchen_island',
-  capability: 'level',
-  params: { command: 'set_level', level },
+  commands: [{ capability: 'level', params: { command: 'set_level', level } }],
 });
 const action = (over: Partial<AliasAction> = {}): AliasAction => ({
   id: 'a1',
@@ -44,7 +43,7 @@ describe('alias actions', () => {
     expect(
       aliasStepSchema.safeParse({
         ...setLevel({ formula: '1' }),
-        params: { command: 'nope', level: { formula: '1' } },
+        commands: [{ capability: 'level', params: { command: 'nope', level: { formula: '1' } } }],
       }).success,
     ).toBe(false);
   });
@@ -136,7 +135,7 @@ describe('alias actions', () => {
 
     expect(replaced.parts['brightness']?.actions?.[0]?.then[0]).toMatchObject({
       entityId: 'light.island',
-      params: { level: { formula: 'light.island' } },
+      commands: [{ params: { level: { formula: 'light.island' } } }],
     });
   });
 });

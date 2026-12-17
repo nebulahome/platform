@@ -339,8 +339,7 @@ export function blankAction(type: string): AutomationAction {
       return {
         type: 'command',
         entityId: '',
-        capability: 'on_off',
-        params: { command: 'turn_on' },
+        commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
       };
     }
   }
@@ -360,6 +359,7 @@ const LIST_WORDS: Readonly<Record<string, Message>> = {
   conditions: defineMessage('library.automationDraft.conditions', 'Conditions'),
   branches: defineMessage('library.automationDraft.branch', 'Branch'),
   cases: defineMessage('library.automationDraft.case', 'Case'),
+  commands: defineMessage('library.automationDraft.commands', 'What to set'),
 };
 
 /**

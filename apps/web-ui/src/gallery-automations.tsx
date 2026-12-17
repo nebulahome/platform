@@ -156,57 +156,59 @@ const EVENING: AutomationView = anAutomation('e1', 'Evening lights', {
       {
         type: 'command',
         entityId: entity('light.living_room'),
-        capability: 'level',
-        params: { command: 'set_level', level: 60 },
+        commands: [{ capability: 'level', params: { command: 'set_level', level: 60 } }],
         name: 'Warm the room',
       },
       {
         type: 'command',
         entityId: entity('light.lr_strip'),
-        capability: 'color_hs',
-        params: { command: 'set_color', hue: 28, saturation: 80 },
+        commands: [
+          { capability: 'color_hs', params: { command: 'set_color', hue: 28, saturation: 80 } },
+        ],
       },
       {
         type: 'command',
         entityId: entity('cover.lr_blinds'),
-        capability: 'cover',
-        params: { command: 'set_position', position: 40 },
+        commands: [{ capability: 'cover', params: { command: 'set_position', position: 40 } }],
       },
       {
         type: 'command',
         entityId: entity('lock.front_door'),
-        capability: 'lock',
-        params: { command: 'lock' },
+        commands: [{ capability: 'lock', params: { command: 'lock' } }],
       },
       {
         type: 'command',
         entityId: entity('climate.hall'),
-        capability: 'thermostat',
-        params: { command: 'set_target', temperature: 21 },
+        commands: [
+          { capability: 'thermostat', params: { command: 'set_target', temperature: 21 } },
+        ],
       },
       {
         type: 'command',
         entityId: entity('media_player.speaker'),
-        capability: 'media_player',
-        params: { command: 'set_volume', volume: 30 },
+        commands: [{ capability: 'media_player', params: { command: 'set_volume', volume: 30 } }],
       },
       {
         type: 'command',
         entityId: entity('select.fan_speed'),
-        capability: 'select',
-        params: { command: 'select_option', option: 'medium' },
+        commands: [
+          { capability: 'select', params: { command: 'select_option', option: 'medium' } },
+        ],
       },
       {
         type: 'command',
         entityId: entity('vacuum.robbie'),
-        capability: 'vacuum',
-        params: { command: 'clean_rooms', rooms: ['kitchen', 'hallway'] },
+        commands: [
+          {
+            capability: 'vacuum',
+            params: { command: 'clean_rooms', rooms: ['kitchen', 'hallway'] },
+          },
+        ],
       },
       {
         type: 'command',
         entityId: entity('number.grid_limit'),
-        capability: 'number',
-        params: { command: 'set_value', value: 3000 },
+        commands: [{ capability: 'number', params: { command: 'set_value', value: 3000 } }],
       },
       { type: 'wait_duration', durationMs: 600_000 },
       {

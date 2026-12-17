@@ -161,8 +161,7 @@ describe('the sentence a closed block reads', () => {
     const action: AutomationAction = {
       type: 'command',
       entityId: 'sensor.gate_code',
-      capability: 'sensor_text',
-      params: { command: 'set_value', value: '4321' },
+      commands: [{ capability: 'sensor_text', params: { command: 'set_value', value: '4321' } }],
     };
 
     expect(actionSummary(action, { ...NAMES, isPassword: () => false })).toBe(
@@ -174,6 +173,22 @@ describe('the sentence a closed block reads', () => {
         isPassword: (entityId) => entityId === 'sensor.gate_code',
       }),
     ).toBe(`Gate code · value ${PASSWORD_MASK}`);
+  });
+
+  it('says every command of a Set entity block, in order', () => {
+    expect(
+      actionSummary(
+        {
+          type: 'command',
+          entityId: 'sensor.gate_code',
+          commands: [
+            { capability: 'sensor_text', params: { command: 'set_value', value: 'a' } },
+            { capability: 'sensor_text', params: { command: 'set_value', value: 'b' } },
+          ],
+        },
+        NAMES,
+      ),
+    ).toBe('Gate code · value a and value b');
   });
 
   it('writes a colour as HEX and a white in kelvin', () => {

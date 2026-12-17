@@ -14,11 +14,47 @@ import { migrateDefinition } from './automation-migrate.js';
 const TURN_ON = {
   type: 'command',
   entityId: 'light.hall',
-  capability: 'on_off',
-  params: { command: 'turn_on' },
+  commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
 };
 
 describe('migrateDefinition', () => {
+  it('reads one command with its capability as a list of one, and leaves a list as it is', () => {
+    const old = {
+      triggers: [{ type: 'manual' }],
+      then: [
+        {
+          type: 'command',
+          entityId: 'light.hall',
+          name: 'Hall on',
+          isEnabled: false,
+          capability: 'level',
+          params: { command: 'set_level', level: 40 },
+        },
+        { type: 'command', entityId: 'light.hall', capability: 'on_off' },
+      ],
+    };
+    const migrated = migrateDefinition(old);
+
+    expect(migrated).toEqual({
+      triggers: [{ type: 'manual' }],
+      then: [
+        {
+          type: 'command',
+          entityId: 'light.hall',
+          name: 'Hall on',
+          isEnabled: false,
+          commands: [{ capability: 'level', params: { command: 'set_level', level: 40 } }],
+        },
+        {
+          type: 'command',
+          entityId: 'light.hall',
+          commands: [{ capability: 'on_off', params: {} }],
+        },
+      ],
+    });
+    expect(migrateDefinition(migrated)).toEqual(migrated);
+  });
+
   it('reads the oldest { triggers, conditions, actions } document', () => {
     const parsed = automationDefinitionSchema.parse({
       triggers: [{ type: 'state', entityId: 'binary_sensor.door', to: 'on' }],

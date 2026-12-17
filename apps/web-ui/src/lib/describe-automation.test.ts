@@ -90,8 +90,7 @@ describe('describeAction', () => {
       describeAction({
         type: 'command',
         entityId: entity('light.hallway_ceiling'),
-        capability: 'level',
-        params: { command: 'set_level', level: 60 },
+        commands: [{ capability: 'level', params: { command: 'set_level', level: 60 } }],
       }),
     ).toBe('Hallway ceiling · level 60%');
   });
@@ -176,8 +175,7 @@ describe('describeAutomation', () => {
       {
         type: 'command',
         entityId: entity('light.hallway_ceiling'),
-        capability: 'on_off',
-        params: { command: 'turn_on' },
+        commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
       },
       { type: 'wait_duration', durationMs: 5_000 },
     ],

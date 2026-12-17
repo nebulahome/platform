@@ -18,6 +18,7 @@ import { useTranslation } from 'react-i18next';
 import type {
   AutomationAction,
   CapabilityName,
+  CommandStep,
   EntityView,
   JsonObject,
   JsonValue,
@@ -338,14 +339,24 @@ function CommandFields(props: {
   const { t } = useTranslation();
 
   const { action, onChange } = props;
+  const step = action.commands[0] ?? { capability: 'on_off', params: {} };
+
+  /**
+   * Writes the first command back into the block, the others as they are.
+   *
+   * @param next - The command as it now stands.
+   */
+  const setStep = (next: CommandStep): void => {
+    onChange({ ...action, commands: [next, ...action.commands.slice(1)] });
+  };
+
   const house = useEditorHouse();
   const entity = house.entityOf(action.entityId);
   const choices = commandChoicesFor(commandableCapabilities(entity));
-  const chosen = choiceOf(choices, action.capability, action.params);
+  const chosen = choiceOf(choices, step.capability, step.params);
   const fields = chosen?.fields ?? [];
-  const hue = typeof action.params['hue'] === 'number' ? action.params['hue'] : 0;
-  const saturation =
-    typeof action.params['saturation'] === 'number' ? action.params['saturation'] : 0;
+  const hue = typeof step.params['hue'] === 'number' ? step.params['hue'] : 0;
+  const saturation = typeof step.params['saturation'] === 'number' ? step.params['saturation'] : 0;
   const hasColorFields =
     fields.some((field) => field.key === 'hue') &&
     fields.some((field) => field.key === 'saturation');
@@ -360,7 +371,7 @@ function CommandFields(props: {
    * @param choice - The command.
    */
   const choose = (choice: CommandChoice): void => {
-    onChange({ ...action, capability: choice.capability, params: defaultParams(choice) });
+    setStep({ capability: choice.capability, params: defaultParams(choice) });
   };
 
   /**
@@ -371,10 +382,10 @@ function CommandFields(props: {
    */
   const setField = (key: string, value: JsonValue | undefined): void => {
     const rest = Object.fromEntries(
-      Object.entries(action.params).filter(([name]) => name !== key),
+      Object.entries(step.params).filter(([name]) => name !== key),
     ) as JsonObject;
 
-    onChange({ ...action, params: value === undefined ? rest : { ...rest, [key]: value } });
+    setStep({ ...step, params: value === undefined ? rest : { ...rest, [key]: value } });
   };
 
   return (
@@ -386,7 +397,7 @@ function CommandFields(props: {
           value={action.entityId}
           onChange={(entityId, next) => {
             const nextChoices = commandChoicesFor(commandableCapabilities(next));
-            const keeps = choiceOf(nextChoices, action.capability, action.params);
+            const keeps = choiceOf(nextChoices, step.capability, step.params);
             const first = nextChoices[0];
 
             // A command the new entity does not take would be refused when the run reaches it;
@@ -396,7 +407,7 @@ function CommandFields(props: {
               entityId: partialEntityId(entityId),
               ...(keeps !== undefined || first === undefined
                 ? {}
-                : { capability: first.capability, params: defaultParams(first) }),
+                : { commands: [{ capability: first.capability, params: defaultParams(first) }] }),
             });
           }}
         />
@@ -448,9 +459,9 @@ function CommandFields(props: {
 
       {chosen?.capability === 'custom' ? (
         <CustomCommandFields
-          params={action.params}
+          params={step.params}
           onChange={(params) => {
-            onChange({ ...action, params });
+            setStep({ ...step, params });
           }}
         />
       ) : null}
@@ -472,7 +483,7 @@ function CommandFields(props: {
               <CommandFieldControl
                 key={field.key}
                 field={field}
-                value={action.params[field.key]}
+                value={step.params[field.key]}
                 hue={hue}
                 entity={entity}
                 onChange={(value) => {
@@ -486,7 +497,7 @@ function CommandFields(props: {
               <FormulaParam
                 key={field.key}
                 field={field}
-                value={action.params[field.key]}
+                value={step.params[field.key]}
                 names={formulaNames}
                 control={control}
                 onChange={(value) => {
@@ -502,7 +513,7 @@ function CommandFields(props: {
               hue={hue}
               saturation={saturation}
               onChange={(next) => {
-                onChange({ ...action, params: { ...action.params, ...next } });
+                setStep({ ...step, params: { ...step.params, ...next } });
               }}
             />
           ) : null}
