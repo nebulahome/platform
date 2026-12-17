@@ -72,10 +72,10 @@ export const areas = registrySchema.table(
      */
     color: text('color'),
     /**
-     * How far round the house its map is kept, in metres (100-2000); null is the default
-     * kilometre. Set on the house only.
+     * The area the house covers, the radius of the ring round it in metres (10-200, to a tenth of
+     * a metre); null is the default. Set on the house only.
      */
-    radius: smallint('radius'),
+    radius: doublePrecision('radius'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },

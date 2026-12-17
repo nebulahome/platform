@@ -71,6 +71,7 @@ describe('the migration set', () => {
       '0021_hub_reads_entities.sql',
       '0022_area_colour_and_house_radius.sql',
       '0023_house_radius_is_its_area.sql',
+      '0024_house_radius_in_tenths.sql',
     ]);
   });
 
