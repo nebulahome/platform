@@ -171,14 +171,26 @@ function RoomBody(props: { readonly view: RoomView; readonly context: AreasDialo
   });
 
   if (devices.length === 0) {
+    const icon = summary?.room.icon;
+
     return (
-      <p className="text-ui text-foreground-muted">
-        {t(
-          'library.areas.nothingIn',
-          'Nothing in {{room}} yet. A device is put in a room from its own dialog, or from the devices without a room.',
-          { room: name },
-        )}
-      </p>
+      <div className="flex flex-col items-center gap-1 px-4 pt-6.5 pb-7.5 text-center">
+        <IconWell size={48} className="mb-2">
+          <DeviceIcon
+            icon={icon == null ? undefined : context.roomIcons.get(icon)}
+            fallback={ROOM_ICON_FALLBACK}
+            size={24}
+          />
+        </IconWell>
+        <p className="text-title font-semibold">{t('library.areas.noDevices', 'No devices')}</p>
+        <p className="text-ui text-balance text-foreground-muted">
+          {t(
+            'library.areas.putDeviceHere',
+            'Put a device in {{room}} from its own dialog, or from the devices without a room.',
+            { room: name },
+          )}
+        </p>
+      </div>
     );
   }
 
