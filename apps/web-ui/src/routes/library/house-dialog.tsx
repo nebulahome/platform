@@ -1,13 +1,13 @@
 /**
- * The house view of the Areas page's dialog: what the house is called, where it stands and how
- * far round it its map is kept - making the house the first time, editing it after.
+ * The house view of the Areas page's dialog: what the house is called, where it stands and the
+ * area it covers - making the house the first time, editing it after.
  *
  * Where it stands is set three ways that agree with each other: the pin dragged (or the map
- * clicked), the two coordinate boxes typed in (a comma taken as the decimal point), and the ring's
- * handle for the area kept on the hub. The boxes are there because a person may know their
+ * clicked) and the two coordinate boxes typed in (a comma taken as the decimal point); the ring's
+ * handle sets the area. The boxes are there because a person may know their
  * coordinates better than the map knows their street, and because a map is nothing to a screen
  * reader. A line in the footer says what saving will do. Only what changed is sent, and the page
- * is told whether the house moved or its ring changed: that is what fetches the map again.
+ * is told whether the house moved: that is what fetches the map again.
  */
 import type { ReactNode } from 'react';
 
@@ -126,11 +126,10 @@ export function houseFrame(view: HouseView, context: AreasDialogContext): AreasF
   const parsed = positionOf(view);
   const position = 'position' in parsed ? parsed.position : null;
   const isValid = 'position' in parsed && view.name.trim() !== '';
-  const isMoved =
-    'position' in parsed &&
-    (isMovedFrom(position, house) || view.radius !== (house?.radius ?? HOUSE_RADIUS_DEFAULT));
+  const isMoved = 'position' in parsed && isMovedFrom(position, house);
+  const isResized = view.radius !== (house?.radius ?? HOUSE_RADIUS_DEFAULT);
   const isRenamed = view.name.trim() !== (house?.name ?? '');
-  const canSave = isValid && (house === undefined || isMoved || isRenamed);
+  const canSave = isValid && (house === undefined || isMoved || isResized || isRenamed);
 
   /**
    * Changes the form.
@@ -163,12 +162,10 @@ export function houseFrame(view: HouseView, context: AreasDialogContext): AreasF
         await refreshAreas(context);
         context.onHouseSaved(made, position !== null);
       } else {
-        const isPlaceMoved = isMovedFrom(position, house);
-        const radius = house.radius ?? HOUSE_RADIUS_DEFAULT;
         const change: AreaUpdate = {
           ...(isRenamed ? { name } : {}),
-          ...(isPlaceMoved ? (position ?? { latitude: null, longitude: null }) : {}),
-          ...(view.radius === radius ? {} : { radius: view.radius }),
+          ...(isMoved ? (position ?? { latitude: null, longitude: null }) : {}),
+          ...(isResized ? { radius: view.radius } : {}),
         };
         const saved = await updateArea(house.id, change);
 
@@ -203,7 +200,7 @@ export function houseFrame(view: HouseView, context: AreasDialogContext): AreasF
               'The map for the new area is fetched when you save.',
             ),
           }
-        : isRenamed
+        : isRenamed || isResized
           ? { tone: 'warning', text: t('library.houseDialog.unsaved', 'Unsaved changes.') }
           : { tone: 'success', text: t('library.areas.mapSaved', 'Map saved for offline use') };
 
@@ -278,7 +275,7 @@ export function houseFrame(view: HouseView, context: AreasDialogContext): AreasF
           <p className="text-caption text-foreground-subtle">
             {t(
               'library.houseDialog.mapHint',
-              'Drag the house to move it, and the handle on the ring to change the area around it. The map inside the ring is kept on the hub, so it shows even without internet.',
+              'Drag the house to move it, and the handle on the ring to change the area it covers. The map round the house is kept on the hub, so it shows even without internet.',
             )}
           </p>
           <div className="mt-1 grid grid-cols-2 gap-2 max-[420px]:grid-cols-1">

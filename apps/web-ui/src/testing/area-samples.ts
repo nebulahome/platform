@@ -22,7 +22,7 @@ export const AREA_SAMPLE_AREAS: readonly AreaView[] = [
     icon: 'house',
     latitude: 45.3452,
     longitude: 10.7368,
-    radius: 250,
+    radius: 60,
   }),
   anArea('piano_terra', 'floor', 'casa', { name: 'Piano Terra', level: 0 }),
   anArea('secondo_piano', 'floor', 'casa', { name: 'Secondo Piano', level: 1 }),

@@ -12,17 +12,22 @@
  * picture to the image as a blob. That is also what makes the map work with the internet away:
  * the API serves the buffer it keeps on disk around the house.
  *
- * Given a radius, the map draws the ring of the area kept on the hub around the house, and with
- * `onRadiusChange` a handle on its east edge that drags (or steps with the arrows) the radius; the
- * pin drags too, and on release the view settles on the ring. `isStatic` is the house card's map:
- * no dragging, zooming or controls.
+ * Given a radius, the map draws the ring of the area the house covers, and with `onRadiusChange` a
+ * handle on its east edge that drags (or steps with the arrows) the radius; the pin drags too, and
+ * on release the view settles on the ring. `isStatic` is the house card's map: no dragging,
+ * zooming, controls or credit line (the dialog's map carries OpenStreetMap's credit).
+ *
+ * On the dark theme the tiles go through the night filter drawn below: the street map is light,
+ * and the filter lays it out in the page's navy - the ground as dark as the card, the streets a
+ * lighter navy, the words dim - keeping a little of its own blue and green for water and fields.
+ * The wheel zooms smoothly (see `smoothWheelZoom`).
  *
  * The view moves only when the house does: the effects read its latitude and longitude, never the
  * position object, which is new on every render of the caller. Read as an object, every live
  * update of the page flew the map back onto the ring - the map shook, and undid a zoom.
  */
 import L from 'leaflet';
-import { useEffect, useRef } from 'react';
+import { useEffect, useId, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { HOUSE_RADIUS_MAXIMUM, HOUSE_RADIUS_MINIMUM } from '@nebulahome/contracts';
@@ -31,6 +36,7 @@ import { AppIcon, cn, isMotionReduced } from '@nebulahome/ui';
 import { numberFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { apiBlob } from '@/lib/api-client';
+import { smoothWheelZoom } from '@/routes/library/smooth-wheel-zoom';
 
 import 'leaflet/dist/leaflet.css';
 import './house-map.css';
@@ -78,7 +84,58 @@ const POSITION_DECIMALS = 6;
 const MARK_RADIUS = 9;
 
 /** How far one arrow press moves the radius, in metres. */
-const RADIUS_KEY_STEP = 25;
+const RADIUS_KEY_STEP = 10;
+
+/** The steps a dragged radius keeps to, in metres. */
+const RADIUS_DRAG_STEP = 5;
+
+/** How long after a pin or the handle is let go a click on the map is the release, not a click. */
+const RELEASE_CLICK_MS = 400;
+
+/**
+ * How far round the view the ring is drawn, in views: a ring cut at the edge of what was drawn
+ * would show cut while the map zooms out, until it is drawn again.
+ */
+const RING_PADDING = 2;
+
+/**
+ * The night filter's tone, by how dark a spot of the street map is (0 the white of a street, 1
+ * the black of a word, in twentieths): the blue of the page's navy at that spot. The white of the
+ * streets turns lighter than the ground round them, which is what makes them read as streets.
+ */
+const NIGHT_BLUE = [
+  0.26, 0.09, 0.1, 0.135, 0.165, 0.19, 0.21, 0.235, 0.26, 0.29, 0.32, 0.35, 0.38, 0.41, 0.44, 0.47,
+  0.5, 0.52, 0.54, 0.56, 0.58,
+];
+
+/**
+ * A channel of the night tone, as a share of its blue: the navy's in the dark, warmer towards the
+ * words.
+ *
+ * @param dark - The share in the dark.
+ * @param light - The share at the words.
+ * @returns The channel's table, for `feFuncR` or `feFuncG`.
+ */
+function nightChannel(dark: number, light: number): string {
+  const last = NIGHT_BLUE.length - 1;
+
+  return NIGHT_BLUE.map((blue, index) =>
+    (blue * (dark + ((light - dark) * index) / last)).toFixed(3),
+  ).join(' ');
+}
+
+/**
+ * How dark a spot is, for the tone: one minus a lightness that counts the yellow and orange of the
+ * main roads as white as the side streets, so all the roads come out alike.
+ */
+const NIGHT_DARKNESS_ROW = '-1 -0.2 0.2 0 1';
+
+/** The spot's own colour less its grey, about the middle: its hue, kept a little. */
+const NIGHT_HUE_MATRIX =
+  '0.7874 -0.7152 -0.0722 0 0.5 -0.2126 0.2848 -0.0722 0 0.5 -0.2126 -0.7152 0.9278 0 0.5 0 0 0 1 0';
+
+/** How much of the street map's own hue the night keeps. */
+const NIGHT_HUE_SHARE = 0.2;
 
 /** How long the view takes to settle on the ring, in seconds. */
 const REFIT_SECONDS = 0.38;
@@ -170,13 +227,13 @@ function clampRadius(metres: number): number {
 }
 
 /**
- * The radius a handle dragged so far from the house sets: in its range, on 10 m steps.
+ * The radius a handle dragged so far from the house sets: in its range, on 5 m steps.
  *
  * @param metres - The handle's distance from the house.
  * @returns The radius.
  */
 export function radiusFromDistance(metres: number): number {
-  return clampRadius(Math.round(metres / 10) * 10);
+  return clampRadius(Math.round(metres / RADIUS_DRAG_STEP) * RADIUS_DRAG_STEP);
 }
 
 /**
@@ -184,7 +241,7 @@ export function radiusFromDistance(metres: number): number {
  *
  * @param radius - The radius now.
  * @param direction - 1 for larger, -1 for smaller.
- * @returns The radius, 25 m away, in its range.
+ * @returns The radius, 10 m away, in its range.
  */
 export function stepRadius(radius: number, direction: 1 | -1): number {
   return clampRadius(radius + direction * RADIUS_KEY_STEP);
@@ -241,6 +298,9 @@ export function HouseMap(props: HouseMapProps) {
   const ring = useRef<L.Circle | null>(null);
   const handle = useRef<L.Marker | null>(null);
   const glyph = useRef<HTMLSpanElement>(null);
+  // When a pin or the handle was last let go: the click the release makes is not a click.
+  const releasedAt = useRef(Number.NEGATIVE_INFINITY);
+  const nightId = `house-map-night-${useId().replace(/[^\w-]/gu, '')}`;
   const hasRing = radius !== undefined;
   const isPlaced = value !== null;
 
@@ -290,15 +350,20 @@ export function HouseMap(props: HouseMapProps) {
       return undefined;
     }
 
+    // The night filter drawn below, for the tiles: the stylesheet applies it on the dark theme.
+    element.style.setProperty('--house-map-night', `url("#${nightId}")`);
+
     const created = L.map(element, {
-      attributionControl: true,
+      attributionControl: !isStatic,
       // Quarter zooms (any zoom on the card), so the ring is framed as the board frames it.
       zoomSnap: isStatic ? 0 : 0.25,
+      renderer: L.svg({ padding: RING_PADDING }),
+      // The wheel zooms smoothly, below.
+      scrollWheelZoom: false,
       ...(isStatic
         ? {
             dragging: false,
             zoomControl: false,
-            scrollWheelZoom: false,
             doubleClickZoom: false,
             boxZoom: false,
             keyboard: false,
@@ -318,11 +383,17 @@ export function HouseMap(props: HouseMapProps) {
       updateWhenZooming: false,
       keepBuffer: 4,
     }).addTo(created);
-    // OpenStreetMap's credit stays; Leaflet's own link and flag are not required.
-    created.attributionControl.setPrefix(false);
+    const stopWheel = isStatic ? null : smoothWheelZoom(created);
 
     if (!isStatic) {
+      // OpenStreetMap's credit stays; Leaflet's own link and flag are not required.
+      created.attributionControl.setPrefix(false);
       created.on('click', (event: L.LeafletMouseEvent) => {
+        // Let go off the handle, the release lands on the map: it must not move the house.
+        if (performance.now() - releasedAt.current < RELEASE_CLICK_MS) {
+          return;
+        }
+
         latest.current.onChange({
           latitude: round(event.latlng.lat),
           longitude: round(event.latlng.lng),
@@ -345,6 +416,7 @@ export function HouseMap(props: HouseMapProps) {
 
     return () => {
       observer?.disconnect();
+      stopWheel?.();
       created.remove();
       map.current = null;
       mark.current = null;
@@ -352,7 +424,7 @@ export function HouseMap(props: HouseMapProps) {
       ring.current = null;
       handle.current = null;
     };
-  }, [isStatic]);
+  }, [isStatic, nightId]);
 
   const latitude = value?.latitude ?? null;
   const longitude = value?.longitude ?? null;
@@ -430,6 +502,7 @@ export function HouseMap(props: HouseMapProps) {
       made.on('dragend', () => {
         const moved = made.getLatLng();
 
+        releasedAt.current = performance.now();
         latest.current.onChange({ latitude: round(moved.lat), longitude: round(moved.lng) });
         refitRef.current();
       });
@@ -520,6 +593,7 @@ export function HouseMap(props: HouseMapProps) {
       latest.current.onRadiusChange?.(next);
     });
     made.on('dragend', () => {
+      releasedAt.current = performance.now();
       made.closeTooltip();
       refitRef.current();
     });
@@ -579,6 +653,39 @@ export function HouseMap(props: HouseMapProps) {
       <span ref={glyph} hidden>
         <AppIcon id="house" size={14} />
       </span>
+      {/* Not hidden: a filter in a hidden subtree draws nothing. */}
+      <svg aria-hidden="true" className="pointer-events-none absolute size-0">
+        <filter
+          id={nightId}
+          colorInterpolationFilters="sRGB"
+          x="0"
+          y="0"
+          width="100%"
+          height="100%"
+        >
+          <feColorMatrix
+            in="SourceGraphic"
+            type="matrix"
+            result="darkness"
+            values={`${NIGHT_DARKNESS_ROW} ${NIGHT_DARKNESS_ROW} ${NIGHT_DARKNESS_ROW} 0 0 0 1 0`}
+          />
+          <feComponentTransfer in="darkness" result="tone">
+            <feFuncR type="table" tableValues={nightChannel(0.46, 0.7)} />
+            <feFuncG type="table" tableValues={nightChannel(0.53, 0.74)} />
+            <feFuncB type="table" tableValues={NIGHT_BLUE.join(' ')} />
+          </feComponentTransfer>
+          <feColorMatrix in="SourceGraphic" type="matrix" result="hue" values={NIGHT_HUE_MATRIX} />
+          <feComposite
+            in="tone"
+            in2="hue"
+            operator="arithmetic"
+            k1={0}
+            k2={1}
+            k3={NIGHT_HUE_SHARE}
+            k4={-NIGHT_HUE_SHARE / 2}
+          />
+        </filter>
+      </svg>
     </div>
   );
 }

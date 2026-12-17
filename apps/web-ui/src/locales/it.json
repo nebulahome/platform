@@ -5355,7 +5355,7 @@
       "fetchedOnSave": "La mappa della nuova area viene scaricata quando salvi.",
       "latitude": "Latitudine",
       "longitude": "Longitudine",
-      "mapHint": "Trascina la casa per spostarla, e la maniglia sull'anello per cambiare l'area intorno. La mappa dentro l'anello resta sull'hub, così si vede anche senza internet.",
+      "mapHint": "Trascina la casa per spostarla, e la maniglia sull'anello per cambiare l'area che copre. La mappa intorno alla casa resta sull'hub, così si vede anche senza internet.",
       "name": "Nome",
       "outOfRange": "Le coordinate sono fuori intervallo.",
       "unsaved": "Modifiche non salvate.",

@@ -1,9 +1,9 @@
 /**
  * The house view of the Areas page's dialog: a name, where the house stands and the radius of the
- * map kept round it.
+ * area it covers.
  *
  * The API and the map are stood in for. What is checked is what the view sends, and that it tells
- * the page whether the house moved or its ring changed - which is what fetches the map again.
+ * the page whether the house moved - which is what fetches the map again.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -52,7 +52,7 @@ vi.mock('./house-map', () => ({
       <button
         type="button"
         onClick={() => {
-          props.onRadiusChange?.(500);
+          props.onRadiusChange?.(150);
         }}
       >
         Widen
@@ -151,8 +151,8 @@ describe('the house view', () => {
     });
   });
 
-  it('sends a wider ring alone, as a move', async () => {
-    vi.mocked(updateArea).mockResolvedValue({ ...HOME, radius: 500 });
+  it('sends a wider ring alone, and keeps the map it has', async () => {
+    vi.mocked(updateArea).mockResolvedValue({ ...HOME, radius: 150 });
 
     const { onHouseSaved } = renderView(HOME);
 
@@ -160,8 +160,8 @@ describe('the house view', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(updateArea).toHaveBeenCalledWith(HOME.id, { radius: 500 });
-      expect(onHouseSaved).toHaveBeenCalledWith(expect.objectContaining({ radius: 500 }), true);
+      expect(updateArea).toHaveBeenCalledWith(HOME.id, { radius: 150 });
+      expect(onHouseSaved).toHaveBeenCalledWith(expect.objectContaining({ radius: 150 }), false);
     });
   });
 

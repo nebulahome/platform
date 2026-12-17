@@ -2,7 +2,7 @@
  * The areas: the house, the floors in it, the rooms on each floor.
  *
  * There is one house, so the page is the house's page: its card at the top - where it stands on a
- * map, the ring of the map kept on the hub, what it holds, the devices still in no room - then a
+ * map, the ring of the area it covers, what it holds, the devices still in no room - then a
  * block per floor, lowest first, with its rooms as tiles in the order the owner dragged them into.
  * A tile opens its room in a dialog that grows out of it; every dialog of the page is one
  * (`AreasDialogs`), which moves between its views. Until the house exists the page asks for it;

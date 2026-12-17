@@ -26,6 +26,7 @@ const fakeMap = {
   flyToBounds: vi.fn(),
   invalidateSize: vi.fn(),
   getSize: vi.fn(() => ({ x: 512, y: 256 })),
+  getContainer: vi.fn(() => document.createElement('div')),
   attributionControl: { setPrefix: vi.fn() },
 };
 
@@ -94,6 +95,8 @@ vi.mock('leaflet', () => {
     default: {
       map: vi.fn(() => fakeMap),
       circleMarker: vi.fn(() => fakeMarker),
+      svg: vi.fn(() => ({})),
+      point: vi.fn((x: number, y: number) => ({ x, y })),
       latLng: vi.fn((lat: number, lng: number) => point(lat, lng)),
       circle: vi.fn(() => fakeCircle),
       divIcon: vi.fn((options: unknown) => options),
@@ -170,14 +173,14 @@ describe('HouseMap', () => {
     expect(fakeMap.remove).toHaveBeenCalledOnce();
   });
 
-  it('draws the ring and settles on it, and steps the radius by 25 m with the arrows', () => {
+  it('draws the ring and settles on it, and steps the radius by 10 m with the arrows', () => {
     const onRadiusChange = vi.fn();
 
     render(
       <HouseMap
         value={{ latitude: 45.3452, longitude: 10.7368 }}
         onChange={vi.fn()}
-        radius={250}
+        radius={100}
         onRadiusChange={onRadiusChange}
       />,
     );
@@ -187,13 +190,31 @@ describe('HouseMap', () => {
     const knob = markers[1]?.element;
 
     expect(knob?.getAttribute('role')).toBe('slider');
-    expect(knob?.getAttribute('aria-valuenow')).toBe('250');
+    expect(knob?.getAttribute('aria-valuenow')).toBe('100');
 
     fireEvent.keyDown(knob!, { key: 'ArrowRight' });
-    expect(onRadiusChange).toHaveBeenLastCalledWith(275);
+    expect(onRadiusChange).toHaveBeenLastCalledWith(110);
 
     fireEvent.keyDown(knob!, { key: 'ArrowDown' });
-    expect(onRadiusChange).toHaveBeenLastCalledWith(225);
+    expect(onRadiusChange).toHaveBeenLastCalledWith(90);
+  });
+
+  it('takes the click a release off the handle makes for no click on the map', () => {
+    const onChange = vi.fn();
+
+    render(
+      <HouseMap
+        value={{ latitude: 45.3452, longitude: 10.7368 }}
+        onChange={onChange}
+        radius={100}
+        onRadiusChange={vi.fn()}
+      />,
+    );
+
+    markers[1]?.handlers.get('dragend')?.();
+    handlers.get('click')?.({ latlng: { lat: 45.36, lng: 10.75 } });
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('keeps the view where it is when the caller draws the same place again', () => {
@@ -201,7 +222,7 @@ describe('HouseMap', () => {
       <HouseMap
         value={{ latitude: 45.3452, longitude: 10.7368 }}
         onChange={vi.fn()}
-        radius={250}
+        radius={100}
       />,
     );
 
@@ -210,15 +231,15 @@ describe('HouseMap', () => {
       <HouseMap
         value={{ latitude: 45.3452, longitude: 10.7368 }}
         onChange={vi.fn()}
-        radius={300}
+        radius={150}
       />,
     );
 
     expect(fakeMap.flyToBounds).not.toHaveBeenCalled();
-    expect(fakeCircle.setRadius).toHaveBeenLastCalledWith(300);
+    expect(fakeCircle.setRadius).toHaveBeenLastCalledWith(150);
 
     rerender(
-      <HouseMap value={{ latitude: 45.35, longitude: 10.74 }} onChange={vi.fn()} radius={300} />,
+      <HouseMap value={{ latitude: 45.35, longitude: 10.74 }} onChange={vi.fn()} radius={150} />,
     );
 
     expect(fakeMap.flyToBounds).toHaveBeenCalledOnce();
@@ -229,7 +250,7 @@ describe('HouseMap', () => {
       <HouseMap
         value={{ latitude: 45.3452, longitude: 10.7368 }}
         onChange={vi.fn()}
-        radius={250}
+        radius={100}
         isStatic
       />,
     );
@@ -239,16 +260,16 @@ describe('HouseMap', () => {
 });
 
 describe('the radius', () => {
-  it('follows the handle on 10 m steps, within 100 m and 2 km', () => {
-    expect(radiusFromDistance(253.4)).toBe(250);
-    expect(radiusFromDistance(256)).toBe(260);
-    expect(radiusFromDistance(12)).toBe(100);
-    expect(radiusFromDistance(9000)).toBe(2000);
+  it('follows the handle on 5 m steps, within 10 m and 200 m', () => {
+    expect(radiusFromDistance(52.4)).toBe(50);
+    expect(radiusFromDistance(53)).toBe(55);
+    expect(radiusFromDistance(3)).toBe(10);
+    expect(radiusFromDistance(9000)).toBe(200);
   });
 
-  it('steps 25 m at a time, within its range', () => {
-    expect(stepRadius(250, 1)).toBe(275);
-    expect(stepRadius(110, -1)).toBe(100);
-    expect(stepRadius(1990, 1)).toBe(2000);
+  it('steps 10 m at a time, within its range', () => {
+    expect(stepRadius(50, 1)).toBe(60);
+    expect(stepRadius(15, -1)).toBe(10);
+    expect(stepRadius(195, 1)).toBe(200);
   });
 });

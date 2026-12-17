@@ -6,8 +6,9 @@
  * tokens, so the map's box reads as part of the page in both themes and nothing here names a
  * colour of its own.
  */
+/* The ground under the tiles, where one has not arrived yet: as dark as the night map's own. */
 .leaflet-container {
-  background: var(--color-sunk);
+  background: var(--color-surface);
   font-family: inherit;
 }
 
@@ -30,13 +31,12 @@
 }
 
 /*
- * The map in the theme, as the areas board draws it: the street tiles are light, so on the dark
- * theme they are greyed, set low with the contrast raised (the ground as dark as the card's own
- * surface, the streets lighter) and tinted navy. Only the tiles: the ring, the pin and the handle
- * keep the primary colour.
+ * The map in the theme, as the areas board draws it: on the dark theme the street tiles go through
+ * the night filter the map draws (see house-map.tsx), which lays them out in the page's navy. Only
+ * the tiles: the ring, the pin and the handle keep the primary colour.
  */
 .house-map .leaflet-tile-pane {
-  filter: grayscale(1) brightness(0.34) contrast(2.3) sepia(1) hue-rotate(198deg) saturate(3);
+  filter: var(--house-map-night, none);
 }
 
 [data-theme='light'] .house-map .leaflet-tile-pane {

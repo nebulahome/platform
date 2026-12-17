@@ -2,7 +2,7 @@
  * The house at the top of the Areas page: its name, where it stands and the state of the map kept
  * around it, how many floors, rooms and placed devices it has, and - when some devices are in no
  * room - a pill that opens them. Behind the words the map itself, the house's pin and the ring of
- * the map kept on the hub, fading in from the left (from the top on a phone).
+ * the area it covers, fading in from the left (from the top on a phone).
  */
 import type { MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
