@@ -171,7 +171,7 @@ describe('AreasPage', () => {
     expect(await screen.findByRole('heading', { name: 'Casa' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Add floor' })).toBeNull();
     expect(screen.queryByRole('button', { name: /Add a room/u })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Edit house' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Edit Casa' })).toBeNull();
   });
 
   it('finds a room by a device in it, and says which', async () => {

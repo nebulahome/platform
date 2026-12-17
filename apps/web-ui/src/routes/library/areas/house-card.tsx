@@ -194,7 +194,7 @@ export function HouseCard(props: HouseCardProps) {
           <AppIcon id={position === null ? 'map-pin' : 'pencil'} size={14} />
           {position === null
             ? t('library.areas.placeHouse', 'Place the house')
-            : t('library.areas.editHouse', 'Edit house')}
+            : t('library.areas.editName', 'Edit {{name}}', { name: house.name })}
         </Button>
       ) : null}
     </Card>
