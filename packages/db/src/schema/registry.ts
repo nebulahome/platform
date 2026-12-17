@@ -924,6 +924,9 @@ export const automations = registrySchema.table(
     name: text('name').notNull(),
     description: text('description').notNull().default(''),
 
+    /** A catalogue icon id; null draws the default glyph. */
+    icon: text('icon'),
+
     /** Validated against `automationDefinitionSchema` in `@nebulahome/contracts`. */
     definition: jsonb('definition').notNull(),
 

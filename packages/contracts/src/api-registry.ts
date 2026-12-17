@@ -558,6 +558,9 @@ export const automationViewSchema = z.object({
   name: z.string(),
   description: z.string(),
 
+  /** A catalogue icon id; null draws the default glyph. */
+  icon: z.string().nullable(),
+
   /** The trigger, if, and then, as the engine stores them. */
   definition: jsonObjectSchema,
 
@@ -601,6 +604,7 @@ export const automationCreateSchema = z.object({
   key: libraryKeySchema,
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(2_000).default(''),
+  icon: z.string().trim().min(1).max(64).nullable().optional(),
   definition: automationDefinitionSchema,
   mode: z.enum(AUTOMATION_MODES).default('single'),
 
@@ -625,6 +629,7 @@ export const automationUpdateSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
     description: z.string().trim().max(2_000),
+    icon: z.string().trim().min(1).max(64).nullable(),
     definition: automationDefinitionSchema,
     mode: z.enum(AUTOMATION_MODES),
     maxRuntimeMs: z.int().min(1_000).max(86_400_000),

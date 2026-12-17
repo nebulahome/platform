@@ -57,6 +57,9 @@ export type AutomationDraft = {
   /** What it is for. */
   readonly description: string;
 
+  /** A catalogue icon id; null draws the default glyph. */
+  readonly icon: string | null;
+
   /** What happens when it is triggered while already running. */
   readonly mode: AutomationMode;
 
@@ -106,6 +109,7 @@ export function emptyDraft(): AutomationDraft {
     key: '',
     name: '',
     description: '',
+    icon: null,
     mode: 'single',
     maxRuntimeMs: 300_000,
     isEnabled: true,
@@ -143,7 +147,7 @@ export function draftFrom(
   automation: Pick<
     AutomationView,
     'key' | 'name' | 'description' | 'mode' | 'maxRuntimeMs' | 'isEnabled' | 'definition'
-  >,
+  > & { readonly icon?: string | null | undefined },
 ): AutomationDraft {
   const migrated = migrateDefinition(structuredClone(automation.definition));
   const document = (migrated !== null && typeof migrated === 'object' ? migrated : {}) as Readonly<
@@ -154,6 +158,7 @@ export function draftFrom(
     key: automation.key,
     name: automation.name,
     description: automation.description,
+    icon: automation.icon ?? null,
     mode: automation.mode,
     maxRuntimeMs: automation.maxRuntimeMs,
     isEnabled: automation.isEnabled,
@@ -508,6 +513,7 @@ export function toCreate(draft: AutomationDraft): DraftResult {
       key: draft.key,
       name: draft.name.trim(),
       description: draft.description.trim(),
+      icon: draft.icon,
       definition: definition.data,
       mode: draft.mode,
       maxRuntimeMs: draft.maxRuntimeMs,

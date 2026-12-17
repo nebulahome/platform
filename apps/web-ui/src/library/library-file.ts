@@ -43,6 +43,7 @@ const fileAutomationSchema = z.object({
   key: libraryKeySchema,
   name: z.string().trim().min(1).max(120),
   description: z.string().max(2000).default(''),
+  icon: z.string().trim().min(1).max(64).nullable().optional(),
   mode: z.enum(AUTOMATION_MODES).default('single'),
   maxRuntimeMs: z.int().min(1000).max(86_400_000).default(300_000),
   isEnabled: z.boolean().default(true),
@@ -307,10 +308,10 @@ export async function readLibraryFile(
  * @returns The file.
  */
 export function automationsFile(
-  automations: readonly Pick<
+  automations: readonly (Pick<
     AutomationView,
     'key' | 'name' | 'description' | 'mode' | 'maxRuntimeMs' | 'isEnabled' | 'definition'
-  >[],
+  > & { readonly icon?: string | null | undefined })[],
 ): Record<string, unknown> {
   return {
     format: AUTOMATIONS_FORMAT,
@@ -319,6 +320,7 @@ export function automationsFile(
       key: automation.key,
       name: automation.name,
       description: automation.description,
+      icon: automation.icon ?? null,
       mode: automation.mode,
       maxRuntimeMs: automation.maxRuntimeMs,
       isEnabled: automation.isEnabled,

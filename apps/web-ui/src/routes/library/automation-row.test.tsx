@@ -46,6 +46,7 @@ const AUTOMATION: AutomationView = {
   isEnabled: true,
   lastTriggeredAt: null,
   lastRun: null,
+  icon: null,
   recentRuns: [],
   missingEntities: [],
 };

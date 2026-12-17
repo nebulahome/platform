@@ -27,6 +27,9 @@ export type ImportedAutomation = {
   readonly key: string;
   readonly name: string;
   readonly description: string;
+
+  /** A catalogue icon id, when the file carries one. */
+  readonly icon?: string | null | undefined;
   readonly mode: AutomationMode;
   readonly maxRuntimeMs: number;
   readonly isEnabled: boolean;
