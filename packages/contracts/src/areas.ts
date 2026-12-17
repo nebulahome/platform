@@ -57,8 +57,18 @@ export const HOUSE_RADIUS_MAXIMUM = 200;
 /** The radius, in metres, of the area of a house that has not been given one. */
 export const HOUSE_RADIUS_DEFAULT = 50;
 
-/** Validates the radius of the area the house covers. Mirrors `areas_radius_range`. */
-export const houseRadiusSchema = z.int().min(HOUSE_RADIUS_MINIMUM).max(HOUSE_RADIUS_MAXIMUM);
+/** How finely the radius is kept, in metres: a tenth of a metre. */
+export const HOUSE_RADIUS_STEP = 0.1;
+
+/**
+ * Validates the radius of the area the house covers, to a tenth of a metre. Mirrors
+ * `areas_radius_range`.
+ */
+export const houseRadiusSchema = z
+  .number()
+  .min(HOUSE_RADIUS_MINIMUM)
+  .max(HOUSE_RADIUS_MAXIMUM)
+  .multipleOf(HOUSE_RADIUS_STEP);
 
 /** A house, a floor or a room. */
 export const areaViewSchema = z.object({
@@ -97,10 +107,10 @@ export const areaViewSchema = z.object({
   color: tagColorSchema.nullable(),
 
   /**
-   * How far round the house its map is kept, in metres; null for the default
+   * The area the house covers, the radius of its ring in metres (to a tenth); null for the default
    * ({@link HOUSE_RADIUS_DEFAULT}), and always for the rest.
    */
-  radius: z.int().nullable(),
+  radius: z.number().nullable(),
 
   /** How many devices are in it directly. */
   deviceCount: z.int().min(0),
