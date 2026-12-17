@@ -292,6 +292,7 @@ export function FloorBlock(props: FloorBlockProps) {
                     onEdit: (tile: HTMLElement) => {
                       onEditRoom(room, tile);
                     },
+                    editAt: 'bottom' as const,
                   }
                 : {})}
               isHighlighted={pulsedId === room.id}
