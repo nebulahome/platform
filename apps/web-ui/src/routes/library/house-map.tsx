@@ -16,6 +16,10 @@
  * `onRadiusChange` a handle on its east edge that drags (or steps with the arrows) the radius; the
  * pin drags too, and on release the view settles on the ring. `isStatic` is the house card's map:
  * no dragging, zooming or controls.
+ *
+ * The view moves only when the house does: the effects read its latitude and longitude, never the
+ * position object, which is new on every render of the caller. Read as an object, every live
+ * update of the page flew the map back onto the ring - the map shook, and undid a zoom.
  */
 import L from 'leaflet';
 import { useEffect, useRef } from 'react';
@@ -81,6 +85,35 @@ const REFIT_SECONDS = 0.38;
 
 /** Metres in a degree of latitude. */
 const METRES_PER_DEGREE = 111_320;
+
+/** How long the radius stays shown after an arrow press before the view settles, in ms. */
+const KEY_TIP_MS = 1400;
+
+/**
+ * The deepest zoom the hub keeps round the house (the API's `TILE_ZOOM_MAXIMUM`): deeper, the
+ * map enlarges these rather than fetch past the cache, so it stays quick and works offline.
+ */
+const CACHED_ZOOM_MAXIMUM = 17;
+
+/** How close two positions may be and still be the same place: a tenth of a metre. */
+const SAME_PLACE = 1e-6;
+
+/**
+ * How the view frames the ring, as the board does. In the dialog the ring is 1/2.7 of the map's
+ * height across, so a margin of 0.13 of the height each side; on the card it fills the height and
+ * the house stands at 59 % of the map's width (the card's words are on the left).
+ *
+ * @param map - The map, for its size.
+ * @param isStatic - Whether it is the card's.
+ * @returns Leaflet's fit options.
+ */
+function frameOf(map: L.Map, isStatic: boolean): L.FitBoundsOptions {
+  const size = map.getSize();
+
+  return isStatic
+    ? { paddingTopLeft: [size.x * 0.18, 0], paddingBottomRight: [0, 0] }
+    : { padding: [size.y * 0.13, size.y * 0.13] };
+}
 
 /**
  * A tile layer whose tiles come through the API client, credential and all.
@@ -218,6 +251,38 @@ export function HouseMap(props: HouseMapProps) {
     latest.current = { onChange, onRadiusChange, radius: radius ?? 0 };
   }, [onChange, onRadiusChange, radius]);
 
+  /**
+   * Settles the view on the ring, moving there unless motion is reduced or the map is the card's.
+   *
+   * @param isInstant - Jump there: the box was resized.
+   */
+  const refit = (isInstant = false): void => {
+    const at = pin.current?.getLatLng();
+
+    if (map.current === null || at === undefined) {
+      return;
+    }
+
+    // From the house and the radius: the ring's own bounds need a map already in view.
+    const bounds = at.toBounds(latest.current.radius * 2);
+
+    if (isInstant || isStatic || isMotionReduced()) {
+      map.current.fitBounds(bounds, frameOf(map.current, isStatic));
+    } else {
+      map.current.flyToBounds(bounds, {
+        ...frameOf(map.current, isStatic),
+        duration: REFIT_SECONDS,
+      });
+    }
+  };
+
+  // A ref, so the listeners registered once settle the view as it is drawn now.
+  const refitRef = useRef<(isInstant?: boolean) => void>(refit);
+
+  useEffect(() => {
+    refitRef.current = refit;
+  });
+
   useEffect(() => {
     const element = container.current;
 
@@ -227,6 +292,8 @@ export function HouseMap(props: HouseMapProps) {
 
     const created = L.map(element, {
       attributionControl: true,
+      // Quarter zooms (any zoom on the card), so the ring is framed as the board frames it.
+      zoomSnap: isStatic ? 0 : 0.25,
       ...(isStatic
         ? {
             dragging: false,
@@ -246,7 +313,13 @@ export function HouseMap(props: HouseMapProps) {
         '© OpenStreetMap contributors',
       ),
       maxZoom: 19,
+      maxNativeZoom: CACHED_ZOOM_MAXIMUM,
+      // Tiles of the zooms passed through while zooming are not fetched; more are kept round the view.
+      updateWhenZooming: false,
+      keepBuffer: 4,
     }).addTo(created);
+    // OpenStreetMap's credit stays; Leaflet's own link and flag are not required.
+    created.attributionControl.setPrefix(false);
 
     if (!isStatic) {
       created.on('click', (event: L.LeafletMouseEvent) => {
@@ -259,7 +332,19 @@ export function HouseMap(props: HouseMapProps) {
 
     map.current = created;
 
+    // The box changes size as a dialog grows into place: the map learns its size and settles again.
+    const observer =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            created.invalidateSize({ pan: false });
+            refitRef.current(true);
+          });
+
+    observer?.observe(element);
+
     return () => {
+      observer?.disconnect();
       created.remove();
       map.current = null;
       mark.current = null;
@@ -269,30 +354,8 @@ export function HouseMap(props: HouseMapProps) {
     };
   }, [isStatic]);
 
-  /** Settles the view on the ring, moving there unless motion is reduced. */
-  const refit = (): void => {
-    const at = pin.current?.getLatLng();
-
-    if (map.current === null || at === undefined) {
-      return;
-    }
-
-    // From the house and the radius: the ring's own bounds need a map already in view.
-    const bounds = at.toBounds(latest.current.radius * 2);
-
-    if (isMotionReduced()) {
-      map.current.fitBounds(bounds);
-    } else {
-      map.current.flyToBounds(bounds, { duration: REFIT_SECONDS });
-    }
-  };
-
-  // A ref, so the listeners registered once settle the view as it is drawn now.
-  const refitRef = useRef(refit);
-
-  useEffect(() => {
-    refitRef.current = refit;
-  });
+  const latitude = value?.latitude ?? null;
+  const longitude = value?.longitude ?? null;
 
   useEffect(() => {
     const current = map.current;
@@ -301,7 +364,7 @@ export function HouseMap(props: HouseMapProps) {
       return;
     }
 
-    if (value === null) {
+    if (latitude === null || longitude === null) {
       mark.current?.remove();
       mark.current = null;
       pin.current?.remove();
@@ -318,29 +381,30 @@ export function HouseMap(props: HouseMapProps) {
     if (!hasRing) {
       // Without a ring, the plain mark of the house.
       if (mark.current === null) {
-        mark.current = L.circleMarker([value.latitude, value.longitude], {
+        mark.current = L.circleMarker([latitude, longitude], {
           radius: MARK_RADIUS,
           color: primaryColor(),
           weight: 3,
           fillOpacity: 0.35,
         });
         mark.current.addTo(current);
-        current.setView([value.latitude, value.longitude], PLACED_ZOOM);
+        current.setView([latitude, longitude], PLACED_ZOOM);
       } else {
-        mark.current.setLatLng([value.latitude, value.longitude]);
-        current.panTo([value.latitude, value.longitude]);
+        mark.current.setLatLng([latitude, longitude]);
+        current.panTo([latitude, longitude]);
       }
 
       return;
     }
 
-    const at = L.latLng(value.latitude, value.longitude);
+    const at = L.latLng(latitude, longitude);
 
     if (pin.current === null) {
       ring.current = L.circle(at, {
         radius: latest.current.radius,
         color: primaryColor(),
-        weight: 1.5,
+        weight: isStatic ? 1.2 : 1.5,
+        opacity: isStatic ? 0.35 : 0.7,
         fillOpacity: isStatic ? 0.07 : 0.12,
         interactive: false,
       }).addTo(current);
@@ -348,7 +412,8 @@ export function HouseMap(props: HouseMapProps) {
       const made = L.marker(at, {
         icon: L.divIcon({
           className: 'house-map-pin',
-          iconSize: [24, 24],
+          // The board's pin: a 10 px disc radius on the card, 12 px in the dialog.
+          iconSize: isStatic ? [20, 20] : [24, 24],
           html: `<span class="house-map-pin-disc">${glyph.current?.innerHTML ?? ''}</span>`,
         }),
         draggable: !isStatic,
@@ -371,14 +436,15 @@ export function HouseMap(props: HouseMapProps) {
       pin.current = made;
 
       // Drawn already settled on the ring.
-      current.fitBounds(at.toBounds(latest.current.radius * 2));
-    } else {
+      current.fitBounds(at.toBounds(latest.current.radius * 2), frameOf(current, isStatic));
+    } else if (!pin.current.getLatLng().equals(at, SAME_PLACE)) {
+      // Moved from outside (the boxes, a click): a pin dragged is already there and has settled.
       pin.current.setLatLng(at);
       ring.current?.setLatLng(at);
       handle.current?.setLatLng(eastOf(at, latest.current.radius));
       refitRef.current();
     }
-  }, [value, hasRing, isStatic]);
+  }, [latitude, longitude, hasRing, isStatic]);
 
   // The ring follows the radius; the handle stays on its east edge.
   useEffect(() => {
@@ -396,7 +462,12 @@ export function HouseMap(props: HouseMapProps) {
 
     element?.setAttribute('aria-valuenow', String(radius));
     element?.setAttribute('aria-valuetext', radiusText(radius));
-  }, [radius]);
+
+    // The card's map has no handle to let go of: it settles as the radius changes.
+    if (isStatic) {
+      refitRef.current();
+    }
+  }, [radius, isStatic]);
 
   const canResize = onRadiusChange !== undefined && !isStatic;
 
@@ -410,13 +481,15 @@ export function HouseMap(props: HouseMapProps) {
     }
 
     const made = L.marker(eastOf(house.getLatLng(), latest.current.radius), {
-      icon: L.divIcon({ className: 'house-map-handle', iconSize: [16, 16] }),
+      // A 32 px target round the 16 px disc, as the board's knob.
+      icon: L.divIcon({ className: 'house-map-handle', iconSize: [32, 32] }),
       draggable: true,
       keyboard: false,
     })
       .bindTooltip(radiusText(latest.current.radius), {
         direction: 'top',
-        offset: [0, -10],
+        offset: [0, -8],
+        opacity: 1,
         className: 'house-map-tip',
       })
       .addTo(current);
@@ -433,6 +506,11 @@ export function HouseMap(props: HouseMapProps) {
     element?.setAttribute('aria-valuenow', String(latest.current.radius));
     element?.setAttribute('aria-valuetext', radiusText(latest.current.radius));
 
+    let keyTimer = 0;
+
+    made.on('dragstart', () => {
+      window.clearTimeout(keyTimer);
+    });
     made.on('drag', () => {
       const next = radiusFromDistance(house.getLatLng().distanceTo(made.getLatLng()));
 
@@ -466,20 +544,21 @@ export function HouseMap(props: HouseMapProps) {
       event.preventDefault();
       latest.current.onRadiusChange?.(stepRadius(latest.current.radius, direction));
       made.openTooltip();
-    };
 
-    /** Settles the view once the keys have done. */
-    const onKeyUp = (): void => {
-      refitRef.current();
+      // The radius stays shown a moment after the last press, then the view settles on the ring.
+      window.clearTimeout(keyTimer);
+      keyTimer = window.setTimeout(() => {
+        made.closeTooltip();
+        refitRef.current();
+      }, KEY_TIP_MS);
     };
 
     element?.addEventListener('keydown', onKey);
-    element?.addEventListener('keyup', onKeyUp);
     handle.current = made;
 
     return () => {
+      window.clearTimeout(keyTimer);
       element?.removeEventListener('keydown', onKey);
-      element?.removeEventListener('keyup', onKeyUp);
       made.remove();
       handle.current = null;
     };

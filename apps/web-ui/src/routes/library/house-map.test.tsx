@@ -24,6 +24,9 @@ const fakeMap = {
   panTo: vi.fn(),
   fitBounds: vi.fn(),
   flyToBounds: vi.fn(),
+  invalidateSize: vi.fn(),
+  getSize: vi.fn(() => ({ x: 512, y: 256 })),
+  attributionControl: { setPrefix: vi.fn() },
 };
 
 /** A point, as Leaflet's `latLng` makes one. */
@@ -32,6 +35,7 @@ type FakePoint = {
   lng: number;
   distanceTo: () => number;
   toBounds: () => string;
+  equals: (other: { lat: number; lng: number }) => boolean;
 };
 
 /**
@@ -42,7 +46,13 @@ type FakePoint = {
  * @returns The point.
  */
 function point(lat: number, lng: number): FakePoint {
-  return { lat, lng, distanceTo: () => 0, toBounds: () => 'bounds' };
+  return {
+    lat,
+    lng,
+    distanceTo: () => 0,
+    toBounds: () => 'bounds',
+    equals: (other) => Math.abs(other.lat - lat) < 1e-6 && Math.abs(other.lng - lng) < 1e-6,
+  };
 }
 
 /** The markers made for a ring: the pin, then the handle, each with an element of its own. */
@@ -172,7 +182,7 @@ describe('HouseMap', () => {
       />,
     );
 
-    expect(fakeMap.fitBounds).toHaveBeenCalledWith('bounds');
+    expect(fakeMap.fitBounds).toHaveBeenCalledWith('bounds', { padding: [33.28, 33.28] });
 
     const knob = markers[1]?.element;
 
@@ -184,6 +194,34 @@ describe('HouseMap', () => {
 
     fireEvent.keyDown(knob!, { key: 'ArrowDown' });
     expect(onRadiusChange).toHaveBeenLastCalledWith(225);
+  });
+
+  it('keeps the view where it is when the caller draws the same place again', () => {
+    const { rerender } = render(
+      <HouseMap
+        value={{ latitude: 45.3452, longitude: 10.7368 }}
+        onChange={vi.fn()}
+        radius={250}
+      />,
+    );
+
+    // A live update of the page: a new position object, the same place, a new radius.
+    rerender(
+      <HouseMap
+        value={{ latitude: 45.3452, longitude: 10.7368 }}
+        onChange={vi.fn()}
+        radius={300}
+      />,
+    );
+
+    expect(fakeMap.flyToBounds).not.toHaveBeenCalled();
+    expect(fakeCircle.setRadius).toHaveBeenLastCalledWith(300);
+
+    rerender(
+      <HouseMap value={{ latitude: 45.35, longitude: 10.74 }} onChange={vi.fn()} radius={300} />,
+    );
+
+    expect(fakeMap.flyToBounds).toHaveBeenCalledOnce();
   });
 
   it('draws no handle on a static map', () => {

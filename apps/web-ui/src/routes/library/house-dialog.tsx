@@ -12,7 +12,14 @@
 import type { ReactNode } from 'react';
 
 import { HOUSE_RADIUS_DEFAULT, type AreaUpdate, type AreaView } from '@nebulahome/contracts';
-import { Button, cn, FormMessage, GroupLabel, ModalActions, TextField } from '@nebulahome/ui';
+import {
+  Button,
+  cn,
+  FIELD_LABEL_CLASSES,
+  FormMessage,
+  ModalActions,
+  TextField,
+} from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { parsePosition, type HousePosition } from '@/lib/house-position';
@@ -251,7 +258,9 @@ export function houseFrame(view: HouseView, context: AreasDialogContext): AreasF
           onKeyDown={onEnter}
         />
         <div className="flex flex-col gap-2">
-          <GroupLabel>{t('library.houseDialog.whereItStands', 'Where it stands')}</GroupLabel>
+          <span className={FIELD_LABEL_CLASSES}>
+            {t('library.houseDialog.whereItStands', 'Where it stands')}
+          </span>
           <HouseMap
             value={position}
             radius={view.radius}
@@ -264,7 +273,7 @@ export function houseFrame(view: HouseView, context: AreasDialogContext): AreasF
             onRadiusChange={(radius) => {
               patch({ radius });
             }}
-            className="aspect-2/1 h-auto"
+            className="aspect-2/1 h-auto rounded-inner border-border-strong"
           />
           <p className="text-caption text-foreground-subtle">
             {t(

@@ -43,6 +43,31 @@ import {
 } from '@/testing/area-samples';
 import { aDevice } from '@/testing/fixtures';
 
+/** The fetch the page had, for everything the gallery does not answer itself. */
+const realFetch = globalThis.fetch.bind(globalThis);
+
+/** The hub's map tile route, which the gallery has no hub to answer. */
+const TILE_ROUTE = /\/api\/v1\/map\/tiles\/(\d+)\/(\d+)\/(\d+)$/u;
+
+/**
+ * Answers the hub's map tiles from OpenStreetMap's own server, so the house map shows real tiles
+ * here (gallery only: the app reads them from the hub's cache), and hands anything else on.
+ *
+ * @param input - What is fetched.
+ * @param init - How.
+ * @returns The answer.
+ */
+globalThis.fetch = async (input, init) => {
+  const path = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+  const tile = TILE_ROUTE.exec(path);
+
+  return tile === null
+    ? realFetch(input, init)
+    : realFetch(
+        `https://tile.openstreetmap.org/${tile[1] ?? ''}/${tile[2] ?? ''}/${tile[3] ?? ''}.png`,
+      );
+};
+
 /**
  * A cache with a house in it, read without a hub.
  *

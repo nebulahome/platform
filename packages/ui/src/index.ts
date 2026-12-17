@@ -101,7 +101,12 @@ export {
 export { Collapse, type CollapseProps } from './components/collapse.js';
 export { ColorSwatches, type ColorSwatchesProps } from './components/color-swatches.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
-export { FieldShell, type FieldIds, type FieldShellProps } from './components/field-shell.js';
+export {
+  FIELD_LABEL_CLASSES,
+  FieldShell,
+  type FieldIds,
+  type FieldShellProps,
+} from './components/field-shell.js';
 export { Figure, type FigureProps } from './components/figure.js';
 export {
   GROUP_TILE_GRID,
