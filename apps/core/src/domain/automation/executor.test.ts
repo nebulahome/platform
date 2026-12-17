@@ -16,6 +16,7 @@ import {
   Executor,
   RunAborted,
   StopRun,
+  type ExecutorOptions,
   type ExecutorPorts,
   type SceneOutcome,
   type StartOutcome,
@@ -100,19 +101,21 @@ function fakePorts(overrides: Partial<ExecutorPorts> = {}): { ports: ExecutorPor
  * @param actions - The blocks.
  * @param overrides - Ports to replace.
  * @param signal - The run's signal.
+ * @param options - How the run differs from an automation's: a test skips its waits.
  * @returns What happened: the error if any, the trace and the world.
  */
 async function run(
   actions: AutomationAction[],
   overrides: Partial<ExecutorPorts> = {},
   signal: AbortSignal = new AbortController().signal,
+  options: ExecutorOptions = {},
 ): Promise<{ error: unknown; trace: TraceRecorder; world: World }> {
   const { ports, world } = fakePorts(overrides);
   const trace = new TraceRecorder();
   let error: unknown;
 
   try {
-    await new Executor(ports, trace, { maxIterations: 5, maxActions: 40 }).run(
+    await new Executor(ports, trace, { maxIterations: 5, maxActions: 40 }, options).run(
       actions,
       'then',
       signal,
@@ -218,6 +221,49 @@ describe('Executor', () => {
         error: 'set_level: Out of range',
         detail: 'sent turn_on',
       }),
+    ]);
+  });
+
+  it('skips every wait in a block test and runs what follows at once', async () => {
+    const { error, trace, world } = await run(
+      [
+        { type: 'wait_duration', durationMs: 600_000 },
+        {
+          type: 'if',
+          conditions: [],
+          then: [
+            { type: 'wait_for', conditions: isDark, timeoutMs: 60_000 },
+            {
+              type: 'wait_for_trigger',
+              trigger: { type: 'manual' },
+              timeoutMs: 60_000,
+            },
+            turnOn,
+          ],
+        },
+      ],
+      {
+        waitForCondition: () => Promise.reject(new Error('a test must not wait')),
+        waitForTrigger: () => Promise.reject(new Error('a test must not wait')),
+      },
+      new AbortController().signal,
+      { skipWaits: true },
+    );
+    const steps = trace.steps(new Date());
+
+    expect(error).toBeUndefined();
+    expect(world.slept).toEqual([]);
+    expect(world.commands).toHaveLength(1);
+    expect(
+      steps
+        .filter((step) => step.kind === 'action')
+        .map((step) => [step.path, step.result, step.detail]),
+    ).toEqual([
+      ['then.0', 'skipped', 'A test does not wait'],
+      ['then.1', 'true', 'then'],
+      ['then.1.then.0', 'skipped', 'A test does not wait'],
+      ['then.1.then.1', 'skipped', 'A test does not wait'],
+      ['then.1.then.2', 'ok', 'sent turn_on'],
     ]);
   });
 

@@ -140,6 +140,19 @@ export const DEFAULT_EXECUTOR_LIMITS: ExecutorLimits = {
   maxActions: 20_000,
 };
 
+/** How a run differs from an automation's own. */
+export type ExecutorOptions = {
+  /** Records every wait as skipped and goes on at once: a block test does not wait. */
+  readonly skipWaits?: boolean;
+};
+
+/** The blocks that wait, which a block test skips. */
+const WAIT_TYPES: ReadonlySet<AutomationAction['type']> = new Set([
+  'wait_duration',
+  'wait_for',
+  'wait_for_trigger',
+]);
+
 /** Why a run was cut short from outside. */
 export type AbortReason = 'timeout' | 'cancelled';
 
@@ -246,6 +259,7 @@ export class Executor {
   readonly #ports: ExecutorPorts;
   readonly #trace: TraceRecorder;
   readonly #limits: ExecutorLimits;
+  readonly #options: ExecutorOptions;
   #executed = 0;
 
   /**
@@ -254,15 +268,18 @@ export class Executor {
    * @param ports - What the blocks reach the world through.
    * @param trace - Where the steps go.
    * @param limits - The run's bounds.
+   * @param options - How this run differs from an automation's: a block test skips its waits.
    */
   public constructor(
     ports: ExecutorPorts,
     trace: TraceRecorder,
     limits: ExecutorLimits = DEFAULT_EXECUTOR_LIMITS,
+    options: ExecutorOptions = {},
   ) {
     this.#ports = ports;
     this.#trace = trace;
     this.#limits = limits;
+    this.#options = options;
   }
 
   /**
@@ -434,6 +451,12 @@ export class Executor {
     }
 
     this.#spend(action, path);
+
+    if (this.#options.skipWaits === true && WAIT_TYPES.has(action.type)) {
+      this.#record(action, path, at, 'skipped', { detail: 'A test does not wait' });
+
+      return;
+    }
 
     switch (action.type) {
       case 'command': {

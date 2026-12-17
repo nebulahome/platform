@@ -72,6 +72,7 @@ import {
 } from '../domain/automation/conditions.js';
 import {
   ActionFailed,
+  DEFAULT_EXECUTOR_LIMITS,
   durationWords,
   Executor,
   RunAborted,
@@ -843,7 +844,12 @@ export class AutomationEngine {
     this.#tests.set(testId, controller);
 
     try {
-      await new Executor(ports, trace).run([action], TEST_PATH, controller.signal);
+      // A test runs the block now: it never waits.
+      await new Executor(ports, trace, DEFAULT_EXECUTOR_LIMITS, { skipWaits: true }).run(
+        [action],
+        TEST_PATH,
+        controller.signal,
+      );
     } catch (error: unknown) {
       ending = this.#endingOf(error);
     } finally {
