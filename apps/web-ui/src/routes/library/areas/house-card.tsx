@@ -95,7 +95,7 @@ export function HouseCard(props: HouseCardProps) {
       {position === null ? null : (
         <div
           aria-hidden="true"
-          className="absolute inset-y-0 right-0 left-[30%] [mask-image:linear-gradient(90deg,transparent,#000_42%)] max-sm:relative max-sm:inset-auto max-sm:h-29 max-sm:[mask-image:linear-gradient(180deg,#000_45%,transparent)]"
+          className="house-map-fade absolute inset-y-0 right-0 left-[30%] max-sm:relative max-sm:inset-auto max-sm:h-29"
         >
           <HouseMap
             value={position}

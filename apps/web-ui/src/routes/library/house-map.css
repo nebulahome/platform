@@ -31,11 +31,12 @@
 
 /*
  * The map in the theme, as the areas board draws it: the street tiles are light, so on the dark
- * theme they are greyed, set low with the contrast raised (the ground dark, the streets lighter)
- * and tinted navy. Only the tiles: the ring, the pin and the handle keep the primary colour.
+ * theme they are greyed, set low with the contrast raised (the ground as dark as the card's own
+ * surface, the streets lighter) and tinted navy. Only the tiles: the ring, the pin and the handle
+ * keep the primary colour.
  */
 .house-map .leaflet-tile-pane {
-  filter: grayscale(1) brightness(0.31) contrast(1.95) sepia(1) hue-rotate(190deg) saturate(2.2);
+  filter: grayscale(1) brightness(0.34) contrast(2.3) sepia(1) hue-rotate(198deg) saturate(3);
 }
 
 [data-theme='light'] .house-map .leaflet-tile-pane {
@@ -177,4 +178,37 @@
 
 :root[data-motion='reduced'] .house-map-pin::before {
   animation: none;
+}
+
+/*
+ * The house card's map fades into the card from the left, transparent to whole over 42 % of its
+ * width as on the board, along an eased curve (smoothstep) so neither end of the fade shows as an
+ * edge. On a phone the map is a block on top that fades out downwards from 45 % of its height.
+ */
+.house-map-fade {
+  mask-image: linear-gradient(
+    90deg,
+    transparent,
+    rgb(0 0 0 / 0.074) 7%,
+    rgb(0 0 0 / 0.259) 14%,
+    rgb(0 0 0 / 0.5) 21%,
+    rgb(0 0 0 / 0.741) 28%,
+    rgb(0 0 0 / 0.926) 35%,
+    #000 42%
+  );
+}
+
+@media (width < 40rem) {
+  .house-map-fade {
+    mask-image: linear-gradient(
+      180deg,
+      #000 45%,
+      rgb(0 0 0 / 0.926) 54%,
+      rgb(0 0 0 / 0.741) 63%,
+      rgb(0 0 0 / 0.5) 72.5%,
+      rgb(0 0 0 / 0.259) 82%,
+      rgb(0 0 0 / 0.074) 91%,
+      transparent
+    );
+  }
 }
