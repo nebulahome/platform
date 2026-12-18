@@ -945,6 +945,85 @@ export function PickerTriggerSample() {
   );
 }
 
+/** The months a time trigger can be kept to. */
+const MONTHS = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+/**
+ * Several picks from a short fixed list, with no search: the list itself takes the keys.
+ *
+ * @returns The sample.
+ */
+export function PickerNoSearchSample() {
+  const field = useRef<HTMLDivElement>(null);
+  const [isOpen, setOpen] = useState(false);
+  const [months, setMonths] = useState<ReadonlySet<string>>(
+    new Set(['November', 'December', 'January']),
+  );
+  const chosen = MONTHS.filter((month) => months.has(month));
+
+  return (
+    <div className="w-80">
+      <div ref={field}>
+        <PickerTrigger
+          look="field"
+          listId="gallery-months"
+          isOpen={isOpen}
+          onToggle={() => {
+            setOpen(!isOpen);
+          }}
+          label="Months"
+          value={
+            chosen.length === 0 || chosen.length === 12
+              ? 'Every month'
+              : chosen.length <= 4
+                ? chosen.map((month) => month.slice(0, 3)).join(', ')
+                : `${String(chosen.length)} months`
+          }
+        />
+      </div>
+      <PickerPanel
+        anchor={field}
+        isOpen={isOpen}
+        onClose={() => {
+          setOpen(false);
+        }}
+        listId="gallery-months"
+        label="Months"
+        hasSearch={false}
+        sections={[
+          {
+            id: 'months',
+            options: MONTHS.map((month) => ({ value: month, label: month, lead: null })),
+          },
+        ]}
+        selection={{ mode: 'multiple', values: months }}
+        onActivate={(option) => {
+          const next = new Set(months);
+
+          if (!next.delete(option.value)) {
+            next.add(option.value);
+          }
+
+          setMonths(next);
+        }}
+      />
+    </div>
+  );
+}
+
 /** Icons the swap sample steps through. */
 const SWAP_ICONS = ['house', 'tag', 'search', 'pencil'] as const;
 

@@ -2207,6 +2207,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Picker panel, no search"
+          note="Several picks from a short fixed list: the list takes the focus, arrows, Home and End move the light, Space or Enter ticks, Escape closes."
+        >
+          <PickerKit.PickerNoSearchSample />
+        </Section>
+
+        <Section
           title="Row light and icon swap"
           note="Rows that light at once under the pointer and fade out behind it; an icon that grows into place when it changes. The tile ring is in Group tile (press Hall)."
         >
