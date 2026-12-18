@@ -37,6 +37,7 @@ import {
   CopyButton,
   CountTag,
   DataTable,
+  ContextMenu,
   DetailHero,
   DetailPlaceholder,
   DeviceTag,
@@ -849,6 +850,108 @@ function DetailPageSample() {
 }
 
 /**
+ * Two buttons that open a view, one of them showing that its view is open.
+ *
+ * @returns The sample.
+ */
+function PressedButtonsSample() {
+  const [open, setOpen] = useState<'history' | 'details' | null>('history');
+
+  return (
+    <div className="flex items-center gap-1">
+      {(['history', 'details'] as const).map((view) => (
+        <Button
+          key={view}
+          variant="bare"
+          size="compact"
+          isPressed={open === view}
+          onClick={() => {
+            setOpen(open === view ? null : view);
+          }}
+        >
+          <AppIcon id={view === 'history' ? 'rotate-ccw-clock' : 'sliders-horizontal'} size={14} />
+          {view === 'history' ? 'History' : 'Details'}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A block that opens a menu where it is right-clicked.
+ *
+ * @returns The sample.
+ */
+function ContextMenuSample() {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [said, setSaid] = useState('Nothing chosen yet.');
+
+  /**
+   * The menu's choices, each saying it was chosen.
+   *
+   * @param label - The choice.
+   * @returns What choosing it does.
+   */
+  const say = (label: string) => () => {
+    setSaid(`${label} chosen.`);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setAt({ x: event.clientX, y: event.clientY });
+        }}
+        onKeyDown={(event) => {
+          if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
+            event.preventDefault();
+
+            const box = event.currentTarget.getBoundingClientRect();
+
+            setAt({ x: box.left + 24, y: box.bottom - 8 });
+          }
+        }}
+        className="w-80 rounded-tile border border-border bg-surface px-4 py-3 text-left text-ui"
+      >
+        Living room ceiling · brightness 70%
+      </button>
+      <p className="text-caption text-foreground-subtle">{said}</p>
+      <ContextMenu
+        label="Block"
+        heading="Living room ceiling · brightness 70%, 2700 K"
+        at={at}
+        onClose={() => {
+          setAt(null);
+        }}
+        items={[
+          { label: 'Open', icon: 'panel-right', shortcut: '↵', onSelect: say('Open') },
+          { label: 'Test', icon: 'play', onSelect: say('Test') },
+          { label: 'Duplicate', icon: 'copy-plus', shortcut: 'Ctrl D', onSelect: say('Duplicate') },
+          { label: 'Copy', icon: 'copy', shortcut: 'Ctrl C', onSelect: say('Copy') },
+          {
+            label: 'Paste after',
+            icon: 'clipboard-paste',
+            shortcut: 'Ctrl V',
+            disabled: true,
+            onSelect: say('Paste after'),
+          },
+          { label: 'Turn off', icon: 'power-off', onSelect: say('Turn off') },
+          {
+            label: 'Remove',
+            icon: 'trash-2',
+            shortcut: 'Del',
+            tone: 'danger',
+            onSelect: say('Remove'),
+          },
+        ]}
+      />
+    </div>
+  );
+}
+
+/**
  * The parts a long list and its page are given: filters on, a banner, a choice, a held button.
  *
  * @returns The sample.
@@ -871,6 +974,7 @@ function ListPartsSample() {
         <span className="font-medium">Editing “Home”.</span> Everyone who uses Home sees the change.
       </Note>
       <Note tone="warning">The house has no position yet, so the sun has no time here.</Note>
+      <Note tone="neutral">Not reached in the run of yesterday 19:31.</Note>
       <div className="flex flex-wrap items-start gap-8">
         <RadioGroup
           label="Sort"
@@ -1141,6 +1245,14 @@ function Gallery() {
           <div className="w-56">
             <Button size="large">Large, and full width</Button>
           </div>
+          <PressedButtonsSample />
+        </Section>
+
+        <Section
+          title="Context menu"
+          note="Opened at a point: right-click the block, or focus it and press Shift+F10 or the Menu key. A muted heading names what it acts on; shortcuts sit at the row's end."
+        >
+          <ContextMenuSample />
         </Section>
 
         <Section title="Icon button" note="Named by what pressing it does. The label is required.">

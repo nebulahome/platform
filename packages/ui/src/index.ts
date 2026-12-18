@@ -148,8 +148,10 @@ export {
   type RowListProps,
 } from './components/list-row.js';
 export {
+  ContextMenu,
   Menu,
   MENU_SURFACE,
+  type ContextMenuProps,
   type MenuItem,
   type MenuProps,
   type MenuState,
