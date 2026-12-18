@@ -12,7 +12,7 @@
  * Notify is kept as written and says it cannot run yet. An HTTP request has fields of its own
  * (`automation/http-request-fields.tsx`).
  */
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type {
@@ -44,6 +44,7 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
+import { HexField } from '@/components/hex-field';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { useRowIds } from '@/lib/block-ids';
 import {
@@ -60,9 +61,6 @@ import { WEEK_MS } from '@/lib/duration';
 import { partialEntityId } from '@/library/automation-draft';
 import {
   capabilityStateOf,
-  hexToHs,
-  hsColor,
-  hsToHex,
   hueGradient,
   isCommandable,
   isPasswordText,
@@ -76,10 +74,10 @@ import {
 } from '@/library/entity-control';
 import { capabilityLabel } from '@/library/entity-kind';
 import { EntityFormulaInput } from '@/routes/library/aliases/entity-formula-input';
-import { DurationField } from '@/routes/library/automation/duration-field';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { HttpRequestFields } from '@/routes/library/automation/http-request-fields';
 import { useStepFormulas } from '@/routes/library/automation/step-formulas';
+import { DurationField } from '@/routes/library/duration-field';
 import { EntityField } from '@/routes/library/entity-field';
 
 /** What the fields need. */
@@ -634,80 +632,6 @@ function CommandFields(props: {
       )}
     </>
   );
-}
-
-/**
- * A colour written as a HEX code, beside its hue and saturation sliders: what a colour picker or
- * a design hands over. Brightness is the light's level, so `#800000` reads as the same red as
- * `#ff0000`.
- *
- * @param props - The colour and its change handler.
- * @param props.hue - The command's hue.
- * @param props.saturation - The command's saturation.
- * @param props.onChange - Called with the hue and saturation of a complete code.
- * @returns The field.
- */
-function HexField(props: {
-  readonly hue: number;
-  readonly saturation: number;
-  readonly onChange: (color: { hue: number; saturation: number }) => void;
-}) {
-  const { t } = useTranslation();
-
-  const { hue, saturation, onChange } = props;
-  const [typed, setTyped] = useState<string | null>(null);
-  const hex = hsToHex(hue, saturation);
-  const value = typed ?? hex;
-  const isWrong = typed !== null && hexToHs(written(typed)) === null;
-
-  return (
-    <div className="flex items-start gap-2">
-      <span
-        aria-hidden="true"
-        className="mt-6 size-7 shrink-0 rounded-field border border-border"
-        // eslint-disable-next-line react/forbid-dom-props -- the colour typed, which is no token
-        style={{ background: hsColor(hue, saturation) }}
-      />
-      <TextField
-        label={t('library.actionFields.hex', 'HEX')}
-        size="compact"
-        className="font-mono"
-        placeholder={t('library.actionFields.ff8800', '#ff8800')}
-        spellCheck={false}
-        autoComplete="off"
-        value={value}
-        error={
-          isWrong
-            ? t('library.actionFields.sixHexDigitsAs', 'Six hex digits, as #ff8800')
-            : undefined
-        }
-        onChange={(event) => {
-          const color = hexToHs(written(event.target.value));
-
-          setTyped(event.target.value);
-
-          if (color !== null) {
-            onChange(color);
-          }
-        }}
-        onBlur={() => {
-          setTyped(null);
-        }}
-      />
-    </div>
-  );
-}
-
-/**
- * A HEX code as typed, with its # whether it was typed or not.
- *
- * @param text - What is in the field.
- * @returns The code, ready for {@link hexToHs}.
- */
-function written(text: string): string {
-  const trimmed = text.trim();
-
-  return trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
 }
 
 /**

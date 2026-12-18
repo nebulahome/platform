@@ -6,10 +6,12 @@
  * so the three work the same way. The dropper's colour is read as a hue and a saturation, its
  * brightness left out: brightness is the light's own setting.
  */
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, ColorWheel, IconButton, type WheelColor } from '@nebulahome/ui';
+import { AppIcon, cn, Collapse, ColorWheel, IconButton, type WheelColor } from '@nebulahome/ui';
 
+import { HexField } from '@/components/hex-field';
 import { defineMessage, text } from '@/i18n/messages';
 import { useEyeDropper } from '@/lib/use-eye-dropper';
 import { hexToHs, hsColor } from '@/library/entity-control';
@@ -42,6 +44,13 @@ export type ColorPickerProps = {
 
   /** The wheel's size, in pixels. */
   readonly size?: number;
+
+  /**
+   * How it is laid out: the wheel over the common colours (`stacked`, the default), or a card's
+   * row of common colours whose last button, Any colour, folds the wheel open beside a preview,
+   * the hue and saturation in figures, the HEX code and the dropper (`card`).
+   */
+  readonly look?: 'stacked' | 'card';
 };
 
 /**
@@ -52,8 +61,9 @@ export type ColorPickerProps = {
  */
 export function ColorPicker(props: ColorPickerProps) {
   const { t } = useTranslation();
-  const { value, onChange, onCommit, disabled = false, size } = props;
+  const { value, onChange, onCommit, disabled = false, size, look = 'stacked' } = props;
   const dropper = useEyeDropper();
+  const [isOpen, setOpen] = useState(false);
 
   /** Takes a colour from the screen, and chooses it. */
   const pickFromScreen = async (): Promise<void> => {
@@ -65,6 +75,142 @@ export function ColorPicker(props: ColorPickerProps) {
       onCommit(color);
     }
   };
+
+  /**
+   * Chooses a colour at once: a preset, a code, the dropper.
+   *
+   * @param color - The colour.
+   */
+  const choose = (color: WheelColor): void => {
+    onChange(color);
+    onCommit(color);
+  };
+
+  if (look === 'card') {
+    const isPreset = value.saturation === 100 && PRESETS.some((preset) => preset.hue === value.hue);
+    const chosenRing =
+      'shadow-[0_0_0_2px_var(--color-surface),0_0_0_3.5px_var(--color-foreground)]';
+
+    return (
+      <div className="flex flex-col gap-3">
+        <div
+          role="group"
+          aria-label={t('colours.common', 'Common colours')}
+          className="flex items-center gap-1.5"
+        >
+          {PRESETS.map((preset) => {
+            const isChosen = value.saturation === 100 && value.hue === preset.hue;
+
+            return (
+              <button
+                key={preset.hue}
+                type="button"
+                aria-label={text(preset.name)}
+                aria-pressed={isChosen}
+                title={text(preset.name)}
+                disabled={disabled}
+                className={cn(
+                  'press-scale relative size-7 shrink-0 rounded-full ring-1 ring-white/12 ring-inset',
+                  'transition-[scale] duration-160 hover:scale-108 disabled:cursor-not-allowed disabled:opacity-50',
+                  isChosen ? chosenRing : undefined,
+                )}
+                /* eslint-disable-next-line react/forbid-dom-props -- each swatch is its own colour
+                   (RULES.md 15.3). */
+                style={{ backgroundColor: hsColor(preset.hue, 100) }}
+                onClick={() => {
+                  choose({ hue: preset.hue, saturation: 100 });
+                }}
+              >
+                {isChosen ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute inset-2.25 rounded-full bg-canvas/55"
+                  />
+                ) : null}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            aria-label={t('colours.any', 'Any colour')}
+            title={t('colours.any', 'Any colour')}
+            aria-expanded={isOpen}
+            aria-pressed={!isPreset}
+            disabled={disabled}
+            onClick={() => {
+              setOpen(!isOpen);
+            }}
+            className={cn(
+              'press-scale ml-auto flex size-7 shrink-0 items-center justify-center rounded-full',
+              'bg-[conic-gradient(from_90deg,#ff3b3b,#ffd23b,#3bff6b,#3bd8ff,#3b5bff,#d23bff,#ff3b3b)] p-0.75',
+              'disabled:cursor-not-allowed disabled:opacity-50',
+              isPreset ? undefined : chosenRing,
+            )}
+          >
+            <span className="flex size-full items-center justify-center rounded-full bg-surface text-foreground">
+              <AppIcon
+                id="plus"
+                size={14}
+                className={cn(
+                  'transition-transform duration-260',
+                  isOpen ? 'rotate-45' : undefined,
+                )}
+              />
+            </span>
+          </button>
+        </div>
+        <Collapse isOpen={isOpen}>
+          <div className="grid grid-cols-[auto_1fr] items-center gap-3.5 rounded-tile border border-border bg-canvas p-3">
+            <ColorWheel
+              label={t('colours.label', 'Colour')}
+              value={value}
+              onChange={onChange}
+              onCommit={onCommit}
+              disabled={disabled}
+              size={148}
+            />
+            <div className="flex min-w-0 flex-col gap-2.5">
+              <span
+                aria-hidden="true"
+                className="h-11 rounded-field ring-1 ring-white/12 ring-inset"
+                /* eslint-disable-next-line react/forbid-dom-props -- the colour chosen, which is
+                   no token. */
+                style={{
+                  backgroundColor: hsColor(value.hue, value.saturation),
+                  boxShadow: `0 8px 18px -10px ${hsColor(value.hue, value.saturation)}`,
+                }}
+              />
+              <dl className="grid grid-cols-[auto_1fr] gap-x-2.5 gap-y-1 text-caption text-foreground-subtle">
+                <dt>{t('colours.hue', 'Hue')}</dt>
+                <dd className="text-right font-mono font-medium text-foreground">
+                  {Math.round(value.hue)}°
+                </dd>
+                <dt>{t('colours.saturation', 'Saturation')}</dt>
+                <dd className="text-right font-mono font-medium text-foreground">
+                  {Math.round(value.saturation)}%
+                </dd>
+              </dl>
+              <div className="flex items-start gap-1.5">
+                <HexField hue={value.hue} saturation={value.saturation} onChange={choose} isBare />
+                {dropper.isSupported ? (
+                  <IconButton
+                    label={t('colours.pick', 'Pick a colour from the screen')}
+                    variant="raised"
+                    disabled={disabled}
+                    onClick={() => {
+                      void pickFromScreen();
+                    }}
+                  >
+                    <AppIcon id="pipette" size={14} />
+                  </IconButton>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        </Collapse>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col items-center gap-4">
