@@ -420,6 +420,10 @@
     }
   },
   "automationTree": {
+    "far": {
+      "http": "HTTP",
+      "waitFor": "Attendi"
+    },
     "kinds": {
       "action": {
         "automation": {

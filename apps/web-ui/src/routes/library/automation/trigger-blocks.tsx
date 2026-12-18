@@ -7,14 +7,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { AutomationTrigger } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  BlockJoin,
-  BlockLaneSection,
-  Segmented,
-  toast,
-  type UiIconId,
-} from '@nebulahome/ui';
+import { AppIcon, BlockJoin, BlockLaneSection, Segmented, toast } from '@nebulahome/ui';
 
 import type { DragLook } from '@/lib/block-drag';
 import { carryBlockId } from '@/lib/block-ids';
@@ -25,6 +18,7 @@ import { AddBlock, BlockSequence } from '@/routes/library/automation/block-seque
 import { useBlockTools } from '@/routes/library/automation/block-tools';
 import { EditorBlock } from '@/routes/library/automation/editor-block';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
+import { triggerGlyph } from '@/routes/library/automation-tree/block-face';
 import {
   labelForKind,
   TRIGGER_CHOICE_GROUPS,
@@ -40,47 +34,6 @@ export type TriggerLaneProps = {
   /** Called with the triggers as they now stand. */
   readonly onChange: (triggers: readonly AutomationTrigger[]) => void;
 };
-
-/**
- * A trigger's glyph.
- *
- * @param trigger - The trigger.
- * @returns Its icon: a time is a clock or a timer, the sun a sunrise or a sunset.
- */
-export function triggerGlyph(trigger: AutomationTrigger): UiIconId {
-  switch (trigger.type) {
-    case 'time': {
-      return trigger.at.kind === 'cron' ? 'timer' : 'clock';
-    }
-    case 'sun': {
-      return ['sunrise', 'dawn', 'golden_hour_end', 'blue_hour_start', 'polar_night_end'].includes(
-        trigger.event,
-      )
-        ? 'sunrise'
-        : trigger.event === 'solar_noon' || trigger.event === 'elevation_changed'
-          ? 'sun'
-          : 'sunset';
-    }
-    case 'quiet': {
-      return 'moon';
-    }
-    case 'calendar': {
-      return 'calendar';
-    }
-    case 'entity': {
-      return trigger.change.kind === 'numeric' ? 'gauge' : 'activity';
-    }
-    case 'event': {
-      return 'radio';
-    }
-    case 'manual': {
-      return 'mouse-pointer-click';
-    }
-    case 'webhook': {
-      return 'webhook';
-    }
-  }
-}
 
 /**
  * How a trigger looks under the pointer while it is dragged.

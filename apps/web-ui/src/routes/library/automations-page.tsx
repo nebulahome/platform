@@ -47,7 +47,6 @@ import {
   deleteAutomation,
   fetchAutomations,
   LIBRARY_QUERY_KEYS,
-  triggerAutomation,
   updateAutomation,
 } from '@/library/api';
 import { draftFrom, toCreate, toKey } from '@/library/automation-draft';
@@ -64,6 +63,7 @@ import {
 } from '@/library/automation-filters';
 import { createWithFreeKey } from '@/library/create-automation';
 import { automationsFile, saveJsonFile } from '@/library/library-file';
+import { runNow } from '@/library/run-now';
 import { useRunningAutomations } from '@/live/use-running-automations';
 import { AutomationFilterButton } from '@/routes/library/automation-filter';
 import {
@@ -401,47 +401,6 @@ export function AutomationsPage() {
   };
 
   /**
-   * Runs one now, and says what became of it.
-   *
-   * @param automation - Which.
-   */
-  const runNow = async (automation: AutomationView): Promise<void> => {
-    try {
-      const reply = await triggerAutomation(automation.id);
-
-      if (reply.outcome === 'started') {
-        toast.success({
-          title: t('library.automationEditor.started', 'Started'),
-          message: t(
-            'library.automationEditor.startedItShowsHere',
-            'It shows in Last runs when it ends.',
-          ),
-        });
-      } else if (reply.outcome === 'queued') {
-        toast.info({
-          title: t('library.automationEditor.queued', 'Queued'),
-          message: t(
-            'library.automationEditor.queuedBehindTheRun',
-            'Queued behind the run that is going.',
-          ),
-        });
-      } else {
-        toast.warning({
-          title: t('library.automationEditor.notStartedTitle', 'Not started'),
-          message:
-            reply.reason ??
-            t('library.automationEditor.notStartedTurnedAway', 'It was turned away.'),
-        });
-      }
-    } catch (error: unknown) {
-      toast.error({
-        title: t('library.automationEditor.couldNotRun', 'It could not run'),
-        message: toMessage(error),
-      });
-    }
-  };
-
-  /**
    * Copies one, the copy off, under a name and a key nobody has.
    *
    * @param automation - Which.
@@ -535,7 +494,7 @@ export function AutomationsPage() {
             icon: 'play' as const,
             /** Runs it now. */
             onSelect: () => {
-              void runNow(automation);
+              void runNow(automation.id);
             },
           },
           {
