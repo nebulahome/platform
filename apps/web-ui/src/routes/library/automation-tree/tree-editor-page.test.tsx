@@ -196,6 +196,58 @@ describe('the tree editor', () => {
     expect(added?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('imports a file in one dialog: what it holds, then its actions at the end', async () => {
+    openEditor();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Import/u }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Import' });
+    const importButton = within(dialog).getByRole('button', { name: 'Import' });
+
+    expect(importButton.hasAttribute('disabled')).toBe(true);
+
+    const file = new File(
+      [
+        JSON.stringify({
+          format: 'nebula-home/automations',
+          version: 1,
+          automations: [
+            {
+              key: 'porch',
+              name: 'Porch light',
+              description: '',
+              mode: 'single',
+              isEnabled: true,
+              definition: {
+                triggers: [{ type: 'manual' }],
+                then: [{ type: 'wait_duration', durationMs: 1000 }],
+              },
+            },
+          ],
+        }),
+      ],
+      'porch.json',
+      { type: 'application/json' },
+    );
+    const input = dialog.querySelector('input[type="file"]');
+
+    if (input === null) {
+      throw new Error('The dialog has no file input');
+    }
+
+    fireEvent.change(input, { target: { files: [file] } });
+
+    expect(await within(dialog).findByText('Porch light')).toBeTruthy();
+    expect(dialog.textContent).toContain('1 trigger · 0 conditions · 1 action');
+
+    fireEvent.click(importButton);
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('button', { name: /^Wait a fixed time:/u })).toHaveLength(2);
+    });
+  });
+
   it('removes a block from its context menu', async () => {
     openEditor();
 
