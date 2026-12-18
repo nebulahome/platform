@@ -796,6 +796,15 @@ export type BlockAddProps = {
 
   /** Whether it stretches across its lane, as at the foot of a branch. */
   readonly isWide?: boolean;
+
+  /**
+   * Where it sits: at the end of a lane (the default), or on an automation's tree, where it fills
+   * the box the tree gives it, its words centred on the well's ground that hides the line under it.
+   */
+  readonly placement?: 'lane' | 'tree';
+
+  /** On the tree: the trunk's (`medium`, the default) or a branch's smaller one. */
+  readonly size?: 'medium' | 'small';
 };
 
 /**
@@ -805,16 +814,19 @@ export type BlockAddProps = {
  * @returns The button.
  */
 export function BlockAdd(props: BlockAddProps) {
-  const { children, onClick, isWide = false } = props;
+  const { children, onClick, isWide = false, placement = 'lane', size = 'medium' } = props;
 
   return (
     <button
       type="button"
       onClick={onClick}
       className={cn(
-        'press flex h-9.5 items-center gap-2 rounded-tile border border-dashed border-border-strong px-3.5 text-ui-sm text-foreground-muted transition-colors',
+        'press flex items-center gap-2 border border-dashed border-border-strong text-ui-sm text-foreground-muted transition-colors',
         'hover:border-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none',
-        isWide ? 'w-full' : 'self-start',
+        placement === 'tree'
+          ? 'size-full justify-center bg-well'
+          : cn('h-9.5 px-3.5', isWide ? 'w-full' : 'self-start'),
+        size === 'small' ? 'rounded-field' : 'rounded-tile',
       )}
     >
       <AppIcon id="plus" size={14} className="text-[var(--lane)]" />
