@@ -23,7 +23,7 @@ import {
   type CardContext,
   type CardKey,
 } from '@/routes/library/automation-tree/panel/set-entity/cards';
-import { buildRow, initialRows, withCapability } from '@/testing/entity-lab/lab-model';
+import { buildRow, initialRows, withCapability, type LabRow } from '@/testing/entity-lab/lab-model';
 import { sampleValue } from '@/testing/entity-lab/sample';
 import { capabilityFields, type SchemaField } from '@/testing/entity-lab/schema-fields';
 
@@ -82,22 +82,21 @@ const SAMPLE_ENTITIES: readonly SampleEntity[] = [
 ];
 
 /**
- * An entity of the sample house, with every capability its domain may have.
+ * A lab row of a domain with every capability it may have, every device limit and every list of
+ * its state filled in and every flag on: a device that offers every card it could.
  *
- * @param sample - Which entity.
- * @param now - The time now.
- * @returns The entity.
+ * @param domain - The domain.
+ * @param oneOf - Which of its must-have capabilities; the first when not given.
+ * @returns The row.
  * @throws {Error} When the domain has no such capability.
  */
-function sampleEntity(sample: SampleEntity, now: number): EntityView {
-  const domain = sample.id.slice(0, sample.id.indexOf('.')) as EntityDomain;
-  const rows = initialRows(domain);
-  const first = rows.find(
-    (row) => sample.oneOf === undefined || row.capabilities.includes(sample.oneOf),
+export function fullRow(domain: EntityDomain, oneOf?: CapabilityName): LabRow {
+  const first = initialRows(domain).find(
+    (row) => oneOf === undefined || row.capabilities.includes(oneOf),
   );
 
   if (first === undefined) {
-    throw new Error(`No ${String(sample.oneOf)} on a ${domain}`);
+    throw new Error(`No ${String(oneOf)} on a ${domain}`);
   }
 
   const declared = DOMAIN_CAPABILITIES[domain].may.reduce(
@@ -114,8 +113,7 @@ function sampleEntity(sample: SampleEntity, now: number): EntityView {
     field.kind.type === 'boolean'
       ? true
       : sampleValue(field.kind.type === 'list' ? { ...field, hasDefault: false } : field);
-  // Every device limit and every list of the state filled in, so the device offers every card.
-  const row = {
+  return {
     ...declared,
     params: Object.fromEntries(
       declared.capabilities.map((capability) => [
@@ -141,9 +139,20 @@ function sampleEntity(sample: SampleEntity, now: number): EntityView {
       ]),
     ),
   };
+}
+
+/**
+ * An entity of the sample house, with every capability its domain may have.
+ *
+ * @param sample - Which entity.
+ * @param now - The time now.
+ * @returns The entity.
+ */
+function sampleEntity(sample: SampleEntity, now: number): EntityView {
+  const domain = sample.id.slice(0, sample.id.indexOf('.')) as EntityDomain;
 
   return {
-    ...buildRow(row, now).entity,
+    ...buildRow(fullRow(domain, sample.oneOf), now).entity,
     entityId: entityIdSchema.parse(sample.id),
     name: sample.name,
   };
