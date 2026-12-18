@@ -19,6 +19,7 @@ import { AppIcon, cn, controlFace, FieldShell, IconButton, TextField } from '@ne
 
 import { capabilityStateOf } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
+import { readingOf } from '@/library/entity-reading';
 import { isActiveState } from '@/library/history-series';
 import { EntityPicker } from '@/routes/library/entity-picker/entity-picker';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
@@ -58,6 +59,12 @@ export type EntityFieldProps = {
 
   /** Whether it can be changed at all. */
   readonly disabled?: boolean;
+
+  /** Whether the chosen entity's state now shows in a pill at the field's right. */
+  readonly showsState?: boolean;
+
+  /** What an optional field reads while empty, with a radio-tower glyph: "Any event entity". */
+  readonly emptyLabel?: string;
 };
 
 /**
@@ -81,6 +88,8 @@ export function EntityField(props: EntityFieldProps) {
     hint,
     error,
     disabled = false,
+    showsState = false,
+    emptyLabel,
   } = props;
   const [isPicking, setPicking] = useState(false);
   const directory = useEntityDirectory(value !== '');
@@ -141,7 +150,12 @@ export function EntityField(props: EntityFieldProps) {
               isOptional && value !== '' ? 'pr-9' : undefined,
             )}
           >
-            {chosen === undefined ? (
+            {chosen === undefined && value === '' && isOptional && emptyLabel !== undefined ? (
+              <>
+                <AppIcon id="radio-tower" size={15} className="shrink-0 text-foreground-muted" />
+                <span className="grow truncate text-foreground-muted">{emptyLabel}</span>
+              </>
+            ) : chosen === undefined ? (
               <span
                 className={cn(
                   'grow truncate',
@@ -161,12 +175,17 @@ export function EntityField(props: EntityFieldProps) {
                   isActive={isActiveState(capabilityStateOf(chosen, directory.readings[value]))}
                   isAvailable={chosen.isAvailable}
                 />
-                <span className="min-w-0 grow truncate">
+                <span className="min-w-29.5 grow truncate">
                   <span className="text-foreground">{chosen.name}</span>
                   <span className="ml-2 font-mono text-mono-caption text-foreground-subtle">
                     {chosen.entityId}
                   </span>
                 </span>
+                {showsState ? (
+                  <span className="max-w-29.5 shrink truncate rounded-pill bg-surface px-2 py-0.75 font-mono text-[11.5px] text-foreground-muted ring-1 ring-border ring-inset">
+                    {readingOf(chosen, directory.readings[value]).text}
+                  </span>
+                ) : null}
               </>
             )}
             {isOptional && value !== '' ? null : (

@@ -48,10 +48,10 @@ import { moveBlock, stepBlock } from '@/library/block-path';
 import { AddMenu } from '@/routes/library/aliases/add-menu';
 import { Field } from '@/routes/library/aliases/editor-field';
 import { ActionList } from '@/routes/library/automation/action-blocks';
-import { DurationField } from '@/routes/library/automation/duration-field';
 import { EditorHouseProvider } from '@/routes/library/automation/editor-house';
 import { Comparison, operatorOptions } from '@/routes/library/automation/entity-match-fields';
 import { StepFormulasProvider } from '@/routes/library/automation/step-formulas';
+import { DurationField } from '@/routes/library/duration-field';
 
 /** What the actions need. */
 export type PartActionsProps = {

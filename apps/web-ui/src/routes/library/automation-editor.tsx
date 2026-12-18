@@ -77,11 +77,11 @@ import { automationsFile, saveJsonFile } from '@/library/library-file';
 import { missingOfAutomations } from '@/library/library-import';
 import { ActionLane } from '@/routes/library/automation/action-blocks';
 import { ConditionLane } from '@/routes/library/automation/condition-blocks';
-import { DurationField } from '@/routes/library/automation/duration-field';
 import { EditorHouseProvider, useEditorHouse } from '@/routes/library/automation/editor-house';
 import { LastRuns } from '@/routes/library/automation/last-runs';
 import { TriggerLane } from '@/routes/library/automation/trigger-blocks';
 import { BackLink } from '@/routes/library/detail-page';
+import { DurationField } from '@/routes/library/duration-field';
 import { FilePanel, PanelBody } from '@/routes/library/file-panel';
 import { ResolveEntitiesDialog } from '@/routes/library/resolve-entities-dialog';
 

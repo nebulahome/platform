@@ -41,8 +41,8 @@ import {
   templateSegments,
   VARIABLE_TEXT,
 } from '@/routes/library/alias-formula-field';
-import { DurationField } from '@/routes/library/automation/duration-field';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
+import { DurationField } from '@/routes/library/duration-field';
 import { EntityField } from '@/routes/library/entity-field';
 
 /** An HTTP request action. */

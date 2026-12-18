@@ -44,10 +44,10 @@ import { ActionFields } from '@/routes/library/action-fields';
 import { AddBlock, BlockSequence } from '@/routes/library/automation/block-sequence';
 import { useBlockTools } from '@/routes/library/automation/block-tools';
 import { ConditionsField } from '@/routes/library/automation/condition-blocks';
-import { DurationField } from '@/routes/library/automation/duration-field';
 import { EditorBlock } from '@/routes/library/automation/editor-block';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { triggerGlyph } from '@/routes/library/automation/trigger-blocks';
+import { DurationField } from '@/routes/library/duration-field';
 import {
   ACTION_CHOICE_GROUPS,
   CONTROL_KINDS,

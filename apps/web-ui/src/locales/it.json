@@ -152,7 +152,9 @@
     },
     "durationField": {
       "atMostMaxms": "Al massimo {{maxMs}}.",
+      "common": "Durate comuni",
       "n0S": "0 s",
+      "none": "Nessuna",
       "writeItAs30": "Scrivila come 30 s, 2 min o 1 h 30 min."
     },
     "entityMatchFields": {
@@ -2081,10 +2083,12 @@
   },
   "colours": {
     "amber": "Ambra",
+    "any": "Qualsiasi colore",
     "blue": "Blu",
     "common": "Colori comuni",
     "cyan": "Ciano",
     "green": "Verde",
+    "hue": "Tinta",
     "indigo": "Indaco",
     "label": "Colore",
     "lime": "Lime",
@@ -2093,6 +2097,7 @@
     "pink": "Rosa",
     "purple": "Viola",
     "red": "Rosso",
+    "saturation": "Saturazione",
     "teal": "Verde acqua",
     "violet": "Viola",
     "yellow": "Giallo"
