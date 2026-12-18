@@ -76,6 +76,12 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
     /** Shows a spinner and disables the button. */
     readonly isBusy?: boolean;
 
+    /**
+     * Whether what it opens is open: a button that opens a view and shows that it is (an editor's
+     * History, its Details). Announced as `aria-pressed`; a ghost or bare face lights up.
+     */
+    readonly isPressed?: boolean;
+
     /** The element, for a menu to give the focus back to. */
     readonly ref?: Ref<HTMLButtonElement>;
 
@@ -95,14 +101,30 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
  * @returns The button.
  */
 export function Button(props: ButtonProps) {
-  const { variant, size, isBusy = false, disabled, className, children, ...rest } = props;
+  const {
+    variant,
+    size,
+    isBusy = false,
+    isPressed,
+    disabled,
+    className,
+    children,
+    ...rest
+  } = props;
 
   return (
     <button
       type="button"
       disabled={disabled === true || isBusy}
       aria-busy={isBusy}
-      className={cn(button({ variant, size }), className)}
+      aria-pressed={isPressed}
+      className={cn(
+        button({ variant, size }),
+        isPressed === true &&
+          (variant === 'ghost' || variant === 'bare') &&
+          'bg-surface-high text-foreground hover:enabled:bg-surface-high',
+        className,
+      )}
       {...rest}
     >
       {isBusy ? (
