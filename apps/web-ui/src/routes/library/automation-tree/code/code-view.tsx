@@ -7,7 +7,7 @@
  * mono where the caret is and whether the automation is saved. The edited text is kept in the
  * store, applied when the person goes back to the tree (`useViewSwitch`).
  */
-import { lazy, Suspense, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppIcon, Button, copyText, playMotion, toast } from '@nebulahome/ui';
@@ -24,23 +24,39 @@ import { isDirty, useEditor } from '@/routes/library/automation-tree/editor-stor
 
 const CodeEditor = lazy(async () => import('@/routes/library/automation-tree/code/code-editor'));
 
+/** How long the card takes to leave, and how long it is given before it is let go anyway. */
+const LEAVE_MS = 200;
+
 /**
- * The Code view, while the editor shows the code.
+ * The Code view, while the editor shows the code, and while it leaves for the tree.
  *
  * @returns The view, or nothing while the tree is shown.
  */
 export function CodeView() {
   const isCode = useEditor((state) => state.view === 'code');
+  // Kept a moment after the tree is back, so the card can leave (adjusted in render, RULES.md 15.2).
+  const [isShown, setShown] = useState(isCode);
+  const onLeft = useCallback(() => {
+    setShown(false);
+  }, []);
 
-  return isCode ? <CodeCard /> : null;
+  if (isCode && !isShown) {
+    setShown(true);
+  }
+
+  return isShown ? <CodeCard isLeaving={!isCode} onLeft={onLeft} /> : null;
 }
 
 /**
  * The card: head, editor, result row and status bar.
  *
+ * @param props - Whether it is leaving, and what to call once it has.
+ * @param props.isLeaving - The tree is back: the card fades and drops away.
+ * @param props.onLeft - Called once it is gone.
  * @returns The card.
  */
-function CodeCard() {
+function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => void }) {
+  const { isLeaving, onLeft } = props;
   const { t } = useTranslation();
   const draft = useEditor((state) => state.draft);
   const codeText = useEditor((state) => state.codeText);
@@ -71,6 +87,41 @@ function CodeCard() {
       );
     }
   }, []);
+
+  // Leaving: 200 ms down and out (Appendix C §13.3), then let go; at once with reduced motion.
+  useLayoutEffect(() => {
+    if (!isLeaving || card.current === null) {
+      return;
+    }
+
+    const motion = playMotion(
+      card.current,
+      [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'translateY(12px) scale(.99)' },
+      ],
+      { duration: LEAVE_MS, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' },
+    );
+
+    if (motion === null) {
+      onLeft();
+
+      return;
+    }
+
+    // A hidden page never finishes its animations: the timer lets the card go anyway.
+    const timer = setTimeout(onLeft, LEAVE_MS + 60);
+
+    /** Lets the card go once it has left. */
+    motion.onfinish = () => {
+      clearTimeout(timer);
+      onLeft();
+    };
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isLeaving, onLeft]);
 
   /**
    * Keeps edited text, or lets it go when it is the tree's own again.
@@ -113,6 +164,7 @@ function CodeCard() {
   return (
     <section
       ref={card}
+      inert={isLeaving}
       aria-label={t('automationTree.code.label', 'Code')}
       className={`absolute top-20 bottom-4 left-[calc(var(--rail-inset,0px)+16px)] z-6 flex transition-[right] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
         isPanelOpen ? 'right-[392px]' : 'right-4'

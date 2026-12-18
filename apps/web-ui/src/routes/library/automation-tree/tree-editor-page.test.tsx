@@ -157,7 +157,10 @@ describe('the tree editor', () => {
 
     fireEvent.keyDown(document, { key: 'z', ctrlKey: true });
     expect(await screen.findByRole('button', { name: /^Wait a fixed time:/u })).toBeTruthy();
-    expect(screen.queryByText('Unsaved changes')).toBeNull();
+    // Nothing left to save: the bar sinks away, then goes.
+    await waitFor(() => {
+      expect(screen.queryByText('Unsaved changes')).toBeNull();
+    });
 
     fireEvent.click(screen.getByRole('button', { name: /^Wait a fixed time:/u }));
     fireEvent.keyDown(document, { key: 'Delete' });

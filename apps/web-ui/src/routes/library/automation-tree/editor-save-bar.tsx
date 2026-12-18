@@ -1,12 +1,17 @@
 /**
  * The editor's save bar: it rises at the bottom centre while the automation has changes not saved,
- * with Undo and Redo, Discard and Save (Appendix C §4.2, item 4).
+ * with Undo and Redo, Discard and Save (Appendix C §4.2, item 4), and sinks away once there is
+ * nothing left to save.
  */
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { SaveBar } from '@nebulahome/ui';
 
 import { isDirty, useEditor } from '@/routes/library/automation-tree/editor-store';
+
+/** How long the bar takes to sink away. */
+const LEAVE_MS = 360;
 
 /** What the bar needs. */
 export type EditorSaveBarProps = {
@@ -35,7 +40,28 @@ export function EditorSaveBar(props: EditorSaveBarProps) {
   const undo = useEditor((state) => state.undo);
   const redo = useEditor((state) => state.redo);
 
-  if (!isChanged) {
+  // Kept while it sinks away (adjusted in render, RULES.md 15.2).
+  const [isShown, setShown] = useState(isChanged);
+
+  if (isChanged && !isShown) {
+    setShown(true);
+  }
+
+  useEffect(() => {
+    if (isChanged || !isShown) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setShown(false);
+    }, LEAVE_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isChanged, isShown]);
+
+  if (!isShown) {
     return null;
   }
 
@@ -46,6 +72,7 @@ export function EditorSaveBar(props: EditorSaveBarProps) {
       label={t('automationTree.unsaved', 'Unsaved changes')}
       history={{ canUndo, canRedo, onUndo: undo, onRedo: redo }}
       isBusy={isSaving}
+      isLeaving={!isChanged}
       onDiscard={onDiscard}
       onSave={onSave}
     />
