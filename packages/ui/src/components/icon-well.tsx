@@ -62,6 +62,12 @@ export type IconWellProps = VariantProps<typeof well> & {
    */
   readonly tagColor?: TagColor | undefined;
 
+  /**
+   * Whether what it stands for is at work now: a ring in its tone pulses round it (an automation
+   * that is running). The words beside it say so; the ring only shows it.
+   */
+  readonly isBusy?: boolean;
+
   /** Layout only. */
   readonly className?: string | undefined;
 };
@@ -73,13 +79,14 @@ export type IconWellProps = VariantProps<typeof well> & {
  * @returns The well.
  */
 export function IconWell(props: IconWellProps) {
-  const { children, size, tone, look, shape, tagColor, className } = props;
+  const { children, size, tone, look, shape, tagColor, isBusy = false, className } = props;
 
   return (
     <span
       className={cn(
         well({ size, tone: tagColor === undefined ? tone : null, look, shape }),
         tagColor === undefined ? null : TAG_TINT_CLASSES[tagColor],
+        isBusy ? 'icon-well-busy relative' : null,
         className,
       )}
     >

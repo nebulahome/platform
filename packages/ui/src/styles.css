@@ -1118,6 +1118,41 @@
   }
 }
 
+/* Something at work: a ring in the well's own colour pulses out round it. */
+.icon-well-busy::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: calc(var(--radius-field) + 3px);
+  border: 1.5px solid currentColor;
+  pointer-events: none;
+  animation: icon-well-ring 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes icon-well-ring {
+  from {
+    opacity: 0.8;
+    scale: 0.9;
+  }
+
+  to {
+    opacity: 0;
+    scale: 1.16;
+  }
+}
+
+[data-motion='reduced'] .icon-well-busy::after {
+  animation: none;
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .icon-well-busy::after {
+    animation: none;
+    opacity: 0.5;
+  }
+}
+
 [data-motion='reduced'] :is(.canvas-panel, .canvas-panel-open) {
   transition: none;
 }
