@@ -924,6 +924,7 @@ function Gallery() {
   useRevealHighlight();
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [select, setSelect] = useState('member');
+  const [moment, setMoment] = useState('sunset');
   const [segment, setSegment] = useState('system');
   const [password, setPassword] = useState('');
   const [swatch, setSwatch] = useState<TagColor | null>('teal');
@@ -1552,6 +1553,52 @@ function Gallery() {
               onChange={setSelect}
             />
             <PasswordField label="New password" value={password} onChange={setPassword} />
+          </div>
+          <div className={`${laneClass('when')} flex w-80 flex-col gap-4`}>
+            <SelectField
+              label="Moment"
+              tone="lane"
+              hasNote
+              options={[
+                {
+                  value: 'sunrise',
+                  label: 'Sunrise',
+                  note: 'The sun clears the horizon',
+                  group: 'Sunrise and sunset',
+                  leading: <AppIcon id="sunrise" size={16} />,
+                },
+                {
+                  value: 'sunset',
+                  label: 'Sunset',
+                  note: 'The sun goes under',
+                  group: 'Sunrise and sunset',
+                  leading: <AppIcon id="sunset" size={16} />,
+                },
+                {
+                  value: 'dawn',
+                  label: 'Dawn',
+                  note: 'First light, sun at −6°',
+                  group: 'Twilight',
+                  leading: <AppIcon id="sun-dim" size={16} />,
+                },
+                {
+                  value: 'dusk',
+                  label: 'Dusk',
+                  note: 'Last light, sun at −6°',
+                  group: 'Twilight',
+                  leading: <AppIcon id="moon" size={16} />,
+                },
+                {
+                  value: 'noon',
+                  label: 'Solar noon',
+                  note: 'The sun at its highest',
+                  group: 'Highest and lowest',
+                  leading: <AppIcon id="sun" size={16} />,
+                },
+              ]}
+              value={moment}
+              onChange={setMoment}
+            />
           </div>
         </Section>
 

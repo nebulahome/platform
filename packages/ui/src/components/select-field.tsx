@@ -62,6 +62,9 @@ export type SelectOption = {
    * a room called Bathroom.
    */
   readonly group?: string;
+
+  /** One line under its name in the list, saying what choosing it means. */
+  readonly note?: string;
 };
 
 /** What the field needs. */
@@ -92,6 +95,15 @@ export type SelectFieldProps = Pick<ControlFaceVariants, 'size'> & {
 
   /** Anything extra for the control itself. */
   readonly className?: string;
+
+  /**
+   * Whose colour marks it: the interface's (the default), or the lane of the automation block it
+   * sits in (`lane`), read from `--lane`: the chosen option's glyph and the open edge.
+   */
+  readonly tone?: 'neutral' | 'lane';
+
+  /** Whether the closed field also shows the chosen option's note, at its right. */
+  readonly hasNote?: boolean;
 };
 
 /** How long two keystrokes can be apart and still count as one typeahead search. */
@@ -115,8 +127,11 @@ export function SelectField(props: SelectFieldProps) {
     error,
     hint,
     className,
+    tone = 'neutral',
+    hasNote = false,
   } = props;
 
+  const isLane = tone === 'lane';
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const search = useRef<{ text: string; at: number }>({ text: '', at: 0 });
@@ -357,16 +372,30 @@ export function SelectField(props: SelectFieldProps) {
                 // The dropdown's button performs an action, unlike the fields it sits among, so
                 // it acknowledges the press the way every other button does.
                 'press flex items-center justify-between gap-2 text-left',
+                isLane && 'focus-visible:border-[var(--lane)]',
+                isLane &&
+                  isOpen &&
+                  'border-[color-mix(in_srgb,var(--lane)_70%,transparent)] ' +
+                    'shadow-[0_0_0_3px_color-mix(in_srgb,var(--lane)_18%,transparent)]',
                 className,
               )}
             >
-              <span id={`${ids.id}-value`} className="flex min-w-0 items-center gap-2">
-                {chosen?.leading}
+              <span id={`${ids.id}-value`} className="flex min-w-0 flex-1 items-center gap-2">
+                {chosen?.leading === undefined ? null : (
+                  <span className={cn('flex shrink-0', isLane && 'text-[var(--lane)]')}>
+                    {chosen.leading}
+                  </span>
+                )}
                 <span className="truncate">
                   {chosen?.group === undefined
                     ? (chosen?.label ?? '')
                     : `${chosen.group} › ${chosen.label}`}
                 </span>
+                {hasNote && chosen?.note !== undefined ? (
+                  <span className="ml-auto max-w-[46%] shrink truncate text-caption text-foreground-subtle">
+                    {chosen.note}
+                  </span>
+                ) : null}
               </span>
               <Caret isOpen={isOpen} />
             </button>
@@ -427,7 +456,8 @@ export function SelectField(props: SelectFieldProps) {
                           choose(index);
                         }}
                         className={cn(
-                          'flex h-8 cursor-pointer items-center gap-2 rounded-chip px-2.5 text-ui',
+                          'flex cursor-pointer items-center gap-2 rounded-chip px-2.5 text-ui',
+                          option.note === undefined ? 'h-8' : 'min-h-8 py-1.5',
                           index === activeIndex
                             ? 'bg-surface-raised text-foreground'
                             : 'text-foreground-muted',
@@ -435,7 +465,16 @@ export function SelectField(props: SelectFieldProps) {
                         )}
                       >
                         {option.leading}
-                        <span className="truncate">{option.label}</span>
+                        {option.note === undefined ? (
+                          <span className="truncate">{option.label}</span>
+                        ) : (
+                          <span className="flex min-w-0 flex-col">
+                            <span className="truncate">{option.label}</span>
+                            <span className="text-caption font-normal text-foreground-subtle">
+                              {option.note}
+                            </span>
+                          </span>
+                        )}
                       </li>,
                     ])}
                   </ul>,
