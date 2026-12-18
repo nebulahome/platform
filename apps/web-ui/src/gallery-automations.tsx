@@ -1,9 +1,10 @@
 /**
  * The automation pages in the gallery, on sample data: the list with every kind of last run, the
  * editor on the board's Evening lights - every lane, a renamed block and one turned off, AND and OR
- * groups with a NOT, the sun, an if/else, a loop and parallel branches - and the three empty
- * states. Development only, like the rest of the gallery: the pages read a cache filled here, and
- * never ask the API.
+ * groups with a NOT, the sun, an if/else, a loop and parallel branches - the editor on "Every
+ * block" (one block of each kind) as it opens, on its History and on a run, the list with no match
+ * and on four pages, and the three empty states. Development only, like the rest of the gallery:
+ * the pages read a cache filled here, and never ask the API.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -12,18 +13,29 @@ import {
   entityIdSchema,
   type AutomationRun,
   type AutomationView,
+  type JsonObject,
   type SceneView,
 } from '@nebulahome/contracts';
 
 import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import { useRunningAutomations } from '@/live/use-running-automations';
+import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
 import { AliasesPage } from '@/routes/library/aliases/aliases-page';
+import type { EditorEntry } from '@/routes/library/automation-row';
 import { TreeEditorPage } from '@/routes/library/automation-tree/tree-editor-page';
 import { AutomationsPage } from '@/routes/library/automations-page';
 import { ScenePage } from '@/routes/library/scene-page';
 import { ScenesPage } from '@/routes/library/scenes-page';
 import { SETTINGS_QUERY_KEYS } from '@/settings/api';
+import {
+  SAMPLE_CALENDAR_ID,
+  everyBlockDefinition,
+  everyBlockEntities,
+} from '@/testing/automation-samples';
+import { sampleCalendars } from '@/testing/calendar-samples';
 import { anArea, anEntity } from '@/testing/fixtures';
+import { aPackage } from '@/testing/package-fixtures';
 
 /**
  * An address, as the format holds one.
@@ -351,9 +363,96 @@ const EVENING_RUNS: AutomationRun[] = [
   },
 ];
 
+/** The time the samples are built at. */
+const NOW = Date.now();
+
+/** The entities "Every block" names. */
+const EVERY_ENTITIES = everyBlockEntities(NOW);
+
+/** "Every block": one block of each kind, to try every panel. */
+const EVERY_ID = '00000000-0000-4000-8000-0000000000e7';
+
+/** The sample with one block of each kind. */
+const EVERY: AutomationView = anAutomation('e7', 'Every block', {
+  id: EVERY_ID,
+  description: 'A sample with one of each block, to try every panel.',
+  isEnabled: false,
+  lastRun: lastRun('failed', 45),
+  // The view carries its document as the JSON it travels as.
+  definition: everyBlockDefinition(EVERY_ENTITIES, NOW) as unknown as JsonObject,
+});
+
+/**
+ * A step of a run of "Every block".
+ *
+ * @param path - The block.
+ * @param kind - Its part of the document.
+ * @param type - Its kind.
+ * @param result - How it went.
+ * @param minutes - How long ago.
+ * @returns The step.
+ */
+const step = (
+  path: string,
+  kind: AutomationRun['trace'][number]['kind'],
+  type: string,
+  result: AutomationRun['trace'][number]['result'],
+  minutes = 45,
+): AutomationRun['trace'][number] => ({
+  path,
+  kind,
+  type,
+  at: ago(minutes),
+  durationMs: kind === 'action' ? 140 : 0,
+  result,
+});
+
+/** Its runs: the latest stopped at the speaker, the one before went to the end. */
+const EVERY_RUNS: AutomationRun[] = [
+  {
+    id: '00000000-0000-4000-8000-0000000000b1',
+    automationId: EVERY_ID,
+    time: ago(45),
+    trigger: { kind: 'entity', entityId: 'binary_sensor.front_door', from: 'off', to: 'on' },
+    result: 'failed',
+    finishedAt: ago(45),
+    durationMs: 1_240,
+    trace: [
+      step('triggers.0', 'trigger', 'entity', 'ok'),
+      ...Array.from({ length: 9 }, (unused, index) =>
+        step(`if.${String(index)}`, 'condition', 'entity', 'true'),
+      ),
+      step('then.0', 'action', 'if', 'true'),
+      step('then.0.then.0', 'action', 'command', 'ok'),
+      step('then.0.then.1', 'action', 'command', 'ok'),
+      step('then.1', 'action', 'sequence', 'ok'),
+      step('then.1.actions.0', 'action', 'command', 'ok'),
+      step('then.1.actions.1', 'action', 'command', 'ok'),
+      step('then.1.actions.2', 'action', 'command', 'ok'),
+      step('then.2', 'action', 'command', 'ok'),
+      step('then.3', 'action', 'command', 'failed'),
+    ],
+    error: 'No reply from the Kitchen speaker within 5000 ms',
+  },
+  {
+    id: '00000000-0000-4000-8000-0000000000b2',
+    automationId: EVERY_ID,
+    time: ago(60 * 20),
+    trigger: { kind: 'manual' },
+    result: 'success',
+    finishedAt: ago(60 * 20),
+    durationMs: 92_400,
+    trace: [step('triggers.12', 'trigger', 'manual', 'ok', 60 * 20)],
+    error: null,
+  },
+];
+
 /** The list: one of each kind of last run, and one never run. */
 const AUTOMATIONS: AutomationView[] = [
   EVENING,
+  EVERY,
+  anAutomation('e8', 'Goodnight', { lastRun: lastRun('success', 60 * 14) }),
+  anAutomation('e9', 'Lights follow presence', { lastRun: lastRun('success', 5) }),
   anAutomation('e2', 'Bathroom fan after a shower', {
     mode: 'restart',
     lastRun: lastRun('success', 90),
@@ -375,6 +474,9 @@ const AUTOMATIONS: AutomationView[] = [
     missingEntities: [],
   }),
 ];
+
+/** The second scene the samples name. */
+const WELCOME_ID = '00000000-0000-4000-8000-0000000000c2';
 
 /** A scene the blocks name. */
 const EVENING_SCENE: SceneView = {
@@ -411,9 +513,29 @@ function automationCache(automations: readonly AutomationView[]): QueryClient {
     pages: [{ items: EVENING_RUNS }],
     pageParams: [undefined],
   });
-  client.setQueryData(LIBRARY_QUERY_KEYS.scenes, automations.length === 0 ? [] : [EVENING_SCENE]);
+  client.setQueryData([...LIBRARY_QUERY_KEYS.automations, EVERY_ID], EVERY);
+  client.setQueryData([...LIBRARY_QUERY_KEYS.automationRuns, EVERY_ID], { items: EVERY_RUNS });
+  client.setQueryData([...LIBRARY_QUERY_KEYS.automationRuns, EVERY_ID, 'history'], {
+    pages: [{ items: EVERY_RUNS }],
+    pageParams: [undefined],
+  });
+  client.setQueryData(
+    LIBRARY_QUERY_KEYS.scenes,
+    automations.length === 0
+      ? []
+      : [
+          EVENING_SCENE,
+          { ...EVENING_SCENE, id: WELCOME_ID, key: 'welcome_guests', name: 'Welcome guests' },
+        ],
+  );
   client.setQueryData(LIBRARY_QUERY_KEYS.aliases, []);
-  client.setQueryData(PACKAGE_QUERY_KEYS.list, []);
+  client.setQueryData(LIBRARY_QUERY_KEYS.webhooks, []);
+  client.setQueryData(PACKAGE_QUERY_KEYS.list, [aPackage({ id: 'music', name: 'Music' })]);
+  client.setQueryData(CALENDAR_QUERY_KEYS.calendars, [
+    ...sampleCalendars().map((calendar, index) =>
+      index === 0 ? { ...calendar, id: SAMPLE_CALENDAR_ID, name: 'Bins' } : calendar,
+    ),
+  ]);
   client.setQueryData(LIBRARY_QUERY_KEYS.devices, []);
   client.setQueryData(LIBRARY_QUERY_KEYS.automationHouse, {
     timeZone: 'Europe/Rome',
@@ -425,6 +547,7 @@ function automationCache(automations: readonly AutomationView[]): QueryClient {
     anArea('living_room', 'room', 'ground_floor', { name: 'Living room' }),
   ]);
   client.setQueryData(LIBRARY_QUERY_KEYS.entities, [
+    ...EVERY_ENTITIES,
     anEntity({
       entityId: 'binary_sensor.lr_motion',
       name: 'Living room motion',
@@ -606,6 +729,41 @@ FULL_CACHE.setQueryData(LIBRARY_QUERY_KEYS.scenes, [SCENE_PAGE]);
 /** The cache of a house with nothing yet. */
 const EMPTY_CACHE = automationCache([]);
 
+/** The ways the many automations' last runs ended, in turn. */
+const MANY_RESULTS: readonly AutomationRun['result'][] = [
+  'success',
+  'success',
+  'condition_not_met',
+  'failed',
+  'success',
+  'cancelled',
+];
+
+/** A house with 61 automations: the list has four pages. */
+const MANY_CACHE = automationCache([
+  ...AUTOMATIONS,
+  ...Array.from({ length: 61 - AUTOMATIONS.length }, (unused, index) =>
+    anAutomation(String(20 + index), `Room ${String(index + 1)} lights`, {
+      isEnabled: index % 5 !== 0,
+      mode: index % 7 === 0 ? 'queued' : 'single',
+      lastRun:
+        index % 9 === 0
+          ? null
+          : lastRun(MANY_RESULTS[index % MANY_RESULTS.length] ?? 'success', 30 * (index + 1)),
+    }),
+  ),
+]);
+
+// The bathroom fan is running: the list rings its row.
+useRunningAutomations.setState({
+  running: new Map([
+    [
+      '00000000-0000-4000-8000-0000000000e2',
+      { runId: '00000000-0000-4000-8000-0000000000f2', since: ago(16) },
+    ],
+  ]),
+});
+
 /**
  * A page of the application, framed the way the shell frames it.
  *
@@ -615,6 +773,7 @@ const EMPTY_CACHE = automationCache([]);
  * @param props.cache - The cache it reads.
  * @param props.children - The page.
  * @param props.nested - Routes under the page's own, shown in its outlet.
+ * @param props.entry - How the editor is opened, as a row of the list opens it.
  * @returns The framed page.
  */
 function Frame(props: {
@@ -625,12 +784,15 @@ function Frame(props: {
 
   /** Routes under the page's own, which it shows in its outlet. */
   readonly nested?: React.ReactNode;
+
+  /** How the editor is opened: on its History, or on a run. */
+  readonly entry?: Omit<EditorEntry, 'morphFrom'>;
 }) {
-  const { path, at, cache, children, nested } = props;
+  const { path, at, cache, children, nested, entry } = props;
 
   return (
     <QueryClientProvider client={cache}>
-      <MemoryRouter initialEntries={[at]}>
+      <MemoryRouter initialEntries={[entry === undefined ? at : { pathname: at, state: entry }]}>
         {/* Wider than the gallery's column: the editor's side column wants a window's width. */}
         <div
           data-sample={at}
@@ -657,6 +819,59 @@ export function AutomationsListSample() {
     <Frame path="/automations" at="/automations" cache={FULL_CACHE}>
       <AutomationsPage />
     </Frame>
+  );
+}
+
+/**
+ * The list in its other states: a search that matches nothing, and a house with four pages.
+ *
+ * @returns The pages.
+ */
+export function AutomationsListStatesSample() {
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <Frame path="/automations" at="/automations?q=sauna" cache={FULL_CACHE}>
+        <AutomationsPage />
+      </Frame>
+      <Frame path="/automations" at="/automations" cache={MANY_CACHE}>
+        <AutomationsPage />
+      </Frame>
+    </div>
+  );
+}
+
+/**
+ * The editor on "Every block", three ways: as it opens, on its History, and on its latest run.
+ *
+ * @returns The pages.
+ */
+export function EveryBlockEditorSample() {
+  const editor = <Route path=":automationId" element={<TreeEditorPage />} />;
+
+  return (
+    <div className="flex w-full flex-col gap-6">
+      <Frame path="/automations" at={`/automations/${EVERY_ID}`} cache={FULL_CACHE} nested={editor}>
+        <AutomationsPage />
+      </Frame>
+      <Frame
+        path="/automations"
+        at={`/automations/${EVERY_ID}`}
+        cache={FULL_CACHE}
+        nested={editor}
+        entry={{ overlay: 'history' }}
+      >
+        <AutomationsPage />
+      </Frame>
+      <Frame
+        path="/automations"
+        at={`/automations/${EVERY_ID}`}
+        cache={FULL_CACHE}
+        nested={editor}
+        entry={{ showRun: 0 }}
+      >
+        <AutomationsPage />
+      </Frame>
+    </div>
   );
 }
 

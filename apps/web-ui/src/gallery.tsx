@@ -165,7 +165,9 @@ import { AliasListSamples, AliasPageSamples } from './gallery-aliases';
 import {
   AutomationEditorSample,
   AutomationsListSample,
+  AutomationsListStatesSample,
   EmptyLibrarySample,
+  EveryBlockEditorSample,
   ScenePageSample,
 } from './gallery-automations';
 import { DeviceParentingSamples } from './gallery-parenting';
@@ -1080,10 +1082,24 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Automations, other states"
+          note="A search that matches nothing (open Filter for the sheet), and 61 automations on four pages. The bathroom fan is running in every list."
+        >
+          <AutomationsListStatesSample />
+        </Section>
+
+        <Section
           title="Automation editor"
           note="The tree editor on the board's Evening lights, over the list it opens from. Click a block to select it; Ctrl+wheel zooms, the wheel pans."
         >
           <AutomationEditorSample />
+        </Section>
+
+        <Section
+          title="Every block"
+          note="One block of each kind: click any block for its panel (Test it, right-click it, switch to Code, then go Back with a change for the leave dialog). Then on its History, and on its latest run, which failed at the speaker. Every panel and test state on its own: pnpm preview:automation."
+        >
+          <EveryBlockEditorSample />
         </Section>
 
         <Section title="Scene page" note="The board's Evening: every kind of member.">
