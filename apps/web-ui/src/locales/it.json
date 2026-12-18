@@ -420,9 +420,49 @@
     }
   },
   "automationTree": {
+    "add": "Aggiungi",
+    "addAction": "Aggiungi un'azione",
+    "addHere": "Aggiungi un passo qui",
+    "block": {
+      "duplicated": "Duplicato",
+      "removed": "Rimosso"
+    },
+    "branches": {
+      "branch": "Ramo {{number}}",
+      "case": "Se “{{value}}”",
+      "do": "Fai",
+      "each": "Ogni volta",
+      "else": "Altrimenti",
+      "forEach": "Per ognuno",
+      "inOrder": "In ordine",
+      "otherwise": "Altrimenti",
+      "repeat": "Ripeti",
+      "then": "Allora"
+    },
+    "canvas": "L'automazione come albero",
     "far": {
       "http": "HTTP",
       "waitFor": "Attendi"
+    },
+    "identity": {
+      "back": "Torna alle automazioni",
+      "blocks_many": "{{count}} blocchi",
+      "blocks_one": "{{count}} blocco",
+      "blocks_other": "{{count}} blocchi",
+      "enabled": "Attiva",
+      "label": "L'automazione",
+      "lastRun": "Ultima esecuzione {{when}}",
+      "missing_many": "Non può partire: mancano {{count}} entità",
+      "missing_one": "Non può partire: manca un'entità",
+      "missing_other": "Non può partire: mancano {{count}} entità",
+      "neverRan": "Mai eseguita",
+      "off": "Off",
+      "offTitle": "Disattivata: le sue attivazioni vengono ignorate",
+      "on": "On",
+      "onTitle": "Attiva: parte quando scattano le sue attivazioni",
+      "running": "In esecuzione · dalle {{time}}",
+      "saveFirst": "Prima salvala",
+      "untitled": "Nuova automazione"
     },
     "kinds": {
       "action": {
@@ -579,6 +619,76 @@
           "label": "Webhook"
         }
       }
+    },
+    "map": "Mappa",
+    "menu": {
+      "delete": "Elimina",
+      "deleteNote": "Rimuovi l'automazione",
+      "duplicate": "Duplica",
+      "duplicateNote": "Una copia da modificare",
+      "export": "Esporta",
+      "exportNote": "Questa automazione come file .json"
+    },
+    "notDeleted": "Non è stata eliminata",
+    "picker": {
+      "action": "Qualcosa da fare, o un blocco che contiene altre azioni.",
+      "addCondition": "Aggiungi una condizione",
+      "condition": "Qualcosa che deve valere prima che agisca.",
+      "trigger": "Qualcosa che avvia l'automazione."
+    },
+    "save": {
+      "addAction": "Aggiungi prima un'azione",
+      "addActionNote": "Senza, non fa niente.",
+      "addTrigger": "Aggiungi prima un'attivazione",
+      "addTriggerNote": "Senza, non parte mai.",
+      "discarded": "Modifiche scartate",
+      "discardedNote": "Torna alla versione salvata.",
+      "saved": "Salvata",
+      "savedNote": "{{name}} è aggiornata con le tue modifiche."
+    },
+    "saveFirst": "Prima salvala",
+    "saveFirstDuplicate": "Una nuova automazione si può duplicare una volta salvata.",
+    "saveFirstRun": "Una nuova automazione si può eseguire una volta salvata.",
+    "start": {
+      "addCondition": "Aggiungi una condizione",
+      "addTrigger": "Aggiungi un'attivazione",
+      "if": "Se",
+      "ifNote": "Controlla prima di agire. Tutte queste.",
+      "ifNoteEmpty": "Facoltativo. Controlla prima di agire.",
+      "then": "Allora",
+      "thenNote": "Cosa fa, in ordine. I blocchi di controllo si diramano.",
+      "when": "Quando",
+      "whenNote": "Cosa la avvia. Basta una di queste."
+    },
+    "switch": {
+      "failed": "Non è stata cambiata",
+      "off": "Disattivata",
+      "offNote": "Le sue attivazioni vengono ignorate finché non la riattivi. Esegui ora funziona comunque.",
+      "on": "Attivata",
+      "onNote": "Parte ogni volta che scatta una sua attivazione."
+    },
+    "tags": {
+      "missing": "Mancante",
+      "off": "Spento"
+    },
+    "unsaved": "Modifiche non salvate",
+    "view": {
+      "details": "Dettagli",
+      "history": "Cronologia",
+      "label": "Viste e azioni",
+      "more": "Altro",
+      "runNow": "Esegui ora"
+    },
+    "zoom": {
+      "fit": "Mostra tutto",
+      "fitKey": "Mostra tutto (1)",
+      "in": "Ingrandisci",
+      "inKey": "Ingrandisci (+)",
+      "label": "Zoom",
+      "map": "Mappa",
+      "out": "Rimpicciolisci",
+      "outKey": "Rimpicciolisci (−)",
+      "resetKey": "Torna al 100% (0)"
     }
   },
   "backup": {
