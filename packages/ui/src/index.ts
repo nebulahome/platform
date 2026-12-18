@@ -354,3 +354,10 @@ export {
   type CanvasPanelSectionProps,
 } from './components/canvas-panel.js';
 export { Island, IslandDivider, type IslandProps } from './components/island.js';
+export {
+  ActionTile,
+  ActionTiles,
+  type ActionTileProps,
+  type ActionTilesProps,
+} from './components/action-tile.js';
+export { RunStrip, type RunStripProps, type RunStripRun } from './components/run-strip.js';

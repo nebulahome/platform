@@ -1271,6 +1271,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Action tiles, weekday presets, run strip"
+          note="A block panel's three tiles (press Test: it works, then comes back); the days with their words and presets; the last runs in a row (dots for slots not filled, a run going on pulses, a new run grows in) and in the run dock (press a bar to draw that run)."
+        >
+          <AutomationKit.TilesAndStripsSample />
+        </Section>
+
+        <Section
           title="Context menu"
           note="Opened at a point: right-click the block, or focus it and press Shift+F10 or the Menu key. A muted heading names what it acts on; shortcuts sit at the row's end."
         >

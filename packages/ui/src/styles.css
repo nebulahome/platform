@@ -1086,6 +1086,38 @@
   }
 }
 
+/* A run going on breathes; a run that has just appeared grows up from the baseline. */
+.run-strip-live {
+  animation: run-strip-beat 1.4s ease-in-out infinite;
+}
+
+@keyframes run-strip-beat {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.run-strip-grow {
+  transform-origin: bottom;
+  animation: run-strip-grow 560ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes run-strip-grow {
+  from {
+    scale: 1 0;
+  }
+}
+
+[data-motion='reduced'] :is(.run-strip-live, .run-strip-grow) {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) :is(.run-strip-live, .run-strip-grow) {
+    animation: none;
+  }
+}
+
 [data-motion='reduced'] :is(.canvas-panel, .canvas-panel-open) {
   transition: none;
 }

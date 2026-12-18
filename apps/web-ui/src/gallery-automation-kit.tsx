@@ -4,7 +4,10 @@
  */
 import { useState } from 'react';
 
+import type { DayOfWeek } from '@nebulahome/contracts';
 import {
+  ActionTile,
+  ActionTiles,
   AppIcon,
   BlockGlyph,
   BlockLaneHead,
@@ -21,9 +24,11 @@ import {
   laneClass,
   NowCard,
   ReadingBar,
+  RunStrip,
   SaveBar,
   Segmented,
   Switch,
+  WeekdayPicker,
 } from '@nebulahome/ui';
 
 /**
@@ -466,6 +471,104 @@ export function CanvasStageSample() {
           Make a change
         </Button>
       )}
+    </div>
+  );
+}
+
+/** The runs the strip samples show, oldest first. */
+const RUNS = [
+  'success',
+  'success',
+  'condition_not_met',
+  'success',
+  'failed',
+  'success',
+  'success',
+  'condition_not_met',
+  'success',
+] as const;
+
+/**
+ * A block panel's tiles (one at work), the weekday picker with its presets, and the run strip in
+ * a row (a few runs, one running, a run arriving) and in the dock (one drawn on the tree).
+ *
+ * @returns The sample.
+ */
+export function TilesAndStripsSample() {
+  const [isTesting, setTesting] = useState(false);
+  const [days, setDays] = useState<DayOfWeek[]>([
+    'monday',
+    'tuesday',
+    'wednesday',
+    'thursday',
+    'friday',
+  ]);
+  const [count, setCount] = useState<number>(RUNS.length);
+  const [current, setCurrent] = useState(`run-${String(RUNS.length - 1)}`);
+  const runs = Array.from({ length: count }, (unused, index) => ({
+    id: `run-${String(index)}`,
+    result: RUNS[index % RUNS.length] ?? 'success',
+    title: `Run ${String(index + 1)}`,
+  }));
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div
+        className={`${laneClass('then')} w-90 rounded-[18px] border border-border-strong bg-surface pt-3`}
+      >
+        <ActionTiles>
+          <ActionTile
+            icon="play"
+            label={isTesting ? 'Testing…' : 'Test'}
+            title="Run only this block, now"
+            isBusy={isTesting}
+            onPress={() => {
+              setTesting(true);
+              setTimeout(() => {
+                setTesting(false);
+              }, 1600);
+            }}
+          />
+          <ActionTile
+            icon="copy-plus"
+            label="Duplicate"
+            title="Duplicate (Ctrl+D)"
+            onPress={IGNORE}
+          />
+          <ActionTile icon="copy" label="Copy" title="Copy (Ctrl+C)" onPress={IGNORE} />
+        </ActionTiles>
+      </div>
+      <div className={`${laneClass('when')} w-90`}>
+        <WeekdayPicker label="Days" value={days} onChange={setDays} hasPresets />
+      </div>
+      <div className="flex items-center gap-6">
+        <RunStrip label="Last runs of Goodnight" runs={runs} />
+        <RunStrip
+          label="Last runs of Heating off with a window open"
+          runs={[
+            ...runs.slice(-6),
+            { id: 'now', result: 'running', title: 'Running · since 16:02' },
+          ]}
+        />
+        <Button
+          variant="ghost"
+          size="compact"
+          onClick={() => {
+            setCount(count + 1);
+          }}
+        >
+          A run arrives
+        </Button>
+      </div>
+      <div className="w-fit rounded-[18px] border border-border-strong bg-glass p-1.5">
+        <RunStrip
+          label="Last runs"
+          size="dock"
+          runs={runs}
+          currentId={current}
+          onPick={setCurrent}
+        />
+      </div>
     </div>
   );
 }

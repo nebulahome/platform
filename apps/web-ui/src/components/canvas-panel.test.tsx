@@ -91,7 +91,9 @@ describe('SaveBar on a canvas', () => {
     );
 
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Redo (Ctrl+Shift+Z)' }).disabled).toBe(true);
+    expect(
+      screen.getByRole('button', { name: 'Redo (Ctrl+Shift+Z)' }).hasAttribute('disabled'),
+    ).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Undo (Ctrl+Z)' }));
     fireEvent.click(screen.getByRole('button', { name: /Save/u }));
