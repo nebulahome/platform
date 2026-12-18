@@ -105,12 +105,18 @@ function BranchRow(props: {
   return (
     <ListRow
       title={
-        <span className="flex items-center gap-2.5">
-          <GroupLabel tone={isDim ? 'subtle' : 'lane'}>{label}</GroupLabel>
+        <span className="flex min-w-0 items-center gap-2.5">
+          <GroupLabel tone={isDim ? 'subtle' : 'lane'} className="shrink-0">
+            {label}
+          </GroupLabel>
           {value === undefined ? null : <Chip>{value}</Chip>}
+          {/* A line, not a count: it sits by the label, where it can shorten. */}
+          {note === undefined ? null : (
+            <span className="truncate text-caption font-normal text-foreground-subtle">{note}</span>
+          )}
         </span>
       }
-      meta={note ?? (blocks === undefined ? undefined : countWords(blocks, t))}
+      meta={blocks === undefined ? undefined : countWords(blocks, t)}
       trailing={trailing}
     />
   );

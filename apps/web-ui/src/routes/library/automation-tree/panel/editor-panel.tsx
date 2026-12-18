@@ -18,6 +18,7 @@ import {
   BlockPanelBody,
   BlockPanelFoot,
   BlockPanelHead,
+  BlockPanelTop,
 } from '@/routes/library/automation-tree/panel/block-panel';
 import {
   DetailsPanelBody,
@@ -90,7 +91,10 @@ export function EditorPanel(props: EditorPanelProps) {
       className={`${laneClass(lane)} absolute top-20 right-4 bottom-4 z-12`}
       head={
         view?.kind === 'block' ? (
-          <BlockPanelHead id={view.id} />
+          <>
+            <BlockPanelHead id={view.id} />
+            <BlockPanelTop id={view.id} onTest={onTest} />
+          </>
         ) : view?.kind === 'details' ? (
           <DetailsPanelHead />
         ) : view?.kind === 'history' ? (
@@ -100,7 +104,7 @@ export function EditorPanel(props: EditorPanelProps) {
       {...(view?.kind === 'block' ? { foot: <BlockPanelFoot id={view.id} /> } : {})}
     >
       {view?.kind === 'block' ? (
-        <BlockPanelBody id={view.id} onTest={onTest} />
+        <BlockPanelBody id={view.id} />
       ) : view?.kind === 'details' ? (
         <DetailsPanelBody />
       ) : view?.kind === 'history' ? (

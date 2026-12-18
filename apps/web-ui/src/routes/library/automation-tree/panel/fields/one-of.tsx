@@ -80,6 +80,8 @@ export function OneOf(props: OneOfProps) {
         label={label}
         isLabelHidden={isLabelHidden}
         tone="lane"
+        // The face shows the chosen option's line too, as the board's dropdowns do.
+        hasNote={options.some((option) => option.note !== undefined)}
         options={options.map((option) => ({
           value: option.value,
           label: option.label,
