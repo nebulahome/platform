@@ -7,6 +7,7 @@ import {
   ADD,
   layoutTree,
   NODE_HEIGHT,
+  pathOf,
   type TreeLayout,
 } from '@/routes/library/automation-tree/layout';
 
@@ -34,7 +35,7 @@ function geometry(then: readonly object[]): unknown {
       ...(node.kind === 'add' ? { slot: node.slot } : {}),
     })),
     edges: tree.edges.map((edge) => ({
-      d: edge.d,
+      d: pathOf(edge.shape),
       ...(edge.isLoop ? { isLoop: true } : {}),
       ...(edge.plus === undefined ? {} : { plus: edge.plus }),
       ...(edge.label === undefined ? {} : { label: edge.label }),

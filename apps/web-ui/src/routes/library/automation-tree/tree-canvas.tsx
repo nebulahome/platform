@@ -4,8 +4,8 @@
  *
  * React Flow only moves the view (AT2): nothing is dragged, connected or selected through it; the
  * places are `layout.ts`'s. The wheel pans, Ctrl or ⌘ with the wheel zooms at the pointer, a pinch
- * zooms, a drag pans. When the tree changes, the blocks slide to their new places and the lines
- * fade in again; on the first drawing nothing moves.
+ * zooms, a drag pans. When the tree changes, the blocks slide to their new places and the lines go
+ * with them; only what is new fades in. On the first drawing nothing moves.
  */
 import '@xyflow/react/dist/base.css';
 
@@ -25,10 +25,7 @@ import { cn } from '@nebulahome/ui';
 
 import { NO_NAMES } from '@/lib/block-summary';
 import { faceOf } from '@/routes/library/automation-tree/block-face';
-import {
-  EdgesLayerNode,
-  OverlayLayerNode,
-} from '@/routes/library/automation-tree/edges/tree-edges';
+import { TreeLinesNode } from '@/routes/library/automation-tree/edges/tree-edges';
 import { useEditor } from '@/routes/library/automation-tree/editor-store';
 import type { TreeLayout } from '@/routes/library/automation-tree/layout';
 import {
@@ -44,8 +41,7 @@ const BORN_MS = 420;
 
 /** The kinds of node the tree draws. */
 const NODE_TYPES = {
-  edges: EdgesLayerNode,
-  overlay: OverlayLayerNode,
+  lines: TreeLinesNode,
   start: StartCardNode,
   thenHead: ThenHeadNode,
   block: BlockTreeNode,
@@ -176,16 +172,8 @@ function TreeMap(props: { readonly layout: TreeLayout; readonly view: TreeView }
 export function TreeCanvas(props: TreeCanvasProps) {
   const { layout, view, isMeasured } = props;
   const { t } = useTranslation();
-  const draft = useEditor((state) => state.draft);
   const born = useEditor((state) => state.born);
   const clearBorn = useEditor((state) => state.clearBorn);
-
-  // Each change of the document draws the lines afresh, which fade in as the blocks slide.
-  const [drawn, setDrawn] = useState({ draft, version: 0 });
-
-  if (drawn.draft !== draft) {
-    setDrawn({ draft, version: drawn.version + 1 });
-  }
 
   // The first drawing stands still: the blocks slide only once the tree is there.
   const [isStill, setStill] = useState(true);
@@ -218,29 +206,21 @@ export function TreeCanvas(props: TreeCanvasProps) {
     };
   }, [born, clearBorn]);
 
-  const nodes = useMemo((): Node[] => {
-    /**
-     * One of the two layers the lines and what sits on them are drawn in.
-     *
-     * @param id - Which.
-     * @returns The node.
-     */
-    const layer = (id: 'edges' | 'overlay'): Node => ({
-      id: `${id}:${String(drawn.version)}`,
-      type: id,
-      position: { x: 0, y: 0 },
-      data: { edges: layout.edges },
-      draggable: false,
-      selectable: false,
-      focusable: false,
-      width: 1,
-      height: 1,
-      ...(drawn.version > 0 ? { className: 'tree-edges-fresh' } : {}),
-    });
-
-    return [
-      layer('edges'),
-      layer('overlay'),
+  const nodes = useMemo(
+    (): Node[] => [
+      // The lines and what sits on them, under the blocks: one layer that stays, and moves them.
+      {
+        id: 'lines',
+        type: 'lines',
+        position: { x: 0, y: 0 },
+        // Still while the blocks are, so the first drawing and its measuring do not move.
+        data: { edges: layout.edges, isStill },
+        draggable: false,
+        selectable: false,
+        focusable: false,
+        width: 1,
+        height: 1,
+      },
       ...layout.nodes.map((node): Node => ({
         id: node.key,
         type: node.kind,
@@ -253,8 +233,9 @@ export function TreeCanvas(props: TreeCanvasProps) {
         width: node.width,
         height: node.height,
       })),
-    ];
-  }, [layout, drawn.version, isStill]);
+    ],
+    [layout, isStill],
+  );
 
   return (
     <ReactFlow

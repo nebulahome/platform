@@ -269,6 +269,7 @@ exports[`the tree layout > draws a Switch with three cases and Otherwise 1`] = `
       "d": "M0 506 L0 514 Q0 524 -10 524 L-370 524 Q-380 524 -380 534 L-380 602",
       "label": {
         "text": {
+          "entityId": "select.mode",
           "kind": "case",
           "value": "Home",
         },
@@ -298,6 +299,7 @@ exports[`the tree layout > draws a Switch with three cases and Otherwise 1`] = `
       "d": "M0 506 L0 514 Q0 524 -10 524 L-90 524 Q-100 524 -100 534 L-100 602",
       "label": {
         "text": {
+          "entityId": "select.mode",
           "kind": "case",
           "value": "Away",
         },
@@ -312,6 +314,7 @@ exports[`the tree layout > draws a Switch with three cases and Otherwise 1`] = `
       "d": "M0 506 L0 514 Q0 524 10 524 L170 524 Q180 524 180 534 L180 602",
       "label": {
         "text": {
+          "entityId": "select.mode",
           "kind": "case",
           "value": "Night",
         },

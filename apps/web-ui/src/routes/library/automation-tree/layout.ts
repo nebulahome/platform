@@ -6,7 +6,10 @@
  * control block's branches side by side under it, joined again below the tallest. Everything is
  * centred on x = 0. The numbers are the mockup's (Appendix C §5), so the tree reads as it was drawn.
  *
- * Pure: the canvas draws what this returns, and React Flow only pans and zooms it.
+ * Pure: the canvas draws what this returns, and React Flow only pans and zooms it. The lines are
+ * given as shapes - where a line starts, turns and ends - rather than as drawn paths, so the canvas
+ * can move a line from one shape to the next as the blocks slide (`edges/edge-motion.ts`); `pathOf`
+ * draws one.
  */
 import type { AutomationAction } from '@nebulahome/contracts';
 
@@ -61,7 +64,7 @@ const LOOPS: ReadonlySet<string> = new Set(['for', 'while', 'do_while']);
 export type BranchLabel =
   | { readonly kind: 'then' | 'else' | 'otherwise' | 'each' | 'forEach' | 'repeat' | 'do' }
   | { readonly kind: 'inOrder' }
-  | { readonly kind: 'case'; readonly value: string }
+  | { readonly kind: 'case'; readonly value: string; readonly entityId: string }
   | { readonly kind: 'branch'; readonly number: number };
 
 /** A box on the tree. */
@@ -89,12 +92,32 @@ export type TreeNode =
       readonly isMain: boolean;
     });
 
+/** A size along the trunk (`m`, down) and across it (`c`). */
+type Size = { readonly m: number; readonly c: number };
+
+/**
+ * A line's shape, in the tree's pixels: straight down; down, across with rounded corners at
+ * `turn`, and down again; or the dashed one from under a loop's branches back up beside it.
+ */
+export type EdgeShape =
+  | { readonly kind: 'straight'; readonly m1: number; readonly m2: number; readonly c: number }
+  | { readonly kind: 'elbow'; readonly from: Size; readonly to: Size; readonly turn: number }
+  | {
+      readonly kind: 'loop';
+      readonly join: number;
+      readonly cc: number;
+      readonly side: number;
+      readonly middle: number;
+      readonly tip: number;
+    };
+
 /** A line between blocks. */
 export type TreeEdge = {
+  /** Who it is, the same from one layout to the next while what it joins stays. */
   readonly key: string;
 
-  /** Its SVG path. */
-  readonly d: string;
+  /** Its shape. */
+  readonly shape: EdgeShape;
 
   /** The block it leads to, which a run must have reached for it to light up; `*` for the trunk. */
   readonly dep: string;
@@ -120,9 +143,6 @@ export type TreeLayout = {
   /** The box round every node and Add button. */
   readonly bounds: Box;
 };
-
-/** A size along the trunk (`m`, down) and across it (`c`). */
-type Size = { readonly m: number; readonly c: number };
 
 /** A branch of a control block. */
 type Branch = {
@@ -154,25 +174,50 @@ function point(m: number, c: number): string {
  * @param m1 - Where it starts.
  * @param m2 - Where it ends.
  * @param c - Across.
+ * @returns The shape.
+ */
+function straight(m1: number, m2: number, c: number): EdgeShape {
+  return { kind: 'straight', m1, m2, c };
+}
+
+/**
+ * A line down that turns across at `turn`, then down again.
+ *
+ * @param from - Where it starts.
+ * @param to - Where it ends.
+ * @param turn - Where it runs across.
+ * @returns The shape.
+ */
+function elbow(from: Size, to: Size, turn: number): EdgeShape {
+  return { kind: 'elbow', from, to, turn };
+}
+
+/**
+ * Draws a straight line down.
+ *
+ * @param m1 - Where it starts.
+ * @param m2 - Where it ends.
+ * @param c - Across.
  * @returns The path.
  */
-function straight(m1: number, m2: number, c: number): string {
+function straightPath(m1: number, m2: number, c: number): string {
   return `M${point(m1, c)} L${point(m2, c)}`;
 }
 
 /**
- * A line down that turns across at `turn` with rounded corners, then down again.
+ * Draws a line down that turns across at `turn` with rounded corners, then down again; straight
+ * when it does not go across.
  *
  * @param from - Where it starts.
  * @param to - Where it ends.
  * @param turn - Where it runs across.
  * @returns The path.
  */
-function elbow(from: Size, to: Size, turn: number): string {
+function elbowPath(from: Size, to: Size, turn: number): string {
   const dc = to.c - from.c;
 
   if (Math.abs(dc) < 0.5) {
-    return straight(from.m, to.m, from.c);
+    return straightPath(from.m, to.m, from.c);
   }
 
   const s = Math.sign(dc);
@@ -193,6 +238,39 @@ function elbow(from: Size, to: Size, turn: number): string {
     `Q${point(turn, to.c)} ${point(turn + s2 * r, to.c)}`,
     `L${point(to.m, to.c)}`,
   ].join(' ');
+}
+
+/** How round a loop's corners are. */
+const LOOP_RADIUS = 10;
+
+/**
+ * Draws a line's shape as an SVG path.
+ *
+ * @param shape - The shape.
+ * @returns The path.
+ */
+export function pathOf(shape: EdgeShape): string {
+  switch (shape.kind) {
+    case 'straight': {
+      return straightPath(shape.m1, shape.m2, shape.c);
+    }
+    case 'elbow': {
+      return elbowPath(shape.from, shape.to, shape.turn);
+    }
+    case 'loop': {
+      const { join, cc, side, middle, tip } = shape;
+      const r = LOOP_RADIUS;
+
+      return [
+        `M${point(join, cc)}`,
+        `L${point(join, side - r)}`,
+        `Q${point(join, side)} ${point(join - r, side)}`,
+        `L${point(middle + r, side)}`,
+        `Q${point(middle, side)} ${point(middle, side - r)}`,
+        `L${point(middle, tip)}`,
+      ].join(' ');
+    }
+  }
 }
 
 /**
@@ -222,7 +300,7 @@ export function branchesOf(block: AutomationAction, path: string): Branch[] | nu
     case 'switch': {
       return [
         ...block.cases.map((branch, index) => ({
-          label: { kind: 'case', value: branch.value } as const,
+          label: { kind: 'case', value: branch.value, entityId: block.entityId } as const,
           list: `${path}.cases.${String(index)}`,
           blocks: branch.actions,
         })),
@@ -313,6 +391,7 @@ function measureList(blocks: readonly AutomationAction[], path: string): Size {
  *
  * @param out - The layout.
  * @param list - The list's path.
+ * @param listKey - Who the list is: the trunk, or a block's branch by the block's id.
  * @param length - How many blocks it holds.
  * @param m - Its centre, down.
  * @param c - Its centre, across.
@@ -321,6 +400,7 @@ function measureList(blocks: readonly AutomationAction[], path: string): Size {
 function placeAdd(
   out: Out,
   list: string,
+  listKey: string,
   length: number,
   m: number,
   c: number,
@@ -331,7 +411,7 @@ function placeAdd(
 
   out.nodes.push({
     kind: 'add',
-    key: `add:${list}`,
+    key: `add:${listKey}`,
     slot: { list, index: length },
     isMain,
     x: c - width / 2,
@@ -353,6 +433,8 @@ function placeAdd(
  * @param options.isMain - The trunk, whose Add is the large one.
  * @param options.isJoined - A branch, whose edge runs on to the join below.
  * @param options.dep - What its first edge depends on.
+ * @param options.key - Who the list is, as its path is not: a path moves when a block before
+ *   it comes or goes, and the list's Add and last line would be drawn afresh rather than slide.
  * @returns Where it ends, and its last block's id.
  */
 function placeList(
@@ -361,13 +443,18 @@ function placeList(
   m0: number,
   cc: number,
   out: Out,
-  options: { readonly isMain?: boolean; readonly isJoined?: boolean; readonly dep: string },
+  options: {
+    readonly isMain?: boolean;
+    readonly isJoined?: boolean;
+    readonly dep: string;
+    readonly key: string;
+  },
 ): { readonly end: number; readonly last: string } {
   const isMain = options.isMain ?? false;
   const isJoined = options.isJoined ?? false;
 
   if (blocks.length === 0) {
-    placeAdd(out, path, 0, m0 + ADD.h / 2, cc, isMain);
+    placeAdd(out, path, options.key, 0, m0 + ADD.h / 2, cc, isMain);
 
     return { end: m0 + ADD.h, last: options.dep };
   }
@@ -382,7 +469,7 @@ function placeList(
     if (index > 0) {
       out.edges.push({
         key: `seq:${id}`,
-        d: straight(previous, m, cc),
+        shape: straight(previous, m, cc),
         dep: id,
         isLoop: false,
         plus: { slot: { list: path, index }, x: cc, y: (previous + m) / 2 },
@@ -397,12 +484,12 @@ function placeList(
   const addAt = previous + GAPS.tail / 2 + (isJoined ? 0 : 10);
 
   out.edges.push({
-    key: `tail:${path}`,
-    d: straight(previous, isJoined ? previous + GAPS.tail : addAt, cc),
+    key: `tail:${options.key}`,
+    shape: straight(previous, isJoined ? previous + GAPS.tail : addAt, cc),
     dep: last,
     isLoop: false,
   });
-  placeAdd(out, path, blocks.length, addAt, cc, isMain);
+  placeAdd(out, path, options.key, blocks.length, addAt, cc, isMain);
 
   return { end: previous + GAPS.tail, last };
 }
@@ -458,7 +545,7 @@ function placeNode(
     c += across + GAPS.bgap;
     out.edges.push({
       key: `out:${id}:${String(index)}`,
-      d: elbow({ m: header, c: cc }, { m: branchTop, c: centre }, header + GAPS.bus),
+      shape: elbow({ m: header, c: cc }, { m: branchTop, c: centre }, header + GAPS.bus),
       dep: first === undefined ? id : blockIdOf(first),
       isLoop: false,
       label: { text: branch.label, x: centre, y: header + GAPS.lab },
@@ -470,11 +557,12 @@ function placeNode(
     const placed = placeList(branch.blocks, branch.list, branchTop, centre, out, {
       isJoined: true,
       dep: id,
+      key: `${id}:${String(index)}`,
     });
 
     out.edges.push({
       key: `in:${id}:${String(index)}`,
-      d: elbow({ m: placed.end, c: centre }, { m: join, c: cc }, join - GAPS.mt),
+      shape: elbow({ m: placed.end, c: centre }, { m: join, c: cc }, join - GAPS.mt),
       dep: placed.last,
       isLoop: false,
       ...(index === 0 ? { join: { x: cc, y: join } } : {}),
@@ -482,20 +570,16 @@ function placeNode(
   }
 
   if (isLoop) {
-    const side = cc + Math.max(NODE_WIDTH, size.across - 2 * GAPS.loop) / 2 + 14;
-    const middle = m0 + NODE_HEIGHT / 2;
-    const r = 10;
-
     out.edges.push({
       key: `loop:${id}`,
-      d: [
-        `M${point(join, cc)}`,
-        `L${point(join, side - r)}`,
-        `Q${point(join, side)} ${point(join - r, side)}`,
-        `L${point(middle + r, side)}`,
-        `Q${point(middle, side)} ${point(middle, side - r)}`,
-        `L${point(middle, cc + NODE_WIDTH / 2 + 6)}`,
-      ].join(' '),
+      shape: {
+        kind: 'loop',
+        join,
+        cc,
+        side: cc + Math.max(NODE_WIDTH, size.across - 2 * GAPS.loop) / 2 + 14,
+        middle: m0 + NODE_HEIGHT / 2,
+        tip: cc + NODE_WIDTH / 2 + 6,
+      },
       dep: id,
       isLoop: true,
     });
@@ -526,7 +610,12 @@ export function layoutTree(draft: AutomationDraft, startHeight: number): TreeLay
 
   const headTop = startHeight + 56;
 
-  out.edges.push({ key: 'start', d: straight(startHeight, headTop, 0), dep: '*', isLoop: false });
+  out.edges.push({
+    key: 'start',
+    shape: straight(startHeight, headTop, 0),
+    dep: '*',
+    isLoop: false,
+  });
   out.nodes.push({
     kind: 'thenHead',
     key: 'thenHead',
@@ -540,7 +629,7 @@ export function layoutTree(draft: AutomationDraft, startHeight: number): TreeLay
 
   out.edges.push({
     key: 'trunk',
-    d: straight(headTop + THEN_HEAD.height, trunkTop, 0),
+    shape: straight(headTop + THEN_HEAD.height, trunkTop, 0),
     dep: first === undefined ? '*' : blockIdOf(first),
     isLoop: false,
     ...(first === undefined
@@ -553,7 +642,7 @@ export function layoutTree(draft: AutomationDraft, startHeight: number): TreeLay
           },
         }),
   });
-  placeList(draft.then, 'then', trunkTop, 0, out, { isMain: true, dep: '*' });
+  placeList(draft.then, 'then', trunkTop, 0, out, { isMain: true, dep: '*', key: 'then' });
 
   let x0 = Infinity;
   let y0 = Infinity;

@@ -2,10 +2,11 @@
  * The lines of an automation's tree, and what sits on them: the branches' names and the + where a
  * block can go in.
  *
- * Two layers under the blocks, as the tree is drawn (Appendix C §5.5): the lines in one SVG - 2 px
+ * One layer under the blocks, as the tree is drawn (Appendix C §5.5): the lines in an SVG - 2 px
  * at any zoom, rounded at the turns, a dot where branches join, a dashed line with an arrow back
- * up to a loop - and over them the labels, masked on the ground, and the + buttons. Both are laid
- * out by `layout.ts`; after a change the lines fade in again as the blocks slide to their places.
+ * up to a loop - and over them the labels, masked on the ground, and the + buttons. All laid out
+ * by `layout.ts`, and moved with the blocks by `edge-motion.ts`: a line, a label or a + that stays
+ * through a change slides with them; only a new one fades in.
  */
 import { useStore, type NodeProps } from '@xyflow/react';
 import { useId } from 'react';
@@ -13,89 +14,33 @@ import { useTranslation } from 'react-i18next';
 
 import { AppIcon, cn, GroupLabel, IconButton, laneClass } from '@nebulahome/ui';
 
-import type { BranchLabel, TreeEdge } from '@/routes/library/automation-tree/layout';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { useEditorHouse } from '@/routes/library/automation/editor-house';
+import { stateLabel } from '@/routes/library/automation/state-choices';
+import { useEdgeMotion } from '@/routes/library/automation-tree/edges/edge-motion';
+import { pathOf, type BranchLabel, type TreeEdge } from '@/routes/library/automation-tree/layout';
 import { useRunTrace } from '@/routes/library/automation-tree/trace/use-run-trace';
 import { useTreeActions } from '@/routes/library/automation-tree/tree-context';
 import { FAR_ZOOM } from '@/routes/library/automation-tree/tree-view';
 
-/** A layer's data: the tree's edges. */
-type LayerProps = NodeProps & {
-  readonly data: { readonly edges: readonly TreeEdge[] };
+/** The layer's data: the tree's lines, and whether they stand still as the blocks do. */
+type LinesProps = NodeProps & {
+  readonly data: { readonly edges: readonly TreeEdge[]; readonly isStill: boolean };
 };
 
 /**
- * The lines.
- *
- * @param props - The node, the edges as data.
- * @returns The SVG.
- */
-export function EdgesLayerNode(props: LayerProps) {
-  const arrow = useId();
-  const trace = useRunTrace();
-
-  /**
-   * Whether the run drawn walked an edge: the block it leads to ran; the trunk, unless the run
-   * was skipped.
-   *
-   * @param dep - The block the edge leads to.
-   * @returns True when it was walked.
-   */
-  const isWalked = (dep: string): boolean =>
-    trace !== null && (dep === '*' ? !trace.isSkipped : trace.tags.has(dep));
-
-  return (
-    <svg aria-hidden="true" className="tree-edges pointer-events-none size-px overflow-visible">
-      <defs>
-        <marker
-          id={arrow}
-          viewBox="0 0 10 10"
-          refX="7"
-          refY="5"
-          markerWidth="7"
-          markerHeight="7"
-          orient="auto-start-reverse"
-        >
-          <path d="M1 1 L8 5 L1 9" fill="none" strokeWidth="1.6" className="stroke-lamp/66" />
-        </marker>
-      </defs>
-      {props.data.edges.map((edge) => (
-        <g key={edge.key}>
-          <path
-            d={edge.d}
-            data-dep={edge.dep}
-            fill="none"
-            strokeWidth="2"
-            vectorEffect="non-scaling-stroke"
-            className={cn(
-              'transition-[stroke] duration-200',
-              edge.isLoop ? '[stroke-dasharray:5_5]' : undefined,
-              trace === null
-                ? edge.isLoop
-                  ? 'stroke-lamp/45'
-                  : 'stroke-border-strong'
-                : isWalked(edge.dep)
-                  ? 'stroke-success/70'
-                  : 'stroke-border',
-            )}
-            {...(edge.isLoop ? { markerEnd: `url(#${arrow})` } : {})}
-          />
-          {edge.join === undefined ? null : (
-            <circle cx={edge.join.x} cy={edge.join.y} r="3.5" className="fill-border-strong" />
-          )}
-        </g>
-      ))}
-    </svg>
-  );
-}
-
-/**
- * What a branch is called.
+ * What a branch is called: a Switch's case by the state's own name, as its panel says it.
  *
  * @param label - The branch's label.
  * @param t - The translator.
+ * @param house - The house, for a case's entity.
  * @returns The words.
  */
-function branchWords(label: BranchLabel, t: ReturnType<typeof useTranslation>['t']): string {
+function branchWords(
+  label: BranchLabel,
+  t: ReturnType<typeof useTranslation>['t'],
+  house: ReturnType<typeof useEditorHouse>,
+): string {
   switch (label.kind) {
     case 'then': {
       return t('automationTree.branches.then', 'Then');
@@ -104,7 +49,9 @@ function branchWords(label: BranchLabel, t: ReturnType<typeof useTranslation>['t
       return t('automationTree.branches.else', 'Else');
     }
     case 'case': {
-      return t('automationTree.branches.case', 'When “{{value}}”', { value: label.value });
+      return t('automationTree.branches.case', 'When “{{value}}”', {
+        value: label.value === '' ? '…' : stateLabel(label.value, house.entityOf(label.entityId)),
+      });
     }
     case 'otherwise': {
       return t('automationTree.branches.otherwise', 'Otherwise');
@@ -131,54 +78,114 @@ function branchWords(label: BranchLabel, t: ReturnType<typeof useTranslation>['t
 }
 
 /**
- * The branches' names and the + buttons over the lines.
+ * The lines, the branches' names and the + buttons.
  *
- * @param props - The node, the edges as data.
+ * @param props - The node, the lines as data.
  * @returns The layer.
  */
-export function OverlayLayerNode(props: LayerProps) {
+export function TreeLinesNode(props: LinesProps) {
   const { t } = useTranslation();
+  const arrow = useId();
+  const house = useEditorHouse();
+  const trace = useRunTrace();
   const { pick } = useTreeActions();
   const isFar = useStore((state) => state.transform[2] < FAR_ZOOM);
+  const isReduced = useReducedMotion();
+  const edges = useEdgeMotion(props.data.edges, isReduced || props.data.isStill);
+
+  /**
+   * Whether the run drawn walked a line: the block it leads to ran; the trunk, unless the run was
+   * skipped.
+   *
+   * @param dep - The block the line leads to.
+   * @returns True when it was walked.
+   */
+  const isWalked = (dep: string): boolean =>
+    trace !== null && (dep === '*' ? !trace.isSkipped : trace.tags.has(dep));
 
   return (
-    <div className={cn(laneClass('control'), 'tree-edges relative size-px')}>
-      {props.data.edges.map((edge) => (
-        <span key={edge.key}>
-          {edge.label === undefined ? null : (
-            <span
-              className="pointer-events-none absolute -translate-1/2 bg-well px-1.5 whitespace-nowrap"
-              // eslint-disable-next-line react/forbid-dom-props -- where the layout put it
-              style={{ left: edge.label.x, top: edge.label.y }}
-            >
-              <GroupLabel tone="lane" className={isFar ? 'text-[24px]/[30px]' : undefined}>
-                {branchWords(edge.label.text, t)}
-              </GroupLabel>
-            </span>
-          )}
-          {edge.plus === undefined || isFar ? null : (
-            <span
-              className="absolute -translate-1/2"
-              // eslint-disable-next-line react/forbid-dom-props -- where the layout put it
-              style={{ left: edge.plus.x, top: edge.plus.y }}
-            >
-              <IconButton
-                size="small"
-                variant="raised"
-                label={t('automationTree.addHere', 'Add a step here')}
-                title={t('automationTree.addHere', 'Add a step here')}
-                onClick={() => {
-                  if (edge.plus !== undefined) {
-                    pick(edge.plus.slot);
-                  }
-                }}
+    <div className={cn(laneClass('control'), 'relative size-px')}>
+      <svg aria-hidden="true" className="pointer-events-none absolute size-px overflow-visible">
+        <defs>
+          <marker
+            id={arrow}
+            viewBox="0 0 10 10"
+            refX="7"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M1 1 L8 5 L1 9" fill="none" strokeWidth="1.6" className="stroke-lamp/66" />
+          </marker>
+        </defs>
+        {edges.map((edge) => (
+          <g key={edge.key} className="tree-line-in">
+            <path
+              d={pathOf(edge.shape)}
+              data-dep={edge.dep}
+              fill="none"
+              strokeWidth="2"
+              vectorEffect="non-scaling-stroke"
+              className={cn(
+                'transition-[stroke] duration-200',
+                edge.isLoop ? '[stroke-dasharray:5_5]' : undefined,
+                trace === null
+                  ? edge.isLoop
+                    ? 'stroke-lamp/45'
+                    : 'stroke-border-strong'
+                  : isWalked(edge.dep)
+                    ? 'stroke-success/70'
+                    : 'stroke-border',
+              )}
+              {...(edge.isLoop ? { markerEnd: `url(#${arrow})` } : {})}
+            />
+            {edge.join === undefined ? null : (
+              <circle cx={edge.join.x} cy={edge.join.y} r="3.5" className="fill-border-strong" />
+            )}
+          </g>
+        ))}
+      </svg>
+      {edges.map((edge) =>
+        edge.label === undefined ? null : (
+          <span
+            key={`label:${edge.key}`}
+            className="tree-line-in pointer-events-none absolute -translate-1/2 bg-well px-1.5 whitespace-nowrap"
+            // eslint-disable-next-line react/forbid-dom-props -- where the layout put it, moving
+            style={{ left: edge.label.x, top: edge.label.y }}
+          >
+            <GroupLabel tone="lane" className={isFar ? 'text-[24px]/[30px]' : undefined}>
+              {branchWords(edge.label.text, t, house)}
+            </GroupLabel>
+          </span>
+        ),
+      )}
+      {isFar
+        ? null
+        : edges.map((edge) => {
+            const { plus } = edge;
+
+            return plus === undefined ? null : (
+              <span
+                key={`plus:${edge.key}`}
+                className="tree-line-in absolute -translate-1/2"
+                // eslint-disable-next-line react/forbid-dom-props -- where the layout put it, moving
+                style={{ left: plus.x, top: plus.y }}
               >
-                <AppIcon id="plus" size={12} />
-              </IconButton>
-            </span>
-          )}
-        </span>
-      ))}
+                <IconButton
+                  size="small"
+                  variant="raised"
+                  label={t('automationTree.addHere', 'Add a step here')}
+                  title={t('automationTree.addHere', 'Add a step here')}
+                  onClick={() => {
+                    pick(plus.slot);
+                  }}
+                >
+                  <AppIcon id="plus" size={12} />
+                </IconButton>
+              </span>
+            );
+          })}
     </div>
   );
 }
