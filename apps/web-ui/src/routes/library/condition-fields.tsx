@@ -28,6 +28,7 @@ import {
   Segmented,
   SelectField,
   TextField,
+  TimeField,
   WeekdayPicker,
 } from '@nebulahome/ui';
 
@@ -123,29 +124,25 @@ function TimeConditionFields(props: {
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
+        <TimeField
           label={t('library.conditionFields.from', 'From')}
           size="compact"
-          type="time"
-          className="font-mono"
           value={from ?? ''}
-          onChange={(event) => {
-            setEnd('from', event.target.value);
+          onChange={(clock) => {
+            setEnd('from', clock);
           }}
         />
-        <TextField
+        <TimeField
           label={t('library.conditionFields.to', 'To')}
           size="compact"
-          type="time"
-          className="font-mono"
           hint={
             from !== undefined && to !== undefined && crossesMidnight(from, to)
               ? t('library.conditionFields.endsTheNextMorning', 'Ends the next morning.')
               : undefined
           }
           value={to ?? ''}
-          onChange={(event) => {
-            setEnd('to', event.target.value);
+          onChange={(clock) => {
+            setEnd('to', clock);
           }}
         />
       </div>
