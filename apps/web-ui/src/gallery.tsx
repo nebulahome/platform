@@ -134,7 +134,6 @@ import {
   useFirstRunStep,
 } from '@/routes/first-run';
 import { AliasFormulaField } from '@/routes/library/alias-formula-field';
-import { AutomationEditor } from '@/routes/library/automation-editor';
 import { rowsOf } from '@/routes/library/broker-matter/matter-rows';
 import { JoinAnimation } from '@/routes/library/broker-matter/matter-steps';
 import { NetworkGraph } from '@/routes/library/broker-matter/network-graph';
@@ -2021,19 +2020,6 @@ function Gallery() {
               </div>
             </MemoryRouter>
           </QueryClientProvider>
-        </Section>
-
-        <Section
-          title="Automation editor"
-          note="The real screen, mounted here because the route behind it needs a session. Reading entities fails without one, which is the path where the entity fields fall back to being typed."
-        >
-          <div className="h-[38rem] w-full overflow-hidden rounded-panel border border-border">
-            <MemoryRouter initialEntries={['/automations/new']}>
-              <QueryClientProvider client={new QueryClient()}>
-                <AutomationEditor />
-              </QueryClientProvider>
-            </MemoryRouter>
-          </div>
         </Section>
 
         <Section
