@@ -67,7 +67,11 @@ export function CanvasPanel(props: CanvasPanelProps) {
     >
       <div key={viewKey} className="canvas-panel-view flex min-h-0 grow flex-col">
         {head}
-        <div className="min-h-0 grow overflow-y-auto overscroll-contain">{children}</div>
+        {/* The scrollbar's room is kept whether or not one is drawn: what the panel holds does not
+            narrow, and slide, the moment it grows taller than the panel. */}
+        <div className="min-h-0 grow scrollbar-stable overflow-y-auto overscroll-contain">
+          {children}
+        </div>
         {foot === undefined ? null : (
           <div className="flex shrink-0 items-center gap-2 border-t border-border px-4 py-3">
             {foot}

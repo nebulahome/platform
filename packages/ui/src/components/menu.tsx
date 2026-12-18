@@ -8,6 +8,10 @@
  * well as a mouse.
  *
  * Shared by {@link OverflowMenu} and {@link MenuButton}, which differ only in their button.
+ *
+ * The list is placed against its button and portalled out (`anchored-list.ts`), as a dropdown's
+ * is: a menu whose button sits in a surface of its own - an island over a canvas, a card with a
+ * stacking context - would otherwise open under whatever stacks above that surface.
  */
 import {
   useEffect,
@@ -22,6 +26,7 @@ import {
 import { createPortal } from 'react-dom';
 
 import type { UiIconId } from '../icons/ui-set.js';
+import { hostFor, useAnchoredPlacement } from '../lib/anchored-list.js';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
@@ -94,6 +99,9 @@ export type MenuProps = {
   readonly className?: string | undefined;
 };
 
+/** The tallest a menu gets before its choices scroll: room for six described ones. */
+const MAX_MENU_HEIGHT = 420;
+
 /**
  * Renders a button and the list it opens.
  *
@@ -102,9 +110,19 @@ export type MenuProps = {
  */
 export function Menu(props: MenuProps) {
   const { items, trigger, align = 'end', width = 'narrow', className } = props;
-  const [isOpen, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  // What the list hangs off: the button, when the trigger hands it `buttonRef`, else the element
+  // round the trigger - as wide as the button, or the row it stretches across.
+  const anchorRef = useRef<HTMLElement | null>(null);
+  const list = useAnchoredPlacement(anchorRef, MAX_MENU_HEIGHT);
+  const { placement } = list;
+  const isOpen = placement !== null;
+
+  // Where the list is mounted, read off the button as it opens: the dialog it is in, or the body.
+  const [host, setHost] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     if (isOpen) {
@@ -114,9 +132,20 @@ export function Menu(props: MenuProps) {
     }
   }, [isOpen]);
 
+  /** Opens the list against the button. */
+  const open = (): void => {
+    const anchor = buttonRef.current ?? wrapperRef.current;
+
+    if (anchor !== null) {
+      anchorRef.current = anchor;
+      setHost(hostFor(anchor));
+      list.open();
+    }
+  };
+
   /** Closes the list and gives the focus back to the button. */
   const close = (): void => {
-    setOpen(false);
+    list.close();
     buttonRef.current?.focus();
   };
 
@@ -148,47 +177,72 @@ export function Menu(props: MenuProps) {
   };
 
   /**
-   * Closes the list when the focus leaves the button and the list both.
+   * Closes the list when the focus leaves the button and the list both. The list is portalled out
+   * of this element, so it is asked as well: its focus events still bubble here through React.
    *
    * @param event - The focus leaving an element inside.
    */
   const onBlur = (event: FocusEvent<HTMLDivElement>): void => {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      setOpen(false);
+    const next = event.relatedTarget;
+
+    if (!event.currentTarget.contains(next) && !(listRef.current?.contains(next) ?? false)) {
+      list.close();
     }
   };
 
   return (
-    <div className={cn('relative', className)} onBlur={onBlur}>
+    <div ref={wrapperRef} className={cn('relative', className)} onBlur={onBlur}>
       {trigger({
         isOpen,
         buttonRef,
 
         /** Opens or closes the list. */
         toggle: () => {
-          setOpen(!isOpen);
+          if (isOpen) {
+            list.close();
+          } else {
+            open();
+          }
         },
       })}
 
-      {isOpen ? (
-        <div
-          ref={listRef}
-          role="menu"
-          tabIndex={-1}
-          onKeyDown={onKeyDown}
-          className={cn(
-            'absolute top-full z-30 mt-1.5 flex animate-rise flex-col',
-            MENU_SURFACE,
-            align === 'end' ? 'right-0' : 'left-0',
-            // As wide as its words: left to itself it is sized from the button it hangs off.
-            width === 'wide' ? 'w-72' : 'w-max max-w-72 min-w-48',
+      {placement === null || host === null
+        ? null
+        : createPortal(
+            <div
+              ref={listRef}
+              role="menu"
+              tabIndex={-1}
+              onKeyDown={onKeyDown}
+              /* eslint-disable-next-line react/forbid-dom-props -- a position measured from the
+                 button as the menu opens, and again whenever anything under it scrolls: a value
+                 no class can carry (RULES.md 15.3). */
+              style={{
+                position: 'fixed',
+                maxHeight: placement.maxHeight,
+                ...(align === 'end'
+                  ? {
+                      right:
+                        globalThis.document.documentElement.clientWidth -
+                        (placement.left + placement.width),
+                    }
+                  : { left: placement.left }),
+                ...(placement.top === undefined ? {} : { top: placement.top }),
+                ...(placement.bottom === undefined ? {} : { bottom: placement.bottom }),
+              }}
+              className={cn(
+                'z-50 flex animate-rise flex-col overflow-y-auto',
+                MENU_SURFACE,
+                // As wide as its words: left to itself it is sized from the button it hangs off.
+                width === 'wide' ? 'w-72' : 'w-max max-w-72 min-w-48',
+              )}
+            >
+              {items.map((item) => (
+                <MenuRow key={item.label} item={item} onChoose={close} />
+              ))}
+            </div>,
+            host,
           )}
-        >
-          {items.map((item) => (
-            <MenuRow key={item.label} item={item} onChoose={close} />
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }

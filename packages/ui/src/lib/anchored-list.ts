@@ -1,7 +1,8 @@
 /**
  * Where a list that hangs off a control should sit, and where it should be mounted.
  *
- * Shared by the dropdown and the tag field, which both open a list under a control they own.
+ * Shared by the dropdown, the tag field and the menu, which all open a list under a control they
+ * own.
  * The list is `position: fixed`, measured against the control and rendered through a portal,
  * so no ancestor has to make room for it; it opens upward when there is no room below; and it
  * is re-measured while open, because these sit in panels that scroll.
@@ -151,9 +152,14 @@ export type AnchoredList = {
  * never disagree. Opening measures once; scrolling or resizing anything measures again.
  *
  * @param anchor - The control the list hangs off.
+ * @param maxListHeight - The tallest the list may get; a menu of described choices is taller
+ *   than a dropdown.
  * @returns The placement, and how to open and shut the list.
  */
-export function useAnchoredPlacement(anchor: RefObject<HTMLElement | null>): AnchoredList {
+export function useAnchoredPlacement(
+  anchor: RefObject<HTMLElement | null>,
+  maxListHeight: number = MAX_LIST_HEIGHT,
+): AnchoredList {
   const [placement, setPlacement] = useState<Placement | null>(null);
   const isOpen = placement !== null;
 
@@ -167,7 +173,7 @@ export function useAnchoredPlacement(anchor: RefObject<HTMLElement | null>): Anc
       const element = anchor.current;
 
       if (element !== null) {
-        setPlacement(placeUnder(element));
+        setPlacement(placeUnder(element, maxListHeight));
       }
     };
 
@@ -180,15 +186,15 @@ export function useAnchoredPlacement(anchor: RefObject<HTMLElement | null>): Anc
       globalThis.removeEventListener('scroll', follow, true);
       globalThis.removeEventListener('resize', follow);
     };
-  }, [anchor, isOpen]);
+  }, [anchor, isOpen, maxListHeight]);
 
   const open = useCallback((): void => {
     const element = anchor.current;
 
     if (element !== null) {
-      setPlacement(placeUnder(element));
+      setPlacement(placeUnder(element, maxListHeight));
     }
-  }, [anchor]);
+  }, [anchor, maxListHeight]);
 
   const close = useCallback((): void => {
     setPlacement(null);
