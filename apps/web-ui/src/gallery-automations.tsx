@@ -81,7 +81,24 @@ function anAutomation(
     recentRuns: [],
     missingEntities: [],
     ...overrides,
+    ...(overrides.recentRuns === undefined && overrides.lastRun
+      ? { recentRuns: recentRunsEnding(overrides.lastRun.result) }
+      : {}),
   };
+}
+
+/**
+ * The last runs of a sample, ending in the given result: eight that did their job, one skipped.
+ *
+ * @param last - How the newest ended.
+ * @returns Nine runs, oldest first.
+ */
+function recentRunsEnding(last: AutomationRun['result']): AutomationView['recentRuns'] {
+  return Array.from({ length: 9 }, (unused, index) => ({
+    id: `00000000-0000-4000-8000-0000000001${String(index).padStart(2, '0')}`,
+    time: ago((9 - index) * 600),
+    result: index === 8 ? last : index === 3 ? 'condition_not_met' : 'success',
+  }));
 }
 
 /**

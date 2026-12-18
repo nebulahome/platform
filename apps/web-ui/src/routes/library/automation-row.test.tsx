@@ -1,5 +1,6 @@
 /**
- * One automation, as the list draws it.
+ * One automation, as the list draws it: its icon and name over its description, how its last run
+ * went or that it runs now, its strip of last runs, its mode, its switch and its menu.
  *
  * The case that matters most is the malformed one. `definition` is a `jsonb` column that existed
  * before anything validated it, so a row written by an earlier build — or by hand, or by a
@@ -7,13 +8,13 @@
  * it, and the page then shows nothing rather than showing the other nine automations, which is
  * the failure people report as "automations is broken".
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import { entityIdSchema, type AutomationView } from '@nebulahome/contracts';
 
-import { AutomationRow } from './automation-row';
+import { AutomationRow, type AutomationRowProps } from './automation-row';
 
 /**
  * An entity address, as the type system insists on having one.
@@ -28,7 +29,7 @@ const AUTOMATION: AutomationView = {
   id: '00000000-0000-4000-8000-000000000001',
   key: 'evening_lights',
   name: 'Evening lights',
-  description: '',
+  description: 'Warm light when someone comes in after sunset.',
   definition: {
     triggers: [{ type: 'time', at: { kind: 'solar', event: 'sunset', offsetMinutes: -15 } }],
     conditions: [{ type: 'state', entityId: entity('person.mattia'), state: 'home' }],
@@ -52,142 +53,153 @@ const AUTOMATION: AutomationView = {
 };
 
 /**
- * Renders one row with the handlers stubbed.
+ * Renders one row with its handlers stubbed.
  *
  * @param automation - What to draw.
- * @returns The two handlers, for asserting against.
+ * @param more - The row's other props.
+ * @returns The handlers, for asserting against.
  */
-function renderRow(automation: AutomationView) {
-  const onEdit = vi.fn();
+function renderRow(automation: AutomationView, more: Partial<AutomationRowProps> = {}) {
+  const onOpen = vi.fn();
   const onToggle = vi.fn();
-  const onRemove = vi.fn();
+  const onDelete = vi.fn();
 
   render(
     <MemoryRouter>
-      <AutomationRow
-        automation={automation}
-        isBusy={false}
-        onEdit={onEdit}
-        onToggle={onToggle}
-        onRemove={onRemove}
-      />
+      <ul>
+        <AutomationRow
+          automation={automation}
+          isBusy={false}
+          menu={[{ label: 'Delete', tone: 'danger', onSelect: onDelete }]}
+          onOpen={onOpen}
+          onToggle={onToggle}
+          {...more}
+        />
+      </ul>
     </MemoryRouter>,
   );
 
-  return { onEdit, onToggle, onRemove };
+  return { onOpen, onToggle, onDelete };
 }
 
+/**
+ * A run of the strip.
+ *
+ * @param minute - When, past 18:00.
+ * @param result - How it ended.
+ * @returns The run.
+ */
+const run = (minute: number, result: AutomationView['recentRuns'][number]['result']) => ({
+  id: `00000000-0000-4000-8000-0000000000${String(minute).padStart(2, '0')}`,
+  time: new Date(Date.UTC(2026, 11, 18, 18, minute)),
+  result,
+});
+
 describe('AutomationRow', () => {
-  it('reads the whole chain on one line', () => {
-    renderRow(AUTOMATION);
+  it('names it over its description, and opens the editor from anywhere on the row', () => {
+    const { onOpen } = renderRow(AUTOMATION);
 
-    expect(screen.getAllByText('Sunset, 15 min before').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('1 condition').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Hallway ceiling · turn on').length).toBeGreaterThan(0);
+    expect(screen.getByText('Evening lights')).toBeTruthy();
+    expect(screen.getByText('Warm light when someone comes in after sunset.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Evening lights' }));
+
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(Object.keys(onOpen.mock.calls[0]?.[0] as object)).toEqual(['morphFrom']);
   });
 
-  it('turns it off from its switch, which says whether it is on', () => {
-    const { onToggle } = renderRow(AUTOMATION);
-    const enabled = screen.getByRole('switch', { name: 'Evening lights enabled' });
+  it('says it names an entity the house does not have, in place of its description', () => {
+    renderRow({ ...AUTOMATION, missingEntities: [entity('light.porch')] });
 
-    expect(enabled.getAttribute('aria-checked')).toBe('true');
-
-    fireEvent.click(enabled);
-
-    expect(onToggle).toHaveBeenCalledWith(false);
+    expect(screen.getByText(/does not have: it does not run/u)).toBeTruthy();
+    expect(screen.queryByText('Warm light when someone comes in after sunset.')).toBeNull();
   });
 
-  it('turns on what is off', () => {
-    const { onToggle } = renderRow({ ...AUTOMATION, isEnabled: false });
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Evening lights enabled' }));
-
-    expect(onToggle).toHaveBeenCalledWith(true);
-  });
-
-  it('opens the rule from its name, and edits or deletes it from its menu', () => {
-    const { onEdit } = renderRow(AUTOMATION);
-
-    expect(screen.getByRole('link', { name: 'Evening lights' }).getAttribute('href')).toBe(
-      '/automations/00000000-0000-4000-8000-000000000001',
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: 'More for Evening lights' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Edit' }));
-
-    expect(onEdit).toHaveBeenCalledOnce();
-  });
-
-  it('shows a dash for a rule that has never run, and says so on hover', () => {
-    renderRow(AUTOMATION);
-
-    expect(screen.getAllByText('—').length).toBeGreaterThan(0);
-    expect(screen.getAllByTitle('Not run yet').length).toBeGreaterThan(0);
-  });
-
-  it('says how its last run went: skipped when its checks said no, failed in red', () => {
-    renderRow({
+  it('opens the editor on its last run, and says it never ran when it has not', () => {
+    const { onOpen } = renderRow({
       ...AUTOMATION,
       lastRun: {
         id: '00000000-0000-4000-8000-0000000000aa',
         time: new Date(),
         finishedAt: new Date(),
-        result: 'condition_not_met',
+        result: 'failed',
       },
     });
 
-    expect(screen.getAllByText(/^Skipped /).length).toBeGreaterThan(0);
+    fireEvent.click(screen.getByRole('button', { name: /Failed · today / }));
+
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ showRun: 0 }));
+
+    cleanup();
+    renderRow(AUTOMATION);
+
+    expect(screen.getAllByText('Never ran').length).toBeGreaterThan(0);
   });
 
-  it('keeps the switch and the delete from somebody who may not change it', () => {
-    const onEdit = vi.fn();
-
-    render(
-      <MemoryRouter>
-        <AutomationRow
-          automation={AUTOMATION}
-          isBusy={false}
-          canWrite={false}
-          onEdit={onEdit}
-          onToggle={vi.fn()}
-          onRemove={vi.fn()}
-        />
-      </MemoryRouter>,
+  it('says it runs now, and draws the run going on at the end of its strip', () => {
+    const { onOpen } = renderRow(
+      { ...AUTOMATION, recentRuns: [run(1, 'success'), run(2, 'condition_not_met')] },
+      {
+        running: {
+          runId: '00000000-0000-4000-8000-0000000000ff',
+          since: new Date(Date.UTC(2026, 11, 18, 16, 2)),
+        },
+      },
     );
 
-    expect(
-      screen.getByRole('switch', { name: 'Evening lights enabled' }).hasAttribute('disabled'),
-    ).toBe(true);
+    const strip = screen.getByRole('img', { name: 'Last runs of Evening lights, open History' });
+
+    expect(strip.children).toHaveLength(12);
+    expect(strip.lastElementChild?.className).toContain('run-strip-live');
+
+    fireEvent.click(screen.getByRole('button', { name: /Running · since / }));
+
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ overlay: 'history' }));
+  });
+
+  it('opens the History from its strip', () => {
+    const { onOpen } = renderRow({ ...AUTOMATION, recentRuns: [run(1, 'success')] });
+
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Last runs of Evening lights, open History' }),
+    );
+
+    expect(onOpen).toHaveBeenCalledWith(expect.objectContaining({ overlay: 'history' }));
+  });
+
+  it('turns it off and on from its switch', () => {
+    const { onToggle } = renderRow(AUTOMATION);
+    const on = screen.getByRole('switch', { name: 'Evening lights on' });
+
+    expect(on.getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(on);
+
+    expect(onToggle).toHaveBeenCalledWith(false);
+  });
+
+  it('keeps the switch from somebody who may not change it', () => {
+    renderRow(AUTOMATION, { canWrite: false });
+
+    expect(screen.getByRole('switch', { name: 'Evening lights on' }).hasAttribute('disabled')).toBe(
+      true,
+    );
+  });
+
+  it('holds its choices in its menu, and in a right-click on the row', () => {
+    const { onDelete } = renderRow(AUTOMATION);
+
     fireEvent.click(screen.getByRole('button', { name: 'More for Evening lights' }));
-    expect(screen.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
-  });
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
 
-  it('puts the last run before the switch, which is the right-most column', () => {
-    renderRow(AUTOMATION);
+    expect(onDelete).toHaveBeenCalledTimes(1);
 
-    const [lastRun] = screen.getAllByTitle('Not run yet');
-    const enabled = screen.getByRole('switch', { name: 'Evening lights enabled' });
-    const position = lastRun?.compareDocumentPosition(enabled) ?? 0;
+    fireEvent.contextMenu(screen.getByText('Evening lights'), { clientX: 10, clientY: 10 });
 
-    expect(position & Node.DOCUMENT_POSITION_FOLLOWING).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  });
-
-  it('does not run one from the list: Run now is in the editor', () => {
-    renderRow(AUTOMATION);
-
-    expect(screen.queryByRole('button', { name: /run/i })).toBeNull();
+    expect(screen.getByRole('menu', { name: 'More for Evening lights' })).toBeTruthy();
   });
 
   it('draws a row whose definition it cannot read, instead of taking the list down', () => {
-    renderRow({ ...AUTOMATION, definition: { nonsense: true } });
-
-    expect(screen.getByText('Evening lights')).toBeTruthy();
-    expect(screen.getAllByText(/not in a shape this build understands/).length).toBeGreaterThan(0);
-  });
-
-  it('survives a definition that is not even an object', () => {
-    expect(() => {
-      renderRow({ ...AUTOMATION, definition: {} });
-    }).not.toThrow();
+    expect(() => renderRow({ ...AUTOMATION, definition: { nonsense: true } })).not.toThrow();
   });
 });

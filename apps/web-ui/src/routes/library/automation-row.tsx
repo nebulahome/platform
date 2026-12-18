@@ -1,96 +1,113 @@
 /**
- * One automation in the list table, as the board draws it (N-Automations): its name with the
- * chain under it - what wakes it, what it checks, what it does - its mode, how its last run went,
- * Enabled as a switch, and a menu.
+ * One automation in the list's table, as the editor's mockup draws it: its icon, its name over
+ * its description, how its last run went (or that it runs now), its last runs as a strip, its
+ * mode, its switch and its menu.
  *
- * The chain is under the name because the question somebody scanning this page is asking is
- * "which one is the porch light", and reading the rule is how they answer it. The last run is a
- * dot and a word: green Ran, amber Skipped when its checks said no, red Failed.
+ * The whole row opens the editor; its last run opens the editor on that run drawn on the tree,
+ * its strip on the editor's History. The switch acts at once, and the menu - or a right-click on
+ * the row - holds what is done to it.
  *
- * **Enabled is a switch, and it writes** - for somebody who may change automations; for anybody
- * else it is shown and cannot be moved.
+ * An automation that names an entity the house does not have says so in red under its name: it
+ * does not run until that is fixed.
  */
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 
-import type { AutomationView } from '@nebulahome/contracts';
-import { AppIcon, OverflowMenu, StatusDot, Switch, type StatusDotTone } from '@nebulahome/ui';
+import type { AutomationView, IconView } from '@nebulahome/contracts';
+import {
+  AppIcon,
+  Button,
+  cn,
+  ContextMenu,
+  IconWell,
+  OverflowMenu,
+  RunStrip,
+  StatusDot,
+  Switch,
+  type MenuItem,
+} from '@nebulahome/ui';
 
-import { translate } from '@/i18n/messages';
-import type { BlockNames } from '@/lib/block-summary';
-import { summaryOf, type AutomationSummary } from '@/lib/describe-automation';
-import { absoluteTime, runMoment } from '@/lib/format-time';
+import { clockText, runDayTime } from '@/lib/format-time';
 import { runOutcome } from '@/lib/run-outcome';
 import { modeLabel } from '@/library/automation-filters';
+import type { RunningRun } from '@/live/use-running-automations';
+import { DeviceIcon } from '@/routes/library/device-icon';
 
 /**
- * The column widths, shared by the header and every row so they line up.
- *
- * The name and its chain take the flexible room; mode, last run, enabled and the menu stay fixed
- * so a long summary never shoves the menu off the edge of a narrow window.
+ * The column widths, shared by the heading and every row so they line up: Name, Last run, Last
+ * runs, Mode, On and the menu. Below md only the name, the switch and the menu.
  */
 export const AUTOMATION_COLUMNS =
-  'grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 ' +
-  'md:grid-cols-[minmax(0,2.6fr)_100px_160px_90px_40px]';
+  'grid grid-cols-[minmax(0,1fr)_auto_32px] items-center gap-4 ' +
+  'md:grid-cols-[minmax(0,1fr)_220px_112px_84px_52px_32px]';
+
+/** A rectangle on the page, as a plain object: where the editor grows from. */
+export type MorphRect = {
+  readonly left: number;
+  readonly top: number;
+  readonly width: number;
+  readonly height: number;
+};
+
+/** What the editor is opened with. */
+export type EditorEntry = {
+  /** Where it grows from. */
+  readonly morphFrom: MorphRect;
+
+  /** The run to draw on the tree: 0 is the newest. */
+  readonly showRun?: number;
+
+  /** The panel it opens with. */
+  readonly overlay?: 'history';
+};
 
 /** What one row needs. */
 export type AutomationRowProps = {
   /** The automation. */
   readonly automation: AutomationView;
 
+  /** Its run going on now, if any. */
+  readonly running?: RunningRun | undefined;
+
+  /** Its icon's drawing, when it has an icon the catalogue knows. */
+  readonly icon?: IconView | undefined;
+
   /** Whether a write for this row is in flight. */
   readonly isBusy: boolean;
 
-  /** Whether the person may change it: turn it on or off, delete it. */
+  /** Whether the person may change it: turn it on or off. */
   readonly canWrite?: boolean;
 
-  /** Where the chain's names come from. */
-  readonly names?: BlockNames;
+  /** Whether it has just come back from the editor, or just appeared: it flashes once. */
+  readonly isFlashing?: boolean;
 
-  /** Called to open the editor. */
-  readonly onEdit: () => void;
+  /** What its menu holds. */
+  readonly menu: readonly MenuItem[];
 
-  /** Called to turn it on or off. */
+  /** Opens the editor, from the row's place on the page. */
+  readonly onOpen: (entry: EditorEntry) => void;
+
+  /** Turns it on or off. */
   readonly onToggle: (isEnabled: boolean) => void;
 
-  /** Called to delete it. */
-  readonly onRemove: () => void;
+  /** The row's element, for the list to move it when the order changes. */
+  readonly rowRef?: (element: HTMLLIElement | null) => void;
 };
 
 /**
- * How the last run reads: a dot, a word and a time, or a dash.
+ * Where an element is on the page, as a plain object the router's state can carry.
  *
- * @param automation - The automation.
- * @returns The tone, the text and the exact moment.
+ * @param element - The element.
+ * @returns Its box.
  */
-function lastRunOf(automation: AutomationView): {
-  readonly tone: StatusDotTone;
-  readonly text: string;
-  readonly title: string | undefined;
-} {
-  if (automation.lastRun === null) {
-    return {
-      tone: 'neutral',
-      text: '—',
-      title: translate('library.automationRow.notRunYet', 'Not run yet'),
-    };
-  }
+export function rectOf(element: Element): MorphRect {
+  const box = element.getBoundingClientRect();
 
-  const outcome = runOutcome(automation.lastRun.result);
-
-  return {
-    tone: outcome.tone,
-    text: `${outcome.word} ${runMoment(automation.lastRun.time)}`,
-    title: absoluteTime(automation.lastRun.time),
-  };
+  return { left: box.left, top: box.top, width: box.width, height: box.height };
 }
 
 /**
  * Renders one automation as a table row.
- *
- * The definition is parsed defensively. It comes from a `jsonb` column that predates the schema
- * validating it, so a row written before this release can be anything at all — and a list that
- * throws on one bad document shows nothing instead of showing the other nine.
  *
  * @param props - See {@link AutomationRowProps}.
  * @returns The row.
@@ -98,57 +115,173 @@ function lastRunOf(automation: AutomationView): {
 export function AutomationRow(props: AutomationRowProps) {
   const { t } = useTranslation();
 
-  const { automation, isBusy, canWrite = true, names, onEdit, onToggle, onRemove } = props;
-  const summary = summaryOf(automation.definition, names);
-  const lastRun = lastRunOf(automation);
+  const {
+    automation,
+    running,
+    icon,
+    isBusy,
+    canWrite = true,
+    isFlashing = false,
+    menu,
+    onOpen,
+    onToggle,
+    rowRef,
+  } = props;
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const [row, setRow] = useState<HTMLLIElement | null>(null);
+  const isLive = running !== undefined;
+
+  /**
+   * Opens the editor from this row.
+   *
+   * @param more - What else it opens with: a run drawn, the History.
+   */
+  const open = (more: Omit<EditorEntry, 'morphFrom'> = {}): void => {
+    onOpen({
+      morphFrom: row === null ? { left: 0, top: 0, width: 0, height: 0 } : rectOf(row),
+      ...more,
+    });
+  };
+
+  const strip = [
+    ...automation.recentRuns.map((run) => {
+      const outcome = runOutcome(run.result);
+
+      return {
+        id: run.id,
+        result: run.result,
+        title: `${outcome.label} · ${runDayTime(run.time)}`,
+      };
+    }),
+    ...(running === undefined
+      ? []
+      : [
+          {
+            id: running.runId,
+            result: 'running' as const,
+            title: t('library.automationRow.runningSince', 'Running · since {{time}}', {
+              time: clockText(running.since),
+            }),
+          },
+        ]),
+  ].filter((run, index, runs) => runs.findIndex((other) => other.id === run.id) === index);
 
   return (
-    <li className={`${AUTOMATION_COLUMNS} border-t border-border px-5 py-3.5 first:border-t-0`}>
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <Link
-          to={`/automations/${automation.id}`}
-          className="truncate text-ui font-medium text-foreground transition-colors hover:text-primary"
+    <li
+      ref={(element) => {
+        setRow(element);
+        rowRef?.(element);
+      }}
+      onContextMenu={(event) => {
+        if (
+          (event.target as HTMLElement).closest('button:not([data-row-cover]), [role="switch"]') ===
+          null
+        ) {
+          event.preventDefault();
+          setMenuAt({ x: event.clientX, y: event.clientY });
+        }
+      }}
+      className={cn(
+        AUTOMATION_COLUMNS,
+        'relative min-h-16 border-t border-border py-2.5 pr-3 pl-5 transition-colors first:border-t-0',
+        'hover:bg-surface-raised/55',
+        isFlashing ? 'animate-tile-pulse' : undefined,
+      )}
+    >
+      <button
+        type="button"
+        data-row-cover=""
+        aria-label={t('library.automationRow.openName', 'Open {{name}}', { name: automation.name })}
+        onClick={() => {
+          open();
+        }}
+        className="absolute inset-0 z-1 cursor-pointer focus-visible:outline-offset-[-2px]"
+      />
+
+      <span className="flex min-w-0 items-center gap-3">
+        <IconWell
+          size={36}
+          tone={isLive ? 'cyan' : automation.isEnabled ? 'primary' : 'neutral'}
+          {...(automation.isEnabled || isLive ? {} : { look: 'framed' as const })}
+          isBusy={isLive}
+          className={automation.isEnabled || isLive ? undefined : 'text-foreground-subtle'}
         >
-          {automation.name}
-        </Link>
-        {automation.missingEntities.length > 0 ? (
-          <span
-            className="flex min-w-0 items-center gap-1 text-caption text-danger"
-            title={automation.missingEntities.join(', ')}
-          >
-            <AppIcon id="triangle-alert" size={12} className="shrink-0" />
-            <span className="truncate">
-              {t('library.automationRow.missingEntities', {
-                count: automation.missingEntities.length,
-                defaultValue_one: 'Names 1 entity the house does not have: it does not run',
-                defaultValue_other:
-                  'Names {{count}} entities the house does not have: it does not run',
-              })}
+          {automation.icon === null || icon === undefined ? (
+            <AppIcon id="zap" size={16} />
+          ) : (
+            <DeviceIcon icon={icon} size={16} />
+          )}
+        </IconWell>
+        <span className="flex min-w-0 flex-col gap-px">
+          <b className="truncate text-ui font-medium">{automation.name}</b>
+          {automation.missingEntities.length > 0 ? (
+            <span
+              className="flex min-w-0 items-center gap-1 text-[12.5px]/[1.4] text-danger"
+              title={automation.missingEntities.join(', ')}
+            >
+              <AppIcon id="triangle-alert" size={13} className="shrink-0" />
+              <span className="truncate">
+                {t('library.automationRow.missingEntities', {
+                  count: automation.missingEntities.length,
+                  defaultValue_one: 'Names 1 entity the house does not have: it does not run',
+                  defaultValue_other:
+                    'Names {{count}} entities the house does not have: it does not run',
+                })}
+              </span>
             </span>
-          </span>
-        ) : (
-          <Chain summary={summary} />
+          ) : automation.description === '' ? null : (
+            <span className="line-clamp-1 text-[12.5px]/[1.4] text-foreground-muted">
+              {automation.description}
+            </span>
+          )}
+        </span>
+      </span>
+
+      <span className="relative z-2 hidden min-w-0 md:flex">
+        <LastRun automation={automation} running={running} onOpen={open} />
+      </span>
+
+      <span
+        className={cn(
+          'relative z-2 hidden md:flex',
+          automation.isEnabled ? undefined : 'opacity-50',
         )}
+      >
+        <Button
+          variant="bare"
+          size="compact"
+          className="h-6.5 px-0"
+          aria-label={t('library.automationRow.lastRunsOf', 'Last runs of {{name}}, open History', {
+            name: automation.name,
+          })}
+          onClick={() => {
+            open({ overlay: 'history' });
+          }}
+        >
+          <RunStrip
+            label={t('library.automationRow.lastRunsOf', 'Last runs of {{name}}, open History', {
+              name: automation.name,
+            })}
+            runs={strip.slice(-12)}
+          />
+        </Button>
       </span>
 
       <span className="hidden font-mono text-mono-ui text-foreground-muted md:block">
         {modeLabel(automation.mode)}
       </span>
 
-      <span className="hidden min-w-0 items-center gap-2 md:flex" title={lastRun.title}>
-        <StatusDot isBare tone={lastRun.tone} title={lastRun.title ?? lastRun.text} />
-        <span
-          className={`truncate text-ui-sm tabular ${lastRun.tone === 'danger' ? 'text-danger' : 'text-foreground-muted'}`}
-        >
-          {lastRun.text}
-        </span>
-      </span>
-
-      <span>
+      <span
+        className="relative z-2 flex"
+        title={
+          automation.isEnabled
+            ? t('library.automationRow.onTitle', 'On: it runs when its triggers fire')
+            : t('library.automationRow.offTitle', 'Off: its triggers are ignored')
+        }
+      >
         <Switch
-          label={t('library.automationRow.nameEnabled', '{{name}} enabled', {
-            name: automation.name,
-          })}
+          label={t('library.automationRow.nameOn', '{{name}} on', { name: automation.name })}
+          size="small"
           isOn={automation.isEnabled}
           isBusy={isBusy}
           disabled={!canWrite}
@@ -156,70 +289,98 @@ export function AutomationRow(props: AutomationRowProps) {
         />
       </span>
 
-      <OverflowMenu
+      <span className="relative z-2">
+        <OverflowMenu
+          label={t('library.automationRow.moreForName', 'More for {{name}}', {
+            name: automation.name,
+          })}
+          items={menu}
+        />
+      </span>
+
+      <ContextMenu
         label={t('library.automationRow.moreForName', 'More for {{name}}', {
           name: automation.name,
         })}
-        items={[
-          { label: t('common.edit', 'Edit'), icon: 'pencil', onSelect: onEdit },
-          ...(canWrite
-            ? [
-                {
-                  label: t('common.delete', 'Delete'),
-                  icon: 'trash-2' as const,
-                  tone: 'danger' as const,
-                  disabled: isBusy,
-                  onSelect: onRemove,
-                },
-              ]
-            : []),
-        ]}
+        heading={automation.name}
+        at={menuAt}
+        items={menu}
+        onClose={() => {
+          setMenuAt(null);
+        }}
       />
     </li>
   );
 }
 
-/** What the chain line needs. */
-type ChainProps = {
-  readonly summary: AutomationSummary | null;
+/** What the last run cell needs. */
+type LastRunProps = {
+  readonly automation: AutomationView;
+  readonly running: RunningRun | undefined;
+  readonly onOpen: (more?: Omit<EditorEntry, 'morphFrom'>) => void;
 };
 
 /**
- * The trigger → if → then line, or a warning when the document cannot be read.
+ * How the last run went, which opens the editor on it; that it runs now, which opens its History;
+ * or that it never ran.
  *
- * The arrows are hidden from a screen reader: read aloud, the chain is three phrases in a row,
- * and an arrow between them is punctuation rather than a word.
- *
- * @param props - See {@link ChainProps}.
- * @returns The chain.
+ * @param props - See {@link LastRunProps}.
+ * @returns The cell.
  */
-function Chain(props: ChainProps) {
+function LastRun(props: LastRunProps): ReactNode {
   const { t } = useTranslation();
 
-  const { summary } = props;
+  const { automation, running, onOpen } = props;
 
-  if (summary === null) {
+  if (running !== undefined) {
     return (
-      <span className="text-caption text-warning">
-        {t(
-          'library.automationRow.itsDefinitionIsNot',
-          'Its definition is not in a shape this build understands.',
-        )}
+      <Button
+        variant="bare"
+        size="compact"
+        className="-ml-2 px-2 text-cyan"
+        title={t('library.automationRow.showItsHistory', 'Show its History')}
+        onClick={() => {
+          onOpen({ overlay: 'history' });
+        }}
+      >
+        <StatusDot
+          isBare
+          isBusy
+          tone="cyan"
+          title={t('library.automationRow.running', 'Running')}
+        />
+        {t('library.automationRow.runningSince', 'Running · since {{time}}', {
+          time: clockText(running.since),
+        })}
+      </Button>
+    );
+  }
+
+  if (automation.lastRun === null) {
+    return (
+      <span className="flex items-center gap-2 text-ui-sm text-foreground-subtle">
+        <StatusDot isBare tone="neutral" title={t('library.automationRow.neverRan', 'Never ran')} />
+        {t('library.automationRow.neverRan', 'Never ran')}
       </span>
     );
   }
 
+  const outcome = runOutcome(automation.lastRun.result);
+
   return (
-    <span className="truncate text-caption text-foreground-subtle">
-      <span>{summary.trigger}</span>
-      {summary.conditions === null ? null : (
-        <>
-          <span aria-hidden="true"> → </span>
-          <span>{summary.conditions}</span>
-        </>
-      )}
-      <span aria-hidden="true"> → </span>
-      <span>{summary.actions}</span>
-    </span>
+    <Button
+      variant="bare"
+      size="compact"
+      className={cn('-ml-2 max-w-full px-2', outcome.tone === 'danger' ? 'text-danger' : undefined)}
+      title={t('library.automationRow.showThisRun', 'Show this run on the tree')}
+      onClick={() => {
+        onOpen({ showRun: 0 });
+      }}
+    >
+      <StatusDot isBare tone={outcome.tone} title={outcome.label} />
+      <span className="truncate tabular">
+        {outcome.label} · {runDayTime(automation.lastRun.time)}
+      </span>
+    </Button>
   );
 }

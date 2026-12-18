@@ -214,6 +214,41 @@
       "webhookHasNothing": "Un webhook non ha nulla da provare: chiama il suo indirizzo"
     }
   },
+  "automationList": {
+    "copyName": "{{name}} (copia)",
+    "deleted": "{{name}} eliminata",
+    "duplicate": "Duplica",
+    "duplicated": "Duplicata",
+    "duplicatedNote": "«{{name}}» parte spenta, così le due non scattano due volte.",
+    "export": "Esporta",
+    "exportAll": "Esporta tutte",
+    "exportAllNote": "Tutte le automazioni in un file",
+    "exported": "Esportata",
+    "importAFile": "Importa un file",
+    "importedNote": "Funzionano come dice il file: spegni quelle che vuoi controllare prima.",
+    "importFile": "Importa…",
+    "importFileNote": "Automazioni da un file .json",
+    "lastRuns": "Ultime esecuzioni",
+    "notDuplicated": "Non è stata copiata",
+    "on": "Accesa",
+    "onCount_many": "{{count}} accese",
+    "onCount_one": "{{count}} accesa",
+    "onCount_other": "{{count}} accese",
+    "runNow": "Esegui ora",
+    "starters": {
+      "goodnight": "Buonanotte",
+      "goodnightNote": "Tutto spento alle 23:30, una luce tenue sulle scale.",
+      "sunset": "Luci accese al tramonto",
+      "sunsetNote": "La lampada da terra e la luce del corridoio si accendono al tramonto.",
+      "window": "Finestra aperta, riscaldamento spento",
+      "windowNote": "Il riscaldamento si ferma finché la finestra del soggiorno è aperta."
+    },
+    "startFrom": "Oppure parti da una di queste",
+    "turnedOff": "{{name}} spenta",
+    "turnedOffNote": "Le sue attivazioni sono ignorate finché non la riaccendi. Esegui ora funziona comunque.",
+    "turnedOn": "{{name}} accesa",
+    "turnedOnNote": "Scatta ogni volta che una delle sue attivazioni avviene."
+  },
   "automations": {
     "conditions": {
       "phaseElevation": "{{phase}} un'elevazione"
@@ -2180,6 +2215,7 @@
     "nothingWrong": "Non è andato storto niente.",
     "off": "Disattivo",
     "on": "Attivo",
+    "open": "Apri",
     "remove": "Rimuovi",
     "save": "Salva",
     "no": "No",
@@ -5014,13 +5050,20 @@
       "showOnly": "Mostra solo"
     },
     "automationRow": {
-      "itsDefinitionIsNot": "La sua definizione non ha una forma che questa versione capisca.",
+      "lastRunsOf": "Ultime esecuzioni di {{name}}, apri la cronologia",
       "moreForName": "Altro per {{name}}",
-      "nameEnabled": "{{name}} attiva",
-      "notRunYet": "Non ancora eseguita",
+      "nameOn": "{{name}} accesa",
+      "neverRan": "Mai eseguita",
       "missingEntities_one": "Usa 1 entità che la casa non ha: non parte",
       "missingEntities_many": "Usa {{count}} entità che la casa non ha: non parte",
-      "missingEntities_other": "Usa {{count}} entità che la casa non ha: non parte"
+      "missingEntities_other": "Usa {{count}} entità che la casa non ha: non parte",
+      "offTitle": "Spenta: le sue attivazioni sono ignorate",
+      "onTitle": "Accesa: scatta quando avvengono le sue attivazioni",
+      "openName": "Apri {{name}}",
+      "running": "In esecuzione",
+      "runningSince": "In esecuzione · dalle {{time}}",
+      "showItsHistory": "Mostra la cronologia",
+      "showThisRun": "Mostra questa esecuzione sull'albero"
     },
     "automations": {
       "automationLetsTheHouse": "Un'automazione fa agire la casa da sola. Scegli cosa la avvia, cosa controlla prima e cosa fa dopo, come accendere le luci al tramonto o spegnere il riscaldamento quando si apre una finestra.",
@@ -5031,15 +5074,13 @@
       "createYourFirstAutomation": "Crea la tua prima automazione",
       "deleteName": "Eliminare {{name}}?",
       "deleteThisAutomation": "Eliminare questa automazione?",
-      "enabled": "Attiva",
-      "enabledCount": "{{enabled}} attive",
       "itStopsRunningAt": "Smette subito di essere eseguita. Le sue esecuzioni passate restano nella cronologia finché non scadono.",
+      "itStopsRunningAtHistory": "Le sue esecuzioni passate restano nella cronologia finché scadono.",
       "lastRun": "Ultima esecuzione",
       "mode": "Modalità",
       "name": "Nome",
       "newAutomation": "Nuova automazione",
       "search": "Cerca",
-      "removed": "{{name}} eliminata",
       "turnedOn": "{{name}} attivata",
       "turnedOff": "{{name}} disattivata",
       "notRemoved": "L'automazione non è stata eliminata",
@@ -5047,8 +5088,7 @@
       "imported_one": "1 automazione importata",
       "imported_many": "{{count}} automazioni importate",
       "imported_other": "{{count}} automazioni importate",
-      "importedSome": "{{imported}} di {{total}} importate",
-      "import": "Importa"
+      "importedSome": "{{imported}} di {{total}} importate"
     },
     "blockPickerModal": {
       "esc": "Esc",
@@ -7274,6 +7314,7 @@
   "runs": {
     "outcome": {
       "cancelled": "Annullata",
+      "done": "Fatta",
       "failed": "Fallita",
       "skipped": "Saltata",
       "success": "Eseguita",
@@ -8048,11 +8089,13 @@
       "minutes": "{{minutes}} min",
       "seconds": "{{seconds}} s"
     },
+    "today": "Oggi",
     "underMinute": "meno di un minuto",
     "years_many": "{{count}} anni",
     "years_one": "{{count}} anno",
     "years_other": "{{count}} anni",
-    "yesterday": "ieri"
+    "yesterday": "ieri",
+    "yesterdayDay": "Ieri"
   },
   "ui": {
     "block": {

@@ -1,49 +1,56 @@
 /**
- * Every rule the house follows (board N-Automations).
+ * Every rule the house follows, as the editor's mockup draws them: a table sorted by any of its
+ * headings, a page at a time, the page and its size in the address beside the search and the
+ * filter.
  *
- * A table sorted by any of its headings, a page at a time, the page and its size in the address
- * beside the search and the filter. Turning one on or off writes from the row; deleting one asks
- * first. The last run of each comes with the list, and the live channel keeps it current as runs
- * start and end.
+ * A row opens the editor, growing out of the row; its last run opens the editor on that run, its
+ * strip of last runs on the History. Turning one on or off acts at once and can be undone; its
+ * menu runs it now, copies it (the copy starts off), exports it or deletes it after asking. The
+ * page's own menu imports a file or exports every automation in one. Coming back from the editor,
+ * the list shows the automation's row, which flashes once.
  *
- * A house with no automations yet is shown what one is for and where to start, in the middle of
- * the page.
+ * A house with no automations yet is shown what one is for, where to start, and three to start
+ * from.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import type { AutomationView } from '@nebulahome/contracts';
 import {
   AppIcon,
+  BrowseTile,
   Button,
   ConfirmDialog,
   EmptyState,
+  GroupLabel,
   NoMatches,
   OverflowMenu,
+  playMotion,
   SearchField,
   SortHeader,
   TableFooter,
+  TILE_GRID,
   toast,
+  type MenuItem,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import type { BlockNames } from '@/lib/block-summary';
+import { text } from '@/i18n/messages';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
 import {
-  createAutomation,
   deleteAutomation,
   fetchAutomations,
-  fetchScenes,
   LIBRARY_QUERY_KEYS,
+  triggerAutomation,
   updateAutomation,
 } from '@/library/api';
-import { draftFrom, toCreate } from '@/library/automation-draft';
+import { draftFrom, toCreate, toKey } from '@/library/automation-draft';
 import {
   AUTOMATION_FILTER_CODEC,
   AUTOMATION_SORTS,
@@ -55,13 +62,107 @@ import {
   sortAutomations,
   type AutomationSort,
 } from '@/library/automation-filters';
-import { isPasswordText } from '@/library/entity-control';
+import { createWithFreeKey } from '@/library/create-automation';
+import { automationsFile, saveJsonFile } from '@/library/library-file';
+import { useRunningAutomations } from '@/live/use-running-automations';
 import { AutomationFilterButton } from '@/routes/library/automation-filter';
-import { AUTOMATION_COLUMNS, AutomationRow } from '@/routes/library/automation-row';
-import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
+import {
+  AUTOMATION_COLUMNS,
+  AutomationRow,
+  rectOf,
+  type EditorEntry,
+  type MorphRect,
+} from '@/routes/library/automation-row';
+import { STARTERS, type StarterKey } from '@/routes/library/automation-tree/starters';
+import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
 import { TablePanel } from '@/routes/library/table-panel';
+
+/** What the editor hands back when it returns to the list. */
+type ReturnState = { readonly returnedFrom?: string };
+
+/** The curve the list's rows move along. */
+const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
+
+/**
+ * Moves the rows of a list from where they were to where they are, and fades in the new ones:
+ * a filter, a search, a sort or a page that changes the list shows where each row went.
+ *
+ * @param ids - The rows shown, in order.
+ * @returns A ref setter per row.
+ */
+function useRowMotion(ids: readonly string[]): {
+  readonly refOf: (id: string) => (element: HTMLLIElement | null) => void;
+  readonly elementOf: (id: string) => HTMLLIElement | undefined;
+} {
+  const elements = useRef(new Map<string, HTMLLIElement>());
+  const boxes = useRef(new Map<string, DOMRect>());
+  const key = ids.join(' ');
+  const isFirst = useRef(true);
+
+  useLayoutEffect(() => {
+    const before = boxes.current;
+    const after = new Map<string, DOMRect>();
+
+    for (const [id, element] of elements.current) {
+      const box = element.getBoundingClientRect();
+      const was = before.get(id);
+
+      after.set(id, box);
+
+      if (isFirst.current) {
+        continue;
+      }
+
+      if (was === undefined) {
+        playMotion(
+          element,
+          [
+            { opacity: 0, scale: '0.97' },
+            { opacity: 1, scale: '1' },
+          ],
+          { duration: 260, easing: EASE },
+        );
+      } else if (was.top !== box.top || was.left !== box.left) {
+        playMotion(
+          element,
+          [
+            { translate: `${String(was.left - box.left)}px ${String(was.top - box.top)}px` },
+            { translate: '0 0' },
+          ],
+          { duration: 380, easing: EASE },
+        );
+      }
+    }
+
+    boxes.current = after;
+    isFirst.current = false;
+  }, [key]);
+
+  return {
+    /**
+     * Keeps a row's element.
+     *
+     * @param id - The row's automation.
+     * @returns The ref setter.
+     */
+    refOf: (id) => (element) => {
+      if (element === null) {
+        elements.current.delete(id);
+      } else {
+        elements.current.set(id, element);
+      }
+    },
+    /**
+     * A row's element.
+     *
+     * @param id - The row's automation.
+     * @returns The element, while it is shown.
+     */
+    elementOf: (id) => elements.current.get(id),
+  };
+}
 
 /**
  * Renders the automations page.
@@ -73,10 +174,13 @@ export function AutomationsPage() {
 
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const can = useSession((state) => state.can);
   const canWrite = can('automation:write');
   const [filter, setFilter] = useListState(AUTOMATION_FILTER_CODEC);
   const [deleting, setDeleting] = useState<AutomationView | null>(null);
+  const [flashId, setFlashId] = useState<string | null>(null);
+  const running = useRunningAutomations((state) => state.running);
 
   // Which row is writing, rather than a single flag: two rows toggled quickly must each show
   // their own progress, and a shared boolean would put the spinner on both.
@@ -86,141 +190,389 @@ export function AutomationsPage() {
     queryKey: LIBRARY_QUERY_KEYS.automations,
     queryFn: signalled(fetchAutomations),
   });
-  const scenes = useQuery({
-    queryKey: LIBRARY_QUERY_KEYS.scenes,
-    queryFn: signalled(fetchScenes),
-  });
-  const directory = useEntityDirectory(false);
 
-  const names = useMemo<BlockNames>(() => {
-    const entityNames = new Map(
-      directory.entities.map((entity) => [String(entity.entityId), entity.name]),
-    );
-    const passwords = new Set(
-      directory.entities
-        .filter((entity) => isPasswordText(entity))
-        .map((entity) => String(entity.entityId)),
-    );
-    const sceneNames = new Map((scenes.data ?? []).map((scene) => [scene.key, scene.name]));
-    const automationNames = new Map((automations.data ?? []).map((one) => [one.key, one.name]));
+  const items = useMemo(() => automations.data ?? [], [automations.data]);
+  const icons = useCatalogueIcons(items.map((automation) => automation.icon));
+  const shown = items.filter((automation) => matchesAutomationFilter(automation, filter));
+  const paging = usePaging('automations', AUTOMATION_SORTS, shown.length);
+  const sorted = sortAutomations(shown, paging.sort, paging.direction);
+  const rows = paging.rows(sorted);
+  const motion = useRowMotion(rows.map((automation) => automation.id));
 
-    return {
-      /**
-       * An entity's name.
-       *
-       * @param entityId - The address.
-       * @returns Its name, or undefined.
-       */
-      entity: (entityId) => entityNames.get(entityId),
-      /**
-       * A scene's name.
-       *
-       * @param sceneKey - The key.
-       * @returns Its name, or undefined.
-       */
-      scene: (sceneKey) => sceneNames.get(sceneKey),
-      /**
-       * An automation's name.
-       *
-       * @param automationKey - The key.
-       * @returns Its name, or undefined.
-       */
-      automation: (automationKey) => automationNames.get(automationKey),
-      /**
-       * Whether an entity is a password, whose value a summary never says.
-       *
-       * @param entityId - The address.
-       * @returns True for one.
-       */
-      isPassword: (entityId) => passwords.has(entityId),
+  /** Reads the list again. */
+  const reread = async (): Promise<void> => {
+    await queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.automations });
+  };
+
+  // Back from the editor: the page that holds its row, the row in view, and a flash.
+  const returnedFrom = (location.state as ReturnState | null)?.returnedFrom;
+  const [handledReturn, setHandledReturn] = useState<string | undefined>(undefined);
+
+  // Adjusted while rendering, so the row flashes from its first frame on the list.
+  if (
+    returnedFrom !== undefined &&
+    automations.data !== undefined &&
+    handledReturn !== returnedFrom
+  ) {
+    setHandledReturn(returnedFrom);
+    setFlashId(returnedFrom);
+  }
+
+  useEffect(() => {
+    if (handledReturn === undefined) {
+      return;
+    }
+
+    const at = sorted.findIndex((automation) => automation.id === handledReturn);
+
+    if (at >= 0) {
+      paging.setPage(Math.floor(at / paging.size) + 1);
+    }
+
+    // Once per return: the state is cleared, so a reload does not flash it again.
+    void navigate(location.pathname + location.search, { replace: true, state: null });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per return
+  }, [handledReturn]);
+
+  useEffect(() => {
+    if (flashId === null) {
+      return undefined;
+    }
+
+    motion.elementOf(flashId)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+    const timer = setTimeout(() => {
+      setFlashId(null);
+    }, 1100);
+
+    return () => {
+      clearTimeout(timer);
     };
-  }, [automations.data, directory.entities, scenes.data]);
+  }, [flashId, motion]);
 
-  const write = useMutation({
+  const toggle = useMutation({
     /**
-     * Sends one change.
+     * Turns one on or off.
      *
-     * @param change - What the row asked for.
+     * @param change - Which, and which way.
+     * @param change.automation - The automation.
+     * @param change.isEnabled - On or off.
+     * @returns It as it now stands.
      */
-    mutationFn: async (change: Change): Promise<void> => {
-      const key = [...LIBRARY_QUERY_KEYS.automations, change.id];
-
-      // The editor reads the automation under its own key, and opens on whatever that holds:
-      // left alone, it would open on the switch as it was before this flip.
-      if (change.kind === 'toggle') {
-        queryClient.setQueryData(
-          key,
-          await updateAutomation(change.id, { isEnabled: change.isEnabled }),
-        );
-      } else {
-        await deleteAutomation(change.id);
-        queryClient.removeQueries({ queryKey: key, exact: true });
-      }
-    },
+    mutationFn: async (change: { automation: AutomationView; isEnabled: boolean }) =>
+      updateAutomation(change.automation.id, { isEnabled: change.isEnabled }),
 
     /**
-     * Says what was done.
+     * Keeps the editor's copy current, and says it, with a way back.
      *
-     * @param result - Nothing.
-     * @param change - What the row asked for.
+     * @param saved - The automation as it now stands.
+     * @param change - What was asked.
      */
-    onSuccess: (result, change) => {
-      const name = automations.data?.find((automation) => automation.id === change.id)?.name ?? '';
-
-      toast.success({
-        title:
-          change.kind === 'delete'
-            ? t('library.automations.removed', '{{name}} removed', { name })
-            : change.isEnabled
-              ? t('library.automations.turnedOn', '{{name}} turned on', { name })
-              : t('library.automations.turnedOff', '{{name}} turned off', { name }),
+    onSuccess: (saved, change) => {
+      // The editor reads the automation under its own key, and opens on whatever that holds.
+      queryClient.setQueryData([...LIBRARY_QUERY_KEYS.automations, saved.id], saved);
+      toast.info({
+        title: change.isEnabled
+          ? t('automationList.turnedOn', '{{name}} turned on', { name: saved.name })
+          : t('automationList.turnedOff', '{{name}} turned off', { name: saved.name }),
+        message: change.isEnabled
+          ? t('automationList.turnedOnNote', 'It runs whenever its triggers fire.')
+          : t(
+              'automationList.turnedOffNote',
+              'Its triggers are ignored until you turn it on. Run now still works.',
+            ),
+        action: {
+          label: t('common.undo', 'Undo'),
+          /** Turns it back the way it was. */
+          onSelect: () => {
+            setBusyId(saved.id);
+            toggle.mutate({ automation: saved, isEnabled: !change.isEnabled });
+          },
+        },
       });
     },
 
     /**
-     * Says why the change did not happen.
+     * Says why it did not change.
      *
      * @param error - What went wrong.
-     * @param change - What the row asked for.
      */
-    onError: (error, change) => {
+    onError: (error) => {
       toast.error({
-        title:
-          change.kind === 'delete'
-            ? t('library.automations.notRemoved', 'The automation was not removed')
-            : t('library.automations.notChanged', 'The automation was not changed'),
+        title: t('library.automations.notChanged', 'The automation was not changed'),
         message: toMessage(error),
       });
     },
 
-    /** Clears the row's spinner and reads the collection back, whether it worked or not. */
+    /** Clears the row's spinner and reads the list again. */
     onSettled: async () => {
       setBusyId(null);
-      setDeleting(null);
+      await reread();
+    },
+  });
 
-      // Refetched rather than patched in place. The server answers with the row as it now
-      // stands, and what the engine touches - its last run - is the engine's to decide.
-      await queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.automations });
+  const remove = useMutation({
+    /**
+     * Deletes one, after its row has gone.
+     *
+     * @param automation - Which.
+     */
+    mutationFn: async (automation: AutomationView): Promise<void> => {
+      const element = motion.elementOf(automation.id);
+      const animation =
+        element === undefined
+          ? null
+          : playMotion(
+              element,
+              [
+                { opacity: 1, scale: '1' },
+                { opacity: 0, scale: '0.94' },
+              ],
+              { duration: 200, easing: 'ease-in', fill: 'forwards' },
+            );
+
+      await deleteAutomation(automation.id);
+      // A hidden tab never finishes an animation: the row goes when it is gone, or soon after.
+      await Promise.race([
+        animation?.finished.catch(() => undefined),
+        new Promise((resolve) => setTimeout(resolve, 260)),
+      ]);
+      queryClient.removeQueries({
+        queryKey: [...LIBRARY_QUERY_KEYS.automations, automation.id],
+        exact: true,
+      });
+    },
+
+    /**
+     * Says it is gone.
+     *
+     * @param result - Nothing.
+     * @param automation - Which.
+     */
+    onSuccess: (result, automation) => {
+      toast.success({
+        title: t('automationList.deleted', '{{name}} deleted', { name: automation.name }),
+        message: t(
+          'library.automations.itStopsRunningAtHistory',
+          'Its past runs stay in the history until they expire.',
+        ),
+      });
+    },
+
+    /**
+     * Says why it is still there.
+     *
+     * @param error - What went wrong.
+     */
+    onError: (error) => {
+      toast.error({
+        title: t('library.automations.notRemoved', 'The automation was not removed'),
+        message: toMessage(error),
+      });
+    },
+
+    /** Closes the question and reads the list again. */
+    onSettled: async () => {
+      setDeleting(null);
+      await reread();
     },
   });
 
   /**
-   * Sends one change, remembering which row it belongs to.
+   * Opens the editor on an automation.
    *
-   * @param change - What to do.
+   * @param automation - Which.
+   * @param entry - Where it grows from, and what it opens with.
    */
-  const apply = (change: Change): void => {
-    setBusyId(change.id);
-    write.mutate(change);
+  const openEditor = (automation: AutomationView, entry: EditorEntry): void => {
+    void navigate(`/automations/${automation.id}`, { state: entry });
   };
 
-  const items = automations.data ?? [];
-  const shown = items.filter((automation) => matchesAutomationFilter(automation, filter));
-  const paging = usePaging('automations', AUTOMATION_SORTS, shown.length);
-  const rows = paging.rows(sortAutomations(shown, paging.sort, paging.direction));
+  /**
+   * Opens the editor on a new automation, from a starter or from nothing.
+   *
+   * @param morphFrom - Where it grows from.
+   * @param starter - The starter it begins as, if any.
+   */
+  const openNew = (morphFrom: MorphRect, starter?: StarterKey): void => {
+    void navigate('/automations/new', {
+      state: { morphFrom, ...(starter === undefined ? {} : { starter }) },
+    });
+  };
 
   /**
-   * A heading that sorts the table, in its header cell.
+   * Runs one now, and says what became of it.
+   *
+   * @param automation - Which.
+   */
+  const runNow = async (automation: AutomationView): Promise<void> => {
+    try {
+      const reply = await triggerAutomation(automation.id);
+
+      if (reply.outcome === 'started') {
+        toast.success({
+          title: t('library.automationEditor.started', 'Started'),
+          message: t(
+            'library.automationEditor.startedItShowsHere',
+            'It shows in Last runs when it ends.',
+          ),
+        });
+      } else if (reply.outcome === 'queued') {
+        toast.info({
+          title: t('library.automationEditor.queued', 'Queued'),
+          message: t(
+            'library.automationEditor.queuedBehindTheRun',
+            'Queued behind the run that is going.',
+          ),
+        });
+      } else {
+        toast.warning({
+          title: t('library.automationEditor.notStartedTitle', 'Not started'),
+          message:
+            reply.reason ??
+            t('library.automationEditor.notStartedTurnedAway', 'It was turned away.'),
+        });
+      }
+    } catch (error: unknown) {
+      toast.error({
+        title: t('library.automationEditor.couldNotRun', 'It could not run'),
+        message: toMessage(error),
+      });
+    }
+  };
+
+  /**
+   * Copies one, the copy off, under a name and a key nobody has.
+   *
+   * @param automation - Which.
+   */
+  const duplicate = async (automation: AutomationView): Promise<void> => {
+    const names = new Set(items.map((item) => item.name));
+    const base = t('automationList.copyName', '{{name}} (copy)', { name: automation.name });
+    let name = base;
+
+    for (let suffix = 2; names.has(name); suffix += 1) {
+      name = `${base} ${String(suffix)}`;
+    }
+
+    const draft = { ...draftFrom(automation), name, key: toKey(name), isEnabled: false };
+    const body = toCreate(draft);
+
+    try {
+      if (!body.ok) {
+        throw new Error(body.problems.join(' '));
+      }
+
+      const copy = await createWithFreeKey(body.body);
+
+      await reread();
+      setFlashId(copy.id);
+      toast.success({
+        title: t('automationList.duplicated', 'Duplicated'),
+        message: t(
+          'automationList.duplicatedNote',
+          '“{{name}}” starts off, so the two don’t run twice.',
+          { name },
+        ),
+        action: {
+          label: t('common.open', 'Open'),
+          /** Opens the copy. */
+          onSelect: () => {
+            const element = motion.elementOf(copy.id);
+
+            openEditor(copy, {
+              morphFrom:
+                element === undefined ? { left: 0, top: 0, width: 0, height: 0 } : rectOf(element),
+            });
+          },
+        },
+      });
+    } catch (error: unknown) {
+      toast.error({
+        title: t('automationList.notDuplicated', 'It was not copied'),
+        message: toMessage(error),
+      });
+    }
+  };
+
+  /**
+   * Saves one as a file.
+   *
+   * @param automation - Which.
+   */
+  const exportOne = (automation: AutomationView): void => {
+    saveJsonFile(automationsFile([automation]), `${automation.key}.json`);
+    toast.success({
+      title: t('automationList.exported', 'Exported'),
+      message: `${automation.key}.json`,
+    });
+  };
+
+  /**
+   * What a row's menu holds.
+   *
+   * @param automation - Its automation.
+   * @returns The choices.
+   */
+  const menuOf = (automation: AutomationView): readonly MenuItem[] => [
+    {
+      label: t('common.open', 'Open'),
+      icon: 'arrow-up-right',
+      /** Opens it. */
+      onSelect: () => {
+        const element = motion.elementOf(automation.id);
+
+        openEditor(automation, {
+          morphFrom:
+            element === undefined ? { left: 0, top: 0, width: 0, height: 0 } : rectOf(element),
+        });
+      },
+    },
+    ...(canWrite
+      ? [
+          {
+            label: t('automationList.runNow', 'Run now'),
+            icon: 'play' as const,
+            /** Runs it now. */
+            onSelect: () => {
+              void runNow(automation);
+            },
+          },
+          {
+            label: t('automationList.duplicate', 'Duplicate'),
+            icon: 'copy-plus' as const,
+            /** Copies it. */
+            onSelect: () => {
+              void duplicate(automation);
+            },
+          },
+        ]
+      : []),
+    {
+      label: t('automationList.export', 'Export'),
+      icon: 'download',
+      /** Saves it as a file. */
+      onSelect: () => {
+        exportOne(automation);
+      },
+    },
+    ...(canWrite
+      ? [
+          {
+            label: t('common.delete', 'Delete'),
+            icon: 'trash-2' as const,
+            tone: 'danger' as const,
+            /** Asks first. */
+            onSelect: () => {
+              setDeleting(automation);
+            },
+          },
+        ]
+      : []),
+  ];
+
+  /**
+   * A heading that sorts the table, in its heading cell.
    *
    * @param column - The column it sorts by.
    * @param label - The heading.
@@ -230,19 +582,6 @@ export function AutomationsPage() {
   const sortCell = (column: AutomationSort, label: string, className?: string): ReactNode => {
     return <SortHeader paging={paging} column={column} label={label} className={className} />;
   };
-
-  /** Opens the editor on a new automation. */
-  const openNew = (): void => {
-    void navigate('/automations/new');
-  };
-
-  // The empty state's first step, on its own; over a list, New sits in the search's pill.
-  const newButton = canWrite ? (
-    <Button onClick={openNew}>
-      <AppIcon id="plus" size={15} />
-      {t('library.automations.newAutomation', 'New automation')}
-    </Button>
-  ) : undefined;
 
   /**
    * Creates every automation a file brought in, one after another, and says how it went.
@@ -265,13 +604,14 @@ export function AutomationsPage() {
         }
 
         // eslint-disable-next-line no-await-in-loop -- one at a time, so a big file does not flood the API and the order holds
-        await createAutomation(body.body);
+        await createWithFreeKey(body.body);
       } catch (error: unknown) {
         failed.push(`${item.name}: ${toMessage(error)}`);
       }
     }
 
-    await queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.automations });
+    setFilter(OPEN_AUTOMATION_FILTER);
+    await reread();
 
     const imported = result.items.length - failed.length;
 
@@ -282,6 +622,10 @@ export function AutomationsPage() {
           defaultValue_one: '1 automation imported',
           defaultValue_other: '{{count}} automations imported',
         }),
+        message: t(
+          'automationList.importedNote',
+          'They run as the file says: turn off any you want to check first.',
+        ),
       });
     } else {
       toast.warning({
@@ -294,172 +638,251 @@ export function AutomationsPage() {
     }
   };
 
+  const onCount = items.filter((automation) => automation.isEnabled).length;
+
   return (
-    <LibraryPage
-      title={t('library.automations.automations', 'Automations')}
-      counted={(count) =>
-        t('library.automations.count', {
-          count,
-          defaultValue_one: '{{count}} automation',
-          defaultValue_other: '{{count}} automations',
-        })
-      }
-      count={automations.isPending ? undefined : items.length}
-      shownCount={shown.length}
-      summary={[
-        t('library.automations.enabledCount', '{{enabled}} enabled', {
-          enabled: String(items.filter((automation) => automation.isEnabled).length),
-        }),
-      ]}
-      tools={
-        <>
-          <AutomationFilterButton
-            filter={filter}
-            choices={automationChoices(items)}
-            counts={countAutomationStandings(items)}
-            onChange={setFilter}
-          />
-          <SearchField
-            placeholder={t('library.automations.search', 'Search')}
-            value={filter.search}
-            // On a phone the pill takes what the page's margins, the Filter and the menu leave.
-            className={canWrite ? 'w-[min(24rem,calc(100vw-12rem))] lg:w-96' : ''}
-            action={
-              canWrite ? (
-                <Button size="compact" className="shrink-0" onClick={openNew}>
-                  <AppIcon id="plus" size={14} />
-                  {/* A phone keeps the room for the search it sits in: the plus alone, named to a reader. */}
-                  <span className="max-sm:sr-only">
-                    {t('library.automations.newAutomation', 'New automation')}
-                  </span>
-                </Button>
+    <LibraryImportFlow
+      kind="automations"
+      takenKeys={items.map((automation) => automation.key)}
+      onImport={importAll}
+    >
+      {(chooseFile) => (
+        <LibraryPage
+          title={t('library.automations.automations', 'Automations')}
+          counted={(count) =>
+            t('library.automations.count', {
+              count,
+              defaultValue_one: '{{count}} automation',
+              defaultValue_other: '{{count}} automations',
+            })
+          }
+          count={automations.isPending ? undefined : items.length}
+          shownCount={shown.length}
+          summary={[
+            t('automationList.onCount', {
+              count: onCount,
+              defaultValue_one: '{{count}} on',
+              defaultValue_other: '{{count}} on',
+            }),
+          ]}
+          tools={
+            <>
+              <AutomationFilterButton
+                filter={filter}
+                choices={automationChoices(items)}
+                counts={countAutomationStandings(items)}
+                onChange={setFilter}
+              />
+              <SearchField
+                placeholder={t('library.automations.search', 'Search')}
+                value={filter.search}
+                // On a phone the pill takes what the page's margins, the Filter and the menu leave.
+                className={canWrite ? 'w-[min(27rem,calc(100vw-12rem))]' : ''}
+                action={
+                  canWrite ? (
+                    <Button
+                      size="compact"
+                      className="shrink-0"
+                      onClick={(event) => {
+                        openNew(rectOf(event.currentTarget));
+                      }}
+                    >
+                      <AppIcon id="plus" size={14} />
+                      {/* A phone keeps the room for the search it sits in: the plus alone, named to a reader. */}
+                      <span className="max-sm:sr-only">
+                        {t('library.automations.newAutomation', 'New automation')}
+                      </span>
+                    </Button>
+                  ) : undefined
+                }
+                onChange={(search) => {
+                  setFilter({ ...filter, search });
+                }}
+              />
+              <OverflowMenu
+                items={[
+                  ...(canWrite
+                    ? [
+                        {
+                          label: t('automationList.importFile', 'Import…'),
+                          description: t(
+                            'automationList.importFileNote',
+                            'Automations from a .json file',
+                          ),
+                          icon: 'upload' as const,
+                          onSelect: chooseFile,
+                        },
+                      ]
+                    : []),
+                  {
+                    label: t('automationList.exportAll', 'Export all'),
+                    description: t('automationList.exportAllNote', 'Every automation in one file'),
+                    icon: 'download',
+                    /** Saves every automation in one file. */
+                    onSelect: () => {
+                      saveJsonFile(automationsFile(items), 'automations.json');
+                      toast.success({
+                        title: t('automationList.exported', 'Exported'),
+                        message: 'automations.json',
+                      });
+                    },
+                  },
+                ]}
+              />
+            </>
+          }
+          isPending={automations.isPending}
+          error={automations.error}
+          isEmpty={items.length === 0}
+          empty={
+            <div className="mx-auto flex w-full max-w-230 flex-col">
+              <EmptyState
+                icon={<AppIcon id="zap" size={28} />}
+                title={t(
+                  'library.automations.createYourFirstAutomation',
+                  'Create your first automation',
+                )}
+                description={t(
+                  'library.automations.automationLetsTheHouse',
+                  'An automation lets the house act on its own. You choose what starts it, what it checks first and what it does next, like turning on the lights at sunset or switching off the heating when a window opens.',
+                )}
+                action={
+                  canWrite ? (
+                    <>
+                      <Button
+                        onClick={(event) => {
+                          openNew(rectOf(event.currentTarget));
+                        }}
+                      >
+                        <AppIcon id="plus" size={15} />
+                        {t('library.automations.newAutomation', 'New automation')}
+                      </Button>
+                      <Button variant="ghost" onClick={chooseFile}>
+                        <AppIcon id="upload" size={15} />
+                        {t('automationList.importAFile', 'Import a file')}
+                      </Button>
+                    </>
+                  ) : undefined
+                }
+                learnMoreHref={DOCS_LINKS.automations}
+              />
+              {canWrite ? (
+                <section className="mt-11 flex flex-col gap-3">
+                  <GroupLabel as="h3" tone="muted">
+                    {t('automationList.startFrom', 'Or start from one of these')}
+                  </GroupLabel>
+                  <div className={TILE_GRID}>
+                    {STARTERS.map((starter) => (
+                      <div key={starter.key} data-starter={starter.key} className="flex">
+                        <BrowseTile
+                          title={text(starter.name)}
+                          note={text(starter.description)}
+                          icon={starter.icon}
+                          onClick={() => {
+                            const element = document.querySelector(
+                              `[data-starter="${starter.key}"]`,
+                            );
+
+                            openNew(
+                              element === null
+                                ? { left: 0, top: 0, width: 0, height: 0 }
+                                : rectOf(element),
+                              starter.key,
+                            );
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+            </div>
+          }
+        >
+          <TablePanel
+            columns={AUTOMATION_COLUMNS}
+            head={
+              <>
+                {sortCell('name', t('library.automations.name', 'Name'))}
+                {sortCell('run', t('library.automations.lastRun', 'Last run'), 'hidden md:flex')}
+                <span className="hidden md:block">{t('automationList.lastRuns', 'Last runs')}</span>
+                {sortCell('mode', t('library.automations.mode', 'Mode'), 'hidden md:flex')}
+                {sortCell('enabled', t('automationList.on', 'On'))}
+                <span />
+              </>
+            }
+            noMatches={
+              shown.length === 0 ? (
+                <NoMatches
+                  query={filter.search}
+                  onClear={
+                    isAutomationNarrowing(filter)
+                      ? () => {
+                          setFilter(OPEN_AUTOMATION_FILTER);
+                        }
+                      : undefined
+                  }
+                />
               ) : undefined
             }
-            onChange={(search) => {
-              setFilter({ ...filter, search });
-            }}
-          />
-          {canWrite ? (
-            <LibraryImportFlow
-              kind="automations"
-              takenKeys={items.map((automation) => automation.key)}
-              onImport={importAll}
-            >
-              {(choose) => (
-                <OverflowMenu
-                  items={[
-                    {
-                      label: t('library.automations.import', 'Import'),
-                      icon: 'upload',
-                      onSelect: choose,
-                    },
-                  ]}
+            footer={
+              <TableFooter
+                page={paging.page}
+                size={paging.size}
+                total={shown.length}
+                onPage={paging.setPage}
+                onSize={paging.setSize}
+              />
+            }
+          >
+            <ul>
+              {rows.map((automation) => (
+                <AutomationRow
+                  key={automation.id}
+                  rowRef={motion.refOf(automation.id)}
+                  automation={automation}
+                  running={running.get(automation.id)}
+                  icon={automation.icon === null ? undefined : icons.get(automation.icon)}
+                  canWrite={canWrite}
+                  isBusy={busyId === automation.id}
+                  isFlashing={flashId === automation.id}
+                  menu={menuOf(automation)}
+                  onOpen={(entry) => {
+                    openEditor(automation, entry);
+                  }}
+                  onToggle={(isEnabled) => {
+                    setBusyId(automation.id);
+                    toggle.mutate({ automation, isEnabled });
+                  }}
                 />
-              )}
-            </LibraryImportFlow>
-          ) : null}
-        </>
-      }
-      isPending={automations.isPending}
-      error={automations.error}
-      isEmpty={items.length === 0}
-      empty={
-        <EmptyState
-          icon={<AppIcon id="zap" size={32} />}
-          title={t('library.automations.createYourFirstAutomation', 'Create your first automation')}
-          description={t(
-            'library.automations.automationLetsTheHouse',
-            'An automation lets the house act on its own. You choose what starts it, what it checks first and what it does next, like turning on the lights at sunset or switching off the heating when a window opens.',
-          )}
-          action={newButton}
-          learnMoreHref={DOCS_LINKS.automations}
-        />
-      }
-    >
-      <TablePanel
-        columns={AUTOMATION_COLUMNS}
-        head={
-          <>
-            {sortCell('name', t('library.automations.name', 'Name'))}
-            {sortCell('mode', t('library.automations.mode', 'Mode'), 'hidden md:block')}
-            {sortCell('run', t('library.automations.lastRun', 'Last run'), 'hidden md:block')}
-            {sortCell('enabled', t('library.automations.enabled', 'Enabled'))}
-            <span />
-          </>
-        }
-        noMatches={
-          shown.length === 0 ? (
-            <NoMatches
-              query={filter.search}
-              onClear={
-                isAutomationNarrowing(filter)
-                  ? () => {
-                      setFilter(OPEN_AUTOMATION_FILTER);
-                    }
-                  : undefined
-              }
-            />
-          ) : undefined
-        }
-        footer={
-          <TableFooter
-            page={paging.page}
-            size={paging.size}
-            total={shown.length}
-            onPage={paging.setPage}
-            onSize={paging.setSize}
-          />
-        }
-      >
-        <ul>
-          {rows.map((automation) => (
-            <AutomationRow
-              key={automation.id}
-              automation={automation}
-              names={names}
-              canWrite={canWrite}
-              isBusy={busyId === automation.id}
-              onEdit={() => {
-                void navigate(`/automations/${automation.id}`);
-              }}
-              onToggle={(isEnabled) => {
-                apply({ kind: 'toggle', id: automation.id, isEnabled });
-              }}
-              onRemove={() => {
-                setDeleting(automation);
-              }}
-            />
-          ))}
-        </ul>
-      </TablePanel>
+              ))}
+            </ul>
+          </TablePanel>
 
-      <ConfirmDialog
-        isOpen={deleting !== null}
-        onClose={() => {
-          setDeleting(null);
-        }}
-        title={
-          deleting === null
-            ? t('library.automations.deleteThisAutomation', 'Delete this automation?')
-            : t('library.automations.deleteName', 'Delete {{name}}?', { name: deleting.name })
-        }
-        description={t(
-          'library.automations.itStopsRunningAt',
-          'It stops running at once. Its past runs stay in the history until they expire.',
-        )}
-        confirmLabel={t('common.delete', 'Delete')}
-        onConfirm={() => {
-          if (deleting !== null) {
-            apply({ kind: 'delete', id: deleting.id });
-          }
-        }}
-        isBusy={write.isPending}
-      />
-    </LibraryPage>
+          <ConfirmDialog
+            isOpen={deleting !== null}
+            onClose={() => {
+              setDeleting(null);
+            }}
+            title={
+              deleting === null
+                ? t('library.automations.deleteThisAutomation', 'Delete this automation?')
+                : t('library.automations.deleteName', 'Delete {{name}}?', { name: deleting.name })
+            }
+            description={t(
+              'library.automations.itStopsRunningAt',
+              'It stops running at once. Its past runs stay in the history until they expire.',
+            )}
+            confirmLabel={t('common.delete', 'Delete')}
+            onConfirm={() => {
+              if (deleting !== null) {
+                remove.mutate(deleting);
+              }
+            }}
+            isBusy={remove.isPending}
+          />
+        </LibraryPage>
+      )}
+    </LibraryImportFlow>
   );
 }
-
-/** One thing a row can ask for. */
-type Change =
-  | { readonly kind: 'toggle'; readonly id: string; readonly isEnabled: boolean }
-  | { readonly kind: 'delete'; readonly id: string };
