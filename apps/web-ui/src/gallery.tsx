@@ -1257,6 +1257,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Now card, reading bar, day strip"
+          note="The one place a panel shows live information, in the block's lane or in what the fact means: holds, does not, off, cannot be read. Its pictures: a threshold with the stretch that counts and the reading now; a day with its window (across midnight in two pieces) and now. A reading bar on its own: a thermostat's range, heat below and cool above."
+        >
+          <AutomationKit.NowCardSample />
+        </Section>
+
+        <Section
           title="Context menu"
           note="Opened at a point: right-click the block, or focus it and press Shift+F10 or the Menu key. A muted heading names what it acts on; shortcuts sit at the row's end."
         >

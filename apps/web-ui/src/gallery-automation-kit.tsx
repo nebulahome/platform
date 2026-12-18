@@ -4,7 +4,17 @@
  */
 import { useState } from 'react';
 
-import { AppIcon, BlockLaneHead, BlockNode, BlockStatus, Button } from '@nebulahome/ui';
+import {
+  AppIcon,
+  BlockLaneHead,
+  BlockNode,
+  BlockStatus,
+  Button,
+  DayStrip,
+  laneClass,
+  NowCard,
+  ReadingBar,
+} from '@nebulahome/ui';
 
 /**
  * Does nothing: the samples only show a press.
@@ -162,6 +172,111 @@ export function BlockNodeSample() {
           label="Set entity: Kitchen speaker · play"
           statuses={<BlockStatus tone="danger">No answer</BlockStatus>}
           onSelect={IGNORE}
+        />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The "now" card in each of its tones, with each picture it carries: a threshold, a day.
+ *
+ * @returns The sample.
+ */
+export function NowCardSample() {
+  return (
+    <div className="grid grid-cols-[repeat(auto-fill,22.5rem)] gap-4">
+      <div
+        className={`${laneClass('when')} rounded-[18px] border border-border-strong bg-surface py-3`}
+      >
+        <NowCard
+          tone="lane"
+          icon={<AppIcon id="gauge" size={19} />}
+          label="Right now"
+          value="32 lx"
+          note="It wakes when it drops below 50 lx and stays there 5 min."
+        >
+          <ReadingBar
+            label="Living room lux is 32; it wakes below 50"
+            min={0}
+            max={200}
+            reading={32}
+            line={{ at: 50, text: '50 lx' }}
+            zones={[{ from: 0, to: 50, tone: 'lane' }]}
+            ends={['0 lx', '200 lx']}
+          />
+        </NowCard>
+      </div>
+      <div
+        className={`${laneClass('if')} rounded-[18px] border border-border-strong bg-surface py-3`}
+      >
+        <NowCard
+          tone="success"
+          icon={<AppIcon id="circle-check" size={19} />}
+          label="Right now"
+          value="It holds"
+          note="It is Thursday, 18:42."
+        >
+          <DayStrip
+            label="From 17:00 to 23:30; now 18:42"
+            windows={[{ from: 1020, to: 1410 }]}
+            now={1122}
+          />
+        </NowCard>
+      </div>
+      <div
+        className={`${laneClass('if')} rounded-[18px] border border-border-strong bg-surface py-3`}
+      >
+        <NowCard
+          tone="neutral"
+          icon={<AppIcon id="circle-minus" size={19} />}
+          label="Right now"
+          value="It does not hold"
+          note="It is Thursday, 18:42."
+        >
+          <DayStrip
+            label="From 22:00 to 06:00; now 18:42"
+            windows={[{ from: 1320, to: 360 }]}
+            now={1122}
+          />
+        </NowCard>
+      </div>
+      <div
+        className={`${laneClass('then')} rounded-[18px] border border-border-strong bg-surface py-3`}
+      >
+        <NowCard
+          tone="warning"
+          icon={<AppIcon id="triangle-alert" size={19} />}
+          label="It is off"
+          value="Goodnight"
+          note="When this block runs it is skipped, and the run goes on."
+        />
+      </div>
+      <div
+        className={`${laneClass('when')} rounded-[18px] border border-border-strong bg-surface py-3`}
+      >
+        <NowCard
+          tone="danger"
+          icon={<AppIcon id="triangle-alert" size={19} />}
+          label="Cron cannot read this"
+          value="Not a schedule"
+          note="It needs five or six fields."
+        />
+      </div>
+      <div
+        className={`${laneClass('then')} w-90 rounded-[18px] border border-border-strong bg-surface p-4`}
+      >
+        <ReadingBar
+          label="Heat below 19 °C, cool above 24 °C; now 20.5 °C"
+          min={7}
+          max={30}
+          reading={20.5}
+          zones={[
+            { from: 7, to: 19, tone: 'heat' },
+            { from: 24, to: 30, tone: 'cyan' },
+          ]}
+          ends={['7 °C', '30 °C']}
+          middle="now 20.5 °C"
         />
       </div>
     </div>

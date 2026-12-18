@@ -338,3 +338,10 @@ export {
 } from './lib/anchored-list.js';
 export { cn } from './lib/cn.js';
 export { controlFace, type ControlFaceVariants } from './lib/control-face.js';
+export { DayStrip, type DayStripProps } from './components/day-strip.js';
+export { NowCard, type NowCardProps, type NowCardTone } from './components/now-card.js';
+export {
+  ReadingBar,
+  type ReadingBarProps,
+  type ReadingBarZoneTone,
+} from './components/reading-bar.js';
