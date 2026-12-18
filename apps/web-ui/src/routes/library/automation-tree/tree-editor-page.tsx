@@ -290,6 +290,7 @@ function Editor(props: EditorProps) {
   const [picking, setPicking] = useState<BlockSlot | null>(null);
   const [menuTarget, setMenuTarget] = useState<MenuTarget | null>(null);
   const [imported, setImported] = useState<ImportedAutomation | null>(null);
+  const [isImporting, setImporting] = useState(false);
   const copied = useBlockClipboard((state) => state.copied);
   const house = useEditorHouse();
   const [isSaving, setSaving] = useState(false);
@@ -777,9 +778,30 @@ function Editor(props: EditorProps) {
           onBack={back}
           onSwitch={onSwitch}
         />
+        <ViewIsland
+          menu={menu.toSpliced(1, 0, {
+            label: t('automationTree.menu.import', 'Import…'),
+            description: t('automationTree.menu.importNote', 'Bring in a .json file'),
+            icon: 'upload',
+            /** Opens the Import dialog. */
+            onSelect: () => {
+              setImporting(true);
+            },
+          })}
+          onRunNow={() => {
+            if (automationId === undefined) {
+              saveFirst(
+                t('automationTree.saveFirstRun', 'A new automation can run once it is saved.'),
+              );
+            } else {
+              void runNow(automationId);
+            }
+          }}
+        />
         <LibraryImportFlow
           kind="automations"
           isSingle
+          isQuiet
           takenKeys={[]}
           onImport={(result) => {
             const [item] = result.kind === 'automations' ? result.items : [];
@@ -787,32 +809,18 @@ function Editor(props: EditorProps) {
             setImported(item ?? null);
           }}
         >
-          {(chooseFile) => (
-            <ViewIsland
-              menu={menu.toSpliced(1, 0, {
-                label: t('automationTree.menu.import', 'Import…'),
-                description: t('automationTree.menu.importNote', 'Bring in a .json file'),
-                icon: 'upload',
-                onSelect: chooseFile,
-              })}
-              onRunNow={() => {
-                if (automationId === undefined) {
-                  saveFirst(
-                    t('automationTree.saveFirstRun', 'A new automation can run once it is saved.'),
-                  );
-                } else {
-                  void runNow(automationId);
-                }
+          {(unused, readFile) => (
+            <ImportDialog
+              isOpen={isImporting}
+              item={imported}
+              onFile={readFile}
+              onClose={() => {
+                setImporting(false);
+                setImported(null);
               }}
             />
           )}
         </LibraryImportFlow>
-        <ImportDialog
-          item={imported}
-          onClose={() => {
-            setImported(null);
-          }}
-        />
         {editorView === 'code' ? null : <ZoomIsland view={view} />}
         <EditorPanel automationId={automationId} onTest={blockTest.run} />
         <RunDock runs={allRuns} />

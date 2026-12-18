@@ -1,12 +1,13 @@
 /**
- * What an automation brought in from a file does to the one being edited (Appendix C §4.5): its
- * actions added at the end, keeping what is here, or everything replaced by the file's - triggers,
- * conditions and actions. Either way one step for Undo, and not saved until Save.
+ * The editor's Import dialog (Appendix C §4.5): a file dropped or chosen, what it holds, and what it
+ * does to the automation being edited - its actions added at the end, keeping what is here, or
+ * everything replaced by the file's: triggers, conditions and actions. Either way one step for Undo,
+ * and not saved until Save.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Modal, ModalActions, RadioGroup, toast } from '@nebulahome/ui';
+import { AppIcon, Button, FileDrop, Modal, ModalActions, RadioGroup, toast } from '@nebulahome/ui';
 
 import { draftFrom } from '@/library/automation-draft';
 import type { ImportedAutomation } from '@/library/ha-import';
@@ -16,18 +17,22 @@ import { useEditorStore } from '@/routes/library/automation-tree/editor-store';
 type ImportWay = 'append' | 'replace';
 
 /**
- * Renders the choice for an automation brought in.
+ * Renders the Import dialog.
  *
- * @param props - The automation brought in, and what closes the dialog.
- * @param props.item - The automation, or null while there is none.
+ * @param props - Whether it is open, the automation read, and what it does with a file.
+ * @param props.isOpen - Whether it is open.
+ * @param props.item - The automation read from the file, or null while none is.
+ * @param props.onFile - Reads a file dropped or chosen.
  * @param props.onClose - Closes the dialog.
  * @returns The dialog.
  */
 export function ImportDialog(props: {
+  readonly isOpen: boolean;
   readonly item: ImportedAutomation | null;
+  readonly onFile: (file: File) => void;
   readonly onClose: () => void;
 }) {
-  const { item, onClose } = props;
+  const { isOpen, item, onFile, onClose } = props;
   const { t } = useTranslation();
   const store = useEditorStore();
   const [way, setWay] = useState<ImportWay>('append');
@@ -35,36 +40,14 @@ export function ImportDialog(props: {
 
   return (
     <Modal
-      isOpen={item !== null}
+      isOpen={isOpen}
       size="brief"
       layout="card"
       title={t('automationTree.import.title', 'Import')}
-      description={
-        read === null
-          ? undefined
-          : t(
-              'automationTree.import.summary',
-              '{{name}} · {{triggers}} · {{conditions}} · {{actions}}',
-              {
-                name: read.name,
-                triggers: t('automationTree.import.triggers', {
-                  count: read.triggers.length,
-                  defaultValue_one: '{{count}} trigger',
-                  defaultValue_other: '{{count}} triggers',
-                }),
-                conditions: t('automationTree.import.conditions', {
-                  count: read.if.length,
-                  defaultValue_one: '{{count}} condition',
-                  defaultValue_other: '{{count}} conditions',
-                }),
-                actions: t('automationTree.import.actions', {
-                  count: read.then.length,
-                  defaultValue_one: '{{count}} action',
-                  defaultValue_other: '{{count}} actions',
-                }),
-              },
-            )
-      }
+      description={t(
+        'automationTree.import.lead',
+        'An automation exported from this platform or another house.',
+      )}
       onClose={onClose}
       footer={
         <ModalActions>
@@ -72,6 +55,7 @@ export function ImportDialog(props: {
             {t('common.cancel', 'Cancel')}
           </Button>
           <Button
+            disabled={read === null}
             onClick={() => {
               if (read === null) {
                 return;
@@ -113,31 +97,62 @@ export function ImportDialog(props: {
         </ModalActions>
       }
     >
-      <RadioGroup
-        label={t('automationTree.import.way', 'What it does')}
-        isLabelHidden
-        look="cards"
-        options={[
-          {
-            value: 'append',
-            label: t('automationTree.import.append', 'Add its actions at the end'),
-            note: t(
-              'automationTree.import.appendNote',
-              'Keeps what is here; its triggers and conditions are left out.',
-            ),
-          },
-          {
-            value: 'replace',
-            label: t('automationTree.import.replace', 'Replace everything'),
-            note: t(
-              'automationTree.import.replaceNote',
-              'Triggers, conditions and actions become the file’s. Undo brings them back.',
-            ),
-          },
-        ]}
-        value={way}
-        onChange={setWay}
-      />
+      <div className="flex flex-col gap-4">
+        <FileDrop
+          accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml"
+          hint={t('automationTree.import.drop', 'Drop a .json file, or choose one')}
+          chosen={
+            read === null
+              ? null
+              : {
+                  name: read.name,
+                  detail: [
+                    t('automationTree.import.triggers', {
+                      count: read.triggers.length,
+                      defaultValue_one: '{{count}} trigger',
+                      defaultValue_other: '{{count}} triggers',
+                    }),
+                    t('automationTree.import.conditions', {
+                      count: read.if.length,
+                      defaultValue_one: '{{count}} condition',
+                      defaultValue_other: '{{count}} conditions',
+                    }),
+                    t('automationTree.import.actions', {
+                      count: read.then.length,
+                      defaultValue_one: '{{count}} action',
+                      defaultValue_other: '{{count}} actions',
+                    }),
+                  ].join(' · '),
+                }
+          }
+          onFile={onFile}
+        />
+        <RadioGroup
+          label={t('automationTree.import.way', 'What it does')}
+          isLabelHidden
+          look="cards"
+          options={[
+            {
+              value: 'append',
+              label: t('automationTree.import.append', 'Add its actions at the end'),
+              note: t(
+                'automationTree.import.appendNote',
+                'Keeps what is here; its triggers and conditions are left out.',
+              ),
+            },
+            {
+              value: 'replace',
+              label: t('automationTree.import.replace', 'Replace everything'),
+              note: t(
+                'automationTree.import.replaceNote',
+                'Triggers, conditions and actions become the file’s. Undo brings them back.',
+              ),
+            },
+          ]}
+          value={way}
+          onChange={setWay}
+        />
+      </div>
     </Modal>
   );
 }
