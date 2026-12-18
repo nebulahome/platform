@@ -1081,7 +1081,7 @@ function Gallery() {
 
         <Section
           title="Automation editor"
-          note="The board's Evening lights. Click a block to select it; drag a grip to move one."
+          note="The tree editor on the board's Evening lights, over the list it opens from. Click a block to select it; Ctrl+wheel zooms, the wheel pans."
         >
           <AutomationEditorSample />
         </Section>

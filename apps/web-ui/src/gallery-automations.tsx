@@ -18,7 +18,7 @@ import {
 import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AliasesPage } from '@/routes/library/aliases/aliases-page';
-import { AutomationEditor } from '@/routes/library/automation-editor';
+import { TreeEditorPage } from '@/routes/library/automation-tree/tree-editor-page';
 import { AutomationsPage } from '@/routes/library/automations-page';
 import { ScenePage } from '@/routes/library/scene-page';
 import { ScenesPage } from '@/routes/library/scenes-page';
@@ -604,6 +604,7 @@ const EMPTY_CACHE = automationCache([]);
  * @param props.at - Where the router starts.
  * @param props.cache - The cache it reads.
  * @param props.children - The page.
+ * @param props.nested - Routes under the page's own, shown in its outlet.
  * @returns The framed page.
  */
 function Frame(props: {
@@ -611,8 +612,11 @@ function Frame(props: {
   readonly at: string;
   readonly cache: QueryClient;
   readonly children: React.ReactNode;
+
+  /** Routes under the page's own, which it shows in its outlet. */
+  readonly nested?: React.ReactNode;
 }) {
-  const { path, at, cache, children } = props;
+  const { path, at, cache, children, nested } = props;
 
   return (
     <QueryClientProvider client={cache}>
@@ -623,7 +627,9 @@ function Frame(props: {
           className="relative left-1/2 flex h-[56rem] w-[min(94vw,90rem)] shrink-0 -translate-x-1/2 overflow-hidden rounded-panel border border-border bg-canvas"
         >
           <Routes>
-            <Route path={path} element={children} />
+            <Route path={path} element={children}>
+              {nested}
+            </Route>
           </Routes>
         </div>
       </MemoryRouter>
@@ -651,8 +657,13 @@ export function AutomationsListSample() {
  */
 export function AutomationEditorSample() {
   return (
-    <Frame path="/automations/:automationId" at={`/automations/${EVENING_ID}`} cache={FULL_CACHE}>
-      <AutomationEditor />
+    <Frame
+      path="/automations"
+      at={`/automations/${EVENING_ID}`}
+      cache={FULL_CACHE}
+      nested={<Route path=":automationId" element={<TreeEditorPage />} />}
+    >
+      <AutomationsPage />
     </Frame>
   );
 }

@@ -13,15 +13,24 @@
  * from.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Suspense,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLocation, useNavigate } from 'react-router';
+import { Outlet, useLocation, useNavigate, useOutlet } from 'react-router';
 
 import type { AutomationView } from '@nebulahome/contracts';
 import {
   AppIcon,
   BrowseTile,
   Button,
+  cn,
   ConfirmDialog,
   EmptyState,
   GroupLabel,
@@ -49,7 +58,7 @@ import {
   LIBRARY_QUERY_KEYS,
   updateAutomation,
 } from '@/library/api';
-import { draftFrom, toCreate, toKey } from '@/library/automation-draft';
+import { draftFrom, toCreate } from '@/library/automation-draft';
 import {
   AUTOMATION_FILTER_CODEC,
   AUTOMATION_SORTS,
@@ -62,6 +71,7 @@ import {
   type AutomationSort,
 } from '@/library/automation-filters';
 import { createWithFreeKey } from '@/library/create-automation';
+import { duplicateAutomation } from '@/library/duplicate-automation';
 import { automationsFile, saveJsonFile } from '@/library/library-file';
 import { runNow } from '@/library/run-now';
 import { useRunningAutomations } from '@/live/use-running-automations';
@@ -175,6 +185,7 @@ export function AutomationsPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  const isEditing = useOutlet() !== null;
   const can = useSession((state) => state.can);
   const canWrite = can('automation:write');
   const [filter, setFilter] = useListState(AUTOMATION_FILTER_CODEC);
@@ -406,23 +417,11 @@ export function AutomationsPage() {
    * @param automation - Which.
    */
   const duplicate = async (automation: AutomationView): Promise<void> => {
-    const names = new Set(items.map((item) => item.name));
-    const base = t('automationList.copyName', '{{name}} (copy)', { name: automation.name });
-    let name = base;
-
-    for (let suffix = 2; names.has(name); suffix += 1) {
-      name = `${base} ${String(suffix)}`;
-    }
-
-    const draft = { ...draftFrom(automation), name, key: toKey(name), isEnabled: false };
-    const body = toCreate(draft);
-
     try {
-      if (!body.ok) {
-        throw new Error(body.problems.join(' '));
-      }
-
-      const copy = await createWithFreeKey(body.body);
+      const { copy, name } = await duplicateAutomation(
+        automation,
+        new Set(items.map((item) => item.name)),
+      );
 
       await reread();
       setFlashId(copy.id);
@@ -600,248 +599,267 @@ export function AutomationsPage() {
   const onCount = items.filter((automation) => automation.isEnabled).length;
 
   return (
-    <LibraryImportFlow
-      kind="automations"
-      takenKeys={items.map((automation) => automation.key)}
-      onImport={importAll}
-    >
-      {(chooseFile) => (
-        <LibraryPage
-          title={t('library.automations.automations', 'Automations')}
-          counted={(count) =>
-            t('library.automations.count', {
-              count,
-              defaultValue_one: '{{count}} automation',
-              defaultValue_other: '{{count}} automations',
-            })
-          }
-          count={automations.isPending ? undefined : items.length}
-          shownCount={shown.length}
-          summary={[
-            t('automationList.onCount', {
-              count: onCount,
-              defaultValue_one: '{{count}} on',
-              defaultValue_other: '{{count}} on',
-            }),
-          ]}
-          tools={
-            <>
-              <AutomationFilterButton
-                filter={filter}
-                choices={automationChoices(items)}
-                counts={countAutomationStandings(items)}
-                onChange={setFilter}
-              />
-              <SearchField
-                placeholder={t('library.automations.search', 'Search')}
-                value={filter.search}
-                // On a phone the pill takes what the page's margins, the Filter and the menu leave.
-                className={canWrite ? 'w-[min(27rem,calc(100vw-12rem))]' : ''}
-                action={
-                  canWrite ? (
-                    <Button
-                      size="compact"
-                      className="shrink-0"
-                      onClick={(event) => {
-                        openNew(rectOf(event.currentTarget));
-                      }}
-                    >
-                      <AppIcon id="plus" size={14} />
-                      {/* A phone keeps the room for the search it sits in: the plus alone, named to a reader. */}
-                      <span className="max-sm:sr-only">
-                        {t('library.automations.newAutomation', 'New automation')}
-                      </span>
-                    </Button>
-                  ) : undefined
-                }
-                onChange={(search) => {
-                  setFilter({ ...filter, search });
-                }}
-              />
-              <OverflowMenu
-                items={[
-                  ...(canWrite
-                    ? [
-                        {
-                          label: t('automationList.importFile', 'Import…'),
-                          description: t(
-                            'automationList.importFileNote',
-                            'Automations from a .json file',
-                          ),
-                          icon: 'upload' as const,
-                          onSelect: chooseFile,
-                        },
-                      ]
-                    : []),
-                  {
-                    label: t('automationList.exportAll', 'Export all'),
-                    description: t('automationList.exportAllNote', 'Every automation in one file'),
-                    icon: 'download',
-                    /** Saves every automation in one file. */
-                    onSelect: () => {
-                      saveJsonFile(automationsFile(items), 'automations.json');
-                      toast.success({
-                        title: t('automationList.exported', 'Exported'),
-                        message: 'automations.json',
-                      });
-                    },
-                  },
-                ]}
-              />
-            </>
-          }
-          isPending={automations.isPending}
-          error={automations.error}
-          isEmpty={items.length === 0}
-          empty={
-            <div className="mx-auto flex w-full max-w-230 flex-col">
-              <EmptyState
-                icon={<AppIcon id="zap" size={28} />}
-                title={t(
-                  'library.automations.createYourFirstAutomation',
-                  'Create your first automation',
-                )}
-                description={t(
-                  'library.automations.automationLetsTheHouse',
-                  'An automation lets the house act on its own. You choose what starts it, what it checks first and what it does next, like turning on the lights at sunset or switching off the heating when a window opens.',
-                )}
-                action={
-                  canWrite ? (
-                    <>
-                      <Button
-                        onClick={(event) => {
-                          openNew(rectOf(event.currentTarget));
-                        }}
-                      >
-                        <AppIcon id="plus" size={15} />
-                        {t('library.automations.newAutomation', 'New automation')}
-                      </Button>
-                      <Button variant="ghost" onClick={chooseFile}>
-                        <AppIcon id="upload" size={15} />
-                        {t('automationList.importAFile', 'Import a file')}
-                      </Button>
-                    </>
-                  ) : undefined
-                }
-                learnMoreHref={DOCS_LINKS.automations}
-              />
-              {canWrite ? (
-                <section className="mt-11 flex flex-col gap-3">
-                  <GroupLabel as="h3" tone="muted">
-                    {t('automationList.startFrom', 'Or start from one of these')}
-                  </GroupLabel>
-                  <div className={TILE_GRID}>
-                    {STARTERS.map((starter) => (
-                      <div key={starter.key} data-starter={starter.key} className="flex">
-                        <BrowseTile
-                          title={text(starter.name)}
-                          note={text(starter.description)}
-                          icon={starter.icon}
-                          onClick={() => {
-                            const element = document.querySelector(
-                              `[data-starter="${starter.key}"]`,
-                            );
-
-                            openNew(
-                              element === null
-                                ? { left: 0, top: 0, width: 0, height: 0 }
-                                : rectOf(element),
-                              starter.key,
-                            );
-                          }}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </section>
-              ) : null}
-            </div>
-          }
+    <>
+      {/* Hidden, so out of the focus order, while the editor is open over it. */}
+      <div className={cn('flex min-w-0 grow', isEditing ? 'invisible' : undefined)}>
+        <LibraryImportFlow
+          kind="automations"
+          takenKeys={items.map((automation) => automation.key)}
+          onImport={importAll}
         >
-          <TablePanel
-            columns={AUTOMATION_COLUMNS}
-            head={
-              <>
-                {sortCell('name', t('library.automations.name', 'Name'))}
-                {sortCell('run', t('library.automations.lastRun', 'Last run'), 'hidden md:flex')}
-                <span className="hidden md:block">{t('automationList.lastRuns', 'Last runs')}</span>
-                {sortCell('mode', t('library.automations.mode', 'Mode'), 'hidden md:flex')}
-                {sortCell('enabled', t('automationList.on', 'On'))}
-                <span />
-              </>
-            }
-            noMatches={
-              shown.length === 0 ? (
-                <NoMatches
-                  query={filter.search}
-                  onClear={
-                    isAutomationNarrowing(filter)
-                      ? () => {
-                          setFilter(OPEN_AUTOMATION_FILTER);
-                        }
-                      : undefined
-                  }
-                />
-              ) : undefined
-            }
-            footer={
-              <TableFooter
-                page={paging.page}
-                size={paging.size}
-                total={shown.length}
-                onPage={paging.setPage}
-                onSize={paging.setSize}
-              />
-            }
-          >
-            <ul>
-              {rows.map((automation) => (
-                <AutomationRow
-                  key={automation.id}
-                  rowRef={motion.refOf(automation.id)}
-                  automation={automation}
-                  running={running.get(automation.id)}
-                  icon={automation.icon === null ? undefined : icons.get(automation.icon)}
-                  canWrite={canWrite}
-                  isBusy={busyId === automation.id}
-                  isFlashing={flashId === automation.id}
-                  menu={menuOf(automation)}
-                  onOpen={(entry) => {
-                    openEditor(automation, entry);
-                  }}
-                  onToggle={(isEnabled) => {
-                    setBusyId(automation.id);
-                    toggle.mutate({ automation, isEnabled });
-                  }}
-                />
-              ))}
-            </ul>
-          </TablePanel>
-
-          <ConfirmDialog
-            isOpen={deleting !== null}
-            onClose={() => {
-              setDeleting(null);
-            }}
-            title={
-              deleting === null
-                ? t('library.automations.deleteThisAutomation', 'Delete this automation?')
-                : t('library.automations.deleteName', 'Delete {{name}}?', { name: deleting.name })
-            }
-            description={t(
-              'library.automations.itStopsRunningAt',
-              'It stops running at once. Its past runs stay in the history until they expire.',
-            )}
-            confirmLabel={t('common.delete', 'Delete')}
-            onConfirm={() => {
-              if (deleting !== null) {
-                remove.mutate(deleting);
+          {(chooseFile) => (
+            <LibraryPage
+              title={t('library.automations.automations', 'Automations')}
+              counted={(count) =>
+                t('library.automations.count', {
+                  count,
+                  defaultValue_one: '{{count}} automation',
+                  defaultValue_other: '{{count}} automations',
+                })
               }
-            }}
-            isBusy={remove.isPending}
-          />
-        </LibraryPage>
-      )}
-    </LibraryImportFlow>
+              count={automations.isPending ? undefined : items.length}
+              shownCount={shown.length}
+              summary={[
+                t('automationList.onCount', {
+                  count: onCount,
+                  defaultValue_one: '{{count}} on',
+                  defaultValue_other: '{{count}} on',
+                }),
+              ]}
+              tools={
+                <>
+                  <AutomationFilterButton
+                    filter={filter}
+                    choices={automationChoices(items)}
+                    counts={countAutomationStandings(items)}
+                    onChange={setFilter}
+                  />
+                  <SearchField
+                    placeholder={t('library.automations.search', 'Search')}
+                    value={filter.search}
+                    // On a phone the pill takes what the page's margins, the Filter and the menu leave.
+                    className={canWrite ? 'w-[min(27rem,calc(100vw-12rem))]' : ''}
+                    action={
+                      canWrite ? (
+                        <Button
+                          size="compact"
+                          className="shrink-0"
+                          onClick={(event) => {
+                            openNew(rectOf(event.currentTarget));
+                          }}
+                        >
+                          <AppIcon id="plus" size={14} />
+                          {/* A phone keeps the room for the search it sits in: the plus alone, named to a reader. */}
+                          <span className="max-sm:sr-only">
+                            {t('library.automations.newAutomation', 'New automation')}
+                          </span>
+                        </Button>
+                      ) : undefined
+                    }
+                    onChange={(search) => {
+                      setFilter({ ...filter, search });
+                    }}
+                  />
+                  <OverflowMenu
+                    items={[
+                      ...(canWrite
+                        ? [
+                            {
+                              label: t('automationList.importFile', 'Import…'),
+                              description: t(
+                                'automationList.importFileNote',
+                                'Automations from a .json file',
+                              ),
+                              icon: 'upload' as const,
+                              onSelect: chooseFile,
+                            },
+                          ]
+                        : []),
+                      {
+                        label: t('automationList.exportAll', 'Export all'),
+                        description: t(
+                          'automationList.exportAllNote',
+                          'Every automation in one file',
+                        ),
+                        icon: 'download',
+                        /** Saves every automation in one file. */
+                        onSelect: () => {
+                          saveJsonFile(automationsFile(items), 'automations.json');
+                          toast.success({
+                            title: t('automationList.exported', 'Exported'),
+                            message: 'automations.json',
+                          });
+                        },
+                      },
+                    ]}
+                  />
+                </>
+              }
+              isPending={automations.isPending}
+              error={automations.error}
+              isEmpty={items.length === 0}
+              empty={
+                <div className="mx-auto flex w-full max-w-230 flex-col">
+                  <EmptyState
+                    icon={<AppIcon id="zap" size={28} />}
+                    title={t(
+                      'library.automations.createYourFirstAutomation',
+                      'Create your first automation',
+                    )}
+                    description={t(
+                      'library.automations.automationLetsTheHouse',
+                      'An automation lets the house act on its own. You choose what starts it, what it checks first and what it does next, like turning on the lights at sunset or switching off the heating when a window opens.',
+                    )}
+                    action={
+                      canWrite ? (
+                        <>
+                          <Button
+                            onClick={(event) => {
+                              openNew(rectOf(event.currentTarget));
+                            }}
+                          >
+                            <AppIcon id="plus" size={15} />
+                            {t('library.automations.newAutomation', 'New automation')}
+                          </Button>
+                          <Button variant="ghost" onClick={chooseFile}>
+                            <AppIcon id="upload" size={15} />
+                            {t('automationList.importAFile', 'Import a file')}
+                          </Button>
+                        </>
+                      ) : undefined
+                    }
+                    learnMoreHref={DOCS_LINKS.automations}
+                  />
+                  {canWrite ? (
+                    <section className="mt-11 flex flex-col gap-3">
+                      <GroupLabel as="h3" tone="muted">
+                        {t('automationList.startFrom', 'Or start from one of these')}
+                      </GroupLabel>
+                      <div className={TILE_GRID}>
+                        {STARTERS.map((starter) => (
+                          <div key={starter.key} data-starter={starter.key} className="flex">
+                            <BrowseTile
+                              title={text(starter.name)}
+                              note={text(starter.description)}
+                              icon={starter.icon}
+                              onClick={() => {
+                                const element = document.querySelector(
+                                  `[data-starter="${starter.key}"]`,
+                                );
+
+                                openNew(
+                                  element === null
+                                    ? { left: 0, top: 0, width: 0, height: 0 }
+                                    : rectOf(element),
+                                  starter.key,
+                                );
+                              }}
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </section>
+                  ) : null}
+                </div>
+              }
+            >
+              <TablePanel
+                columns={AUTOMATION_COLUMNS}
+                head={
+                  <>
+                    {sortCell('name', t('library.automations.name', 'Name'))}
+                    {sortCell(
+                      'run',
+                      t('library.automations.lastRun', 'Last run'),
+                      'hidden md:flex',
+                    )}
+                    <span className="hidden md:block">
+                      {t('automationList.lastRuns', 'Last runs')}
+                    </span>
+                    {sortCell('mode', t('library.automations.mode', 'Mode'), 'hidden md:flex')}
+                    {sortCell('enabled', t('automationList.on', 'On'))}
+                    <span />
+                  </>
+                }
+                noMatches={
+                  shown.length === 0 ? (
+                    <NoMatches
+                      query={filter.search}
+                      onClear={
+                        isAutomationNarrowing(filter)
+                          ? () => {
+                              setFilter(OPEN_AUTOMATION_FILTER);
+                            }
+                          : undefined
+                      }
+                    />
+                  ) : undefined
+                }
+                footer={
+                  <TableFooter
+                    page={paging.page}
+                    size={paging.size}
+                    total={shown.length}
+                    onPage={paging.setPage}
+                    onSize={paging.setSize}
+                  />
+                }
+              >
+                <ul>
+                  {rows.map((automation) => (
+                    <AutomationRow
+                      key={automation.id}
+                      rowRef={motion.refOf(automation.id)}
+                      automation={automation}
+                      running={running.get(automation.id)}
+                      icon={automation.icon === null ? undefined : icons.get(automation.icon)}
+                      canWrite={canWrite}
+                      isBusy={busyId === automation.id}
+                      isFlashing={flashId === automation.id}
+                      menu={menuOf(automation)}
+                      onOpen={(entry) => {
+                        openEditor(automation, entry);
+                      }}
+                      onToggle={(isEnabled) => {
+                        setBusyId(automation.id);
+                        toggle.mutate({ automation, isEnabled });
+                      }}
+                    />
+                  ))}
+                </ul>
+              </TablePanel>
+
+              <ConfirmDialog
+                isOpen={deleting !== null}
+                onClose={() => {
+                  setDeleting(null);
+                }}
+                title={
+                  deleting === null
+                    ? t('library.automations.deleteThisAutomation', 'Delete this automation?')
+                    : t('library.automations.deleteName', 'Delete {{name}}?', {
+                        name: deleting.name,
+                      })
+                }
+                description={t(
+                  'library.automations.itStopsRunningAt',
+                  'It stops running at once. Its past runs stay in the history until they expire.',
+                )}
+                confirmLabel={t('common.delete', 'Delete')}
+                onConfirm={() => {
+                  if (deleting !== null) {
+                    remove.mutate(deleting);
+                  }
+                }}
+                isBusy={remove.isPending}
+              />
+            </LibraryPage>
+          )}
+        </LibraryImportFlow>
+      </div>
+      <Suspense fallback={null}>
+        <Outlet />
+      </Suspense>
+    </>
   );
 }
