@@ -419,6 +419,164 @@
       "modelEventStarts": "Un evento {{models}} inizia in {{calendar}}"
     }
   },
+  "automationTree": {
+    "kinds": {
+      "action": {
+        "automation": {
+          "description": "Avvia un'altra automazione dalla sua chiave",
+          "label": "Esegui automazione"
+        },
+        "command": {
+          "description": "Di' a un'entità di fare qualcosa",
+          "label": "Imposta entità"
+        },
+        "doWhile": {
+          "description": "Esegue una volta, poi ripete finché è vero",
+          "label": "Esegui finché"
+        },
+        "for": {
+          "description": "Ripete un certo numero di volte",
+          "label": "Ripeti"
+        },
+        "httpRequest": {
+          "description": "Chiama un indirizzo sul web",
+          "label": "Richiesta HTTP"
+        },
+        "if": {
+          "description": "Esegue un ramo o l'altro",
+          "label": "Se / altrimenti"
+        },
+        "notify": {
+          "description": "Invia una notifica",
+          "label": "Notifica",
+          "unavailable": "Non ancora disponibile: non c'è un servizio di notifiche"
+        },
+        "packageService": {
+          "description": "Chiama un servizio di un pacchetto",
+          "label": "Servizio di un pacchetto"
+        },
+        "parallel": {
+          "description": "Esegue più rami insieme",
+          "label": "In parallelo"
+        },
+        "scene": {
+          "description": "Applica una scena",
+          "label": "Applica una scena"
+        },
+        "sequence": {
+          "description": "Raggruppa blocchi eseguiti in ordine",
+          "label": "Sequenza"
+        },
+        "stop": {
+          "description": "Ferma",
+          "label": "Termina questa esecuzione"
+        },
+        "switch": {
+          "description": "Sceglie un ramo dallo stato di un'entità",
+          "label": "Scelta"
+        },
+        "waitDuration": {
+          "description": "Attendi un tempo fisso",
+          "label": "Attendi un tempo fisso"
+        },
+        "waitFor": {
+          "description": "Attendi finché una condizione vale",
+          "label": "Attendi una condizione"
+        },
+        "waitForTrigger": {
+          "description": "Attendi finché qualcosa la attiva",
+          "label": "Attendi un'attivazione"
+        },
+        "while": {
+          "description": "Controlla, esegue, ripete finché è vero",
+          "label": "Finché"
+        }
+      },
+      "condition": {
+        "and": {
+          "description": "Un gruppo in cui devono valere tutte le condizioni",
+          "label": "Tutte"
+        },
+        "areaOccupancy": {
+          "label": "Presenza nell'area",
+          "unavailable": "Non è più disponibile: rimuovila per salvare"
+        },
+        "days": {
+          "description": "Alcuni giorni della settimana",
+          "label": "In certi giorni"
+        },
+        "entity": {
+          "description": "Un'entità è in uno stato",
+          "label": "Stato dell'entità"
+        },
+        "entityNumeric": {
+          "description": "Un numero ha superato un valore",
+          "label": "Numerica"
+        },
+        "expression": {
+          "description": "Una formula sulle letture",
+          "label": "Espressione"
+        },
+        "or": {
+          "description": "Un gruppo in cui basta una condizione",
+          "label": "Almeno una"
+        },
+        "sun": {
+          "description": "Giorno, notte, l'ora d'oro…",
+          "label": "Sole"
+        },
+        "time": {
+          "description": "Una parte della giornata",
+          "label": "Tra due orari"
+        }
+      },
+      "groups": {
+        "actions": "Azioni",
+        "conditions": "Condizioni",
+        "control": "Controllo",
+        "groups": "Gruppi",
+        "triggers": "Attivazioni"
+      },
+      "trigger": {
+        "calendar": {
+          "description": "Un evento di un calendario inizia o finisce",
+          "label": "Calendario"
+        },
+        "entity": {
+          "description": "Un'entità cambia stato",
+          "label": "Stato dell'entità"
+        },
+        "entityNumeric": {
+          "description": "Un numero supera un valore",
+          "label": "Soglia numerica"
+        },
+        "event": {
+          "description": "Un evento di un dispositivo, come la pressione di un pulsante",
+          "label": "Evento"
+        },
+        "manual": {
+          "description": "Solo quando qualcuno lo chiede",
+          "label": "Manuale"
+        },
+        "quiet": {
+          "description": "Il momento più tranquillo della giornata",
+          "label": "Orario"
+        },
+        "sun": {
+          "description": "Alba, tramonto, l'ora d'oro…",
+          "label": "Orario"
+        },
+        "time": {
+          "description": "Un'ora del giorno, il sole o una pianificazione",
+          "label": "Orario"
+        },
+        "webhook": {
+          "description": "Un indirizzo che la avvia",
+          "label": "Webhook"
+        }
+      }
+    }
+  },
   "backup": {
     "addLocation": "Aggiungi destinazione",
     "anotherKey": "Un'altra chiave",

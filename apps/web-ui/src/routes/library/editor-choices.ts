@@ -11,6 +11,7 @@
  */
 import type { BlockLane, UiIconId } from '@nebulahome/ui';
 
+import { defineMessage, type Message, text } from '@/i18n/messages';
 import type { BlockFamily } from '@/library/block-path';
 
 /** One thing an Add menu offers. */
@@ -45,151 +46,297 @@ export type EditorChoiceGroup = {
 
 /** How one kind reads, and its glyph. */
 type Kind = {
-  readonly label: string;
-  readonly description?: string;
+  readonly label: Message;
+  readonly description?: Message;
   readonly glyph: UiIconId;
-  readonly unavailable?: string;
+  readonly unavailable?: Message;
 };
 
 /** The kinds of each family. */
 const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
   trigger: {
     entity: {
-      label: 'Entity state',
-      description: 'An entity changes state',
+      label: defineMessage('automationTree.kinds.trigger.entity.label', 'Entity state'),
+      description: defineMessage(
+        'automationTree.kinds.trigger.entity.description',
+        'An entity changes state',
+      ),
       glyph: 'activity',
     },
     entity_numeric: {
-      label: 'Numeric threshold',
-      description: 'A number crosses a value',
+      label: defineMessage('automationTree.kinds.trigger.entityNumeric.label', 'Numeric threshold'),
+      description: defineMessage(
+        'automationTree.kinds.trigger.entityNumeric.description',
+        'A number crosses a value',
+      ),
       glyph: 'gauge',
     },
     time: {
-      label: 'Time',
-      description: 'A time of day, the sun, or a schedule',
+      label: defineMessage('automationTree.kinds.trigger.time.label', 'Time'),
+      description: defineMessage(
+        'automationTree.kinds.trigger.time.description',
+        'A time of day, the sun, or a schedule',
+      ),
       glyph: 'clock',
     },
-    sun: { label: 'Time', description: 'Sunrise, sunset, the golden hour…', glyph: 'sunset' },
-    quiet: { label: 'Time', description: 'The quietest time of the day', glyph: 'moon' },
+    sun: {
+      label: defineMessage('automationTree.kinds.trigger.sun.label', 'Time'),
+      description: defineMessage(
+        'automationTree.kinds.trigger.sun.description',
+        'Sunrise, sunset, the golden hour…',
+      ),
+      glyph: 'sunset',
+    },
+    quiet: {
+      label: defineMessage('automationTree.kinds.trigger.quiet.label', 'Time'),
+      description: defineMessage(
+        'automationTree.kinds.trigger.quiet.description',
+        'The quietest time of the day',
+      ),
+      glyph: 'moon',
+    },
     calendar: {
-      label: 'Calendar',
-      description: 'An event of a calendar starts or ends',
+      label: defineMessage('automationTree.kinds.trigger.calendar.label', 'Calendar'),
+      description: defineMessage(
+        'automationTree.kinds.trigger.calendar.description',
+        'An event of a calendar starts or ends',
+      ),
       glyph: 'calendar',
     },
     event: {
-      label: 'Event',
-      description: 'A device event, such as a button press',
+      label: defineMessage('automationTree.kinds.trigger.event.label', 'Event'),
+      description: defineMessage(
+        'automationTree.kinds.trigger.event.description',
+        'A device event, such as a button press',
+      ),
       glyph: 'radio',
     },
     manual: {
-      label: 'Manual',
-      description: 'Only when somebody asks for it',
+      label: defineMessage('automationTree.kinds.trigger.manual.label', 'Manual'),
+      description: defineMessage(
+        'automationTree.kinds.trigger.manual.description',
+        'Only when somebody asks for it',
+      ),
       glyph: 'mouse-pointer-click',
     },
-    webhook: { label: 'Webhook', description: 'A link that starts it', glyph: 'webhook' },
+    webhook: {
+      label: defineMessage('automationTree.kinds.trigger.webhook.label', 'Webhook'),
+      description: defineMessage(
+        'automationTree.kinds.trigger.webhook.description',
+        'A link that starts it',
+      ),
+      glyph: 'webhook',
+    },
   },
   condition: {
     entity: {
-      label: 'Entity state',
-      description: 'An entity is in a state',
+      label: defineMessage('automationTree.kinds.condition.entity.label', 'Entity state'),
+      description: defineMessage(
+        'automationTree.kinds.condition.entity.description',
+        'An entity is in a state',
+      ),
       glyph: 'activity',
     },
     entity_numeric: {
-      label: 'Numeric',
-      description: 'A number is past a value',
+      label: defineMessage('automationTree.kinds.condition.entityNumeric.label', 'Numeric'),
+      description: defineMessage(
+        'automationTree.kinds.condition.entityNumeric.description',
+        'A number is past a value',
+      ),
       glyph: 'gauge',
     },
     time: {
-      label: 'Between two times',
-      description: 'A stretch of the day',
+      label: defineMessage('automationTree.kinds.condition.time.label', 'Between two times'),
+      description: defineMessage(
+        'automationTree.kinds.condition.time.description',
+        'A stretch of the day',
+      ),
       glyph: 'clock',
     },
     days: {
-      label: 'On certain days',
-      description: 'Some days of the week',
+      label: defineMessage('automationTree.kinds.condition.days.label', 'On certain days'),
+      description: defineMessage(
+        'automationTree.kinds.condition.days.description',
+        'Some days of the week',
+      ),
       glyph: 'calendar',
     },
-    sun: { label: 'Sun', description: 'Day, night, the golden hour…', glyph: 'sun' },
-    expression: { label: 'Expression', description: 'A formula over readings', glyph: 'braces' },
+    sun: {
+      label: defineMessage('automationTree.kinds.condition.sun.label', 'Sun'),
+      description: defineMessage(
+        'automationTree.kinds.condition.sun.description',
+        'Day, night, the golden hour…',
+      ),
+      glyph: 'sun',
+    },
+    expression: {
+      label: defineMessage('automationTree.kinds.condition.expression.label', 'Expression'),
+      description: defineMessage(
+        'automationTree.kinds.condition.expression.description',
+        'A formula over readings',
+      ),
+      glyph: 'braces',
+    },
     and: {
-      label: 'All of',
-      description: 'A group whose conditions must all hold',
+      label: defineMessage('automationTree.kinds.condition.and.label', 'All of'),
+      description: defineMessage(
+        'automationTree.kinds.condition.and.description',
+        'A group whose conditions must all hold',
+      ),
       glyph: 'list-filter',
     },
     or: {
-      label: 'Any of',
-      description: 'A group where one condition is enough',
+      label: defineMessage('automationTree.kinds.condition.or.label', 'Any of'),
+      description: defineMessage(
+        'automationTree.kinds.condition.or.description',
+        'A group where one condition is enough',
+      ),
       glyph: 'list-filter',
     },
     area_occupancy: {
-      label: 'Area occupancy',
+      label: defineMessage('automationTree.kinds.condition.areaOccupancy.label', 'Area occupancy'),
       glyph: 'users',
-      unavailable: 'Not available any more: remove it to save',
+      unavailable: defineMessage(
+        'automationTree.kinds.condition.areaOccupancy.unavailable',
+        'Not available any more: remove it to save',
+      ),
     },
   },
   action: {
     command: {
-      label: 'Set entity',
-      description: 'Tell an entity to do something',
+      label: defineMessage('automationTree.kinds.action.command.label', 'Set entity'),
+      description: defineMessage(
+        'automationTree.kinds.action.command.description',
+        'Tell an entity to do something',
+      ),
       glyph: 'lightbulb',
     },
-    scene: { label: 'Apply a scene', description: 'Apply a scene', glyph: 'layers' },
+    scene: {
+      label: defineMessage('automationTree.kinds.action.scene.label', 'Apply a scene'),
+      description: defineMessage('automationTree.kinds.action.scene.description', 'Apply a scene'),
+      glyph: 'layers',
+    },
     automation: {
-      label: 'Run automation',
-      description: 'Start another automation by key',
+      label: defineMessage('automationTree.kinds.action.automation.label', 'Run automation'),
+      description: defineMessage(
+        'automationTree.kinds.action.automation.description',
+        'Start another automation by key',
+      ),
       glyph: 'zap',
     },
     wait_duration: {
-      label: 'Wait a fixed time',
-      description: 'Wait a fixed time',
+      label: defineMessage('automationTree.kinds.action.waitDuration.label', 'Wait a fixed time'),
+      description: defineMessage(
+        'automationTree.kinds.action.waitDuration.description',
+        'Wait a fixed time',
+      ),
       glyph: 'hourglass',
     },
     wait_for: {
-      label: 'Wait for condition',
-      description: 'Wait until a condition holds',
+      label: defineMessage('automationTree.kinds.action.waitFor.label', 'Wait for condition'),
+      description: defineMessage(
+        'automationTree.kinds.action.waitFor.description',
+        'Wait until a condition holds',
+      ),
       glyph: 'hourglass',
     },
     wait_for_trigger: {
-      label: 'Wait for trigger',
-      description: 'Wait until something wakes it',
+      label: defineMessage('automationTree.kinds.action.waitForTrigger.label', 'Wait for trigger'),
+      description: defineMessage(
+        'automationTree.kinds.action.waitForTrigger.description',
+        'Wait until something wakes it',
+      ),
       glyph: 'hourglass',
     },
     notify: {
-      label: 'Notify',
-      description: 'Send a notification',
+      label: defineMessage('automationTree.kinds.action.notify.label', 'Notify'),
+      description: defineMessage(
+        'automationTree.kinds.action.notify.description',
+        'Send a notification',
+      ),
       glyph: 'bell',
-      unavailable: 'Not available yet: there is no notification service',
+      unavailable: defineMessage(
+        'automationTree.kinds.action.notify.unavailable',
+        'Not available yet: there is no notification service',
+      ),
     },
     package_service: {
-      label: 'Package service',
-      description: 'Call a package service',
+      label: defineMessage('automationTree.kinds.action.packageService.label', 'Package service'),
+      description: defineMessage(
+        'automationTree.kinds.action.packageService.description',
+        'Call a package service',
+      ),
       glyph: 'package',
     },
     http_request: {
-      label: 'HTTP request',
-      description: 'Call an address on the web',
+      label: defineMessage('automationTree.kinds.action.httpRequest.label', 'HTTP request'),
+      description: defineMessage(
+        'automationTree.kinds.action.httpRequest.description',
+        'Call an address on the web',
+      ),
       glyph: 'send',
     },
-    if: { label: 'If / else', description: 'Run one branch or the other', glyph: 'git-branch' },
-    switch: { label: 'Switch', description: 'Pick a branch from an entity state', glyph: 'split' },
-    for: { label: 'For', description: 'Repeat a number of times', glyph: 'repeat' },
-    while: { label: 'While', description: 'Check, run, repeat while true', glyph: 'repeat' },
+    if: {
+      label: defineMessage('automationTree.kinds.action.if.label', 'If / else'),
+      description: defineMessage(
+        'automationTree.kinds.action.if.description',
+        'Run one branch or the other',
+      ),
+      glyph: 'git-branch',
+    },
+    switch: {
+      label: defineMessage('automationTree.kinds.action.switch.label', 'Switch'),
+      description: defineMessage(
+        'automationTree.kinds.action.switch.description',
+        'Pick a branch from an entity state',
+      ),
+      glyph: 'split',
+    },
+    for: {
+      label: defineMessage('automationTree.kinds.action.for.label', 'For'),
+      description: defineMessage(
+        'automationTree.kinds.action.for.description',
+        'Repeat a number of times',
+      ),
+      glyph: 'repeat',
+    },
+    while: {
+      label: defineMessage('automationTree.kinds.action.while.label', 'While'),
+      description: defineMessage(
+        'automationTree.kinds.action.while.description',
+        'Check, run, repeat while true',
+      ),
+      glyph: 'repeat',
+    },
     do_while: {
-      label: 'Do while',
-      description: 'Run once, then repeat while true',
+      label: defineMessage('automationTree.kinds.action.doWhile.label', 'Do while'),
+      description: defineMessage(
+        'automationTree.kinds.action.doWhile.description',
+        'Run once, then repeat while true',
+      ),
       glyph: 'repeat',
     },
     sequence: {
-      label: 'Sequence',
-      description: 'Group blocks that run in order',
+      label: defineMessage('automationTree.kinds.action.sequence.label', 'Sequence'),
+      description: defineMessage(
+        'automationTree.kinds.action.sequence.description',
+        'Group blocks that run in order',
+      ),
       glyph: 'list-ordered',
     },
     parallel: {
-      label: 'Parallel',
-      description: 'Run several branches together',
+      label: defineMessage('automationTree.kinds.action.parallel.label', 'Parallel'),
+      description: defineMessage(
+        'automationTree.kinds.action.parallel.description',
+        'Run several branches together',
+      ),
       glyph: 'columns-2',
     },
-    stop: { label: 'End this run', description: 'Stop', glyph: 'octagon-x' },
+    stop: {
+      label: defineMessage('automationTree.kinds.action.stop.label', 'End this run'),
+      description: defineMessage('automationTree.kinds.action.stop.description', 'Stop'),
+      glyph: 'octagon-x',
+    },
   },
 };
 
@@ -218,12 +365,48 @@ function toChoices(family: BlockFamily, types: readonly string[]): readonly Edit
 
     return {
       value,
-      label: entry?.label ?? value.replaceAll('_', ' '),
+      label: entry === undefined ? value.replaceAll('_', ' ') : text(entry.label),
       glyph: entry?.glyph ?? 'circle-dot',
-      ...(entry?.description === undefined ? {} : { description: entry.description }),
-      ...(entry?.unavailable === undefined ? {} : { unavailable: entry.unavailable }),
+      ...(entry?.description === undefined ? {} : { description: text(entry.description) }),
+      ...(entry?.unavailable === undefined ? {} : { unavailable: text(entry.unavailable) }),
     };
   });
+}
+
+/**
+ * A group of the picker, said in the language the interface speaks when it is read.
+ *
+ * @param title - Its heading.
+ * @param lane - Its lane.
+ * @param family - The family of its kinds.
+ * @param types - Its kinds.
+ * @returns The group.
+ */
+function groupOf(
+  title: Message,
+  lane: BlockLane,
+  family: BlockFamily,
+  types: readonly string[],
+): EditorChoiceGroup {
+  return {
+    /**
+     * Its heading, said now.
+     *
+     * @returns The heading.
+     */
+    get title() {
+      return text(title);
+    },
+    lane,
+    /**
+     * Its choices, said now.
+     *
+     * @returns The choices.
+     */
+    get choices() {
+      return toChoices(family, types);
+    },
+  };
 }
 
 /**
@@ -234,7 +417,9 @@ function toChoices(family: BlockFamily, types: readonly string[]): readonly Edit
  * @returns The label, or the kind with its underscores spaced out.
  */
 export function labelForKind(family: BlockFamily, kind: string): string {
-  return KINDS[family][kind]?.label ?? kind.replaceAll('_', ' ');
+  const entry = KINDS[family][kind];
+
+  return entry === undefined ? kind.replaceAll('_', ' ') : text(entry.label);
 }
 
 /**
@@ -302,7 +487,9 @@ export function glyphForKind(family: BlockFamily, kind: string): UiIconId {
  * @returns The reason, or undefined when it can.
  */
 export function unavailableReason(family: BlockFamily, kind: string): string | undefined {
-  return KINDS[family][kind]?.unavailable;
+  const reason = KINDS[family][kind]?.unavailable;
+
+  return reason === undefined ? undefined : text(reason);
 }
 
 /**
@@ -318,67 +505,52 @@ export function isKnownKind(family: BlockFamily, kind: string): boolean {
 
 /** The trigger picker. */
 export const TRIGGER_CHOICE_GROUPS: readonly EditorChoiceGroup[] = [
-  {
-    title: 'Triggers',
-    lane: 'when',
-    choices: toChoices('trigger', [
-      'entity',
-      'entity_numeric',
-      'time',
-      'calendar',
-      'event',
-      'manual',
-      'webhook',
-    ]),
-  },
+  groupOf(defineMessage('automationTree.kinds.groups.triggers', 'Triggers'), 'when', 'trigger', [
+    'entity',
+    'entity_numeric',
+    'time',
+    'calendar',
+    'event',
+    'manual',
+    'webhook',
+  ]),
 ];
 
 /** The condition picker: every condition, and the groups that hold them. */
 export const CONDITION_CHOICE_GROUPS: readonly EditorChoiceGroup[] = [
-  {
-    title: 'Conditions',
-    lane: 'if',
-    choices: toChoices('condition', [
-      'entity',
-      'entity_numeric',
-      'time',
-      'days',
-      'sun',
-      'expression',
-    ]),
-  },
-  { title: 'Groups', lane: 'if', choices: toChoices('condition', ['and', 'or']) },
+  groupOf(
+    defineMessage('automationTree.kinds.groups.conditions', 'Conditions'),
+    'if',
+    'condition',
+    ['entity', 'entity_numeric', 'time', 'days', 'sun', 'expression'],
+  ),
+  groupOf(defineMessage('automationTree.kinds.groups.groups', 'Groups'), 'if', 'condition', [
+    'and',
+    'or',
+  ]),
 ];
 
 /** The Then picker: actions, then the blocks that hold others. */
 export const ACTION_CHOICE_GROUPS: readonly EditorChoiceGroup[] = [
-  {
-    title: 'Actions',
-    lane: 'then',
-    choices: toChoices('action', [
-      'command',
-      'scene',
-      'automation',
-      'wait_duration',
-      'wait_for',
-      'wait_for_trigger',
-      'notify',
-      'package_service',
-      'http_request',
-    ]),
-  },
-  {
-    title: 'Control',
-    lane: 'control',
-    choices: toChoices('action', [
-      'if',
-      'switch',
-      'for',
-      'while',
-      'do_while',
-      'sequence',
-      'parallel',
-      'stop',
-    ]),
-  },
+  groupOf(defineMessage('automationTree.kinds.groups.actions', 'Actions'), 'then', 'action', [
+    'command',
+    'scene',
+    'automation',
+    'wait_duration',
+    'wait_for',
+    'wait_for_trigger',
+    'notify',
+    'package_service',
+    'http_request',
+  ]),
+  groupOf(defineMessage('automationTree.kinds.groups.control', 'Control'), 'control', 'action', [
+    'if',
+    'switch',
+    'for',
+    'while',
+    'do_while',
+    'sequence',
+    'parallel',
+    'stop',
+  ]),
 ];
