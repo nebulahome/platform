@@ -17,8 +17,10 @@ import {
   CanvasPanel,
   CanvasPanelHead,
   CanvasPanelSection,
+  Card,
   DayStrip,
   IconButton,
+  IconWell,
   Island,
   IslandDivider,
   laneClass,
@@ -30,6 +32,10 @@ import {
   Switch,
   WeekdayPicker,
 } from '@nebulahome/ui';
+
+import { ColorPicker } from '@/components/color-picker';
+import { DurationField } from '@/routes/library/duration-field';
+import { ControlBlock } from '@/routes/library/entity/controls/control-block';
 
 /**
  * Does nothing: the samples only show a press.
@@ -568,6 +574,56 @@ export function TilesAndStripsSample() {
           currentId={current}
           onPick={setCurrent}
         />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The fields a block's panel adds to the kit: the colour card, a duration with presets, a control
+ * block with its glyph, and a running automation's icon.
+ *
+ * @returns The sample.
+ */
+export function PanelFieldsSample() {
+  const [colour, setColour] = useState({ hue: 30, saturation: 100 });
+  const [hold, setHold] = useState<number | null>(30_000);
+
+  return (
+    <div className="flex flex-wrap items-start gap-6">
+      <div className={`${laneClass('then')} w-90`}>
+        <Card radius="inner" padding="none">
+          <ControlBlock
+            icon="palette"
+            title="Colour"
+            value="Orange"
+            action={
+              <IconButton label="Remove Colour" size="small">
+                <AppIcon id="x" size={13} />
+              </IconButton>
+            }
+          >
+            <ColorPicker look="card" value={colour} onChange={setColour} onCommit={setColour} />
+          </ControlBlock>
+        </Card>
+      </div>
+      <div className="flex w-72 flex-col gap-4">
+        <DurationField
+          label="For at least"
+          value={hold}
+          isOptional
+          presets={[null, 5_000, 30_000, 60_000, 300_000, 900_000]}
+          hint="It must stay like this before the automation wakes."
+          onChange={setHold}
+        />
+        <div className="flex items-center gap-4">
+          <IconWell size={36} tone="cyan" isBusy>
+            <AppIcon id="thermometer" size={16} />
+          </IconWell>
+          <IconWell size={36} tone="primary">
+            <AppIcon id="moon" size={16} />
+          </IconWell>
+        </div>
       </div>
     </div>
   );

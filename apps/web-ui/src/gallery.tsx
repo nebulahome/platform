@@ -1278,6 +1278,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Panel fields"
+          note="The colour as a card (the eight common colours, Any colour folds the wheel open with a preview, hue and saturation, HEX and the dropper); a duration with its common ones; a control block with its glyph in the lane's colour; an icon well that pulses while what it stands for runs."
+        >
+          <AutomationKit.PanelFieldsSample />
+        </Section>
+
+        <Section
           title="Context menu"
           note="Opened at a point: right-click the block, or focus it and press Shift+F10 or the Menu key. A muted heading names what it acts on; shortcuts sit at the row's end."
         >
@@ -1841,6 +1848,23 @@ function Gallery() {
             <div className="flex w-full flex-col gap-4">
               <EntityField label="Entity" value={picked} onChange={setPicked} />
               <EntityField label="From" isOptional value="" onChange={setPicked} />
+              <div className={`${laneClass('when')} w-90`}>
+                <EntityField
+                  label="Entity, with its state now"
+                  value={picked}
+                  showsState
+                  onChange={setPicked}
+                />
+              </div>
+              <div className="w-90">
+                <EntityField
+                  label="From"
+                  isOptional
+                  emptyLabel="Any event entity"
+                  value=""
+                  onChange={setPicked}
+                />
+              </div>
             </div>
           </QueryClientProvider>
         </Section>
