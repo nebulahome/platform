@@ -331,7 +331,8 @@ export function blankAction(type: string): AutomationAction {
       return { type: 'do_while', conditions: [], actions: [] };
     }
     case 'if': {
-      return { type: 'if', conditions: [], then: [], else: [] };
+      // No Else: it is added from the block's panel, and only then shows on the tree.
+      return { type: 'if', conditions: [], then: [] };
     }
     case 'for': {
       return { type: 'for', over: { kind: 'count', count: 1 }, actions: [] };
