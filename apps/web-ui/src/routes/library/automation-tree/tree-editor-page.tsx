@@ -47,7 +47,7 @@ import { automationsFile, saveJsonFile } from '@/library/library-file';
 import { runNow } from '@/library/run-now';
 import { useRunningAutomations } from '@/live/use-running-automations';
 import { EditorHouseProvider, useEditorHouse } from '@/routes/library/automation/editor-house';
-import type { EditorEntry, MorphRect } from '@/routes/library/automation-row';
+import type { EditorEntry } from '@/routes/library/automation-row';
 import { useBlockActions } from '@/routes/library/automation-tree/block-actions';
 import { faceOf } from '@/routes/library/automation-tree/block-face';
 import { useBlockClipboard } from '@/routes/library/automation-tree/clipboard';
@@ -68,7 +68,7 @@ import { ViewIsland } from '@/routes/library/automation-tree/islands/view-island
 import { ZoomIsland } from '@/routes/library/automation-tree/islands/zoom-island';
 import { layoutTree, START_HEIGHT_GUESS } from '@/routes/library/automation-tree/layout';
 import { useLeaveGuard } from '@/routes/library/automation-tree/leave-guard';
-import { morphIn, morphOut } from '@/routes/library/automation-tree/morph';
+import { StageMorphContext, useStage, useStageMorph } from '@/routes/library/automation-tree/morph';
 import { EditorPanel } from '@/routes/library/automation-tree/panel/editor-panel';
 import { useEditorShortcuts } from '@/routes/library/automation-tree/shortcuts';
 import { STARTERS, type StarterKey } from '@/routes/library/automation-tree/starters';
@@ -170,6 +170,8 @@ function EditorLoader(props: {
   const { t } = useTranslation();
   const location = useLocation();
   const entry = (location.state ?? {}) as EntryState;
+  const stage = useRef<HTMLDivElement>(null);
+  const stageMorph = useStageMorph(stage, entry.morphFrom);
   const [store, setStore] = useState<EditorStore | null>(() =>
     automationId === undefined
       ? newStore(entry.starter, t('automationTree.identity.untitled', 'New automation'))
@@ -205,51 +207,32 @@ function EditorLoader(props: {
     setStore(opened);
   }
 
-  if (store === null) {
-    return (
-      <Stage>
-        <div className="flex size-full items-center justify-center">
-          {existing.isError ? (
-            <Refusal>{toMessage(existing.error)}</Refusal>
-          ) : (
-            <DetailPlaceholder>{t('library.library.reading', 'Reading…')}</DetailPlaceholder>
-          )}
-        </div>
-      </Stage>
-    );
-  }
-
+  // One stage from the first frame to the last, whatever it shows: it is what grows out of the
+  // list and closes back onto it, and a second element would show unclipped.
   return (
-    <EditorStoreProvider store={store}>
-      <Stage>
-        <ReactFlowProvider>
-          <Editor
-            automationId={automationId}
-            saved={existing.data}
-            morphFrom={entry.morphFrom}
-            onCreated={onCreated}
-          />
-        </ReactFlowProvider>
-      </Stage>
-    </EditorStoreProvider>
-  );
-}
-
-/**
- * The editor's ground: the whole page, running on under the rail.
- *
- * @param props - What it holds.
- * @param props.children - The editor.
- * @returns The stage.
- */
-function Stage(props: { readonly children: React.ReactNode }) {
-  return (
-    <div
-      data-tree-stage
-      className="absolute inset-y-0 right-0 left-[calc(-1*var(--rail-inset,0px))] overflow-hidden bg-well"
-    >
-      {props.children}
-    </div>
+    <StageMorphContext value={stageMorph}>
+      <div
+        ref={stage}
+        data-tree-stage
+        className="absolute inset-y-0 right-0 left-[calc(-1*var(--rail-inset,0px))] overflow-hidden bg-well"
+      >
+        {store === null ? (
+          <div className="flex size-full items-center justify-center">
+            {existing.isError ? (
+              <Refusal>{toMessage(existing.error)}</Refusal>
+            ) : (
+              <DetailPlaceholder>{t('library.library.reading', 'Reading…')}</DetailPlaceholder>
+            )}
+          </div>
+        ) : (
+          <EditorStoreProvider store={store}>
+            <ReactFlowProvider>
+              <Editor automationId={automationId} saved={existing.data} onCreated={onCreated} />
+            </ReactFlowProvider>
+          </EditorStoreProvider>
+        )}
+      </div>
+    </StageMorphContext>
   );
 }
 
@@ -261,9 +244,6 @@ type EditorProps = {
   readonly saved: AutomationView | undefined;
 
   readonly onCreated: (id: string) => void;
-
-  /** The box the editor was opened from, which it grows out of. */
-  readonly morphFrom?: MorphRect | undefined;
 };
 
 /**
@@ -588,14 +568,7 @@ function Editor(props: EditorProps) {
 
   const blockActions = useBlockActions();
 
-  // The editor grows out of what it was opened from, once.
-  const { morphFrom } = props;
-
-  useEffect(() => {
-    morphIn(morphFrom);
-    // Once, as the editor opens.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const stage = useStage();
   const blockTest = useBlockTest();
 
   useEditorShortcuts({
@@ -622,7 +595,7 @@ function Editor(props: EditorProps) {
      */
     onLeave: (to, state) => {
       if (to === '/automations') {
-        void morphOut(automationId).then(() => {
+        void stage.close(automationId).then(() => {
           void navigate(to, { state });
         });
       } else {

@@ -83,7 +83,7 @@ import {
   type EditorEntry,
   type MorphRect,
 } from '@/routes/library/automation-row';
-import { useMorph } from '@/routes/library/automation-tree/morph';
+import { isMorphBox, useMorphHost } from '@/routes/library/automation-tree/morph';
 import { STARTERS, type StarterKey } from '@/routes/library/automation-tree/starters';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
@@ -187,7 +187,6 @@ export function AutomationsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const isEditing = useOutlet() !== null;
-  const morphPhase = useMorph((state) => state.phase);
   const can = useSession((state) => state.can);
   const canWrite = can('automation:write');
   const [filter, setFilter] = useListState(AUTOMATION_FILTER_CODEC);
@@ -211,16 +210,11 @@ export function AutomationsPage() {
   const sorted = sortAutomations(shown, paging.sort, paging.direction);
   const rows = paging.rows(sorted);
   const motion = useRowMotion(rows.map((automation) => automation.id));
-  const { elementOf } = motion;
 
-  // The editor closes onto a row of the list as it goes back to it.
-  useEffect(() => {
-    useMorph.setState({ rowOf: elementOf });
-
-    return () => {
-      useMorph.setState({ rowOf: null });
-    };
-  }, [elementOf]);
+  // The editor grows out of a row of the list and closes back onto it: the list owns that, and
+  // hands it to the editor through its outlet.
+  const [listElement, setListElement] = useState<HTMLDivElement | null>(null);
+  const morph = useMorphHost(listElement);
 
   /** Reads the list again. */
   const reread = async (): Promise<void> => {
@@ -408,6 +402,11 @@ export function AutomationsPage() {
    * @param entry - Where it grows from, and what it opens with.
    */
   const openEditor = (automation: AutomationView, entry: EditorEntry): void => {
+    // Opening before the editor is there, so the list stays in sight until it is.
+    if (isMorphBox(entry.morphFrom)) {
+      morph.setPhase('opening');
+    }
+
     void navigate(`/automations/${automation.id}`, { state: entry });
   };
 
@@ -418,6 +417,10 @@ export function AutomationsPage() {
    * @param starter - The starter it begins as, if any.
    */
   const openNew = (morphFrom: MorphRect, starter?: StarterKey): void => {
+    if (isMorphBox(morphFrom)) {
+      morph.setPhase('opening');
+    }
+
     void navigate('/automations/new', {
       state: { morphFrom, ...(starter === undefined ? {} : { starter }) },
     });
@@ -612,12 +615,13 @@ export function AutomationsPage() {
 
   return (
     <>
-      {/* Hidden, so out of the focus order, while the editor is open over it. */}
+      {/* Hidden, so out of the focus order, while the editor is open over it and still. */}
       <div
+        ref={setListElement}
         data-automation-list
         className={cn(
           'flex min-w-0 grow',
-          isEditing && morphPhase === 'idle' ? 'invisible' : undefined,
+          isEditing && morph.phase === 'idle' ? 'invisible' : undefined,
         )}
       >
         <LibraryImportFlow
@@ -876,7 +880,7 @@ export function AutomationsPage() {
         </LibraryImportFlow>
       </div>
       <Suspense fallback={null}>
-        <Outlet />
+        <Outlet context={morph} />
       </Suspense>
     </>
   );

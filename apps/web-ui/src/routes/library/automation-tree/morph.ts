@@ -1,14 +1,34 @@
 /**
  * The editor growing out of the list and back into it (Appendix C §3, §4.8).
  *
- * Opening: the editor's stage is clipped to the row (or starter, or New automation) it was opened
- * from and opens out to the whole page in 520 ms, fading in over its first fifth, while the list
- * under it sinks back - a little smaller, half as bright. Closing: the stage closes onto the
- * automation's row in 440 ms, fading out over its last quarter, and the list comes back; with no
- * row to close onto it fades. While it moves, the list under it shows; otherwise it is hidden.
+ * The list owns the morph ({@link useMorphHost}): it knows when an opening starts, which row to
+ * close onto, and whether it must show under the editor while that moves. It hands this to the
+ * editor through its outlet (`<Outlet context>`), so each list keeps its own: a page with two -
+ * the gallery - never mixes them up.
+ *
+ * Opening: the list marks the morph as opening before it navigates, so it stays in sight while the
+ * editor loads, and nothing else is drawn in between. The editor's stage is one element from its
+ * first frame to its last, whatever it shows - "Reading…", then the tree - and it is clipped to the
+ * row before the browser first paints it ({@link useStageMorph}), then opens out to the whole page
+ * in 520 ms, fading in over its first fifth, while the list under it sinks back - a little smaller,
+ * half as bright. Only once it covers the list does the list hide.
+ *
+ * Closing: the list shows again under the stage, which closes onto the automation's row in 440 ms,
+ * fading out over its last quarter, while the list comes back up; with no row to close onto it
+ * fades. The stage holds its last frame until the editor is gone, so the list never blinks.
+ *
  * Nothing moves with reduced motion.
  */
-import { create } from 'zustand';
+import {
+  createContext,
+  use,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
+import { useOutletContext } from 'react-router';
 
 import { playMotion } from '@nebulahome/ui';
 
@@ -27,29 +47,52 @@ const FADE_MS = 240;
 /** The corner of the box the stage grows from and closes onto. */
 const RADIUS = 12;
 
-/** Where the morph stands, and the list's rows to close onto. */
-type MorphState = {
-  /** Whether the stage is moving: the list shows under it meanwhile. */
-  readonly phase: 'idle' | 'in' | 'out';
+/** Where the morph stands: the list shows under the editor unless it is `idle`. */
+export type MorphPhase = 'idle' | 'opening' | 'closing';
 
-  /** A row of the list, by automation, while the list shows it. */
-  readonly rowOf: ((automationId: string) => Element | undefined) | null;
+/** What the list hands its editor. */
+export type MorphHost = {
+  /** Where the morph stands. */
+  readonly phase: MorphPhase;
+
+  /** Moves it on. */
+  readonly setPhase: (phase: MorphPhase) => void;
+
+  /** The list's own element, which sinks back and comes up again; null until it is drawn. */
+  readonly list: HTMLElement | null;
 };
 
-/** Where the morph stands. */
-export const useMorph = create<MorphState>()(() => ({ phase: 'idle', rowOf: null }));
+/**
+ * The morph a list owns.
+ *
+ * @param list - The list's own element, as drawn.
+ * @returns What it hands its editor, and reads itself.
+ */
+export function useMorphHost(list: HTMLElement | null): MorphHost {
+  const [phase, setPhase] = useState<MorphPhase>('idle');
+
+  return useMemo(() => ({ phase, setPhase, list }), [phase, list]);
+}
 
 /**
- * The list's frame and the editor's stage, when both are on the page.
+ * The row of an automation in a list, while the list shows it (`data-automation-row`).
  *
- * @returns The two, or null.
+ * @param list - The list's element.
+ * @param automationId - The automation.
+ * @returns The row, or undefined.
  */
-function partsOf(): { readonly stage: HTMLElement; readonly list: HTMLElement | null } | null {
-  const stage = document.querySelector<HTMLElement>('[data-tree-stage]');
+function rowIn(list: HTMLElement | null, automationId: string): Element | undefined {
+  return list?.querySelector(`[data-automation-row="${CSS.escape(automationId)}"]`) ?? undefined;
+}
 
-  return stage === null
-    ? null
-    : { stage, list: document.querySelector<HTMLElement>('[data-automation-list]') };
+/**
+ * Whether a box is one the stage can grow out of.
+ *
+ * @param box - The box, if any.
+ * @returns True when it has a size.
+ */
+export function isMorphBox(box: MorphRect | undefined): box is MorphRect {
+  return box !== undefined && box.width > 0 && box.height > 0;
 }
 
 /**
@@ -88,99 +131,164 @@ async function finished(animation: Animation | null, ms: number): Promise<void> 
   ]);
 }
 
+/** What the editor's stage does for the editor in it. */
+export type StageMorph = {
+  /**
+   * Closes the stage onto the automation's row, or fades it with no row to close onto.
+   *
+   * @param automationId - The automation, whose row it closes onto.
+   * @returns When it is closed: the editor may go.
+   */
+  readonly close: (automationId: string | undefined) => Promise<void>;
+};
+
+/** Nothing to close onto: an editor outside a list (a test). */
+const NO_MORPH: StageMorph = {
+  /**
+   * Closes at once.
+   *
+   * @returns Done.
+   */
+  close: () => Promise.resolve(),
+};
+
+/** The stage's morph, for the editor inside it. */
+export const StageMorphContext = createContext<StageMorph>(NO_MORPH);
+
 /**
- * Grows the stage out of the box it was opened from.
+ * The stage's morph, for the editor inside it.
  *
- * @param from - The box, in the viewport; empty for none.
+ * @returns What the stage does.
  */
-export function morphIn(from: MorphRect | undefined): void {
-  const parts = partsOf();
-
-  if (parts === null || from === undefined || from.width === 0 || from.height === 0) {
-    return;
-  }
-
-  useMorph.setState({ phase: 'in' });
-
-  const grow = playMotion(
-    parts.stage,
-    [
-      { clipPath: clipTo(parts.stage.getBoundingClientRect(), from), opacity: 0 },
-      { opacity: 1, offset: 0.22 },
-      { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 },
-    ],
-    { duration: OPEN_MS, easing: EASE },
-  );
-
-  if (parts.list !== null) {
-    playMotion(
-      parts.list,
-      [
-        { scale: '1', filter: 'brightness(1)' },
-        { scale: '0.985', filter: 'brightness(0.5)' },
-      ],
-      { duration: OPEN_MS, easing: EASE },
-    );
-  }
-
-  void finished(grow, OPEN_MS).then(() => {
-    useMorph.setState({ phase: 'idle' });
-  });
+export function useStage(): StageMorph {
+  return use(StageMorphContext);
 }
 
 /**
- * Closes the stage onto the automation's row, or fades it when the list does not show it.
+ * Grows the stage out of the box it was opened from as it first appears, and closes it again.
  *
- * @param automationId - The automation, whose row it closes onto.
- * @returns When it is closed.
+ * @param stage - The stage: the same element for as long as the editor is open.
+ * @param from - The box it was opened from; nothing grows without one.
+ * @returns How to close it.
  */
-export async function morphOut(automationId: string | undefined): Promise<void> {
-  const parts = partsOf();
+export function useStageMorph(
+  stage: RefObject<HTMLElement | null>,
+  from: MorphRect | undefined,
+): StageMorph {
+  // None outside a list's outlet (a test, an editor drawn on its own).
+  const host = useOutletContext<MorphHost | null | undefined>() ?? undefined;
 
-  if (parts === null) {
-    return;
-  }
+  // The host is a new object at every phase: what runs later reads the one current then.
+  const current = useRef(host);
 
-  useMorph.setState({ phase: 'out' });
+  useLayoutEffect(() => {
+    current.current = host;
+  });
 
-  const row = automationId === undefined ? undefined : useMorph.getState().rowOf?.(automationId);
-  const rect = row?.getBoundingClientRect();
-  const close =
-    rect === undefined || rect.height === 0
-      ? playMotion(parts.stage, [{ opacity: 1 }, { opacity: 0 }], {
-          duration: FADE_MS,
-          easing: 'ease-out',
-          fill: 'forwards',
-        })
-      : playMotion(
-          parts.stage,
-          [
-            { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 },
-            { opacity: 1, offset: 0.72 },
-            {
-              clipPath: clipTo(parts.stage.getBoundingClientRect(), {
-                left: rect.left,
-                top: rect.top,
-                width: rect.width,
-                height: rect.height,
-              }),
-              opacity: 0,
-            },
-          ],
-          { duration: CLOSE_MS, easing: EASE, fill: 'forwards' },
-        );
+  // Before the first paint, so not one frame of the stage shows unclipped. Once, as it appears.
+  useLayoutEffect(() => {
+    const element = stage.current;
+    const list = current.current;
 
-  if (parts.list !== null) {
-    playMotion(
-      parts.list,
+    if (element === null || list === undefined) {
+      return undefined;
+    }
+
+    if (!isMorphBox(from)) {
+      list.setPhase('idle');
+
+      return undefined;
+    }
+
+    list.setPhase('opening');
+
+    const grow = playMotion(
+      element,
       [
-        { scale: '0.985', filter: 'brightness(0.5)' },
-        { scale: '1', filter: 'brightness(1)' },
+        { clipPath: clipTo(element.getBoundingClientRect(), from), opacity: 0 },
+        { opacity: 1, offset: 0.22 },
+        { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 },
       ],
-      { duration: close === null ? 0 : CLOSE_MS, easing: EASE },
+      { duration: OPEN_MS, easing: EASE },
     );
-  }
+    const sink =
+      list.list === null
+        ? null
+        : playMotion(
+            list.list,
+            [
+              { scale: '1', filter: 'brightness(1)' },
+              { scale: '0.985', filter: 'brightness(0.5)' },
+            ],
+            { duration: OPEN_MS, easing: EASE },
+          );
+    let isGone = false;
 
-  await finished(close, CLOSE_MS);
-  useMorph.setState({ phase: 'idle' });
+    void finished(grow, OPEN_MS).then(() => {
+      if (!isGone) {
+        list.setPhase('idle');
+      }
+    });
+
+    return () => {
+      isGone = true;
+      grow?.cancel();
+      sink?.cancel();
+      list.setPhase('idle');
+    };
+    // Once, as the stage appears: where it opened from does not change while it is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /**
+   * Closes the stage onto the automation's row, or fades it.
+   *
+   * @param automationId - The automation, whose row it closes onto.
+   * @returns When it is closed.
+   */
+  const close = async (automationId: string | undefined): Promise<void> => {
+    const element = stage.current;
+    const list = current.current;
+
+    if (element === null || list === undefined) {
+      return;
+    }
+
+    list.setPhase('closing');
+
+    const row = automationId === undefined ? undefined : rowIn(list.list, automationId);
+    const box = row?.getBoundingClientRect();
+    const shut =
+      box === undefined || box.height === 0
+        ? playMotion(element, [{ opacity: 1 }, { opacity: 0 }], {
+            duration: FADE_MS,
+            easing: 'ease-out',
+            fill: 'forwards',
+          })
+        : playMotion(
+            element,
+            [
+              { clipPath: 'inset(0px 0px 0px 0px round 0px)', opacity: 1 },
+              { opacity: 1, offset: 0.72 },
+              { clipPath: clipTo(element.getBoundingClientRect(), box), opacity: 0 },
+            ],
+            // Held at its last frame until the editor is gone.
+            { duration: CLOSE_MS, easing: EASE, fill: 'forwards' },
+          );
+
+    if (list.list !== null && shut !== null) {
+      playMotion(
+        list.list,
+        [
+          { scale: '0.985', filter: 'brightness(0.5)' },
+          { scale: '1', filter: 'brightness(1)' },
+        ],
+        { duration: box === undefined ? FADE_MS : CLOSE_MS, easing: EASE },
+      );
+    }
+
+    await finished(shut, box === undefined ? FADE_MS : CLOSE_MS);
+  };
+
+  return { close };
 }
