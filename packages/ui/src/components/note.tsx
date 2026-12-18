@@ -14,12 +14,12 @@ import { cn } from '../lib/cn.js';
 import { AppIcon } from './app-icon.js';
 
 /** What kind of thing the banner says; `success` for what a check found, ready to use. */
-export type NoteTone = 'accent' | 'success' | 'warning' | 'danger';
+export type NoteTone = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
 
 /** The look of each kind. */
 const TONES: Record<
   NoteTone,
-  { readonly icon: UiIconId; readonly box: string; readonly glyph: string }
+  { readonly icon: UiIconId; readonly box: string; readonly glyph: string; readonly text?: string }
 > = {
   accent: {
     icon: 'info',
@@ -40,6 +40,13 @@ const TONES: Record<
     icon: 'circle-x',
     box: 'border-danger-line bg-danger-soft',
     glyph: 'text-danger',
+  },
+  // A plain fact about what sits under it - a block a run never reached - with no alarm in it.
+  neutral: {
+    icon: 'info',
+    box: 'border-border bg-surface-raised',
+    glyph: 'text-foreground-subtle',
+    text: 'text-foreground-muted',
   },
 };
 
@@ -70,7 +77,7 @@ export function Note(props: NoteProps) {
 
   return (
     <div
-      role={tone === 'accent' ? 'note' : 'status'}
+      role={tone === 'accent' || tone === 'neutral' ? 'note' : 'status'}
       className={cn(
         'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-inner border px-4 py-3',
         look.box,
@@ -78,7 +85,7 @@ export function Note(props: NoteProps) {
       )}
     >
       <AppIcon id={look.icon} size={16} className={cn('shrink-0', look.glyph)} />
-      <p className="min-w-0 grow text-ui text-foreground">{children}</p>
+      <p className={cn('min-w-0 grow text-ui', look.text ?? 'text-foreground')}>{children}</p>
       {action}
     </div>
   );

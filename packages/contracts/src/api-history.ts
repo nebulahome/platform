@@ -276,3 +276,16 @@ export const automationLastRunSchema = z.object({
 
 /** The latest run of an automation. */
 export type AutomationLastRun = z.output<typeof automationLastRunSchema>;
+
+/** How many of an automation's latest runs its view carries. */
+export const AUTOMATION_RECENT_RUNS = 12;
+
+/** One of an automation's latest runs, as its row's strip of results shows it. */
+export const automationRecentRunSchema = z.object({
+  id: z.uuid(),
+  time: timestampSchema,
+  result: z.enum(AUTOMATION_RUN_RESULTS),
+});
+
+/** One of an automation's latest runs. */
+export type AutomationRecentRun = z.output<typeof automationRecentRunSchema>;

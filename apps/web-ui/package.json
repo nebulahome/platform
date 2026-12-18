@@ -7,6 +7,7 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build && tsx scripts/precompress.ts",
     "dev": "vite --host",
     "preview:entity": "vite --open /entity-lab.html",
+    "preview:automation": "vite --open /automation-lab.html",
     "preview:dashboard": "vite --open /dashboard-lab.html",
     "preview:sdk": "vite --open /sdk-preview.html",
     "preview:palette": "vite --open /palette.html",
@@ -20,6 +21,7 @@
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",
     "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-json": "^6.0.2",
     "@codemirror/lang-python": "^6.2.1",
     "@codemirror/lang-yaml": "^6.1.3",
     "@codemirror/language": "^6.12.4",

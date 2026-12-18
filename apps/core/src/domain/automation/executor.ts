@@ -140,6 +140,19 @@ export const DEFAULT_EXECUTOR_LIMITS: ExecutorLimits = {
   maxActions: 20_000,
 };
 
+/** How a run differs from an automation's own. */
+export type ExecutorOptions = {
+  /** Records every wait as skipped and goes on at once: a block test does not wait. */
+  readonly skipWaits?: boolean;
+};
+
+/** The blocks that wait, which a block test skips. */
+const WAIT_TYPES: ReadonlySet<AutomationAction['type']> = new Set([
+  'wait_duration',
+  'wait_for',
+  'wait_for_trigger',
+]);
+
 /** Why a run was cut short from outside. */
 export type AbortReason = 'timeout' | 'cancelled';
 
@@ -208,6 +221,18 @@ function messageOf(error: unknown): string {
 }
 
 /**
+ * The name of a command body, for a trace line.
+ *
+ * @param params - The body, `{ command: 'set_level', level: 60 }`.
+ * @returns `set_level`, or `a command` when it has none.
+ */
+function commandNameOf(params: Readonly<Record<string, unknown>>): string {
+  const name = params['command'];
+
+  return typeof name === 'string' ? name : 'a command';
+}
+
+/**
  * Formats a duration for a trace line.
  *
  * @param ms - Milliseconds.
@@ -234,6 +259,7 @@ export class Executor {
   readonly #ports: ExecutorPorts;
   readonly #trace: TraceRecorder;
   readonly #limits: ExecutorLimits;
+  readonly #options: ExecutorOptions;
   #executed = 0;
 
   /**
@@ -242,15 +268,18 @@ export class Executor {
    * @param ports - What the blocks reach the world through.
    * @param trace - Where the steps go.
    * @param limits - The run's bounds.
+   * @param options - How this run differs from an automation's: a block test skips its waits.
    */
   public constructor(
     ports: ExecutorPorts,
     trace: TraceRecorder,
     limits: ExecutorLimits = DEFAULT_EXECUTOR_LIMITS,
+    options: ExecutorOptions = {},
   ) {
     this.#ports = ports;
     this.#trace = trace;
     this.#limits = limits;
+    this.#options = options;
   }
 
   /**
@@ -423,25 +452,44 @@ export class Executor {
 
     this.#spend(action, path);
 
+    if (this.#options.skipWaits === true && WAIT_TYPES.has(action.type)) {
+      this.#record(action, path, at, 'skipped', { detail: 'A test does not wait' });
+
+      return;
+    }
+
     switch (action.type) {
       case 'command': {
-        try {
-          await this.#ports.command(
-            action.entityId,
-            action.capability as CapabilityName,
-            action.params as JsonObject,
-            signal,
-          );
-        } catch (error: unknown) {
-          this.#checkAbort(signal);
-          throw this.#fail(action, path, at, messageOf(error), action.entityId);
-        }
+        // One after the other, in order; the first refused ends the block and the rest are not sent.
+        const sent: string[] = [];
 
-        const name = action.params['command'];
+        for (const step of action.commands) {
+          const name = commandNameOf(step.params);
+
+          try {
+            // eslint-disable-next-line no-await-in-loop -- each waits for the one before it
+            await this.#ports.command(
+              action.entityId,
+              step.capability as CapabilityName,
+              step.params as JsonObject,
+              signal,
+            );
+          } catch (error: unknown) {
+            this.#checkAbort(signal);
+            this.#record(action, path, at, 'failed', {
+              entityId: action.entityId,
+              error: `${name}: ${messageOf(error)}`,
+              ...(sent.length === 0 ? {} : { detail: `sent ${sent.join(', ')}` }),
+            });
+            throw new ActionFailed(`${name}: ${messageOf(error)}`, path);
+          }
+
+          sent.push(name);
+        }
 
         this.#record(action, path, at, 'ok', {
           entityId: action.entityId,
-          detail: `sent ${typeof name === 'string' ? name : 'a command'}`,
+          detail: `sent ${sent.join(', ')}`,
         });
 
         return;

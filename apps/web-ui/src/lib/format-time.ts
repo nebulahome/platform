@@ -246,6 +246,51 @@ export function runMoment(when: Date, now: Date = new Date()): string {
 }
 
 /**
+ * Names the day of a run: Today, Yesterday, or the weekday and date - "Sat 5 Dec" - with the
+ * year only when it is not this one.
+ *
+ * @param when - The moment.
+ * @param now - What "today" is measured against.
+ * @returns `Today`, `Yesterday`, `Sat 5 Dec`.
+ */
+export function runDay(when: Date, now: Date = new Date()): string {
+  const startOfToday = startOfDay(now);
+
+  if (when.getTime() >= startOfToday) {
+    return translate('time.today', 'Today');
+  }
+
+  if (when.getTime() >= startOfToday - 86_400_000) {
+    return translate('time.yesterdayDay', 'Yesterday');
+  }
+
+  return dateTimeFormat({
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(when.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' }),
+  })
+    .format(when)
+    .replaceAll(',', '');
+}
+
+/**
+ * Names when a run happened, its day and its time: "today 18:42", "yesterday 19:31",
+ * "Sat 5 Dec 15:16" in the middle of a line, "Today 18:42" at the start of one.
+ *
+ * @param when - The moment.
+ * @param now - What "today" is measured against.
+ * @param isStart - Whether the words start a line, so Today keeps its capital.
+ * @returns The day and the time.
+ */
+export function runDayTime(when: Date, now: Date = new Date(), isStart = false): string {
+  const day = runDay(when, now);
+  const isNear = when.getTime() >= startOfDay(now) - 86_400_000;
+
+  return `${isNear && !isStart ? day.toLocaleLowerCase() : day} ${clockText(when)}`;
+}
+
+/**
  * Writes how long something has been up, in its two largest units.
  *
  * @param seconds - The span.

@@ -64,8 +64,30 @@ export type PickerSelection =
   | { readonly mode: 'single'; readonly value: string | null }
   | { readonly mode: 'multiple'; readonly values: ReadonlySet<string> };
 
+/** The search row, and what it narrows the list to. */
+type PickerSearch =
+  | {
+      /** Whether the panel has its search row (the default); without one the list takes the keys. */
+      readonly hasSearch?: true;
+      readonly query: string;
+      readonly onQueryChange: (query: string) => void;
+      readonly searchLabel: string;
+      readonly searchPlaceholder: string;
+    }
+  | {
+      /**
+       * No search row: a short list (a few months, some states) the list itself takes the keys
+       * for - arrows, Home and End move the light, Space or Enter picks, Escape closes.
+       */
+      readonly hasSearch: false;
+      readonly query?: undefined;
+      readonly onQueryChange?: undefined;
+      readonly searchLabel?: undefined;
+      readonly searchPlaceholder?: undefined;
+    };
+
 /** What the panel needs. */
-export type PickerPanelProps = {
+export type PickerPanelProps = PickerSearch & {
   /** The control it hangs off; focused again when Tab leaves the panel. */
   readonly anchor: RefObject<HTMLElement | null>;
 
@@ -80,11 +102,6 @@ export type PickerPanelProps = {
 
   /** Above the search: "Put <b>Lamp</b> in". */
   readonly heading?: ReactNode | undefined;
-
-  readonly query: string;
-  readonly onQueryChange: (query: string) => void;
-  readonly searchLabel: string;
-  readonly searchPlaceholder: string;
 
   /** Rows above a rule, while the query is blank: "No room". */
   readonly leading?: readonly PickerOption[] | undefined;
@@ -168,10 +185,6 @@ export function PickerPanel(props: PickerPanelProps) {
     listId,
     label,
     heading,
-    query,
-    onQueryChange,
-    searchLabel,
-    searchPlaceholder,
     leading = [],
     top,
     sections,
@@ -188,6 +201,8 @@ export function PickerPanel(props: PickerPanelProps) {
     startValue,
     onSearchKeyDown,
   } = props;
+  const hasSearch = props.hasSearch !== false;
+  const query = props.query ?? '';
   const isMultiple = selection.mode === 'multiple';
   const isBlank = query.trim() === '';
   const isForm = form !== undefined;
@@ -224,7 +239,8 @@ export function PickerPanel(props: PickerPanelProps) {
   // light leaving the last row would not fade.
   const active = useRef(-1);
   const list = useRef<HTMLDivElement>(null);
-  const search = useRef<HTMLInputElement | null>(null);
+  // What holds the focus and takes the keys: the search, or the list when there is none.
+  const search = useRef<HTMLElement | null>(null);
 
   /**
    * Lights a row, and tells the search which one.
@@ -291,11 +307,16 @@ export function PickerPanel(props: PickerPanelProps) {
     (element: HTMLDivElement | null): void => {
       list.current = element;
 
+      if (!hasSearch) {
+        search.current = element;
+        element?.focus({ preventScroll: true });
+      }
+
       if (element !== null) {
         relight();
       }
     },
-    [relight],
+    [relight, hasSearch],
   );
 
   /**
@@ -381,8 +402,10 @@ export function PickerPanel(props: PickerPanelProps) {
    *
    * @param event - The key.
    */
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
-    onSearchKeyDown?.(event);
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>): void => {
+    if (event.target instanceof HTMLInputElement) {
+      onSearchKeyDown?.(event as KeyboardEvent<HTMLInputElement>);
+    }
 
     if (event.defaultPrevented) {
       return;
@@ -391,7 +414,25 @@ export function PickerPanel(props: PickerPanelProps) {
     const count = order.length;
     const at = active.current;
 
-    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    if (!hasSearch && (event.key === 'Home' || event.key === 'End')) {
+      event.preventDefault();
+
+      if (count > 0) {
+        light(event.key === 'Home' ? 0 : count - 1, true);
+      }
+    } else if (!hasSearch && event.key === 'Escape') {
+      event.preventDefault();
+      onClose();
+      anchor.current?.focus();
+    } else if (!hasSearch && event.key === ' ') {
+      const option = at < 0 ? undefined : order[at];
+
+      event.preventDefault();
+
+      if (option !== undefined) {
+        onActivate(option);
+      }
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
 
       if (count === 0) {
@@ -513,24 +554,26 @@ export function PickerPanel(props: PickerPanelProps) {
         </div>
       )}
 
-      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3 text-foreground-subtle">
-        <AppIcon id="search" size={16} />
-        <input
-          ref={focusSearch}
-          type="search"
-          value={query}
-          aria-label={searchLabel}
-          placeholder={searchPlaceholder}
-          spellCheck={false}
-          autoComplete="off"
-          aria-controls={listId}
-          onChange={(event) => {
-            onQueryChange(event.target.value);
-          }}
-          onKeyDown={onKeyDown}
-          className="min-w-0 grow bg-transparent text-ui text-foreground outline-none placeholder:text-foreground-subtle [&::-webkit-search-cancel-button]:appearance-none"
-        />
-      </div>
+      {props.hasSearch === false ? null : (
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-border px-3 text-foreground-subtle">
+          <AppIcon id="search" size={16} />
+          <input
+            ref={focusSearch}
+            type="search"
+            value={query}
+            aria-label={props.searchLabel}
+            placeholder={props.searchPlaceholder}
+            spellCheck={false}
+            autoComplete="off"
+            aria-controls={listId}
+            onChange={(event) => {
+              props.onQueryChange(event.target.value);
+            }}
+            onKeyDown={onKeyDown}
+            className="min-w-0 grow bg-transparent text-ui text-foreground outline-none placeholder:text-foreground-subtle [&::-webkit-search-cancel-button]:appearance-none"
+          />
+        </div>
+      )}
 
       {isEmpty ? (
         <div className="px-5 pt-6.5 pb-5.5 text-center">{empty}</div>
@@ -539,8 +582,9 @@ export function PickerPanel(props: PickerPanelProps) {
           ref={listRef}
           id={listId}
           role="listbox"
-          tabIndex={-1}
+          tabIndex={hasSearch ? -1 : 0}
           aria-label={label}
+          {...(hasSearch ? {} : { onKeyDown })}
           aria-multiselectable={isMultiple}
           onScroll={(event) => {
             scrolled.current = event.currentTarget.scrollTop;

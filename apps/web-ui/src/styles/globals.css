@@ -490,3 +490,83 @@
     animation: none;
   }
 }
+
+/*
+ * An automation's tree (routes/library/automation-tree). React Flow only pans and zooms it, so
+ * its nodes take no pointer of their own: what is pressed inside them takes it back. A block slides
+ * to its new place when the tree changes; the lines fade in again a beat later (Appendix C §5).
+ */
+.tree-canvas :is(.react-flow__node-start, .react-flow__node-block, .react-flow__node-add) > *,
+.tree-canvas .react-flow__node-overlay button {
+  pointer-events: auto;
+}
+
+.tree-canvas .react-flow__node.tree-node-move {
+  transition: transform 360ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tree-canvas .react-flow__node.tree-edges-fresh {
+  animation: tree-edges-fresh 360ms 140ms both;
+}
+
+@keyframes tree-edges-fresh {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The map sits under the identity island, and slides away when it is not needed. */
+.tree-map {
+  position: absolute;
+  top: 80px;
+  left: calc(var(--rail-inset, 0px) + 16px);
+  transition:
+    opacity 220ms,
+    translate 260ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tree-map-hidden {
+  opacity: 0;
+  translate: 0 -6px;
+  pointer-events: none;
+}
+
+[data-motion='reduced'] :is(.tree-canvas .react-flow__node, .tree-map) {
+  transition: none;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) :is(.tree-canvas .react-flow__node, .tree-map) {
+    transition: none;
+    animation: none;
+  }
+}
+
+/* Code over the tree: the canvas fades and draws back, and takes no pointer (Appendix C §13.3). */
+.tree-stage-canvas {
+  transition:
+    opacity 260ms cubic-bezier(0.4, 0, 1, 1),
+    scale 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tree-stage-canvas[data-view='code'] {
+  opacity: 0;
+  scale: 0.97;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 260ms cubic-bezier(0.4, 0, 1, 1),
+    scale 260ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0s 260ms;
+}
+
+[data-motion='reduced'] .tree-stage-canvas {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .tree-stage-canvas {
+    transition: none;
+  }
+}

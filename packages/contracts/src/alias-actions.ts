@@ -14,6 +14,7 @@ import { z } from 'zod';
 import { aliasExpressionNames } from './alias-expression.js';
 import { aliasStepSchema, isParamFormula, type AutomationAction } from './automation-actions.js';
 import { blockMetaShape, COMPARISON_OPERATORS, durationMsSchema } from './automation-meta.js';
+import { migrateActions } from './automation-migrate.js';
 import { entityChangeSchema } from './automation-triggers.js';
 import { walkActions } from './automation-walk.js';
 
@@ -54,8 +55,11 @@ export const aliasActionSchema = z.object({
   ...blockMetaShape,
   when: aliasActionWhenSchema,
 
-  /** What it does, in order. Empty while it is being written; saving one is refused. */
-  then: z.array(aliasStepSchema).max(50),
+  /**
+   * What it does, in order. Empty while it is being written; saving one is refused. Stored steps
+   * in an older shape (one command per block) are read as the current one.
+   */
+  then: z.preprocess(migrateActions, z.array(aliasStepSchema).max(50)),
 });
 
 /** One action of a part. */
@@ -113,9 +117,11 @@ export function aliasStepFormulas(steps: readonly AutomationAction[]): string[] 
 
   walkActions(steps, 'then', (visited) => {
     if (visited.family === 'action' && visited.block.type === 'command') {
-      for (const value of Object.values(visited.block.params)) {
-        if (isParamFormula(value)) {
-          formulas.push(value.formula);
+      for (const step of visited.block.commands) {
+        for (const value of Object.values(step.params)) {
+          if (isParamFormula(value)) {
+            formulas.push(value.formula);
+          }
         }
       }
     }

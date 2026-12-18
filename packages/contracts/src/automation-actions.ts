@@ -79,6 +79,24 @@ export type ForRepeat =
   | { readonly kind: 'count'; readonly count: number }
   | { readonly kind: 'each'; readonly items: string };
 
+/** The most commands one Set entity block sends. */
+export const MAX_COMMANDS_PER_BLOCK = 16;
+
+/** One command a Set entity block sends: a capability and its body. */
+export type CommandStep = {
+  readonly capability: string;
+
+  /** The command body, `{ command: 'set_level', level: 60 }`, as the capability defines it. */
+  readonly params: Readonly<Record<string, unknown>>;
+};
+
+/** A Set entity block: commands sent to one entity, in order. */
+export type CommandAction = BlockMeta & {
+  readonly type: 'command';
+  readonly entityId: string;
+  readonly commands: readonly CommandStep[];
+};
+
 /**
  * Something an automation does.
  *
@@ -90,8 +108,7 @@ export type AutomationAction = BlockMeta &
     | {
         readonly type: 'command';
         readonly entityId: string;
-        readonly capability: string;
-        readonly params: Readonly<Record<string, unknown>>;
+        readonly commands: readonly CommandStep[];
       }
     | { readonly type: 'scene'; readonly sceneKey: string }
     | { readonly type: 'automation'; readonly automationKey: string }
@@ -198,6 +215,63 @@ export function isParamFormula(value: unknown): value is ParamFormula {
 }
 
 /**
+ * The schema of one command of a Set entity block, with or without formulas in its params.
+ *
+ * @param formulas - Whether a command param may be a {@link ParamFormula}.
+ * @returns The schema.
+ */
+function commandStepSchemaOf(formulas: boolean) {
+  return z
+    .object({
+      capability: capabilityNameSchema,
+
+      /** The command body, `{ command: 'set_level', level: 60 }`, as the capability defines it. */
+      params: jsonObjectSchema.default({}),
+    })
+    .superRefine((step, context) => {
+      // Whether the entity has the capability is the world's business; whether the command is
+      // one the capability can take at all is the document's, and saving one it cannot is a
+      // run that fails every time it is reached.
+      const schema = commandSchemaFor(step.capability);
+
+      if (step.capability === 'sensor_numeric' && isStoredNumberCommand(step.params)) {
+        // A stored number helper is set this way; a physical sensor refuses it when it runs.
+        return;
+      }
+
+      if (schema === null) {
+        context.addIssue({
+          code: 'custom',
+          path: ['capability'],
+          message: 'This capability reports only and takes no commands',
+        });
+
+        return;
+      }
+
+      // A formula stands for its value: the rest of the body must still be one the capability
+      // takes, and the keys the formulas fill are left to them.
+      const worked = formulas
+        ? Object.keys(step.params).filter((key) => isParamFormula(step.params[key]))
+        : [];
+      const parsed = schema.safeParse(
+        Object.fromEntries(Object.entries(step.params).filter(([key]) => !worked.includes(key))),
+      );
+      const issue = parsed.success
+        ? undefined
+        : parsed.error.issues.find((candidate) => !worked.includes(String(candidate.path[0])));
+
+      if (issue !== undefined) {
+        context.addIssue({
+          code: 'custom',
+          path: ['params'],
+          message: `Not a command ${step.capability} takes: ${issue.message}`,
+        });
+      }
+    });
+}
+
+/**
  * The schema of an action, with or without formulas in command params.
  *
  * One body for both, recursive: the blocks a control block holds take formulas exactly when it
@@ -228,53 +302,26 @@ function actionSchemaOf(formulas: boolean): z.ZodType<AutomationAction> {
           type: z.literal('command'),
           ...blockMetaShape,
           entityId: entityIdSchema,
-          capability: capabilityNameSchema,
-
-          /** The command body, `{ command: 'set_level', level: 60 }`, as the capability defines it. */
-          params: jsonObjectSchema.default({}),
+          commands: z.array(commandStepSchemaOf(formulas)).min(1).max(MAX_COMMANDS_PER_BLOCK),
         })
         .superRefine((action, context) => {
-          // Whether the entity has the capability is the world's business; whether the command is
-          // one the capability can take at all is the document's, and saving one it cannot is a
-          // run that fails every time it is reached.
-          const schema = commandSchemaFor(action.capability);
+          // The same command twice in one block: the second undoes or repeats the first.
+          const seen = new Set<string>();
 
-          if (action.capability === 'sensor_numeric' && isStoredNumberCommand(action.params)) {
-            // A stored number helper is set this way; a physical sensor refuses it when it runs.
-            return;
-          }
+          action.commands.forEach((step, index) => {
+            const command = JSON.stringify(step.params['command'] ?? null);
+            const key = `${step.capability} ${command}`;
 
-          if (schema === null) {
-            context.addIssue({
-              code: 'custom',
-              path: ['capability'],
-              message: 'This capability reports only and takes no commands',
-            });
+            if (seen.has(key)) {
+              context.addIssue({
+                code: 'custom',
+                path: ['commands', index],
+                message: `This block sets ${typeof step.params['command'] === 'string' ? step.params['command'] : command} twice`,
+              });
+            }
 
-            return;
-          }
-
-          // A formula stands for its value: the rest of the body must still be one the capability
-          // takes, and the keys the formulas fill are left to them.
-          const worked = formulas
-            ? Object.keys(action.params).filter((key) => isParamFormula(action.params[key]))
-            : [];
-          const parsed = schema.safeParse(
-            Object.fromEntries(
-              Object.entries(action.params).filter(([key]) => !worked.includes(key)),
-            ),
-          );
-          const issue = parsed.success
-            ? undefined
-            : parsed.error.issues.find((candidate) => !worked.includes(String(candidate.path[0])));
-
-          if (issue !== undefined) {
-            context.addIssue({
-              code: 'custom',
-              path: ['params'],
-              message: `Not a command ${action.capability} takes: ${issue.message}`,
-            });
-          }
+            seen.add(key);
+          });
         }),
       z.object({ type: z.literal('scene'), ...blockMetaShape, sceneKey: z.string().min(1) }),
       z.object({

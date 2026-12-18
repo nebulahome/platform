@@ -56,25 +56,26 @@ service - `pnpm docker:up`, then http://localhost:8080. Both come from the one c
 
 ## Everyday commands
 
-| Command                 | What it does                                         |
-| ----------------------- | ---------------------------------------------------- |
-| `pnpm dev`              | Every service in watch mode                          |
-| `pnpm preview:entity`   | The entity card of every domain, with no API behind  |
-| `pnpm preview:sdk`      | Every component the package SDK exports, with states |
-| `pnpm build`            | Build all workspaces                                 |
-| `pnpm typecheck`        | Type check without emitting                          |
-| `pnpm lint`             | ESLint across the monorepo                           |
-| `pnpm test`             | Unit tests                                           |
-| `pnpm test:integration` | Integration tests against real Postgres and NATS     |
-| `pnpm format`           | Prettier write                                       |
-| `pnpm infra:up`         | Start the development database and bus               |
-| `pnpm infra:down`       | Stop them, keep the data                             |
-| `pnpm db:reset`         | Wipe the development database and migrate again      |
-| `pnpm db:psql`          | `psql` on the development database                   |
-| `pnpm docker:up`        | Build and start the whole platform in one container  |
-| `pnpm docker:logs`      | Follow the container's logs                          |
-| `pnpm docker:db:reset`  | Empty the container's database                       |
-| `pnpm docker:wipe`      | Delete the container's volumes: database, data, keys |
+| Command                   | What it does                                             |
+| ------------------------- | -------------------------------------------------------- |
+| `pnpm dev`                | Every service in watch mode                              |
+| `pnpm preview:entity`     | The entity card of every domain, with no API behind      |
+| `pnpm preview:automation` | Every automation block and its panel, with no API behind |
+| `pnpm preview:sdk`        | Every component the package SDK exports, with states     |
+| `pnpm build`              | Build all workspaces                                     |
+| `pnpm typecheck`          | Type check without emitting                              |
+| `pnpm lint`               | ESLint across the monorepo                               |
+| `pnpm test`               | Unit tests                                               |
+| `pnpm test:integration`   | Integration tests against real Postgres and NATS         |
+| `pnpm format`             | Prettier write                                           |
+| `pnpm infra:up`           | Start the development database and bus                   |
+| `pnpm infra:down`         | Stop them, keep the data                                 |
+| `pnpm db:reset`           | Wipe the development database and migrate again          |
+| `pnpm db:psql`            | `psql` on the development database                       |
+| `pnpm docker:up`          | Build and start the whole platform in one container      |
+| `pnpm docker:logs`        | Follow the container's logs                              |
+| `pnpm docker:db:reset`    | Empty the container's database                           |
+| `pnpm docker:wipe`        | Delete the container's volumes: database, data, keys     |
 
 ## Conventions
 

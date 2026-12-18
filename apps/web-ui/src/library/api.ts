@@ -139,15 +139,19 @@ export async function fetchAutomation(
  * @param automationId - Which.
  * @param limit - How many.
  * @param signal - Cancels the request.
+ * @param cursor - Where the page starts: the last page's `nextCursor`; the newest when not given.
  * @returns The page.
  */
 export async function fetchAutomationRuns(
   automationId: string,
   limit: number,
   signal?: AbortSignal,
+  cursor?: string,
 ): Promise<{ readonly items: AutomationRun[]; readonly nextCursor?: string | undefined }> {
+  const after = cursor === undefined ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+
   return apiRequest(
-    `/automations/${automationId}/runs?limit=${String(limit)}`,
+    `/automations/${automationId}/runs?limit=${String(limit)}${after}`,
     pageSchema(automationRunSchema),
     { signal },
   );

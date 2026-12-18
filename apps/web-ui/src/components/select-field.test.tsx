@@ -230,4 +230,30 @@ describe('SelectField', () => {
 
     expect(screen.queryByRole('listbox')).toBeNull();
   });
+
+  it('lists each option with its note, and shows the chosen one beside it when asked', () => {
+    render(
+      <SelectField
+        label="Moment"
+        hasNote
+        tone="lane"
+        options={[
+          { value: 'sunrise', label: 'Sunrise', note: 'The sun clears the horizon' },
+          { value: 'sunset', label: 'Sunset', note: 'The sun goes under' },
+        ]}
+        value="sunset"
+        onChange={vi.fn()}
+      />,
+    );
+
+    const combobox = screen.getByRole('combobox');
+
+    expect(combobox.textContent).toContain('The sun goes under');
+
+    fireEvent.click(combobox);
+
+    expect(screen.getByRole('option', { name: /Sunrise/u }).textContent).toContain(
+      'The sun clears the horizon',
+    );
+  });
 });

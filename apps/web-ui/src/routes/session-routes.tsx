@@ -94,9 +94,9 @@ const AliasesPage = lazy(async () =>
 const AreasPage = lazy(async () =>
   import('@/routes/library/areas-page').then((module) => ({ default: module.AreasPage })),
 );
-const AutomationEditor = lazy(async () =>
-  import('@/routes/library/automation-editor').then((module) => ({
-    default: module.AutomationEditor,
+const TreeEditorPage = lazy(async () =>
+  import('@/routes/library/automation-tree/tree-editor-page').then((module) => ({
+    default: module.TreeEditorPage,
   })),
 );
 const AutomationsPage = lazy(async () =>
@@ -481,9 +481,11 @@ export function SessionRoutes() {
             </RequiresPermission>
           }
         />
-        <Route path="/automations" element={<AutomationsPage />} />
-        <Route path="/automations/new" element={<AutomationEditor />} />
-        <Route path="/automations/:automationId" element={<AutomationEditor />} />
+        {/* The editor opens over the list, which stays mounted under it (AT1). */}
+        <Route path="/automations" element={<AutomationsPage />}>
+          <Route path="new" element={<TreeEditorPage />} />
+          <Route path=":automationId" element={<TreeEditorPage />} />
+        </Route>
         <Route path="/scenes" element={<ScenesPage />} />
         <Route path="/scenes/new" element={<ScenePage />} />
         <Route path="/scenes/:sceneId" element={<ScenePage />} />

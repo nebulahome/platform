@@ -7,13 +7,15 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AutomationView } from '@nebulahome/contracts';
+import { toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import {
+  createAutomation,
   deleteAutomation,
   fetchAreas,
   fetchAutomations,
@@ -28,6 +30,8 @@ import { useLive } from '@/live/live-store';
 import { AutomationsPage } from './automations-page';
 
 vi.mock('@/library/api', () => ({
+  createAutomation: vi.fn(),
+  triggerAutomation: vi.fn(),
   fetchAreas: vi.fn(),
   fetchAutomations: vi.fn(),
   fetchDevices: vi.fn(),
@@ -59,8 +63,21 @@ const EVENING: AutomationView = {
   isEnabled: false,
   lastTriggeredAt: null,
   lastRun: null,
+  icon: null,
+  recentRuns: [],
   missingEntities: [],
 };
+
+/**
+ * Where a test lands when the page opens the editor: the address and what it was handed.
+ *
+ * @returns The landing.
+ */
+function Opened() {
+  const location = useLocation();
+
+  return <p data-testid="opened">{`${location.pathname} ${JSON.stringify(location.state)}`}</p>;
+}
 
 /** Where the editor reads it. */
 const EDITOR_KEY = ['library', 'automations', EVENING.id];
@@ -97,7 +114,10 @@ function renderPage(at = '/automations'): QueryClient {
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[at]}>
-        <AutomationsPage />
+        <Routes>
+          <Route path="/automations" element={<AutomationsPage />} />
+          <Route path="/automations/:id" element={<Opened />} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -136,7 +156,7 @@ describe('the header', () => {
   it('draws no chips under the header for a set facet', async () => {
     renderPage('/automations?status=off');
 
-    await screen.findByRole('switch', { name: 'Evening lights enabled' });
+    await screen.findByRole('switch', { name: 'Evening lights on' });
 
     expect(screen.queryByRole('button', { name: /^Remove /u })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
@@ -147,19 +167,19 @@ describe('the headings', () => {
   it('sort the table from every one, and say which way', async () => {
     renderPage();
 
-    await screen.findByRole('switch', { name: 'Evening lights enabled' });
+    await screen.findByRole('switch', { name: 'Evening lights on' });
 
     const headings = screen.getAllByRole('columnheader');
 
     expect(headings.map((heading) => heading.textContent)).toEqual([
       'Name',
-      'Mode',
       'Last run',
-      'Enabled',
+      'Mode',
+      'On',
     ]);
     expect(headings[0]?.getAttribute('aria-sort')).toBe('ascending');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sort by enabled' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sort by on/iu }));
 
     await waitFor(() => {
       expect(headings[3]?.getAttribute('aria-sort')).toBe('ascending');
@@ -172,7 +192,7 @@ describe('turning an automation on from its row', () => {
   it('writes the answer where the editor reads it', async () => {
     const client = renderPage();
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Evening lights enabled' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Evening lights on' }));
 
     await waitFor(() => {
       expect(client.getQueryData<AutomationView>(EDITOR_KEY)?.isEnabled).toBe(true);
@@ -190,5 +210,67 @@ describe('turning an automation on from its row', () => {
     await waitFor(() => {
       expect(client.getQueryData(EDITOR_KEY)).toBeUndefined();
     });
+  });
+});
+
+describe('a row’s menu', () => {
+  it('copies an automation off, under its name and (copy), at a key nobody has', async () => {
+    vi.mocked(createAutomation).mockImplementation((body) => {
+      const copy: AutomationView = {
+        ...EVENING,
+        id: '00000000-0000-4000-8000-0000000000e2',
+        key: body.key,
+        name: body.name,
+        isEnabled: body.isEnabled,
+      };
+
+      return Promise.resolve(copy);
+    });
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'More for Evening lights' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Duplicate' }));
+
+    await waitFor(() => {
+      expect(createAutomation).toHaveBeenCalledTimes(1);
+    });
+    expect(vi.mocked(createAutomation).mock.calls[0]?.[0]).toMatchObject({
+      name: 'Evening lights (copy)',
+      key: 'evening_lights_copy',
+      isEnabled: false,
+    });
+  });
+});
+
+describe('turning an automation on, and back', () => {
+  it('offers to undo it', async () => {
+    const said = vi.spyOn(toast, 'info');
+
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Evening lights on' }));
+
+    await waitFor(() => {
+      expect(said).toHaveBeenCalled();
+    });
+
+    said.mock.calls[0]?.[0].action?.onSelect();
+
+    await waitFor(() => {
+      expect(updateAutomation).toHaveBeenLastCalledWith(EVENING.id, { isEnabled: false });
+    });
+  });
+});
+
+describe('an empty house', () => {
+  it('starts the editor from one of three starters', async () => {
+    vi.mocked(fetchAutomations).mockResolvedValue([]);
+    renderPage();
+
+    fireEvent.click(await screen.findByRole('button', { name: /Goodnight/u }));
+
+    expect((await screen.findByTestId('opened')).textContent).toMatch(
+      /^\/automations\/new .*"starter":"goodnight"/u,
+    );
   });
 });

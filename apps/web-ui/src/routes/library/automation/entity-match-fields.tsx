@@ -21,9 +21,9 @@ import { ChoiceChips, SelectField, TextField } from '@nebulahome/ui';
 import { translate } from '@/i18n/messages';
 import { WEEK_MS } from '@/lib/duration';
 import { partialEntityId } from '@/library/automation-draft';
-import { DurationField } from '@/routes/library/automation/duration-field';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { stateChoices } from '@/routes/library/automation/state-choices';
+import { DurationField } from '@/routes/library/duration-field';
 import { EntityField } from '@/routes/library/entity-field';
 
 /**

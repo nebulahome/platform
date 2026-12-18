@@ -34,6 +34,7 @@ import {
   TAG_FILL_CLASSES,
   TAG_TINT_CLASSES,
   TextField,
+  TimeField,
   WeekdayPicker,
 } from '@nebulahome/ui';
 
@@ -361,16 +362,13 @@ function SimpleTimeFields(props: {
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <TextField
+        <TimeField
           label={t('library.triggerFields.time', 'Time')}
           size="compact"
-          type="time"
-          step={1}
-          className="font-mono"
           hint={t('library.triggerFields.onTheHouseS', "On the house's clock.")}
-          value={at.time}
-          onChange={(event) => {
-            write({ time: event.target.value });
+          value={at.time.slice(0, 5)}
+          onChange={(clock) => {
+            write({ time: clock });
           }}
         />
       </div>

@@ -15,6 +15,9 @@ const TONE_CLASSES = {
   subtle: 'text-foreground-subtle',
   muted: 'text-foreground-muted',
   success: 'text-success',
+
+  /** In the colour of the automation lane it sits in, read from `--lane`: a branch's label. */
+  lane: 'text-[var(--lane)]',
 } as const;
 
 /** What a group label can say it is. */

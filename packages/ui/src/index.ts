@@ -32,8 +32,11 @@ export {
   BlockGrip,
   BlockGroup,
   BlockJoin,
+  BlockGlyph,
   BlockLaneConnector,
+  BlockLaneHead,
   BlockLaneSection,
+  BlockNode,
   BlockNotice,
   BlockStatus,
   isBlockSelectClick,
@@ -46,7 +49,11 @@ export {
   type BlockGripProps,
   type BlockGroupProps,
   type BlockLane,
+  type BlockGlyphProps,
   type BlockLaneHeaderProps,
+  type BlockLaneHeadProps,
+  type BlockNodePoint,
+  type BlockNodeProps,
   type BlockNoticeProps,
   type BlockProps,
   type BlockRename,
@@ -148,8 +155,10 @@ export {
   type RowListProps,
 } from './components/list-row.js';
 export {
+  ContextMenu,
   Menu,
   MENU_SURFACE,
+  type ContextMenuProps,
   type MenuItem,
   type MenuProps,
   type MenuState,
@@ -329,3 +338,26 @@ export {
 } from './lib/anchored-list.js';
 export { cn } from './lib/cn.js';
 export { controlFace, type ControlFaceVariants } from './lib/control-face.js';
+export { DayStrip, type DayStripProps } from './components/day-strip.js';
+export { NowCard, type NowCardProps, type NowCardTone } from './components/now-card.js';
+export {
+  ReadingBar,
+  type ReadingBarProps,
+  type ReadingBarZoneTone,
+} from './components/reading-bar.js';
+export {
+  CanvasPanel,
+  CanvasPanelHead,
+  CanvasPanelSection,
+  type CanvasPanelHeadProps,
+  type CanvasPanelProps,
+  type CanvasPanelSectionProps,
+} from './components/canvas-panel.js';
+export { Island, IslandDivider, type IslandProps } from './components/island.js';
+export {
+  ActionTile,
+  ActionTiles,
+  type ActionTileProps,
+  type ActionTilesProps,
+} from './components/action-tile.js';
+export { RunStrip, type RunStripProps, type RunStripRun } from './components/run-strip.js';

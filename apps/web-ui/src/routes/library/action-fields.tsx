@@ -12,21 +12,30 @@
  * Notify is kept as written and says it cannot run yet. An HTTP request has fields of its own
  * (`automation/http-request-fields.tsx`).
  */
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type {
   AutomationAction,
   CapabilityName,
+  CommandStep,
   EntityView,
   JsonObject,
   JsonValue,
 } from '@nebulahome/contracts';
-import { CAPABILITIES, commandSchemaFor, isParamFormula } from '@nebulahome/contracts';
+import {
+  CAPABILITIES,
+  commandSchemaFor,
+  isParamFormula,
+  MAX_COMMANDS_PER_BLOCK,
+} from '@nebulahome/contracts';
 import {
   AppIcon,
+  BlockAdd,
   ChoiceChips,
+  IconButton,
   Note,
+  PanelRow,
   Segmented,
   SelectField,
   Slider,
@@ -35,7 +44,9 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
+import { HexField } from '@/components/hex-field';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
+import { useRowIds } from '@/lib/block-ids';
 import {
   choiceOf,
   choicesByCapability,
@@ -50,9 +61,6 @@ import { WEEK_MS } from '@/lib/duration';
 import { partialEntityId } from '@/library/automation-draft';
 import {
   capabilityStateOf,
-  hexToHs,
-  hsColor,
-  hsToHex,
   hueGradient,
   isCommandable,
   isPasswordText,
@@ -66,10 +74,11 @@ import {
 } from '@/library/entity-control';
 import { capabilityLabel } from '@/library/entity-kind';
 import { EntityFormulaInput } from '@/routes/library/aliases/entity-formula-input';
-import { DurationField } from '@/routes/library/automation/duration-field';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { HttpRequestFields } from '@/routes/library/automation/http-request-fields';
 import { useStepFormulas } from '@/routes/library/automation/step-formulas';
+import { CustomCommandFields } from '@/routes/library/automation-tree/panel/set-entity/custom-command-fields';
+import { DurationField } from '@/routes/library/duration-field';
 import { EntityField } from '@/routes/library/entity-field';
 
 /** What the fields need. */
@@ -324,28 +333,29 @@ function FormulaParam(props: {
 }
 
 /**
- * The fields of Set entity: the entity, what to tell it, and that command's own fields.
+ * One command of Set entity: what to tell the entity, and that command's own fields.
  *
- * @param props - The action and its change handler.
- * @param props.action - The command action.
- * @param props.onChange - Called with it as it now stands.
+ * @param props - The command and its change handler.
+ * @param props.step - The command.
+ * @param props.entity - The entity it goes to, when the house has it.
+ * @param props.leading - What sits before the command in the first row: the entity field.
+ * @param props.onChange - Called with the command as it now stands.
  * @returns The fields.
  */
-function CommandFields(props: {
-  readonly action: Extract<AutomationAction, { type: 'command' }>;
-  readonly onChange: (action: AutomationAction) => void;
+function CommandStepFields(props: {
+  readonly step: CommandStep;
+  readonly entity: EntityView | undefined;
+  readonly leading?: ReactNode;
+  readonly onChange: (step: CommandStep) => void;
 }) {
   const { t } = useTranslation();
 
-  const { action, onChange } = props;
-  const house = useEditorHouse();
-  const entity = house.entityOf(action.entityId);
+  const { step, entity, leading, onChange: setStep } = props;
   const choices = commandChoicesFor(commandableCapabilities(entity));
-  const chosen = choiceOf(choices, action.capability, action.params);
+  const chosen = choiceOf(choices, step.capability, step.params);
   const fields = chosen?.fields ?? [];
-  const hue = typeof action.params['hue'] === 'number' ? action.params['hue'] : 0;
-  const saturation =
-    typeof action.params['saturation'] === 'number' ? action.params['saturation'] : 0;
+  const hue = typeof step.params['hue'] === 'number' ? step.params['hue'] : 0;
+  const saturation = typeof step.params['saturation'] === 'number' ? step.params['saturation'] : 0;
   const hasColorFields =
     fields.some((field) => field.key === 'hue') &&
     fields.some((field) => field.key === 'saturation');
@@ -360,7 +370,7 @@ function CommandFields(props: {
    * @param choice - The command.
    */
   const choose = (choice: CommandChoice): void => {
-    onChange({ ...action, capability: choice.capability, params: defaultParams(choice) });
+    setStep({ capability: choice.capability, params: defaultParams(choice) });
   };
 
   /**
@@ -371,35 +381,16 @@ function CommandFields(props: {
    */
   const setField = (key: string, value: JsonValue | undefined): void => {
     const rest = Object.fromEntries(
-      Object.entries(action.params).filter(([name]) => name !== key),
+      Object.entries(step.params).filter(([name]) => name !== key),
     ) as JsonObject;
 
-    onChange({ ...action, params: value === undefined ? rest : { ...rest, [key]: value } });
+    setStep({ ...step, params: value === undefined ? rest : { ...rest, [key]: value } });
   };
 
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <EntityField
-          label={t('library.actionFields.entity', 'Entity')}
-          accept={isCommandable}
-          value={action.entityId}
-          onChange={(entityId, next) => {
-            const nextChoices = commandChoicesFor(commandableCapabilities(next));
-            const keeps = choiceOf(nextChoices, action.capability, action.params);
-            const first = nextChoices[0];
-
-            // A command the new entity does not take would be refused when the run reaches it;
-            // its first one is the likelier meaning.
-            onChange({
-              ...action,
-              entityId: partialEntityId(entityId),
-              ...(keeps !== undefined || first === undefined
-                ? {}
-                : { capability: first.capability, params: defaultParams(first) }),
-            });
-          }}
-        />
+        {leading}
         <SelectField
           label={t('library.actionFields.command', 'Command')}
           size="compact"
@@ -448,9 +439,9 @@ function CommandFields(props: {
 
       {chosen?.capability === 'custom' ? (
         <CustomCommandFields
-          params={action.params}
+          params={step.params}
           onChange={(params) => {
-            onChange({ ...action, params });
+            setStep({ ...step, params });
           }}
         />
       ) : null}
@@ -472,7 +463,7 @@ function CommandFields(props: {
               <CommandFieldControl
                 key={field.key}
                 field={field}
-                value={action.params[field.key]}
+                value={step.params[field.key]}
                 hue={hue}
                 entity={entity}
                 onChange={(value) => {
@@ -486,7 +477,7 @@ function CommandFields(props: {
               <FormulaParam
                 key={field.key}
                 field={field}
-                value={action.params[field.key]}
+                value={step.params[field.key]}
                 names={formulaNames}
                 control={control}
                 onChange={(value) => {
@@ -502,7 +493,7 @@ function CommandFields(props: {
               hue={hue}
               saturation={saturation}
               onChange={(next) => {
-                onChange({ ...action, params: { ...action.params, ...next } });
+                setStep({ ...step, params: { ...step.params, ...next } });
               }}
             />
           ) : null}
@@ -513,77 +504,135 @@ function CommandFields(props: {
 }
 
 /**
- * A colour written as a HEX code, beside its hue and saturation sliders: what a colour picker or
- * a design hands over. Brightness is the light's level, so `#800000` reads as the same red as
- * `#ff0000`.
+ * The fields of Set entity: the entity, then each command it is sent, in order, with a way to
+ * add one more.
  *
- * @param props - The colour and its change handler.
- * @param props.hue - The command's hue.
- * @param props.saturation - The command's saturation.
- * @param props.onChange - Called with the hue and saturation of a complete code.
- * @returns The field.
+ * @param props - The action and its change handler.
+ * @param props.action - The command action.
+ * @param props.onChange - Called with it as it now stands.
+ * @returns The fields.
  */
-function HexField(props: {
-  readonly hue: number;
-  readonly saturation: number;
-  readonly onChange: (color: { hue: number; saturation: number }) => void;
+function CommandFields(props: {
+  readonly action: Extract<AutomationAction, { type: 'command' }>;
+  readonly onChange: (action: AutomationAction) => void;
 }) {
   const { t } = useTranslation();
 
-  const { hue, saturation, onChange } = props;
-  const [typed, setTyped] = useState<string | null>(null);
-  const hex = hsToHex(hue, saturation);
-  const value = typed ?? hex;
-  const isWrong = typed !== null && hexToHs(written(typed)) === null;
+  const { action, onChange } = props;
+  const house = useEditorHouse();
+  const entity = house.entityOf(action.entityId);
+  const choices = commandChoicesFor(commandableCapabilities(entity));
+  const isMany = action.commands.length > 1;
+  const rows = useRowIds(action.commands.length);
+  // The next command to offer: the first the entity takes that the block does not send yet.
+  const unused = choices.find(
+    (choice) =>
+      !action.commands.some(
+        (step) =>
+          step.capability === choice.capability && step.params['command'] === choice.command,
+      ),
+  );
+
+  /**
+   * Writes one command back into the block, the others as they are.
+   *
+   * @param index - Which.
+   * @param next - The command as it now stands.
+   */
+  const setStep = (index: number, next: CommandStep): void => {
+    onChange({
+      ...action,
+      commands: action.commands.map((step, at) => (at === index ? next : step)),
+    });
+  };
+
+  const entityField = (
+    <EntityField
+      label={t('library.actionFields.entity', 'Entity')}
+      accept={isCommandable}
+      value={action.entityId}
+      onChange={(entityId, next) => {
+        const nextChoices = commandChoicesFor(commandableCapabilities(next));
+        const kept = action.commands.filter(
+          (step) => choiceOf(nextChoices, step.capability, step.params) !== undefined,
+        );
+        const first = nextChoices[0];
+
+        // A command the new entity does not take would be refused when the run reaches it:
+        // those go, and with none left its first one is the likelier meaning.
+        onChange({
+          ...action,
+          entityId: partialEntityId(entityId),
+          ...(kept.length > 0 || first === undefined
+            ? { commands: kept.length > 0 ? kept : action.commands }
+            : { commands: [{ capability: first.capability, params: defaultParams(first) }] }),
+        });
+      }}
+    />
+  );
 
   return (
-    <div className="flex items-start gap-2">
-      <span
-        aria-hidden="true"
-        className="mt-6 size-7 shrink-0 rounded-field border border-border"
-        // eslint-disable-next-line react/forbid-dom-props -- the colour typed, which is no token
-        style={{ background: hsColor(hue, saturation) }}
-      />
-      <TextField
-        label={t('library.actionFields.hex', 'HEX')}
-        size="compact"
-        className="font-mono"
-        placeholder={t('library.actionFields.ff8800', '#ff8800')}
-        spellCheck={false}
-        autoComplete="off"
-        value={value}
-        error={
-          isWrong
-            ? t('library.actionFields.sixHexDigitsAs', 'Six hex digits, as #ff8800')
-            : undefined
-        }
-        onChange={(event) => {
-          const color = hexToHs(written(event.target.value));
+    <>
+      {isMany ? entityField : null}
+      {action.commands.map((step, index) => {
+        const fields = (
+          <CommandStepFields
+            key={rows.keyOf(index)}
+            step={step}
+            entity={entity}
+            leading={isMany ? undefined : entityField}
+            onChange={(next) => {
+              setStep(index, next);
+            }}
+          />
+        );
 
-          setTyped(event.target.value);
-
-          if (color !== null) {
-            onChange(color);
-          }
-        }}
-        onBlur={() => {
-          setTyped(null);
-        }}
-      />
-    </div>
+        // Several commands: each under a row naming it, with its own remove.
+        return isMany ? (
+          <div key={rows.keyOf(index)} className="grid gap-3">
+            <PanelRow
+              title={commandCapabilityLabel(step.capability as CapabilityName, entity?.domain)}
+              control={
+                <IconButton
+                  label={t('library.actionFields.removeCommand', 'Remove this command')}
+                  variant="danger"
+                  size="small"
+                  onClick={() => {
+                    rows.removed(index);
+                    onChange({
+                      ...action,
+                      commands: action.commands.filter((unused, at) => at !== index),
+                    });
+                  }}
+                >
+                  <AppIcon id="x" size={13} />
+                </IconButton>
+              }
+            />
+            {fields}
+          </div>
+        ) : (
+          fields
+        );
+      })}
+      {unused === undefined || action.commands.length >= MAX_COMMANDS_PER_BLOCK ? null : (
+        <BlockAdd
+          onClick={() => {
+            rows.added();
+            onChange({
+              ...action,
+              commands: [
+                ...action.commands,
+                { capability: unused.capability, params: defaultParams(unused) },
+              ],
+            });
+          }}
+        >
+          {t('library.actionFields.addCommand', 'Add a command')}
+        </BlockAdd>
+      )}
+    </>
   );
-}
-
-/**
- * A HEX code as typed, with its # whether it was typed or not.
- *
- * @param text - What is in the field.
- * @returns The code, ready for {@link hexToHs}.
- */
-function written(text: string): string {
-  const trimmed = text.trim();
-
-  return trimmed.startsWith('#') ? trimmed : `#${trimmed}`;
 }
 
 /**
@@ -656,60 +705,6 @@ function DoField(props: {
  */
 function doLabel(command: string): string {
   return command.startsWith('set_') ? commandLabel(command.slice(4)) : commandLabel(command);
-}
-
-/**
- * The fields of a command of a package's own entity type: its id and its arguments, as the
- * package's manifest lists them.
- *
- * @param props - The command body and its change handler.
- * @param props.params - The body: `{ command, args }`.
- * @param props.onChange - Called with it as it now stands.
- * @returns The fields.
- */
-function CustomCommandFields(props: {
-  readonly params: Readonly<Record<string, unknown>>;
-  readonly onChange: (params: JsonObject) => void;
-}) {
-  const { t } = useTranslation();
-
-  const { params, onChange } = props;
-  const args = params['args'];
-
-  return (
-    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-      <TextField
-        label={t('library.actionFields.commandId', 'Command')}
-        size="compact"
-        className="font-mono"
-        placeholder={t('library.actionFields.commandIdExample', 'start_recording')}
-        hint={t('library.actionFields.asItsPackageNames', 'As its package names it.')}
-        value={typeof params['command'] === 'string' ? params['command'] : ''}
-        onChange={(event) => {
-          onChange({ ...(params as JsonObject), command: event.target.value });
-        }}
-      />
-      <TextArea
-        label={t('library.actionFields.arguments', 'Arguments')}
-        className="font-mono text-mono-ui"
-        hint={t('library.actionFields.jsonObjectOptional', 'A JSON object; empty for none.')}
-        defaultValue={args === undefined ? '' : JSON.stringify(args, null, 2)}
-        onBlur={(event) => {
-          try {
-            const parsed: unknown = JSON.parse(
-              event.target.value === '' ? '{}' : event.target.value,
-            );
-
-            if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-              onChange({ ...(params as JsonObject), args: parsed as JsonObject });
-            }
-          } catch {
-            // Left as typed: the save names what is wrong with it.
-          }
-        }}
-      />
-    </div>
-  );
 }
 
 /** What the Command field calls each capability, as the board names them. */

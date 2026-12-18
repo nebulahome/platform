@@ -111,7 +111,8 @@ export type BrowseTileProps = {
 };
 
 /**
- * The last tile of a catalogue that can grow: a dashed card that opens where more come from.
+ * The last tile of a catalogue that can grow: a dashed card that opens where more come from -
+ * or a starting point to make one (an automation's starters).
  *
  * @param props - See {@link BrowseTileProps}.
  * @returns The tile, as a button.

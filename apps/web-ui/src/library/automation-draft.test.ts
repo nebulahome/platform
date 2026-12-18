@@ -63,6 +63,8 @@ function viewOf(definition: JsonObject): AutomationView {
     isEnabled: true,
     lastTriggeredAt: null,
     lastRun: null,
+    icon: null,
+    recentRuns: [],
     missingEntities: [],
   };
 }
@@ -120,6 +122,15 @@ describe('toCreate', () => {
     const result = toCreate({ ...usable(), maxRuntimeMs: 90_000 });
 
     expect(result.ok && result.body.maxRuntimeMs).toBe(90_000);
+  });
+
+  it('reads the icon back and sends it, null when there is none', () => {
+    const stored = draftFrom({ ...viewOf({ triggers: [], then: [] }), icon: 'moon' });
+    const result = toCreate({ ...usable(), icon: stored.icon });
+
+    expect(stored.icon).toBe('moon');
+    expect(result.ok && result.body.icon).toBe('moon');
+    expect(draftFrom(viewOf({ triggers: [], then: [] })).icon).toBeNull();
   });
 
   it('writes the { triggers, if, then } document, leaving out an empty If', () => {

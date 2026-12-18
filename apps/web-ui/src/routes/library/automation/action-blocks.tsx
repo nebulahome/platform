@@ -23,7 +23,6 @@ import {
   Segmented,
   Stepper,
   TextField,
-  type UiIconId,
 } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
@@ -44,53 +43,19 @@ import { ActionFields } from '@/routes/library/action-fields';
 import { AddBlock, BlockSequence } from '@/routes/library/automation/block-sequence';
 import { useBlockTools } from '@/routes/library/automation/block-tools';
 import { ConditionsField } from '@/routes/library/automation/condition-blocks';
-import { DurationField } from '@/routes/library/automation/duration-field';
 import { EditorBlock } from '@/routes/library/automation/editor-block';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { triggerGlyph } from '@/routes/library/automation/trigger-blocks';
+import { actionGlyph, triggerGlyph } from '@/routes/library/automation-tree/block-face';
+import { DurationField } from '@/routes/library/duration-field';
 import {
   ACTION_CHOICE_GROUPS,
   CONTROL_KINDS,
-  glyphForKind,
   labelForKind,
   triggerKindOf,
   unavailableReason,
 } from '@/routes/library/editor-choices';
 import { EntityField } from '@/routes/library/entity-field';
 import { StateField, TriggerFields } from '@/routes/library/trigger-fields';
-
-/** The glyph of Set entity by what it tells the entity (N-Blocks-Actions). */
-const COMMAND_GLYPHS: Readonly<Partial<Record<string, UiIconId>>> = {
-  on_off: 'power',
-  level: 'lightbulb',
-  color_hs: 'lightbulb',
-  color_temp: 'lightbulb',
-  cover: 'blinds',
-  lock: 'lock',
-  thermostat: 'thermometer',
-  media_player: 'volume-2',
-  select: 'list',
-  vacuum: 'bot',
-  lawn_mower: 'bot',
-  camera: 'camera',
-  button: 'circle-dot',
-  update: 'download',
-  number: 'hash',
-  custom: 'package',
-};
-
-/**
- * A block's glyph: Set entity's says what it sets, every other kind has its own.
- *
- * @param action - The block.
- * @returns The glyph.
- */
-function actionGlyph(action: AutomationAction): UiIconId {
-  return (
-    (action.type === 'command' ? COMMAND_GLYPHS[action.capability] : undefined) ??
-    glyphForKind('action', action.type)
-  );
-}
 
 /**
  * How a block looks under the pointer while it is dragged.

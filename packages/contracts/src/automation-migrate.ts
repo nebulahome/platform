@@ -17,6 +17,7 @@
  * - `time_window` and `day_of_week` conditions became `time`.
  * - The `condition` of an If, a loop or a wait became `conditions`.
  * - Parallel `actions` (each a branch, a `sequence` for more than one) became `branches`.
+ * - A command's one `capability` + `params` became `commands: [{ capability, params }]`.
  *
  * `area_occupancy` was removed and is deliberately not rewritten: the schema refuses it, the
  * engine leaves that automation alone and the editor asks for the check to be removed. Dropping
@@ -304,6 +305,13 @@ export function migrateAction(raw: unknown): unknown {
 
   if ('trigger' in action) {
     action['trigger'] = migrateTrigger(action['trigger']);
+  }
+
+  if (action['type'] === 'command' && 'capability' in action && !('commands' in action)) {
+    action = {
+      ...without(action, 'capability', 'params'),
+      commands: [{ capability: raw['capability'], params: raw['params'] ?? {} }],
+    };
   }
 
   return action;

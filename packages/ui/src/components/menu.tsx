@@ -11,6 +11,7 @@
  */
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FocusEvent,
@@ -18,12 +19,14 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react';
+import { createPortal } from 'react-dom';
 
 import type { UiIconId } from '../icons/ui-set.js';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
 import { CheckGlyph } from './check-mark.js';
+import { Kbd } from './kbd.js';
 
 /**
  * The surface every list that opens over the page sits on: a menu, a select's options, the
@@ -53,6 +56,9 @@ export type MenuItem = {
 
   /** Why it cannot, shown on hover. */
   readonly disabledReason?: string;
+
+  /** The key that does the same, printed at the row's end: `Ctrl D`, `Del`. */
+  readonly shortcut?: string;
 
   /** Called when it is chosen; the menu closes first. */
   readonly onSelect: () => void;
@@ -179,47 +185,248 @@ export function Menu(props: MenuProps) {
           )}
         >
           {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              title={item.disabled === true ? item.disabledReason : undefined}
-              onClick={() => {
-                close();
-                item.onSelect();
-              }}
-              className={cn(
-                'flex w-full items-start gap-2.5 rounded-field px-3 py-2 text-left transition-colors',
-                'focus-visible:bg-surface-raised focus-visible:outline-none enabled:hover:bg-surface-raised',
-                'disabled:cursor-not-allowed disabled:opacity-50',
-                item.tone === 'danger' ? 'text-danger' : 'text-foreground',
-              )}
-            >
-              {item.isChosen === true ? (
-                <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center text-primary">
-                  <CheckGlyph size={14} />
-                </span>
-              ) : item.icon === undefined ? null : (
-                <AppIcon
-                  id={item.icon}
-                  size={16}
-                  className={cn(
-                    'mt-0.5 shrink-0',
-                    item.tone === 'danger' ? 'text-danger' : 'text-primary',
-                  )}
-                />
-              )}
-              <span className="flex min-w-0 flex-col gap-0.5">
-                <span className="text-ui font-medium">{item.label}</span>
-                {item.description === undefined ? null : (
-                  <span className="text-ui-sm text-foreground-subtle">{item.description}</span>
-                )}
-              </span>
-            </button>
+            <MenuRow key={item.label} item={item} onChoose={close} />
           ))}
         </div>
       ) : null}
     </div>
+  );
+}
+
+/** What a row needs. */
+type MenuRowProps = {
+  /** The choice. */
+  readonly item: MenuItem;
+
+  /** Closes the menu, before the choice runs. */
+  readonly onChoose: () => void;
+
+  /** Whether it is a context menu's row: one line, the label in the regular weight. */
+  readonly isSlim?: boolean;
+};
+
+/**
+ * One choice of a menu: its glyph or tick, its words, and the key that does the same.
+ *
+ * @param props - See {@link MenuRowProps}.
+ * @returns The row.
+ */
+function MenuRow(props: MenuRowProps) {
+  const { item, onChoose, isSlim = false } = props;
+
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={item.disabled}
+      title={item.disabled === true ? item.disabledReason : undefined}
+      onClick={() => {
+        onChoose();
+        item.onSelect();
+      }}
+      className={cn(
+        'flex w-full gap-2.5 rounded-field text-left transition-colors',
+        isSlim ? 'items-center px-2.5 py-1.75' : 'items-start px-3 py-2',
+        'focus-visible:bg-surface-raised focus-visible:outline-none enabled:hover:bg-surface-raised',
+        'disabled:cursor-not-allowed disabled:opacity-50',
+        item.tone === 'danger' ? 'text-danger' : 'text-foreground',
+      )}
+    >
+      {item.isChosen === true ? (
+        <span
+          className={cn(
+            'flex size-4 shrink-0 items-center justify-center text-primary',
+            !isSlim && 'mt-0.5',
+          )}
+        >
+          <CheckGlyph size={14} />
+        </span>
+      ) : item.icon === undefined ? null : (
+        <AppIcon
+          id={item.icon}
+          size={16}
+          className={cn(
+            'shrink-0',
+            !isSlim && 'mt-0.5',
+            item.tone === 'danger' ? 'text-danger' : 'text-primary',
+          )}
+        />
+      )}
+      <span className="flex min-w-0 grow flex-col gap-0.5">
+        <span className={cn('text-ui', isSlim ? 'font-normal' : 'font-medium')}>{item.label}</span>
+        {item.description === undefined ? null : (
+          <span className="text-ui-sm text-foreground-subtle">{item.description}</span>
+        )}
+      </span>
+      {item.shortcut === undefined ? null : (
+        <span className="ml-auto shrink-0 pl-4">
+          <Kbd>{item.shortcut}</Kbd>
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** What a context menu needs. */
+export type ContextMenuProps = {
+  /** What the menu is for, announced to a screen reader. */
+  readonly label: string;
+
+  /** The choices, in order. */
+  readonly items: readonly MenuItem[];
+
+  /** One muted line on top: the name of what the menu acts on. */
+  readonly heading?: string | undefined;
+
+  /** Where it opens, in the viewport's pixels; null while it is shut. */
+  readonly at: { readonly x: number; readonly y: number } | null;
+
+  /** Called when it closes: a choice, Escape, a press outside. */
+  readonly onClose: () => void;
+};
+
+/** How far a context menu keeps from the viewport's edges. */
+const VIEWPORT_MARGIN = 8;
+
+/**
+ * A menu opened at a point rather than under a button: what a right-click, Shift+F10 or the Menu
+ * key opens over the thing under it.
+ *
+ * Portalled over everything and placed at the point, moved back inside the viewport when it would
+ * leave it. Opening it focuses the first choice; arrows, Home and End move along, Enter chooses,
+ * and Escape or a press anywhere else closes it and gives the focus back to what had it.
+ *
+ * @param props - See {@link ContextMenuProps}.
+ * @returns The menu, or nothing while shut.
+ */
+export function ContextMenu(props: ContextMenuProps) {
+  const { label, items, heading, at, onClose } = props;
+  const listRef = useRef<HTMLDivElement>(null);
+  const before = useRef<HTMLElement | null>(null);
+  const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
+  const isOpen = at !== null;
+
+  // Placed before the browser paints, kept inside the viewport by its own measured size.
+  useLayoutEffect(() => {
+    const element = listRef.current;
+
+    if (at === null || element === null) {
+      setPlace(null);
+
+      return;
+    }
+
+    const box = element.getBoundingClientRect();
+
+    setPlace({
+      left: Math.max(
+        VIEWPORT_MARGIN,
+        Math.min(at.x, globalThis.innerWidth - box.width - VIEWPORT_MARGIN),
+      ),
+      top: Math.max(
+        VIEWPORT_MARGIN,
+        Math.min(at.y, globalThis.innerHeight - box.height - VIEWPORT_MARGIN),
+      ),
+    });
+  }, [at]);
+
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+
+    before.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    listRef.current?.querySelector<HTMLButtonElement>('[role="menuitem"]:not(:disabled)')?.focus();
+
+    /**
+     * Closes the menu on a press outside it.
+     *
+     * @param event - The press.
+     */
+    const onPress = (event: PointerEvent): void => {
+      if (!(event.target instanceof Node) || listRef.current?.contains(event.target) !== true) {
+        onClose();
+      }
+    };
+
+    document.addEventListener('pointerdown', onPress, true);
+
+    return () => {
+      document.removeEventListener('pointerdown', onPress, true);
+    };
+  }, [isOpen, onClose]);
+
+  /** Closes the menu and gives the focus back to what had it. */
+  const close = (): void => {
+    onClose();
+    before.current?.focus();
+  };
+
+  /**
+   * Moves along the choices, or closes the menu.
+   *
+   * @param event - The key pressed inside the menu.
+   */
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+
+      return;
+    }
+
+    const choices = [
+      ...(listRef.current?.querySelectorAll<HTMLButtonElement>(
+        '[role="menuitem"]:not(:disabled)',
+      ) ?? []),
+    ];
+    const current = choices.findIndex((choice) => choice === document.activeElement);
+    const next =
+      event.key === 'ArrowDown'
+        ? (current + 1) % choices.length
+        : event.key === 'ArrowUp'
+          ? (current - 1 + choices.length) % choices.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? choices.length - 1
+              : null;
+
+    if (next !== null) {
+      event.preventDefault();
+      choices[next]?.focus();
+    }
+  };
+
+  if (at === null) {
+    return null;
+  }
+
+  return createPortal(
+    <div
+      ref={listRef}
+      role="menu"
+      aria-label={label}
+      tabIndex={-1}
+      onKeyDown={onKeyDown}
+      onContextMenu={(event) => {
+        event.preventDefault();
+      }}
+      /* eslint-disable-next-line react/forbid-dom-props -- the point it opens at, measured from
+         the pointer or the focused element: a value no class can carry. */
+      style={place ?? { left: at.x, top: at.y, visibility: 'hidden' }}
+      className={cn('fixed z-50 flex min-w-59 animate-rise flex-col', MENU_SURFACE)}
+    >
+      {heading === undefined ? null : (
+        <span className="max-w-65 truncate px-2.5 pt-1.5 pb-1 text-caption text-foreground-subtle">
+          {heading}
+        </span>
+      )}
+      {items.map((item) => (
+        <MenuRow key={item.label} item={item} onChoose={close} isSlim />
+      ))}
+    </div>,
+    document.body,
   );
 }

@@ -37,6 +37,7 @@ import {
   CopyButton,
   CountTag,
   DataTable,
+  ContextMenu,
   DetailHero,
   DetailPlaceholder,
   DeviceTag,
@@ -54,6 +55,7 @@ import {
   HoldButton,
   IconButton,
   IconWell,
+  laneClass,
   Kbd,
   ListRow,
   MenuButton,
@@ -107,6 +109,7 @@ import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import { AddDeviceGallery, TrustPromptSample } from '@/gallery-add-device';
 import { AppWindowsSample } from '@/gallery-app-windows';
 import * as Areas from '@/gallery-areas';
+import * as AutomationKit from '@/gallery-automation-kit';
 import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
@@ -131,7 +134,6 @@ import {
   useFirstRunStep,
 } from '@/routes/first-run';
 import { AliasFormulaField } from '@/routes/library/alias-formula-field';
-import { AutomationEditor } from '@/routes/library/automation-editor';
 import { rowsOf } from '@/routes/library/broker-matter/matter-rows';
 import { JoinAnimation } from '@/routes/library/broker-matter/matter-steps';
 import { NetworkGraph } from '@/routes/library/broker-matter/network-graph';
@@ -162,7 +164,9 @@ import { AliasListSamples, AliasPageSamples } from './gallery-aliases';
 import {
   AutomationEditorSample,
   AutomationsListSample,
+  AutomationsListStatesSample,
   EmptyLibrarySample,
+  EveryBlockEditorSample,
   ScenePageSample,
 } from './gallery-automations';
 import { DeviceParentingSamples } from './gallery-parenting';
@@ -848,6 +852,108 @@ function DetailPageSample() {
 }
 
 /**
+ * Two buttons that open a view, one of them showing that its view is open.
+ *
+ * @returns The sample.
+ */
+function PressedButtonsSample() {
+  const [open, setOpen] = useState<'history' | 'details' | null>('history');
+
+  return (
+    <div className="flex items-center gap-1">
+      {(['history', 'details'] as const).map((view) => (
+        <Button
+          key={view}
+          variant="bare"
+          size="compact"
+          isPressed={open === view}
+          onClick={() => {
+            setOpen(open === view ? null : view);
+          }}
+        >
+          <AppIcon id={view === 'history' ? 'rotate-ccw-clock' : 'sliders-horizontal'} size={14} />
+          {view === 'history' ? 'History' : 'Details'}
+        </Button>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A block that opens a menu where it is right-clicked.
+ *
+ * @returns The sample.
+ */
+function ContextMenuSample() {
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [said, setSaid] = useState('Nothing chosen yet.');
+
+  /**
+   * The menu's choices, each saying it was chosen.
+   *
+   * @param label - The choice.
+   * @returns What choosing it does.
+   */
+  const say = (label: string) => () => {
+    setSaid(`${label} chosen.`);
+  };
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        type="button"
+        onContextMenu={(event) => {
+          event.preventDefault();
+          setAt({ x: event.clientX, y: event.clientY });
+        }}
+        onKeyDown={(event) => {
+          if ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu') {
+            event.preventDefault();
+
+            const box = event.currentTarget.getBoundingClientRect();
+
+            setAt({ x: box.left + 24, y: box.bottom - 8 });
+          }
+        }}
+        className="w-80 rounded-tile border border-border bg-surface px-4 py-3 text-left text-ui"
+      >
+        Living room ceiling · brightness 70%
+      </button>
+      <p className="text-caption text-foreground-subtle">{said}</p>
+      <ContextMenu
+        label="Block"
+        heading="Living room ceiling · brightness 70%, 2700 K"
+        at={at}
+        onClose={() => {
+          setAt(null);
+        }}
+        items={[
+          { label: 'Open', icon: 'panel-right', shortcut: '↵', onSelect: say('Open') },
+          { label: 'Test', icon: 'play', onSelect: say('Test') },
+          { label: 'Duplicate', icon: 'copy-plus', shortcut: 'Ctrl D', onSelect: say('Duplicate') },
+          { label: 'Copy', icon: 'copy', shortcut: 'Ctrl C', onSelect: say('Copy') },
+          {
+            label: 'Paste after',
+            icon: 'clipboard-paste',
+            shortcut: 'Ctrl V',
+            disabled: true,
+            onSelect: say('Paste after'),
+          },
+          { label: 'Turn off', icon: 'power-off', onSelect: say('Turn off') },
+          {
+            label: 'Remove',
+            icon: 'trash-2',
+            shortcut: 'Del',
+            tone: 'danger',
+            onSelect: say('Remove'),
+          },
+        ]}
+      />
+    </div>
+  );
+}
+
+/**
  * The parts a long list and its page are given: filters on, a banner, a choice, a held button.
  *
  * @returns The sample.
@@ -870,6 +976,7 @@ function ListPartsSample() {
         <span className="font-medium">Editing “Home”.</span> Everyone who uses Home sees the change.
       </Note>
       <Note tone="warning">The house has no position yet, so the sun has no time here.</Note>
+      <Note tone="neutral">Not reached in the run of yesterday 19:31.</Note>
       <div className="flex flex-wrap items-start gap-8">
         <RadioGroup
           label="Sort"
@@ -923,6 +1030,7 @@ function Gallery() {
   useRevealHighlight();
   const [theme, setTheme] = useState<'dark' | 'light'>('dark');
   const [select, setSelect] = useState('member');
+  const [moment, setMoment] = useState('sunset');
   const [segment, setSegment] = useState('system');
   const [password, setPassword] = useState('');
   const [swatch, setSwatch] = useState<TagColor | null>('teal');
@@ -973,10 +1081,24 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Automations, other states"
+          note="A search that matches nothing (open Filter for the sheet), and 61 automations on four pages. The bathroom fan is running in every list."
+        >
+          <AutomationsListStatesSample />
+        </Section>
+
+        <Section
           title="Automation editor"
-          note="The board's Evening lights. Click a block to select it; drag a grip to move one."
+          note="The tree editor on the board's Evening lights, over the list it opens from. Click a block to select it; Ctrl+wheel zooms, the wheel pans."
         >
           <AutomationEditorSample />
+        </Section>
+
+        <Section
+          title="Every block"
+          note="One block of each kind: click any block for its panel (Test it, right-click it, switch to Code, then go Back with a change for the leave dialog). Then on its History, and on its latest run, which failed at the speaker. Every panel and test state on its own: pnpm preview:automation."
+        >
+          <EveryBlockEditorSample />
         </Section>
 
         <Section title="Scene page" note="The board's Evening: every kind of member.">
@@ -1139,6 +1261,49 @@ function Gallery() {
           <div className="w-56">
             <Button size="large">Large, and full width</Button>
           </div>
+          <PressedButtonsSample />
+        </Section>
+
+        <Section
+          title="Block node"
+          note="A block's closed face on an automation's tree: plain, selected, off, missing, under test (a light runs round it), done and failed (a ring flashes, a failure shakes), dimmed by a run, far away; a start-card row and a run's nested row."
+        >
+          <AutomationKit.BlockNodeSample />
+        </Section>
+
+        <Section
+          title="Now card, reading bar, day strip"
+          note="The one place a panel shows live information, in the block's lane or in what the fact means: holds, does not, off, cannot be read. Its pictures: a threshold with the stretch that counts and the reading now; a day with its window (across midnight in two pieces) and now. A reading bar on its own: a thermostat's range, heat below and cool above."
+        >
+          <AutomationKit.NowCardSample />
+        </Section>
+
+        <Section
+          title="Canvas panel, islands, canvas save bar"
+          note="The editor's stage: glass islands over the canvas (arrow keys move between their controls), the panel sliding in from the right with a block, the details or the history (History and Details show they are open), and the save bar rising at the bottom with Undo and Redo."
+        >
+          <AutomationKit.CanvasStageSample />
+        </Section>
+
+        <Section
+          title="Action tiles, weekday presets, run strip"
+          note="A block panel's three tiles (press Test: it works, then comes back); the days with their words and presets; the last runs in a row (dots for slots not filled, a run going on pulses, a new run grows in) and in the run dock (press a bar to draw that run)."
+        >
+          <AutomationKit.TilesAndStripsSample />
+        </Section>
+
+        <Section
+          title="Panel fields"
+          note="The colour as a card (the eight common colours, Any colour folds the wheel open with a preview, hue and saturation, HEX and the dropper); a duration with its common ones; a control block with its glyph in the lane's colour; an icon well that pulses while what it stands for runs."
+        >
+          <AutomationKit.PanelFieldsSample />
+        </Section>
+
+        <Section
+          title="Context menu"
+          note="Opened at a point: right-click the block, or focus it and press Shift+F10 or the Menu key. A muted heading names what it acts on; shortcuts sit at the row's end."
+        >
+          <ContextMenuSample />
         </Section>
 
         <Section title="Icon button" note="Named by what pressing it does. The label is required.">
@@ -1552,6 +1717,52 @@ function Gallery() {
             />
             <PasswordField label="New password" value={password} onChange={setPassword} />
           </div>
+          <div className={`${laneClass('when')} flex w-80 flex-col gap-4`}>
+            <SelectField
+              label="Moment"
+              tone="lane"
+              hasNote
+              options={[
+                {
+                  value: 'sunrise',
+                  label: 'Sunrise',
+                  note: 'The sun clears the horizon',
+                  group: 'Sunrise and sunset',
+                  leading: <AppIcon id="sunrise" size={16} />,
+                },
+                {
+                  value: 'sunset',
+                  label: 'Sunset',
+                  note: 'The sun goes under',
+                  group: 'Sunrise and sunset',
+                  leading: <AppIcon id="sunset" size={16} />,
+                },
+                {
+                  value: 'dawn',
+                  label: 'Dawn',
+                  note: 'First light, sun at −6°',
+                  group: 'Twilight',
+                  leading: <AppIcon id="sun-dim" size={16} />,
+                },
+                {
+                  value: 'dusk',
+                  label: 'Dusk',
+                  note: 'Last light, sun at −6°',
+                  group: 'Twilight',
+                  leading: <AppIcon id="moon" size={16} />,
+                },
+                {
+                  value: 'noon',
+                  label: 'Solar noon',
+                  note: 'The sun at its highest',
+                  group: 'Highest and lowest',
+                  leading: <AppIcon id="sun" size={16} />,
+                },
+              ]}
+              value={moment}
+              onChange={setMoment}
+            />
+          </div>
         </Section>
 
         <Section title="Segmented" note="A choice small enough to show all at once.">
@@ -1575,6 +1786,23 @@ function Gallery() {
             value={segment}
             onChange={setSegment}
           />
+          {(['when', 'if', 'then', 'control'] as const).map((lane) => (
+            <div key={lane} className={`${laneClass(lane)} w-80`}>
+              <Segmented
+                label={`In the ${lane} lane`}
+                size="compact"
+                tone="lane"
+                isFilled
+                options={[
+                  { value: 'system', label: 'System' },
+                  { value: 'dark', label: 'Dark' },
+                  { value: 'light', label: 'Light' },
+                ]}
+                value={segment}
+                onChange={setSegment}
+              />
+            </div>
+          ))}
         </Section>
 
         <Section
@@ -1635,6 +1863,23 @@ function Gallery() {
             <div className="flex w-full flex-col gap-4">
               <EntityField label="Entity" value={picked} onChange={setPicked} />
               <EntityField label="From" isOptional value="" onChange={setPicked} />
+              <div className={`${laneClass('when')} w-90`}>
+                <EntityField
+                  label="Entity, with its state now"
+                  value={picked}
+                  showsState
+                  onChange={setPicked}
+                />
+              </div>
+              <div className="w-90">
+                <EntityField
+                  label="From"
+                  isOptional
+                  emptyLabel="Any event entity"
+                  value=""
+                  onChange={setPicked}
+                />
+              </div>
             </div>
           </QueryClientProvider>
         </Section>
@@ -1775,19 +2020,6 @@ function Gallery() {
               </div>
             </MemoryRouter>
           </QueryClientProvider>
-        </Section>
-
-        <Section
-          title="Automation editor"
-          note="The real screen, mounted here because the route behind it needs a session. Reading entities fails without one, which is the path where the entity fields fall back to being typed."
-        >
-          <div className="h-[38rem] w-full overflow-hidden rounded-panel border border-border">
-            <MemoryRouter initialEntries={['/automations/new']}>
-              <QueryClientProvider client={new QueryClient()}>
-                <AutomationEditor />
-              </QueryClientProvider>
-            </MemoryRouter>
-          </div>
         </Section>
 
         <Section
@@ -2139,6 +2371,13 @@ function Gallery() {
           note="A field showing the chosen room and its floor (its face fades in after a pick, its chevron turns; type a letter on it to open it searching), and a filter's facet, empty and with a selection and +2."
         >
           <PickerKit.PickerTriggerSample />
+        </Section>
+
+        <Section
+          title="Picker panel, no search"
+          note="Several picks from a short fixed list: the list takes the focus, arrows, Home and End move the light, Space or Enter ticks, Escape closes."
+        >
+          <PickerKit.PickerNoSearchSample />
         </Section>
 
         <Section

@@ -96,8 +96,7 @@ describe('testing a block', () => {
       action: {
         type: 'command',
         entityId: 'light.hall',
-        capability: 'on_off',
-        params: { command: 'turn_on' },
+        commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
       },
     },
   };

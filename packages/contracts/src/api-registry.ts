@@ -8,7 +8,11 @@
  */
 import { z } from 'zod';
 
-import { automationLastRunSchema } from './api-history.js';
+import {
+  AUTOMATION_RECENT_RUNS,
+  automationLastRunSchema,
+  automationRecentRunSchema,
+} from './api-history.js';
 import { automationDefinitionSchema } from './automation-definition.js';
 import { capabilityStateSchema } from './capabilities.js';
 import { connectionIdSchema } from './connections.js';
@@ -554,6 +558,9 @@ export const automationViewSchema = z.object({
   name: z.string(),
   description: z.string(),
 
+  /** A catalogue icon id; null draws the default glyph. */
+  icon: z.string().nullable(),
+
   /** The trigger, if, and then, as the engine stores them. */
   definition: jsonObjectSchema,
 
@@ -572,6 +579,9 @@ export const automationViewSchema = z.object({
 
   /** How its latest recorded run went. Null when it has none on record. */
   lastRun: automationLastRunSchema.nullable(),
+
+  /** Its latest runs, oldest first and newest last; empty when it has never run. */
+  recentRuns: z.array(automationRecentRunSchema).max(AUTOMATION_RECENT_RUNS),
 
   /**
    * The entities it names that do not exist, by address. While there is any it does not run:
@@ -594,6 +604,7 @@ export const automationCreateSchema = z.object({
   key: libraryKeySchema,
   name: z.string().trim().min(1).max(120),
   description: z.string().trim().max(2_000).default(''),
+  icon: z.string().trim().min(1).max(64).nullable().optional(),
   definition: automationDefinitionSchema,
   mode: z.enum(AUTOMATION_MODES).default('single'),
 
@@ -618,6 +629,7 @@ export const automationUpdateSchema = z
   .object({
     name: z.string().trim().min(1).max(120),
     description: z.string().trim().max(2_000),
+    icon: z.string().trim().min(1).max(64).nullable(),
     definition: automationDefinitionSchema,
     mode: z.enum(AUTOMATION_MODES),
     maxRuntimeMs: z.int().min(1_000).max(86_400_000),

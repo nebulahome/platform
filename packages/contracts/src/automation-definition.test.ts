@@ -33,8 +33,7 @@ const MINIMAL = {
     {
       type: 'command',
       entityId: 'light.hallway_ceiling',
-      capability: 'on_off',
-      params: { command: 'turn_on' },
+      commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
     },
   ],
 };
@@ -398,8 +397,7 @@ const EVERYWHERE = {
         {
           type: 'command',
           entityId: 'light.hall',
-          capability: 'on_off',
-          params: { command: 'turn_on' },
+          commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
         },
       ],
       else: [
@@ -417,8 +415,7 @@ const EVERYWHERE = {
                       {
                         type: 'command',
                         entityId: 'light.porch',
-                        capability: 'on_off',
-                        params: { command: 'turn_off' },
+                        commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
                       },
                     ],
                   ],
@@ -490,8 +487,7 @@ describe('renameEntities', () => {
             {
               type: 'command',
               entityId: 'light.hall',
-              capability: 'on_off',
-              params: { command: 'turn_on' },
+              commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
             },
           ],
         },
@@ -560,6 +556,42 @@ describe('what a block may ask for', () => {
     // An empty body is a run that fails every time it reaches the block.
     expect(accepts({ ...command, params: {} })).toBe(false);
     expect(accepts({ ...command, params: { command: 'set_level', level: 160 } })).toBe(false);
+  });
+
+  it('sends several commands to one entity, each once, sixteen at most', () => {
+    const step = (command: string, extra: object = {}) => ({
+      capability: 'media_player',
+      params: { command, ...extra },
+    });
+    const block = (commands: unknown[]) => ({
+      type: 'command',
+      entityId: 'media_player.kitchen',
+      commands,
+    });
+
+    expect(accepts(block([step('play'), step('set_volume', { volume: 30 })]))).toBe(true);
+    expect(accepts(block([]))).toBe(false);
+
+    const twice = automationDefinitionSchema.safeParse({
+      triggers: [{ type: 'manual' }],
+      then: [block([step('play'), step('set_volume', { volume: 30 }), step('play')])],
+    });
+
+    expect(twice.success).toBe(false);
+    expect(twice.error?.issues[0]).toMatchObject({
+      path: ['then', 0, 'commands', 2],
+      message: 'This block sets play twice',
+    });
+
+    const seventeen = automationDefinitionSchema.safeParse({
+      triggers: [{ type: 'manual' }],
+      then: [block(Array.from({ length: 17 }, (unused, volume) => step('set_volume', { volume })))],
+    });
+
+    expect(seventeen.error?.issues[0]).toMatchObject({
+      code: 'too_big',
+      path: ['then', 0, 'commands'],
+    });
   });
 
   it('sets a stored number helper, the one command a sensor reading takes', () => {

@@ -37,8 +37,7 @@ const AUTOMATION: AutomationView = {
       {
         type: 'command',
         entityId: entity('light.hallway_ceiling'),
-        capability: 'on_off',
-        params: {},
+        commands: [{ capability: 'on_off', params: {} }],
       },
     ],
   },
@@ -48,6 +47,8 @@ const AUTOMATION: AutomationView = {
   isEnabled: true,
   lastTriggeredAt: null,
   lastRun: null,
+  icon: null,
+  recentRuns: [],
   missingEntities: [],
 };
 

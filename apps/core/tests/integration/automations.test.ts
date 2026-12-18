@@ -205,14 +205,22 @@ describe('automations in a running core', () => {
     await insertAutomation('lamp_on_motion', {
       triggers: [{ type: 'entity', entityId: motion, change: { kind: 'state', to: 'on' } }],
       then: [
-        { type: 'command', entityId: lamp, capability: 'on_off', params: { command: 'turn_on' } },
+        {
+          type: 'command',
+          entityId: lamp,
+          commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+        },
       ],
     });
     await insertAutomation('never_true', {
       triggers: [{ type: 'manual' }],
       if: [{ type: 'entity', entityId: lamp, match: { kind: 'state', states: ['unavailable'] } }],
       then: [
-        { type: 'command', entityId: lamp, capability: 'on_off', params: { command: 'turn_off' } },
+        {
+          type: 'command',
+          entityId: lamp,
+          commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
+        },
       ],
     });
     await insertAutomation(
@@ -223,7 +231,11 @@ describe('automations in a running core', () => {
           { type: 'entity', entityId: relay, change: { kind: 'state' } },
         ],
         then: [
-          { type: 'command', entityId: relay, capability: 'on_off', params: { command: 'toggle' } },
+          {
+            type: 'command',
+            entityId: relay,
+            commands: [{ capability: 'on_off', params: { command: 'toggle' } }],
+          },
         ],
       },
       'parallel',
@@ -266,8 +278,7 @@ describe('automations in a running core', () => {
         {
           type: 'command',
           entityId: parseEntityId(`light.gone_${suffix}`),
-          capability: 'on_off',
-          params: { command: 'turn_on' },
+          commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
         },
       ],
     });
@@ -296,8 +307,7 @@ describe('automations in a running core', () => {
         {
           type: 'command',
           entityId: relay,
-          capability: 'on_off',
-          params: { command: 'turn_on' },
+          commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
           isEnabled: false,
         },
         { type: 'wait_duration', durationMs: 1 },
@@ -559,8 +569,7 @@ describe('automations in a running core', () => {
       action: {
         type: 'command',
         entityId: lamp,
-        capability: 'on_off',
-        params: { command: 'turn_on' },
+        commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
         isEnabled: false,
       },
     });

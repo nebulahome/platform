@@ -152,7 +152,9 @@
     },
     "durationField": {
       "atMostMaxms": "Al massimo {{maxMs}}.",
+      "common": "Durate comuni",
       "n0S": "0 s",
+      "none": "Nessuna",
       "writeItAs30": "Scrivila come 30 s, 2 min o 1 h 30 min."
     },
     "entityMatchFields": {
@@ -201,15 +203,858 @@
     "triggerBlocks": {
       "addATrigger": "Aggiungi un'attivazione",
       "manualTriggerHasNothing": "Un'attivazione manuale non ha niente da provare: scatta da Esegui",
-      "whatWakesTheAutomation": "Cosa sveglia l'automazione.",
-      "when": "Quando",
-      "or": "O",
-      "whatWakesIt": "Cosa la avvia. Le schede si combinano con AND o OR.",
-      "joinWith": "Unisci i trigger con",
-      "and": "E",
-      "orOnly": "I trigger la avviano uno alla volta",
-      "useIf": "Basta uno di loro ad avviarla. Per richiedere due cose insieme, aggiungi la seconda come condizione in Se.",
       "webhookHasNothing": "Un webhook non ha nulla da provare: chiama il suo indirizzo"
+    }
+  },
+  "automationCards": {
+    "add": "Aggiungi qualcosa da impostare",
+    "cmode": {
+      "both": "Aspira e lava",
+      "bothShort": "Entrambi",
+      "label": "Modalità di pulizia",
+      "line": "Aspira, lava o entrambi",
+      "mop": "Lava",
+      "vacuum": "Aspira"
+    },
+    "color": {
+      "label": "Colore",
+      "line": "Un colore dalla ruota"
+    },
+    "colours": {
+      "pale": "{{name}} chiaro",
+      "rose": "Rosa antico",
+      "sky": "Celeste",
+      "white": "Bianco"
+    },
+    "cover": {
+      "close": "Chiudi",
+      "label": "Apri / chiudi",
+      "line": "Apri, chiudi o ferma",
+      "open": "Apri",
+      "stop": "Ferma"
+    },
+    "ct": {
+      "bar": "Caldo · freddo",
+      "daylight": "Luce diurna",
+      "label": "Temperatura di colore",
+      "line": "Dal bianco caldo al freddo",
+      "neutral": "Neutro",
+      "presets": "Bianchi comuni",
+      "warm": "Caldo"
+    },
+    "custom": {
+      "label": "Comando",
+      "line": "Uno dei comandi del dispositivo"
+    },
+    "date": {
+      "label": "Data",
+      "line": "Un giorno"
+    },
+    "datetime": {
+      "day": "Data",
+      "hint": "Nel fuso orario della casa.",
+      "label": "Data e ora",
+      "line": "Un giorno e un'ora",
+      "time": "Ora"
+    },
+    "dir": {
+      "forward": "Avanti",
+      "label": "Direzione",
+      "line": "Avanti o indietro",
+      "reverse": "Indietro"
+    },
+    "effect": {
+      "label": "Effetto",
+      "line": "Uno degli effetti della lampada",
+      "stop": "Ferma l'effetto",
+      "stopNote": "Torna a una luce normale"
+    },
+    "entity": "Entità",
+    "fanmode": {
+      "label": "Ventola",
+      "line": "Auto, bassa, media, alta"
+    },
+    "flag": {
+      "off": "Spento",
+      "on": "Acceso"
+    },
+    "fpreset": {
+      "label": "Preimpostazione",
+      "line": "Una delle sue preimpostazioni"
+    },
+    "fspeed": {
+      "bar": "Velocità",
+      "label": "Velocità",
+      "line": "Quanto veloce",
+      "off": "Spento",
+      "speeds_many": "{{count}} velocità",
+      "speeds_one": "{{count}} velocità",
+      "speeds_other": "{{count}} velocità"
+    },
+    "helper": {
+      "hint": "Un numero che la casa conserva. Un sensore fisico lo rifiuta.",
+      "label": "Valore memorizzato",
+      "line": "Un numero che la casa conserva",
+      "unit": "numero"
+    },
+    "humidity": {
+      "bar": "Umidità",
+      "label": "Umidità desiderata",
+      "line": "L'umidità da raggiungere"
+    },
+    "hvac": {
+      "auto": "Auto",
+      "autoNote": "Scalda o raffresca quando serve",
+      "cool": "Raffresca",
+      "coolNote": "Raffresca fino all'obiettivo",
+      "dry": "Deumidifica",
+      "dryNote": "Toglie l'umidità",
+      "fanOnly": "Solo ventola",
+      "fanOnlyNote": "Solo aria",
+      "heat": "Scalda",
+      "heatNote": "Scalda fino all'obiettivo",
+      "label": "Modalità",
+      "line": "Scalda, raffresca, auto…",
+      "off": "Spento",
+      "offNote": "Non funziona nulla"
+    },
+    "install": {
+      "label": "Installa",
+      "latest": "l'ultima versione",
+      "line": "L'ultima versione",
+      "note": "Installa {{version}} quando il blocco viene eseguito. Il dispositivo potrebbe riavviarsi."
+    },
+    "level": {
+      "label": "Luminosità",
+      "labelOther": "Livello",
+      "line": "Un livello da 0 a 100 %"
+    },
+    "lock": {
+      "code": "Codice",
+      "codeDigits_many": "{{count}} cifre, quando la serratura lo chiede.",
+      "codeDigits_one": "{{count}} cifra, quando la serratura lo chiede.",
+      "codeDigits_other": "{{count}} cifre, quando la serratura lo chiede.",
+      "codeHint": "Quando la serratura lo chiede.",
+      "label": "Serratura",
+      "line": "Chiudi, sblocca o apri",
+      "lock": "Chiudi",
+      "open": "Apri la porta",
+      "unlock": "Sblocca"
+    },
+    "motion": {
+      "label": "Rilevamento movimento",
+      "line": "Acceso o spento",
+      "off": "Spegni",
+      "on": "Accendi"
+    },
+    "mower": {
+      "dock": "Torna alla base",
+      "label": "Tosaerba",
+      "line": "Avvia, metti in pausa, base…",
+      "pause": "Pausa",
+      "resume": "Riprendi",
+      "start": "Avvia",
+      "stop": "Ferma"
+    },
+    "mute": {
+      "label": "Muto",
+      "line": "Muto o audio attivo",
+      "mute": "Muto",
+      "unmute": "Riattiva l'audio"
+    },
+    "nothingYet": "Ancora niente da impostare: aggiungi qualcosa qui sotto.",
+    "nouns": {
+      "brightness": "luminosità",
+      "effect": "effetto",
+      "fan": "ventola",
+      "humidity": "umidità",
+      "jumpTo": "vai a",
+      "level": "livello",
+      "mode": "modalità",
+      "motion": "rilevamento movimento",
+      "oscillate": "oscillazione",
+      "position": "posizione",
+      "preset": "preimpostazione",
+      "record": "registra",
+      "repeat": "ripeti",
+      "shuffle": "casuale",
+      "sound": "suono",
+      "source": "sorgente",
+      "speed": "velocità",
+      "suction": "aspirazione",
+      "swing": "oscillazione",
+      "tilt": "inclinazione",
+      "value": "valore",
+      "volume": "volume",
+      "water": "acqua",
+      "white": "bianco"
+    },
+    "number": {
+      "label": "Valore",
+      "line": "Un numero nel suo intervallo"
+    },
+    "option": {
+      "label": "Opzione",
+      "line": "Una delle sue opzioni"
+    },
+    "osc": {
+      "label": "Oscillazione",
+      "line": "Acceso o spento"
+    },
+    "playback": {
+      "hint": "Per scegliere la musica, usa il servizio del pacchetto Musica.",
+      "label": "Riproduzione",
+      "line": "Riproduci, pausa, salta",
+      "next": "Brano successivo",
+      "pause": "Pausa",
+      "play": "Riproduci",
+      "playNote": "Quello che suonava per ultimo",
+      "previous": "Brano precedente",
+      "stop": "Ferma"
+    },
+    "position": {
+      "bar": "Aperta",
+      "closed": "Chiusa",
+      "label": "Posizione",
+      "line": "Quanto è aperta",
+      "open": "Aperta"
+    },
+    "power": {
+      "label": "Accensione",
+      "line": "Accendi, spegni o inverti",
+      "toggle": "Inverti",
+      "turnOff": "Spegni",
+      "turnOn": "Accendi"
+    },
+    "preset": {
+      "label": "Preimpostazione",
+      "line": "Eco, comfort, fuori casa…"
+    },
+    "press": {
+      "hint": "Niente da impostare: preme il pulsante quando il blocco viene eseguito.",
+      "label": "Premi",
+      "line": "Premilo"
+    },
+    "range": {
+      "high": "Raffresca sopra",
+      "label": "Intervallo desiderato",
+      "line": "Scalda sotto, raffresca sopra",
+      "low": "Scalda sotto",
+      "now": "ora {{value}} °C",
+      "reading": "Scalda sotto {{low}} °C e raffresca sopra {{high}} °C"
+    },
+    "record": {
+      "hint": "Fino a un'ora.",
+      "label": "Registra",
+      "line": "Una clip di qualche secondo",
+      "min1": "1 min",
+      "min5": "5 min",
+      "s10": "10 s",
+      "s30": "30 s"
+    },
+    "remove": "Rimuovi {{label}}",
+    "repeat": {
+      "all": "Tutti",
+      "label": "Ripeti",
+      "line": "No, tutti o uno",
+      "off": "No",
+      "one": "Uno"
+    },
+    "rooms": {
+      "label": "Pulisci stanze",
+      "line": "Alcune stanze della sua mappa",
+      "none": "Scegli almeno una stanza.",
+      "picked_many": "{{count}} scelte, pulite in quest'ordine.",
+      "picked_one": "{{count}} scelta, pulita in quest'ordine.",
+      "picked_other": "{{count}} scelte, pulite in quest'ordine."
+    },
+    "seek": {
+      "hint": "Dall'inizio di quello che sta suonando.",
+      "label": "Vai a",
+      "line": "Un punto di quello che sta suonando",
+      "position": "Posizione",
+      "unit": "min : s"
+    },
+    "shuffle": {
+      "label": "Casuale",
+      "line": "Acceso o spento"
+    },
+    "snapshot": {
+      "hint": "Niente da impostare: scatta una foto quando il blocco viene eseguito. La trovi nella pagina della telecamera.",
+      "label": "Istantanea",
+      "line": "Una foto, adesso"
+    },
+    "sound": {
+      "label": "Modalità audio",
+      "line": "Musica, film, notte…"
+    },
+    "source": {
+      "label": "Sorgente",
+      "line": "Da dove arriva il suono"
+    },
+    "suction": {
+      "label": "Aspirazione",
+      "line": "Quanto forte"
+    },
+    "swing": {
+      "label": "Oscillazione",
+      "line": "Su e giù"
+    },
+    "swingh": {
+      "label": "Oscillazione orizzontale",
+      "line": "Da lato a lato"
+    },
+    "target": {
+      "label": "Temperatura desiderata",
+      "line": "La temperatura da raggiungere",
+      "now": "ora {{value}} °C nella stanza"
+    },
+    "text": {
+      "label": "Testo",
+      "line": "Una riga di testo",
+      "placeholder": "Il testo da impostare"
+    },
+    "tilt": {
+      "bar": "Inclinazione",
+      "label": "Inclinazione",
+      "line": "L'angolo delle lamelle",
+      "open": "Aperte",
+      "shut": "Chiuse"
+    },
+    "tod": {
+      "label": "Ora",
+      "line": "Un'ora del giorno"
+    },
+    "used": "{{used}} di {{available}}",
+    "vacuum": {
+      "dock": "Torna alla base",
+      "label": "Aspirapolvere",
+      "line": "Avvia, metti in pausa, base…",
+      "locate": "Trova",
+      "locateNote": "Emette un suono",
+      "pause": "Pausa",
+      "resume": "Riprendi",
+      "spot": "Pulizia localizzata",
+      "spotNote": "Intorno a dove si trova",
+      "start": "Avvia",
+      "startNote": "Tutta la casa",
+      "stop": "Ferma"
+    },
+    "volume": {
+      "down": "Abbassa",
+      "label": "Volume",
+      "line": "Un livello, o un passo",
+      "set": "Imposta",
+      "up": "Alza"
+    },
+    "water": {
+      "label": "Acqua",
+      "line": "Quanta acqua"
+    },
+    "whatToSet": "Cosa impostare",
+    "white": {
+      "bar": "Bianco",
+      "hint": "Il canale bianco della lampada, accanto al suo colore.",
+      "label": "Canale bianco",
+      "line": "Il canale bianco della lampada"
+    },
+    "words": {
+      "aCommand": "un comando",
+      "all": "tutti",
+      "cleanNoRoom": "nessuna stanza da pulire",
+      "cleanRooms": "pulisci {{rooms}}",
+      "cleanSpot": "pulizia localizzata",
+      "close": "chiudi",
+      "dock": "torna alla base",
+      "down": "giù",
+      "forward": "avanti",
+      "install": "installa l'aggiornamento",
+      "locate": "trova",
+      "lock": "chiudi",
+      "mute": "muto",
+      "next": "brano successivo",
+      "noValue": "nessun valore",
+      "off": "spento",
+      "on": "acceso",
+      "one": "uno",
+      "open": "apri",
+      "openTheDoor": "apri la porta",
+      "pair": "{{noun}} {{value}}",
+      "pause": "pausa",
+      "play": "riproduci",
+      "press": "premi",
+      "previous": "brano precedente",
+      "resume": "riprendi",
+      "reverse": "indietro",
+      "snapshot": "istantanea",
+      "start": "avvia",
+      "stop": "ferma",
+      "stopEffect": "ferma l'effetto",
+      "toggle": "inverti",
+      "turnOff": "spegni",
+      "turnOn": "accendi",
+      "unlock": "sblocca",
+      "unmute": "riattiva l'audio",
+      "up": "su"
+    }
+  },
+  "automationList": {
+    "copyName": "{{name}} (copia)",
+    "deleted": "{{name}} eliminata",
+    "duplicate": "Duplica",
+    "duplicated": "Duplicata",
+    "duplicatedNote": "«{{name}}» parte spenta, così le due non scattano due volte.",
+    "export": "Esporta",
+    "exportAll": "Esporta tutte",
+    "exportAllNote": "Tutte le automazioni in un file",
+    "exported": "Esportata",
+    "importAFile": "Importa un file",
+    "importedNote": "Funzionano come dice il file: spegni quelle che vuoi controllare prima.",
+    "importFile": "Importa…",
+    "importFileNote": "Automazioni da un file .json",
+    "lastRuns": "Ultime esecuzioni",
+    "notDuplicated": "Non è stata copiata",
+    "on": "Accesa",
+    "onCount_many": "{{count}} accese",
+    "onCount_one": "{{count}} accesa",
+    "onCount_other": "{{count}} accese",
+    "runNow": "Esegui ora",
+    "starters": {
+      "goodnight": "Buonanotte",
+      "goodnightNote": "Tutto spento alle 23:30, una luce tenue sulle scale.",
+      "sunset": "Luci accese al tramonto",
+      "sunsetNote": "La lampada da terra e la luce del corridoio si accendono al tramonto.",
+      "window": "Finestra aperta, riscaldamento spento",
+      "windowNote": "Il riscaldamento si ferma finché la finestra del soggiorno è aperta."
+    },
+    "startFrom": "Oppure parti da una di queste",
+    "turnedOff": "{{name}} spenta",
+    "turnedOffNote": "Le sue attivazioni sono ignorate finché non la riaccendi. Esegui ora funziona comunque.",
+    "turnedOn": "{{name}} accesa",
+    "turnedOnNote": "Scatta ogni volta che una delle sue attivazioni avviene."
+  },
+  "automationPanels": {
+    "automation": {
+      "pick": "Scegli un'automazione",
+      "title": "Automazione"
+    },
+    "branches": {
+      "add": "Aggiungi un ramo",
+      "count_many": "{{count}} azioni",
+      "count_one": "{{count}} azione",
+      "count_other": "{{count}} azioni",
+      "empty": "Vuoto",
+      "otherwise": "Cosa fare altrimenti",
+      "remove": "Rimuovi il ramo {{number}}",
+      "removeElse": "Rimuovi Altrimenti",
+      "title": "Rami"
+    },
+    "calendar": {
+      "allDayHint": "Gli eventi di tutto il giorno iniziano e finiscono a mezzanotte.",
+      "anyModel": "Nessuno scelto: qualsiasi evento.",
+      "edge": "Momento",
+      "ends": "Finisce",
+      "models": "Solo questi modelli",
+      "pick": "Scegli un calendario",
+      "starts": "Inizia",
+      "title": "Calendario",
+      "whenEvent": "Quando un evento"
+    },
+    "cases": {
+      "add": "Aggiungi un caso",
+      "remove": "Rimuovi questo caso",
+      "title": "Casi",
+      "whenItIs": "Quando è"
+    },
+    "change": {
+      "any": "Qualsiasi",
+      "anyHint": "Con Qualsiasi e Qualsiasi, la avvia ogni cambio, tranne da o verso Non raggiungibile.",
+      "from": "Da",
+      "title": "Il cambio",
+      "to": "A"
+    },
+    "entity": {
+      "title": "Entità"
+    },
+    "event": {
+      "addField": "Aggiungi un campo",
+      "alsoMatch": "Deve avere anche",
+      "alsoMatchHint": "Campi che l'evento deve avere, esattamente come scritti.",
+      "anyEntity": "Qualsiasi entità di eventi",
+      "event": "Evento",
+      "example": "double_press",
+      "field": "Campo",
+      "from": "Da",
+      "value": "Valore"
+    },
+    "for": {
+      "count": "Un numero di volte",
+      "each": "Per ogni elemento",
+      "items": "Elementi",
+      "itemsExample": "cucina, ingresso, studio",
+      "notYet": "Per ogni elemento non è ancora disponibile. Un'esecuzione che ci arriva fallisce.",
+      "repeat": "Ripeti",
+      "times": "Volte",
+      "timesValue_many": "{{count}} volte",
+      "timesValue_one": "{{count}} volta",
+      "timesValue_other": "{{count}} volte"
+    },
+    "formula": {
+      "add": "Aggiungi una lettura",
+      "entity": "Entità",
+      "hint": "Può usare avg, min, max, sum, abs, round e clamp.",
+      "name": "Nome",
+      "readings": "Letture che usa",
+      "readingsCount": "{{n}} di {{max}}",
+      "title": "Formula"
+    },
+    "group": {
+      "add": "Aggiungi al gruppo",
+      "all": "Valgono tutte",
+      "any": "Ne vale almeno una",
+      "conditions": "Condizioni",
+      "holdsWhen": "Vale quando"
+    },
+    "hold": {
+      "forAtLeast": "Per almeno",
+      "hint": "Deve restare così prima che l'automazione parta.",
+      "title": "Durata"
+    },
+    "http": {
+      "body": "Corpo",
+      "headers": "Intestazioni",
+      "readings": "Letture",
+      "request": "Richiesta",
+      "requestHint": "Mettici una lettura con {{example}}.",
+      "timeout": "Tempo massimo"
+    },
+    "if": {
+      "all": "Devono valere tutte.",
+      "none": "Nessuna: Allora viene sempre eseguito.",
+      "title": "Se"
+    },
+    "line": {
+      "crosses": "Supera",
+      "is": "È",
+      "title": "La soglia",
+      "triggerHint": "La avvia quando la lettura entra in questa zona, non mentre ci resta.",
+      "value": "Valore"
+    },
+    "logic": {
+      "not": "Vale quando questo non è vero (NOT)",
+      "plain": "Vale quando questo è vero",
+      "title": "Logica",
+      "turn": "Invertila"
+    },
+    "loop": {
+      "after": "Dopo ogni giro",
+      "allHold": "Devono valere tutte per un altro giro.",
+      "before": "Prima di ogni giro",
+      "checks": "Controlla",
+      "doHint": "I blocchi vengono eseguiti una volta prima del primo controllo.",
+      "while": "Finché",
+      "whileHint": "Se all'inizio non vale, non viene eseguito niente."
+    },
+    "nested": {
+      "addCondition": "Aggiungi una condizione",
+      "holds": "Vale",
+      "notNow": "Non ora"
+    },
+    "notify": {
+      "channel": "Canale",
+      "message": "Messaggio",
+      "push": "Push"
+    },
+    "now": {
+      "afterHold": ", dopo {{hold}}",
+      "and": " e",
+      "anyChange": "La avvia qualsiasi cambio.",
+      "becomes": "diventa {{state}}",
+      "branchesAtOnce": "{{n}} rami insieme",
+      "byHand": "Avviata a mano",
+      "callNote": "Da {{ip}}. Il corpo di una chiamata non viene letto.",
+      "caseRuns": "Viene eseguito “{{value}}”",
+      "cronThen": "{{words}}. Poi {{later}}.",
+      "cronUnreadable": "Cron non riesce a leggerla",
+      "cross": {
+        "eq": "diventa",
+        "gt": "sale sopra",
+        "gte": "raggiunge",
+        "lt": "scende sotto",
+        "lte": "scende a",
+        "neq": "smette di essere"
+      },
+      "crossNote": "La avvia quando {{cross}} {{value}}{{hold}}.",
+      "dayAt": "{{day}} alle {{time}}",
+      "doesNotHold": "Non vale",
+      "eachTime": "{{blocks}} ogni volta.",
+      "elevationNote": "Ogni volta che viene riportata l'elevazione del sole.",
+      "elseRuns": "Verrebbe eseguito Altrimenti",
+      "entityIs": "{{entity}} è {{state}}",
+      "entityTime": "L'orario che {{entity}} ha adesso. Si sposta quando cambia.",
+      "eventNote": "La avvia ogni nuovo evento, anche lo stesso due volte di fila.",
+      "everyMinute": "Circa una volta al minuto",
+      "fiveOrSix": "Servono cinque o sei campi.",
+      "fromState": " da {{state}}",
+      "goOn": "Andrebbe avanti subito",
+      "groupCount": "{{k}} di {{n}} valgono.",
+      "holds": "Vale",
+      "howOften": "Quanto spesso",
+      "inThen": "{{then}} in Allora.",
+      "inThenElse": "{{then}} in Allora, {{else}} in Altrimenti.",
+      "isOff": "È disattivata",
+      "isState": "{{entity}} è {{state}}.",
+      "itCalls": "Chiama",
+      "itEnds": "Termina",
+      "itIs": "È {{day}}, {{time}}.",
+      "itRuns": "Esegue",
+      "itSets": "Imposta",
+      "itStarts": "Avvia",
+      "itWaits": "Attende",
+      "lastCall": "Ultima chiamata",
+      "lastEvent": "Ultimo evento",
+      "lastRun": "Ultima esecuzione",
+      "loopNote": "Si ferma dopo 10 000 giri, e il blocco fallisce.",
+      "manualNote": "Esegui ora qui o nella lista, il blocco Esegui automazione di un'altra automazione, o l'API.",
+      "neverCalled": "Mai chiamato",
+      "neverHappens": "Non succede mai",
+      "neverHolds": "Non vale mai",
+      "next": "Prossima",
+      "noEvent": "Nessun evento in arrivo",
+      "noPosition": "La casa non ha una posizione",
+      "noPositionNote": "Imposta dove si trova la casa nelle Impostazioni, e gli orari del sole seguono.",
+      "nothingRuns": "Non verrebbe eseguito niente",
+      "notifyNote": "Tienilo spento finché non arrivano le notifiche.",
+      "notRunYet": "Non ancora eseguito",
+      "notSchedule": "Non è una pianificazione",
+      "notToday": "Non oggi",
+      "notYet": "Non ancora disponibile",
+      "offNote": "Quando questo blocco viene eseguito viene saltata, e l'esecuzione va avanti.",
+      "onlyAsked": "Solo quando richiesto",
+      "otherwiseRuns": "Verrebbe eseguito Altrimenti",
+      "packageRunning": "{{name}} è installato e in funzione.",
+      "packageStopped": "{{name}} non è in funzione adesso.",
+      "parallelNote": "L'esecuzione va avanti quando tutti hanno finito. Il primo che fallisce ferma gli altri.",
+      "polarNote": "Il sole di mezzanotte e la notte polare succedono solo vicino ai poli.",
+      "polarState": "Uno stato di tutto il giorno, solo vicino ai poli.",
+      "quietNote": "Di solito la casa è più tranquilla alle {{time}}, come hanno imparato i suoi sensori.",
+      "readingBar": "Legge {{reading}}; la soglia è {{line}}",
+      "reads": "{{entity}} legge {{reading}}.",
+      "rightNow": "Adesso",
+      "rising": "sale",
+      "runAsDone": "L'esecuzione, come conclusa",
+      "runFails": "Un'esecuzione che ci arriva fallisce",
+      "runsOnce": "Verrebbe eseguito una volta",
+      "sceneNote": "Se alcune non rispondono, l'esecuzione va avanti lo stesso.",
+      "sequenceNote": "In ordine, come un solo blocco: dagli un nome, spostalo o spegnilo tutto insieme.",
+      "setting": "scende",
+      "startsNote": "Questa esecuzione va avanti senza aspettarla.",
+      "staysThere": " e ci resta {{hold}}",
+      "stopNote": "Dopo non viene eseguito niente. L'automazione resta attiva; in un ramo di In parallelo finiscono tutti i rami.",
+      "sunAt": "Il sole è a {{elevation}}° e {{way}}.",
+      "switchNote": "{{entity}} è {{state}}. Viene eseguito il primo caso che corrisponde.",
+      "thenOffset": "{{moment}} alle {{times}}, poi l'offset.",
+      "thenRuns": "Verrebbe eseguito Allora",
+      "today": "Oggi",
+      "todayAt": "Oggi alle {{time}}",
+      "tomorrowAt": "Domani alle {{time}}",
+      "unknown": "Sconosciuto",
+      "upTo": "Fino a {{time}}; poi l'esecuzione va avanti.",
+      "verbs": {
+        "closed": "si chiude",
+        "docked": "torna alla base",
+        "locked": "si blocca",
+        "off": "si spegne",
+        "on": "si accende",
+        "open": "si apre",
+        "playing": "inizia a riprodurre",
+        "unlocked": "si sblocca"
+      },
+      "waitNote": "Poi viene eseguito il blocco successivo. Nel frattempo l'esecuzione resta aperta.",
+      "waitsUntil": "Attende finché",
+      "wakesWhen": "La avvia quando {{verb}}{{from}}{{hold}}.",
+      "whereHouseIs": "Dove si trova questa casa",
+      "window": "Dalle {{from}} alle {{to}}; adesso {{now}}",
+      "wouldRepeat": "Ripeterebbe",
+      "wouldWait": "Attenderebbe"
+    },
+    "offset": {
+      "after": "{{minutes}} min dopo",
+      "at": "Al momento",
+      "before": "{{minutes}} min prima",
+      "title": "Offset"
+    },
+    "operators": {
+      "eq": "Uguale a",
+      "gt": "Sopra",
+      "gte": "Almeno",
+      "lt": "Sotto",
+      "lte": "Al massimo",
+      "neq": "Diverso da"
+    },
+    "package": {
+      "format": "Formatta",
+      "notJson": "Non è ancora JSON",
+      "parameters": "Parametri",
+      "parametersHint": "Inviati così come sono; li controlla il pacchetto.",
+      "pick": "Scegli un pacchetto",
+      "service": "Servizio",
+      "serviceHint": "Il nome che gli dà il pacchetto.",
+      "title": "Pacchetto",
+      "validJson": "JSON valido"
+    },
+    "rows": {
+      "remove": "Rimuovi {{name}}"
+    },
+    "scene": {
+      "count_many": "{{count}} entità",
+      "count_one": "{{count}} entità",
+      "count_other": "{{count}} entità",
+      "pick": "Scegli una scena",
+      "title": "Scena"
+    },
+    "sequence": {
+      "blocks": "Blocchi"
+    },
+    "state": {
+      "chosen": "{{n}} scelti",
+      "isOneOf": "È uno di",
+      "pickOne": "Scegline almeno uno.",
+      "pickState": "Scegli uno stato"
+    },
+    "sun": {
+      "anyTime": "Sempre",
+      "blueEnd": "Fine dell'ora blu",
+      "blueEndNote": "Finisce il cielo blu intenso",
+      "blueStart": "Inizio dell'ora blu",
+      "blueStartNote": "Inizia il cielo blu intenso",
+      "both": "Entrambe",
+      "changed": "Cambio di elevazione",
+      "changedNote": "Circa una volta al minuto",
+      "crossed": "Supera un'elevazione",
+      "crossedNote": "Il sole passa un angolo che scegli",
+      "dawn": "Alba civile",
+      "dawnNote": "Prima luce, sole a −6°",
+      "down": "Giù",
+      "dusk": "Crepuscolo",
+      "duskNote": "Ultima luce, sole a −6°",
+      "either": "Qualsiasi",
+      "elevation": "Elevazione",
+      "evening": "Sera",
+      "going": "Direzione",
+      "goldenEnd": "Fine dell'ora d'oro",
+      "goldenEndNote": "Finisce la luce bassa e calda",
+      "goldenStart": "Inizio dell'ora d'oro",
+      "goldenStartNote": "Inizia la luce bassa e calda",
+      "groups": {
+        "blue": "Ora blu",
+        "elevation": "Per elevazione",
+        "golden": "Ora d'oro",
+        "highLow": "Più alto e più basso",
+        "poles": "Vicino ai poli",
+        "riseSet": "Alba e tramonto",
+        "twilight": "Crepuscolo"
+      },
+      "midnight": "Mezzanotte solare",
+      "midnightNote": "Il sole al punto più basso",
+      "midnightSunEnd": "Fine del sole di mezzanotte",
+      "midnightSunEndNote": "Il sole torna a tramontare",
+      "midnightSunStart": "Inizio del sole di mezzanotte",
+      "midnightSunStartNote": "Il sole smette di tramontare",
+      "moment": "Momento",
+      "morning": "Mattina",
+      "noon": "Mezzogiorno solare",
+      "noonNote": "Il sole al punto più alto",
+      "phases": {
+        "above": "Sopra un'elevazione",
+        "aboveNote": "Più in alto di un angolo che scegli",
+        "below": "Sotto un'elevazione",
+        "belowNote": "Più in basso di un angolo che scegli",
+        "blue": "Ora blu",
+        "blueNote": "Blu intenso, da −6° a −4°",
+        "day": "Giorno",
+        "dayNote": "Sopra l'orizzonte",
+        "golden": "Ora d'oro",
+        "goldenNote": "Luce bassa e calda, da −4° a 6°",
+        "midnightSun": "Sole di mezzanotte",
+        "night": "Notte",
+        "nightNote": "Sotto −6°",
+        "polarNight": "Notte polare",
+        "polarNote": "Tutto il giorno, vicino ai poli",
+        "twilight": "Crepuscolo",
+        "twilightNote": "Tra −6° e l'orizzonte"
+      },
+      "polarNightEnd": "Fine della notte polare",
+      "polarNightEndNote": "Il sole torna a sorgere",
+      "polarNightStart": "Inizio della notte polare",
+      "polarNightStartNote": "Il sole smette di sorgere",
+      "sunrise": "Alba",
+      "sunriseNote": "Il sole supera l'orizzonte",
+      "sunset": "Tramonto",
+      "sunsetNote": "Il sole scende sotto l'orizzonte",
+      "title": "Il sole",
+      "up": "Su",
+      "whenPeriod": "Quando",
+      "which": "Quale"
+    },
+    "time": {
+      "anyTime": "Qualsiasi ora del giorno",
+      "at": "Alle",
+      "between": "Tra due orari",
+      "clock": "Ora del giorno",
+      "clockNote": "Un orario, in certi giorni",
+      "cron": "Cron",
+      "cronNote": "Una pianificazione come espressione",
+      "crossesMidnight": "Supera la mezzanotte: dalle {{from}} alle {{to}} è una sola notte, giudicata dal giorno in cui inizia.",
+      "days": "Giorni",
+      "entity": "Da un'entità",
+      "entityNote": "L'orario che ha un'entità",
+      "everyMonth": "Ogni mese",
+      "expression": "Espressione",
+      "expressionHint": "Secondi (se i campi sono sei), minuti, ore, giorno, mese, giorno della settimana. Nel fuso orario della casa.",
+      "from": "Dalle",
+      "fromTo": "dalle {{from}} alle {{to}}",
+      "midnightEnd": "mezzanotte",
+      "midnightStart": "Mezzanotte",
+      "monthCount_many": "{{count}} mesi",
+      "monthCount_one": "{{count}} mese",
+      "monthCount_other": "{{count}} mesi",
+      "months": "Mesi",
+      "ofDay": "Ora del giorno",
+      "quiet": "Momento più tranquillo",
+      "quietNote": "Imparato dalla casa",
+      "sun": "Sole",
+      "sunNote": "Alba, tramonto e altri 14",
+      "time": "Orario",
+      "timeFrom": "Orario da",
+      "to": "Alle",
+      "when": "Quando"
+    },
+    "wait": {
+      "giveUp": "Rinuncia dopo",
+      "giveUpHint": "Poi l'esecuzione va avanti con il blocco successivo.",
+      "hint": "Fino a una settimana. Mentre attende, l'esecuzione resta aperta.",
+      "title": "Attesa",
+      "until": "Finché",
+      "untilHint": "Devono valere tutte. Controlla di nuovo ogni volta che cambia un'entità che leggono.",
+      "unwaitable": "Un'esecuzione non può attendere questa attivazione: qui fallirebbe. Scegline un'altra."
+    },
+    "webhook": {
+      "address": "Indirizzo",
+      "anyMethod": "Qualsiasi metodo",
+      "anyMethodNote": "Il metodo che usa la chiamata, qualunque sia",
+      "copied": "L'indirizzo è negli appunti.",
+      "copy": "Copia l'indirizzo",
+      "copyTitle": "Copia",
+      "from": "Da",
+      "internet": "Internet",
+      "internetNote": "Chiunque abbia l'indirizzo può eseguirla. Condividilo solo con ciò che ne ha bisogno.",
+      "local": "Questa rete",
+      "method": "Metodo",
+      "newAddress": "Un nuovo indirizzo",
+      "newAddressNote": "Quello vecchio smette di funzionare quando salvi.",
+      "newAddressTitle": "Un nuovo indirizzo: quello vecchio smette di funzionare",
+      "who": "Chi può chiamarla"
     }
   },
   "automations": {
@@ -380,6 +1225,453 @@
       "anyEventStarts": "Un evento qualsiasi inizia in {{calendar}}",
       "modelEventEnds": "Un evento {{models}} finisce in {{calendar}}",
       "modelEventStarts": "Un evento {{models}} inizia in {{calendar}}"
+    }
+  },
+  "automationTree": {
+    "add": "Aggiungi",
+    "addAction": "Aggiungi un'azione",
+    "addHere": "Aggiungi un passo qui",
+    "block": {
+      "copied": "Copiato",
+      "copiedNote": "“{{label}}”. Incollalo da un + o da Aggiungi.",
+      "duplicated": "Duplicato",
+      "pasted": "Incollato",
+      "removed": "Rimosso",
+      "turnedOff": "Spento",
+      "turnedOffNote": "Resta nell'albero ma viene saltato.",
+      "turnedOn": "Acceso",
+      "turnedOnNote": "Viene di nuovo eseguito con l'automazione."
+    },
+    "branches": {
+      "branch": "Ramo {{number}}",
+      "case": "Se “{{value}}”",
+      "do": "Fai",
+      "each": "Ogni volta",
+      "else": "Altrimenti",
+      "forEach": "Per ognuno",
+      "inOrder": "In ordine",
+      "otherwise": "Altrimenti",
+      "repeat": "Ripeti",
+      "then": "Allora"
+    },
+    "canvas": "L'automazione come albero",
+    "code": {
+      "applied": "Codice applicato",
+      "appliedNote": "Ora l'albero segue il codice.",
+      "changed_many": "{{count}} righe cambiate · applicate quando torni all'albero",
+      "changed_one": "{{count}} riga cambiata · applicata quando torni all'albero",
+      "changed_other": "{{count}} righe cambiate · applicate quando torni all'albero",
+      "copied": "Copiato",
+      "copiedNote": "Il JSON è negli appunti.",
+      "copy": "Copia",
+      "copyRefused": "Il browser ha rifiutato gli appunti",
+      "copyRefusedNote": "Seleziona il testo.",
+      "editorLabel": "Automazione in JSON",
+      "fixFirst": "Prima correggi il codice",
+      "format": "Formatta",
+      "json": "JSON",
+      "label": "Codice",
+      "needsLists": "Servono una lista \"triggers\" e una lista \"then\".",
+      "position": "Rg {{line}}, Col {{column}}",
+      "problem": "Problema",
+      "same": "Uguale all'albero",
+      "saved": "Salvata",
+      "unsaved": "Non salvata",
+      "valid": "Valido"
+    },
+    "details": {
+      "description": "Descrizione",
+      "descriptionPlaceholder": "A cosa serve",
+      "mode": "Modalità",
+      "namePlaceholder": "Luci della sera",
+      "parallelNote": "Le due esecuzioni vanno avanti insieme.",
+      "queuedNote": "La nuova esecuzione aspetta che finisca questa.",
+      "restartNote": "L'esecuzione in corso si ferma e ricomincia.",
+      "running": "Quando è già in esecuzione",
+      "singleNote": "Un'attivazione mentre è in esecuzione viene ignorata.",
+      "stopAfter": "Ferma un'esecuzione dopo",
+      "stopAfterHint": "Un'esecuzione che dura di più viene terminata.",
+      "title": "Dettagli"
+    },
+    "far": {
+      "http": "HTTP",
+      "waitFor": "Attendi"
+    },
+    "history": {
+      "all": "Tutte",
+      "day": "Ultime 24 ore",
+      "done": "Fatta",
+      "empty": "Nessuna esecuzione così {{period}}.",
+      "failed": "Fallita",
+      "inDay": "nelle ultime 24 ore",
+      "inMonth": "negli ultimi 30 giorni",
+      "inWeek": "negli ultimi 7 giorni",
+      "month": "Ultimi 30 giorni",
+      "noAnswer": "Nessuna risposta",
+      "notSaved": "Non è stata eseguita: non è ancora salvata.",
+      "older": "Mostra le precedenti",
+      "period": "Periodo",
+      "show": "Mostra",
+      "showOnTree": "Mostra sull'albero",
+      "skipped": "Saltata",
+      "skippedNote": "Il Se non valeva: {{reason}}.",
+      "title": "Cronologia",
+      "week": "Ultimi 7 giorni"
+    },
+    "identity": {
+      "back": "Torna alle automazioni",
+      "blocks_many": "{{count}} blocchi",
+      "blocks_one": "{{count}} blocco",
+      "blocks_other": "{{count}} blocchi",
+      "enabled": "Attiva",
+      "label": "L'automazione",
+      "lastRun": "Ultima esecuzione {{when}}",
+      "missing_many": "Non può partire: mancano {{count}} entità",
+      "missing_one": "Non può partire: manca un'entità",
+      "missing_other": "Non può partire: mancano {{count}} entità",
+      "neverRan": "Mai eseguita",
+      "off": "Off",
+      "offTitle": "Disattivata: le sue attivazioni vengono ignorate",
+      "on": "On",
+      "onTitle": "Attiva: parte quando scattano le sue attivazioni",
+      "running": "In esecuzione · dalle {{time}}",
+      "saveFirst": "Prima salvala",
+      "untitled": "Nuova automazione"
+    },
+    "import": {
+      "actions_many": "{{count}} azioni",
+      "actions_one": "{{count}} azione",
+      "actions_other": "{{count}} azioni",
+      "added_many": "Aggiunte {{count}} azioni in fondo",
+      "added_one": "Aggiunta {{count}} azione in fondo",
+      "added_other": "Aggiunte {{count}} azioni in fondo",
+      "append": "Aggiungi le sue azioni in fondo",
+      "appendNote": "Tiene quello che c'è; le sue attivazioni e condizioni restano fuori.",
+      "conditions_many": "{{count}} condizioni",
+      "conditions_one": "{{count}} condizione",
+      "conditions_other": "{{count}} condizioni",
+      "drop": "Trascina qui un file .json, o sceglilo",
+      "import": "Importa",
+      "imported": "Importata",
+      "lead": "Un'automazione esportata da questa piattaforma o da un'altra casa.",
+      "replace": "Sostituisci tutto",
+      "replaceNote": "Attivazioni, condizioni e azioni diventano quelle del file. Annulla le riporta indietro.",
+      "saveToKeep": "Salva per tenerla.",
+      "title": "Importa",
+      "triggers_many": "{{count}} attivazioni",
+      "triggers_one": "{{count}} attivazione",
+      "triggers_other": "{{count}} attivazioni",
+      "way": "Cosa fa"
+    },
+    "kinds": {
+      "action": {
+        "automation": {
+          "description": "Avvia un'altra automazione dalla sua chiave",
+          "label": "Esegui automazione"
+        },
+        "command": {
+          "description": "Di' a un'entità di fare qualcosa",
+          "label": "Imposta entità"
+        },
+        "doWhile": {
+          "description": "Esegue una volta, poi ripete finché è vero",
+          "label": "Esegui finché"
+        },
+        "for": {
+          "description": "Ripete un certo numero di volte",
+          "label": "Ripeti"
+        },
+        "httpRequest": {
+          "description": "Chiama un indirizzo sul web",
+          "label": "Richiesta HTTP"
+        },
+        "if": {
+          "description": "Esegue un ramo o l'altro",
+          "label": "Se / altrimenti"
+        },
+        "notify": {
+          "description": "Invia una notifica",
+          "label": "Notifica",
+          "unavailable": "Non ancora disponibile: non c'è un servizio di notifiche"
+        },
+        "packageService": {
+          "description": "Chiama un servizio di un pacchetto",
+          "label": "Servizio di un pacchetto"
+        },
+        "parallel": {
+          "description": "Esegue più rami insieme",
+          "label": "In parallelo"
+        },
+        "scene": {
+          "description": "Applica una scena",
+          "label": "Applica una scena"
+        },
+        "sequence": {
+          "description": "Raggruppa blocchi eseguiti in ordine",
+          "label": "Sequenza"
+        },
+        "stop": {
+          "description": "Ferma",
+          "label": "Termina questa esecuzione"
+        },
+        "switch": {
+          "description": "Sceglie un ramo dallo stato di un'entità",
+          "label": "Scelta"
+        },
+        "waitDuration": {
+          "description": "Attendi un tempo fisso",
+          "label": "Attendi un tempo fisso"
+        },
+        "waitFor": {
+          "description": "Attendi finché una condizione vale",
+          "label": "Attendi una condizione"
+        },
+        "waitForTrigger": {
+          "description": "Attendi finché qualcosa la attiva",
+          "label": "Attendi un'attivazione"
+        },
+        "while": {
+          "description": "Controlla, esegue, ripete finché è vero",
+          "label": "Finché"
+        }
+      },
+      "condition": {
+        "and": {
+          "description": "Un gruppo in cui devono valere tutte le condizioni",
+          "label": "Tutte"
+        },
+        "areaOccupancy": {
+          "label": "Presenza nell'area",
+          "unavailable": "Non è più disponibile: rimuovila per salvare"
+        },
+        "days": {
+          "description": "Alcuni giorni della settimana",
+          "label": "In certi giorni"
+        },
+        "entity": {
+          "description": "Un'entità è in uno stato",
+          "label": "Stato dell'entità"
+        },
+        "entityNumeric": {
+          "description": "Un numero ha superato un valore",
+          "label": "Numerica"
+        },
+        "expression": {
+          "description": "Una formula sulle letture",
+          "label": "Espressione"
+        },
+        "or": {
+          "description": "Un gruppo in cui basta una condizione",
+          "label": "Almeno una"
+        },
+        "sun": {
+          "description": "Giorno, notte, l'ora d'oro…",
+          "label": "Sole"
+        },
+        "time": {
+          "description": "Una parte della giornata",
+          "label": "Tra due orari"
+        }
+      },
+      "groups": {
+        "actions": "Azioni",
+        "conditions": "Condizioni",
+        "control": "Controllo",
+        "groups": "Gruppi",
+        "triggers": "Attivazioni"
+      },
+      "trigger": {
+        "calendar": {
+          "description": "Un evento di un calendario inizia o finisce",
+          "label": "Calendario"
+        },
+        "entity": {
+          "description": "Un'entità cambia stato",
+          "label": "Stato dell'entità"
+        },
+        "entityNumeric": {
+          "description": "Un numero supera un valore",
+          "label": "Soglia numerica"
+        },
+        "event": {
+          "description": "Un evento di un dispositivo, come la pressione di un pulsante",
+          "label": "Evento"
+        },
+        "manual": {
+          "description": "Solo quando qualcuno lo chiede",
+          "label": "Manuale"
+        },
+        "quiet": {
+          "description": "Il momento più tranquillo della giornata",
+          "label": "Orario"
+        },
+        "sun": {
+          "description": "Alba, tramonto, l'ora d'oro…",
+          "label": "Orario"
+        },
+        "time": {
+          "description": "Un'ora del giorno, il sole o una pianificazione",
+          "label": "Orario"
+        },
+        "webhook": {
+          "description": "Un indirizzo che la avvia",
+          "label": "Webhook"
+        }
+      }
+    },
+    "leave": {
+      "discard": "Scarta le modifiche",
+      "keep": "Continua a modificare",
+      "note": "Le tue modifiche a {{name}} non sono ancora salvate.",
+      "save": "Salva ed esci",
+      "title": "Uscire senza salvare?"
+    },
+    "map": "Mappa",
+    "menu": {
+      "delete": "Elimina",
+      "deleteNote": "Rimuovi l'automazione",
+      "duplicate": "Duplica",
+      "duplicateNote": "Una copia da modificare",
+      "export": "Esporta",
+      "exportNote": "Questa automazione come file .json",
+      "import": "Importa…",
+      "importNote": "Porta dentro un file .json",
+      "label": "Il blocco",
+      "open": "Apri",
+      "pasteAfter": "Incolla dopo",
+      "remove": "Rimuovi",
+      "stopTest": "Ferma la prova"
+    },
+    "notDeleted": "Non è stata eliminata",
+    "panel": {
+      "checkAgain": "Controlla di nuovo",
+      "checkNow": "Controlla ora",
+      "checkNowTitle": "Vedi se vale adesso",
+      "close": "Chiudi (Esc)",
+      "copy": "Copia",
+      "copyKey": "Copia (Ctrl+C)",
+      "duplicate": "Duplica",
+      "duplicateKey": "Duplica (Ctrl+D)",
+      "label": "Il blocco",
+      "nameHint": "Facoltativo. Mostrato sull'albero al posto della frase.",
+      "nameOnTree": "Nome sull'albero",
+      "offNote": "Spento: saltato quando l'automazione viene eseguita.",
+      "removeBlock": "Rimuovi il blocco",
+      "removeCondition": "Rimuovi la condizione",
+      "removeKey": "Rimuovi (Canc)",
+      "removeTrigger": "Rimuovi l'attivazione",
+      "test": "Prova",
+      "testAgain": "Prova di nuovo",
+      "testing": "In prova…",
+      "testTitle": "Esegui solo questo blocco, adesso",
+      "turnOff": "Spegni",
+      "turnOffTitle": "Tienilo, ma saltalo quando l'automazione viene eseguita",
+      "turnOn": "Accendi",
+      "turnOnTitle": "Viene di nuovo eseguito con l'automazione"
+    },
+    "picker": {
+      "action": "Qualcosa da fare, o un blocco che contiene altre azioni.",
+      "addCondition": "Aggiungi una condizione",
+      "condition": "Qualcosa che deve valere prima che agisca.",
+      "paste": "Incolla",
+      "trigger": "Qualcosa che avvia l'automazione."
+    },
+    "save": {
+      "addAction": "Aggiungi prima un'azione",
+      "addActionNote": "Senza, non fa niente.",
+      "addTrigger": "Aggiungi prima un'attivazione",
+      "addTriggerNote": "Senza, non parte mai.",
+      "discarded": "Modifiche scartate",
+      "discardedNote": "Torna alla versione salvata.",
+      "saved": "Salvata",
+      "savedNote": "{{name}} è aggiornata con le tue modifiche."
+    },
+    "saveFirst": "Prima salvala",
+    "saveFirstDuplicate": "Una nuova automazione si può duplicare una volta salvata.",
+    "saveFirstRun": "Una nuova automazione si può eseguire una volta salvata.",
+    "start": {
+      "addCondition": "Aggiungi una condizione",
+      "addTrigger": "Aggiungi un'attivazione",
+      "if": "Se",
+      "ifNote": "Controlla prima di agire. Tutte queste.",
+      "ifNoteEmpty": "Facoltativo. Controlla prima di agire.",
+      "then": "Allora",
+      "thenNote": "Cosa fa, in ordine. I blocchi di controllo si diramano.",
+      "when": "Quando",
+      "whenNote": "Cosa la avvia. Basta una di queste."
+    },
+    "switch": {
+      "failed": "Non è stata cambiata",
+      "off": "Disattivata",
+      "offNote": "Le sue attivazioni vengono ignorate finché non la riattivi. Esegui ora funziona comunque.",
+      "on": "Attivata",
+      "onNote": "Parte ogni volta che scatta una sua attivazione."
+    },
+    "tags": {
+      "missing": "Mancante",
+      "off": "Spento"
+    },
+    "test": {
+      "blocksWorked_many": "{{count}} blocchi hanno funzionato",
+      "blocksWorked_one": "{{count}} blocco ha funzionato",
+      "blocksWorked_other": "{{count}} blocchi hanno funzionato",
+      "failed": "Fallito",
+      "failedLast": "Fallito nell'ultima prova: {{reason}}.",
+      "failedTested": "La prova è fallita: {{reason}}.",
+      "inLast": "Nell'ultima prova",
+      "notWhole": "Non si può ancora provare",
+      "noWait": "Una prova non attende",
+      "ranBranches_many": "Ha eseguito {{count}} rami",
+      "ranBranches_one": "Ha eseguito {{count}} ramo",
+      "ranBranches_other": "Ha eseguito {{count}} rami",
+      "ranOnce": "È stato eseguito una volta",
+      "skipped": "Saltato",
+      "skippedLast": "Saltato nella prova: una prova non attende.",
+      "skippedTested": "Saltato: una prova non attende. I blocchi dopo verrebbero eseguiti subito.",
+      "testing": "In prova",
+      "wentElse": "È andata in Altrimenti",
+      "wentThen": "È andata in Allora",
+      "wentTo": "È andata in “{{branch}}”",
+      "worked": "Ha funzionato",
+      "workedLast": "Ha funzionato nell'ultima prova.",
+      "workedTested": "La prova ha funzionato in {{seconds}} s.{{more}}"
+    },
+    "trace": {
+      "done": "Fatto",
+      "exit": "Esci",
+      "exitTitle": "Torna a modificare",
+      "failed": "Fallito",
+      "failedHere": "Fallita qui nell'esecuzione di {{when}}: {{reason}}.",
+      "label": "L'esecuzione sull'albero",
+      "lastRuns": "Ultime esecuzioni",
+      "newer": "Esecuzione più recente",
+      "notReached": "Non raggiunto nell'esecuzione di {{when}}.",
+      "older": "Esecuzione precedente",
+      "ran": "Eseguito nell'esecuzione di {{when}}.",
+      "stopped": "Fermata qui",
+      "stoppedHere": "L'esecuzione si è fermata qui, in quella di {{when}}: {{reason}}."
+    },
+    "unsaved": "Modifiche non salvate",
+    "view": {
+      "code": "Codice",
+      "details": "Dettagli",
+      "history": "Cronologia",
+      "label": "Viste e azioni",
+      "more": "Altro",
+      "runNow": "Esegui ora",
+      "tree": "Albero",
+      "view": "Vista"
+    },
+    "zoom": {
+      "fit": "Mostra tutto",
+      "fitKey": "Mostra tutto (1)",
+      "in": "Ingrandisci",
+      "inKey": "Ingrandisci (+)",
+      "label": "Zoom",
+      "map": "Mappa",
+      "out": "Rimpicciolisci",
+      "outKey": "Rimpicciolisci (−)",
+      "resetKey": "Torna al 100% (0)"
     }
   },
   "backup": {
@@ -2081,10 +3373,12 @@
   },
   "colours": {
     "amber": "Ambra",
+    "any": "Qualsiasi colore",
     "blue": "Blu",
     "common": "Colori comuni",
     "cyan": "Ciano",
     "green": "Verde",
+    "hue": "Tinta",
     "indigo": "Indaco",
     "label": "Colore",
     "lime": "Lime",
@@ -2093,6 +3387,7 @@
     "pink": "Rosa",
     "purple": "Viola",
     "red": "Rosso",
+    "saturation": "Saturazione",
     "teal": "Verde acqua",
     "violet": "Viola",
     "yellow": "Giallo"
@@ -2175,6 +3470,7 @@
     "nothingWrong": "Non è andato storto niente.",
     "off": "Disattivo",
     "on": "Attivo",
+    "open": "Apri",
     "remove": "Rimuovi",
     "save": "Salva",
     "no": "No",
@@ -4608,6 +5904,7 @@
       "signedInAsLabel": "Accesso fatto come {{label}}. I dispositivi dell'account vengono aggiunti tra un momento."
     },
     "actionFields": {
+      "addCommand": "Aggiungi un comando",
       "automation": "Automazione",
       "automationkeyNotFound": "{{automationKey}} (non trovata)",
       "channel": "Canale",
@@ -4630,6 +5927,7 @@
       "nvr": "nvr",
       "package": "Pacchetto",
       "record": "registra",
+      "removeCommand": "Rimuovi questo comando",
       "scene": "Scena",
       "scenekeyNotFound": "{{sceneKey}} (non trovata)",
       "separatedByCommas": "Separati da virgole.",
@@ -4915,6 +6213,7 @@
       "branch": "Ramo",
       "case": "Caso",
       "chooseAState": "scegli uno stato",
+      "commands": "Cosa impostare",
       "condition": "condizione",
       "conditions": "Condizioni",
       "else": "Altrimenti",
@@ -4932,58 +6231,15 @@
       "whenAddATrigger": "Quando: aggiungi un'attivazione"
     },
     "automationEditor": {
-      "automation": "Automazione",
-      "automations": "Automazioni",
-      "backToTheAutomations": "Torna alle automazioni, lasciando queste modifiche non salvate",
-      "description": "Descrizione",
-      "edited": "Modificata",
-      "enabled": "Attiva",
-      "eveningLights": "Luci della sera",
-      "eveningLights2": "luci_sera",
-      "howItRuns": "Come viene eseguita",
-      "itIsTurnedOff": "È disattivata. Attivala e salvala per eseguirla.",
-      "key": "Chiave",
-      "name": "Nome",
-      "newAutomation": "Nuova automazione",
-      "noAutomationHasThat": "Nessuna automazione ha quell'indirizzo.",
       "notSaved": "Non salvata",
       "notStartedTurnedAway": "È stata rifiutata.",
-      "parallelEachTriggerStarts": "In parallelo: ogni attivazione avvia un'esecuzione tutta sua.",
       "queuedBehindTheRun": "In coda dietro l'esecuzione in corso.",
-      "queuedTheNextRun": "In coda: l'esecuzione successiva aspetta che questa finisca.",
-      "reading": "Lettura…",
-      "restartStopTheCurrent": "Riavvia: ferma l'esecuzione in corso e ricomincia.",
-      "runNow": "Esegui ora",
-      "runThatTakesLonger": "Un'esecuzione che dura di più viene interrotta.",
-      "runsItNowThrough": "La esegue ora, passando per i suoi controlli.",
-      "runsTheSavedVersion": "Esegue la versione salvata, non queste modifiche.",
-      "runsWheneverItsTriggers": "Viene eseguita ogni volta che scattano le sue attivazioni.",
-      "singleATriggerWhile": "Singola: un'attivazione mentre è in esecuzione viene ignorata.",
       "startedItShowsHere": "Compare in Ultime esecuzioni quando finisce.",
-      "stopARunAfter": "Ferma un'esecuzione dopo",
-      "warmLightInThe": "Luce calda in soggiorno quando qualcuno entra dopo il tramonto.",
-      "whatItIs": "Cos'è",
-      "whatOtherAutomationsCall": "Come la chiamano le altre automazioni. Fissa una volta creata.",
-      "whenItIsAlready": "Quando è già in esecuzione",
-      "created": "{{name}} creata",
-      "saved": "{{name}} salvata",
       "notSavedTitle": "L'automazione non è stata salvata",
       "started": "Avviata",
       "queued": "In coda",
       "notStartedTitle": "Non avviata",
-      "couldNotRun": "Non è stato possibile avviarla",
-      "namesMissing": "Usa entità che questa casa non ha: sceglile e salva per poterla avviare.",
-      "file": "File",
-      "fileNote": "Come un unico file .json, da conservare o da portare in un'altra casa. Importa legge anche le automazioni di Home Assistant.",
-      "export": "Esporta",
-      "importedTitle": "Caricata nella bozza",
-      "importedNote": "Salvala per tenerla.",
-      "import": "Importa",
-      "missingEntities_one": "Usa 1 entità che questa casa non ha ({{list}}). Non partirà finché non ne scegli una.",
-      "missingEntities_many": "Usa {{count}} entità che questa casa non ha ({{list}}). Non partirà finché non le scegli.",
-      "missingEntities_other": "Usa {{count}} entità che questa casa non ha ({{list}}). Non partirà finché non le scegli.",
-      "fix": "Sistema",
-      "useThese": "Usa queste"
+      "couldNotRun": "Non è stato possibile avviarla"
     },
     "automationFilter": {
       "anyMode": "Qualsiasi modalità",
@@ -5006,13 +6262,20 @@
       "showOnly": "Mostra solo"
     },
     "automationRow": {
-      "itsDefinitionIsNot": "La sua definizione non ha una forma che questa versione capisca.",
+      "lastRunsOf": "Ultime esecuzioni di {{name}}, apri la cronologia",
       "moreForName": "Altro per {{name}}",
-      "nameEnabled": "{{name}} attiva",
-      "notRunYet": "Non ancora eseguita",
+      "nameOn": "{{name}} accesa",
+      "neverRan": "Mai eseguita",
       "missingEntities_one": "Usa 1 entità che la casa non ha: non parte",
       "missingEntities_many": "Usa {{count}} entità che la casa non ha: non parte",
-      "missingEntities_other": "Usa {{count}} entità che la casa non ha: non parte"
+      "missingEntities_other": "Usa {{count}} entità che la casa non ha: non parte",
+      "offTitle": "Spenta: le sue attivazioni sono ignorate",
+      "onTitle": "Accesa: scatta quando avvengono le sue attivazioni",
+      "openName": "Apri {{name}}",
+      "running": "In esecuzione",
+      "runningSince": "In esecuzione · dalle {{time}}",
+      "showItsHistory": "Mostra la cronologia",
+      "showThisRun": "Mostra questa esecuzione sull'albero"
     },
     "automations": {
       "automationLetsTheHouse": "Un'automazione fa agire la casa da sola. Scegli cosa la avvia, cosa controlla prima e cosa fa dopo, come accendere le luci al tramonto o spegnere il riscaldamento quando si apre una finestra.",
@@ -5023,15 +6286,13 @@
       "createYourFirstAutomation": "Crea la tua prima automazione",
       "deleteName": "Eliminare {{name}}?",
       "deleteThisAutomation": "Eliminare questa automazione?",
-      "enabled": "Attiva",
-      "enabledCount": "{{enabled}} attive",
       "itStopsRunningAt": "Smette subito di essere eseguita. Le sue esecuzioni passate restano nella cronologia finché non scadono.",
+      "itStopsRunningAtHistory": "Le sue esecuzioni passate restano nella cronologia finché scadono.",
       "lastRun": "Ultima esecuzione",
       "mode": "Modalità",
       "name": "Nome",
       "newAutomation": "Nuova automazione",
       "search": "Cerca",
-      "removed": "{{name}} eliminata",
       "turnedOn": "{{name}} attivata",
       "turnedOff": "{{name}} disattivata",
       "notRemoved": "L'automazione non è stata eliminata",
@@ -5039,8 +6300,7 @@
       "imported_one": "1 automazione importata",
       "imported_many": "{{count}} automazioni importate",
       "imported_other": "{{count}} automazioni importate",
-      "importedSome": "{{imported}} di {{total}} importate",
-      "import": "Importa"
+      "importedSome": "{{imported}} di {{total}} importate"
     },
     "blockPickerModal": {
       "esc": "Esc",
@@ -7266,6 +8526,7 @@
   "runs": {
     "outcome": {
       "cancelled": "Annullata",
+      "done": "Fatta",
       "failed": "Fallita",
       "skipped": "Saltata",
       "success": "Eseguita",
@@ -8040,11 +9301,13 @@
       "minutes": "{{minutes}} min",
       "seconds": "{{seconds}} s"
     },
+    "today": "Oggi",
     "underMinute": "meno di un minuto",
     "years_many": "{{count}} anni",
     "years_one": "{{count}} anno",
     "years_other": "{{count}} anni",
-    "yesterday": "ieri"
+    "yesterday": "ieri",
+    "yesterdayDay": "Ieri"
   },
   "ui": {
     "block": {
@@ -8121,6 +9384,11 @@
       "any": "Qualsiasi",
       "matches": "{{n}} su {{total}} contengono “{{query}}”"
     },
+    "saveBar": {
+      "redo": "Ripeti (Ctrl+Maiusc+Z)",
+      "saveKey": "Salva (Ctrl+S)",
+      "undo": "Annulla (Ctrl+Z)"
+    },
     "setupSteps": {
       "optional": "facoltativo",
       "position": "Passo {{step}} di {{count}}"
@@ -8144,6 +9412,14 @@
     "toast": {
       "close": "Chiudi",
       "region": "Notifiche"
+    },
+    "weekdayPicker": {
+      "everyDay": "Ogni giorno",
+      "pickEveryDay": "Ogni giorno",
+      "pickWeekdays": "Feriali",
+      "pickWeekend": "Fine settimana",
+      "weekdays": "Giorni feriali",
+      "weekends": "Fine settimana"
     },
     "wizardSteps": {
       "done": ", completato",

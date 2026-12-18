@@ -12,7 +12,7 @@
  * ([DATABASE.md 12](../../../../DATABASE.md)); `nebula_api` holds `SELECT` on `system.packages`
  * and nothing more.
  */
-import { and, asc, desc, eq, inArray, lt, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, lte, or, sql } from 'drizzle-orm';
 
 import {
   CAPABILITIES,
@@ -20,7 +20,9 @@ import {
   ConflictError,
   NotFoundError,
   ValidationError,
+  AUTOMATION_RECENT_RUNS,
   automationDefinitionSchema,
+  automationRecentRunSchema,
   automationRunSchema,
   automationViewSchema,
   entityIdsOfDefinition,
@@ -28,6 +30,7 @@ import {
   sceneViewSchema,
   type AutomationHouse,
   type AutomationLastRun,
+  type AutomationRecentRun,
   type AutomationRun,
   type AutomationCreate,
   type AutomationUpdate,
@@ -566,6 +569,7 @@ const AUTOMATION_COLUMNS = {
   key: schema.registry.automations.key,
   name: schema.registry.automations.name,
   description: schema.registry.automations.description,
+  icon: schema.registry.automations.icon,
   definition: schema.registry.automations.definition,
   definitionVersion: schema.registry.automations.definitionVersion,
   mode: schema.registry.automations.mode,
@@ -622,6 +626,57 @@ async function lastRunsOf(
   }
 
   return latest;
+}
+
+/**
+ * The latest runs of each of some automations, oldest first: what a row's strip of results
+ * shows.
+ *
+ * One query for all of them, numbering each automation's runs newest first down the
+ * `(automation_id, time DESC)` index and keeping the first {@link AUTOMATION_RECENT_RUNS}.
+ *
+ * @param db - The database.
+ * @param automationIds - Which automations.
+ * @returns Their latest runs, by automation, oldest first.
+ */
+async function recentRunsOf(
+  db: Database,
+  automationIds: readonly string[],
+): Promise<Map<string, AutomationRecentRun[]>> {
+  if (automationIds.length === 0) {
+    return new Map();
+  }
+
+  const runs = schema.history.automationRuns;
+  const ranked = db
+    .select({
+      automationId: runs.automationId,
+      id: runs.id,
+      time: runs.time,
+      result: runs.result,
+      rank: sql<number>`row_number() over (partition by ${runs.automationId} order by ${runs.time} desc)`.as(
+        'rank',
+      ),
+    })
+    .from(runs)
+    .where(inArray(runs.automationId, [...automationIds]))
+    .as('ranked');
+  const rows = await db
+    .select()
+    .from(ranked)
+    .where(lte(ranked.rank, AUTOMATION_RECENT_RUNS))
+    .orderBy(ranked.automationId, asc(ranked.time));
+  const recent = new Map<string, AutomationRecentRun[]>();
+
+  for (const row of rows) {
+    const parsed = automationRecentRunSchema.safeParse(row);
+
+    if (parsed.success) {
+      recent.set(row.automationId, [...(recent.get(row.automationId) ?? []), parsed.data]);
+    }
+  }
+
+  return recent;
 }
 
 /**
@@ -720,6 +775,10 @@ export async function listAutomations(db: Database): Promise<AutomationView[]> {
     db,
     rows.map((row) => row.id),
   );
+  const recentRuns = await recentRunsOf(
+    db,
+    rows.map((row) => row.id),
+  );
   const definitions = rows.map((row) => currentDefinition(row.definition));
   const missing = await missingEntitiesOf(db, definitions);
 
@@ -728,6 +787,7 @@ export async function listAutomations(db: Database): Promise<AutomationView[]> {
       ...row,
       definition: definitions[index],
       lastRun: lastRuns.get(row.id) ?? null,
+      recentRuns: recentRuns.get(row.id) ?? [],
       missingEntities: missing[index],
     }),
   );
@@ -757,6 +817,7 @@ export async function readAutomation(db: Database, id: string): Promise<Automati
   }
 
   const lastRuns = await lastRunsOf(db, [id]);
+  const recentRuns = await recentRunsOf(db, [id]);
   const definition = currentDefinition(row.definition);
   const [missing] = await missingEntitiesOf(db, [definition]);
 
@@ -764,6 +825,7 @@ export async function readAutomation(db: Database, id: string): Promise<Automati
     ...row,
     definition,
     lastRun: lastRuns.get(id) ?? null,
+    recentRuns: recentRuns.get(id) ?? [],
     missingEntities: missing,
   });
 }
@@ -851,6 +913,7 @@ export async function createAutomation(
       key: body.key,
       name: body.name,
       description: body.description,
+      icon: body.icon ?? null,
       definition: body.definition,
       mode: body.mode,
       maxRuntimeMs: body.maxRuntimeMs,

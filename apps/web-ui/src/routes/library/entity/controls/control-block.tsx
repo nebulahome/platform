@@ -8,7 +8,7 @@
 import type { ReactNode } from 'react';
 
 import type { CapabilityName, CapabilityState, EntityView } from '@nebulahome/contracts';
-import { cn, GroupLabel } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
 
 import type { EntityCommander } from '@/routes/library/entity/use-entity-command';
 import type { PendingValue } from '@/routes/library/entity/use-pending-value';
@@ -59,6 +59,9 @@ export type ControlBlockProps = {
   /** What it controls: "Power", "Brightness". */
   readonly title: string;
 
+  /** A glyph before the title, in the colour of the automation lane it sits in, if any. */
+  readonly icon?: UiIconId;
+
   /** What it reads now, beside the title. */
   readonly value?: ReactNode;
 
@@ -79,7 +82,7 @@ export type ControlBlockProps = {
  * @returns The block.
  */
 export function ControlBlock(props: ControlBlockProps) {
-  const { title, value, action, children, className } = props;
+  const { title, icon, value, action, children, className } = props;
 
   return (
     <section
@@ -91,6 +94,13 @@ export function ControlBlock(props: ControlBlockProps) {
     >
       <div className="flex min-h-7 items-center justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-3">
+          {icon === undefined ? null : (
+            <AppIcon
+              id={icon}
+              size={15}
+              className="shrink-0 self-center text-[var(--lane,var(--color-foreground-muted))]"
+            />
+          )}
           <GroupLabel as="h3">{title}</GroupLabel>
           {value === undefined ? null : (
             <span className="truncate text-ui font-medium text-foreground tabular">{value}</span>

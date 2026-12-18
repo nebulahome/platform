@@ -26,7 +26,7 @@ const SECTIONS: readonly PickerSection[] = [
 ];
 
 /** What a test may change of the panel. */
-type HarnessProps = Partial<Omit<PickerPanelProps, 'anchor'>>;
+type HarnessProps = Partial<Omit<PickerPanelProps & { readonly hasSearch?: true }, 'anchor'>>;
 
 /**
  * The panel under a button, open.
@@ -194,5 +194,55 @@ describe('PickerPanel', () => {
 
     expect(onSearchKeyDown).toHaveBeenCalledOnce();
     expect(onActivate).not.toHaveBeenCalled();
+  });
+
+  it('takes the keys on the list itself when it has no search', () => {
+    const onActivate = vi.fn();
+    const onClose = vi.fn();
+
+    /**
+     * The panel with no search row.
+     *
+     * @returns It, under its button.
+     */
+    function NoSearch() {
+      const anchor = useRef<HTMLButtonElement>(null);
+
+      return (
+        <>
+          <button ref={anchor} type="button">
+            Months
+          </button>
+          <PickerPanel
+            anchor={anchor}
+            isOpen
+            onClose={onClose}
+            listId="months"
+            label="Months"
+            hasSearch={false}
+            sections={SECTIONS}
+            selection={{ mode: 'multiple', values: new Set() }}
+            onActivate={onActivate}
+          />
+        </>
+      );
+    }
+
+    render(<NoSearch />);
+
+    const list = screen.getByRole('listbox', { name: 'Months' });
+
+    expect(screen.queryByRole('searchbox')).toBeNull();
+    expect(document.activeElement).toBe(list);
+
+    fireEvent.keyDown(list, { key: 'End' });
+    fireEvent.keyDown(list, { key: ' ' });
+
+    expect(onActivate).toHaveBeenLastCalledWith(expect.objectContaining({ value: 'bedroom' }));
+    expect(list.getAttribute('aria-activedescendant')).toBe('months-2');
+
+    fireEvent.keyDown(list, { key: 'Escape' });
+
+    expect(onClose).toHaveBeenCalled();
   });
 });

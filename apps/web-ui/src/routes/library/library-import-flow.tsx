@@ -43,8 +43,17 @@ export type LibraryImportFlowProps = {
   /** Saves what was imported. A rejection keeps the modal open. */
   readonly onImport: (result: ImportResult) => Promise<void> | void;
 
-  /** The control that starts it, given the function that opens the file chooser. */
-  readonly children: (choose: () => void) => ReactNode;
+  /**
+   * Hands over at once when no entity needs pointing and nothing was left out, without the
+   * entities step: for a dialog that already shows what was read.
+   */
+  readonly isQuiet?: boolean;
+
+  /**
+   * The control that starts it, given the function that opens the file chooser and the one that
+   * reads a file chosen elsewhere (dropped on a dialog's own drop zone).
+   */
+  readonly children: (choose: () => void, readFile: (file: File) => void) => ReactNode;
 };
 
 /** Where the flow is. */
@@ -66,7 +75,7 @@ type Step =
 export function LibraryImportFlow(props: LibraryImportFlowProps) {
   const { t } = useTranslation();
 
-  const { kind, isSingle = false, takenKeys, onImport, children } = props;
+  const { kind, isSingle = false, isQuiet = false, takenKeys, onImport, children } = props;
   const directory = useEntityDirectory(false);
   const [step, setStep] = useState<Step>({ at: 'idle' });
   const [isBusy, setBusy] = useState(false);
@@ -102,6 +111,12 @@ export function LibraryImportFlow(props: LibraryImportFlowProps) {
 
       return hint === undefined ? entry : { ...entry, hint };
     });
+
+    if (isQuiet && missing.length === 0 && file.notes.length === 0) {
+      void confirm(file, new Map());
+
+      return;
+    }
 
     setStep({ at: 'resolve', file, missing });
   };
@@ -159,35 +174,37 @@ export function LibraryImportFlow(props: LibraryImportFlowProps) {
   /**
    * Saves what was imported, with the entities pointed as picked.
    *
+   * @param file - What is imported.
    * @param renames - Old address to new.
    */
-  const confirm = async (renames: ReadonlyMap<string, string>): Promise<void> => {
-    if (step.at !== 'resolve') {
-      return;
-    }
-
+  async function confirm(file: LibraryImport, renames: ReadonlyMap<string, string>): Promise<void> {
     setBusy(true);
 
     try {
       await onImport(
-        step.file.kind === 'automations'
-          ? { kind: 'automations', items: renameAutomations(step.file.items, renames) }
-          : { kind: 'scenes', items: resolveScenes(step.file.items, renames, entityOf) },
+        file.kind === 'automations'
+          ? { kind: 'automations', items: renameAutomations(file.items, renames) }
+          : { kind: 'scenes', items: resolveScenes(file.items, renames, entityOf) },
       );
       setStep({ at: 'idle' });
     } finally {
       setBusy(false);
     }
-  };
+  }
 
   const count = step.at === 'idle' ? 0 : step.file.items.length;
   const notes: readonly ImportNote[] = step.at === 'idle' ? [] : step.file.notes;
 
   return (
     <>
-      {children(() => {
-        document.getElementById(inputId)?.click();
-      })}
+      {children(
+        () => {
+          document.getElementById(inputId)?.click();
+        },
+        (file) => {
+          void read(file);
+        },
+      )}
       <input
         id={inputId}
         type="file"
@@ -268,7 +285,7 @@ export function LibraryImportFlow(props: LibraryImportFlowProps) {
               : t('library.import.importCount', { count, defaultValue: 'Import {{count}}' })
           }
           onConfirm={(renames) => {
-            void confirm(renames);
+            void confirm(step.file, renames);
           }}
           onClose={() => {
             setStep({ at: 'idle' });

@@ -185,6 +185,8 @@ function automation(
     isEnabled,
     lastTriggeredAt: time,
     lastRun: { id, time, finishedAt: time, result: lastRun.result },
+    icon: null,
+    recentRuns: [],
     missingEntities: [],
   };
 }

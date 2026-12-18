@@ -304,8 +304,12 @@ describe('the actions of a part', () => {
       {
         type: 'command',
         entityId: lampEntityId,
-        capability: 'level',
-        params: { command: 'set_level', level: { formula: 'command.temperature * 2' } },
+        commands: [
+          {
+            capability: 'level',
+            params: { command: 'set_level', level: { formula: 'command.temperature * 2' } },
+          },
+        ],
       },
     ],
   });

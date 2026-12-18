@@ -194,6 +194,37 @@ describe('automations through the API', () => {
     });
   });
 
+  it('carries its twelve latest results, oldest first, in the list and on its own', async () => {
+    const at = (minutes: number): Date => new Date(Date.UTC(2026, 9, 10, 9, minutes));
+
+    await database.db.insert(schema.history.automationRuns).values(
+      Array.from({ length: 14 }, (unused, index) => ({
+        id: randomUUID(),
+        automationId,
+        time: at(index),
+        trigger: { kind: 'manual' },
+        result: index === 13 ? 'failed' : 'success',
+        finishedAt: at(index),
+        durationMs: 5,
+        trace: [],
+      })),
+    );
+
+    const one = automationViewSchema.parse(
+      (await call('GET', `/automations/${automationId}`)).body,
+    );
+    const { items } = (await call('GET', '/automations')).body as { items: unknown[] };
+    const listed = automationViewSchema
+      .array()
+      .parse(items)
+      .find((item) => item.id === automationId);
+    const newest = Array.from({ length: 12 }, (unused, index) => at(index + 2));
+
+    expect(one.recentRuns.map((run) => run.time)).toEqual(newest);
+    expect(one.recentRuns.at(-1)?.result).toBe('failed');
+    expect(listed?.recentRuns).toEqual(one.recentRuns);
+  });
+
   it('refuses to run one that is turned off', async () => {
     await call('PATCH', `/automations/${automationId}`, { isEnabled: false });
 

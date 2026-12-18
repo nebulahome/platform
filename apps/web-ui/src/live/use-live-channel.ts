@@ -55,6 +55,7 @@ import { LiveClient, type LiveStatus } from '@/live/live-client';
 import { useLive } from '@/live/live-store';
 import { packageLive } from '@/live/package-live';
 import { pageTopics } from '@/live/page-topics';
+import { useRunningAutomations } from '@/live/use-running-automations';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
 import { devicePath } from '@/routes/library/device/device-path';
 import { SETTINGS_QUERY_KEYS } from '@/settings/api';
@@ -501,6 +502,7 @@ export function useLiveChannel(): void {
        */
       onMessage: (message): void => {
         useLive.getState().apply(message);
+        useRunningAutomations.getState().apply(message);
         packageLive.apply(message);
         pageTopics.apply(message);
         refresh(staleAfter(message));
@@ -609,6 +611,7 @@ export function useLiveChannel(): void {
       clearTimeout(reconnectDue);
       client.stop();
       useLive.getState().reset();
+      useRunningAutomations.getState().reset();
       packageLive.reset();
       pageTopics.reset();
     };

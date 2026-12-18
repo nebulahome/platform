@@ -14,15 +14,8 @@
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { z } from 'zod';
 
-import {
-  automationActionSchema,
-  automationTriggerSchema,
-  conditionNodeSchema,
-  type AutomationTestReply,
-  type AutomationTestTarget,
-} from '@nebulahome/contracts';
+import type { AutomationTestReply } from '@nebulahome/contracts';
 import { BlockNotice, BlockStatus, Button, type BlockRename, type MenuItem } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
@@ -32,9 +25,10 @@ import { shortMoment } from '@/lib/cron-words';
 import { formatDuration } from '@/lib/duration';
 import { toMessage } from '@/lib/error-message';
 import { cancelAutomationTest, testAutomationBlock } from '@/library/api';
-import { describePath, withoutKey } from '@/library/automation-draft';
+import { withoutKey } from '@/library/automation-draft';
 import type { BlockFamily } from '@/library/block-path';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
+import { targetOf } from '@/routes/library/automation-tree/test/test-target';
 
 /** A block's own name and switch, which every block has. */
 type MetaBlock = { readonly name?: string | undefined; readonly isEnabled?: boolean | undefined };
@@ -64,65 +58,6 @@ export type BlockTools = {
   readonly rename: BlockRename | undefined;
   readonly isDisabled: boolean;
 };
-
-/**
- * What is wrong with a block that does not parse, in the editor's words.
- *
- * @param error - What the schema found.
- * @returns The sentence.
- */
-function problemOf(error: z.ZodError): string {
-  const [issue] = error.issues;
-  const where = issue === undefined ? '' : describePath(['', ...issue.path]);
-
-  const problem =
-    issue?.message ?? translate('automation.blockTools.itIsNotWhole', 'it is not whole');
-
-  return where === ''
-    ? translate('automation.blockTools.finishItFirst', 'Finish it first: {{problem}}', { problem })
-    : translate(
-        'automation.blockTools.finishItFirstWhere',
-        'Finish it first - {{where}}: {{problem}}',
-        {
-          where,
-          problem,
-        },
-      );
-}
-
-/**
- * The target a test is about, after checking the block is whole.
- *
- * @param family - The block's family.
- * @param block - The block.
- * @returns The target, or what is wrong with the block.
- */
-function targetOf(
-  family: BlockFamily,
-  block: unknown,
-): { readonly target: AutomationTestTarget } | { readonly problem: string } {
-  if (family === 'trigger') {
-    const parsed = automationTriggerSchema.safeParse(block);
-
-    return parsed.success
-      ? { target: { kind: 'trigger', trigger: parsed.data } }
-      : { problem: problemOf(parsed.error) };
-  }
-
-  if (family === 'condition') {
-    const parsed = conditionNodeSchema.safeParse(block);
-
-    return parsed.success
-      ? { target: { kind: 'condition', condition: parsed.data } }
-      : { problem: problemOf(parsed.error) };
-  }
-
-  const parsed = automationActionSchema.safeParse(block);
-
-  return parsed.success
-    ? { target: { kind: 'action', action: parsed.data } }
-    : { problem: problemOf(parsed.error) };
-}
 
 /**
  * The short status a test's answer reads as in the header.

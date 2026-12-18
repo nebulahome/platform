@@ -14,7 +14,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { VacuumActivity } from '@nebulahome/contracts';
+import type { VacuumActivity, VacuumRoom } from '@nebulahome/contracts';
 import { AppIcon, Button, cn } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text } from '@/i18n/messages';
@@ -59,6 +59,65 @@ const ACTIVITIES: Readonly<
   },
 };
 
+/** What the room choice needs. */
+export type VacuumRoomPickProps = {
+  /** The rooms of the robot's map. */
+  readonly rooms: readonly VacuumRoom[];
+
+  /** The rooms picked, in the order they were picked: the order they are cleaned in. */
+  readonly value: readonly string[];
+
+  /** Called with the rooms picked now. */
+  readonly onChange: (value: string[]) => void;
+
+  /** Whether nothing can be picked. */
+  readonly disabled?: boolean;
+};
+
+/**
+ * The rooms of a robot's map as chips, any number picked; a room picked goes to the end of the
+ * order, so the order they were picked in is the order they are cleaned in.
+ *
+ * @param props - See {@link VacuumRoomPickProps}.
+ * @returns The chips.
+ */
+export function VacuumRoomPick(props: VacuumRoomPickProps) {
+  const { t } = useTranslation();
+  const { rooms, value, onChange, disabled = false } = props;
+
+  return (
+    <div
+      role="group"
+      aria-label={t('entity.controls.vacuumControl.rooms', 'Rooms')}
+      className="flex flex-wrap gap-1.5"
+    >
+      {rooms.map((room) => {
+        const isPicked = value.includes(room.id);
+
+        return (
+          <button
+            key={room.id}
+            type="button"
+            aria-pressed={isPicked}
+            disabled={disabled}
+            className={cn(
+              'press h-control-sm rounded-full border px-3 text-ui transition-colors',
+              isPicked
+                ? 'border-primary/50 bg-primary/13 text-primary'
+                : 'border-border-strong bg-surface-raised text-foreground',
+            )}
+            onClick={() => {
+              onChange(isPicked ? value.filter((each) => each !== room.id) : [...value, room.id]);
+            }}
+          >
+            {room.name}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /**
  * Renders the vacuum control.
  *
@@ -87,17 +146,6 @@ export function VacuumControl(props: ControlProps) {
   const isResuming = activity === 'paused' || isHeldByFault;
   const isOut =
     activity === 'cleaning' || activity === 'paused' || activity === 'returning' || isHeldByFault;
-
-  /**
-   * Picks a room, or lets it go.
-   *
-   * @param id - The room.
-   */
-  const toggleRoom = (id: string): void => {
-    setPicked((current) =>
-      current.includes(id) ? current.filter((each) => each !== id) : [...current, id],
-    );
-  };
 
   return (
     <ControlBlock
@@ -184,35 +232,7 @@ export function VacuumControl(props: ControlProps) {
           <p className="text-caption text-foreground-subtle">
             {t('entity.controls.vacuumControl.orOnlySomeRooms', 'Or only some rooms:')}
           </p>
-          <div
-            role="group"
-            aria-label={t('entity.controls.vacuumControl.rooms', 'Rooms')}
-            className="flex flex-wrap gap-1.5"
-          >
-            {rooms.map((room) => {
-              const isPicked = picked.includes(room.id);
-
-              return (
-                <button
-                  key={room.id}
-                  type="button"
-                  aria-pressed={isPicked}
-                  disabled={busy}
-                  className={cn(
-                    'press h-control-sm rounded-full border px-3 text-ui transition-colors',
-                    isPicked
-                      ? 'border-primary/50 bg-primary/13 text-primary'
-                      : 'border-border-strong bg-surface-raised text-foreground',
-                  )}
-                  onClick={() => {
-                    toggleRoom(room.id);
-                  }}
-                >
-                  {room.name}
-                </button>
-              );
-            })}
-          </div>
+          <VacuumRoomPick rooms={rooms} value={picked} disabled={busy} onChange={setPicked} />
           <Button
             className="self-start"
             disabled={busy || picked.length === 0}
