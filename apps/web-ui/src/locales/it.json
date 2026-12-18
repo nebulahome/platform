@@ -133,8 +133,8 @@
       "testingAnActionTakes": "Provare un'azione richiede il permesso di modificare ed eseguire le automazioni",
       "testingTakesTheRight": "Provare richiede il permesso di modificare le automazioni",
       "trueNow": "Ora è vera",
-      "turnOff": "Disattiva",
-      "turnOn": "Attiva"
+      "enable": "Attiva",
+      "disable": "Disattiva"
     },
     "conditionBlocks": {
       "addACondition": "Aggiungi una condizione",
@@ -208,6 +208,7 @@
   },
   "automationCards": {
     "add": "Aggiungi qualcosa da impostare",
+    "chooseEntityFirst": "Scegli prima l'entità: qui compare quello che le puoi impostare.",
     "cmode": {
       "both": "Aspira e lava",
       "bothShort": "Entrambi",
@@ -270,6 +271,7 @@
       "stopNote": "Torna a una luce normale"
     },
     "entity": "Entità",
+    "entityGone": "In casa questa entità non c'è più: scegline un'altra per impostare altro.",
     "fanmode": {
       "label": "Ventola",
       "line": "Auto, bassa, media, alta"
@@ -362,7 +364,6 @@
       "mute": "Muto",
       "unmute": "Riattiva l'audio"
     },
-    "nothingYet": "Ancora niente da impostare: aggiungi qualcosa qui sotto.",
     "nouns": {
       "brightness": "luminosità",
       "effect": "effetto",
@@ -614,7 +615,7 @@
     "importFileNote": "Automazioni da un file .json",
     "lastRuns": "Ultime esecuzioni",
     "notDuplicated": "Non è stata copiata",
-    "on": "Accesa",
+    "on": "Attiva",
     "onCount_many": "{{count}} accese",
     "onCount_one": "{{count}} accesa",
     "onCount_other": "{{count}} accese",
@@ -1234,13 +1235,13 @@
     "block": {
       "copied": "Copiato",
       "copiedNote": "“{{label}}”. Incollalo da un + o da Aggiungi.",
+      "disabled": "Disattivato",
+      "disabledNote": "Resta nell'albero ma viene saltato.",
       "duplicated": "Duplicato",
+      "enabled": "Attivato",
+      "enabledNote": "Viene di nuovo eseguito con l'automazione.",
       "pasted": "Incollato",
-      "removed": "Rimosso",
-      "turnedOff": "Spento",
-      "turnedOffNote": "Resta nell'albero ma viene saltato.",
-      "turnedOn": "Acceso",
-      "turnedOnNote": "Viene di nuovo eseguito con l'automazione."
+      "removed": "Rimosso"
     },
     "branches": {
       "branch": "Ramo {{number}}",
@@ -1330,9 +1331,9 @@
       "missing_one": "Non può partire: manca un'entità",
       "missing_other": "Non può partire: mancano {{count}} entità",
       "neverRan": "Mai eseguita",
-      "off": "Off",
+      "off": "Disattivata",
       "offTitle": "Disattivata: le sue attivazioni vengono ignorate",
-      "on": "On",
+      "on": "Attiva",
       "onTitle": "Attiva: parte quando scattano le sue attivazioni",
       "running": "In esecuzione · dalle {{time}}",
       "saveFirst": "Prima salvala",
@@ -1407,7 +1408,6 @@
           "label": "Applica una scena"
         },
         "sequence": {
-          "description": "Raggruppa blocchi eseguiti in ordine",
           "label": "Sequenza"
         },
         "stop": {
@@ -1550,12 +1550,16 @@
       "close": "Chiudi (Esc)",
       "copy": "Copia",
       "copyKey": "Copia (Ctrl+C)",
+      "disable": "Disattiva",
+      "disabledNote": "Disattivato: saltato quando l'automazione viene eseguita.",
+      "disableTitle": "Tienilo, ma saltalo quando l'automazione viene eseguita",
       "duplicate": "Duplica",
       "duplicateKey": "Duplica (Ctrl+D)",
+      "enable": "Attiva",
+      "enableTitle": "Viene di nuovo eseguito con l'automazione",
       "label": "Il blocco",
       "nameHint": "Facoltativo. Mostrato sull'albero al posto della frase.",
       "nameOnTree": "Nome sull'albero",
-      "offNote": "Spento: saltato quando l'automazione viene eseguita.",
       "removeBlock": "Rimuovi il blocco",
       "removeCondition": "Rimuovi la condizione",
       "removeKey": "Rimuovi (Canc)",
@@ -1563,11 +1567,7 @@
       "test": "Prova",
       "testAgain": "Prova di nuovo",
       "testing": "In prova…",
-      "testTitle": "Esegui solo questo blocco, adesso",
-      "turnOff": "Spegni",
-      "turnOffTitle": "Tienilo, ma saltalo quando l'automazione viene eseguita",
-      "turnOn": "Accendi",
-      "turnOnTitle": "Viene di nuovo eseguito con l'automazione"
+      "testTitle": "Esegui solo questo blocco, adesso"
     },
     "picker": {
       "action": "Qualcosa da fare, o un blocco che contiene altre azioni.",
@@ -1608,8 +1608,8 @@
       "onNote": "Parte ogni volta che scatta una sua attivazione."
     },
     "tags": {
-      "missing": "Mancante",
-      "off": "Spento"
+      "disabled": "Disattivato",
+      "missing": "Mancante"
     },
     "test": {
       "blocksWorked_many": "{{count}} blocchi hanno funzionato",
@@ -9313,6 +9313,7 @@
     "block": {
       "and": "E",
       "close": "Chiudi {{kind}}",
+      "disabled": "Disattivato",
       "dragHint": "Trascina per spostarlo, qui o in un altro blocco - oppure usa le frecce",
       "dropHere": "Rilascia qui",
       "is": "È",
@@ -9323,7 +9324,6 @@
       "negate": "Nega",
       "negateGroup": "Nega il gruppo",
       "not": "NON È",
-      "off": "Disattivato",
       "open": "Apri {{kind}}",
       "or": "O",
       "remove": "Rimuovi {{kind}}"

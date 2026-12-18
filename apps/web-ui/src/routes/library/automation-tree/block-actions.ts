@@ -15,7 +15,7 @@ import {
   copyOf,
   duplicateAt,
   findBlock,
-  isOff,
+  isBlockDisabled,
   pasteAfter,
   removeAt,
   toggleEnabled,
@@ -110,19 +110,19 @@ export function useBlockActions(): BlockActions {
         return;
       }
 
-      const wasOff = isOff(found.place.block);
+      const wasDisabled = isBlockDisabled(found.place.block);
 
       store.getState().edit((current) => toggleEnabled(current, id));
       toast.info(
-        wasOff
+        wasDisabled
           ? {
-              title: t('automationTree.block.turnedOn', 'Turned on'),
-              message: t('automationTree.block.turnedOnNote', 'It runs again with the automation.'),
+              title: t('automationTree.block.enabled', 'Enabled'),
+              message: t('automationTree.block.enabledNote', 'It runs again with the automation.'),
             }
           : {
-              title: t('automationTree.block.turnedOff', 'Turned off'),
+              title: t('automationTree.block.disabled', 'Disabled'),
               message: t(
-                'automationTree.block.turnedOffNote',
+                'automationTree.block.disabledNote',
                 'It stays in the tree but is skipped.',
               ),
             },

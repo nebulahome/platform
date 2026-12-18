@@ -263,7 +263,9 @@ export function Block(props: BlockProps) {
             <BlockNameField rename={rename} kind={kind} />
           </div>
         )}
-        {isDisabled ? <BlockStatus tone="neutral">{t('ui.block.off', 'Off')}</BlockStatus> : null}
+        {isDisabled ? (
+          <BlockStatus tone="neutral">{t('ui.block.disabled', 'Disabled')}</BlockStatus>
+        ) : null}
         {status}
         {negation === undefined ? null : (
           <Segmented
@@ -441,7 +443,9 @@ export function BlockGroup(props: BlockGroupProps) {
             <BlockNameField rename={rename} kind={label} />
           </div>
         )}
-        {isDisabled ? <BlockStatus tone="neutral">{t('ui.block.off', 'Off')}</BlockStatus> : null}
+        {isDisabled ? (
+          <BlockStatus tone="neutral">{t('ui.block.disabled', 'Disabled')}</BlockStatus>
+        ) : null}
         {status}
         <Segmented
           label={t('ui.block.join', 'Join the conditions with')}
@@ -798,8 +802,10 @@ export type BlockAddProps = {
   readonly isWide?: boolean;
 
   /**
-   * Where it sits: at the end of a lane (the default), or on an automation's tree, where it fills
-   * the box the tree gives it, its words centred on the well's ground that hides the line under it.
+   * Where it sits: at the end of a lane (the default), or on an automation's tree, on the well's
+   * ground that hides the line under it. There it is as tall as the box the tree gives it and at
+   * least as wide, wider when its words need it - the box is set for English, a translation is
+   * longer - with the same room on both sides. The box is to centre it: `justify-center`.
    */
   readonly placement?: 'lane' | 'tree';
 
@@ -846,7 +852,10 @@ export function BlockAdd(props: BlockAddProps) {
         'press flex items-center gap-2 border border-dashed border-border-strong text-ui-sm text-foreground-muted transition-colors',
         'focus-visible:shadow-focus focus-visible:outline-none hover:enabled:border-foreground-subtle hover:enabled:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
         placement === 'tree'
-          ? 'size-full justify-center bg-well'
+          ? cn(
+              'h-full w-max min-w-full shrink-0 justify-center bg-well',
+              size === 'small' ? 'px-3' : 'px-4',
+            )
           : cn('h-9.5 px-3.5', isWide ? 'w-full' : 'self-start'),
         size === 'small' ? 'rounded-field' : 'rounded-tile',
       )}

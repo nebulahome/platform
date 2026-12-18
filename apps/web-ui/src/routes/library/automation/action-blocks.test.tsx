@@ -258,18 +258,18 @@ describe('the ⋯ menu', () => {
     expect(seen.then[0]).toEqual({ type: 'scene', sceneKey: 'evening', name: 'Lights down' });
   });
 
-  it('turns a block off and on, keeping it', () => {
+  it('disables a block and enables it again, keeping it', () => {
     renderList([{ type: 'scene', sceneKey: 'evening' }]);
 
     fireEvent.click(screen.getByRole('button', { name: 'More for Apply a scene' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Turn off/u }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Disable/u }));
 
     expect(blockOf('Apply a scene').hasAttribute('data-disabled')).toBe(true);
-    expect(within(blockOf('Apply a scene')).getByText('Off')).toBeTruthy();
+    expect(within(blockOf('Apply a scene')).getByText('Disabled')).toBeTruthy();
     expect(seen.then[0]).toEqual({ type: 'scene', sceneKey: 'evening', isEnabled: false });
 
     fireEvent.click(screen.getByRole('button', { name: 'More for Apply a scene' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: /Turn on/u }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /Enable/u }));
 
     expect(seen.then[0]).toEqual({ type: 'scene', sceneKey: 'evening' });
   });

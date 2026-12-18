@@ -201,7 +201,7 @@ function AutomationLab() {
   const [placeIndex, setPlaceIndex] = useState(0);
   const [hours, setHours] = useState(0);
   const [days, setDays] = useState(0);
-  const [isOff, setOff] = useState(false);
+  const [isDisabled, setDisabled] = useState(false);
   const [isMissing, setMissing] = useState(false);
   const [answer, setAnswer] = useState<LabAnswer>('worked');
   const [takesMs, setTakesMs] = useState(1200);
@@ -227,7 +227,7 @@ function AutomationLab() {
     const block = labBlock(
       kind,
       { entity: build.entity, state: build.state, timeZone: place.timeZone, now },
-      { isOff, isMissing },
+      { isDisabled, isMissing },
     );
     const draft = labDraft(kind, block);
     const store = createEditorStore(draft);
@@ -237,7 +237,7 @@ function AutomationLab() {
     return { build, block, draft, store };
     // The row is compared by its JSON: a new object with the same values is the same entity.
     // eslint-disable-next-line react-hooks/exhaustive-deps -- row is read through rowKey
-  }, [kind, rowKey, isOff, isMissing, place, offset]);
+  }, [kind, rowKey, isDisabled, isMissing, place, offset]);
   const names = 'entityId' in lab.block;
   const trace =
     runNote === 'none' ? null : traceOf(labRun(kind.family, kind.value, runNote), 0, lab.draft);
@@ -461,7 +461,7 @@ function AutomationLab() {
 
               <Panel title="Block">
                 <Line label="Off">
-                  <Switch label="Off" size="small" isOn={isOff} onChange={setOff} />
+                  <Switch label="Disabled" size="small" isOn={isDisabled} onChange={setDisabled} />
                 </Line>
                 {names ? (
                   <Line label="Entity missing">

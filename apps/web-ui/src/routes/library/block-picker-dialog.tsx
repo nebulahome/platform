@@ -56,7 +56,7 @@ function matches(choice: EditorChoice, needle: string): boolean {
  * @returns The dialog.
  */
 export function BlockPickerDialog(props: BlockPickerDialogProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const { isOpen, onClose, title, description, groups, onPick } = props;
   const [search, setSearch] = useState('');
@@ -80,6 +80,9 @@ export function BlockPickerDialog(props: BlockPickerDialogProps) {
     };
   }, [isOpen]);
 
+  // The groups say their choices in the language spoken when they are read: read again when it
+  // changes, as the dialog stays mounted while shut.
+  const { language } = i18n;
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
 
@@ -90,7 +93,9 @@ export function BlockPickerDialog(props: BlockPickerDialogProps) {
           needle === '' ? group.choices : group.choices.filter((choice) => matches(choice, needle)),
       }))
       .filter((group) => group.choices.length > 0);
-  }, [groups, search]);
+    // `language` is what makes the groups' words change.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups, search, language]);
 
   // The choices in reading order, the ones that can be taken only: what the arrows move through.
   const reachable = useMemo(

@@ -110,7 +110,7 @@ export function domainFor(kind: LabKind): EntityDomain {
 /** How the lab's block is set up. */
 export type LabFlags = {
   /** Turned off: the engine skips it. */
-  readonly isOff: boolean;
+  readonly isDisabled: boolean;
 
   /** It names an entity the house does not have. */
   readonly isMissing: boolean;
@@ -152,7 +152,7 @@ export function labBlock(kind: LabKind, context: CardContext, flags: LabFlags): 
         }
       : blank;
 
-  return flags.isOff ? { ...named, isEnabled: false } : named;
+  return flags.isDisabled ? { ...named, isEnabled: false } : named;
 }
 
 /**

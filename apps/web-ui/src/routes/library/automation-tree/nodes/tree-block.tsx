@@ -2,7 +2,7 @@
  * One block on the tree: a node of the Then, or a row of the start card's When and If.
  *
  * Its face is the block's kind over its name or sentence (`block-face.ts`), with its tags: Missing
- * when it names an entity the house does not have, Off when it is turned off. A click selects it,
+ * when it names an entity the house does not have, Disabled when it is. A click selects it,
  * which opens its panel. From far away a node shows one big word.
  */
 import { useStore } from '@xyflow/react';
@@ -14,7 +14,7 @@ import { blockIdOf } from '@/lib/block-ids';
 import type { BlockFamily } from '@/library/block-path';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { faceOf } from '@/routes/library/automation-tree/block-face';
-import { isOff } from '@/routes/library/automation-tree/document-ops';
+import { isBlockDisabled } from '@/routes/library/automation-tree/document-ops';
 import { useEditor } from '@/routes/library/automation-tree/editor-store';
 import { useTests } from '@/routes/library/automation-tree/test/test-store';
 import { useRunTrace } from '@/routes/library/automation-tree/trace/use-run-trace';
@@ -61,7 +61,7 @@ export function TreeBlock(props: TreeBlockProps) {
   const entityId = entityOfBlock(block);
   const isMissing =
     entityId !== undefined && !house.isPending && house.entityOf(entityId) === undefined;
-  const isDisabled = isOff(block);
+  const isDisabled = isBlockDisabled(block);
   const trace = useRunTrace();
   const isTracing = trace !== null;
   const traceTag = trace?.tags.get(id);
@@ -92,7 +92,9 @@ export function TreeBlock(props: TreeBlockProps) {
               <BlockStatus tone="danger">{t('automationTree.tags.missing', 'Missing')}</BlockStatus>
             ) : null}
             {isDisabled ? (
-              <BlockStatus tone="neutral">{t('automationTree.tags.off', 'Off')}</BlockStatus>
+              <BlockStatus tone="neutral">
+                {t('automationTree.tags.disabled', 'Disabled')}
+              </BlockStatus>
             ) : null}
             {traceTag === undefined ? null : (
               <BlockStatus tone={traceTag.tone}>{traceTag.label}</BlockStatus>

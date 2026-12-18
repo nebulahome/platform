@@ -1,7 +1,7 @@
 /**
  * The panel of the selected block (AT6): its head, three tiles - Test or Check now, Duplicate,
- * Copy - the Off note, its Now card, its sections, the name it shows on the tree, and at the foot
- * Turn off or on and Remove.
+ * Copy - the Disabled note, its Now card, the name it shows on the tree, its sections, and at the
+ * foot Disable or Enable and Remove. A block is disabled, not off: off is what a light is.
  *
  * Every change made in it is one step for Undo; a field being typed in is one step per word.
  */
@@ -26,7 +26,7 @@ import { useBlockActions } from '@/routes/library/automation-tree/block-actions'
 import { faceOf } from '@/routes/library/automation-tree/block-face';
 import {
   findBlock,
-  isOff,
+  isBlockDisabled,
   replaceBlock,
   type BlockPlace,
 } from '@/routes/library/automation-tree/document-ops';
@@ -120,7 +120,7 @@ export function BlockPanelHead(props: { readonly id: string }) {
           lane={face.lane}
           size="large"
           glyph={<AppIcon id={face.glyph} size={17} />}
-          isDisabled={isOff(place.block)}
+          isDisabled={isBlockDisabled(place.block)}
         />
       }
       kind={face.kind}
@@ -135,7 +135,7 @@ export function BlockPanelHead(props: { readonly id: string }) {
 
 /**
  * What stays under the block panel's head while its body scrolls (Appendix C §8): the three tiles
- * - Test or Check now, Duplicate, Copy - and the run, test and Off notes.
+ * - Test or Check now, Duplicate, Copy - and the run, test and Disabled notes.
  *
  * @param props - The block, and what tests it.
  * @param props.id - Its id.
@@ -209,7 +209,7 @@ export function BlockPanelTop(props: {
       </ActionTiles>
       <RunNote id={id} />
       <TestNote id={id} />
-      {isOff(place.block) ? (
+      {isBlockDisabled(place.block) ? (
         <div className="mx-4 mb-3.5">
           <Note
             tone="warning"
@@ -221,11 +221,11 @@ export function BlockPanelTop(props: {
                   actions.toggle(id);
                 }}
               >
-                {t('automationTree.panel.turnOn', 'Turn on')}
+                {t('automationTree.panel.enable', 'Enable')}
               </Button>
             }
           >
-            {t('automationTree.panel.offNote', 'Off: skipped when the automation runs.')}
+            {t('automationTree.panel.disabledNote', 'Disabled: skipped when the automation runs.')}
           </Note>
         </div>
       ) : null}
@@ -234,7 +234,7 @@ export function BlockPanelTop(props: {
 }
 
 /**
- * The block panel's body: its Now card, its sections and the name it shows on the tree.
+ * The block panel's body: its Now card, the name it shows on the tree, then its sections.
  *
  * @param props - The block.
  * @param props.id - Its id.
@@ -278,7 +278,6 @@ export function BlockPanelBody(props: { readonly id: string }) {
   return (
     <>
       <BlockNow block={block} family={family} />
-      <SectionsOf place={place} onChange={change} />
       <CanvasPanelSection title={t('automationTree.panel.nameOnTree', 'Name on the tree')}>
         <TextField
           label={t('automationTree.panel.nameOnTree', 'Name on the tree')}
@@ -308,12 +307,13 @@ export function BlockPanelBody(props: { readonly id: string }) {
           }}
         />
       </CanvasPanelSection>
+      <SectionsOf place={place} onChange={change} />
     </>
   );
 }
 
 /**
- * The block panel's foot: Turn off or on, and Remove.
+ * The block panel's foot: Disable or Enable, and Remove.
  *
  * @param props - The block.
  * @param props.id - Its id.
@@ -329,7 +329,7 @@ export function BlockPanelFoot(props: { readonly id: string }) {
     return null;
   }
 
-  const isDisabled = isOff(place.block);
+  const isDisabled = isBlockDisabled(place.block);
 
   return (
     <>
@@ -338,9 +338,9 @@ export function BlockPanelFoot(props: { readonly id: string }) {
         size="compact"
         title={
           isDisabled
-            ? t('automationTree.panel.turnOnTitle', 'It runs again with the automation')
+            ? t('automationTree.panel.enableTitle', 'It runs again with the automation')
             : t(
-                'automationTree.panel.turnOffTitle',
+                'automationTree.panel.disableTitle',
                 'Keep it, but skip it when the automation runs',
               )
         }
@@ -348,10 +348,10 @@ export function BlockPanelFoot(props: { readonly id: string }) {
           actions.toggle(id);
         }}
       >
-        <AppIcon id={isDisabled ? 'power' : 'power-off'} size={14} />
+        <AppIcon id={isDisabled ? 'circle-check' : 'circle-slash'} size={14} />
         {isDisabled
-          ? t('automationTree.panel.turnOn', 'Turn on')
-          : t('automationTree.panel.turnOff', 'Turn off')}
+          ? t('automationTree.panel.enable', 'Enable')
+          : t('automationTree.panel.disable', 'Disable')}
       </Button>
       <span className="grow" />
       {place.slot === null ? null : (

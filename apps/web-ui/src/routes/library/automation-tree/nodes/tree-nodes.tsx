@@ -12,6 +12,7 @@ import {
   BlockLaneHead,
   BlockLaneSection,
   Card,
+  cn,
   laneClass,
 } from '@nebulahome/ui';
 
@@ -154,8 +155,9 @@ export function AddNode(props: TreeNodeProps<'add'>) {
   const { slot, isMain, width, height } = props.data;
 
   return (
+    // A translation longer than the box widens the button evenly on both sides of its centre.
     // eslint-disable-next-line react/forbid-dom-props -- the box the layout gave the button
-    <div className={laneClass('then')} style={{ width, height }}>
+    <div className={cn(laneClass('then'), 'flex justify-center')} style={{ width, height }}>
       <BlockAdd
         placement="tree"
         size={isMain ? 'medium' : 'small'}

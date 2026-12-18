@@ -4,7 +4,8 @@
  * the cards the entity offers that the block does not set yet.
  *
  * Choosing another entity keeps the cards it can still carry and drops the rest; with none left,
- * the first card it offers is added, the likeliest meaning.
+ * the first card it offers is added, the likeliest meaning. What an entity offers is known only
+ * once one is chosen and the house has it: until then a plain line says so where the cards go.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,15 +15,7 @@ import {
   type AutomationAction,
   type CommandStep,
 } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  BlockAdd,
-  Card,
-  CanvasPanelSection,
-  IconButton,
-  Menu,
-  Note,
-} from '@nebulahome/ui';
+import { AppIcon, BlockAdd, Card, CanvasPanelSection, IconButton, Menu } from '@nebulahome/ui';
 
 import { partialEntityId } from '@/library/automation-draft';
 import { hsColor } from '@/library/entity-control';
@@ -123,16 +116,27 @@ export function SetEntitySections(props: BlockSectionsProps<CommandBlock>) {
       </CanvasPanelSection>
       <CanvasPanelSection
         title={t('automationCards.whatToSet', 'What to set')}
-        aside={t('automationCards.used', '{{used}} of {{available}}', {
-          used: block.commands.length,
-          available: available.length,
-        })}
+        {...(entity === undefined
+          ? {
+              note:
+                block.entityId === ''
+                  ? t(
+                      'automationCards.chooseEntityFirst',
+                      'Choose the entity first: what it can be set to shows here.',
+                    )
+                  : t(
+                      'automationCards.entityGone',
+                      'The house no longer has this entity: choose another to set more.',
+                    ),
+            }
+          : {
+              aside: t('automationCards.used', '{{used}} of {{available}}', {
+                used: block.commands.length,
+                available: available.length,
+              }),
+            })}
       >
-        {block.commands.length === 0 ? (
-          <Note tone="warning">
-            {t('automationCards.nothingYet', 'Nothing to set yet: add something below.')}
-          </Note>
-        ) : (
+        {block.commands.length === 0 ? null : (
           <div className="flex flex-col gap-2">
             {block.commands.map((step, index) => {
               const key = cardOf(step);

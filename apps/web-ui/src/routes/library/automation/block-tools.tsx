@@ -6,7 +6,7 @@
  * is the card's tooltip. **Test** tries the block as it is now, saved or not: an action runs -
  * its commands really reach the devices, which the menu says before anybody presses it - a
  * condition is checked against the house, a trigger says whether what it waits for holds or when
- * it next fires. **Turn off** keeps the block and has the engine skip it.
+ * it next fires. **Disable** keeps the block and has the engine skip it.
  *
  * A test's answer is kept by block id (`block-ui.tsx`), so it stays with a block that is moved,
  * and is marked as out of date once the block is changed. A long error never goes in the header
@@ -287,16 +287,16 @@ export function useBlockTools<TBlock extends MetaBlock>(
         },
     {
       label: isDisabled
-        ? t('automation.blockTools.turnOn', 'Turn on')
-        : t('automation.blockTools.turnOff', 'Turn off'),
-      icon: 'power',
+        ? t('automation.blockTools.enable', 'Enable')
+        : t('automation.blockTools.disable', 'Disable'),
+      icon: isDisabled ? 'circle-check' : 'circle-slash',
       description: isDisabled
         ? t('automation.blockTools.itCountsAgainWhen', 'It counts again when the automation runs.')
         : t(
             'automation.blockTools.keptHereAndSkipped',
             'Kept here, and skipped when the automation runs.',
           ),
-      /** Turns the block off, or back on. */
+      /** Disables the block, or enables it again. */
       onSelect: () => {
         onChange(
           (isDisabled ? withoutKey(block, 'isEnabled') : { ...block, isEnabled: false }) as TBlock,

@@ -230,7 +230,8 @@ export function replaceBlock(draft: AutomationDraft, id: string, block: object):
 }
 
 /**
- * The draft with a block turned off, or back on: off is `isEnabled: false`, on is no field.
+ * The draft with a block disabled, or enabled again: disabled is `isEnabled: false`, enabled is
+ * no field.
  *
  * @param draft - The draft.
  * @param id - The block.
@@ -244,22 +245,22 @@ export function toggleEnabled(draft: AutomationDraft, id: string): AutomationDra
   }
 
   if (block.isEnabled === false) {
-    const on: Record<string, unknown> = { ...block };
+    const enabled: Record<string, unknown> = { ...block };
 
-    delete on['isEnabled'];
+    delete enabled['isEnabled'];
 
-    return replaceBlock(draft, id, on);
+    return replaceBlock(draft, id, enabled);
   }
 
   return replaceBlock(draft, id, { ...block, isEnabled: false });
 }
 
 /**
- * Whether a block is turned off.
+ * Whether a block is disabled: kept on the tree, skipped when the automation runs.
  *
  * @param block - The block.
- * @returns True when it is kept but skipped.
+ * @returns True when it is.
  */
-export function isOff(block: object): boolean {
+export function isBlockDisabled(block: object): boolean {
   return (block as { readonly isEnabled?: boolean }).isEnabled === false;
 }

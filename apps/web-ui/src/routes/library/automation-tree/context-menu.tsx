@@ -1,7 +1,7 @@
 /**
  * A block's context menu (Appendix C §4.4, §E14): what a right-click, Shift+F10 or the Menu key
  * opens on a node of the tree or a row of the start card - Open, Test or Check now (Stop the test
- * while one runs), Duplicate, Copy, Paste after (when what was copied goes there), Turn off or on,
+ * while one runs), Duplicate, Copy, Paste after (when what was copied goes there), Disable or Enable,
  * Remove - each with its key.
  */
 import { useTranslation } from 'react-i18next';
@@ -11,7 +11,7 @@ import { ContextMenu, type MenuItem } from '@nebulahome/ui';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { useBlockActions } from '@/routes/library/automation-tree/block-actions';
 import { faceOf } from '@/routes/library/automation-tree/block-face';
-import { findBlock, isOff } from '@/routes/library/automation-tree/document-ops';
+import { findBlock, isBlockDisabled } from '@/routes/library/automation-tree/document-ops';
 import { useEditorStore } from '@/routes/library/automation-tree/editor-store';
 import { untestableOf } from '@/routes/library/automation-tree/panel/block-panel';
 import { useTests } from '@/routes/library/automation-tree/test/test-store';
@@ -53,7 +53,7 @@ export function BlockContextMenu(props: BlockContextMenuProps) {
   const isCheck = place.family !== 'action';
   const isTesting = run?.isRunning === true && run.id === id;
   const untestable = untestableOf(place, t);
-  const isDisabled = isOff(place.block);
+  const isDisabled = isBlockDisabled(place.block);
   const items: MenuItem[] = [
     {
       label: t('automationTree.menu.open', 'Open'),
@@ -119,10 +119,10 @@ export function BlockContextMenu(props: BlockContextMenuProps) {
       : []),
     {
       label: isDisabled
-        ? t('automationTree.panel.turnOn', 'Turn on')
-        : t('automationTree.panel.turnOff', 'Turn off'),
-      icon: isDisabled ? 'power' : 'power-off',
-      /** Turns it off or back on. */
+        ? t('automationTree.panel.enable', 'Enable')
+        : t('automationTree.panel.disable', 'Disable'),
+      icon: isDisabled ? 'circle-check' : 'circle-slash',
+      /** Disables it, or enables it again. */
       onSelect: () => {
         actions.toggle(id);
       },

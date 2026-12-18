@@ -59,7 +59,7 @@ describe('the blocks lab', () => {
     const block = labBlock(
       kind,
       { entity: build.entity, state: build.state, timeZone: 'Europe/Rome', now },
-      { isOff: false, isMissing: false },
+      { isDisabled: false, isMissing: false },
     );
     const store = createEditorStore(labDraft(kind, block));
     const client = new QueryClient({

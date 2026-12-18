@@ -21,7 +21,7 @@ describe('BlockNode', () => {
         summary="Hall light · turn on"
         label="Set entity: Hall light · turn on"
         isSelected
-        statuses={<BlockStatus tone="neutral">Off</BlockStatus>}
+        statuses={<BlockStatus tone="neutral">Disabled</BlockStatus>}
         onSelect={onSelect}
       />,
     );
@@ -29,7 +29,7 @@ describe('BlockNode', () => {
     const node = screen.getByRole('button', { name: 'Set entity: Hall light · turn on' });
 
     expect(node.getAttribute('aria-pressed')).toBe('true');
-    expect(node.textContent).toContain('Off');
+    expect(node.textContent).toContain('Disabled');
 
     fireEvent.click(node);
 

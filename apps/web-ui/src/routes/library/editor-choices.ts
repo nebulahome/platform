@@ -316,12 +316,10 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       ),
       glyph: 'repeat',
     },
+    // Not offered: its blocks run in order as the list they sit in already does. Kept so an
+    // automation that holds one - an import, an older one - still reads and draws.
     sequence: {
       label: defineMessage('automationTree.kinds.action.sequence.label', 'Sequence'),
-      description: defineMessage(
-        'automationTree.kinds.action.sequence.description',
-        'Group blocks that run in order',
-      ),
       glyph: 'list-ordered',
     },
     parallel: {
@@ -549,7 +547,6 @@ export const ACTION_CHOICE_GROUPS: readonly EditorChoiceGroup[] = [
     'for',
     'while',
     'do_while',
-    'sequence',
     'parallel',
     'stop',
   ]),
