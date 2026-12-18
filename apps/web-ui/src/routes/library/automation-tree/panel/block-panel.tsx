@@ -34,6 +34,9 @@ import { useEditor, useEditorStore } from '@/routes/library/automation-tree/edit
 import type { BlockChange } from '@/routes/library/automation-tree/panel/block-sections';
 import { BlockNow } from '@/routes/library/automation-tree/panel/now/block-now';
 import { SectionsOf } from '@/routes/library/automation-tree/panel/sections/sections-of';
+import { TestNote } from '@/routes/library/automation-tree/test/test-note';
+import { useTests } from '@/routes/library/automation-tree/test/test-store';
+import { RunNote } from '@/routes/library/automation-tree/trace/run-note';
 import { unavailableReason } from '@/routes/library/editor-choices';
 
 /**
@@ -148,6 +151,7 @@ export function BlockPanelBody(props: {
   const store = useEditorStore();
   const actions = useBlockActions();
   const place = useBlockPlace(id);
+  const testRun = useTests((state) => state.run);
 
   if (place === null) {
     return null;
@@ -157,6 +161,8 @@ export function BlockPanelBody(props: {
   const name = (block as { readonly name?: string }).name ?? '';
   const isCheck = family !== 'action';
   const untestable = untestableOf(place, t);
+  const isTesting = testRun?.isRunning === true && testRun.id === id;
+  const wasTested = testRun?.isRunning === false && testRun.id === id;
   const sentence = faceOf(
     withoutKey(block as { readonly name?: string }, 'name'),
     family,
@@ -186,17 +192,24 @@ export function BlockPanelBody(props: {
           <ActionTile
             icon={isCheck ? 'flask-conical' : 'play'}
             label={
-              isCheck
-                ? t('automationTree.panel.checkNow', 'Check now')
-                : t('automationTree.panel.test', 'Test')
+              isTesting
+                ? t('automationTree.panel.testing', 'Testing…')
+                : wasTested
+                  ? isCheck
+                    ? t('automationTree.panel.checkAgain', 'Check again')
+                    : t('automationTree.panel.testAgain', 'Test again')
+                  : isCheck
+                    ? t('automationTree.panel.checkNow', 'Check now')
+                    : t('automationTree.panel.test', 'Test')
             }
+            isBusy={isTesting}
             title={
               untestable ??
               (isCheck
                 ? t('automationTree.panel.checkNowTitle', 'See whether it holds right now')
                 : t('automationTree.panel.testTitle', 'Run only this block, now'))
             }
-            disabled={untestable !== undefined || onTest === undefined}
+            disabled={untestable !== undefined || onTest === undefined || isTesting}
             onPress={() => {
               onTest?.(id);
             }}
@@ -220,6 +233,8 @@ export function BlockPanelBody(props: {
           />
         </ActionTiles>
       </div>
+      <RunNote id={id} />
+      <TestNote id={id} />
       {isOff(block) ? (
         <div className="mx-4 mb-3.5">
           <Note

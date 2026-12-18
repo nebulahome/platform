@@ -83,6 +83,7 @@ import {
   type EditorEntry,
   type MorphRect,
 } from '@/routes/library/automation-row';
+import { useMorph } from '@/routes/library/automation-tree/morph';
 import { STARTERS, type StarterKey } from '@/routes/library/automation-tree/starters';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
@@ -186,6 +187,7 @@ export function AutomationsPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const isEditing = useOutlet() !== null;
+  const morphPhase = useMorph((state) => state.phase);
   const can = useSession((state) => state.can);
   const canWrite = can('automation:write');
   const [filter, setFilter] = useListState(AUTOMATION_FILTER_CODEC);
@@ -209,6 +211,16 @@ export function AutomationsPage() {
   const sorted = sortAutomations(shown, paging.sort, paging.direction);
   const rows = paging.rows(sorted);
   const motion = useRowMotion(rows.map((automation) => automation.id));
+  const { elementOf } = motion;
+
+  // The editor closes onto a row of the list as it goes back to it.
+  useEffect(() => {
+    useMorph.setState({ rowOf: elementOf });
+
+    return () => {
+      useMorph.setState({ rowOf: null });
+    };
+  }, [elementOf]);
 
   /** Reads the list again. */
   const reread = async (): Promise<void> => {
@@ -601,7 +613,13 @@ export function AutomationsPage() {
   return (
     <>
       {/* Hidden, so out of the focus order, while the editor is open over it. */}
-      <div className={cn('flex min-w-0 grow', isEditing ? 'invisible' : undefined)}>
+      <div
+        data-automation-list
+        className={cn(
+          'flex min-w-0 grow',
+          isEditing && morphPhase === 'idle' ? 'invisible' : undefined,
+        )}
+      >
         <LibraryImportFlow
           kind="automations"
           takenKeys={items.map((automation) => automation.key)}

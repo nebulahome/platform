@@ -75,6 +75,9 @@ export type EditorState = {
   /** The blocks the last edit put on the tree, which pop in. */
   readonly born: ReadonlySet<string>;
 
+  /** The Code view's text as edited, not applied yet; null while it is the tree's own. */
+  readonly codeText: string | null;
+
   /** History's period, in days, and which runs it shows. */
   readonly historyDays: HistoryDays;
   readonly historyFilter: HistoryFilter;
@@ -156,6 +159,9 @@ export type EditorActions = {
   /** Forgets which blocks were just put on the tree. */
   readonly clearBorn: () => void;
 
+  /** Keeps the Code view's edited text, or null to drop it. */
+  readonly setCodeText: (text: string | null) => void;
+
   /** Sets History's period and filter. */
   readonly setHistory: (change: {
     readonly days?: HistoryDays;
@@ -219,6 +225,7 @@ export function createEditorStore(
     tests: NO_TESTS,
     testRun: null,
     born: NO_BORN,
+    codeText: null,
     historyDays: 7,
     historyFilter: 'all',
 
@@ -387,6 +394,15 @@ export function createEditorStore(
     /** Forgets which blocks were just put on the tree. */
     clearBorn: () => {
       set({ born: NO_BORN });
+    },
+
+    /**
+     * Keeps the Code view's edited text.
+     *
+     * @param text - The text, or null.
+     */
+    setCodeText: (text) => {
+      set({ codeText: text });
     },
 
     /**

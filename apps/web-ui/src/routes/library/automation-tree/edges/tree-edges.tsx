@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { AppIcon, cn, GroupLabel, IconButton, laneClass } from '@nebulahome/ui';
 
 import type { BranchLabel, TreeEdge } from '@/routes/library/automation-tree/layout';
+import { useRunTrace } from '@/routes/library/automation-tree/trace/use-run-trace';
 import { useTreeActions } from '@/routes/library/automation-tree/tree-context';
 import { FAR_ZOOM } from '@/routes/library/automation-tree/tree-view';
 
@@ -30,6 +31,17 @@ type LayerProps = NodeProps & {
  */
 export function EdgesLayerNode(props: LayerProps) {
   const arrow = useId();
+  const trace = useRunTrace();
+
+  /**
+   * Whether the run drawn walked an edge: the block it leads to ran; the trunk, unless the run
+   * was skipped.
+   *
+   * @param dep - The block the edge leads to.
+   * @returns True when it was walked.
+   */
+  const isWalked = (dep: string): boolean =>
+    trace !== null && (dep === '*' ? !trace.isSkipped : trace.tags.has(dep));
 
   return (
     <svg aria-hidden="true" className="tree-edges pointer-events-none size-px overflow-visible">
@@ -56,7 +68,14 @@ export function EdgesLayerNode(props: LayerProps) {
             vectorEffect="non-scaling-stroke"
             className={cn(
               'transition-[stroke] duration-200',
-              edge.isLoop ? 'stroke-lamp/45 [stroke-dasharray:5_5]' : 'stroke-border-strong',
+              edge.isLoop ? '[stroke-dasharray:5_5]' : undefined,
+              trace === null
+                ? edge.isLoop
+                  ? 'stroke-lamp/45'
+                  : 'stroke-border-strong'
+                : isWalked(edge.dep)
+                  ? 'stroke-success/70'
+                  : 'stroke-border',
             )}
             {...(edge.isLoop ? { markerEnd: `url(#${arrow})` } : {})}
           />

@@ -11,7 +11,7 @@ import { create } from 'zustand';
 import type { BlockFamily } from '@/library/block-path';
 
 /** Where the copied block is kept. */
-const STORAGE_KEY = 'nebula.automation.clipboard';
+const STORAGE_KEY = 'nebula.automation-clipboard';
 
 /** The families a block can be of. */
 const FAMILIES: ReadonlySet<string> = new Set(['trigger', 'condition', 'action']);

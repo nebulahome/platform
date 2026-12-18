@@ -1,0 +1,362 @@
+/**
+ * Testing a block from the tree (AT13, §E12, Appendix C §13.1).
+ *
+ * An action or a control block runs now - its commands really reach the devices - and a control
+ * block the branch it would take; waits are skipped. While the engine works, a light runs round
+ * the block under a Testing tag. When it answers, its steps are played back on the tree in the
+ * order they ran, 140 ms apart: each block lights, then gets its tag - Worked, Failed (with a red
+ * flash and a shake), Skipped - and the tested block its own last. A trigger or a condition is
+ * checked against the house and gets one tag: Holds now, Not now, Next · Thu 07:30.
+ *
+ * Every edit of the document lets the tags go, and so does opening the editor again.
+ */
+import { useEffect, useRef } from 'react';
+
+import type { AutomationTestReply, TraceStep } from '@nebulahome/contracts';
+import { toast } from '@nebulahome/ui';
+
+import { translate } from '@/i18n/messages';
+import { blockIdOf } from '@/lib/block-ids';
+import { shortMoment } from '@/lib/cron-words';
+import { toMessage } from '@/lib/error-message';
+import { useReducedMotion } from '@/lib/use-reduced-motion';
+import { cancelAutomationTest, testAutomationBlock } from '@/library/api';
+import { withoutKey } from '@/library/automation-draft';
+import { getBlock } from '@/library/block-path';
+import { useEditorHouse } from '@/routes/library/automation/editor-house';
+import { findBlock } from '@/routes/library/automation-tree/document-ops';
+import { useEditorStore } from '@/routes/library/automation-tree/editor-store';
+import { useTests, type TestTag } from '@/routes/library/automation-tree/test/test-store';
+import { targetOf } from '@/routes/library/automation-tree/test/test-target';
+
+/** How far apart the steps are played back. */
+export const STEP_MS = 140;
+
+/**
+ * The tag a step's result gives its block, or null for none (a cancelled step).
+ *
+ * @param result - How the step ended.
+ * @param reason - Why it failed, when it did.
+ * @param isTested - Whether it is the block tested, whose tag says so.
+ * @returns The tag.
+ */
+export function stepTag(
+  result: TraceStep['result'] | 'ok' | 'partial',
+  reason?: string,
+  isTested = false,
+): TestTag | null {
+  const title = isTested ? undefined : translate('automationTree.test.inLast', 'In the last test');
+
+  switch (result) {
+    case 'ok':
+    case 'partial':
+    case 'true':
+    case 'false': {
+      return {
+        tone: 'success',
+        label: translate('automationTree.test.worked', 'Worked'),
+        outcome: 'worked',
+        ...(title === undefined ? {} : { title }),
+      };
+    }
+    case 'failed':
+    case 'timeout': {
+      return {
+        tone: 'danger',
+        label: translate('automationTree.test.failed', 'Failed'),
+        outcome: 'failed',
+        ...(title === undefined ? {} : { title }),
+        ...(reason === undefined ? {} : { reason }),
+      };
+    }
+    case 'skipped': {
+      return {
+        tone: 'neutral',
+        label: translate('automationTree.test.skipped', 'Skipped'),
+        title: translate('automationTree.test.noWait', 'A test does not wait'),
+        outcome: 'skipped',
+      };
+    }
+    case 'cancelled': {
+      return null;
+    }
+  }
+}
+
+/**
+ * The tag a check of a trigger or a condition gives it.
+ *
+ * @param reply - What the check found.
+ * @param timeZone - The house's zone, for a next moment.
+ * @returns The tag.
+ */
+export function checkTag(reply: AutomationTestReply, timeZone: string): TestTag | null {
+  if (reply.kind === 'condition') {
+    return reply.value
+      ? {
+          tone: 'success',
+          label: translate('automation.blockTools.holdsNow', 'Holds now'),
+          outcome: 'checked',
+        }
+      : {
+          tone: 'neutral',
+          label: translate('automation.blockTools.notNow', 'Not now'),
+          outcome: 'checked',
+        };
+  }
+
+  if (reply.kind !== 'trigger') {
+    return null;
+  }
+
+  if (reply.problem !== undefined) {
+    return {
+      tone: 'warning',
+      label: translate('automation.blockTools.cannotFire', 'Cannot fire'),
+      title: reply.problem,
+      outcome: 'checked',
+      reason: reply.problem,
+    };
+  }
+
+  if (reply.nextAt !== null) {
+    return {
+      tone: 'neutral',
+      label: translate('automation.blockTools.next', 'Next · {{when}}', {
+        when: shortMoment(new Date(reply.nextAt), timeZone),
+      }),
+      title: reply.detail,
+      outcome: 'checked',
+    };
+  }
+
+  return reply.matches === null
+    ? {
+        tone: 'neutral',
+        label: translate('automation.blockTools.tested', 'Tested'),
+        title: reply.detail,
+        outcome: 'checked',
+      }
+    : {
+        tone: reply.matches ? 'success' : 'neutral',
+        label: reply.matches
+          ? translate('automation.blockTools.holdsNow', 'Holds now')
+          : translate('automation.blockTools.notNow', 'Not now'),
+        title: reply.detail,
+        outcome: 'checked',
+      };
+}
+
+/**
+ * The path a test step names, in the document: the tested block's path with the step's own after
+ * it (the engine names the tested block `0`).
+ *
+ * @param testedPath - Where the tested block is.
+ * @param stepPath - The step's path, relative to it.
+ * @returns The path in the document.
+ */
+export function absolutePath(testedPath: string, stepPath: string): string {
+  return `${testedPath}${stepPath.replace(/^\d+/u, '')}`;
+}
+
+/** What tests a block, and stops the test under way. */
+export type BlockTest = {
+  readonly run: (id: string) => void;
+  readonly stop: () => void;
+};
+
+/**
+ * Tests the editor's blocks.
+ *
+ * @returns The test's controls.
+ */
+export function useBlockTest(): BlockTest {
+  const store = useEditorStore();
+  const house = useEditorHouse();
+  const isReduced = useReducedMotion();
+  const timers = useRef<number[]>([]);
+
+  // An edit of the document lets every tag go: they spoke of blocks that may have changed.
+  useEffect(() => {
+    useTests.getState().reset();
+
+    const stopListening = store.subscribe((state, previous) => {
+      if (state.draft !== previous.draft) {
+        for (const timer of timers.current) {
+          window.clearTimeout(timer);
+        }
+
+        timers.current = [];
+        useTests.getState().reset();
+      }
+    });
+
+    return () => {
+      stopListening();
+
+      for (const timer of timers.current) {
+        window.clearTimeout(timer);
+      }
+    };
+  }, [store]);
+
+  /**
+   * Runs something later, forgotten if the tags are let go first.
+   *
+   * @param ms - When.
+   * @param work - What.
+   */
+  const later = (ms: number, work: () => void): void => {
+    timers.current.push(window.setTimeout(work, ms));
+  };
+
+  /**
+   * Plays an action's steps back on the tree.
+   *
+   * @param id - The block tested.
+   * @param testedPath - Where it is.
+   * @param reply - What the engine answered.
+   */
+  const replay = (
+    id: string,
+    testedPath: string,
+    reply: Extract<AutomationTestReply, { kind: 'action' }>,
+  ): void => {
+    const tests = useTests.getState();
+    const draft = store.getState().draft;
+    const steps = reply.steps
+      .filter((step) => step.kind === 'action' && /^\d+\./u.test(step.path))
+      .toSorted((a, b) => new Date(a.at).getTime() - new Date(b.at).getTime());
+    const gap = isReduced ? 0 : STEP_MS;
+
+    steps.forEach((step, index) => {
+      const block = getBlock(draft, absolutePath(testedPath, step.path));
+
+      if (block === undefined) {
+        return;
+      }
+
+      const stepId = blockIdOf(block);
+
+      later(index * gap, () => {
+        if (!isReduced) {
+          useTests.getState().light(stepId, true);
+        }
+      });
+      later(index * gap + gap, () => {
+        const tag = stepTag(step.result, step.error);
+        const state = useTests.getState();
+
+        state.light(stepId, false);
+        state.tag(stepId, tag);
+
+        if (tag?.outcome === 'worked' || tag?.outcome === 'failed') {
+          state.flash(stepId, tag.outcome === 'worked' ? 'success' : 'danger');
+        }
+      });
+    });
+
+    later(steps.length * gap + gap, () => {
+      const state = useTests.getState();
+      const failed = reply.steps.find((step) => step.error !== undefined);
+      // A wait tested on its own is skipped: a test does not wait.
+      const own = reply.steps.find((step) => step.path === '0');
+      const tag =
+        own?.result === 'skipped'
+          ? stepTag('skipped')
+          : stepTag(reply.result, reply.error ?? failed?.error, true);
+
+      state.light(id, false);
+      state.tag(id, tag);
+
+      if (tag?.outcome === 'worked' || tag?.outcome === 'failed') {
+        state.flash(id, tag.outcome === 'worked' ? 'success' : 'danger');
+      }
+    });
+    tests.end(reply);
+  };
+
+  return {
+    /**
+     * Tests a block.
+     *
+     * @param id - The block.
+     */
+    run: (id) => {
+      const place = findBlock(store.getState().draft, id);
+
+      if (place === null) {
+        return;
+      }
+
+      const checked = targetOf(
+        place.family,
+        withoutKey(place.block as { readonly isEnabled?: boolean }, 'isEnabled'),
+      );
+
+      if ('problem' in checked) {
+        toast.warning({
+          title: translate('automationTree.test.notWhole', 'It cannot be tested yet'),
+          message: checked.problem,
+        });
+
+        return;
+      }
+
+      const testId = crypto.randomUUID();
+      const tests = useTests.getState();
+
+      tests.start({ id, testId, isRunning: true, reply: null });
+      tests.tag(id, {
+        tone: 'running',
+        label: translate('automationTree.test.testing', 'Testing'),
+        outcome: 'testing',
+      });
+
+      if (!isReduced) {
+        tests.light(id, true);
+      }
+
+      testAutomationBlock({ testId, target: checked.target }).then(
+        (reply) => {
+          if (useTests.getState().run?.testId !== testId) {
+            return;
+          }
+
+          if (reply.kind === 'action') {
+            replay(id, place.path, reply);
+
+            return;
+          }
+
+          const state = useTests.getState();
+
+          state.light(id, false);
+          state.tag(id, checkTag(reply, house.timeZone));
+          state.end(reply);
+        },
+        (error: unknown) => {
+          if (useTests.getState().run?.testId !== testId) {
+            return;
+          }
+
+          const state = useTests.getState();
+
+          state.light(id, false);
+          state.tag(id, stepTag('failed', toMessage(error), true));
+          state.flash(id, 'danger');
+          state.end(null);
+        },
+      );
+    },
+
+    /** Stops the test under way. */
+    stop: () => {
+      const run = useTests.getState().run;
+
+      if (run?.isRunning === true) {
+        void cancelAutomationTest(run.testId).catch(() => undefined);
+      }
+    },
+  };
+}

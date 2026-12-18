@@ -11,6 +11,9 @@ export type TreeActions = {
   /** Opens the Add picker for a place in a list. */
   readonly pick: (slot: BlockSlot) => void;
 
+  /** Opens a block's context menu at a point. */
+  readonly menu: (id: string, at: { readonly x: number; readonly y: number }) => void;
+
   /** Selects a block, which opens its panel, and brings it into sight. */
   readonly open: (id: string) => void;
 

@@ -8,18 +8,55 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { AutomationView } from '@nebulahome/contracts';
+import type { AutomationRun, AutomationView } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
-import { fetchAutomation, updateAutomation } from '@/library/api';
+import {
+  fetchAutomation,
+  fetchAutomationRuns,
+  testAutomationBlock,
+  updateAutomation,
+} from '@/library/api';
 
 import { TreeEditorPage } from './tree-editor-page';
 
 vi.mock('@/library/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   fetchAutomation: vi.fn(),
+  fetchAutomationRuns: vi.fn(),
+  testAutomationBlock: vi.fn(),
   updateAutomation: vi.fn(),
 }));
+
+/** A run that waited, then stopped. */
+const RUN: AutomationRun = {
+  id: '00000000-0000-4000-8000-0000000000f1',
+  automationId: '00000000-0000-4000-8000-0000000000e1',
+  time: new Date('2026-12-18T17:00:00Z'),
+  trigger: { kind: 'manual' },
+  result: 'success',
+  finishedAt: new Date('2026-12-18T17:00:05Z'),
+  durationMs: 5000,
+  trace: [
+    {
+      path: 'triggers.0',
+      kind: 'trigger',
+      type: 'manual',
+      at: new Date('2026-12-18T17:00:00Z'),
+      durationMs: 0,
+      result: 'ok',
+    },
+    {
+      path: 'then.0',
+      kind: 'action',
+      type: 'wait_duration',
+      at: new Date('2026-12-18T17:00:00Z'),
+      durationMs: 5000,
+      result: 'ok',
+    },
+  ],
+  error: null,
+};
 
 /** An automation with one trigger and two blocks. */
 const EVENING: AutomationView = {
@@ -63,15 +100,17 @@ class NoResize {
 /**
  * Opens the editor on the automation.
  *
+ * @param state - What the list hands the editor as it opens it.
  * @returns The rendered page.
  */
-function openEditor() {
+function openEditor(state?: object) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/automations/${EVENING.id}`]}>
+      <MemoryRouter initialEntries={[{ pathname: `/automations/${EVENING.id}`, state }]}>
         <Routes>
+          <Route path="/automations" element={<p>The list</p>} />
           <Route path="/automations/:automationId" element={<TreeEditorPage />} />
         </Routes>
       </MemoryRouter>
@@ -86,6 +125,10 @@ beforeAll(() => {
 beforeEach(() => {
   vi.mocked(fetchAutomation).mockReset().mockResolvedValue(EVENING);
   vi.mocked(updateAutomation).mockReset().mockResolvedValue(EVENING);
+  vi.mocked(fetchAutomationRuns)
+    .mockReset()
+    .mockResolvedValue({ items: [RUN] });
+  vi.mocked(testAutomationBlock).mockReset();
   useSession.setState({ can: () => true });
 });
 
@@ -148,5 +191,55 @@ describe('the tree editor', () => {
     const added = screen.getAllByRole('button', { name: /^Wait a fixed time:/u })[1];
 
     expect(added?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('removes a block from its context menu', async () => {
+    openEditor();
+
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /^Wait a fixed time:/u }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Remove/u }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /^Wait a fixed time:/u })).toBeNull();
+    });
+  });
+
+  it('asks before leaving with changes, and keeps editing when told', async () => {
+    openEditor();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Wait a fixed time:/u }));
+    fireEvent.keyDown(document, { key: 'Delete' });
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Automations' }));
+
+    expect(await screen.findByText('Leave without saving?')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('heading', { name: 'Leave without saving?' })).toBeNull();
+    });
+    expect(screen.queryByText('The list')).toBeNull();
+  });
+
+  it('tags the blocks a test reached, the tested one last', async () => {
+    vi.mocked(testAutomationBlock).mockResolvedValue({
+      kind: 'action',
+      result: 'ok',
+      durationMs: 10,
+      steps: [],
+    });
+    openEditor();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Wait a fixed time:/u }));
+    fireEvent.click(screen.getByRole('button', { name: /^Test/u }));
+
+    expect(await screen.findByText('Worked')).toBeTruthy();
+  });
+
+  it('draws a run on the tree: what ran is Done', async () => {
+    openEditor({ showRun: 0 });
+
+    await waitFor(() => {
+      expect(screen.getAllByText('Done').length).toBeGreaterThan(0);
+    });
+    expect(screen.getByRole('status').textContent).toContain('Exit');
   });
 });

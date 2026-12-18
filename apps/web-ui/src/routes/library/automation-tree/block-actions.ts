@@ -7,13 +7,16 @@ import { useTranslation } from 'react-i18next';
 
 import { toast } from '@nebulahome/ui';
 
+import { blockIdOf } from '@/lib/block-ids';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { faceOf } from '@/routes/library/automation-tree/block-face';
 import { useBlockClipboard } from '@/routes/library/automation-tree/clipboard';
 import {
+  copyOf,
   duplicateAt,
   findBlock,
   isOff,
+  pasteAfter,
   removeAt,
   toggleEnabled,
 } from '@/routes/library/automation-tree/document-ops';
@@ -25,6 +28,12 @@ export type BlockActions = {
   readonly copy: (id: string) => void;
   readonly toggle: (id: string) => void;
   readonly remove: (id: string) => void;
+
+  /** Pastes the copied block right after a block of its family. */
+  readonly pasteAfter: (id: string) => void;
+
+  /** Whether the copied block can go after a block: the same family. */
+  readonly canPasteAfter: (id: string) => boolean;
 };
 
 /**
@@ -37,6 +46,7 @@ export function useBlockActions(): BlockActions {
   const store = useEditorStore();
   const house = useEditorHouse();
   const copyBlock = useBlockClipboard((state) => state.copy);
+  const copied = useBlockClipboard((state) => state.copied);
 
   /**
    * A block's place and the words it is called by in a toast.
@@ -118,6 +128,37 @@ export function useBlockActions(): BlockActions {
             },
       );
     },
+
+    /**
+     * Pastes the copied block after a block.
+     *
+     * @param id - The block it follows.
+     */
+    pasteAfter: (id) => {
+      const place = findBlock(store.getState().draft, id);
+
+      if (copied === null || place?.family !== copied.family) {
+        return;
+      }
+
+      const block = copyOf(copied.block);
+      const pasted = blockIdOf(block);
+
+      store.getState().edit((current) => pasteAfter(current, id, block, copied.family), {
+        born: [pasted],
+        select: pasted,
+      });
+      toast.success({ title: t('automationTree.block.pasted', 'Pasted') });
+    },
+
+    /**
+     * Whether the copied block can go after a block.
+     *
+     * @param id - The block.
+     * @returns True for the same family.
+     */
+    canPasteAfter: (id) =>
+      copied !== null && findBlock(store.getState().draft, id)?.family === copied.family,
 
     /**
      * Takes a block out, with Undo in the toast.

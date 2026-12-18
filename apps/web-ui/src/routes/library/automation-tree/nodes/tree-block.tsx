@@ -16,6 +16,8 @@ import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { faceOf } from '@/routes/library/automation-tree/block-face';
 import { isOff } from '@/routes/library/automation-tree/document-ops';
 import { useEditor } from '@/routes/library/automation-tree/editor-store';
+import { useTests } from '@/routes/library/automation-tree/test/test-store';
+import { useRunTrace } from '@/routes/library/automation-tree/trace/use-run-trace';
 import { useTreeActions } from '@/routes/library/automation-tree/tree-context';
 import { FAR_ZOOM } from '@/routes/library/automation-tree/tree-view';
 
@@ -60,6 +62,12 @@ export function TreeBlock(props: TreeBlockProps) {
   const isMissing =
     entityId !== undefined && !house.isPending && house.entityOf(entityId) === undefined;
   const isDisabled = isOff(block);
+  const trace = useRunTrace();
+  const isTracing = trace !== null;
+  const traceTag = trace?.tags.get(id);
+  const testTag = useTests((state) => (isTracing ? undefined : state.tags.get(id)));
+  const isLit = useTests((state) => !isTracing && state.lights.has(id));
+  const flash = useTests((state) => (isTracing ? undefined : state.flashes.get(id)));
 
   return (
     <BlockNode
@@ -73,9 +81,12 @@ export function TreeBlock(props: TreeBlockProps) {
       isDisabled={isDisabled}
       isFar={isFar}
       isBorn={isBorn}
+      testLight={isLit}
+      trace={trace === null ? null : traceTag === undefined ? 'dimmed' : 'ran'}
+      flash={flash ?? null}
       label={`${face.kind}: ${face.summary}`}
       statuses={
-        isMissing || isDisabled ? (
+        isMissing || isDisabled || testTag !== undefined || traceTag !== undefined ? (
           <>
             {isMissing ? (
               <BlockStatus tone="danger">{t('automationTree.tags.missing', 'Missing')}</BlockStatus>
@@ -83,11 +94,25 @@ export function TreeBlock(props: TreeBlockProps) {
             {isDisabled ? (
               <BlockStatus tone="neutral">{t('automationTree.tags.off', 'Off')}</BlockStatus>
             ) : null}
+            {traceTag === undefined ? null : (
+              <BlockStatus tone={traceTag.tone}>{traceTag.label}</BlockStatus>
+            )}
+            {testTag === undefined ? null : (
+              <BlockStatus
+                tone={testTag.tone}
+                {...(testTag.title === undefined ? {} : { title: testTag.title })}
+              >
+                {testTag.label}
+              </BlockStatus>
+            )}
           </>
         ) : undefined
       }
       onSelect={() => {
         actions.open(id);
+      }}
+      onMenu={(at) => {
+        actions.menu(id, at);
       }}
     />
   );

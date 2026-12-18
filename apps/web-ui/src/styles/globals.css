@@ -542,3 +542,31 @@
     animation: none;
   }
 }
+
+/* Code over the tree: the canvas fades and draws back, and takes no pointer (Appendix C §13.3). */
+.tree-stage-canvas {
+  transition:
+    opacity 260ms cubic-bezier(0.4, 0, 1, 1),
+    scale 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.tree-stage-canvas[data-view='code'] {
+  opacity: 0;
+  scale: 0.97;
+  pointer-events: none;
+  visibility: hidden;
+  transition:
+    opacity 260ms cubic-bezier(0.4, 0, 1, 1),
+    scale 260ms cubic-bezier(0.4, 0, 1, 1),
+    visibility 0s 260ms;
+}
+
+[data-motion='reduced'] .tree-stage-canvas {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .tree-stage-canvas {
+    transition: none;
+  }
+}

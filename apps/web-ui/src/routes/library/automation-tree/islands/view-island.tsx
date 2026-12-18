@@ -5,6 +5,7 @@
  * History and Details look pressed while their panel is open and no block is selected. Run now
  * runs the saved automation, as a trigger would.
  */
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -13,10 +14,17 @@ import {
   Island,
   IslandDivider,
   OverflowMenu,
+  Segmented,
   type MenuItem,
 } from '@nebulahome/ui';
 
+import { signalled } from '@/lib/signalled';
+import { useViewSwitch } from '@/routes/library/automation-tree/code/use-view-switch';
 import { useEditor, type EditorOverlay } from '@/routes/library/automation-tree/editor-store';
+import { fetchServerSettings, SETTINGS_QUERY_KEYS } from '@/settings/api';
+
+/** The setting that shows the Code view: developer mode (the alias page's rule). */
+const DEVELOPER_MODE = 'system.developer_mode';
 
 /** What the island needs. */
 export type ViewIslandProps = {
@@ -38,6 +46,15 @@ export function ViewIsland(props: ViewIslandProps) {
   const { t } = useTranslation();
   const overlay = useEditor((state) => (state.selectedId === null ? state.overlay : null));
   const openOverlay = useEditor((state) => state.openOverlay);
+  const view = useEditor((state) => state.view);
+  const switchView = useViewSwitch();
+  const settings = useQuery({
+    queryKey: SETTINGS_QUERY_KEYS.server,
+    queryFn: signalled(fetchServerSettings),
+    retry: false,
+  });
+  const isDeveloper =
+    settings.data?.items.find((item) => item.key === DEVELOPER_MODE)?.value === true;
 
   /**
    * Opens a panel, or closes it when it is the one open.
@@ -53,6 +70,23 @@ export function ViewIsland(props: ViewIslandProps) {
       label={t('automationTree.view.label', 'Views and actions')}
       className="absolute top-4 right-4 z-10"
     >
+      {isDeveloper ? (
+        <>
+          <Segmented
+            label={t('automationTree.view.view', 'View')}
+            size="toolbar"
+            options={[
+              { value: 'tree', label: t('automationTree.view.tree', 'Tree'), icon: 'workflow' },
+              { value: 'code', label: t('automationTree.view.code', 'Code'), icon: 'code-xml' },
+            ]}
+            value={view}
+            onChange={(next) => {
+              switchView(next);
+            }}
+          />
+          <IslandDivider />
+        </>
+      ) : null}
       <Button
         variant="bare"
         size="compact"

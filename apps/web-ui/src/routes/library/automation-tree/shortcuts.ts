@@ -4,7 +4,8 @@
  * Escape lets the selection go, or closes the panel, unless a dialog or a menu takes it. Ctrl or ⌘
  * with S saves, even from a field. Outside a field, in the tree: Ctrl+Z undoes, Ctrl+Shift+Z and
  * Ctrl+Y redo; with a block selected Ctrl+D duplicates it and Delete or Backspace removes it; +, -,
- * 0 and 1 zoom in, out, to 100 % and to the whole tree.
+ * 0 and 1 zoom in, out, to 100 % and to the whole tree; Ctrl+C copies the selected block and
+ * Ctrl+V pastes the copied one after it.
  */
 import { useEffect, useRef } from 'react';
 
@@ -17,6 +18,8 @@ export type EditorKeys = {
   readonly onSave: () => void;
   readonly onDuplicate: (id: string) => void;
   readonly onRemove: (id: string) => void;
+  readonly onCopy: (id: string) => void;
+  readonly onPaste: (id: string) => void;
 };
 
 /**
@@ -62,7 +65,7 @@ export function useEditorShortcuts(keys: EditorKeys): void {
      */
     const onKey = (event: KeyboardEvent): void => {
       const state = store.getState();
-      const { view, onSave, onDuplicate, onRemove } = latest.current;
+      const { view, onSave, onDuplicate, onRemove, onCopy, onPaste } = latest.current;
       const isMod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
 
@@ -114,6 +117,19 @@ export function useEditorShortcuts(keys: EditorKeys): void {
       }
 
       const selected = state.selectedId;
+
+      if (selected !== null && isMod && key === 'c') {
+        onCopy(selected);
+
+        return;
+      }
+
+      if (selected !== null && isMod && key === 'v') {
+        event.preventDefault();
+        onPaste(selected);
+
+        return;
+      }
 
       if (selected !== null && isMod && key === 'd') {
         event.preventDefault();

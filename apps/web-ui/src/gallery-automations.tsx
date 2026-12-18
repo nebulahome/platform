@@ -22,6 +22,7 @@ import { TreeEditorPage } from '@/routes/library/automation-tree/tree-editor-pag
 import { AutomationsPage } from '@/routes/library/automations-page';
 import { ScenePage } from '@/routes/library/scene-page';
 import { ScenesPage } from '@/routes/library/scenes-page';
+import { SETTINGS_QUERY_KEYS } from '@/settings/api';
 import { anArea, anEntity } from '@/testing/fixtures';
 
 /**
@@ -401,6 +402,10 @@ function automationCache(automations: readonly AutomationView[]): QueryClient {
   client.setQueryData(LIBRARY_QUERY_KEYS.automations, automations);
   client.setQueryData([...LIBRARY_QUERY_KEYS.automations, EVENING_ID], EVENING);
   client.setQueryData([...LIBRARY_QUERY_KEYS.automationRuns, EVENING_ID], { items: EVENING_RUNS });
+  // Developer mode, for the tree editor's Code view.
+  client.setQueryData(SETTINGS_QUERY_KEYS.server, {
+    items: [{ key: 'system.developer_mode', value: true }],
+  });
   // The tree editor's History reads its runs a page at a time.
   client.setQueryData([...LIBRARY_QUERY_KEYS.automationRuns, EVENING_ID, 'history'], {
     pages: [{ items: EVENING_RUNS }],

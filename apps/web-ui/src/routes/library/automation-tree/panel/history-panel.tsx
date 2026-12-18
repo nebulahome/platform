@@ -4,7 +4,6 @@
  * ran - the one that did not answer marked - why it failed or was skipped, and Show on the tree,
  * which draws it there. Older runs come a page at a time while they are inside the period.
  */
-import { useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import type { AutomationAction, AutomationRun } from '@nebulahome/contracts';
@@ -21,7 +20,6 @@ import {
 } from '@nebulahome/ui';
 
 import { runDay } from '@/lib/format-time';
-import { fetchAutomationRuns, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { getBlock } from '@/library/block-path';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { RunRow } from '@/routes/library/automation/last-runs';
@@ -32,10 +30,8 @@ import {
   type HistoryFilter,
 } from '@/routes/library/automation-tree/editor-store';
 import { useHouseNow } from '@/routes/library/automation-tree/panel/now/use-house-now';
+import { useAutomationRuns } from '@/routes/library/automation-tree/trace/use-run-trace';
 import { CONTROL_KINDS, labelForKind } from '@/routes/library/editor-choices';
-
-/** How many runs a page brings. */
-const PAGE = 50;
 
 /** How many of the blocks a run ran its row opens into. */
 const SHOWN_STEPS = 4;
@@ -50,44 +46,6 @@ const FILTERS: Readonly<Record<Exclude<HistoryFilter, 'all'>, readonly Automatio
     skipped: ['condition_not_met'],
     failed: ['failed', 'timeout'],
   };
-
-/**
- * The runs of an automation, a page at a time.
- *
- * @param automationId - The automation; none while it is new.
- * @returns The query.
- */
-function useRuns(automationId: string | undefined) {
-  return useInfiniteQuery({
-    queryKey: [...LIBRARY_QUERY_KEYS.automationRuns, automationId ?? 'new', 'history'],
-    enabled: automationId !== undefined,
-    initialPageParam: undefined as string | undefined,
-
-    /**
-     * Reads one page.
-     *
-     * @param context - What TanStack Query provides.
-     * @param context.pageParam - Where the page starts.
-     * @param context.signal - Cancels the request.
-     * @returns The page.
-     */
-    queryFn: async ({
-      pageParam,
-      signal,
-    }: {
-      pageParam: string | undefined;
-      signal: AbortSignal;
-    }) => fetchAutomationRuns(automationId ?? '', PAGE, signal, pageParam),
-
-    /**
-     * Where the next page starts.
-     *
-     * @param page - The last page.
-     * @returns Its cursor, or undefined at the end.
-     */
-    getNextPageParam: (page) => page.nextCursor,
-  });
-}
 
 /**
  * History's head: its title, the period, and the close button.
@@ -226,7 +184,7 @@ export function HistoryPanelBody(props: { readonly automationId: string | undefi
   const openRunIndex = useEditor((state) => state.openRunIndex);
   const openRun = useEditor((state) => state.openRun);
   const setHistory = useEditor((state) => state.setHistory);
-  const runs = useRuns(automationId);
+  const runs = useAutomationRuns(automationId);
   const { now } = useHouseNow();
   const since = now.getTime() - days * DAY_MS;
   const all = runs.data?.pages.flatMap((page) => page.items) ?? [];

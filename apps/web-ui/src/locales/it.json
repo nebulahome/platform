@@ -1243,6 +1243,7 @@
       "copied": "Copiato",
       "copiedNote": "“{{label}}”. Incollalo da un + o da Aggiungi.",
       "duplicated": "Duplicato",
+      "pasted": "Incollato",
       "removed": "Rimosso",
       "turnedOff": "Spento",
       "turnedOffNote": "Resta nell'albero ma viene saltato.",
@@ -1262,6 +1263,30 @@
       "then": "Allora"
     },
     "canvas": "L'automazione come albero",
+    "code": {
+      "applied": "Codice applicato",
+      "appliedNote": "Ora l'albero segue il codice.",
+      "changed_many": "{{count}} righe cambiate · applicate quando torni all'albero",
+      "changed_one": "{{count}} riga cambiata · applicata quando torni all'albero",
+      "changed_other": "{{count}} righe cambiate · applicate quando torni all'albero",
+      "copied": "Copiato",
+      "copiedNote": "Il JSON è negli appunti.",
+      "copy": "Copia",
+      "copyRefused": "Il browser ha rifiutato gli appunti",
+      "copyRefusedNote": "Seleziona il testo.",
+      "editorLabel": "Automazione in JSON",
+      "fixFirst": "Prima correggi il codice",
+      "format": "Formatta",
+      "json": "JSON",
+      "label": "Codice",
+      "needsLists": "Servono una lista \"triggers\" e una lista \"then\".",
+      "position": "Rg {{line}}, Col {{column}}",
+      "problem": "Problema",
+      "same": "Uguale all'albero",
+      "saved": "Salvata",
+      "unsaved": "Non salvata",
+      "valid": "Valido"
+    },
     "details": {
       "description": "Descrizione",
       "descriptionPlaceholder": "A cosa serve",
@@ -1320,6 +1345,30 @@
       "running": "In esecuzione · dalle {{time}}",
       "saveFirst": "Prima salvala",
       "untitled": "Nuova automazione"
+    },
+    "import": {
+      "actions_many": "{{count}} azioni",
+      "actions_one": "{{count}} azione",
+      "actions_other": "{{count}} azioni",
+      "added_many": "Aggiunte {{count}} azioni in fondo",
+      "added_one": "Aggiunta {{count}} azione in fondo",
+      "added_other": "Aggiunte {{count}} azioni in fondo",
+      "append": "Aggiungi le sue azioni in fondo",
+      "appendNote": "Tiene quello che c'è; le sue attivazioni e condizioni restano fuori.",
+      "conditions_many": "{{count}} condizioni",
+      "conditions_one": "{{count}} condizione",
+      "conditions_other": "{{count}} condizioni",
+      "import": "Importa",
+      "imported": "Importata",
+      "replace": "Sostituisci tutto",
+      "replaceNote": "Attivazioni, condizioni e azioni diventano quelle del file. Annulla le riporta indietro.",
+      "saveToKeep": "Salva per tenerla.",
+      "summary": "{{name}} · {{triggers}} · {{conditions}} · {{actions}}",
+      "title": "Importa",
+      "triggers_many": "{{count}} attivazioni",
+      "triggers_one": "{{count}} attivazione",
+      "triggers_other": "{{count}} attivazioni",
+      "way": "Cosa fa"
     },
     "kinds": {
       "action": {
@@ -1477,6 +1526,13 @@
         }
       }
     },
+    "leave": {
+      "discard": "Scarta le modifiche",
+      "keep": "Continua a modificare",
+      "note": "Le tue modifiche a {{name}} non sono ancora salvate.",
+      "save": "Salva ed esci",
+      "title": "Uscire senza salvare?"
+    },
     "map": "Mappa",
     "menu": {
       "delete": "Elimina",
@@ -1484,10 +1540,18 @@
       "duplicate": "Duplica",
       "duplicateNote": "Una copia da modificare",
       "export": "Esporta",
-      "exportNote": "Questa automazione come file .json"
+      "exportNote": "Questa automazione come file .json",
+      "import": "Importa…",
+      "importNote": "Porta dentro un file .json",
+      "label": "Il blocco",
+      "open": "Apri",
+      "pasteAfter": "Incolla dopo",
+      "remove": "Rimuovi",
+      "stopTest": "Ferma la prova"
     },
     "notDeleted": "Non è stata eliminata",
     "panel": {
+      "checkAgain": "Controlla di nuovo",
       "checkNow": "Controlla ora",
       "checkNowTitle": "Vedi se vale adesso",
       "close": "Chiudi (Esc)",
@@ -1504,6 +1568,8 @@
       "removeKey": "Rimuovi (Canc)",
       "removeTrigger": "Rimuovi l'attivazione",
       "test": "Prova",
+      "testAgain": "Prova di nuovo",
+      "testing": "In prova…",
       "testTitle": "Esegui solo questo blocco, adesso",
       "turnOff": "Spegni",
       "turnOffTitle": "Tienilo, ma saltalo quando l'automazione viene eseguita",
@@ -1514,6 +1580,7 @@
       "action": "Qualcosa da fare, o un blocco che contiene altre azioni.",
       "addCondition": "Aggiungi una condizione",
       "condition": "Qualcosa che deve valere prima che agisca.",
+      "paste": "Incolla",
       "trigger": "Qualcosa che avvia l'automazione."
     },
     "save": {
@@ -1551,13 +1618,56 @@
       "missing": "Mancante",
       "off": "Spento"
     },
+    "test": {
+      "blocksWorked_many": "{{count}} blocchi hanno funzionato",
+      "blocksWorked_one": "{{count}} blocco ha funzionato",
+      "blocksWorked_other": "{{count}} blocchi hanno funzionato",
+      "failed": "Fallito",
+      "failedLast": "Fallito nell'ultima prova: {{reason}}.",
+      "failedTested": "La prova è fallita: {{reason}}.",
+      "inLast": "Nell'ultima prova",
+      "notWhole": "Non si può ancora provare",
+      "noWait": "Una prova non attende",
+      "ranBranches_many": "Ha eseguito {{count}} rami",
+      "ranBranches_one": "Ha eseguito {{count}} ramo",
+      "ranBranches_other": "Ha eseguito {{count}} rami",
+      "ranOnce": "È stato eseguito una volta",
+      "skipped": "Saltato",
+      "skippedLast": "Saltato nella prova: una prova non attende.",
+      "skippedTested": "Saltato: una prova non attende. I blocchi dopo verrebbero eseguiti subito.",
+      "testing": "In prova",
+      "wentElse": "È andata in Altrimenti",
+      "wentThen": "È andata in Allora",
+      "wentTo": "È andata in “{{branch}}”",
+      "worked": "Ha funzionato",
+      "workedLast": "Ha funzionato nell'ultima prova.",
+      "workedTested": "La prova ha funzionato in {{seconds}} s.{{more}}"
+    },
+    "trace": {
+      "done": "Fatto",
+      "exit": "Esci",
+      "exitTitle": "Torna a modificare",
+      "failed": "Fallito",
+      "failedHere": "Fallita qui nell'esecuzione di {{when}}: {{reason}}.",
+      "label": "L'esecuzione sull'albero",
+      "lastRuns": "Ultime esecuzioni",
+      "newer": "Esecuzione più recente",
+      "notReached": "Non raggiunto nell'esecuzione di {{when}}.",
+      "older": "Esecuzione precedente",
+      "ran": "Eseguito nell'esecuzione di {{when}}.",
+      "stopped": "Fermata qui",
+      "stoppedHere": "L'esecuzione si è fermata qui, in quella di {{when}}: {{reason}}."
+    },
     "unsaved": "Modifiche non salvate",
     "view": {
+      "code": "Codice",
       "details": "Dettagli",
       "history": "Cronologia",
       "label": "Viste e azioni",
       "more": "Altro",
-      "runNow": "Esegui ora"
+      "runNow": "Esegui ora",
+      "tree": "Albero",
+      "view": "Vista"
     },
     "zoom": {
       "fit": "Mostra tutto",
