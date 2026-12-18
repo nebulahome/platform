@@ -9,7 +9,6 @@ import { useTranslation } from 'react-i18next';
 import {
   AppIcon,
   BlockAdd,
-  BlockLaneConnector,
   BlockLaneHead,
   BlockLaneSection,
   Card,
@@ -85,7 +84,8 @@ export function StartCardNode() {
             {t('automationTree.start.addTrigger', 'Add a trigger')}
           </BlockAdd>
         </BlockLaneSection>
-        <BlockLaneConnector />
+        {/* A plain rule across the card between the lanes (mockup .lsep). */}
+        <div aria-hidden="true" className="-mx-4.5 mt-4.5 mb-4 h-px bg-border" />
         <BlockLaneSection
           lane="if"
           glyph={<AppIcon id="list-filter" size={20} />}
