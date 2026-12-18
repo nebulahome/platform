@@ -24,7 +24,7 @@
  * field. What trying it said goes in the header as a short {@link BlockStatus}; anything longer, a
  * failure's message, goes in a {@link BlockNotice} at the top of the open block, never in a row.
  */
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '../lib/cn.js';
@@ -805,6 +805,15 @@ export type BlockAddProps = {
 
   /** On the tree: the trunk's (`medium`, the default) or a branch's smaller one. */
   readonly size?: 'medium' | 'small';
+
+  /** The button, when it opens a menu that hands the focus back to it. */
+  readonly ref?: Ref<HTMLButtonElement>;
+
+  /** Whether the menu it opens is open. */
+  readonly isExpanded?: boolean;
+
+  /** Whether it is out of use: a list that is full. */
+  readonly disabled?: boolean;
 };
 
 /**
@@ -814,15 +823,28 @@ export type BlockAddProps = {
  * @returns The button.
  */
 export function BlockAdd(props: BlockAddProps) {
-  const { children, onClick, isWide = false, placement = 'lane', size = 'medium' } = props;
+  const {
+    children,
+    onClick,
+    isWide = false,
+    placement = 'lane',
+    size = 'medium',
+    ref,
+    isExpanded,
+    disabled = false,
+  } = props;
 
   return (
     <button
+      ref={ref}
       type="button"
+      disabled={disabled}
+      aria-haspopup={isExpanded === undefined ? undefined : 'menu'}
+      aria-expanded={isExpanded}
       onClick={onClick}
       className={cn(
         'press flex items-center gap-2 border border-dashed border-border-strong text-ui-sm text-foreground-muted transition-colors',
-        'hover:border-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none',
+        'focus-visible:shadow-focus focus-visible:outline-none hover:enabled:border-foreground-subtle hover:enabled:text-foreground disabled:cursor-not-allowed disabled:opacity-50',
         placement === 'tree'
           ? 'size-full justify-center bg-well'
           : cn('h-9.5 px-3.5', isWide ? 'w-full' : 'self-start'),

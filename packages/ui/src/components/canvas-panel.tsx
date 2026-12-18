@@ -94,6 +94,9 @@ export type CanvasPanelHeadProps = {
 
   /** What the close button says: "Close (Esc)". */
   readonly closeLabel: string;
+
+  /** A control before the close button, for what the panel shows: History's period. */
+  readonly aside?: ReactNode;
 };
 
 /**
@@ -103,7 +106,7 @@ export type CanvasPanelHeadProps = {
  * @returns The head.
  */
 export function CanvasPanelHead(props: CanvasPanelHeadProps) {
-  const { glyph, kind, title, onClose, closeLabel } = props;
+  const { glyph, kind, title, onClose, closeLabel, aside } = props;
 
   return (
     <div className="flex shrink-0 items-center gap-3 pt-3.5 pr-3 pb-3 pl-4.5">
@@ -123,6 +126,7 @@ export function CanvasPanelHead(props: CanvasPanelHeadProps) {
           {title}
         </h2>
       </div>
+      {aside}
       <IconButton label={closeLabel} onClick={onClose}>
         <AppIcon id="x" size={16} />
       </IconButton>

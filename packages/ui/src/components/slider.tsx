@@ -28,7 +28,7 @@ export type SliderProps = {
   /** What it sets, as its label. */
   readonly label: string;
 
-  /** Whether the label is read to a screen reader only. */
+  /** Whether the label is read to a screen reader only; a bar then has no caption over it. */
   readonly isLabelHidden?: boolean;
 
   /** Where it stands. */
@@ -189,9 +189,12 @@ export function Slider(props: SliderProps) {
   if (look === 'bar') {
     return (
       <div className={cn('flex min-w-0 flex-col gap-1.5', className)}>
-        <span aria-hidden="true" className="text-caption font-medium text-foreground-muted">
-          {caption}
-        </span>
+        {/* Hidden where a heading over it already says it: a card's own title. */}
+        {isLabelHidden ? null : (
+          <span aria-hidden="true" className="text-caption font-medium text-foreground-muted">
+            {caption}
+          </span>
+        )}
         <div
           className={cn('range-bar', gradient !== undefined && 'range-bar--scale')}
           /* eslint-disable-next-line react/forbid-dom-props -- see the note on `groove` above. */

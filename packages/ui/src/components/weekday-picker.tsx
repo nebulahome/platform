@@ -76,7 +76,11 @@ export function WeekdayPicker(props: WeekdayPickerProps) {
     <div
       role="group"
       aria-label={label}
-      className={cn('flex flex-wrap gap-1.5', hasPresets ? undefined : className)}
+      // With its presets, the panel's row: seven equal columns across the field.
+      className={cn(
+        hasPresets ? 'grid grid-cols-7 gap-1' : 'flex flex-wrap gap-1.5',
+        hasPresets ? undefined : className,
+      )}
     >
       {DAYS_OF_WEEK.map((day) => {
         const isChosen = value.includes(day);
@@ -86,7 +90,8 @@ export function WeekdayPicker(props: WeekdayPickerProps) {
             key={day}
             className={cn(
               // The board's day chips: 44 by 34, chosen in the colour of the lane they sit in.
-              'press flex h-8.5 min-w-11 items-center justify-center rounded-field border px-2 text-ui-sm capitalize',
+              'press flex items-center justify-center rounded-field border text-ui-sm capitalize',
+              hasPresets ? 'h-9 min-w-0 px-0' : 'h-8.5 min-w-11 px-2',
               disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer',
               isChosen
                 ? 'border-[color-mix(in_srgb,var(--lane,var(--color-primary))_60%,transparent)] bg-[color-mix(in_srgb,var(--lane,var(--color-primary))_14%,transparent)] text-foreground'
