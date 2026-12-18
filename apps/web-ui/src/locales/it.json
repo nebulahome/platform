@@ -8124,6 +8124,11 @@
       "any": "Qualsiasi",
       "matches": "{{n}} su {{total}} contengono “{{query}}”"
     },
+    "saveBar": {
+      "redo": "Ripeti (Ctrl+Maiusc+Z)",
+      "saveKey": "Salva (Ctrl+S)",
+      "undo": "Annulla (Ctrl+Z)"
+    },
     "setupSteps": {
       "optional": "facoltativo",
       "position": "Passo {{step}} di {{count}}"
