@@ -46,4 +46,31 @@ describe('Segmented', () => {
 
     expect(screen.getByText('Dark')).toBeTruthy();
   });
+
+  it('tints the chosen pill with its lane only when asked', () => {
+    const { container, rerender } = render(
+      <Segmented
+        label="Mode"
+        options={[{ value: 'a', label: 'A' }]}
+        value="a"
+        onChange={vi.fn()}
+      />,
+    );
+    const pill = (): string => container.querySelector('.segment-pill')?.className ?? '';
+
+    expect(pill()).toContain('bg-surface-high');
+    expect(pill()).not.toContain('--lane');
+
+    rerender(
+      <Segmented
+        label="Mode"
+        tone="lane"
+        options={[{ value: 'a', label: 'A' }]}
+        value="a"
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(pill()).toContain('var(--lane)');
+  });
 });

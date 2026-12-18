@@ -70,15 +70,22 @@ const option = cva(
 );
 
 /** The pill sits inside the track's own padding, which differs by size. */
-const pillBox = cva('segment-pill absolute left-0 rounded-pill bg-surface-high', {
+const pillBox = cva('segment-pill absolute left-0 rounded-pill', {
   variants: {
     size: {
       compact: 'top-0.5 bottom-0.5',
       medium: 'top-1 bottom-1',
       toolbar: 'top-0.75 bottom-0.75',
     },
+    tone: {
+      neutral: 'bg-surface-high',
+      // Tinted by the lane it sits in: an automation block's choice, in its block's colour.
+      lane:
+        'bg-[color-mix(in_srgb,var(--lane)_20%,var(--color-surface-high))] ' +
+        'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--lane)_38%,transparent)]',
+    },
   },
-  defaultVariants: { size: 'medium' },
+  defaultVariants: { size: 'medium', tone: 'neutral' },
 });
 
 /** One option. */
@@ -124,6 +131,12 @@ export type SegmentedProps<TValue extends string> = VariantProps<typeof track> &
    * and what the pointer's tooltip says. The dashboard editor's screen widths.
    */
   readonly isIconOnly?: boolean;
+
+  /**
+   * The chosen pill's colour: the surface (the default), or the lane of the automation block it
+   * sits in (`lane`), read from `--lane`, so only inside an element that sets it (`laneClass`).
+   */
+  readonly tone?: 'neutral' | 'lane';
 };
 
 /** Where the pill sits inside the track. */
@@ -152,6 +165,7 @@ export function Segmented<TValue extends string>(props: SegmentedProps<TValue>) 
     className,
     isFilled = false,
     isIconOnly = false,
+    tone = 'neutral',
   } = props;
 
   const name = useId();
@@ -213,7 +227,7 @@ export function Segmented<TValue extends string>(props: SegmentedProps<TValue>) 
             ? { opacity: 0 }
             : { transform: `translateX(${String(pill.left)}px)`, width: pill.width }
         }
-        className={pillBox({ size })}
+        className={pillBox({ size, tone })}
       />
 
       {options.map((choice, index) => {

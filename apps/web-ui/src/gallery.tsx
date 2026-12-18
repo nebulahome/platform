@@ -54,6 +54,7 @@ import {
   HoldButton,
   IconButton,
   IconWell,
+  laneClass,
   Kbd,
   ListRow,
   MenuButton,
@@ -1575,6 +1576,23 @@ function Gallery() {
             value={segment}
             onChange={setSegment}
           />
+          {(['when', 'if', 'then', 'control'] as const).map((lane) => (
+            <div key={lane} className={`${laneClass(lane)} w-80`}>
+              <Segmented
+                label={`In the ${lane} lane`}
+                size="compact"
+                tone="lane"
+                isFilled
+                options={[
+                  { value: 'system', label: 'System' },
+                  { value: 'dark', label: 'Dark' },
+                  { value: 'light', label: 'Light' },
+                ]}
+                value={segment}
+                onChange={setSegment}
+              />
+            </div>
+          ))}
         </Section>
 
         <Section
