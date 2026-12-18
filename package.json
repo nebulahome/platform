@@ -12,6 +12,7 @@
     "build": "turbo run build",
     "dev": "turbo run dev",
     "preview:entity": "pnpm --filter @nebulahome/contracts build && pnpm --filter @nebulahome/web-ui preview:entity",
+    "preview:automation": "pnpm --filter @nebulahome/contracts build && pnpm --filter @nebulahome/web-ui preview:automation",
     "preview:sdk": "turbo run build --filter=@nebulahome/package-sdk && pnpm --filter @nebulahome/web-ui preview:sdk",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint",
