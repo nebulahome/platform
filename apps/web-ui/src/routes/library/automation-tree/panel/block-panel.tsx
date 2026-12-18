@@ -134,21 +134,20 @@ export function BlockPanelHead(props: { readonly id: string }) {
 }
 
 /**
- * The block panel's body.
+ * What stays under the block panel's head while its body scrolls (Appendix C §8): the three tiles
+ * - Test or Check now, Duplicate, Copy - and the run, test and Off notes.
  *
  * @param props - The block, and what tests it.
  * @param props.id - Its id.
  * @param props.onTest - Tests it now; none while tests cannot run here.
- * @returns The body.
+ * @returns The tiles and notes, or nothing once the block is gone.
  */
-export function BlockPanelBody(props: {
+export function BlockPanelTop(props: {
   readonly id: string;
   readonly onTest?: ((id: string) => void) | undefined;
 }) {
   const { id, onTest } = props;
   const { t } = useTranslation();
-  const house = useEditorHouse();
-  const store = useEditorStore();
   const actions = useBlockActions();
   const place = useBlockPlace(id);
   const testRun = useTests((state) => state.run);
@@ -157,12 +156,103 @@ export function BlockPanelBody(props: {
     return null;
   }
 
-  const { block, family } = place;
-  const name = (block as { readonly name?: string }).name ?? '';
-  const isCheck = family !== 'action';
+  const isCheck = place.family !== 'action';
   const untestable = untestableOf(place, t);
   const isTesting = testRun?.isRunning === true && testRun.id === id;
   const wasTested = testRun?.isRunning === false && testRun.id === id;
+
+  return (
+    <>
+      <ActionTiles>
+        <ActionTile
+          icon={isCheck ? 'flask-conical' : 'play'}
+          label={
+            isTesting
+              ? t('automationTree.panel.testing', 'Testing…')
+              : wasTested
+                ? isCheck
+                  ? t('automationTree.panel.checkAgain', 'Check again')
+                  : t('automationTree.panel.testAgain', 'Test again')
+                : isCheck
+                  ? t('automationTree.panel.checkNow', 'Check now')
+                  : t('automationTree.panel.test', 'Test')
+          }
+          isBusy={isTesting}
+          title={
+            untestable ??
+            (isCheck
+              ? t('automationTree.panel.checkNowTitle', 'See whether it holds right now')
+              : t('automationTree.panel.testTitle', 'Run only this block, now'))
+          }
+          disabled={untestable !== undefined || onTest === undefined || isTesting}
+          onPress={() => {
+            onTest?.(id);
+          }}
+        />
+        <ActionTile
+          icon="copy-plus"
+          label={t('automationTree.panel.duplicate', 'Duplicate')}
+          title={t('automationTree.panel.duplicateKey', 'Duplicate (Ctrl+D)')}
+          disabled={place.slot === null}
+          onPress={() => {
+            actions.duplicate(id);
+          }}
+        />
+        <ActionTile
+          icon="copy"
+          label={t('automationTree.panel.copy', 'Copy')}
+          title={t('automationTree.panel.copyKey', 'Copy (Ctrl+C)')}
+          onPress={() => {
+            actions.copy(id);
+          }}
+        />
+      </ActionTiles>
+      <RunNote id={id} />
+      <TestNote id={id} />
+      {isOff(place.block) ? (
+        <div className="mx-4 mb-3.5">
+          <Note
+            tone="warning"
+            action={
+              <Button
+                variant="bare"
+                size="compact"
+                onClick={() => {
+                  actions.toggle(id);
+                }}
+              >
+                {t('automationTree.panel.turnOn', 'Turn on')}
+              </Button>
+            }
+          >
+            {t('automationTree.panel.offNote', 'Off: skipped when the automation runs.')}
+          </Note>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The block panel's body: its Now card, its sections and the name it shows on the tree.
+ *
+ * @param props - The block.
+ * @param props.id - Its id.
+ * @returns The body.
+ */
+export function BlockPanelBody(props: { readonly id: string }) {
+  const { id } = props;
+  const { t } = useTranslation();
+  const house = useEditorHouse();
+  const store = useEditorStore();
+  const place = useBlockPlace(id);
+
+  if (place === null) {
+    return null;
+  }
+
+  const { block, family } = place;
+  const name = (block as { readonly name?: string }).name ?? '';
   const sentence = faceOf(
     withoutKey(block as { readonly name?: string }, 'name'),
     family,
@@ -187,74 +277,6 @@ export function BlockPanelBody(props: {
 
   return (
     <>
-      <div className="px-4 pt-0.5 pb-4">
-        <ActionTiles>
-          <ActionTile
-            icon={isCheck ? 'flask-conical' : 'play'}
-            label={
-              isTesting
-                ? t('automationTree.panel.testing', 'Testing…')
-                : wasTested
-                  ? isCheck
-                    ? t('automationTree.panel.checkAgain', 'Check again')
-                    : t('automationTree.panel.testAgain', 'Test again')
-                  : isCheck
-                    ? t('automationTree.panel.checkNow', 'Check now')
-                    : t('automationTree.panel.test', 'Test')
-            }
-            isBusy={isTesting}
-            title={
-              untestable ??
-              (isCheck
-                ? t('automationTree.panel.checkNowTitle', 'See whether it holds right now')
-                : t('automationTree.panel.testTitle', 'Run only this block, now'))
-            }
-            disabled={untestable !== undefined || onTest === undefined || isTesting}
-            onPress={() => {
-              onTest?.(id);
-            }}
-          />
-          <ActionTile
-            icon="copy-plus"
-            label={t('automationTree.panel.duplicate', 'Duplicate')}
-            title={t('automationTree.panel.duplicateKey', 'Duplicate (Ctrl+D)')}
-            disabled={place.slot === null}
-            onPress={() => {
-              actions.duplicate(id);
-            }}
-          />
-          <ActionTile
-            icon="copy"
-            label={t('automationTree.panel.copy', 'Copy')}
-            title={t('automationTree.panel.copyKey', 'Copy (Ctrl+C)')}
-            onPress={() => {
-              actions.copy(id);
-            }}
-          />
-        </ActionTiles>
-      </div>
-      <RunNote id={id} />
-      <TestNote id={id} />
-      {isOff(block) ? (
-        <div className="mx-4 mb-3.5">
-          <Note
-            tone="warning"
-            action={
-              <Button
-                variant="bare"
-                size="compact"
-                onClick={() => {
-                  actions.toggle(id);
-                }}
-              >
-                {t('automationTree.panel.turnOn', 'Turn on')}
-              </Button>
-            }
-          >
-            {t('automationTree.panel.offNote', 'Off: skipped when the automation runs.')}
-          </Note>
-        </div>
-      ) : null}
       <BlockNow block={block} family={family} />
       <SectionsOf place={place} onChange={change} />
       <CanvasPanelSection title={t('automationTree.panel.nameOnTree', 'Name on the tree')}>
