@@ -45,15 +45,10 @@ import { duplicateAutomation } from '@/library/duplicate-automation';
 import { automationsFile, saveJsonFile } from '@/library/library-file';
 import { runNow } from '@/library/run-now';
 import { useRunningAutomations } from '@/live/use-running-automations';
-import { EditorHouseProvider, useEditorHouse } from '@/routes/library/automation/editor-house';
+import { EditorHouseProvider } from '@/routes/library/automation/editor-house';
 import type { EditorEntry } from '@/routes/library/automation-row';
-import { faceOf } from '@/routes/library/automation-tree/block-face';
-import {
-  duplicateAt,
-  findBlock,
-  insertAt,
-  removeAt,
-} from '@/routes/library/automation-tree/document-ops';
+import { useBlockActions } from '@/routes/library/automation-tree/block-actions';
+import { findBlock, insertAt } from '@/routes/library/automation-tree/document-ops';
 import { EditorSaveBar } from '@/routes/library/automation-tree/editor-save-bar';
 import {
   createEditorStore,
@@ -66,6 +61,7 @@ import { IdentityIsland } from '@/routes/library/automation-tree/islands/identit
 import { ViewIsland } from '@/routes/library/automation-tree/islands/view-island';
 import { ZoomIsland } from '@/routes/library/automation-tree/islands/zoom-island';
 import { layoutTree, START_HEIGHT_GUESS } from '@/routes/library/automation-tree/layout';
+import { EditorPanel } from '@/routes/library/automation-tree/panel/editor-panel';
 import { useEditorShortcuts } from '@/routes/library/automation-tree/shortcuts';
 import { STARTERS, type StarterKey } from '@/routes/library/automation-tree/starters';
 import { TreeCanvas } from '@/routes/library/automation-tree/tree-canvas';
@@ -248,7 +244,6 @@ function Editor(props: EditorProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const store = useEditorStore();
-  const house = useEditorHouse();
   const draft = useEditor((state) => state.draft);
   const selectedId = useEditor((state) => state.selectedId);
   const isPanelOpen = useEditor((state) => state.selectedId !== null || state.overlay !== null);
@@ -494,54 +489,7 @@ function Editor(props: EditorProps) {
       });
   };
 
-  /**
-   * Copies a block right after itself.
-   *
-   * @param id - The block.
-   */
-  const onDuplicate = (id: string): void => {
-    const copied = duplicateAt(store.getState().draft, id);
-
-    if (copied !== null) {
-      store.getState().edit(() => copied.draft, { born: [copied.id], select: copied.id });
-      toast.success({ title: t('automationTree.block.duplicated', 'Duplicated') });
-    }
-  };
-
-  /**
-   * Takes a block out, with Undo in the toast.
-   *
-   * @param id - The block.
-   */
-  const onRemove = (id: string): void => {
-    const place = findBlock(store.getState().draft, id);
-
-    // A block in no list - a wait's trigger - is removed with the block that holds it.
-    if (place === null) {
-      return;
-    }
-
-    if (place.slot === null) {
-      return;
-    }
-
-    const label = faceOf(place.block, place.family, house.names).summary;
-
-    store.getState().edit((current) => removeAt(current, id), {
-      ...(store.getState().selectedId === id ? { select: null } : {}),
-    });
-    toast.info({
-      title: t('automationTree.block.removed', 'Removed'),
-      message: `“${label}”`,
-      action: {
-        label: t('common.undo', 'Undo'),
-        /** Puts it back. */
-        onSelect: () => {
-          store.getState().undo();
-        },
-      },
-    });
-  };
+  const blockActions = useBlockActions();
 
   useEditorShortcuts({
     view,
@@ -549,8 +497,8 @@ function Editor(props: EditorProps) {
     onSave: () => {
       void save();
     },
-    onDuplicate,
-    onRemove,
+    onDuplicate: blockActions.duplicate,
+    onRemove: blockActions.remove,
   });
 
   /** Goes back to the list, which shows the automation's row. */
@@ -711,6 +659,7 @@ function Editor(props: EditorProps) {
         }}
       />
       <ZoomIsland view={view} />
+      <EditorPanel automationId={automationId} />
       <EditorSaveBar
         isSaving={isSaving}
         onDiscard={discard}

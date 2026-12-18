@@ -74,7 +74,17 @@ export type EditorState = {
 
   /** The blocks the last edit put on the tree, which pop in. */
   readonly born: ReadonlySet<string>;
+
+  /** History's period, in days, and which runs it shows. */
+  readonly historyDays: HistoryDays;
+  readonly historyFilter: HistoryFilter;
 };
+
+/** The periods History looks back over, in days. */
+export type HistoryDays = 1 | 7 | 30;
+
+/** Which runs History shows. */
+export type HistoryFilter = 'all' | 'done' | 'skipped' | 'failed';
 
 /** How an edit is made. */
 export type EditOptions = {
@@ -83,7 +93,21 @@ export type EditOptions = {
 
   /** The block to select once it is made; undefined keeps the selection. */
   readonly select?: string | null;
+
+  /**
+   * Typing in one field: edits with the same key within a moment of each other are one step for
+   * Undo, not one per key pressed.
+   */
+  readonly coalesce?: string;
 };
+
+/** How close together two edits of one field are one step for Undo. */
+const COALESCE_MS = 1000;
+
+/** The last edit that asked to be joined with the next, and when. */
+// Kept by the Undo list it left: any other edit, Undo or Redo makes a new list, which ends the join.
+let lastCoalesce: { readonly past: object; readonly key: string; readonly at: number } | null =
+  null;
 
 /** What the editor can do. */
 export type EditorActions = {
@@ -131,6 +155,12 @@ export type EditorActions = {
 
   /** Forgets which blocks were just put on the tree. */
   readonly clearBorn: () => void;
+
+  /** Sets History's period and filter. */
+  readonly setHistory: (change: {
+    readonly days?: HistoryDays;
+    readonly filter?: HistoryFilter;
+  }) => void;
 };
 
 /** The store. */
@@ -189,6 +219,8 @@ export function createEditorStore(
     tests: NO_TESTS,
     testRun: null,
     born: NO_BORN,
+    historyDays: 7,
+    historyFilter: 'all',
 
     /**
      * Changes the document, keeping the version it replaces for Undo.
@@ -204,9 +236,19 @@ export function createEditorStore(
         return;
       }
 
+      const now = Date.now();
+      const isJoined =
+        options.coalesce !== undefined &&
+        lastCoalesce?.past === state.past &&
+        lastCoalesce.key === options.coalesce &&
+        now - lastCoalesce.at < COALESCE_MS;
+      const past = isJoined ? state.past : pushed(state.past, state.draft);
+
+      lastCoalesce =
+        options.coalesce === undefined ? null : { past, key: options.coalesce, at: now };
       set({
         draft: next,
-        past: pushed(state.past, state.draft),
+        past,
         future: [],
         tests: NO_TESTS,
         testRun: null,
@@ -345,6 +387,20 @@ export function createEditorStore(
     /** Forgets which blocks were just put on the tree. */
     clearBorn: () => {
       set({ born: NO_BORN });
+    },
+
+    /**
+     * Sets History's period and filter.
+     *
+     * @param change - What changes.
+     * @param change.days - The period.
+     * @param change.filter - Which runs.
+     */
+    setHistory: (change) => {
+      set({
+        ...(change.days === undefined ? {} : { historyDays: change.days }),
+        ...(change.filter === undefined ? {} : { historyFilter: change.filter }),
+      });
     },
   }));
 }

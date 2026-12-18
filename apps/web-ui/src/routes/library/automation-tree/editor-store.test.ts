@@ -94,3 +94,19 @@ describe('the editor store', () => {
     expect(store.getState().openRunIndex).toBe(3);
   });
 });
+
+describe('typing in one field', () => {
+  it('is one step for Undo, until another edit comes between', () => {
+    const store = createEditorStore(emptyDraft());
+
+    store.getState().edit(rename('a'), { coalesce: 'name' });
+    store.getState().edit(rename('ab'), { coalesce: 'name' });
+    store.getState().edit(rename('abc'), { coalesce: 'name' });
+    expect(store.getState().past).toHaveLength(1);
+    store.getState().edit(rename('x'));
+    store.getState().edit(rename('xy'), { coalesce: 'name' });
+    expect(store.getState().past).toHaveLength(3);
+    store.getState().undo();
+    expect(store.getState().draft.name).toBe('x');
+  });
+});

@@ -401,6 +401,11 @@ function automationCache(automations: readonly AutomationView[]): QueryClient {
   client.setQueryData(LIBRARY_QUERY_KEYS.automations, automations);
   client.setQueryData([...LIBRARY_QUERY_KEYS.automations, EVENING_ID], EVENING);
   client.setQueryData([...LIBRARY_QUERY_KEYS.automationRuns, EVENING_ID], { items: EVENING_RUNS });
+  // The tree editor's History reads its runs a page at a time.
+  client.setQueryData([...LIBRARY_QUERY_KEYS.automationRuns, EVENING_ID, 'history'], {
+    pages: [{ items: EVENING_RUNS }],
+    pageParams: [undefined],
+  });
   client.setQueryData(LIBRARY_QUERY_KEYS.scenes, automations.length === 0 ? [] : [EVENING_SCENE]);
   client.setQueryData(LIBRARY_QUERY_KEYS.aliases, []);
   client.setQueryData(PACKAGE_QUERY_KEYS.list, []);

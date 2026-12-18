@@ -1,0 +1,151 @@
+/**
+ * What can be done to a block from anywhere in the editor - its panel's tiles and foot, the keys,
+ * the context menu: duplicate it, copy it, turn it off or on, remove it. Each says so in a toast;
+ * Remove offers Undo (Appendix C §8).
+ */
+import { useTranslation } from 'react-i18next';
+
+import { toast } from '@nebulahome/ui';
+
+import { useEditorHouse } from '@/routes/library/automation/editor-house';
+import { faceOf } from '@/routes/library/automation-tree/block-face';
+import { useBlockClipboard } from '@/routes/library/automation-tree/clipboard';
+import {
+  duplicateAt,
+  findBlock,
+  isOff,
+  removeAt,
+  toggleEnabled,
+} from '@/routes/library/automation-tree/document-ops';
+import { useEditorStore } from '@/routes/library/automation-tree/editor-store';
+
+/** What can be done to a block, by its id. */
+export type BlockActions = {
+  readonly duplicate: (id: string) => void;
+  readonly copy: (id: string) => void;
+  readonly toggle: (id: string) => void;
+  readonly remove: (id: string) => void;
+};
+
+/**
+ * The actions on the editor's blocks.
+ *
+ * @returns The actions.
+ */
+export function useBlockActions(): BlockActions {
+  const { t } = useTranslation();
+  const store = useEditorStore();
+  const house = useEditorHouse();
+  const copyBlock = useBlockClipboard((state) => state.copy);
+
+  /**
+   * A block's place and the words it is called by in a toast.
+   *
+   * @param id - The block.
+   * @returns Its place and label, or null when it is not there.
+   */
+  const placeOf = (id: string) => {
+    const place = findBlock(store.getState().draft, id);
+
+    return place === null
+      ? null
+      : { place, label: faceOf(place.block, place.family, house.names).summary };
+  };
+
+  return {
+    /**
+     * Copies a block right after itself.
+     *
+     * @param id - The block.
+     */
+    duplicate: (id) => {
+      const copied = duplicateAt(store.getState().draft, id);
+
+      if (copied !== null) {
+        store.getState().edit(() => copied.draft, { born: [copied.id], select: copied.id });
+        toast.success({ title: t('automationTree.block.duplicated', 'Duplicated') });
+      }
+    },
+
+    /**
+     * Copies a block to the clipboard.
+     *
+     * @param id - The block.
+     */
+    copy: (id) => {
+      const found = placeOf(id);
+
+      if (found !== null) {
+        copyBlock({ family: found.place.family, block: found.place.block });
+        toast.success({
+          title: t('automationTree.block.copied', 'Copied'),
+          message: t(
+            'automationTree.block.copiedNote',
+            '“{{label}}”. Paste it from any + or Add.',
+            { label: found.label },
+          ),
+        });
+      }
+    },
+
+    /**
+     * Turns a block off, or back on.
+     *
+     * @param id - The block.
+     */
+    toggle: (id) => {
+      const found = placeOf(id);
+
+      if (found === null) {
+        return;
+      }
+
+      const wasOff = isOff(found.place.block);
+
+      store.getState().edit((current) => toggleEnabled(current, id));
+      toast.info(
+        wasOff
+          ? {
+              title: t('automationTree.block.turnedOn', 'Turned on'),
+              message: t('automationTree.block.turnedOnNote', 'It runs again with the automation.'),
+            }
+          : {
+              title: t('automationTree.block.turnedOff', 'Turned off'),
+              message: t(
+                'automationTree.block.turnedOffNote',
+                'It stays in the tree but is skipped.',
+              ),
+            },
+      );
+    },
+
+    /**
+     * Takes a block out, with Undo in the toast.
+     *
+     * @param id - The block.
+     */
+    remove: (id) => {
+      const found = placeOf(id);
+
+      // A block in no list - a wait's trigger - goes with the block that holds it.
+      if (found?.place.slot === null || found === null) {
+        return;
+      }
+
+      store.getState().edit((current) => removeAt(current, id), {
+        ...(store.getState().selectedId === id ? { select: null } : {}),
+      });
+      toast.info({
+        title: t('automationTree.block.removed', 'Removed'),
+        message: `“${found.label}”`,
+        action: {
+          label: t('common.undo', 'Undo'),
+          /** Puts it back. */
+          onSelect: () => {
+            store.getState().undo();
+          },
+        },
+      });
+    },
+  };
+}

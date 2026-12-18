@@ -7,7 +7,7 @@
  * run starts and ends.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { AutomationRun, TraceStep } from '@nebulahome/contracts';
@@ -78,16 +78,30 @@ export function LastRuns(props: LastRunsProps) {
   );
 }
 
+/** What a run's row needs. */
+export type RunRowProps = {
+  readonly run: AutomationRun;
+
+  /** Whether it is open, when its list keeps one open (History); its own otherwise. */
+  readonly isOpen?: boolean;
+
+  /** Opens or closes it, when its list keeps one open. */
+  readonly onToggle?: () => void;
+
+  /** What it opens into; its trace by default. */
+  readonly children?: ReactNode;
+};
+
 /**
  * One run, which opens into its trace.
  *
- * @param props - The run.
- * @param props.run - The run.
+ * @param props - See {@link RunRowProps}.
  * @returns The row.
  */
-function RunRow(props: { readonly run: AutomationRun }) {
-  const { run } = props;
-  const [isOpen, setOpen] = useState(false);
+export function RunRow(props: RunRowProps) {
+  const { run, children, onToggle } = props;
+  const [isOwnOpen, setOwnOpen] = useState(false);
+  const isOpen = props.isOpen ?? isOwnOpen;
   const outcome = runOutcome(run.result);
 
   return (
@@ -97,7 +111,11 @@ function RunRow(props: { readonly run: AutomationRun }) {
         aria-expanded={isOpen}
         title={absoluteTime(run.time)}
         onClick={() => {
-          setOpen((open) => !open);
+          if (onToggle === undefined) {
+            setOwnOpen((open) => !open);
+          } else {
+            onToggle();
+          }
         }}
         className="flex w-full items-center gap-2.5 px-5.5 py-3 text-left transition-colors hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:outline-none"
       >
@@ -127,9 +145,7 @@ function RunRow(props: { readonly run: AutomationRun }) {
           )}
         />
       </button>
-      <Collapse isOpen={isOpen}>
-        <Trace steps={run.trace} />
-      </Collapse>
+      <Collapse isOpen={isOpen}>{children ?? <Trace steps={run.trace} />}</Collapse>
     </li>
   );
 }
@@ -140,7 +156,7 @@ function RunRow(props: { readonly run: AutomationRun }) {
  * @param run - The run.
  * @returns The line.
  */
-function triggerLine(run: AutomationRun): string {
+export function triggerLine(run: AutomationRun): string {
   switch (run.trigger.kind) {
     case 'manual': {
       return translate('automation.lastRuns.runByHand', 'Run by hand');
