@@ -1086,6 +1086,25 @@
   }
 }
 
+/* Nothing left to save: it sinks back as it rose, the fade done first. */
+.save-bar-canvas[data-leaving] {
+  animation:
+    save-bar-sink 360ms cubic-bezier(0.16, 1, 0.3, 1) forwards,
+    save-bar-fade 220ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes save-bar-sink {
+  to {
+    translate: 0 28px;
+  }
+}
+
+@keyframes save-bar-fade {
+  to {
+    opacity: 0;
+  }
+}
+
 /* A run going on breathes; a run that has just appeared grows up from the baseline. */
 .run-strip-live {
   animation: run-strip-beat 1.4s ease-in-out infinite;
@@ -1161,6 +1180,10 @@
   animation: none;
 }
 
+[data-motion='reduced'] .save-bar-canvas[data-leaving] {
+  visibility: hidden;
+}
+
 @media (prefers-reduced-motion: reduce) {
   :root:not([data-motion='full']) :is(.canvas-panel, .canvas-panel-open) {
     transition: none;
@@ -1168,6 +1191,10 @@
 
   :root:not([data-motion='full']) :is(.canvas-panel-view, .save-bar-canvas) {
     animation: none;
+  }
+
+  :root:not([data-motion='full']) .save-bar-canvas[data-leaving] {
+    visibility: hidden;
   }
 }
 

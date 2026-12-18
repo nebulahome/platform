@@ -40,6 +40,12 @@ export type SaveBarProps = {
   /** Its words in place of the count's: "Unsaved changes". */
   readonly label?: string;
 
+  /**
+   * On a canvas, the bar is going away: it sinks and fades (360 ms) and takes no clicks. Whoever
+   * shows it keeps it mounted that long.
+   */
+  readonly isLeaving?: boolean;
+
   /** Undo and Redo, before Discard: a document edited step by step. */
   readonly history?: {
     readonly canUndo: boolean;
@@ -67,11 +73,15 @@ export function SaveBar(props: SaveBarProps) {
     placement = 'page',
     label,
     history,
+    isLeaving = false,
   } = props;
 
   if (placement === 'canvas') {
     return (
-      <div className="save-bar-canvas absolute bottom-4 left-1/2 z-11 flex -translate-x-1/2 items-center gap-1 rounded-pill border border-border-strong bg-glass py-1.5 pr-1.5 pl-4 shadow-[var(--shadow-float),var(--shadow-edge)] backdrop-blur-[18px] backdrop-saturate-[1.3]">
+      <div
+        {...(isLeaving ? { 'data-leaving': '', inert: true } : {})}
+        className="save-bar-canvas absolute bottom-4 left-1/2 z-11 flex -translate-x-1/2 items-center gap-1 rounded-pill border border-border-strong bg-glass py-1.5 pr-1.5 pl-4 shadow-[var(--shadow-float),var(--shadow-edge)] backdrop-blur-[18px] backdrop-saturate-[1.3]"
+      >
         <span aria-hidden="true" className="size-1.75 shrink-0 rounded-full bg-warning" />
         <span className="mr-2.5 ml-2 text-ui-sm whitespace-nowrap text-foreground">
           {label ??
