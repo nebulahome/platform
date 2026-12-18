@@ -6,14 +6,24 @@ import { useState } from 'react';
 
 import {
   AppIcon,
+  BlockGlyph,
   BlockLaneHead,
   BlockNode,
   BlockStatus,
   Button,
+  CanvasPanel,
+  CanvasPanelHead,
+  CanvasPanelSection,
   DayStrip,
+  IconButton,
+  Island,
+  IslandDivider,
   laneClass,
   NowCard,
   ReadingBar,
+  SaveBar,
+  Segmented,
+  Switch,
 } from '@nebulahome/ui';
 
 /**
@@ -279,6 +289,183 @@ export function NowCardSample() {
           middle="now 20.5 °C"
         />
       </div>
+    </div>
+  );
+}
+
+/**
+ * The editor's stage in small: its islands over a dotted canvas, its panel sliding in from the
+ * right with a block, the details or the history, and the save bar rising at the bottom.
+ *
+ * @returns The sample.
+ */
+export function CanvasStageSample() {
+  const [view, setView] = useState<'block' | 'details' | 'history' | null>('block');
+  const [isDirty, setDirty] = useState(true);
+  const [isOn, setOn] = useState(true);
+  const [mode, setMode] = useState('tree');
+
+  /**
+   * Opens a view of the panel, or closes it when it is the one open.
+   *
+   * @param next - Which.
+   * @returns What the press does.
+   */
+  const toggle = (next: 'details' | 'history') => () => {
+    setView(view === next ? null : next);
+  };
+
+  return (
+    <div className="relative h-130 w-full overflow-hidden rounded-[20px] border border-border-strong bg-well bg-[radial-gradient(circle_at_1px_1px,rgb(128_132_166/0.15)_1px,transparent_0)] bg-size-[22px_22px]">
+      <Island label="Automation" className="absolute top-4 left-4 pr-2">
+        <IconButton label="Back to Automations">
+          <AppIcon id="chevron-left" size={16} />
+        </IconButton>
+        <IslandDivider />
+        <span className="flex size-8 items-center justify-center rounded-field border border-border-strong bg-surface-raised text-foreground-muted">
+          <AppIcon id="moon" size={16} />
+        </span>
+        <span className="flex flex-col pr-2 pl-1 leading-tight">
+          <b className="text-title font-medium whitespace-nowrap">Evening arrival</b>
+          <small className="text-caption text-foreground-subtle">
+            Last run today 18:42 · 20 blocks
+          </small>
+        </span>
+        <IslandDivider />
+        <Switch label="Enabled" size="small" isOn={isOn} onChange={setOn} />
+        <span className="min-w-5.5 text-ui-sm text-foreground-muted">{isOn ? 'On' : 'Off'}</span>
+      </Island>
+      <Island label="Views" className="absolute top-4 right-4">
+        <Segmented
+          label="View"
+          size="toolbar"
+          options={[
+            { value: 'tree', label: 'Tree', icon: 'workflow' },
+            { value: 'code', label: 'Code', icon: 'code-xml' },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
+        <IslandDivider />
+        <Button
+          variant="bare"
+          size="compact"
+          isPressed={view === 'history'}
+          onClick={toggle('history')}
+        >
+          <AppIcon id="rotate-ccw-clock" size={14} />
+          History
+        </Button>
+        <Button
+          variant="bare"
+          size="compact"
+          isPressed={view === 'details'}
+          onClick={toggle('details')}
+        >
+          <AppIcon id="sliders-horizontal" size={14} />
+          Details
+        </Button>
+        <IslandDivider />
+        <Button
+          variant="ghost"
+          size="compact"
+          onClick={() => {
+            setView('block');
+          }}
+        >
+          <AppIcon id="play" size={14} />
+          Run now
+        </Button>
+      </Island>
+      <CanvasPanel
+        isOpen={view !== null}
+        label={view ?? 'Panel'}
+        viewKey={view ?? 'none'}
+        className="absolute top-20 right-4 bottom-4 z-12"
+        head={
+          view === 'block' ? (
+            <CanvasPanelHead
+              glyph={
+                <BlockGlyph lane="then" size="large" glyph={<AppIcon id="lightbulb" size={17} />} />
+              }
+              kind="Set entity"
+              title="Living room ceiling · brightness 70%, 2700 K"
+              closeLabel="Close (Esc)"
+              onClose={() => {
+                setView(null);
+              }}
+            />
+          ) : (
+            <CanvasPanelHead
+              title={view === 'history' ? 'History' : 'Details'}
+              closeLabel="Close (Esc)"
+              onClose={() => {
+                setView(null);
+              }}
+            />
+          )
+        }
+        foot={
+          view === 'block' ? (
+            <>
+              <Button variant="ghost" size="compact">
+                <AppIcon id="power-off" size={14} />
+                Turn off
+              </Button>
+              <span className="grow" />
+              <Button variant="danger" size="compact">
+                <AppIcon id="trash-2" size={14} />
+                Remove block
+              </Button>
+            </>
+          ) : undefined
+        }
+      >
+        <div className={laneClass('then')}>
+          <NowCard
+            tone="lane"
+            icon={<AppIcon id="lightbulb" size={19} />}
+            label="Right now"
+            value="On · 70 %"
+            note="The lamp is on."
+          />
+          <CanvasPanelSection title="Entity">
+            <span className="text-ui text-foreground-muted">The entity field goes here.</span>
+          </CanvasPanelSection>
+          <CanvasPanelSection
+            title="What to set"
+            aside="2 of 5"
+            note="Cards are listed in the order they are sent."
+          >
+            <span className="text-ui text-foreground-muted">The capability cards go here.</span>
+          </CanvasPanelSection>
+        </div>
+      </CanvasPanel>
+      {isDirty ? (
+        <SaveBar
+          placement="canvas"
+          count={1}
+          label="Unsaved changes"
+          history={{ canUndo: true, canRedo: false, onUndo: IGNORE, onRedo: IGNORE }}
+          onDiscard={() => {
+            setDirty(false);
+          }}
+          onSave={() => {
+            setDirty(false);
+          }}
+        />
+      ) : (
+        <Button
+          variant="ghost"
+          size="compact"
+          className="absolute bottom-4 left-1/2 -translate-x-1/2"
+          onClick={() => {
+            setDirty(true);
+          }}
+        >
+          Make a change
+        </Button>
+      )}
     </div>
   );
 }

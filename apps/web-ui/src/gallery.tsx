@@ -1264,6 +1264,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Canvas panel, islands, canvas save bar"
+          note="The editor's stage: glass islands over the canvas (arrow keys move between their controls), the panel sliding in from the right with a block, the details or the history (History and Details show they are open), and the save bar rising at the bottom with Undo and Redo."
+        >
+          <AutomationKit.CanvasStageSample />
+        </Section>
+
+        <Section
           title="Context menu"
           note="Opened at a point: right-click the block, or focus it and press Shift+F10 or the Menu key. A muted heading names what it acts on; shortcuts sit at the row's end."
         >

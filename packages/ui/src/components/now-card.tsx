@@ -64,6 +64,8 @@ export function NowCard(props: NowCardProps) {
       aria-label={label}
       className={cn(
         TONE_COLOUR[tone],
+        // Read by the panel section after it, which then drops its hairline.
+        'now-card',
         // What its pictures read: a darker track, the tone for their marks, the card's ground.
         '[--now-ground:var(--color-surface-raised)] [--now-mark:var(--tone)] [--now-track:rgb(5_6_12/0.45)]',
         'mx-4 mt-0.5 mb-3 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1',

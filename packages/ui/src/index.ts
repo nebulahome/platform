@@ -345,3 +345,12 @@ export {
   type ReadingBarProps,
   type ReadingBarZoneTone,
 } from './components/reading-bar.js';
+export {
+  CanvasPanel,
+  CanvasPanelHead,
+  CanvasPanelSection,
+  type CanvasPanelHeadProps,
+  type CanvasPanelProps,
+  type CanvasPanelSectionProps,
+} from './components/canvas-panel.js';
+export { Island, IslandDivider, type IslandProps } from './components/island.js';
