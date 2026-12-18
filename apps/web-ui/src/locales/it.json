@@ -8153,6 +8153,14 @@
       "close": "Chiudi",
       "region": "Notifiche"
     },
+    "weekdayPicker": {
+      "everyDay": "Ogni giorno",
+      "pickEveryDay": "Ogni giorno",
+      "pickWeekdays": "Feriali",
+      "pickWeekend": "Fine settimana",
+      "weekdays": "Giorni feriali",
+      "weekends": "Fine settimana"
+    },
     "wizardSteps": {
       "done": ", completato",
       "label": "Passi"

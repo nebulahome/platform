@@ -5,9 +5,13 @@
  * stand out. Each chip is a checkbox - or a radio, choosing one - hidden behind its label, so the
  * keyboard and a screen reader get the control they expect.
  */
+import { useTranslation } from 'react-i18next';
+
 import { DAYS_OF_WEEK, type DayOfWeek } from '@nebulahome/contracts';
 
 import { cn } from '../lib/cn.js';
+
+import { Button } from './button.js';
 
 /** What the picker needs. */
 export type WeekdayPickerProps = {
@@ -25,7 +29,30 @@ export type WeekdayPickerProps = {
 
   readonly disabled?: boolean;
   readonly className?: string;
+
+  /**
+   * A line under the days: the days chosen in words, and Weekdays, Weekend and Every day to
+   * choose them at once. None chosen reads as every day.
+   */
+  readonly hasPresets?: boolean;
 };
+
+/** Monday to Friday. */
+const WEEKDAYS: readonly DayOfWeek[] = DAYS_OF_WEEK.slice(0, 5);
+
+/** Saturday and Sunday. */
+const WEEKEND: readonly DayOfWeek[] = DAYS_OF_WEEK.slice(5);
+
+/**
+ * Whether two lists hold the same days.
+ *
+ * @param days - Some days.
+ * @param others - Other days.
+ * @returns True when both hold exactly the same.
+ */
+function isSameDays(days: readonly DayOfWeek[], others: readonly DayOfWeek[]): boolean {
+  return days.length === others.length && others.every((day) => days.includes(day));
+}
 
 /**
  * Renders the picker.
@@ -34,10 +61,23 @@ export type WeekdayPickerProps = {
  * @returns The chips.
  */
 export function WeekdayPicker(props: WeekdayPickerProps) {
-  const { label, value, onChange, isSingle = false, disabled = false, className } = props;
+  const { t } = useTranslation();
+  const {
+    label,
+    value,
+    onChange,
+    isSingle = false,
+    disabled = false,
+    className,
+    hasPresets = false,
+  } = props;
 
-  return (
-    <div role="group" aria-label={label} className={cn('flex flex-wrap gap-1.5', className)}>
+  const days = (
+    <div
+      role="group"
+      aria-label={label}
+      className={cn('flex flex-wrap gap-1.5', hasPresets ? undefined : className)}
+    >
       {DAYS_OF_WEEK.map((day) => {
         const isChosen = value.includes(day);
 
@@ -77,6 +117,48 @@ export function WeekdayPicker(props: WeekdayPickerProps) {
           </label>
         );
       })}
+    </div>
+  );
+
+  if (!hasPresets) {
+    return days;
+  }
+
+  const words =
+    value.length === 0 || value.length === DAYS_OF_WEEK.length
+      ? t('ui.weekdayPicker.everyDay', 'Every day')
+      : isSameDays(value, WEEKDAYS)
+        ? t('ui.weekdayPicker.weekdays', 'Weekdays')
+        : isSameDays(value, WEEKEND)
+          ? t('ui.weekdayPicker.weekends', 'Weekends')
+          : DAYS_OF_WEEK.filter((day) => value.includes(day))
+              .map((day) => `${day.charAt(0).toUpperCase()}${day.slice(1, 3)}`)
+              .join(', ');
+  const presets = [
+    { key: 'weekdays', name: t('ui.weekdayPicker.pickWeekdays', 'Weekdays'), chosen: WEEKDAYS },
+    { key: 'weekend', name: t('ui.weekdayPicker.pickWeekend', 'Weekend'), chosen: WEEKEND },
+    { key: 'every', name: t('ui.weekdayPicker.pickEveryDay', 'Every day'), chosen: [] },
+  ] as const;
+
+  return (
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      {days}
+      <div className="flex items-center gap-1 text-caption text-foreground-subtle">
+        <span className="mr-auto">{words}</span>
+        {presets.map((preset) => (
+          <Button
+            key={preset.key}
+            variant="bare"
+            size="compact"
+            disabled={disabled}
+            onClick={() => {
+              onChange([...preset.chosen]);
+            }}
+          >
+            {preset.name}
+          </Button>
+        ))}
+      </div>
     </div>
   );
 }
