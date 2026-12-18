@@ -26,7 +26,7 @@ const BODY = {
  * @returns The error.
  */
 const taken = (): ApiError =>
-  new ApiError({ code: 'conflict', status: 409, message: 'An automation already has that key' });
+  new ApiError({ code: 'CONFLICT', status: 409, message: 'An automation already has that key' });
 
 describe('createWithFreeKey', () => {
   it('steps the key past those taken', async () => {
