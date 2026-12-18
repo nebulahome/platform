@@ -1,6 +1,6 @@
 {
   "name": "@nebulahome/ui-contract",
-  "version": "2026.12.0-alpha.4",
+  "version": "2026.12.0-alpha.5",
   "private": true,
   "description": "What both SDKs' interfaces share: the hooks, components and cards the NebulaHome interface lends, and the browser build core. Bundled into each SDK, never published.",
   "type": "module",
