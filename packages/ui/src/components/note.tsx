@@ -85,7 +85,10 @@ export function Note(props: NoteProps) {
       )}
     >
       <AppIcon id={look.icon} size={16} className={cn('shrink-0', look.glyph)} />
-      <p className={cn('min-w-0 grow text-ui', look.text ?? 'text-foreground')}>{children}</p>
+      {/* A fixed basis keeps a long sentence beside its icon; only the action drops a line. */}
+      <p className={cn('min-w-0 grow basis-48 text-ui', look.text ?? 'text-foreground')}>
+        {children}
+      </p>
       {action}
     </div>
   );
