@@ -109,6 +109,7 @@ import { PACKAGE_QUERY_KEYS } from '@/extensions/api';
 import { AddDeviceGallery, TrustPromptSample } from '@/gallery-add-device';
 import { AppWindowsSample } from '@/gallery-app-windows';
 import * as Areas from '@/gallery-areas';
+import * as AutomationKit from '@/gallery-automation-kit';
 import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
@@ -1246,6 +1247,13 @@ function Gallery() {
             <Button size="large">Large, and full width</Button>
           </div>
           <PressedButtonsSample />
+        </Section>
+
+        <Section
+          title="Block node"
+          note="A block's closed face on an automation's tree: plain, selected, off, missing, under test (a light runs round it), done and failed (a ring flashes, a failure shakes), dimmed by a run, far away; a start-card row and a run's nested row."
+        >
+          <AutomationKit.BlockNodeSample />
         </Section>
 
         <Section

@@ -28,6 +28,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from 're
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '../lib/cn.js';
+import { playMotion } from '../lib/motion.js';
 
 import { AppIcon } from './app-icon.js';
 import { IconButton } from './icon-button.js';
@@ -230,15 +231,7 @@ export function Block(props: BlockProps) {
         )}
       >
         {grip}
-        <span
-          className={cn(
-            'flex size-7.5 shrink-0 items-center justify-center rounded-field text-[var(--lane)]',
-            isNested ? 'bg-surface-high' : 'bg-surface-raised',
-            isDisabled ? 'opacity-55 grayscale' : undefined,
-          )}
-        >
-          {glyph}
-        </span>
+        <BlockGlyph lane={lane} glyph={glyph} isNested={isNested} isDisabled={isDisabled} />
         {rename === undefined ? (
           <button
             type="button"
@@ -859,17 +852,47 @@ export function BlockLaneSection(props: BlockLaneHeaderProps) {
 
   return (
     <section className={cn(laneClass(lane), 'flex flex-col gap-2')} aria-label={title}>
-      <div className="flex items-center gap-3">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-inner bg-[color-mix(in_srgb,var(--lane)_14%,transparent)] text-[var(--lane)]">
-          {glyph}
-        </span>
-        <div className="flex min-w-0 flex-col">
-          <h2 className="text-headline-sm font-medium">{title}</h2>
-          <p className="text-ui-sm text-foreground-subtle">{note}</p>
-        </div>
-      </div>
+      <BlockLaneHead lane={lane} glyph={glyph} title={title} note={note} />
       <div className="flex flex-col gap-2 sm:pl-14.5">{children}</div>
     </section>
+  );
+}
+
+/** What a lane's head needs. */
+export type BlockLaneHeadProps = {
+  readonly lane: BlockLane;
+
+  /** The lane's glyph, for the 44px chip. */
+  readonly glyph: ReactNode;
+
+  /** When, If, Then. */
+  readonly title: string;
+
+  /** What it is for. */
+  readonly note: ReactNode;
+};
+
+/**
+ * The head of a lane: its 44px tinted chip, its title and the line under it. The head of
+ * {@link BlockLaneSection}, and on its own where the lane's blocks are laid out elsewhere - the
+ * Then over an automation's tree.
+ *
+ * @param props - See {@link BlockLaneHeadProps}.
+ * @returns The head.
+ */
+export function BlockLaneHead(props: BlockLaneHeadProps) {
+  const { lane, glyph, title, note } = props;
+
+  return (
+    <div className={cn(laneClass(lane), 'flex items-center gap-3')}>
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-inner bg-[color-mix(in_srgb,var(--lane)_14%,transparent)] text-[var(--lane)]">
+        {glyph}
+      </span>
+      <div className="flex min-w-0 flex-col">
+        <h2 className="text-headline-sm font-medium">{title}</h2>
+        <p className="text-ui-sm text-foreground-subtle">{note}</p>
+      </div>
+    </div>
   );
 }
 
@@ -1002,6 +1025,286 @@ export function BlockGrip(props: BlockGripProps) {
       className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-field text-border-strong transition-colors hover:text-foreground-subtle focus-visible:shadow-focus focus-visible:outline-none active:cursor-grabbing"
     >
       <AppIcon id="grip-vertical" size={15} />
+    </button>
+  );
+}
+
+/** The sizes of a block's glyph tile. */
+const GLYPH_SIZES = {
+  /** A card nested in a panel. */
+  small: 'size-7 rounded-chip',
+
+  /** A block's own header, a node on the tree. */
+  medium: 'size-7.5 rounded-field',
+
+  /** The head of a block's panel. */
+  large: 'size-9 rounded-[11px]',
+} as const;
+
+/** What a block's glyph needs. */
+export type BlockGlyphProps = {
+  readonly lane: BlockLane;
+
+  /** The glyph, an `AppIcon` sized by the caller. */
+  readonly glyph: ReactNode;
+
+  /** How big a tile: 28, 30 (the default) or 36 pixels. */
+  readonly size?: keyof typeof GLYPH_SIZES;
+
+  /** On a nested card, whose ground is a step lighter: the tile is a step lighter again. */
+  readonly isNested?: boolean;
+
+  /** Turned off: faded and grey. */
+  readonly isDisabled?: boolean;
+};
+
+/**
+ * The tile a block is known by: its glyph in its lane's colour on a raised square.
+ *
+ * @param props - See {@link BlockGlyphProps}.
+ * @returns The tile.
+ */
+export function BlockGlyph(props: BlockGlyphProps) {
+  const { lane, glyph, size = 'medium', isNested = false, isDisabled = false } = props;
+
+  return (
+    <span
+      className={cn(
+        laneClass(lane),
+        'flex shrink-0 items-center justify-center text-[var(--lane)]',
+        GLYPH_SIZES[size],
+        isNested ? 'bg-surface-high' : 'bg-surface-raised',
+        isDisabled ? 'opacity-55 grayscale' : undefined,
+      )}
+    >
+      {glyph}
+    </span>
+  );
+}
+
+/** Where a node's context menu opens. */
+export type BlockNodePoint = { readonly x: number; readonly y: number };
+
+/** What a node needs. */
+export type BlockNodeProps = {
+  readonly lane: BlockLane;
+
+  /** Its glyph, an `AppIcon` of 15px. */
+  readonly glyph: ReactNode;
+
+  /** What kind of block: SET ENTITY, IF / ELSE. */
+  readonly kind: string;
+
+  /** Its name, or the sentence that says what it does. */
+  readonly summary: ReactNode;
+
+  /** The one big word it shows from far away: its name or a short label. */
+  readonly farLabel?: string;
+
+  /** On the tree (`node`, 320 by 54, the default), or a row across its column (`row`). */
+  readonly size?: 'node' | 'row';
+
+  /** Inside a panel: a raised ground, a smaller summary, no chevron. */
+  readonly isNested?: boolean;
+
+  /** Whether it is the one selected, whose panel is open. */
+  readonly isSelected?: boolean;
+
+  /** Turned off: kept, but skipped when the automation runs. */
+  readonly isDisabled?: boolean;
+
+  /** Whether its summary is a warning. */
+  readonly isWarning?: boolean;
+
+  /** Seen from far away: the big word alone, beside a larger glyph. */
+  readonly isFar?: boolean;
+
+  /** Its tags: `BlockStatus` pills, before the chevron. */
+  readonly statuses?: ReactNode;
+
+  /** Being tested: a light runs round its edge. */
+  readonly testLight?: boolean;
+
+  /** Just finished: a ring that flashes out from its edge, a new `key` for each. */
+  readonly flash?: { readonly tone: 'success' | 'danger'; readonly key: number } | null;
+
+  /** In a run drawn on the tree: one that ran, or one the run never reached, dimmed. */
+  readonly trace?: 'ran' | 'dimmed' | null;
+
+  /** Just put there: it pops in. */
+  readonly isBorn?: boolean;
+
+  /** Selects it, which opens its panel. */
+  readonly onSelect: () => void;
+
+  /** Opens its context menu at a point: a right-click, Shift+F10, the Menu key. */
+  readonly onMenu?: (at: BlockNodePoint) => void;
+
+  /** What a screen reader calls it: "Set entity: Hall light · turn on". */
+  readonly label: string;
+};
+
+/** How long a failed node shakes. */
+const SHAKE_MS = 420;
+
+/**
+ * A block's closed face on an automation's tree: what selecting it opens is its panel.
+ *
+ * The header of {@link Block} - its glyph, its kind over its summary, its tags, a chevron - as one
+ * button. A test lights it as it runs and flashes it when it ends (and shakes it if it failed); a
+ * run drawn on the tree dims the blocks it never reached.
+ *
+ * @param props - See {@link BlockNodeProps}.
+ * @returns The node.
+ */
+export function BlockNode(props: BlockNodeProps) {
+  const {
+    lane,
+    glyph,
+    kind,
+    summary,
+    farLabel,
+    size = 'node',
+    isNested = false,
+    isSelected = false,
+    isDisabled = false,
+    isWarning = false,
+    isFar = false,
+    statuses,
+    testLight = false,
+    flash = null,
+    trace = null,
+    isBorn = false,
+    onSelect,
+    onMenu,
+    label,
+  } = props;
+  const element = useRef<HTMLButtonElement>(null);
+  const flashKey = flash?.key;
+  const flashTone = flash?.tone;
+
+  useEffect(() => {
+    if (flashTone === 'danger' && element.current !== null) {
+      playMotion(
+        element.current,
+        [
+          { translate: '0' },
+          { translate: '-4px 0' },
+          { translate: '4px 0' },
+          { translate: '-3px 0' },
+          { translate: '2px 0' },
+          { translate: '0' },
+        ],
+        { duration: SHAKE_MS, easing: 'ease-out' },
+      );
+    }
+  }, [flashKey, flashTone]);
+
+  return (
+    <button
+      ref={element}
+      type="button"
+      aria-pressed={isSelected}
+      aria-label={label}
+      data-test-light={testLight ? '' : undefined}
+      data-trace={trace ?? undefined}
+      data-born={isBorn ? '' : undefined}
+      onClick={onSelect}
+      onContextMenu={(event) => {
+        if (onMenu !== undefined) {
+          event.preventDefault();
+          onMenu({ x: event.clientX, y: event.clientY });
+        }
+      }}
+      onKeyDown={(event) => {
+        if (
+          onMenu !== undefined &&
+          ((event.shiftKey && event.key === 'F10') || event.key === 'ContextMenu')
+        ) {
+          event.preventDefault();
+
+          const box = event.currentTarget.getBoundingClientRect();
+
+          onMenu({ x: box.left + 24, y: box.bottom - 6 });
+        }
+      }}
+      className={cn(
+        laneClass(lane),
+        'block-node relative flex items-center gap-2.5 border text-left',
+        'transition-[border-color,box-shadow,background-color,opacity] duration-150',
+        size === 'node' ? 'h-13.5 w-80 rounded-inner' : 'w-full rounded-inner',
+        isNested ? 'min-h-10 bg-surface-raised p-2' : 'py-2.5 pr-2 pl-2.5',
+        size === 'row' && !isNested && 'min-h-11.5',
+        isSelected
+          ? 'border-[var(--lane)] bg-[color-mix(in_srgb,var(--lane)_7%,var(--color-surface))] shadow-[0_0_0_4px_color-mix(in_srgb,var(--lane)_22%,transparent)]'
+          : cn(
+              'border-border hover:border-[color-mix(in_srgb,var(--lane)_45%,var(--color-border))]',
+              isNested ? undefined : 'bg-surface',
+            ),
+      )}
+    >
+      {isFar ? (
+        <span className="[&_svg]:size-5.5">
+          <span
+            className={cn(
+              'flex size-10 shrink-0 items-center justify-center rounded-field bg-surface-raised text-[var(--lane)]',
+              isDisabled ? 'opacity-55 grayscale' : undefined,
+            )}
+          >
+            {glyph}
+          </span>
+        </span>
+      ) : (
+        <BlockGlyph lane={lane} glyph={glyph} isNested={isNested} isDisabled={isDisabled} />
+      )}
+      {isFar ? (
+        <span
+          className={cn(
+            'min-w-0 grow truncate text-[26px]/[30px] font-medium',
+            isDisabled ? 'opacity-55' : undefined,
+          )}
+        >
+          {farLabel ?? kind}
+        </span>
+      ) : (
+        <>
+          <span
+            className={cn(
+              'flex min-w-0 grow flex-col items-start gap-px',
+              isDisabled ? 'opacity-55' : undefined,
+            )}
+          >
+            <span className="text-label font-medium tracking-[0.04em] text-[var(--lane)] uppercase">
+              {kind}
+            </span>
+            <span
+              className={cn(
+                'w-full truncate',
+                isNested ? 'text-ui-sm' : 'text-ui',
+                isWarning ? 'text-warning' : 'text-foreground',
+              )}
+            >
+              {summary}
+            </span>
+          </span>
+          {statuses}
+          {isNested ? null : (
+            <AppIcon
+              id="chevron-right"
+              size={14}
+              className="mr-1 shrink-0 text-foreground-subtle"
+            />
+          )}
+        </>
+      )}
+      {flash === null ? null : (
+        <span
+          key={flash.key}
+          aria-hidden="true"
+          data-tone={flash.tone}
+          className="block-node-flash"
+        />
+      )}
     </button>
   );
 }
