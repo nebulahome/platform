@@ -94,10 +94,10 @@ describe('EntityField', () => {
     return client;
   };
 
-  it('shows the state now of the entity it holds', () => {
+  it('always shows the state now of the entity it holds', () => {
     render(
       <QueryClientProvider client={cache()}>
-        <EntityField label="Entity" value="light.desk" showsState onChange={vi.fn()} />
+        <EntityField label="Entity" value="light.desk" onChange={vi.fn()} />
       </QueryClientProvider>,
     );
 
