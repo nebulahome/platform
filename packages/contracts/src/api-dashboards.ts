@@ -24,6 +24,7 @@ import type { EntityRequirement } from './entity-requirement.js';
 import { iconIdSchema } from './icons.js';
 import { jsonObjectSchema } from './json.js';
 import { packageIdSchema } from './package-manifest.js';
+import { actingTargetSchema, targetSchema, type Target } from './target.js';
 import { timestampSchema } from './timestamp.js';
 
 /** How many columns the dashboard grid has. A container's own grid is as wide as it is. */
@@ -39,7 +40,7 @@ export const DASHBOARD_CARDS_MAXIMUM = 200;
 export const DASHBOARDS_MAXIMUM = 100;
 
 /** Which revision of the layout format a stored document is written in. */
-export const DASHBOARD_LAYOUT_VERSION = 1;
+export const DASHBOARD_LAYOUT_VERSION = 2;
 
 /** The kinds of card a dashboard holds. */
 export const DASHBOARD_CARD_TYPES = [
@@ -262,26 +263,35 @@ export const dashboardExtensionCardSchema = z.object({
 export type DashboardExtensionCard = z.output<typeof dashboardExtensionCardSchema>;
 
 /** The kinds of entity a card that gathers them can stand for. */
-export const TOGETHER_DOMAINS = ['light', 'switch', 'cover', 'lock', 'thermostat'] as const;
+export const TOGETHER_DOMAINS = ['light', 'switch', 'cover', 'lock', 'climate'] as const;
 
 /** The kind of entity a card that gathers them stands for. */
 export type TogetherDomain = (typeof TOGETHER_DOMAINS)[number];
 
-/**
- * Which entities a gathering card stands for: by rule - every one of its kind in an area, or in
- * the house, but the ones left out, so a new light in the Kitchen joins by itself - or by hand.
- */
-export const togetherMembersSchema = z.discriminatedUnion('mode', [
-  z.object({
-    mode: z.literal('rule'),
-    areaKey: areaKeySchema.nullable(),
-    exclude: z.array(entityIdSchema).max(64),
-  }),
-  z.object({ mode: z.literal('hand'), entityIds: z.array(entityIdSchema).max(64) }),
-]);
+const TOGETHER_DOMAIN_SET: ReadonlySet<string> = new Set(TOGETHER_DOMAINS);
 
-/** Which entities a gathering card stands for. */
-export type TogetherMembers = z.output<typeof togetherMembersSchema>;
+/** A group target narrowed to one of {@link TOGETHER_DOMAINS}. */
+export type TogetherTarget = Exclude<Target, { kind: 'entity' }> & {
+  readonly domain: TogetherDomain;
+};
+
+/**
+ * Validates the group target of a gathering card: never a single entity, and narrowed to a domain
+ * in {@link TOGETHER_DOMAINS}.
+ */
+export const togetherTargetSchema = actingTargetSchema
+  .refine((target): target is Exclude<Target, { kind: 'entity' }> => target.kind !== 'entity', {
+    path: ['kind'],
+    message: 'A together card needs more than one entity',
+  })
+  .refine(
+    (target): target is TogetherTarget =>
+      'domain' in target && target.domain !== undefined && TOGETHER_DOMAIN_SET.has(target.domain),
+    {
+      path: ['domain'],
+      message: 'A together card gathers lights, switches, covers, locks or climate',
+    },
+  );
 
 /**
  * One card that stands for many entities of a kind - every light of the Kitchen - with one state:
@@ -290,8 +300,7 @@ export type TogetherMembers = z.output<typeof togetherMembersSchema>;
 export const dashboardTogetherCardSchema = z.object({
   ...placement,
   type: z.literal('together'),
-  domain: z.enum(TOGETHER_DOMAINS),
-  members: togetherMembersSchema,
+  target: togetherTargetSchema,
   title: cardTitleSchema,
   icon: iconIdSchema.nullable(),
 });
@@ -328,7 +337,7 @@ export type DashboardSummaryCard = z.output<typeof dashboardSummaryCardSchema>;
 export const dashboardRoomCardSchema = z.object({
   ...placement,
   type: z.literal('room'),
-  areaKey: z.string().trim().min(1).max(64),
+  areaKey: areaKeySchema,
   title: cardTitleSchema,
   icon: iconIdSchema.nullable(),
 });
@@ -340,7 +349,12 @@ export type DashboardRoomCard = z.output<typeof dashboardRoomCardSchema>;
 export const dashboardListCardSchema = z.object({
   ...placement,
   type: z.literal('list'),
-  entityIds: z.array(entityIdSchema).max(12),
+  target: targetSchema
+    .refine((target) => target.kind !== 'entities' || target.entityIds.length <= 12, {
+      path: ['entityIds'],
+      message: 'A list card holds at most 12 entities',
+    })
+    .nullable(),
   title: cardTitleSchema,
   icon: iconIdSchema.nullable(),
 });
@@ -380,21 +394,14 @@ export const dashboardCompareCardSchema = z.object({
 /** Readings compared. */
 export type DashboardCompareCard = z.output<typeof dashboardCompareCardSchema>;
 
-/** What an activity card follows: the house, one area, or entities picked by hand. */
-export const activityScopeSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('house') }),
-  z.object({ kind: z.literal('area'), areaKey: z.string().trim().min(1).max(64) }),
-  z.object({ kind: z.literal('entities'), entityIds: z.array(entityIdSchema).max(32) }),
-]);
-
-/** What an activity card follows. */
-export type ActivityScope = z.output<typeof activityScopeSchema>;
-
 /** What happened lately, newest first, from the history the house keeps. Read only. */
 export const dashboardActivityCardSchema = z.object({
   ...placement,
   type: z.literal('activity'),
-  scope: activityScopeSchema,
+  target: targetSchema.refine(
+    (target) => target.kind !== 'entities' || target.entityIds.length <= 32,
+    { path: ['entityIds'], message: 'An activity card follows at most 32 entities' },
+  ),
   title: cardTitleSchema,
 });
 
@@ -717,14 +724,20 @@ export const DASHBOARD_DOCUMENT_FORMAT = 'nebula-home/dashboard';
 export const DASHBOARD_FILE_EXTENSION = '.dashboard.json';
 
 /**
- * Says a file was written by a newer platform than this one.
+ * Says a file was written for another format version than this one.
  *
  * @param issue - The refused version.
  * @param issue.input - The version the file declares.
  * @returns The message.
  */
-function newerFormat(issue: { readonly input: unknown }): string {
-  return `Made by a newer NebulaHome (format ${String(issue.input)}): update to import it`;
+function unsupportedFormat(issue: { readonly input: unknown }): string {
+  const version = Number(issue.input);
+
+  if (Number.isInteger(version) && version > DASHBOARD_LAYOUT_VERSION) {
+    return `Made by a newer NebulaHome (format ${String(issue.input)}): update to import it`;
+  }
+
+  return `Made by an older NebulaHome (format ${String(issue.input)}): this version reads format ${String(DASHBOARD_LAYOUT_VERSION)}`;
 }
 
 /**
@@ -735,15 +748,14 @@ function newerFormat(issue: { readonly input: unknown }): string {
  * address and scenes by id; in another house the ones that match nothing say so, until the
  * Community Hub brings the remapping step (ARCHITECTURE.md 10.1).
  *
- * `version` is the layout format's, the one `layout_version` records on the row. A file from a
- * newer platform is refused by name rather than read half-understood.
+ * `version` is the layout format's, the one `layout_version` records on the row. Only version 2 is
+ * accepted; older or newer formats are refused by name rather than read half-understood.
  */
 export const dashboardDocumentSchema = z.object({
   format: z.literal(DASHBOARD_DOCUMENT_FORMAT),
   version: z
     .int()
-    .min(1)
-    .refine((version) => version <= DASHBOARD_LAYOUT_VERSION, { error: newerFormat }),
+    .refine((version) => version === DASHBOARD_LAYOUT_VERSION, { error: unsupportedFormat }),
   name: dashboardNameSchema,
   icon: iconIdSchema.nullable(),
   layout: dashboardLayoutSchema,
@@ -761,7 +773,7 @@ export type DashboardDocument = z.output<typeof dashboardDocumentSchema>;
 export function toDashboardDocument(dashboard: DashboardView): DashboardDocument {
   return {
     format: DASHBOARD_DOCUMENT_FORMAT,
-    version: dashboard.layoutVersion,
+    version: DASHBOARD_LAYOUT_VERSION,
     name: dashboard.name,
     icon: dashboard.icon,
     layout: dashboard.layout,

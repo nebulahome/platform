@@ -18,10 +18,13 @@ import {
   type BlockMeta,
 } from './automation-meta.js';
 import { automationTriggerSchema, type AutomationTrigger } from './automation-triggers.js';
+import { walkActions } from './automation-walk.js';
 import { capabilityNameSchema, commandSchemaFor } from './capabilities.js';
 import { entityIdSchema } from './entity-id.js';
 import { jsonObjectSchema } from './json.js';
+import { onFailureSchema, type OnFailure } from './on-failure.js';
 import { isPackageServiceAllowed, packageIdSchema } from './package-id.js';
+import { actingTargetSchema, explicitTargetSchema, type Target } from './target.js';
 
 /** The kinds of thing an automation can do. */
 export const ACTION_TYPES = [
@@ -90,10 +93,11 @@ export type CommandStep = {
   readonly params: Readonly<Record<string, unknown>>;
 };
 
-/** A Set entity block: commands sent to one entity, in order. */
+/** A Set entity block: commands sent to a target, in order. */
 export type CommandAction = BlockMeta & {
   readonly type: 'command';
-  readonly entityId: string;
+  readonly target: Target;
+  readonly onFailure: OnFailure;
   readonly commands: readonly CommandStep[];
 };
 
@@ -107,7 +111,8 @@ export type AutomationAction = BlockMeta &
   (
     | {
         readonly type: 'command';
-        readonly entityId: string;
+        readonly target: Target;
+        readonly onFailure: OnFailure;
         readonly commands: readonly CommandStep[];
       }
     | { readonly type: 'scene'; readonly sceneKey: string }
@@ -301,7 +306,8 @@ function actionSchemaOf(formulas: boolean): z.ZodType<AutomationAction> {
         .object({
           type: z.literal('command'),
           ...blockMetaShape,
-          entityId: entityIdSchema,
+          target: actingTargetSchema,
+          onFailure: onFailureSchema.default('partial'),
           commands: z.array(commandStepSchemaOf(formulas)).min(1).max(MAX_COMMANDS_PER_BLOCK),
         })
         .superRefine((action, context) => {
@@ -460,5 +466,41 @@ function actionSchemaOf(formulas: boolean): z.ZodType<AutomationAction> {
 /** Something an automation does. */
 export const automationActionSchema = actionSchemaOf(false);
 
-/** Something an alias's action does: an automation's action whose command params may be formulas. */
-export const aliasStepSchema = actionSchemaOf(true);
+/**
+ * Returns the issue path within a single alias step from its walk path (`then.0…`).
+ *
+ * @param walkPath - The path produced by `walkActions([step], 'then', ...)`.
+ * @returns The Zod issue path ending in `'target'`.
+ */
+function aliasTargetIssuePath(walkPath: string): (string | number)[] {
+  const rest = walkPath === 'then.0' ? [] : walkPath.split('.').slice(2);
+  return [...rest.map((segment) => (/^\d+$/u.test(segment) ? Number(segment) : segment)), 'target'];
+}
+
+/**
+ * Something an alias's action does: an automation's action whose command params may be formulas,
+ * and whose targets name entities only.
+ */
+export const aliasStepSchema: z.ZodType<AutomationAction> = actionSchemaOf(true).superRefine(
+  (step, context) => {
+    walkActions([step], 'then', (visited) => {
+      const target =
+        visited.family === 'action' && visited.block.type === 'command'
+          ? visited.block.target
+          : visited.family === 'condition' && visited.block.type === 'entity'
+            ? visited.block.target
+            : visited.family === 'trigger' &&
+                (visited.block.type === 'entity' || visited.block.type === 'event')
+              ? visited.block.target
+              : undefined;
+
+      if (target !== undefined && !explicitTargetSchema.safeParse(target).success) {
+        context.addIssue({
+          code: 'custom',
+          path: aliasTargetIssuePath(visited.path),
+          message: 'An alias acts on named entities only',
+        });
+      }
+    });
+  },
+);

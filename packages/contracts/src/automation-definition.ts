@@ -14,8 +14,6 @@
  * `automation-conditions.ts`, `automation-actions.ts` - and the vocabulary they share in
  * `automation-meta.ts`; this file puts them together and re-exports them.
  *
- * Older shapes are still read: {@link migrateDefinition} rewrites them before anything is checked.
- *
  * **This validates the document, not the world it refers to.** That an entity exists, that a
  * scene is real, that a package offers the service being called: none of that can be known from
  * the document, and all of it can stop being true after it is written. The engine resolves those
@@ -26,13 +24,11 @@ import { z } from 'zod';
 
 import { automationActionSchema, type AutomationAction } from './automation-actions.js';
 import { conditionListSchema, type ConditionNode } from './automation-conditions.js';
-import { migrateDefinition } from './automation-migrate.js';
 import { automationTriggerSchema, type AutomationTrigger } from './automation-triggers.js';
 
 export * from './automation-actions.js';
 export * from './automation-conditions.js';
 export * from './automation-meta.js';
-export * from './automation-migrate.js';
 export * from './automation-triggers.js';
 export * from './automation-walk.js';
 
@@ -56,14 +52,8 @@ export type AutomationDefinition = {
  * optional: plenty of useful automations are "when this happens, do that". The ceilings are
  * there so a document cannot be used to exhaust the engine.
  */
-const automationDefinitionObjectSchema = z.object({
+export const automationDefinitionSchema: z.ZodType<AutomationDefinition> = z.object({
   triggers: z.array(automationTriggerSchema).min(1).max(20),
   if: conditionListSchema(0).optional(),
   then: z.array(automationActionSchema).min(1).max(50),
 });
-
-/** The whole document, older shapes rewritten first. */
-export const automationDefinitionSchema: z.ZodType<AutomationDefinition> = z.preprocess(
-  migrateDefinition,
-  automationDefinitionObjectSchema,
-);

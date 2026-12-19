@@ -14,9 +14,8 @@ import { z } from 'zod';
 import { aliasExpressionNames } from './alias-expression.js';
 import { aliasStepSchema, isParamFormula, type AutomationAction } from './automation-actions.js';
 import { blockMetaShape, COMPARISON_OPERATORS, durationMsSchema } from './automation-meta.js';
-import { migrateActions } from './automation-migrate.js';
 import { entityChangeSchema } from './automation-triggers.js';
-import { walkActions } from './automation-walk.js';
+import { referencesOfTarget, walkActions } from './automation-walk.js';
 
 /** The prefix of a command's own values in a formula: `command.level`. */
 export const COMMAND_VALUE_PREFIX = 'command.';
@@ -55,11 +54,8 @@ export const aliasActionSchema = z.object({
   ...blockMetaShape,
   when: aliasActionWhenSchema,
 
-  /**
-   * What it does, in order. Empty while it is being written; saving one is refused. Stored steps
-   * in an older shape (one command per block) are read as the current one.
-   */
-  then: z.preprocess(migrateActions, z.array(aliasStepSchema).max(50)),
+  /** What it does, in order. Empty while it is being written; saving one is refused. */
+  then: z.array(aliasStepSchema).max(50),
 });
 
 /** One action of a part. */
@@ -94,7 +90,11 @@ export function aliasStepTargets(steps: readonly AutomationAction[]): AliasActio
 
     const block = visited.block;
 
-    if (block.type === 'command' || block.type === 'switch') {
+    if (block.type === 'command') {
+      for (const entityId of referencesOfTarget(block.target).entityIds) {
+        entities.add(entityId);
+      }
+    } else if (block.type === 'switch') {
       entities.add(block.entityId);
     } else if (block.type === 'scene') {
       scenes.add(block.sceneKey);

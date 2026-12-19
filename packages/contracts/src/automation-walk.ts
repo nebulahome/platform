@@ -7,9 +7,14 @@
  * the same paths, so a run's trace points at the card each step came from.
  */
 import type { AutomationAction } from './automation-actions.js';
-import { isConditionGroup, type ConditionNode } from './automation-conditions.js';
+import {
+  isConditionGroup,
+  type ConditionGroup,
+  type ConditionNode,
+} from './automation-conditions.js';
 import type { AutomationDefinition } from './automation-definition.js';
 import type { AutomationTrigger } from './automation-triggers.js';
+import type { Target } from './target.js';
 
 /** Which part of the document a block belongs to. */
 export type BlockFamily = 'trigger' | 'condition' | 'action';
@@ -133,75 +138,271 @@ export function forEachBlock(
   walkActions(definition.then, 'then', visit);
 }
 
+/** A trigger, a condition, or an action block. */
+export type TriggerOrConditionOrAction = AutomationTrigger | ConditionNode | AutomationAction;
+
+/** What a target, block, or automation refers to, each kind deduplicated. */
+export type References = {
+  readonly entityIds: ReadonlySet<string>;
+  readonly areaKeys: ReadonlySet<string>;
+  readonly tagKeys: ReadonlySet<string>;
+};
+
+/** Mutable collector used while walking blocks for references. */
+type MutableReferences = {
+  readonly entityIds: Set<string>;
+  readonly areaKeys: Set<string>;
+  readonly tagKeys: Set<string>;
+};
+
 /**
- * Every entity an automation names, each once, in the order the document first names it.
+ * Adds a target's entity, area, or tag reference to a collector. Excluded ids are not references.
  *
- * Walks the whole document: the triggers, the conditions, and every action however deeply it is
- * nested, with the conditions a wait or a loop checks, the variables an expression or an HTTP
- * request reads and the trigger a wait listens for. A scene
- * or another automation called by key is not followed: what that one touches is its own business,
- * and listing it here would make a scene's entities look like this automation's.
- *
- * @param definition - The parsed document.
- * @returns The entity ids.
+ * @param target - The target to inspect.
+ * @param found - The mutable collector receiving references.
  */
-export function entityIdsOfDefinition(definition: AutomationDefinition): string[] {
-  const found = new Set<string>();
-
-  forEachBlock(definition, (visited) => {
-    if (visited.family === 'trigger') {
-      const trigger = visited.block;
-
-      if (trigger.type === 'entity') {
-        found.add(trigger.entityId);
-      } else if (trigger.type === 'event' && typeof trigger.entityId === 'string') {
-        found.add(trigger.entityId);
+function addTargetReferences(target: Target, found: MutableReferences): void {
+  switch (target.kind) {
+    case 'entity':
+      found.entityIds.add(target.entityId);
+      break;
+    case 'entities':
+      for (const entityId of target.entityIds) {
+        found.entityIds.add(entityId);
       }
-    } else if (visited.family === 'condition') {
-      if (visited.block.type === 'entity') {
-        found.add(visited.block.entityId);
-      } else if (visited.block.type === 'expression') {
-        for (const entityId of Object.values(visited.block.variables ?? {})) {
-          found.add(entityId);
-        }
-      }
-    } else if (visited.block.type === 'command' || visited.block.type === 'switch') {
-      // A command and a switch name the entity they act on.
-      found.add(visited.block.entityId);
-    } else if (visited.block.type === 'http_request') {
-      for (const entityId of Object.values(visited.block.variables ?? {})) {
-        found.add(entityId);
-      }
-    }
-  });
-
-  return [...found];
+      break;
+    case 'area':
+      found.areaKeys.add(target.areaKey);
+      break;
+    case 'tag':
+      found.tagKeys.add(target.tagKey);
+      break;
+  }
 }
 
 /**
- * The same document with entities swapped for others, wherever it names them: an `entityId` at
- * any depth, and the entities an expression's variables stand for. Used when a file brought in
- * from elsewhere names entities this house calls something else. An address not in the map stays.
+ * Adds references from a single visited block (without recursing into children).
  *
- * @param value - The document, or any part of one.
- * @param renames - Old address to new.
- * @returns A copy with the addresses swapped.
+ * @param visited - The visited block and its family.
+ * @param found - The mutable collector receiving references.
  */
-export function renameEntities<T>(value: T, renames: ReadonlyMap<string, string>): T {
+function addVisitedReferences(visited: VisitedBlock, found: MutableReferences): void {
+  if (visited.family === 'trigger') {
+    const trigger = visited.block;
+
+    if (trigger.type === 'entity') {
+      addTargetReferences(trigger.target, found);
+    } else if (trigger.type === 'event' && trigger.target !== undefined) {
+      addTargetReferences(trigger.target, found);
+    } else if (trigger.type === 'time' && trigger.at.kind === 'entity') {
+      found.entityIds.add(trigger.at.entityId);
+    }
+  } else if (visited.family === 'condition') {
+    if (visited.block.type === 'entity') {
+      addTargetReferences(visited.block.target, found);
+    } else if (visited.block.type === 'expression') {
+      for (const entityId of Object.values(visited.block.variables ?? {})) {
+        found.entityIds.add(entityId);
+      }
+    }
+  } else if (visited.block.type === 'command') {
+    addTargetReferences(visited.block.target, found);
+  } else if (visited.block.type === 'switch') {
+    found.entityIds.add(visited.block.entityId);
+  } else if (visited.block.type === 'http_request') {
+    for (const entityId of Object.values(visited.block.variables ?? {})) {
+      found.entityIds.add(entityId);
+    }
+  }
+}
+
+/**
+ * Collects the entity, area, or tag referenced by a target. Excluded ids are not references.
+ *
+ * @param target - The target to inspect.
+ * @returns The references carried by the target.
+ */
+export function referencesOfTarget(target: Target): References {
+  const found: MutableReferences = {
+    entityIds: new Set(),
+    areaKeys: new Set(),
+    tagKeys: new Set(),
+  };
+
+  addTargetReferences(target, found);
+  return found;
+}
+
+/**
+ * Narrows a block to a condition group (`and` or `or`).
+ *
+ * @param block - Trigger, condition, or action block.
+ * @returns True when `block` is an `and` or `or` condition group.
+ */
+function isGroupBlock(block: TriggerOrConditionOrAction): block is ConditionGroup {
+  return block.type === 'and' || block.type === 'or';
+}
+
+/**
+ * Collects every entity, area, and tag referenced by a block and any blocks nested inside it.
+ *
+ * @param block - A trigger, condition, or action block.
+ * @returns The collected references.
+ */
+export function referencesOfBlock(block: TriggerOrConditionOrAction): References {
+  const found: MutableReferences = {
+    entityIds: new Set(),
+    areaKeys: new Set(),
+    tagKeys: new Set(),
+  };
   /**
-   * One address, swapped when the map has it.
+   * Records references from a visited block into the collector.
    *
-   * @param entityId - The value where an address goes.
-   * @returns The new address, or the value as it was.
+   * @param visited - The visited block and its family.
    */
-  const swap = (entityId: unknown): unknown =>
-    typeof entityId === 'string' ? (renames.get(entityId) ?? entityId) : entityId;
+  const visit = (visited: VisitedBlock): void => {
+    addVisitedReferences(visited, found);
+  };
+
+  if (isGroupBlock(block)) {
+    walkConditions(block.conditions, 'conditions', visit);
+  } else if ('change' in block) {
+    visit({ family: 'trigger', block, path: 'block' });
+  } else if ('match' in block && block.type === 'entity') {
+    visit({ family: 'condition', block, path: 'block' });
+  } else if ('at' in block) {
+    visit({ family: 'trigger', block, path: 'block' });
+  } else if (block.type === 'event') {
+    visit({ family: 'trigger', block, path: 'block' });
+  } else if (block.type === 'expression') {
+    visit({ family: 'condition', block, path: 'block' });
+  } else if (
+    block.type === 'time' ||
+    block.type === 'sun' ||
+    block.type === 'quiet' ||
+    block.type === 'calendar' ||
+    block.type === 'manual' ||
+    block.type === 'webhook'
+  ) {
+    // No references on these trigger or condition leaves.
+  } else {
+    walkActions([block], 'then', visit);
+  }
+
+  return found;
+}
+
+/**
+ * Every entity, area, and tag an automation names, each once, in document order.
+ *
+ * Walks the whole document: the triggers (including a time trigger's `at.entityId`), the
+ * conditions, and every action however deeply it is nested, with the conditions a wait or a loop
+ * checks, the variables an expression or an HTTP request reads and the trigger a wait listens for.
+ * Excluded ids inside targets and scenes or automations called by key are not included.
+ *
+ * @param definition - The parsed document.
+ * @returns The collected references.
+ */
+export function referencesOfDefinition(definition: AutomationDefinition): References {
+  const found: MutableReferences = {
+    entityIds: new Set(),
+    areaKeys: new Set(),
+    tagKeys: new Set(),
+  };
+
+  forEachBlock(definition, (visited) => {
+    addVisitedReferences(visited, found);
+  });
+
+  return found;
+}
+
+/** Predicates reporting whether each reference kind exists in the house. */
+export type ReferenceChecks = {
+  /** Whether an entity id exists. */
+  entity(id: string): boolean;
+  /** Whether an area key exists. */
+  area(key: string): boolean;
+  /** Whether a tag key exists. */
+  tag(key: string): boolean;
+};
+
+/** Optional rename maps for entities, areas, and tags. */
+export type ReferenceRenames = {
+  /** Old entity id to new entity id. */
+  readonly entities?: ReadonlyMap<string, string>;
+  /** Old area key to new area key. */
+  readonly areas?: ReadonlyMap<string, string>;
+  /** Old tag key to new tag key. */
+  readonly tags?: ReadonlyMap<string, string>;
+};
+
+/**
+ * Lists every referenced entity, area, and tag absent from the house, each list sorted.
+ *
+ * @param references - References collected from a target, block, or automation.
+ * @param has - Predicates checking whether each id or key exists.
+ * @returns Missing entity ids, area keys, and tag keys, each sorted.
+ */
+export function missingOf(
+  references: References,
+  has: ReferenceChecks,
+): { entities: string[]; areas: string[]; tags: string[] } {
+  return {
+    entities: [...references.entityIds].filter((id) => !has.entity(id)).sort(),
+    areas: [...references.areaKeys].filter((key) => !has.area(key)).sort(),
+    tags: [...references.tagKeys].filter((key) => !has.tag(key)).sort(),
+  };
+}
+
+/**
+ * Returns whether a value is a target-shaped object carrying a `kind` discriminant.
+ *
+ * @param node - Candidate object.
+ * @returns True when `node.kind` is one of the target kinds.
+ */
+function isTargetObject(node: Readonly<Record<string, unknown>>): boolean {
+  const kind = node['kind'];
+  return kind === 'entity' || kind === 'entities' || kind === 'area' || kind === 'tag';
+}
+
+/**
+ * Copies a document with entity, area, and tag references swapped according to `renames`.
+ *
+ * Renames `target.entityId`, `target.entityIds[]`, `target.exclude[]`, `target.areaKey`,
+ * `target.tagKey`, plain `entityId` fields (time trigger `at`, `switch`), and the values of any
+ * `variables` object. Keys absent from a map stay unchanged.
+ *
+ * @param document - The document, target, or fragment to copy.
+ * @param renames - Optional rename maps for entities, areas, and tags.
+ * @returns A deep copy with matching references swapped.
+ */
+export function renameReferences<T>(document: T, renames: ReferenceRenames): T {
+  /**
+   * Swaps a single string value when present in the given rename map.
+   *
+   * @param value - Candidate field value.
+   * @param map - Rename map to consult.
+   * @returns The renamed value or the original value.
+   */
+  const swap = (value: unknown, map: ReadonlyMap<string, string> | undefined): unknown =>
+    typeof value === 'string' && map !== undefined ? (map.get(value) ?? value) : value;
 
   /**
-   * One part of the document, copied with its addresses swapped.
+   * Swaps every string entry of an array field when present in the given rename map.
    *
-   * @param node - The part.
-   * @returns Its copy.
+   * @param value - Candidate array value.
+   * @param map - Rename map to consult.
+   * @returns A copied array with matching entries renamed, or the original value.
+   */
+  const swapList = (value: unknown, map: ReadonlyMap<string, string> | undefined): unknown =>
+    Array.isArray(value) ? value.map((item: unknown) => swap(item, map)) : value;
+
+  /**
+   * Recursively copies a JSON value while swapping references.
+   *
+   * @param node - Current node in the document tree.
+   * @returns The copied node.
    */
   const walk = (node: unknown): unknown => {
     if (Array.isArray(node)) {
@@ -212,16 +413,33 @@ export function renameEntities<T>(value: T, renames: ReadonlyMap<string, string>
       return node;
     }
 
+    const record = node as Readonly<Record<string, unknown>>;
+    const inTarget = isTargetObject(record);
+
     return Object.fromEntries(
-      Object.entries(node as Readonly<Record<string, unknown>>).map(([key, child]) => {
+      Object.entries(record).map(([key, child]) => {
         if (key === 'entityId') {
-          return [key, swap(child)];
+          return [key, swap(child, renames.entities)];
+        }
+
+        if (inTarget && (key === 'entityIds' || key === 'exclude')) {
+          return [key, swapList(child, renames.entities)];
+        }
+
+        if (inTarget && key === 'areaKey') {
+          return [key, swap(child, renames.areas)];
+        }
+
+        if (inTarget && key === 'tagKey') {
+          return [key, swap(child, renames.tags)];
         }
 
         if (key === 'variables' && child !== null && typeof child === 'object') {
           return [
             key,
-            Object.fromEntries(Object.entries(child).map(([name, id]) => [name, swap(id)])),
+            Object.fromEntries(
+              Object.entries(child).map(([name, id]) => [name, swap(id, renames.entities)]),
+            ),
           ];
         }
 
@@ -230,5 +448,5 @@ export function renameEntities<T>(value: T, renames: ReadonlyMap<string, string>
     );
   };
 
-  return walk(value) as T;
+  return walk(document) as T;
 }

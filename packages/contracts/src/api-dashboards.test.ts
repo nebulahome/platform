@@ -2,11 +2,17 @@ import { describe, expect, it } from 'vitest';
 
 import {
   DASHBOARD_CARDS_MAXIMUM,
+  DASHBOARD_LAYOUT_VERSION,
+  dashboardActivityCardSchema,
   dashboardCreateSchema,
   dashboardDocumentSchema,
   dashboardFileName,
   dashboardLayoutSchema,
+  dashboardListCardSchema,
+  dashboardRoomCardSchema,
+  dashboardTogetherCardSchema,
   dashboardUpdateSchema,
+  TOGETHER_DOMAINS,
   toDashboardDocument,
 } from './api-dashboards.js';
 
@@ -208,13 +214,122 @@ describe('dashboardUpdateSchema', () => {
   });
 });
 
+describe('target-based dashboard cards', () => {
+  const base = { x: 0, y: 0, w: 2, h: 2 };
+
+  it('uses climate instead of thermostat in TOGETHER_DOMAINS', () => {
+    expect(TOGETHER_DOMAINS).toEqual(['light', 'switch', 'cover', 'lock', 'climate']);
+  });
+
+  it('validates together cards with group targets and allowed domains only', () => {
+    expect(
+      dashboardTogetherCardSchema.safeParse({
+        ...base,
+        id: 'together1',
+        type: 'together',
+        target: { kind: 'area', areaKey: 'kitchen', domain: 'climate', exclude: [] },
+        title: null,
+        icon: null,
+      }).success,
+    ).toBe(true);
+
+    expect(
+      dashboardTogetherCardSchema.safeParse({
+        ...base,
+        id: 'together1',
+        type: 'together',
+        target: { kind: 'entity', entityId: 'light.kitchen' },
+        title: null,
+        icon: null,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      dashboardTogetherCardSchema.safeParse({
+        ...base,
+        id: 'together1',
+        type: 'together',
+        target: { kind: 'area', areaKey: 'kitchen', domain: 'sensor', exclude: [] },
+        title: null,
+        icon: null,
+      }).success,
+    ).toBe(false);
+  });
+
+  it('validates activity and list card targets and their entity caps', () => {
+    const ids = (count: number) =>
+      Array.from({ length: count }, (unused, index) => `light.l${String(index)}`);
+
+    expect(
+      dashboardActivityCardSchema.safeParse({
+        ...base,
+        id: 'activity1',
+        type: 'activity',
+        target: { kind: 'entities', entityIds: ids(32) },
+        title: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      dashboardActivityCardSchema.safeParse({
+        ...base,
+        id: 'activity1',
+        type: 'activity',
+        target: { kind: 'entities', entityIds: ids(33) },
+        title: null,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      dashboardListCardSchema.safeParse({
+        ...base,
+        id: 'list00001',
+        type: 'list',
+        target: null,
+        title: null,
+        icon: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      dashboardListCardSchema.safeParse({
+        ...base,
+        id: 'list00001',
+        type: 'list',
+        target: { kind: 'entities', entityIds: ids(12) },
+        title: null,
+        icon: null,
+      }).success,
+    ).toBe(true);
+    expect(
+      dashboardListCardSchema.safeParse({
+        ...base,
+        id: 'list00001',
+        type: 'list',
+        target: { kind: 'entities', entityIds: ids(13) },
+        title: null,
+        icon: null,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      dashboardRoomCardSchema.safeParse({
+        ...base,
+        id: 'room00001',
+        type: 'room',
+        areaKey: '   ',
+        title: null,
+        icon: null,
+      }).success,
+    ).toBe(false);
+  });
+});
+
 describe('the dashboard file', () => {
   const dashboard = {
     id: '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f',
     name: 'Home',
     icon: 'house',
     layout: { cards: [] },
-    layoutVersion: 1,
+    layoutVersion: DASHBOARD_LAYOUT_VERSION,
     userIds: ['018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e70'],
     createdAt: new Date('2026-09-24T08:00:00.000Z'),
     updatedAt: new Date('2026-09-24T09:00:00.000Z'),
@@ -225,12 +340,21 @@ describe('the dashboard file', () => {
 
     expect(document).toEqual({
       format: 'nebula-home/dashboard',
-      version: 1,
+      version: 2,
       name: 'Home',
       icon: 'house',
       layout: { cards: [] },
     });
     expect(dashboardDocumentSchema.parse(JSON.parse(JSON.stringify(document)))).toEqual(document);
+  });
+
+  it('refuses version 1 dashboard files', () => {
+    const result = dashboardDocumentSchema.safeParse({
+      ...toDashboardDocument(dashboard),
+      version: 1,
+    });
+
+    expect(result.success).toBe(false);
   });
 
   it('refuses JSON that is not a dashboard file', () => {

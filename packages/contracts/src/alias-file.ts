@@ -26,7 +26,7 @@ import {
 } from './alias-parts.js';
 import { ALIAS_TYPE_IDS, aliasType, type AliasCustomField } from './alias-types.js';
 import { isParamFormula } from './automation-actions.js';
-import { renameEntities } from './automation-walk.js';
+import { renameReferences } from './automation-walk.js';
 import { ENTITY_ID_PATTERN, entityIdSchema } from './entity-id.js';
 import { iconIdSchema } from './icons.js';
 import type { JsonValue } from './json.js';
@@ -269,7 +269,7 @@ export function replaceAliasEntity(
             ...part,
             actions: part.actions.map((action) => ({
               ...action,
-              then: mapFormulas(renameEntities(action.then, renames), (formula) =>
+              then: mapFormulas(renameReferences(action.then, { entities: renames }), (formula) =>
                 formula.replace(pattern, to),
               ),
             })),

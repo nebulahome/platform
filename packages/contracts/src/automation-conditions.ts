@@ -22,8 +22,8 @@ import {
   type DayOfWeek,
 } from './automation-meta.js';
 import { sunElevationSchema } from './automation-triggers.js';
-import { entityIdSchema } from './entity-id.js';
 import { SUN_PERIODS, SUN_PHASES, type SunPeriod, type SunPhase } from './sun.js';
+import { actingTargetSchema, TARGET_MEMBERS, type Target } from './target.js';
 
 /** The leaf kinds of condition: what has to hold, without composing others. */
 export const CONDITION_LEAF_TYPES = ['entity', 'time', 'sun', 'expression'] as const;
@@ -60,7 +60,12 @@ export type EntityMatch =
 /** A single check, with no composition. */
 export type ConditionLeaf = ConditionMeta &
   (
-    | { readonly type: 'entity'; readonly entityId: string; readonly match: EntityMatch }
+    | {
+        readonly type: 'entity';
+        readonly target: Target;
+        readonly members: (typeof TARGET_MEMBERS)[number];
+        readonly match: EntityMatch;
+      }
     | {
         readonly type: 'time';
 
@@ -125,7 +130,8 @@ export const entityMatchSchema = z.discriminatedUnion('kind', [
 const entityConditionSchema = z.object({
   type: z.literal('entity'),
   ...conditionMetaShape,
-  entityId: entityIdSchema,
+  target: actingTargetSchema,
+  members: z.enum(TARGET_MEMBERS).default('all'),
   match: entityMatchSchema,
 });
 

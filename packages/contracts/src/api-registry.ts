@@ -28,6 +28,7 @@ import {
 } from './integrations.js';
 import { jsonObjectSchema } from './json.js';
 import { deviceLinkViewSchema, suggestedLinkSchema } from './links.js';
+import { onFailureSchema } from './on-failure.js';
 import { managedStatusSchema } from './supervisor.js';
 import { TAGS_PER_ROW_MAXIMUM } from './tags.js';
 import { timestampSchema } from './timestamp.js';
@@ -438,8 +439,8 @@ export const sceneViewSchema = z.object({
   icon: z.string().nullable(),
   areaKey: z.string().nullable(),
 
-  /** Whether a partial failure undoes what already applied. */
-  rollbackOnPartialFailure: z.boolean(),
+  /** What happens when one member fails to apply. */
+  onFailure: onFailureSchema,
 
   /** What it sets. */
   members: z.array(sceneMemberSchema),
@@ -493,7 +494,7 @@ export const sceneCreateSchema = z.object({
   name: z.string().trim().min(1).max(120),
   icon: z.string().trim().min(1).max(64).nullable().optional(),
   areaId: z.uuid().nullable().optional(),
-  rollbackOnPartialFailure: z.boolean().default(false),
+  onFailure: onFailureSchema.default('partial'),
   members: z.array(sceneMemberInputSchema).max(200).default([]),
   unresolvedMembers: z.array(sceneUnresolvedMemberSchema).max(200).default([]),
 });
@@ -513,7 +514,7 @@ export const sceneUpdateSchema = z
     name: z.string().trim().min(1).max(120),
     icon: z.string().trim().min(1).max(64).nullable(),
     areaId: z.uuid().nullable(),
-    rollbackOnPartialFailure: z.boolean(),
+    onFailure: onFailureSchema,
     members: z.array(sceneMemberInputSchema).max(200),
     unresolvedMembers: z.array(sceneUnresolvedMemberSchema).max(200),
   })
@@ -564,9 +565,6 @@ export const automationViewSchema = z.object({
   /** The trigger, if, and then, as the engine stores them. */
   definition: jsonObjectSchema,
 
-  /** Which revision of the definition format this one is written in. */
-  definitionVersion: z.int().min(1),
-
   mode: z.enum(AUTOMATION_MODES),
 
   /** How long one run may take before it is abandoned. */
@@ -584,10 +582,14 @@ export const automationViewSchema = z.object({
   recentRuns: z.array(automationRecentRunSchema).max(AUTOMATION_RECENT_RUNS),
 
   /**
-   * The entities it names that do not exist, by address. While there is any it does not run:
-   * the engine refuses the run rather than fail halfway through it.
+   * The entities, areas and tags it names that do not exist. While any list is non-empty it does
+   * not run: the engine refuses the run rather than fail halfway through it.
    */
-  missingEntities: z.array(entityIdSchema),
+  missing: z.object({
+    entities: z.array(entityIdSchema),
+    areas: z.array(z.string()),
+    tags: z.array(z.string()),
+  }),
 });
 
 /** A rule. */

@@ -27,6 +27,7 @@ import { EVENT_TYPE_MAXIMUM_LENGTH } from './capabilities.js';
 import { entityIdSchema } from './entity-id.js';
 import { jsonObjectSchema } from './json.js';
 import { SUN_DIRECTIONS, SUN_EVENTS, SUN_PERIODS } from './sun.js';
+import { actingTargetSchema } from './target.js';
 
 /** The kinds of trigger an automation can wake on. */
 export const TRIGGER_TYPES = [
@@ -72,11 +73,11 @@ export const entityChangeSchema = z.discriminatedUnion('kind', [
 /** What an entity has to do. */
 export type EntityChange = z.output<typeof entityChangeSchema>;
 
-/** An entity changing. */
+/** An entity or group target changing. */
 const entityTriggerSchema = z.object({
   type: z.literal('entity'),
   ...blockMetaShape,
-  entityId: entityIdSchema,
+  target: actingTargetSchema,
   change: entityChangeSchema,
 
   /** How long the entity must hold the new state, or stay past the number, to count. */
@@ -192,19 +193,33 @@ export type CalendarTrigger = z.output<typeof calendarTriggerSchema>;
  * A device event - a button pressed twice, the doorbell - as an `event` entity reports it: each
  * time one comes, even the same type as the one before.
  */
-const eventTriggerSchema = z.object({
-  type: z.literal('event'),
-  ...blockMetaShape,
+const eventTriggerSchema = z
+  .object({
+    type: z.literal('event'),
+    ...blockMetaShape,
 
-  /** The type of event, as the entity names it: `double_press`. */
-  event: z.string().min(1).max(EVENT_TYPE_MAXIMUM_LENGTH),
+    /** The type of event, as the entity names it: `double_press`. */
+    event: z.string().min(1).max(EVENT_TYPE_MAXIMUM_LENGTH),
 
-  /** Which entity it has to have come from. Absent means any. */
-  entityId: entityIdSchema.nullish(),
+    /** Which entity or group it has to have come from. Absent means any event entity. */
+    target: actingTargetSchema.optional(),
 
-  /** Fields of the entity's event state it must carry too, matched exactly. */
-  match: jsonObjectSchema.optional(),
-});
+    /** Fields of the entity's event state it must carry too, matched exactly. */
+    match: jsonObjectSchema.optional(),
+  })
+  .superRefine((trigger, context) => {
+    if (
+      trigger.target !== undefined &&
+      trigger.target.kind !== 'entity' &&
+      trigger.target.domain !== 'event'
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['target', 'domain'],
+        message: 'An event trigger listens to event entities',
+      });
+    }
+  });
 
 /** Somebody, or something, asking for it explicitly. */
 const manualTriggerSchema = z.object({ type: z.literal('manual'), ...blockMetaShape });

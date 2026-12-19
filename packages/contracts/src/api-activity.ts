@@ -9,9 +9,18 @@
  */
 import { z } from 'zod';
 
+import { areaKeySchema } from './areas.js';
 import { entityIdSchema } from './entity-id.js';
 import { changeContextSchema, sourceRefSchema } from './entity-state.js';
 import { jsonObjectSchema } from './json.js';
+import { tagKeySchema } from './tags.js';
+import {
+  MAX_TARGET_EXCLUDE,
+  TARGET_KINDS,
+  targetDomainSchema,
+  targetSchema,
+  type Target,
+} from './target.js';
 import { timestampSchema } from './timestamp.js';
 
 /**
@@ -60,21 +69,148 @@ export const activityEntrySchema = z.object({
 export type ActivityEntry = z.output<typeof activityEntrySchema>;
 
 /**
- * What the activity of many entities may be narrowed by, for a dashboard's activity card: one
- * area, or a few entities by address (comma-separated). Neither, the whole house.
+ * Splits a comma-separated query parameter into trimmed non-empty items.
+ *
+ * @param value - Raw query parameter text.
+ * @returns Non-empty trimmed items.
  */
-export const activityQuerySchema = z.object({
-  /** The area, by its key. */
-  areaKey: z.string().trim().min(1).max(64).optional(),
+const splitCommaList = (value: string): string[] =>
+  value
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item !== '');
 
-  /** The entities, their addresses joined by commas. */
-  entityIds: z
-    .string()
-    .max(4096)
-    .transform((value) => value.split(',').filter((id) => id !== ''))
-    .pipe(z.array(entityIdSchema).max(32))
-    .optional(),
-});
+/**
+ * Builds a schema for a comma-separated list of entity ids bounded in length.
+ *
+ * @param min - Minimum number of entity ids.
+ * @param max - Maximum number of entity ids.
+ * @returns The validated list schema.
+ */
+const entityIdListSchema = (min: number, max: number) =>
+  z.string().max(4096).transform(splitCommaList).pipe(z.array(entityIdSchema).min(min).max(max));
+
+/**
+ * What the activity of many entities may be narrowed by, for a dashboard's activity card: a
+ * {@link Target} flattened into query string parameters.
+ */
+export const activityQuerySchema = z
+  .object({
+    kind: z.enum(TARGET_KINDS),
+    entityId: entityIdSchema.optional(),
+    entityIds: entityIdListSchema(2, 32).optional(),
+    areaKey: areaKeySchema.optional(),
+    tagKey: tagKeySchema.optional(),
+    domain: targetDomainSchema.optional(),
+    exclude: entityIdListSchema(0, MAX_TARGET_EXCLUDE).optional(),
+  })
+  .superRefine((query, context) => {
+    switch (query.kind) {
+      case 'entity':
+        if (query.entityId === undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: ['entityId'],
+            message: 'entityId is required when kind is entity',
+          });
+        }
+        break;
+      case 'entities':
+        if (query.entityIds === undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: ['entityIds'],
+            message: 'entityIds is required when kind is entities',
+          });
+        }
+        break;
+      case 'area':
+        if (query.areaKey === undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: ['areaKey'],
+            message: 'areaKey is required when kind is area',
+          });
+        }
+        break;
+      case 'tag':
+        if (query.tagKey === undefined) {
+          context.addIssue({
+            code: 'custom',
+            path: ['tagKey'],
+            message: 'tagKey is required when kind is tag',
+          });
+        }
+        break;
+    }
+
+    const candidate = buildTargetCandidate(query);
+    if (candidate !== undefined) {
+      const checked = targetSchema.safeParse(candidate);
+      if (!checked.success) {
+        for (const issue of checked.error.issues) {
+          context.addIssue({
+            code: 'custom',
+            path: issue.path,
+            message: issue.message,
+          });
+        }
+      }
+    }
+  });
 
 /** What the activity of many entities may be narrowed by. */
 export type ActivityQuery = z.output<typeof activityQuerySchema>;
+
+/**
+ * Builds the unvalidated target candidate corresponding to a flattened activity query.
+ *
+ * @param query - The parsed query parameters.
+ * @returns The target object, or `undefined` when the required field for `kind` is missing.
+ */
+function buildTargetCandidate(query: ActivityQuery): Target | undefined {
+  switch (query.kind) {
+    case 'entity':
+      return query.entityId === undefined
+        ? undefined
+        : { kind: 'entity', entityId: query.entityId };
+    case 'entities':
+      return query.entityIds === undefined
+        ? undefined
+        : query.domain === undefined
+          ? { kind: 'entities', entityIds: query.entityIds }
+          : { kind: 'entities', entityIds: query.entityIds, domain: query.domain };
+    case 'area':
+      return query.areaKey === undefined
+        ? undefined
+        : query.domain === undefined
+          ? { kind: 'area', areaKey: query.areaKey, exclude: query.exclude ?? [] }
+          : {
+              kind: 'area',
+              areaKey: query.areaKey,
+              domain: query.domain,
+              exclude: query.exclude ?? [],
+            };
+    case 'tag':
+      return query.tagKey === undefined
+        ? undefined
+        : query.domain === undefined
+          ? { kind: 'tag', tagKey: query.tagKey, exclude: query.exclude ?? [] }
+          : {
+              kind: 'tag',
+              tagKey: query.tagKey,
+              domain: query.domain,
+              exclude: query.exclude ?? [],
+            };
+  }
+}
+
+/**
+ * Rebuilds a validated {@link Target} from flattened activity query parameters.
+ *
+ * @param query - The activity query parameters.
+ * @returns The validated target.
+ */
+export function targetFromQuery(query: ActivityQuery): Target {
+  return targetSchema.parse(buildTargetCandidate(query));
+}

@@ -77,6 +77,7 @@ export * from './log-level.js';
 export * from './matter.js';
 export * from './modbus.js';
 export * from './mqtt.js';
+export * from './on-failure.js';
 export * from './container-dependencies.js';
 export * from './package-compose.js';
 export * from './package-id.js';

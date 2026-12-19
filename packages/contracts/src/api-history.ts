@@ -10,6 +10,7 @@ import { EVENT_TYPE_MAXIMUM_LENGTH } from './capabilities.js';
 import { entityIdSchema } from './entity-id.js';
 import { changeContextSchema, sourceRefSchema } from './entity-state.js';
 import { jsonObjectSchema } from './json.js';
+import { MAX_TARGET_MEMBERS } from './target.js';
 import { timestampSchema } from './timestamp.js';
 
 /** What a history or telemetry request may narrow by. */
@@ -141,6 +142,27 @@ export const TRACE_STEP_KINDS = ['trigger', 'condition', 'action'] as const;
 /** Which part of the document a step belongs to. */
 export type TraceStepKind = (typeof TRACE_STEP_KINDS)[number];
 
+/** What happened to one member entity during a trace step. */
+export const TRACE_ENTITY_RESULTS = [
+  'ok',
+  'failed',
+  'skipped',
+  'rolled_back',
+  'true',
+  'false',
+] as const;
+
+/** One member entity's outcome inside a trace step. */
+export const traceEntitySchema = z.object({
+  entityId: z.string().min(3).max(255),
+  result: z.enum(TRACE_ENTITY_RESULTS).optional(),
+  detail: z.string().max(200).optional(),
+  error: z.string().max(500).optional(),
+});
+
+/** One member entity's outcome inside a trace step. */
+export type TraceEntity = z.output<typeof traceEntitySchema>;
+
 /**
  * One step of a run: a trigger that fired, a condition that was checked, an action that ran.
  *
@@ -160,8 +182,8 @@ export const traceStepSchema = z.object({
   durationMs: z.int().min(0),
   result: z.enum(TRACE_STEP_RESULTS),
 
-  /** The entity the step was about, when it was about one. */
-  entityId: z.string().max(255).optional(),
+  /** The entities the step was about, when it was about any. */
+  entities: z.array(traceEntitySchema).max(MAX_TARGET_MEMBERS).optional(),
 
   /** What it saw or did, in words: "living room motion is on", "sent turn_on". */
   detail: z.string().max(500).optional(),
