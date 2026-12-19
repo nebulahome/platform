@@ -20,6 +20,9 @@ export type ChipChoice = {
 
   /** A mark before the label: a model's token. */
   readonly leading?: ReactNode;
+
+  /** Tooltip text rendered on the chip. */
+  readonly title?: string;
 };
 
 /** What the chips need. */
@@ -43,6 +46,9 @@ export type ChoiceChipsProps = {
 
   /** Whether one chip at most is on: an event's model. */
   readonly isSingle?: boolean;
+
+  /** Visual treatment for chosen chips: `neutral` (default) or `exclude` (dashed strike-through). */
+  readonly tone?: 'neutral' | 'exclude';
 };
 
 /**
@@ -52,7 +58,17 @@ export type ChoiceChipsProps = {
  * @returns The chips.
  */
 export function ChoiceChips(props: ChoiceChipsProps) {
-  const { label, options, value, onChange, className, hasCheck = false, isSingle = false } = props;
+  const {
+    label,
+    options,
+    value,
+    onChange,
+    className,
+    hasCheck = false,
+    isSingle = false,
+    tone = 'neutral',
+  } = props;
+  const isExclude = tone === 'exclude';
 
   return (
     <div role="group" aria-label={label} className={cn('flex flex-wrap gap-1.5', className)}>
@@ -62,12 +78,15 @@ export function ChoiceChips(props: ChoiceChipsProps) {
         return (
           <label
             key={option.value}
+            title={option.title}
             className={cn(
               'press flex h-control-sm cursor-pointer items-center rounded-chip border px-3 text-ui',
               option.leading !== undefined && 'gap-1.75 pl-1.25',
-              // Chosen reads in the colour of the lane it sits in (N-Blocks-*), the accent elsewhere.
               isChosen
-                ? 'border-[color-mix(in_srgb,var(--lane,var(--color-primary))_60%,transparent)] bg-[color-mix(in_srgb,var(--lane,var(--color-primary))_14%,transparent)] text-foreground'
+                ? isExclude
+                  ? 'border-dashed border-border-strong bg-transparent text-foreground-subtle line-through'
+                  : // Chosen reads in the colour of the lane it sits in (N-Blocks-*), the accent elsewhere.
+                    'border-[color-mix(in_srgb,var(--lane,var(--color-primary))_60%,transparent)] bg-[color-mix(in_srgb,var(--lane,var(--color-primary))_14%,transparent)] text-foreground'
                 : 'border-border-strong text-foreground-muted hover:text-foreground',
             )}
           >
@@ -87,7 +106,7 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 );
               }}
             />
-            {hasCheck ? (
+            {hasCheck && !isExclude ? (
               // Kept, and its room with it: the tick draws in as the chip makes room for it.
               <span
                 className={cn(
@@ -98,7 +117,11 @@ export function ChoiceChips(props: ChoiceChipsProps) {
                 <CheckGlyph size={12} isShown={isChosen} />
               </span>
             ) : null}
-            {option.leading}
+            {option.leading === undefined ? null : (
+              <span className={cn('flex shrink-0', isExclude && isChosen && 'opacity-40')}>
+                {option.leading}
+              </span>
+            )}
             {option.label}
           </label>
         );
