@@ -147,6 +147,9 @@ export type PickerPanelProps = PickerSearch & {
 
   /** Keys in the search before the panel's own: Backspace on an empty search, say. */
   readonly onSearchKeyDown?: ((event: KeyboardEvent<HTMLInputElement>) => void) | undefined;
+
+  /** Where `option.note` renders: `inline` after the label (default) or `subline` under it. */
+  readonly noteLayout?: 'inline' | 'subline';
 };
 
 /** The curve the panel's motion follows. */
@@ -200,6 +203,7 @@ export function PickerPanel(props: PickerPanelProps) {
     width,
     startValue,
     onSearchKeyDown,
+    noteLayout = 'inline',
   } = props;
   const hasSearch = props.hasSearch !== false;
   const query = props.query ?? '';
@@ -529,11 +533,24 @@ export function PickerPanel(props: PickerPanelProps) {
       >
         {isMultiple && option.isAction !== true ? <CheckMark state={chosen} /> : null}
         {option.lead}
-        <span className="grow truncate">
-          {markMatch(option.label, words, 'rounded-[3px] bg-primary/12 text-primary')}
-        </span>
-        {option.note === undefined ? null : (
-          <span className="shrink-0 text-caption text-foreground-subtle">{option.note}</span>
+        {noteLayout === 'subline' ? (
+          <span className="flex min-w-0 grow flex-col">
+            <span className="truncate">
+              {markMatch(option.label, words, 'rounded-[3px] bg-primary/12 text-primary')}
+            </span>
+            {option.note === undefined ? null : (
+              <span className="truncate text-caption text-foreground-subtle">{option.note}</span>
+            )}
+          </span>
+        ) : (
+          <>
+            <span className="grow truncate">
+              {markMatch(option.label, words, 'rounded-[3px] bg-primary/12 text-primary')}
+            </span>
+            {option.note === undefined ? null : (
+              <span className="shrink-0 text-caption text-foreground-subtle">{option.note}</span>
+            )}
+          </>
         )}
         {option.meta === undefined ? null : (
           <span className="shrink-0 text-caption font-normal text-foreground-subtle tabular">

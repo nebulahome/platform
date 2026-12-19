@@ -245,4 +245,26 @@ describe('PickerPanel', () => {
 
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('renders option notes inline by default and under the label when noteLayout is subline', () => {
+    const notedSections: readonly PickerSection[] = [
+      {
+        id: 'lights',
+        options: [{ value: 'lamp', label: 'Desk lamp', lead: null, note: 'Office', meta: 'On' }],
+      },
+    ];
+
+    const { rerender } = render(<Harness sections={notedSections} />);
+    const inlineNote = screen.getByText('Office');
+
+    expect(inlineNote.className).toContain('shrink-0');
+    expect(inlineNote.parentElement?.getAttribute('role')).toBe('option');
+
+    rerender(<Harness sections={notedSections} noteLayout="subline" />);
+    const sublineNote = screen.getByText('Office');
+
+    expect(sublineNote.parentElement?.className).toContain('flex-col');
+    expect(sublineNote.parentElement?.firstElementChild?.textContent).toBe('Desk lamp');
+    expect(screen.getByText('On').parentElement?.getAttribute('role')).toBe('option');
+  });
 });
