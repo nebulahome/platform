@@ -326,6 +326,7 @@ export type EntityFieldProps = EntityFieldFilter & {
   /** Whether it may be left empty, which offers to clear it. */
   readonly isOptional?: boolean;
 
+  /** Field height: `'medium'` (38 px, default) or `'compact'` (30 px). */
   readonly size?: 'compact' | 'medium';
 
   /** What the picker asks: "Which light?". */
