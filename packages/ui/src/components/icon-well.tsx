@@ -3,7 +3,7 @@
  * colour is the icon's at a low alpha, or the raised surface for a neutral one.
  *
  * The curve follows the size, so a small well sits in a chip's curve and a large one in a card's:
- * 28 a chip, 32 and 36 a field, 40 and 44 a tile, 48 an inner card.
+ * 26 and 28 a chip, 32 and 36 a field, 40 and 44 a tile, 48 an inner card.
  *
  * A well can also be drawn in a tag colour (`tagColor`, which wins over `tone`), solid (the chosen
  * row of a picker), dashed and empty (a "No room" row), and round (an entity, beside the square
@@ -20,6 +20,7 @@ import { TAG_TINT_CLASSES } from '../lib/tag-colors.js';
 const well = cva('flex shrink-0 items-center justify-center', {
   variants: {
     size: {
+      26: 'size-6.5 rounded-chip',
       28: 'size-7 rounded-chip',
       32: 'size-8 rounded-field',
       36: 'size-9 rounded-field',
