@@ -228,7 +228,13 @@ function Trace(props: { readonly steps: readonly TraceStep[] }) {
   return (
     <ol className="flex flex-col gap-1.5 px-5.5 pb-3.5">
       {steps.map((step, index) => {
-        const name = step.entityId === undefined ? undefined : house.names.entity(step.entityId);
+        const firstEntity = step.entities?.[0];
+        const name =
+          firstEntity === undefined
+            ? undefined
+            : (step.entities?.length ?? 0) > 1
+              ? `${house.names.entity(firstEntity.entityId) ?? firstEntity.entityId} +${String((step.entities?.length ?? 0) - 1)}`
+              : (house.names.entity(firstEntity.entityId) ?? firstEntity.entityId);
 
         return (
           <li

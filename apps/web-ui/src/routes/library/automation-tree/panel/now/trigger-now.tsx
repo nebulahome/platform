@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import {
   automationTriggerSchema,
   clockAtToCron,
+  compareNumbers,
   numericReadingOf,
   QUIET_TIME_ENTITY_ID,
   stateTokenOf,
@@ -43,6 +44,8 @@ import {
   sunHourToday,
   useHouseNow,
 } from '@/routes/library/automation-tree/panel/now/use-house-now';
+import { resolveTargetView } from '@/routes/library/targets/group-entity';
+import { domainNoun } from '@/routes/library/targets/target-words';
 
 /** How long after a change the calendar's next event is asked again. */
 const ASK_AFTER_MS = 400;
@@ -183,13 +186,118 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
 
   switch (trigger.type) {
     case 'entity': {
-      const entity = house.entityOf(trigger.entityId);
-      const name = house.names.entity(trigger.entityId) ?? trigger.entityId;
-      const state = house.stateOf(trigger.entityId);
       const hold =
         trigger.forMs === null || trigger.forMs === undefined
           ? null
           : formatDuration(trigger.forMs);
+
+      if (trigger.target.kind !== 'entity') {
+        const resolved = resolveTargetView(trigger.target, house.membersOf);
+        const total = resolved.activeMembers.length;
+        const nouns =
+          resolved.domain === undefined
+            ? t('targets.picker.tab.entities', 'Entities').toLocaleLowerCase()
+            : domainNoun(resolved.domain, total);
+
+        if (trigger.change.kind === 'numeric') {
+          const { operator, value } = trigger.change;
+          const count = resolved.activeMembers.filter((member) => {
+            const reading = numericReadingOf(house.stateOf(member.entityId));
+
+            return reading !== undefined && compareNumbers(operator, reading, value);
+          }).length;
+          const unit = readingOf(resolved.entity)?.unit ?? '';
+
+          return (
+            <NowCard
+              tone="lane"
+              icon={<AppIcon id="gauge" size={19} />}
+              label={t('automationPanels.now.rightNow', 'Right now')}
+              value={t(
+                'automationPanels.now.groupPast',
+                '{{count}} of {{total}} {{nouns}} are past the line',
+                { count, total, nouns },
+              )}
+              note={t(
+                'automationPanels.now.crossNote',
+                'It wakes when it {{cross}} {{value}}{{hold}}.',
+                {
+                  cross: text(CROSSINGS[operator]),
+                  value: `${String(value)} ${unit}`.trim(),
+                  hold:
+                    hold === null
+                      ? ''
+                      : t('automationPanels.now.staysThere', ' and stays there {{hold}}', { hold }),
+                },
+              )}
+            />
+          );
+        }
+
+        const { from, to } = trigger.change;
+        const count =
+          to === null || to === undefined
+            ? 0
+            : resolved.activeMembers.filter(
+                (member) => stateTokenOf(house.stateOf(member.entityId)) === to,
+              ).length;
+
+        return (
+          <NowCard
+            tone="lane"
+            icon={<AppIcon id="activity" size={19} />}
+            label={t('automationPanels.now.rightNow', 'Right now')}
+            value={
+              to === null || to === undefined
+                ? t('automationPanels.now.groupWatched', '{{total}} {{nouns}} watched', {
+                    total,
+                    nouns,
+                  })
+                : t(
+                    'automationPanels.now.groupState',
+                    '{{count}} of {{total}} {{nouns}} are {{state}}',
+                    {
+                      count,
+                      total,
+                      nouns,
+                      state: stateLabel(to, resolved.entity),
+                    },
+                  )
+            }
+            note={
+              to === null || to === undefined
+                ? t('automationPanels.now.anyChange', 'Any change wakes it.')
+                : t(
+                    'automationPanels.now.wakesWhen',
+                    'It wakes when it {{verb}}{{from}}{{hold}}.',
+                    {
+                      verb:
+                        VERBS[to] === undefined
+                          ? t('automationPanels.now.becomes', 'becomes {{state}}', {
+                              state: stateLabel(to, resolved.entity),
+                            })
+                          : text(VERBS[to]),
+                      from:
+                        from === null || from === undefined
+                          ? ''
+                          : t('automationPanels.now.fromState', ' from {{state}}', {
+                              state: stateLabel(from, resolved.entity),
+                            }),
+                      hold:
+                        hold === null
+                          ? ''
+                          : t('automationPanels.now.afterHold', ', after {{hold}}', { hold }),
+                    },
+                  )
+            }
+          />
+        );
+      }
+
+      const entityId = trigger.target.entityId;
+      const entity = house.entityOf(entityId);
+      const name = house.names.entity(entityId) ?? entityId;
+      const state = house.stateOf(entityId);
 
       if (trigger.change.kind === 'numeric') {
         const { operator, value } = trigger.change;
@@ -491,8 +599,24 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
       );
     }
     case 'event': {
-      const event =
-        typeof trigger.entityId === 'string' ? house.stateOf(trigger.entityId)?.event : undefined;
+      const members = trigger.target === undefined ? [] : house.membersOf(trigger.target);
+      const events =
+        trigger.target === undefined
+          ? []
+          : trigger.target.kind === 'entity'
+            ? [house.stateOf(trigger.target.entityId)?.event]
+            : members.map((member) => house.stateOf(member.entityId)?.event);
+      const latest = events
+        .filter(
+          (entry): entry is NonNullable<typeof entry> =>
+            entry?.eventType !== null && entry?.eventType !== undefined,
+        )
+        .toSorted((left, right) => {
+          const leftTime = left.at === null ? -Infinity : new Date(left.at).getTime();
+          const rightTime = right.at === null ? -Infinity : new Date(right.at).getTime();
+
+          return rightTime - leftTime;
+        })[0];
 
       return (
         <NowCard
@@ -500,11 +624,11 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
           icon={<AppIcon id="circle-dot" size={19} />}
           label={t('automationPanels.now.lastEvent', 'Last event')}
           value={
-            typeof trigger.entityId !== 'string'
+            trigger.target === undefined
               ? t('automationPanels.event.anyEntity', 'Any event entity')
-              : event?.eventType === null || event?.eventType === undefined
+              : latest?.eventType === null || latest?.eventType === undefined
                 ? '—'
-                : `${humanise(event.eventType)}${event.at === null ? '' : ` · ${clockText(new Date(event.at))}`}`
+                : `${humanise(latest.eventType)}${latest.at === null ? '' : ` · ${clockText(new Date(latest.at))}`}`
           }
           note={t(
             'automationPanels.now.eventNote',

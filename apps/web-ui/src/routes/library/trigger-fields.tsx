@@ -20,9 +20,12 @@ import {
   QUIET_TIME_ENTITY_ID,
   SUN_EVENTS,
   TWICE_DAILY_SUN_EVENTS,
+  withChoice,
   type AutomationTrigger,
+  type EntityView,
   type Month,
   type SunEvent,
+  type Target,
 } from '@nebulahome/contracts';
 import {
   CatalogueIcon,
@@ -48,6 +51,9 @@ import { EntityTriggerFields } from '@/routes/library/automation/entity-match-fi
 import { WebhookFields } from '@/routes/library/automation/webhook-fields';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { EntityField } from '@/routes/library/entity-field';
+import { groupEntityOf, resolveTargetView } from '@/routes/library/targets/group-entity';
+import { PICK } from '@/routes/library/targets/pick';
+import { TargetField } from '@/routes/library/targets/target-field';
 
 export { operatorOptions, StateField } from '@/routes/library/automation/entity-match-fields';
 
@@ -121,8 +127,15 @@ function EventTriggerFields(props: {
   const { t } = useTranslation();
   const { trigger, onChange } = props;
   const house = useEditorHouse();
-  const entity =
-    typeof trigger.entityId === 'string' ? house.entityOf(trigger.entityId) : undefined;
+  /**
+   * Filters candidates to event-capable entities.
+   *
+   * @param candidate - Entity to check.
+   * @returns True when it declares the `event` capability.
+   */
+  const accept = (candidate: EntityView): boolean => hasCapability(candidate, 'event');
+  const resolved = resolveTargetView(trigger.target, house.membersOf, accept);
+  const entity = resolved.entity;
   const types = entity === undefined ? [] : (paramsOf(entity, 'event')?.eventTypes ?? []);
   // A type no longer listed stays offered, so the trigger is shown as it is.
   const offered =
@@ -131,20 +144,39 @@ function EventTriggerFields(props: {
 
   return (
     <div className="grid gap-3 sm:grid-cols-2">
-      <EntityField
+      <TargetField
         label={t('library.triggerFields.from', 'From')}
+        pick={PICK.entities}
         isOptional
         size="compact"
         hint={t('library.triggerFields.anyEntityWhenNone', 'Any entity, when none is chosen.')}
-        accept={(candidate) => hasCapability(candidate, 'event')}
-        value={trigger.entityId ?? ''}
-        onChange={(entityId, chosen) => {
+        accept={accept}
+        value={trigger.target ?? null}
+        onChange={(choice, picked) => {
+          const rest = withoutKey(trigger, 'target');
+
+          if (choice === null) {
+            onChange(rest);
+
+            return;
+          }
+
+          const nextTarget: Target = withChoice(
+            trigger.target ?? null,
+            choice,
+            choice.kind === 'entity' ? undefined : 'event',
+          );
+          const nextMembers =
+            choice.kind === 'entity'
+              ? picked
+              : picked.filter((member) => member.domain === 'event');
+          const nextEntity = groupEntityOf(nextMembers, 'event');
           const chosenTypes =
-            chosen === undefined ? [] : (paramsOf(chosen, 'event')?.eventTypes ?? []);
+            nextEntity === undefined ? [] : (paramsOf(nextEntity, 'event')?.eventTypes ?? []);
 
           onChange({
-            ...trigger,
-            entityId: entityId === '' ? null : partialEntityId(entityId),
+            ...rest,
+            target: nextTarget,
             // A new entity starts on its first type, unless it reports the one chosen.
             event:
               chosenTypes.length === 0 || chosenTypes.includes(trigger.event)

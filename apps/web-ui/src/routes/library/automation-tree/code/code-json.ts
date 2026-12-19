@@ -6,15 +6,9 @@
  * is written: the selected block is drawn as a band over its lines (Appendix C §13.3). The ids the
  * editor gives blocks live beside the draft, never in it, so there are none to strip.
  *
- * Text coming back is read as any stored document is: older shapes rewritten by the format's own
- * migration, then checked by its schema, the problems said in the words the save uses.
+ * Text coming back is checked by the format's schema, the problems said in the words the save uses.
  */
-import {
-  forEachBlock,
-  migrateDefinition,
-  type AutomationDefinition,
-  type ConditionNode,
-} from '@nebulahome/contracts';
+import { forEachBlock, type AutomationDefinition, type ConditionNode } from '@nebulahome/contracts';
 
 import { translate } from '@/i18n/messages';
 import { blockIdOf } from '@/lib/block-ids';
@@ -164,13 +158,7 @@ export function readCode(text: string): CodeCheck {
     return { ok: false, message: error instanceof Error ? error.message : String(error) };
   }
 
-  const migrated = migrateDefinition(raw);
-
-  if (
-    !isRecord(migrated) ||
-    !Array.isArray(migrated['triggers']) ||
-    !Array.isArray(migrated['then'])
-  ) {
+  if (!isRecord(raw) || !Array.isArray(raw['triggers']) || !Array.isArray(raw['then'])) {
     return {
       ok: false,
       message: translate(
@@ -185,9 +173,9 @@ export function readCode(text: string): CodeCheck {
     ...emptyDraft(),
     name: 'code',
     key: 'code',
-    triggers: migrated['triggers'] as AutomationDefinition['triggers'],
-    if: (migrated['if'] ?? []) as readonly ConditionNode[],
-    then: migrated['then'] as AutomationDefinition['then'],
+    triggers: raw['triggers'] as AutomationDefinition['triggers'],
+    if: (raw['if'] ?? []) as readonly ConditionNode[],
+    then: raw['then'] as AutomationDefinition['then'],
   });
 
   return result.ok

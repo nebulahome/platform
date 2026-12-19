@@ -30,7 +30,7 @@ const SCENE = {
   name: 'Evening lights',
   icon: null,
   areaKey: null,
-  rollbackOnPartialFailure: false,
+  onFailure: 'partial',
   members: [],
   unresolvedMembers: [],
 } as unknown as SceneView;
@@ -41,7 +41,7 @@ const AUTOMATION = {
   name: 'Hallway light at sunset',
   description: '',
   isEnabled: true,
-  missingEntities: [],
+  missing: { entities: [], areas: [], tags: [] },
 } as unknown as AutomationView;
 
 /**

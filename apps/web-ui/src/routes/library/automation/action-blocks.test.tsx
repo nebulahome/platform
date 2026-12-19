@@ -24,7 +24,8 @@ const IF_ELSE: AutomationAction = {
   conditions: [
     {
       type: 'entity',
-      entityId: entityIdSchema.parse('sensor.lux'),
+      target: { kind: 'entity', entityId: entityIdSchema.parse('sensor.lux') },
+      members: 'all',
       match: { kind: 'numeric', operator: 'lt', value: 50 },
     },
   ],

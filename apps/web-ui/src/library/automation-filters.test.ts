@@ -31,17 +31,24 @@ const AUTOMATION: AutomationView = {
   name: 'Evening lights',
   description: 'Hallway at dusk',
   definition: {
-    triggers: [{ type: 'time', at: { kind: 'solar', event: 'sunset', offsetMinutes: -15 } }],
-    conditions: [{ type: 'state', entityId: entity('person.mattia'), state: 'home' }],
-    actions: [
+    triggers: [{ type: 'sun', event: 'sunset', offsetMinutes: -15 }],
+    if: [
+      {
+        type: 'entity',
+        target: { kind: 'entity', entityId: entity('person.mattia') },
+        members: 'all',
+        match: { kind: 'state', states: ['home'] },
+      },
+    ],
+    then: [
       {
         type: 'command',
-        entityId: entity('light.hallway_ceiling'),
+        target: { kind: 'entity', entityId: entity('light.hallway_ceiling') },
+        onFailure: 'partial',
         commands: [{ capability: 'on_off', params: {} }],
       },
     ],
   },
-  definitionVersion: 1,
   mode: 'single',
   maxRuntimeMs: 300_000,
   isEnabled: true,
@@ -49,7 +56,7 @@ const AUTOMATION: AutomationView = {
   lastRun: null,
   icon: null,
   recentRuns: [],
-  missingEntities: [],
+  missing: { entities: [], areas: [], tags: [] },
 };
 
 describe('matchesAutomationFilter', () => {
@@ -106,17 +113,18 @@ describe('matchesAutomationFilter', () => {
     ).toBe(false);
   });
 
-  it('reads trigger kinds from a tree-shaped definition', () => {
+  it('reads trigger kinds from a definition', () => {
     const treeShaped: AutomationView = {
       ...AUTOMATION,
       definition: {
-        triggers: {
-          op: 'or',
-          items: [
-            { type: 'state', entityId: entity('binary_sensor.hallway_motion'), to: 'on' },
-            { type: 'manual' },
-          ],
-        },
+        triggers: [
+          {
+            type: 'entity',
+            target: { kind: 'entity', entityId: entity('binary_sensor.hallway_motion') },
+            change: { kind: 'state', to: 'on' },
+          },
+          { type: 'manual' },
+        ],
         then: [{ type: 'stop' }],
       },
     };
@@ -185,13 +193,22 @@ describe('the standings', () => {
   });
 });
 
-describe('Missing entities', () => {
-  it('shows only the rules naming an entity the house does not have', () => {
+describe('Missing', () => {
+  it('shows only the rules naming an entity, area, or tag the house does not have', () => {
     const missing = { ...OPEN_AUTOMATION_FILTER, isMissing: true };
 
     expect(matchesAutomationFilter(AUTOMATION, missing)).toBe(false);
     expect(
-      matchesAutomationFilter({ ...AUTOMATION, missingEntities: [entity('light.porch')] }, missing),
+      matchesAutomationFilter(
+        { ...AUTOMATION, missing: { entities: [entity('light.porch')], areas: [], tags: [] } },
+        missing,
+      ),
+    ).toBe(true);
+    expect(
+      matchesAutomationFilter(
+        { ...AUTOMATION, missing: { entities: [], areas: ['gone_room'], tags: [] } },
+        missing,
+      ),
     ).toBe(true);
   });
 });

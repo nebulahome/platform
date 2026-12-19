@@ -681,18 +681,26 @@ function hasLimit(entity: EntityView, def: CardDef): boolean {
 }
 
 /**
- * The cards an entity offers: every card whose capability it declares and takes commands on,
- * and whose device limit it has.
+ * The cards an entity (or group entity) offers: every card whose capability it declares and takes
+ * commands on, and whose device limit it has.
  *
- * @param entity - The entity, or undefined while none is chosen.
+ * @param entity - The entity or synthetic group entity, or undefined while none is chosen.
+ * @param members - Underlying group members when `entity` is synthetic, so stored-number alias
+ *   groups still offer the `helper` card.
  * @returns The cards, in menu order; none for an entity that cannot be told anything.
  */
-export function cardsFor(entity: EntityView | undefined): CardKey[] {
+export function cardsFor(
+  entity: EntityView | undefined,
+  members?: readonly EntityView[],
+): CardKey[] {
   if (entity === undefined) {
     return [];
   }
 
-  const isStored = isStoredNumber(entity);
+  const isStored =
+    members !== undefined && members.length > 0
+      ? members.every(isStoredNumber)
+      : isStoredNumber(entity);
 
   if (!isCommandable(entity) && !isStored) {
     return [];
@@ -899,6 +907,203 @@ export function cardNew(key: CardKey, context: CardContext): CommandStep {
   }
 
   return { capability: def.capability, params };
+}
+
+/**
+ * Replaces a string param with the first offered list value when it is not present in the list.
+ *
+ * @param params - Mutable command param copy.
+ * @param field - Field name to check.
+ * @param offered - Allowed values.
+ * @param allowNull - Whether `null` is a valid sentinel value (for example clearing an effect).
+ */
+function fitListValue(
+  params: Record<string, unknown>,
+  field: string,
+  offered: readonly string[] | undefined,
+  allowNull = false,
+): void {
+  if (offered === undefined || offered.length === 0) {
+    return;
+  }
+
+  const current = params[field];
+
+  if (allowNull && current === null) {
+    return;
+  }
+
+  if (typeof current !== 'string' || !offered.includes(current)) {
+    const [first] = offered;
+
+    if (first !== undefined) {
+      params[field] = first;
+    }
+  }
+}
+
+/**
+ * Clamps a numeric param into `[min, max]` when it is a number and at least one bound applies.
+ *
+ * @param params - Mutable command param copy.
+ * @param field - Field name to clamp.
+ * @param min - Lower bound.
+ * @param max - Upper bound.
+ */
+function clampParam(
+  params: Record<string, unknown>,
+  field: string,
+  min: number | undefined,
+  max: number | undefined,
+): void {
+  const current = params[field];
+
+  if (typeof current !== 'number' || !Number.isFinite(current)) {
+    return;
+  }
+
+  let next = current;
+
+  if (min !== undefined) {
+    next = Math.max(min, next);
+  }
+
+  if (max !== undefined) {
+    next = Math.min(max, next);
+  }
+
+  params[field] = next;
+}
+
+/**
+ * Brings one kept command step's params into the target entity's (or group entity's) ranges and
+ * offered lists.
+ *
+ * @param step - Command step whose card is still offered.
+ * @param entity - Representative entity (single member or `groupEntityOf`).
+ * @returns The reconciled step (original reference when nothing changed).
+ */
+export function fitStepToEntity(step: CommandStep, entity: EntityView | undefined): CommandStep {
+  const key = cardOf(step);
+
+  if (entity === undefined || key === undefined) {
+    return step;
+  }
+
+  const params: Record<string, unknown> = { ...step.params };
+
+  switch (key) {
+    case 'effect': {
+      fitListValue(params, 'effect', paramsOf(entity, 'effect')?.effects, true);
+      break;
+    }
+    case 'ct': {
+      const limits = paramsOf(entity, 'color_temp');
+
+      if (limits !== null) {
+        clampParam(params, 'mireds', limits.minMireds, limits.maxMireds);
+      }
+      break;
+    }
+    case 'hvac': {
+      fitListValue(params, 'mode', paramsOf(entity, 'thermostat')?.supportedModes);
+      break;
+    }
+    case 'target': {
+      const limits = paramsOf(entity, 'thermostat');
+
+      if (limits !== null) {
+        clampParam(params, 'temperature', limits.minTemperature, limits.maxTemperature);
+      }
+      break;
+    }
+    case 'range': {
+      const limits = paramsOf(entity, 'thermostat');
+
+      if (limits !== null) {
+        clampParam(params, 'low', limits.minTemperature, limits.maxTemperature);
+        clampParam(params, 'high', limits.minTemperature, limits.maxTemperature);
+
+        if (
+          typeof params['low'] === 'number' &&
+          typeof params['high'] === 'number' &&
+          params['low'] > params['high']
+        ) {
+          params['high'] = params['low'];
+        }
+      }
+      break;
+    }
+    case 'humidity': {
+      const limits = paramsOf(entity, 'thermostat');
+
+      if (limits !== null) {
+        clampParam(params, 'humidity', limits.minHumidity, limits.maxHumidity);
+      }
+      break;
+    }
+    case 'preset': {
+      fitListValue(params, 'preset', paramsOf(entity, 'thermostat')?.presets, true);
+      break;
+    }
+    case 'fanmode': {
+      fitListValue(params, 'fanMode', paramsOf(entity, 'thermostat')?.fanModes);
+      break;
+    }
+    case 'swing': {
+      fitListValue(params, 'swingMode', paramsOf(entity, 'thermostat')?.swingModes);
+      break;
+    }
+    case 'swingh': {
+      fitListValue(params, 'swingMode', paramsOf(entity, 'thermostat')?.swingHorizontalModes);
+      break;
+    }
+    case 'source': {
+      fitListValue(params, 'source', paramsOf(entity, 'media_player')?.supportedSources);
+      break;
+    }
+    case 'sound': {
+      fitListValue(params, 'soundMode', paramsOf(entity, 'media_player')?.soundModes);
+      break;
+    }
+    case 'suction': {
+      fitListValue(params, 'fanSpeed', paramsOf(entity, 'vacuum')?.fanSpeeds);
+      break;
+    }
+    case 'cmode': {
+      fitListValue(params, 'cleanMode', paramsOf(entity, 'vacuum')?.cleanModes);
+      break;
+    }
+    case 'water': {
+      fitListValue(params, 'waterLevel', paramsOf(entity, 'vacuum')?.waterLevels);
+      break;
+    }
+    case 'option': {
+      fitListValue(
+        params,
+        'option',
+        paramsOf(entity, 'select')?.options.map((entry) => entry.value),
+      );
+      break;
+    }
+    case 'number': {
+      const limits = paramsOf(entity, 'number');
+
+      if (limits !== null) {
+        clampParam(params, 'value', limits.min, limits.max);
+      }
+      break;
+    }
+    case 'fpreset': {
+      fitListValue(params, 'preset', paramsOf(entity, 'fan')?.presets);
+      break;
+    }
+    default: {
+      break;
+    }
+  }
+
+  return { ...step, params };
 }
 
 /**

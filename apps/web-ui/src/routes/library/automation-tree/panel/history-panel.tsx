@@ -36,6 +36,9 @@ import { CONTROL_KINDS, labelForKind } from '@/routes/library/editor-choices';
 /** How many of the blocks a run ran its row opens into. */
 const SHOWN_STEPS = 4;
 
+/** How many failed or skipped members are listed under one history step. */
+const SHOWN_MEMBER_ISSUES = 5;
+
 /** A day, in milliseconds. */
 const DAY_MS = 86_400_000;
 
@@ -113,36 +116,71 @@ function RunDetail(props: { readonly run: AutomationRun; readonly index: number 
         const block = getBlock(draft, step.path) as AutomationAction | undefined;
         const face = block?.type === step.type ? faceOf(block, 'action', house.names) : null;
         const kind = face?.kind ?? labelForKind('action', step.type);
-        const summary =
-          face?.summary ??
-          (step.entityId === undefined
+        const firstEntity = step.entities?.[0];
+        const fallbackSummary =
+          firstEntity === undefined
             ? kind
-            : (house.names.entity(step.entityId) ?? step.entityId));
+            : (step.entities?.length ?? 0) > 1
+              ? `${house.names.entity(firstEntity.entityId) ?? firstEntity.entityId} +${String((step.entities?.length ?? 0) - 1)}`
+              : (house.names.entity(firstEntity.entityId) ?? firstEntity.entityId);
+        const summary = face?.summary ?? fallbackSummary;
         const isFailed = step.result === 'failed' || step.result === 'timeout';
+        const memberIssues = (step.entities ?? []).filter(
+          (entry) => entry.result === 'failed' || entry.result === 'skipped',
+        );
+        const shownIssues = memberIssues.slice(0, SHOWN_MEMBER_ISSUES);
+        const hiddenCount = memberIssues.length - shownIssues.length;
 
         return (
-          <BlockNode
-            // Steps have no id of their own; a run's trace never changes.
-            // eslint-disable-next-line react/no-array-index-key
-            key={at}
-            size="row"
-            isNested
-            lane={face?.lane ?? 'then'}
-            glyph={<AppIcon id={face?.glyph ?? 'circle-dot'} size={14} />}
-            kind={kind}
-            summary={summary}
-            label={`${kind}: ${summary}`}
-            statuses={
-              <BlockStatus tone={isFailed ? 'danger' : 'success'}>
-                {isFailed
-                  ? t('automationTree.history.noAnswer', 'No answer')
-                  : t('automationTree.history.done', 'Done')}
-              </BlockStatus>
-            }
-            onSelect={() => {
-              showRun(index);
-            }}
-          />
+          // Steps have no id of their own; a run's trace never changes.
+          // eslint-disable-next-line react/no-array-index-key
+          <div key={at} className="flex flex-col gap-1">
+            <BlockNode
+              size="row"
+              isNested
+              lane={face?.lane ?? 'then'}
+              glyph={<AppIcon id={face?.glyph ?? 'circle-dot'} size={14} />}
+              kind={kind}
+              summary={summary}
+              label={`${kind}: ${summary}`}
+              statuses={
+                <BlockStatus tone={isFailed ? 'danger' : 'success'}>
+                  {isFailed
+                    ? t('automationTree.history.noAnswer', 'No answer')
+                    : t('automationTree.history.done', 'Done')}
+                </BlockStatus>
+              }
+              onSelect={() => {
+                showRun(index);
+              }}
+            />
+            {shownIssues.length === 0 ? null : (
+              <ul className="flex flex-col gap-0.5 pl-6 text-caption text-foreground-subtle">
+                {shownIssues.map((entry) => {
+                  const name = house.names.entity(entry.entityId) ?? entry.entityId;
+
+                  return (
+                    <li
+                      key={`${entry.entityId}-${entry.result ?? ''}`}
+                      className={entry.result === 'failed' ? 'text-danger' : undefined}
+                    >
+                      {entry.result === 'skipped'
+                        ? t('automationTree.history.lacks', '{{name}} · lacks {{capabilities}}', {
+                            name,
+                            capabilities: entry.detail ?? '',
+                          })
+                        : `${name} · ${entry.error ?? entry.detail ?? ''}`}
+                    </li>
+                  );
+                })}
+                {hiddenCount > 0 ? (
+                  <li>
+                    {t('automationTree.history.more', '+{{count}} more', { count: hiddenCount })}
+                  </li>
+                ) : null}
+              </ul>
+            )}
+          </div>
         );
       })}
       {reason === undefined || run.result === 'success' ? null : (

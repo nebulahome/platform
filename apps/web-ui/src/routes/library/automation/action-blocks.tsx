@@ -11,7 +11,12 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { AutomationAction, AutomationTrigger } from '@nebulahome/contracts';
+import {
+  missingOf,
+  referencesOfBlock,
+  type AutomationAction,
+  type AutomationTrigger,
+} from '@nebulahome/contracts';
 import {
   AppIcon,
   Block,
@@ -33,6 +38,7 @@ import { useBlockUi } from '@/lib/block-ui';
 import { WEEK_MS } from '@/lib/duration';
 import {
   blankAction,
+  isBlankTarget,
   keepMeta,
   partialEntityId,
   replaceAt,
@@ -190,7 +196,7 @@ export function ActionLane(props: ActionLaneProps) {
 function isIncomplete(action: AutomationAction): boolean {
   switch (action.type) {
     case 'command': {
-      return action.entityId === '';
+      return isBlankTarget(action.target);
     }
     case 'scene': {
       return action.sceneKey === '';
@@ -260,13 +266,37 @@ function ActionBlock(props: ActionBlockProps) {
           ? t('automation.actionBlocks.stopHasNothingTo', 'Stop has nothing to do on its own')
           : undefined),
   });
-  const isGone =
+  const missing =
     (action.type === 'command' || action.type === 'switch') &&
-    action.entityId !== '' &&
     !house.isPending &&
-    house.entities.length > 0 &&
-    house.entityOf(action.entityId) === undefined;
-  const said = isGone ? `${action.entityId} is gone` : actionSummary(action, house.names);
+    house.entities.length > 0
+      ? missingOf(referencesOfBlock(action), {
+          /**
+           * Reports whether an entity id exists (blank placeholders are ignored).
+           *
+           * @param entityId - Entity id.
+           * @returns True when present or blank.
+           */
+          entity: (entityId) => entityId === '' || house.entityOf(entityId) !== undefined,
+          /**
+           * Reports whether an area key exists in the house.
+           *
+           * @param key - Area key.
+           * @returns True when present.
+           */
+          area: (key) => house.house.areas.has(key),
+          /**
+           * Reports whether a tag key exists in the house.
+           *
+           * @param key - Tag key.
+           * @returns True when present.
+           */
+          tag: (key) => house.house.tagKeys.has(key),
+        })
+      : { entities: [], areas: [], tags: [] };
+  const missingNames = [...missing.entities, ...missing.areas, ...missing.tags];
+  const isGone = missingNames.length > 0;
+  const said = isGone ? `${missingNames.join(', ')} is gone` : actionSummary(action, house.names);
   const content = actionContent(action, path, (next) => {
     onChange(keepMeta(action, next));
   });
@@ -812,7 +842,7 @@ function NestedTriggerBlock(props: {
 }) {
   const { trigger, onChange } = props;
   const house = useEditorHouse();
-  const [isOpen, setOpen] = useState(trigger.type === 'entity' && trigger.entityId === '');
+  const [isOpen, setOpen] = useState(trigger.type === 'entity' && isBlankTarget(trigger.target));
 
   return (
     <Block

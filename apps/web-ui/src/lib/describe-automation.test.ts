@@ -36,7 +36,7 @@ describe('describeTrigger', () => {
     expect(
       describeTrigger({
         type: 'entity',
-        entityId: entity('binary_sensor.hallway_motion'),
+        target: { kind: 'entity', entityId: entity('binary_sensor.hallway_motion') },
         change: { kind: 'state', to: 'on' },
       }),
     ).toBe('Hallway motion turns on');
@@ -47,7 +47,7 @@ describe('describeTrigger', () => {
       describeTrigger(
         {
           type: 'entity',
-          entityId: entity('binary_sensor.hallway_motion'),
+          target: { kind: 'entity', entityId: entity('binary_sensor.hallway_motion') },
           change: { kind: 'state', to: 'on' },
           forMs: 120_000,
         },
@@ -60,7 +60,7 @@ describe('describeTrigger', () => {
     expect(
       describeTrigger({
         type: 'entity',
-        entityId: entity('light.kitchen_ceiling'),
+        target: { kind: 'entity', entityId: entity('light.kitchen_ceiling') },
         change: { kind: 'state' },
       }),
     ).toBe('Kitchen ceiling changes');
@@ -77,7 +77,7 @@ describe('describeTrigger', () => {
     expect(
       describeTrigger({
         type: 'entity',
-        entityId: entity('sensor.kitchen_temperature'),
+        target: { kind: 'entity', entityId: entity('sensor.kitchen_temperature') },
         change: { kind: 'numeric', operator: 'gt', value: 22 },
       }),
     ).toBe('Kitchen temperature rises above 22');
@@ -89,7 +89,8 @@ describe('describeAction', () => {
     expect(
       describeAction({
         type: 'command',
-        entityId: entity('light.hallway_ceiling'),
+        target: { kind: 'entity', entityId: entity('light.hallway_ceiling') },
+        onFailure: 'partial',
         commands: [{ capability: 'level', params: { command: 'set_level', level: 60 } }],
       }),
     ).toBe('Hallway ceiling · level 60%');
@@ -122,12 +123,14 @@ describe('countChecks', () => {
           conditions: [
             {
               type: 'entity',
-              entityId: entity('person.mattia'),
+              target: { kind: 'entity', entityId: entity('person.mattia') },
+              members: 'all',
               match: { kind: 'state', states: ['home'] },
             },
             {
               type: 'entity',
-              entityId: entity('person.giulia'),
+              target: { kind: 'entity', entityId: entity('person.giulia') },
+              members: 'all',
               match: { kind: 'state', states: ['home'] },
             },
           ],
@@ -142,7 +145,8 @@ describe('countChecks', () => {
         {
           type: 'entity',
           isNot: true,
-          entityId: entity('person.mattia'),
+          target: { kind: 'entity', entityId: entity('person.mattia') },
+          members: 'all',
           match: { kind: 'state', states: ['home'] },
         },
       ]),
@@ -161,7 +165,7 @@ describe('describeAutomation', () => {
     triggers: [
       {
         type: 'entity',
-        entityId: entity('binary_sensor.hallway_motion'),
+        target: { kind: 'entity', entityId: entity('binary_sensor.hallway_motion') },
         change: { kind: 'state', to: 'on' },
       },
       { type: 'manual' },
@@ -174,7 +178,8 @@ describe('describeAutomation', () => {
     then: [
       {
         type: 'command',
-        entityId: entity('light.hallway_ceiling'),
+        target: { kind: 'entity', entityId: entity('light.hallway_ceiling') },
+        onFailure: 'partial',
         commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
       },
       { type: 'wait_duration', durationMs: 5_000 },
@@ -222,7 +227,8 @@ describe('describeAutomation', () => {
       if: [
         {
           type: 'entity',
-          entityId: entity('person.mattia'),
+          target: { kind: 'entity', entityId: entity('person.mattia') },
+          members: 'all',
           match: { kind: 'state', states: ['home'] },
         },
       ],
@@ -239,19 +245,19 @@ describe('describeAutomation', () => {
 });
 
 describe('summaryOf', () => {
-  it('reads a document stored in the old shape, as a save would lift it', () => {
+  it('reads a document in the target shape', () => {
     const summary = summaryOf({
-      triggers: {
-        op: 'or',
-        items: [{ type: 'state', entityId: 'binary_sensor.hallway_motion', to: 'on' }],
-      },
-      if: {
-        op: 'and',
-        items: [
-          { type: 'time_window', from: '22:00', to: '06:00' },
-          { type: 'day_of_week', days: ['saturday'] },
-        ],
-      },
+      triggers: [
+        {
+          type: 'entity',
+          target: { kind: 'entity', entityId: 'binary_sensor.hallway_motion' },
+          change: { kind: 'state', to: 'on' },
+        },
+      ],
+      if: [
+        { type: 'time', from: '22:00', to: '06:00' },
+        { type: 'time', days: ['saturday'] },
+      ],
       then: [{ type: 'stop' }],
     });
 
@@ -260,5 +266,9 @@ describe('summaryOf', () => {
       conditions: '2 conditions',
       actions: 'Stop here',
     });
+  });
+
+  it('returns null for a document without trigger or action arrays', () => {
+    expect(summaryOf({ triggers: { op: 'or', items: [] }, then: [] })).toBeNull();
   });
 });

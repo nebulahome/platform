@@ -31,17 +31,24 @@ const AUTOMATION: AutomationView = {
   name: 'Evening lights',
   description: 'Warm light when someone comes in after sunset.',
   definition: {
-    triggers: [{ type: 'time', at: { kind: 'solar', event: 'sunset', offsetMinutes: -15 } }],
-    conditions: [{ type: 'state', entityId: entity('person.mattia'), state: 'home' }],
-    actions: [
+    triggers: [{ type: 'sun', event: 'sunset', offsetMinutes: -15 }],
+    if: [
+      {
+        type: 'entity',
+        target: { kind: 'entity', entityId: entity('person.mattia') },
+        members: 'all',
+        match: { kind: 'state', states: ['home'] },
+      },
+    ],
+    then: [
       {
         type: 'command',
-        entityId: entity('light.hallway_ceiling'),
+        target: { kind: 'entity', entityId: entity('light.hallway_ceiling') },
+        onFailure: 'partial',
         commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
       },
     ],
   },
-  definitionVersion: 1,
   mode: 'single',
   maxRuntimeMs: 300_000,
   isEnabled: true,
@@ -49,7 +56,7 @@ const AUTOMATION: AutomationView = {
   lastRun: null,
   icon: null,
   recentRuns: [],
-  missingEntities: [],
+  missing: { entities: [], areas: [], tags: [] },
 };
 
 /**
@@ -109,7 +116,10 @@ describe('AutomationRow', () => {
   });
 
   it('says it names an entity the house does not have, in place of its description', () => {
-    renderRow({ ...AUTOMATION, missingEntities: [entity('light.porch')] });
+    renderRow({
+      ...AUTOMATION,
+      missing: { entities: [entity('light.porch')], areas: [], tags: [] },
+    });
 
     expect(screen.getByText(/does not have: it does not run/u)).toBeTruthy();
     expect(screen.queryByText('Warm light when someone comes in after sunset.')).toBeNull();

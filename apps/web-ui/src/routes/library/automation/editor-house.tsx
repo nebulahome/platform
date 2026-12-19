@@ -8,15 +8,21 @@
 import { useQuery } from '@tanstack/react-query';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 
-import type {
-  ApiPackage,
-  AreaView,
-  AutomationView,
-  CalendarView,
-  CapabilityState,
-  EntityView,
-  GeoPosition,
-  SceneView,
+import {
+  membersOf as resolveTargetMembers,
+  targetHouseOf,
+  type ApiPackage,
+  type AreaView,
+  type AutomationView,
+  type CalendarView,
+  type CapabilityState,
+  type DeviceView,
+  type EntityView,
+  type GeoPosition,
+  type SceneView,
+  type TagView,
+  type Target,
+  type TargetHouse,
 } from '@nebulahome/contracts';
 
 import { fetchPackages, PACKAGE_QUERY_KEYS } from '@/extensions/api';
@@ -31,7 +37,7 @@ import {
 import { capabilityStateOf, isPasswordText } from '@/library/entity-control';
 import { CALENDAR_QUERY_KEYS, fetchCalendars } from '@/routes/calendar/api';
 import { stateLabel } from '@/routes/library/automation/state-choices';
-import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
+import { useTargetDirectory } from '@/routes/library/targets/use-target-directory';
 
 /** What the editor knows of the house. */
 export type EditorHouse = {
@@ -44,8 +50,16 @@ export type EditorHouse = {
   /** Names for summaries. */
   readonly names: BlockNames;
 
+  /** The entities a target resolves to, in resolver order. */
+  readonly membersOf: (target: Target) => readonly EntityView[];
+
+  /** Memoised house snapshot for target resolution. */
+  readonly house: TargetHouse;
+
   readonly entities: readonly EntityView[];
+  readonly devices: readonly DeviceView[];
   readonly areas: readonly AreaView[];
+  readonly tags: readonly TagView[];
   readonly scenes: readonly SceneView[];
   readonly automations: readonly AutomationView[];
   readonly packages: readonly ApiPackage[];
@@ -73,13 +87,28 @@ function nothing(): undefined {
   return undefined;
 }
 
+const EMPTY_HOUSE = targetHouseOf([], [], []);
+
+/**
+ * Returns no target members for the empty fallback house.
+ *
+ * @returns An empty list.
+ */
+function noMembers(): readonly EntityView[] {
+  return [];
+}
+
 /** A house that knows nothing: outside the editor, and in tests that do not provide one. */
 const EMPTY: EditorHouse = {
   entityOf: nothing,
   stateOf: nothing,
-  names: { entity: nothing },
+  membersOf: noMembers,
+  house: EMPTY_HOUSE,
+  names: { entity: nothing, area: nothing, tag: nothing },
   entities: [],
+  devices: [],
   areas: [],
+  tags: [],
   scenes: [],
   automations: [],
   packages: [],
@@ -101,7 +130,7 @@ const HouseContext = createContext<EditorHouse>(EMPTY);
  */
 export function EditorHouseProvider(props: { readonly children: ReactNode }) {
   const { children } = props;
-  const directory = useEntityDirectory(false);
+  const directory = useTargetDirectory(false);
   const scenes = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.scenes,
     queryFn: signalled(fetchScenes),
@@ -125,6 +154,8 @@ export function EditorHouseProvider(props: { readonly children: ReactNode }) {
 
   const value = useMemo<EditorHouse>(() => {
     const byId = new Map(directory.entities.map((entity) => [String(entity.entityId), entity]));
+    const areaByKey = new Map(directory.areas.map((area) => [area.key, area.name]));
+    const tagByKey = new Map(directory.tags.map((tag) => [tag.key, tag.name]));
     const sceneByKey = new Map((scenes.data ?? []).map((scene) => [scene.key, scene.name]));
     const automationByKey = new Map(
       (automations.data ?? []).map((automation) => [automation.key, automation.name]),
@@ -155,6 +186,19 @@ export function EditorHouseProvider(props: { readonly children: ReactNode }) {
           ? undefined
           : capabilityStateOf(entity, directory.readings[entityId]);
       },
+      /**
+       * Resolves a target to entity views in resolver order.
+       *
+       * @param target - The target to resolve.
+       * @returns The matching entity views.
+       */
+      membersOf: (target) =>
+        resolveTargetMembers(target, directory.house).flatMap((entityId) => {
+          const entity = byId.get(entityId);
+
+          return entity === undefined ? [] : [entity];
+        }),
+      house: directory.house,
       names: {
         /**
          * An entity's name.
@@ -163,6 +207,20 @@ export function EditorHouseProvider(props: { readonly children: ReactNode }) {
          * @returns Its name, or undefined.
          */
         entity: (entityId) => byId.get(entityId)?.name,
+        /**
+         * An area's name.
+         *
+         * @param areaKey - The area key.
+         * @returns Its name, or undefined.
+         */
+        area: (areaKey) => areaByKey.get(areaKey),
+        /**
+         * A tag's name.
+         *
+         * @param tagKey - The tag key.
+         * @returns Its name, or undefined.
+         */
+        tag: (tagKey) => tagByKey.get(tagKey),
         /**
          * A scene's name.
          *
@@ -216,7 +274,9 @@ export function EditorHouseProvider(props: { readonly children: ReactNode }) {
         },
       },
       entities: directory.entities,
+      devices: directory.devices,
       areas: directory.areas,
+      tags: directory.tags,
       scenes: scenes.data ?? [],
       automations: automations.data ?? [],
       packages: packages.data ?? [],
@@ -231,9 +291,12 @@ export function EditorHouseProvider(props: { readonly children: ReactNode }) {
     automations.data,
     calendars.data,
     directory.areas,
+    directory.devices,
     directory.entities,
+    directory.house,
     directory.isPending,
     directory.readings,
+    directory.tags,
     house.data,
     packages.data,
     scenes.data,

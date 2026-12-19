@@ -26,8 +26,12 @@ import type {
 import {
   CAPABILITIES,
   commandSchemaFor,
+  isGroupTarget,
   isParamFormula,
   MAX_COMMANDS_PER_BLOCK,
+  targetDomainSchema,
+  withChoice,
+  type Target,
 } from '@nebulahome/contracts';
 import {
   AppIcon,
@@ -58,7 +62,7 @@ import {
   type CommandField,
 } from '@/lib/command-choices';
 import { WEEK_MS } from '@/lib/duration';
-import { partialEntityId } from '@/library/automation-draft';
+import { isBlankTarget } from '@/library/automation-draft';
 import {
   capabilityStateOf,
   hueGradient,
@@ -79,7 +83,11 @@ import { HttpRequestFields } from '@/routes/library/automation/http-request-fiel
 import { useStepFormulas } from '@/routes/library/automation/step-formulas';
 import { CustomCommandFields } from '@/routes/library/automation-tree/panel/set-entity/custom-command-fields';
 import { DurationField } from '@/routes/library/duration-field';
-import { EntityField } from '@/routes/library/entity-field';
+import { DomainField, pickDefaultDomain } from '@/routes/library/targets/domain-field';
+import { groupEntityOf, resolveTargetView } from '@/routes/library/targets/group-entity';
+import { OnFailureField } from '@/routes/library/targets/on-failure-field';
+import { PICK } from '@/routes/library/targets/pick';
+import { TargetField } from '@/routes/library/targets/target-field';
 
 /** What the fields need. */
 export type ActionFieldsProps = {
@@ -520,9 +528,13 @@ function CommandFields(props: {
 
   const { action, onChange } = props;
   const house = useEditorHouse();
-  const entity = house.entityOf(action.entityId);
+  const isGroup = isGroupTarget(action.target);
+  const isEmptyTarget = isBlankTarget(action.target);
+  const resolved = resolveTargetView(action.target, house.membersOf, isCommandable);
+  const entity = resolved.entity;
   const choices = commandChoicesFor(commandableCapabilities(entity));
   const isMany = action.commands.length > 1;
+  const showOnFailure = isGroup || action.commands.length >= 2;
   const rows = useRowIds(action.commands.length);
   // The next command to offer: the first the entity takes that the block does not send yet.
   const unused = choices.find(
@@ -546,28 +558,51 @@ function CommandFields(props: {
     });
   };
 
+  /**
+   * Applies a target update, dropping unsupported commands and falling back to the first.
+   *
+   * @param nextTarget - Updated target.
+   * @param nextMembers - Active members after domain filtering.
+   */
+  const applyTarget = (nextTarget: Target, nextMembers: readonly EntityView[]): void => {
+    const nextDomain =
+      nextTarget.kind === 'entity' ? (nextMembers[0]?.domain ?? '') : (nextTarget.domain ?? '');
+    const nextEntity = groupEntityOf(nextMembers, nextDomain);
+    const nextChoices = commandChoicesFor(commandableCapabilities(nextEntity));
+    const kept = action.commands.filter(
+      (step) => choiceOf(nextChoices, step.capability, step.params) !== undefined,
+    );
+    const first = nextChoices[0];
+
+    // A command the new entity does not take would be refused when the run reaches it:
+    // those go, and with none left its first one is the likelier meaning.
+    onChange({
+      ...action,
+      target: nextTarget,
+      ...(kept.length > 0 || first === undefined
+        ? { commands: kept.length > 0 ? kept : action.commands }
+        : { commands: [{ capability: first.capability, params: defaultParams(first) }] }),
+    });
+  };
+
   const entityField = (
-    <EntityField
+    <TargetField
       label={t('library.actionFields.entity', 'Entity')}
+      pick={PICK.entities}
       size="compact"
       accept={isCommandable}
-      value={action.entityId}
-      onChange={(entityId, next) => {
-        const nextChoices = commandChoicesFor(commandableCapabilities(next));
-        const kept = action.commands.filter(
-          (step) => choiceOf(nextChoices, step.capability, step.params) !== undefined,
-        );
-        const first = nextChoices[0];
+      value={isEmptyTarget ? null : action.target}
+      onChange={(choice, picked) => {
+        if (choice === null) {
+          return;
+        }
 
-        // A command the new entity does not take would be refused when the run reaches it:
-        // those go, and with none left its first one is the likelier meaning.
-        onChange({
-          ...action,
-          entityId: partialEntityId(entityId),
-          ...(kept.length > 0 || first === undefined
-            ? { commands: kept.length > 0 ? kept : action.commands }
-            : { commands: [{ capability: first.capability, params: defaultParams(first) }] }),
-        });
+        const domain = choice.kind === 'entity' ? undefined : pickDefaultDomain(picked);
+        const nextTarget = withChoice(action.target, choice, domain);
+        const nextMembers =
+          domain === undefined ? picked : picked.filter((member) => member.domain === domain);
+
+        applyTarget(nextTarget, nextMembers);
       }}
     />
   );
@@ -575,6 +610,26 @@ function CommandFields(props: {
   return (
     <>
       {isMany ? entityField : null}
+      {isGroup ? (
+        <DomainField
+          members={resolved.allMembers}
+          value={resolved.domain}
+          onChange={(domain) => {
+            if (action.target.kind === 'entity') {
+              return;
+            }
+
+            const parsed = targetDomainSchema.parse(domain);
+            const nextTarget: Target =
+              action.target.kind === 'area' || action.target.kind === 'tag'
+                ? { ...action.target, domain: parsed, exclude: [] }
+                : { ...action.target, domain: parsed };
+            const nextMembers = resolved.allMembers.filter((member) => member.domain === parsed);
+
+            applyTarget(nextTarget, nextMembers);
+          }}
+        />
+      ) : null}
       {action.commands.map((step, index) => {
         const fields = (
           <CommandStepFields
@@ -632,6 +687,14 @@ function CommandFields(props: {
           {t('library.actionFields.addCommand', 'Add a command')}
         </BlockAdd>
       )}
+      {showOnFailure ? (
+        <OnFailureField
+          value={action.onFailure}
+          onChange={(onFailure) => {
+            onChange({ ...action, onFailure });
+          }}
+        />
+      ) : null}
     </>
   );
 }

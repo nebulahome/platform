@@ -22,7 +22,10 @@ export function automationItems(
   canWrite: boolean,
 ): PaletteItem[] {
   return automations.map((automation) => {
-    const isMissing = automation.missingEntities.length > 0;
+    const isMissing =
+      automation.missing.entities.length > 0 ||
+      automation.missing.areas.length > 0 ||
+      automation.missing.tags.length > 0;
     const missing = translate('palette.missingEntity', 'An entity it uses is missing');
 
     return makeItem({

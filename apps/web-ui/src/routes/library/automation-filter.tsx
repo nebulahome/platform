@@ -171,7 +171,7 @@ export function AutomationFilterButton(props: AutomationFilterButtonProps) {
       <Facet title={t('library.automationFilter.showOnly', 'Show only')}>
         <ShowOnly
           icon="triangle-alert"
-          label={t('library.automationFilter.missingEntities', 'Missing entities')}
+          label={t('library.automationFilter.missing', 'Missing')}
           isOn={filter.isMissing}
           onChange={(isMissing) => {
             onChange({ ...filter, isMissing });

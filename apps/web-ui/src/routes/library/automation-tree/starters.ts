@@ -34,7 +34,12 @@ function command(
   capability: string,
   params: Readonly<Record<string, unknown>>,
 ): AutomationDefinition['then'][number] {
-  return { type: 'command', entityId, commands: [{ capability, params }] };
+  return {
+    type: 'command',
+    target: { kind: 'entity', entityId: parseEntityId(entityId) },
+    onFailure: 'partial',
+    commands: [{ capability, params }],
+  };
 }
 
 /** The three starters, in the order the empty house shows them. */
@@ -68,7 +73,7 @@ export const STARTERS: readonly Starter[] = [
       triggers: [
         {
           type: 'entity',
-          entityId: parseEntityId('binary_sensor.living_room_window'),
+          target: { kind: 'entity', entityId: parseEntityId('binary_sensor.living_room_window') },
           change: { kind: 'state', to: 'open' },
           forMs: 60_000,
         },
@@ -81,7 +86,11 @@ export const STARTERS: readonly Starter[] = [
           conditions: [
             {
               type: 'entity',
-              entityId: parseEntityId('binary_sensor.living_room_window'),
+              target: {
+                kind: 'entity',
+                entityId: parseEntityId('binary_sensor.living_room_window'),
+              },
+              members: 'all',
               match: { kind: 'state', states: ['closed'] },
             },
           ],

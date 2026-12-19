@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { CapabilityState, ConditionNode } from '@nebulahome/contracts';
+import { entityIdSchema, type CapabilityState, type ConditionNode } from '@nebulahome/contracts';
 
 import {
   allHold,
@@ -16,11 +16,23 @@ const NOW = new Date('2026-12-17T17:42:00Z');
 const STATES: Readonly<Record<string, CapabilityState>> = {
   'binary_sensor.door': { sensor_binary: { value: true } } as unknown as CapabilityState,
   'sensor.lux': { sensor_numeric: { value: 32 } },
+  'sensor.lux_high': { sensor_numeric: { value: 80 } },
 };
 
 /** The house, at NOW. */
 const HOUSE: HouseNow = {
   stateOf: (entityId) => STATES[entityId],
+  membersOf: (target) => {
+    if (target.kind === 'entity') {
+      return [{ entityId: target.entityId }];
+    }
+
+    if (target.kind === 'entities') {
+      return target.entityIds.map((entityId) => ({ entityId }));
+    }
+
+    return [];
+  },
   now: NOW,
   timeZone: 'Europe/Rome',
   position: null,
@@ -43,7 +55,8 @@ describe('whether a condition holds now', () => {
   it('checks numbers, and turns the answer round for NOT', () => {
     const below = {
       type: 'entity',
-      entityId: 'sensor.lux',
+      target: { kind: 'entity', entityId: entityIdSchema.parse('sensor.lux') },
+      members: 'all',
       match: { kind: 'numeric', operator: 'lt', value: 50 },
     };
 
@@ -55,10 +68,44 @@ describe('whether a condition holds now', () => {
     expect(
       holds({
         type: 'entity',
-        entityId: 'sensor.none',
+        target: { kind: 'entity', entityId: entityIdSchema.parse('sensor.none') },
+        members: 'all',
         match: { kind: 'numeric', operator: 'lt', value: 1 },
       }),
     ).toBeNull();
+  });
+
+  it('evaluates group targets with all and any semantics', () => {
+    const target = {
+      kind: 'entities',
+      entityIds: [entityIdSchema.parse('sensor.lux'), entityIdSchema.parse('sensor.lux_high')],
+      domain: 'sensor',
+    };
+
+    expect(
+      holds({
+        type: 'entity',
+        target,
+        members: 'all',
+        match: { kind: 'numeric', operator: 'lt', value: 50 },
+      }),
+    ).toBe(false);
+    expect(
+      holds({
+        type: 'entity',
+        target,
+        members: 'any',
+        match: { kind: 'numeric', operator: 'lt', value: 50 },
+      }),
+    ).toBe(true);
+    expect(
+      holds({
+        type: 'entity',
+        target: { kind: 'area', areaKey: 'empty_room', domain: 'sensor', exclude: [] },
+        members: 'all',
+        match: { kind: 'numeric', operator: 'lt', value: 50 },
+      }),
+    ).toBe(false);
   });
 
   it('checks a window that crosses midnight and the days', () => {

@@ -25,6 +25,7 @@ import {
   labelForKind,
   triggerKindOf,
 } from '@/routes/library/editor-choices';
+import { targetShort } from '@/routes/library/targets/target-words';
 
 /**
  * A trigger's glyph.
@@ -132,7 +133,23 @@ export type BlockFace = {
 function farOf(action: AutomationAction, names: BlockNames): string {
   switch (action.type) {
     case 'command': {
-      return names.entity(action.entityId) ?? action.entityId;
+      return targetShort(action.target, {
+        entity: names.entity,
+        /**
+         * Looks up an area name.
+         *
+         * @param key - Area key.
+         * @returns Area display name, if known.
+         */
+        area: (key) => names.area?.(key),
+        /**
+         * Looks up a tag name.
+         *
+         * @param key - Tag key.
+         * @returns Tag display name, if known.
+         */
+        tag: (key) => names.tag?.(key),
+      });
     }
     case 'scene': {
       return names.scene?.(action.sceneKey) ?? action.sceneKey;

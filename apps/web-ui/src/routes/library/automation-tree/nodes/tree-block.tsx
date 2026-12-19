@@ -8,6 +8,11 @@
 import { useStore } from '@xyflow/react';
 import { useTranslation } from 'react-i18next';
 
+import {
+  missingOf,
+  referencesOfBlock,
+  type TriggerOrConditionOrAction,
+} from '@nebulahome/contracts';
 import { AppIcon, BlockNode, BlockStatus } from '@nebulahome/ui';
 
 import { blockIdOf } from '@/lib/block-ids';
@@ -31,15 +36,39 @@ export type TreeBlockProps = {
 };
 
 /**
- * The entity a block names, when it names one.
+ * Reports whether a block references any entity, area, or tag missing from the house (ignoring
+ * blank placeholder entity ids on freshly added blocks).
  *
- * @param block - The block.
- * @returns The entity's address, or undefined.
+ * @param block - The block on the tree.
+ * @param house - Current editor house snapshot.
+ * @returns True when at least one reference is missing.
  */
-function entityOfBlock(block: object): string | undefined {
-  const entityId = (block as { readonly entityId?: unknown }).entityId;
+function hasMissingReference(block: object, house: ReturnType<typeof useEditorHouse>): boolean {
+  const missing = missingOf(referencesOfBlock(block as TriggerOrConditionOrAction), {
+    /**
+     * Reports whether an entity id exists (blank placeholders are ignored).
+     *
+     * @param id - Entity id.
+     * @returns True when present or blank.
+     */
+    entity: (id) => id === '' || house.entityOf(id) !== undefined,
+    /**
+     * Reports whether an area key exists in the house.
+     *
+     * @param key - Area key.
+     * @returns True when present.
+     */
+    area: (key) => house.house.areas.has(key),
+    /**
+     * Reports whether a tag key exists in the house.
+     *
+     * @param key - Tag key.
+     * @returns True when present.
+     */
+    tag: (key) => house.house.tagKeys.has(key),
+  });
 
-  return typeof entityId === 'string' && entityId !== '' ? entityId : undefined;
+  return missing.entities.length > 0 || missing.areas.length > 0 || missing.tags.length > 0;
 }
 
 /**
@@ -58,9 +87,7 @@ export function TreeBlock(props: TreeBlockProps) {
   const isBorn = useEditor((state) => state.born.has(id));
   const isFar = useStore((state) => state.transform[2] < FAR_ZOOM) && size === 'node';
   const face = faceOf(block, family, house.names);
-  const entityId = entityOfBlock(block);
-  const isMissing =
-    entityId !== undefined && !house.isPending && house.entityOf(entityId) === undefined;
+  const isMissing = !house.isPending && hasMissingReference(block, house);
   const isDisabled = isBlockDisabled(block);
   const trace = useRunTrace();
   const isTracing = trace !== null;

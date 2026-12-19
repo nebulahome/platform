@@ -221,7 +221,12 @@ export function everyBlockDefinition(
       return { ...command, params: { ...command.params, ...values } };
     });
 
-    return { type: 'command' as const, entityId: entityIdSchema.parse(entityId), commands };
+    return {
+      type: 'command' as const,
+      target: { kind: 'entity' as const, entityId: entityIdSchema.parse(entityId) },
+      onFailure: 'partial' as const,
+      commands,
+    };
   };
   /**
    * An entity condition on states.
@@ -232,7 +237,8 @@ export function everyBlockDefinition(
    */
   const isIn = (entityId: string, ...states: string[]) => ({
     type: 'entity' as const,
-    entityId: entityIdSchema.parse(entityId),
+    target: { kind: 'entity' as const, entityId: entityIdSchema.parse(entityId) },
+    members: 'all' as const,
     match: { kind: 'state' as const, states },
   });
   /**
@@ -244,7 +250,8 @@ export function everyBlockDefinition(
    */
   const below = (entityId: string, value: number) => ({
     type: 'entity' as const,
-    entityId: entityIdSchema.parse(entityId),
+    target: { kind: 'entity' as const, entityId: entityIdSchema.parse(entityId) },
+    members: 'all' as const,
     match: { kind: 'numeric' as const, operator: 'lt' as const, value },
   });
   /**
@@ -258,13 +265,13 @@ export function everyBlockDefinition(
     triggers: [
       {
         type: 'entity',
-        entityId: id('binary_sensor.front_door'),
+        target: { kind: 'entity', entityId: id('binary_sensor.front_door') },
         change: { kind: 'state', from: 'off', to: 'on' },
         forMs: 5_000,
       },
       {
         type: 'entity',
-        entityId: id('sensor.outdoor_temperature'),
+        target: { kind: 'entity', entityId: id('sensor.outdoor_temperature') },
         change: { kind: 'numeric', operator: 'lt', value: 3 },
         forMs: 300_000,
       },
@@ -284,7 +291,11 @@ export function everyBlockDefinition(
       { type: 'sun', event: 'elevation_crossed', elevation: 10, direction: 'rising' },
       { type: 'quiet', offsetMinutes: 30 },
       { type: 'calendar', calendarId: SAMPLE_CALENDAR_ID, edge: 'start', offsetMinutes: -60 },
-      { type: 'event', entityId: id('event.hall_button'), event: 'double_press' },
+      {
+        type: 'event',
+        target: { kind: 'entity', entityId: id('event.hall_button') },
+        event: 'double_press',
+      },
       { type: 'webhook', hookId: SAMPLE_HOOK_ID, method: 'POST', reach: 'local' },
       { type: 'manual' },
     ],
@@ -400,7 +411,7 @@ export function everyBlockDefinition(
         type: 'wait_for_trigger',
         trigger: {
           type: 'entity',
-          entityId: id('binary_sensor.hall_presence'),
+          target: { kind: 'entity', entityId: id('binary_sensor.hall_presence') },
           change: { kind: 'state', to: 'off' },
           forMs: 60_000,
         },

@@ -25,6 +25,7 @@ import { conditionSummary, type BlockNames } from '@/lib/block-summary';
 import { useBlockUi } from '@/lib/block-ui';
 import {
   blankCondition,
+  isBlankTarget,
   keepMeta,
   replaceAt,
   without,
@@ -53,7 +54,7 @@ import {
 function isIncomplete(condition: ConditionNode): boolean {
   switch (condition.type) {
     case 'entity': {
-      return condition.entityId === '';
+      return isBlankTarget(condition.target);
     }
     case 'expression': {
       return condition.expression === '';

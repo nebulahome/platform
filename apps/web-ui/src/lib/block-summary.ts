@@ -21,6 +21,7 @@ import {
   type ConditionNode,
   type DayOfWeek,
   type Month,
+  type Target,
 } from '@nebulahome/contracts';
 
 import { dateTimeFormat, listFormat } from '@/i18n/formatters';
@@ -30,11 +31,18 @@ import { commandLabel, humanise } from '@/lib/command-choices';
 import { cronWords } from '@/lib/cron-words';
 import { formatDuration } from '@/lib/duration';
 import { hsToHex, miredsToKelvin } from '@/library/entity-control';
+import { countWords, domainNoun, targetShort } from '@/routes/library/targets/target-words';
 
 /** Where the names in a summary come from. */
 export type BlockNames = {
   /** An entity's name, or undefined when the house has none for it. */
   readonly entity: (entityId: string) => string | undefined;
+
+  /** An area's name, by its key. */
+  readonly area?: (areaKey: string) => string | undefined;
+
+  /** A tag's name, by its key. */
+  readonly tag?: (tagKey: string) => string | undefined;
 
   /** A scene's name, by its key. */
   readonly scene?: (sceneKey: string) => string | undefined;
@@ -118,6 +126,91 @@ function entityName(names: BlockNames, entityId: string): string {
   }
 
   return names.entity(entityId) ?? capitalised(spelled(entityId));
+}
+
+/**
+ * Formats a target as a singular subject so existing trigger and condition verb phrases keep
+ * reading naturally.
+ *
+ * @param target - Target referenced by the block.
+ * @param mode - `trigger` ("any …"), `all` ("every …"), or `any` ("at least one …").
+ * @param names - House name resolvers.
+ * @returns The formatted subject phrase.
+ */
+function targetSubject(target: Target, mode: 'trigger' | 'all' | 'any', names: BlockNames): string {
+  if (target.kind === 'entity') {
+    return entityName(names, target.entityId);
+  }
+
+  const noun = target.domain === undefined ? 'entity' : domainNoun(target.domain, 1);
+  let subject: string;
+
+  if (target.kind === 'area') {
+    const place =
+      target.areaKey === 'house'
+        ? translate('automations.summary.subject.theHouse', 'the house')
+        : (names.area?.(target.areaKey) ?? capitalised(spelled(target.areaKey)));
+
+    subject =
+      mode === 'trigger'
+        ? translate('automations.summary.subject.anyIn', 'any {{noun}} in {{place}}', {
+            noun,
+            place,
+          })
+        : mode === 'all'
+          ? translate('automations.summary.subject.everyIn', 'every {{noun}} in {{place}}', {
+              noun,
+              place,
+            })
+          : translate('automations.summary.subject.oneIn', 'at least one {{noun}} in {{place}}', {
+              noun,
+              place,
+            });
+  } else if (target.kind === 'tag') {
+    const tag = names.tag?.(target.tagKey) ?? capitalised(spelled(target.tagKey));
+
+    subject =
+      mode === 'trigger'
+        ? translate('automations.summary.subject.anyTagged', 'any {{noun}} tagged {{tag}}', {
+            noun,
+            tag,
+          })
+        : mode === 'all'
+          ? translate('automations.summary.subject.everyTagged', 'every {{noun}} tagged {{tag}}', {
+              noun,
+              tag,
+            })
+          : translate(
+              'automations.summary.subject.oneTagged',
+              'at least one {{noun}} tagged {{tag}}',
+              { noun, tag },
+            );
+  } else {
+    const listed =
+      target.entityIds.length <= 3
+        ? listFormat({ style: 'long', type: 'conjunction' }).format(
+            target.entityIds.map((id) => entityName(names, id)),
+          )
+        : countWords(target.entityIds.length, target.domain);
+
+    subject =
+      mode === 'trigger'
+        ? translate('automations.summary.subject.anyOf', 'any of {{names}}', { names: listed })
+        : mode === 'all'
+          ? translate('automations.summary.subject.everyOf', 'every one of {{names}}', {
+              names: listed,
+            })
+          : translate('automations.summary.subject.oneOf', 'at least one of {{names}}', {
+              names: listed,
+            });
+  }
+
+  return (target.kind === 'area' || target.kind === 'tag') && target.exclude.length > 0
+    ? translate('automations.summary.subject.excluded', '{{subject}} ({{count}} excluded)', {
+        subject,
+        count: target.exclude.length,
+      })
+    : subject;
 }
 
 /** What an entity entering a state does, by the state's word. */
@@ -408,8 +501,9 @@ function withOffset(said: string, minutes: number | undefined): string {
 function triggerSaid(trigger: AutomationTrigger, names: BlockNames): Said {
   switch (trigger.type) {
     case 'entity': {
-      const name = entityName(names, trigger.entityId);
+      const name = targetSubject(trigger.target, 'trigger', names);
       const { change } = trigger;
+      const stateEntityId = trigger.target.kind === 'entity' ? trigger.target.entityId : '';
 
       if (change.kind === 'numeric') {
         const crosses = CROSSES[change.operator];
@@ -419,7 +513,7 @@ function triggerSaid(trigger: AutomationTrigger, names: BlockNames): Said {
             ? `${name} ${change.operator} ${value}`
             : text(crosses, { name, value });
 
-        return { text: withFor(said, trigger.forMs), isNamed: true };
+        return { text: withFor(said, trigger.forMs), isNamed: trigger.target.kind === 'entity' };
       }
 
       const to = change.to ?? '';
@@ -431,7 +525,9 @@ function triggerSaid(trigger: AutomationTrigger, names: BlockNames): Said {
        * @returns The word, lower case.
        */
       const word = (token: string): string =>
-        names.stateWord?.(trigger.entityId, token)?.toLocaleLowerCase(currentLocale()) ?? token;
+        stateEntityId === ''
+          ? token
+          : (names.stateWord?.(stateEntityId, token)?.toLocaleLowerCase(currentLocale()) ?? token);
       const becomes = BECOMES[to];
       const said =
         to === ''
@@ -454,7 +550,7 @@ function triggerSaid(trigger: AutomationTrigger, names: BlockNames): Said {
                 to: word(to),
               });
 
-      return { text: withFor(said, trigger.forMs), isNamed: true };
+      return { text: withFor(said, trigger.forMs), isNamed: trigger.target.kind === 'entity' };
     }
     case 'time': {
       const { at } = trigger;
@@ -587,10 +683,10 @@ function triggerSaid(trigger: AutomationTrigger, names: BlockNames): Said {
         text:
           trigger.event === ''
             ? translate('automations.summary.anEvent', 'A device event')
-            : typeof trigger.entityId === 'string'
+            : trigger.target !== undefined
               ? translate('automations.summary.eventFrom', '{{event}} from {{name}}', {
                   event,
-                  name: entityName(names, trigger.entityId),
+                  name: targetSubject(trigger.target, 'trigger', names),
                 })
               : translate('automations.summary.eventFromAny', '{{event}} from any entity', {
                   event,
@@ -717,8 +813,10 @@ function conditionSaid(condition: ConditionNode, names: BlockNames): Said {
 
   switch (condition.type) {
     case 'entity': {
-      const name = entityName(names, condition.entityId);
+      const name = targetSubject(condition.target, condition.members, names);
       const { match } = condition;
+      const stateEntityId = condition.target.kind === 'entity' ? condition.target.entityId : '';
+      const isNamed = condition.target.kind === 'entity';
 
       if (match.kind === 'numeric') {
         const compares = COMPARES[match.operator];
@@ -741,17 +839,17 @@ function conditionSaid(condition: ConditionNode, names: BlockNames): Said {
                 comparison,
                 value,
               }),
-          isNamed: true,
+          isNamed,
         };
       }
 
-      const states = statesPhrase(condition.entityId, match.states, names);
+      const states = statesPhrase(stateEntityId, match.states, names);
 
       return {
         text: isNot
           ? translate('automations.summary.isNot', '{{name}} is not {{states}}', { name, states })
           : translate('automations.summary.is', '{{name}} is {{states}}', { name, states }),
-        isNamed: true,
+        isNamed,
       };
     }
     case 'time': {
@@ -1011,9 +1109,36 @@ function blocks(count: number): string {
 export function actionSummary(action: AutomationAction, names: BlockNames = NO_NAMES): string {
   switch (action.type) {
     case 'command': {
-      const isPassword = names.isPassword?.(action.entityId);
+      const isPassword =
+        action.target.kind === 'entity' ? names.isPassword?.(action.target.entityId) : false;
+      const targetLabel =
+        action.target.kind === 'entity'
+          ? entityName(names, action.target.entityId)
+          : targetShort(action.target, {
+              /**
+               * Looks up an entity name.
+               *
+               * @param id - Entity id.
+               * @returns Entity display name.
+               */
+              entity: (id) => entityName(names, id),
+              /**
+               * Looks up an area name.
+               *
+               * @param key - Area key.
+               * @returns Area display name, if known.
+               */
+              area: (key) => names.area?.(key),
+              /**
+               * Looks up a tag name.
+               *
+               * @param key - Tag key.
+               * @returns Tag display name, if known.
+               */
+              tag: (key) => names.tag?.(key),
+            });
 
-      return `${entityName(names, action.entityId)} · ${listFormat({
+      return `${targetLabel} · ${listFormat({
         style: 'long',
         type: 'conjunction',
       }).format(action.commands.map((step) => commandPhrase(step.params, isPassword)))}`;

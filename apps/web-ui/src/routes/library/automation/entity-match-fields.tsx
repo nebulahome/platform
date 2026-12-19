@@ -11,20 +11,28 @@ import { useTranslation } from 'react-i18next';
 
 import {
   COMPARISON_OPERATORS,
+  isGroupTarget,
+  targetDomainSchema,
+  withChoice,
   type AutomationTrigger,
   type ComparisonOperator,
   type ConditionNode,
   type EntityView,
+  type Target,
 } from '@nebulahome/contracts';
 import { ChoiceChips, SelectField, TextField } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { WEEK_MS } from '@/lib/duration';
-import { partialEntityId } from '@/library/automation-draft';
+import { isBlankTarget } from '@/library/automation-draft';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { stateChoices } from '@/routes/library/automation/state-choices';
 import { DurationField } from '@/routes/library/duration-field';
-import { EntityField } from '@/routes/library/entity-field';
+import { DomainField, pickDefaultDomain } from '@/routes/library/targets/domain-field';
+import { resolveTargetView } from '@/routes/library/targets/group-entity';
+import { PICK } from '@/routes/library/targets/pick';
+import { TargetField } from '@/routes/library/targets/target-field';
+import { WhichOnesField } from '@/routes/library/targets/which-ones-field';
 
 /**
  * The comparisons, as a dropdown reads them.
@@ -158,6 +166,7 @@ export function Comparison(props: {
  * @param props - The field's label, value and entity.
  * @param props.label - What it is.
  * @param props.entityId - The entity whose states are offered.
+ * @param props.entity - Resolved entity or group entity, when already known.
  * @param props.value - The state chosen; empty for any.
  * @param props.onChange - Called with the state; empty for any.
  * @param props.anyLabel - What "any" is called; absent when the field must name a state.
@@ -165,16 +174,17 @@ export function Comparison(props: {
  */
 export function StateField(props: {
   readonly label: string;
-  readonly entityId: string;
+  readonly entityId?: string;
+  readonly entity?: EntityView | undefined;
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly anyLabel?: string;
 }) {
   const { t } = useTranslation();
 
-  const { label, entityId, value, onChange, anyLabel } = props;
+  const { label, entityId = '', entity, value, onChange, anyLabel } = props;
   const house = useEditorHouse();
-  const choices = stateChoices(house.entityOf(entityId));
+  const choices = stateChoices(entity ?? house.entityOf(entityId));
 
   if (choices === null) {
     return (
@@ -230,20 +240,32 @@ export function EntityTriggerFields(props: EntityTriggerFieldsProps) {
 
   const { trigger, onChange } = props;
   const house = useEditorHouse();
-  const reading = readingOf(house.entityOf(trigger.entityId));
   const { change } = trigger;
+  const isGroup = isGroupTarget(trigger.target);
+  const isEmptyTarget = isBlankTarget(trigger.target);
+  const resolved = resolveTargetView(trigger.target, house.membersOf);
+  const entity = resolved.entity;
+  const reading = readingOf(entity);
 
   return (
     <>
       <div className="grid gap-3 sm:grid-cols-2">
-        <EntityField
+        <TargetField
           label={t('automation.entityMatchFields.entity', 'Entity')}
+          pick={PICK.entities}
           size="compact"
-          value={trigger.entityId}
-          onChange={(entityId) => {
+          value={isEmptyTarget ? null : trigger.target}
+          onChange={(choice, picked) => {
+            if (choice === null) {
+              return;
+            }
+
+            const domain = choice.kind === 'entity' ? undefined : pickDefaultDomain(picked);
+            const nextTarget = withChoice(trigger.target, choice, domain);
+
             onChange({
               ...trigger,
-              entityId: partialEntityId(entityId),
+              target: nextTarget,
               change: change.kind === 'state' ? { kind: 'state' } : change,
             });
           }}
@@ -254,7 +276,7 @@ export function EntityTriggerFields(props: EntityTriggerFieldsProps) {
               <StateField
                 label={t('automation.entityMatchFields.from', 'From')}
                 anyLabel={t('common.any', 'Any')}
-                entityId={trigger.entityId}
+                entity={entity}
                 value={change.from ?? ''}
                 onChange={(from) => {
                   onChange({ ...trigger, change: { ...change, from: from === '' ? null : from } });
@@ -263,7 +285,7 @@ export function EntityTriggerFields(props: EntityTriggerFieldsProps) {
               <StateField
                 label={t('automation.entityMatchFields.to', 'To')}
                 anyLabel={t('common.any', 'Any')}
-                entityId={trigger.entityId}
+                entity={entity}
                 value={change.to ?? ''}
                 onChange={(to) => {
                   onChange({ ...trigger, change: { ...change, to: to === '' ? null : to } });
@@ -282,6 +304,29 @@ export function EntityTriggerFields(props: EntityTriggerFieldsProps) {
           )}
         </div>
       </div>
+      {isGroup ? (
+        <DomainField
+          members={resolved.allMembers}
+          value={resolved.domain}
+          onChange={(domain) => {
+            if (trigger.target.kind === 'entity') {
+              return;
+            }
+
+            const parsed = targetDomainSchema.parse(domain);
+            const nextTarget: Target =
+              trigger.target.kind === 'area' || trigger.target.kind === 'tag'
+                ? { ...trigger.target, domain: parsed, exclude: [] }
+                : { ...trigger.target, domain: parsed };
+
+            onChange({
+              ...trigger,
+              target: nextTarget,
+              change: change.kind === 'state' ? { kind: 'state' } : change,
+            });
+          }}
+        />
+      ) : null}
       <div className="grid gap-3 sm:grid-cols-2">
         <DurationField
           label={t('automation.entityMatchFields.forAtLeast', 'For at least')}
@@ -316,75 +361,119 @@ export function EntityConditionFields(props: EntityConditionFieldsProps) {
 
   const { condition, onChange } = props;
   const house = useEditorHouse();
-  const entity = house.entityOf(condition.entityId);
+  const isGroup = isGroupTarget(condition.target);
+  const isEmptyTarget = isBlankTarget(condition.target);
+  const resolved = resolveTargetView(condition.target, house.membersOf);
+  const entity = resolved.entity;
   const reading = readingOf(entity);
   const choices = stateChoices(entity);
   const { match } = condition;
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <EntityField
-        label={t('automation.entityMatchFields.entity', 'Entity')}
-        size="compact"
-        value={condition.entityId}
-        onChange={(entityId) => {
-          onChange({
-            ...condition,
-            entityId: partialEntityId(entityId),
-            match: match.kind === 'state' ? { kind: 'state', states: [] } : match,
-          });
-        }}
-      />
-      {match.kind === 'numeric' ? (
-        <div className="grid grid-cols-2 gap-3">
-          <Comparison
-            operator={match.operator}
-            value={match.value}
-            reading={reading}
-            onChange={(operator, value) => {
-              onChange({ ...condition, match: { kind: 'numeric', operator, value } });
-            }}
-          />
-        </div>
-      ) : match.states.length > 1 && choices !== null ? (
-        <div className="flex flex-col gap-1.5">
-          <span className="text-caption font-medium text-foreground-muted">
-            {t('automation.entityMatchFields.state', 'State')}
-          </span>
-          <ChoiceChips
-            label={t('automation.entityMatchFields.state', 'State')}
-            options={[
-              ...choices,
-              // A state the entity no longer offers is still shown, so it is not lost by looking.
-              ...match.states
-                .filter((state) => !choices.some((choice) => choice.value === state))
-                .map((state) => ({ value: state, label: state })),
-            ]}
-            value={match.states}
-            onChange={(states) => {
-              onChange({ ...condition, match: { kind: 'state', states } });
-            }}
-          />
-        </div>
-      ) : (
-        <StateField
-          label={t('automation.entityMatchFields.state', 'State')}
-          entityId={condition.entityId}
-          value={match.states.join(', ')}
-          onChange={(state) => {
+    <div className="grid gap-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <TargetField
+          label={t('automation.entityMatchFields.entity', 'Entity')}
+          pick={PICK.entities}
+          size="compact"
+          value={isEmptyTarget ? null : condition.target}
+          onChange={(choice, picked) => {
+            if (choice === null) {
+              return;
+            }
+
+            const domain = choice.kind === 'entity' ? undefined : pickDefaultDomain(picked);
+            const nextTarget = withChoice(condition.target, choice, domain);
+
             onChange({
               ...condition,
-              match: {
-                kind: 'state',
-                states: state
-                  .split(',')
-                  .map((entry) => entry.trim())
-                  .filter((entry) => entry !== ''),
-              },
+              target: nextTarget,
+              match: match.kind === 'state' ? { kind: 'state', states: [] } : match,
             });
           }}
         />
-      )}
+        {match.kind === 'numeric' ? (
+          <div className="grid grid-cols-2 gap-3">
+            <Comparison
+              operator={match.operator}
+              value={match.value}
+              reading={reading}
+              onChange={(operator, value) => {
+                onChange({ ...condition, match: { kind: 'numeric', operator, value } });
+              }}
+            />
+          </div>
+        ) : match.states.length > 1 && choices !== null ? (
+          <div className="flex flex-col gap-1.5">
+            <span className="text-caption font-medium text-foreground-muted">
+              {t('automation.entityMatchFields.state', 'State')}
+            </span>
+            <ChoiceChips
+              label={t('automation.entityMatchFields.state', 'State')}
+              options={[
+                ...choices,
+                // A state the entity no longer offers is still shown, so it is not lost by looking.
+                ...match.states
+                  .filter((state) => !choices.some((choice) => choice.value === state))
+                  .map((state) => ({ value: state, label: state })),
+              ]}
+              value={match.states}
+              onChange={(states) => {
+                onChange({ ...condition, match: { kind: 'state', states } });
+              }}
+            />
+          </div>
+        ) : (
+          <StateField
+            label={t('automation.entityMatchFields.state', 'State')}
+            entity={entity}
+            value={match.states.join(', ')}
+            onChange={(state) => {
+              onChange({
+                ...condition,
+                match: {
+                  kind: 'state',
+                  states: state
+                    .split(',')
+                    .map((entry) => entry.trim())
+                    .filter((entry) => entry !== ''),
+                },
+              });
+            }}
+          />
+        )}
+      </div>
+      {isGroup ? (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <DomainField
+            members={resolved.allMembers}
+            value={resolved.domain}
+            onChange={(domain) => {
+              if (condition.target.kind === 'entity') {
+                return;
+              }
+
+              const parsed = targetDomainSchema.parse(domain);
+              const nextTarget: Target =
+                condition.target.kind === 'area' || condition.target.kind === 'tag'
+                  ? { ...condition.target, domain: parsed, exclude: [] }
+                  : { ...condition.target, domain: parsed };
+
+              onChange({
+                ...condition,
+                target: nextTarget,
+                match: match.kind === 'state' ? { kind: 'state', states: [] } : match,
+              });
+            }}
+          />
+          <WhichOnesField
+            value={condition.members}
+            onChange={(members) => {
+              onChange({ ...condition, members });
+            }}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

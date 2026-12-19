@@ -5,7 +5,6 @@
  */
 import {
   AUTOMATION_MODES,
-  migrateDefinition,
   TRIGGER_TYPES,
   type AutomationTrigger,
   type AutomationView,
@@ -80,6 +79,20 @@ export function isStanding(automation: AutomationView, standing: AutomationStand
 }
 
 /**
+ * Reports whether an automation references any missing entity, area, or tag.
+ *
+ * @param automation - The automation view to check.
+ * @returns True when at least one missing list is non-empty.
+ */
+function hasMissing(automation: AutomationView): boolean {
+  return (
+    automation.missing.entities.length > 0 ||
+    automation.missing.areas.length > 0 ||
+    automation.missing.tags.length > 0
+  );
+}
+
+/**
  * Whether one automation belongs in the list under a filter.
  *
  * @param automation - The automation.
@@ -96,7 +109,7 @@ export function matchesAutomationFilter(
     (filter.mode === '' || automation.mode === filter.mode) &&
     (filter.triggerType === '' ||
       triggerTypesOf(automation.definition).includes(filter.triggerType)) &&
-    (!filter.isMissing || automation.missingEntities.length > 0) &&
+    (!filter.isMissing || hasMissing(automation)) &&
     // The chain is what the row shows and how a rule is remembered - "the one that turns on the
     // porch light" - so the search reads it too.
     matchesQuery(
@@ -300,13 +313,11 @@ export function triggerTypesOf(definition: unknown): readonly TriggerType[] {
  * @returns The triggers, or null when the document is not one this build can read.
  */
 function readTriggers(definition: unknown): AutomationTrigger[] | null {
-  const document = migrateDefinition(definition);
-
-  if (document === null || typeof document !== 'object') {
+  if (definition === null || typeof definition !== 'object') {
     return null;
   }
 
-  const { triggers } = document as { readonly triggers?: unknown };
+  const { triggers } = definition as { readonly triggers?: unknown };
 
   return Array.isArray(triggers) ? triggers.filter(isTriggerLeaf) : null;
 }

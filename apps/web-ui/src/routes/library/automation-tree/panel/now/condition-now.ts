@@ -17,13 +17,18 @@ import {
   type AliasBinding,
   type CapabilityState,
   type ConditionNode,
+  type EntityMatch,
   type GeoPosition,
+  type Target,
 } from '@nebulahome/contracts';
 
 /** What the house says now, for a condition to be checked against. */
 export type HouseNow = {
   /** What an entity reads now. */
   readonly stateOf: (entityId: string) => CapabilityState | undefined;
+
+  /** Resolves a target to member entities; defaults to the single id for `entity` targets. */
+  readonly membersOf?: (target: Target) => readonly { readonly entityId: string }[];
 
   /** The moment it is. */
   readonly now: Date;
@@ -34,6 +39,40 @@ export type HouseNow = {
   /** Where the house stands; null when nobody has said. */
   readonly position: GeoPosition | null;
 };
+
+/**
+ * Evaluates a single entity against a state or numeric match.
+ *
+ * @param match - State or numeric matcher.
+ * @param state - Current capability state for the entity.
+ * @returns True, false, or null when the reading is unavailable.
+ */
+export function matchHolds(match: EntityMatch, state: CapabilityState | undefined): boolean | null {
+  if (match.kind === 'numeric') {
+    const reading = numericReadingOf(state);
+
+    return reading === undefined ? null : compareNumbers(match.operator, reading, match.value);
+  }
+
+  const token = stateTokenOf(state);
+
+  return token === undefined ? null : match.states.includes(token);
+}
+
+/**
+ * Resolves member entity ids from `target` using `house.membersOf` when present.
+ *
+ * @param target - Target to resolve.
+ * @param house - Live house snapshot.
+ * @returns Member entity ids.
+ */
+function targetIdsOf(target: Target, house: HouseNow): readonly string[] {
+  if (house.membersOf !== undefined) {
+    return house.membersOf(target).map((member) => member.entityId);
+  }
+
+  return target.kind === 'entity' ? [target.entityId] : [];
+}
 
 /**
  * The weekday and the minutes past midnight of a moment, on the house's clock.
@@ -89,19 +128,24 @@ function minutesOf(time: string): number {
 function plainHolds(condition: ConditionNode, house: HouseNow): boolean | null {
   switch (condition.type) {
     case 'entity': {
-      const state = house.stateOf(condition.entityId);
+      const ids = targetIdsOf(condition.target, house);
 
-      if (condition.match.kind === 'numeric') {
-        const reading = numericReadingOf(state);
-
-        return reading === undefined
-          ? null
-          : compareNumbers(condition.match.operator, reading, condition.match.value);
+      if (ids.length === 0) {
+        return false;
       }
 
-      const token = stateTokenOf(state);
+      if (condition.target.kind === 'entity') {
+        return matchHolds(condition.match, house.stateOf(condition.target.entityId));
+      }
 
-      return token === undefined ? null : condition.match.states.includes(token);
+      const answers = ids.map((id) => matchHolds(condition.match, house.stateOf(id)));
+      const decisive = condition.members === 'all' ? false : true;
+
+      if (answers.includes(decisive)) {
+        return decisive;
+      }
+
+      return answers.includes(null) ? null : !decisive;
     }
     case 'time': {
       const { day, minutes } = clockOf(house.now, house.timeZone);

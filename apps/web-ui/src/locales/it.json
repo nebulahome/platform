@@ -270,7 +270,6 @@
       "stop": "Ferma l'effetto",
       "stopNote": "Torna a una luce normale"
     },
-    "entity": "Entità",
     "entityGone": "In casa questa entità non c'è più: scegline un'altra per impostare altro.",
     "fanmode": {
       "label": "Ventola",
@@ -674,8 +673,18 @@
       "title": "Il cambio",
       "to": "A"
     },
+    "domain": {
+      "title": "Dominio"
+    },
     "entity": {
       "title": "Entità"
+    },
+    "exclude": {
+      "excluded": "Esclusa. Premi per rimetterla.",
+      "none": "Nessuna",
+      "press": "Premi per escludere",
+      "search": "Cerca {{nouns}}…",
+      "title": "Escludi"
     },
     "event": {
       "addField": "Aggiungi un campo",
@@ -795,10 +804,14 @@
       "entityTime": "L'orario che {{entity}} ha adesso. Si sposta quando cambia.",
       "eventNote": "La avvia ogni nuovo evento, anche lo stesso due volte di fila.",
       "everyMinute": "Circa una volta al minuto",
+      "everyOne": "devono esserlo tutte",
       "fiveOrSix": "Servono cinque o sei campi.",
       "fromState": " da {{state}}",
       "goOn": "Andrebbe avanti subito",
       "groupCount": "{{k}} di {{n}} valgono.",
+      "groupPast": "{{count}} su {{total}} {{nouns}} oltre la soglia",
+      "groupState": "{{count}} su {{total}} {{nouns}}: {{state}}",
+      "groupWatched": "Osserva {{total}} {{nouns}}",
       "holds": "Vale",
       "howOften": "Quanto spesso",
       "inThen": "{{then}} in Allora.",
@@ -826,6 +839,7 @@
       "noPositionNote": "Imposta dove si trova la casa nelle Impostazioni, e gli orari del sole seguono.",
       "nothingRuns": "Non verrebbe eseguito niente",
       "notifyNote": "Tienilo spento finché non arrivano le notifiche.",
+      "oneEnough": "ne basta una",
       "notRunYet": "Non ancora eseguito",
       "notSchedule": "Non è una pianificazione",
       "notToday": "Non oggi",
@@ -1056,6 +1070,14 @@
       "newAddressNote": "Quello vecchio smette di funzionare quando salvi.",
       "newAddressTitle": "Un nuovo indirizzo: quello vecchio smette di funzionare",
       "who": "Chi può chiamarla"
+    },
+    "target": {
+      "title": "Obiettivo"
+    },
+    "whichOnes": {
+      "all": "Tutte",
+      "any": "Almeno una",
+      "title": "Quali"
     }
   },
   "automations": {
@@ -1201,6 +1223,19 @@
       "repeat": "Ripeti {{times}} · {{blocks}}",
       "sequence": "{{blocks}}, uno dopo l'altro",
       "stop": "Fermati qui",
+      "subject": {
+        "anyIn": "qualsiasi {{noun}} in {{place}}",
+        "anyOf": "una qualsiasi tra {{names}}",
+        "anyTagged": "qualsiasi {{noun}} con il tag {{tag}}",
+        "everyIn": "ogni {{noun}} in {{place}}",
+        "everyOf": "ognuna tra {{names}}",
+        "everyTagged": "ogni {{noun}} con il tag {{tag}}",
+        "excluded": "{{subject}} ({{count}} escluse)",
+        "oneIn": "almeno 1 {{noun}} in {{place}}",
+        "oneOf": "almeno una tra {{names}}",
+        "oneTagged": "almeno 1 {{noun}} con il tag {{tag}}",
+        "theHouse": "la casa"
+      },
       "sunCrosses": "Il sole supera {{elevation}}°",
       "sunCrossesRising": "Il sole supera {{elevation}}° salendo",
       "sunCrossesSetting": "Il sole supera {{elevation}}° scendendo",
@@ -1307,7 +1342,9 @@
       "inDay": "nelle ultime 24 ore",
       "inMonth": "negli ultimi 30 giorni",
       "inWeek": "negli ultimi 7 giorni",
+      "lacks": "{{name}} · non ha {{capabilities}}",
       "month": "Ultimi 30 giorni",
+      "more": "+{{count}} altre",
       "noAnswer": "Nessuna risposta",
       "notSaved": "Non è stata eseguita: non è ancora salvata.",
       "older": "Mostra le precedenti",
@@ -6254,7 +6291,7 @@
       "quiet": "Ora più tranquilla",
       "lastRunFailed": "Ultima esecuzione fallita",
       "calendar": "Calendario",
-      "missingEntities": "Entità mancanti",
+      "missing": "Mancanti",
       "showOnly": "Mostra solo"
     },
     "automationRow": {
@@ -8222,6 +8259,13 @@
     "updates_other": "{{count}} aggiornamenti",
     "calendar": "Calendario",
     "firewall": "Firewall"
+  },
+  "onFailure": {
+    "partial": "Lascia a metà",
+    "partialNote": "Lascia a metà: quello che si è potuto impostare resta impostato.",
+    "rollback": "Annulla tutto",
+    "rollbackNote": "Annulla tutto: quando un'entità rifiuta, le altre tornano com'erano.",
+    "title": "Se fallisce in parte"
   },
   "packages": {
     "count_many": "{{count}} pacchetti",

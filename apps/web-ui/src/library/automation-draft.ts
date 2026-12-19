@@ -9,8 +9,7 @@
  * The draft has the document's own shape - a list of triggers, a list of conditions (AND/OR
  * groups and NOT on any block), the actions with whatever they hold - so a block is the same
  * object in the editor and in the saved document, and a block dragged from one list to another
- * is moved rather than translated. A document of an older shape is read through the format's own
- * migration first.
+ * is moved rather than translated.
  *
  * Here rather than in the component because it is the rules of the thing rather than the drawing
  * of it (RULES.md 15.1), and because a reducer is the part worth testing.
@@ -19,7 +18,6 @@ import { type z } from 'zod';
 
 import {
   automationDefinitionSchema,
-  migrateDefinition,
   type AutomationAction,
   type AutomationCreate,
   type AutomationMode,
@@ -27,6 +25,7 @@ import {
   type AutomationView,
   type ConditionNode,
   type EntityId,
+  type Target,
 } from '@nebulahome/contracts';
 
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
@@ -44,6 +43,16 @@ import { defineMessage, type Message, text, translate } from '@/i18n/messages';
  */
 export function partialEntityId(value: string): EntityId {
   return value as EntityId;
+}
+
+/**
+ * Reports whether a target is still the blank entity placeholder created for a new block.
+ *
+ * @param target - Target to check.
+ * @returns True when it names an entity with an empty address.
+ */
+export function isBlankTarget(target: Target | undefined): boolean {
+  return target?.kind === 'entity' && target.entityId === '';
 }
 
 /** An automation as a form holds it. */
@@ -149,8 +158,8 @@ export function draftFrom(
     'key' | 'name' | 'description' | 'mode' | 'maxRuntimeMs' | 'isEnabled' | 'definition'
   > & { readonly icon?: string | null | undefined },
 ): AutomationDraft {
-  const migrated = migrateDefinition(structuredClone(automation.definition));
-  const document = (migrated !== null && typeof migrated === 'object' ? migrated : {}) as Readonly<
+  const copied: unknown = structuredClone(automation.definition);
+  const document = (copied !== null && typeof copied === 'object' ? copied : {}) as Readonly<
     Record<string, unknown>
   >;
 
@@ -181,12 +190,16 @@ export function draftFrom(
 export function blankTrigger(type: string): AutomationTrigger {
   switch (type) {
     case 'entity': {
-      return { type: 'entity', entityId: partialEntityId(''), change: { kind: 'state' } };
+      return {
+        type: 'entity',
+        target: { kind: 'entity', entityId: partialEntityId('') },
+        change: { kind: 'state' },
+      };
     }
     case 'entity_numeric': {
       return {
         type: 'entity',
-        entityId: partialEntityId(''),
+        target: { kind: 'entity', entityId: partialEntityId('') },
         change: { kind: 'numeric', operator: 'gt', value: 0 },
       };
     }
@@ -247,7 +260,8 @@ export function blankCondition(type: string): ConditionNode {
     case 'entity_numeric': {
       return {
         type: 'entity',
-        entityId: partialEntityId(''),
+        target: { kind: 'entity', entityId: partialEntityId('') },
+        members: 'all',
         match: { kind: 'numeric', operator: 'gt', value: 0 },
       };
     }
@@ -260,7 +274,8 @@ export function blankCondition(type: string): ConditionNode {
     default: {
       return {
         type: 'entity',
-        entityId: partialEntityId(''),
+        target: { kind: 'entity', entityId: partialEntityId('') },
+        members: 'all',
         match: { kind: 'state', states: [] },
       };
     }
@@ -344,7 +359,8 @@ export function blankAction(type: string): AutomationAction {
       // A command the capability takes, so the block is one choice of entity away from valid.
       return {
         type: 'command',
-        entityId: '',
+        target: { kind: 'entity', entityId: partialEntityId('') },
+        onFailure: 'partial',
         commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
       };
     }

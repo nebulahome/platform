@@ -17,7 +17,6 @@
 import {
   conditionLeavesOf,
   isBlockEnabled,
-  migrateDefinition,
   type AutomationAction,
   type AutomationDefinition,
   type AutomationTrigger,
@@ -150,11 +149,7 @@ export function summaryOf(
   definition: unknown,
   names: BlockNames = NO_NAMES,
 ): AutomationSummary | null {
-  // Legacy rows may still hold `{ triggers: [...], conditions, actions }`; the schema's own
-  // migration lifts them, so the list reads them exactly as a save would.
-  const document: unknown = migrateDefinition(definition);
-
-  if (document === null || typeof document !== 'object') {
+  if (definition === null || typeof definition !== 'object') {
     return null;
   }
 
@@ -162,7 +157,7 @@ export function summaryOf(
     triggers,
     if: ifTree,
     then,
-  } = document as { readonly triggers?: unknown; readonly if?: unknown; readonly then?: unknown };
+  } = definition as { readonly triggers?: unknown; readonly if?: unknown; readonly then?: unknown };
 
   if (!Array.isArray(triggers) || !Array.isArray(then)) {
     return null;

@@ -5,11 +5,16 @@
 import { useTranslation } from 'react-i18next';
 
 import {
+  isGroupTarget,
   STATE_TOKEN_UNAVAILABLE,
+  targetDomainSchema,
+  withChoice,
   type ComparisonOperator,
   type ConditionNode,
+  type EntityView,
   type SunPhase,
   type TagColor,
+  type Target,
 } from '@nebulahome/contracts';
 import {
   CanvasPanelSection,
@@ -23,7 +28,7 @@ import {
 } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
-import { partialEntityId, withoutKey } from '@/library/automation-draft';
+import { isBlankTarget, partialEntityId, withoutKey } from '@/library/automation-draft';
 import { AliasFormulaField } from '@/routes/library/alias-formula-field';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { readingOf } from '@/routes/library/automation/entity-match-fields';
@@ -45,6 +50,16 @@ import {
   operatorChoices,
 } from '@/routes/library/automation-tree/panel/sections/trigger-sections';
 import { EntityField } from '@/routes/library/entity-field';
+import {
+  domainCounts,
+  DomainField,
+  pickDefaultDomain,
+} from '@/routes/library/targets/domain-field';
+import { ExcludeField } from '@/routes/library/targets/exclude-field';
+import { groupEntityOf, resolveTargetView } from '@/routes/library/targets/group-entity';
+import { PICK } from '@/routes/library/targets/pick';
+import { TargetField } from '@/routes/library/targets/target-field';
+import { WhichOnesField } from '@/routes/library/targets/which-ones-field';
 
 /** The most readings an expression names. */
 const MAX_READINGS = 16;
@@ -136,23 +151,142 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
 
   switch (condition.type) {
     case 'entity': {
-      const entity = house.entityOf(condition.entityId);
       const { match } = condition;
+      const accept =
+        match.kind === 'numeric'
+          ? (candidate: EntityView) => readingOf(candidate) !== null
+          : (candidate: EntityView) => stateChoices(candidate) !== null;
+      const isGroup = isGroupTarget(condition.target);
+      const isEmptyTarget = isBlankTarget(condition.target);
+      const resolved = resolveTargetView(condition.target, house.membersOf, accept);
+      const entity = resolved.entity;
+
+      /**
+       * Reconciles matched states after target, domain, or exclude changes.
+       *
+       * @param nextTarget - Updated target.
+       * @param nextMembers - Active members after domain and exclude.
+       */
+      const applyTarget = (nextTarget: Target, nextMembers: readonly EntityView[]): void => {
+        if (match.kind === 'numeric') {
+          onChange({ ...condition, target: nextTarget });
+
+          return;
+        }
+
+        const nextDomain =
+          nextTarget.kind === 'entity' ? (nextMembers[0]?.domain ?? '') : (nextTarget.domain ?? '');
+        const nextEntity = groupEntityOf(nextMembers, nextDomain);
+        const tokens = new Set([
+          STATE_TOKEN_UNAVAILABLE,
+          ...(stateChoices(nextEntity) ?? []).map((each) => each.value),
+        ]);
+
+        onChange({
+          ...condition,
+          target: nextTarget,
+          match: {
+            kind: 'state',
+            states: match.states.filter((state) => tokens.has(state)),
+          },
+        });
+      };
+
+      const targetSections = (
+        <>
+          <CanvasPanelSection title={t('automationPanels.target.title', 'Target')}>
+            <TargetField
+              label={t('automationPanels.target.title', 'Target')}
+              isLabelHidden
+              pick={PICK.anything}
+              accept={accept}
+              value={isEmptyTarget ? null : condition.target}
+              onChange={(choice, picked) => {
+                if (choice === null) {
+                  return;
+                }
+
+                const domain = choice.kind === 'entity' ? undefined : pickDefaultDomain(picked);
+                const nextTarget = withChoice(condition.target, choice, domain);
+                const nextMembers =
+                  domain === undefined
+                    ? picked
+                    : picked.filter((member) => member.domain === domain);
+
+                applyTarget(nextTarget, nextMembers);
+              }}
+            />
+          </CanvasPanelSection>
+          {isGroup && domainCounts(resolved.allMembers).length > 1 ? (
+            <CanvasPanelSection title={t('automationPanels.domain.title', 'Domain')}>
+              <DomainField
+                isLabelHidden
+                members={resolved.allMembers}
+                value={resolved.domain}
+                onChange={(domain) => {
+                  if (condition.target.kind === 'entity') {
+                    return;
+                  }
+
+                  const parsed = targetDomainSchema.parse(domain);
+                  const nextTarget: Target =
+                    condition.target.kind === 'area' || condition.target.kind === 'tag'
+                      ? { ...condition.target, domain: parsed, exclude: [] }
+                      : { ...condition.target, domain: parsed };
+                  const nextMembers = resolved.allMembers.filter(
+                    (member) => member.domain === parsed,
+                  );
+
+                  applyTarget(nextTarget, nextMembers);
+                }}
+              />
+            </CanvasPanelSection>
+          ) : null}
+          {(condition.target.kind === 'area' || condition.target.kind === 'tag') &&
+          resolved.domainMembers.length > 0 ? (
+            <CanvasPanelSection title={t('automationPanels.exclude.title', 'Exclude')}>
+              <ExcludeField
+                isLabelHidden
+                members={resolved.domainMembers}
+                value={condition.target.exclude}
+                domain={resolved.domain}
+                onChange={(exclude) => {
+                  if (condition.target.kind !== 'area' && condition.target.kind !== 'tag') {
+                    return;
+                  }
+
+                  const nextTarget: Target = {
+                    ...condition.target,
+                    exclude: exclude.map(partialEntityId),
+                  };
+                  const excludedSet = new Set(exclude);
+                  const nextMembers = resolved.domainMembers.filter(
+                    (member) => !excludedSet.has(String(member.entityId)),
+                  );
+
+                  applyTarget(nextTarget, nextMembers);
+                }}
+              />
+            </CanvasPanelSection>
+          ) : null}
+          {isGroup ? (
+            <CanvasPanelSection title={t('automationPanels.whichOnes.title', 'Which ones')}>
+              <WhichOnesField
+                isLabelHidden
+                value={condition.members}
+                onChange={(members) => {
+                  onChange({ ...condition, members });
+                }}
+              />
+            </CanvasPanelSection>
+          ) : null}
+        </>
+      );
 
       if (match.kind === 'numeric') {
         return (
           <>
-            <CanvasPanelSection title={t('automationPanels.entity.title', 'Entity')}>
-              <EntityField
-                label={t('automationPanels.entity.title', 'Entity')}
-                isLabelHidden
-                accept={(candidate) => readingOf(candidate) !== null}
-                value={condition.entityId}
-                onChange={(entityId) => {
-                  onChange({ ...condition, entityId: partialEntityId(entityId) });
-                }}
-              />
-            </CanvasPanelSection>
+            {targetSections}
             <CanvasPanelSection title={t('automationPanels.line.title', 'The line')}>
               <TwoColumns>
                 <OneOf
@@ -189,30 +323,7 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
 
       return (
         <>
-          <CanvasPanelSection title={t('automationPanels.entity.title', 'Entity')}>
-            <EntityField
-              label={t('automationPanels.entity.title', 'Entity')}
-              isLabelHidden
-              accept={(candidate) => stateChoices(candidate) !== null}
-              value={condition.entityId}
-              onChange={(entityId, chosen) => {
-                const tokens = new Set([
-                  STATE_TOKEN_UNAVAILABLE,
-                  ...(stateChoices(chosen) ?? []).map((each) => each.value),
-                ]);
-
-                // States the new entity does not have are let go.
-                onChange({
-                  ...condition,
-                  entityId: partialEntityId(entityId),
-                  match: {
-                    kind: 'state',
-                    states: match.states.filter((state) => tokens.has(state)),
-                  },
-                });
-              }}
-            />
-          </CanvasPanelSection>
+          {targetSections}
           <CanvasPanelSection
             title={t('automationPanels.state.isOneOf', 'Is one of')}
             {...(match.states.length === 0

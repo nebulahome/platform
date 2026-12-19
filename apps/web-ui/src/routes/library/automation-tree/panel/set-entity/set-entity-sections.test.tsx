@@ -5,7 +5,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { AutomationAction } from '@nebulahome/contracts';
+import type { AutomationAction, Target } from '@nebulahome/contracts';
 
 import { partialEntityId } from '@/library/automation-draft';
 import { anEntity } from '@/testing/fixtures';
@@ -24,47 +24,63 @@ const LAMP = anEntity({
   ],
 });
 
+/** A dimmable lamp without colour or white. */
+const HALL = anEntity({
+  entityId: 'light.hall',
+  name: 'Hall',
+  capabilities: [
+    { capability: 'on_off', params: {} },
+    { capability: 'level', params: {} },
+  ],
+});
+
+const ALL = [LAMP, HALL];
+
 vi.mock('@/routes/library/automation/editor-house', () => ({
   /**
-   * The house: the lamp alone.
+   * The house: two lights.
    *
    * @returns It.
    */
   useEditorHouse: () => ({
-    /**
-     * The lamp, by its address.
-     *
-     * @param entityId - The address.
-     * @returns The lamp, or nothing.
-     */
-    entityOf: (entityId: string) => (entityId === 'light.living_room' ? LAMP : undefined),
+    entityOf: (entityId: string) => ALL.find((entry) => entry.entityId === entityId),
+    membersOf: (target: Target) => {
+      if (target.kind === 'entity') {
+        return ALL.filter((entry) => entry.entityId === target.entityId);
+      }
 
-    /**
-     * No state.
-     *
-     * @returns Nothing.
-     */
+      if (target.kind === 'entities') {
+        return ALL.filter((entry) => target.entityIds.includes(entry.entityId));
+      }
+
+      return [];
+    },
     stateOf: () => undefined,
+    areas: [],
+    devices: [],
     timeZone: 'Europe/Rome',
   }),
 }));
 
-vi.mock('@/routes/library/entity-field', () => ({
+vi.mock('@/routes/library/targets/target-field', () => ({
   /**
    * The field, as a plain line.
    *
    * @param props - Its value.
-   * @param props.value - The address held.
+   * @param props.value - The target held.
    * @returns The line.
    */
   // eslint-disable-next-line @typescript-eslint/naming-convention -- a component's export
-  EntityField: (props: { readonly value: string }) => <p>{props.value}</p>,
+  TargetField: (props: { readonly value: Target | null }) => (
+    <p>{props.value?.kind === 'entity' ? props.value.entityId : (props.value?.kind ?? '')}</p>
+  ),
 }));
 
 /** A block that turns the lamp on at 70 %. */
 const BLOCK: Extract<AutomationAction, { type: 'command' }> = {
   type: 'command',
-  entityId: partialEntityId('light.living_room'),
+  target: { kind: 'entity', entityId: partialEntityId('light.living_room') },
+  onFailure: 'partial',
   commands: [
     { capability: 'on_off', params: { command: 'turn_on' } },
     { capability: 'level', params: { command: 'set_level', level: 70 } },
@@ -115,5 +131,27 @@ describe('SetEntitySections', () => {
       },
       undefined,
     );
+  });
+
+  it('offers only shared capabilities and shows On partial failure for groups', () => {
+    const onChange = vi.fn();
+    const groupBlock: Extract<AutomationAction, { type: 'command' }> = {
+      type: 'command',
+      target: {
+        kind: 'entities',
+        entityIds: [partialEntityId('light.living_room'), partialEntityId('light.hall')],
+        domain: 'light',
+      },
+      onFailure: 'partial',
+      commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+    };
+
+    render(<SetEntitySections block={groupBlock} onChange={onChange} />);
+
+    expect(screen.getByRole('heading', { name: 'Target' })).toBeDefined();
+    expect(screen.getByText('1 of 2')).toBeDefined();
+    expect(screen.getByRole('heading', { name: 'On partial failure' })).toBeDefined();
+    fireEvent.click(screen.getByRole('radio', { name: 'Roll back' }));
+    expect(onChange).toHaveBeenCalledWith({ ...groupBlock, onFailure: 'rollback' });
   });
 });

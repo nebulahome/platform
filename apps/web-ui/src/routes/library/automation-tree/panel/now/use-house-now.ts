@@ -36,7 +36,13 @@ export function useHouseNow(): HouseNow {
     };
   }, []);
 
-  return { stateOf: house.stateOf, now, timeZone: house.timeZone, position: house.position };
+  return {
+    stateOf: house.stateOf,
+    membersOf: house.membersOf,
+    now,
+    timeZone: house.timeZone,
+    position: house.position,
+  };
 }
 
 /**

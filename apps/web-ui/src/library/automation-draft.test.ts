@@ -57,7 +57,6 @@ function viewOf(definition: JsonObject): AutomationView {
     name: 'Stored',
     description: '',
     definition,
-    definitionVersion: 1,
     mode: 'single',
     maxRuntimeMs: 300_000,
     isEnabled: true,
@@ -65,7 +64,7 @@ function viewOf(definition: JsonObject): AutomationView {
     lastRun: null,
     icon: null,
     recentRuns: [],
-    missingEntities: [],
+    missing: { entities: [], areas: [], tags: [] },
   };
 }
 
@@ -104,7 +103,7 @@ describe('toCreate', () => {
     expect(result.ok).toBe(false);
 
     if (!result.ok) {
-      expect(result.problems[0]).toContain('When › trigger 1 › entityId');
+      expect(result.problems[0]).toContain('When › trigger 1 › target › entityId');
     }
   });
 
@@ -136,7 +135,8 @@ describe('toCreate', () => {
   it('writes the { triggers, if, then } document, leaving out an empty If', () => {
     const condition = {
       type: 'entity' as const,
-      entityId: partialEntityId('person.mattia'),
+      target: { kind: 'entity' as const, entityId: partialEntityId('person.mattia') },
+      members: 'all' as const,
       match: { kind: 'state' as const, states: ['home'] },
     };
     const withIf = toCreate({ ...usable(), if: [condition] });
@@ -198,38 +198,6 @@ describe('draftFrom', () => {
     expect(result.ok && result.body.definition).toEqual(COMPOSED.definition);
   });
 
-  it('opens a document in the old shape as the same rule', () => {
-    const draft = draftFrom(
-      viewOf({
-        triggers: { op: 'or', items: [{ type: 'manual' }] },
-        if: {
-          op: 'and',
-          items: [
-            {
-              op: 'or',
-              items: [
-                { type: 'time_window', from: '22:00', to: '06:00' },
-                { op: 'not', item: { type: 'expression', expression: 'away' } },
-              ],
-            },
-          ],
-        },
-        then: [
-          {
-            type: 'parallel',
-            actions: [
-              { type: 'scene', sceneKey: 'good_night' },
-              { type: 'notify', channel: 'push', message: 'done' },
-            ],
-          },
-        ],
-      }),
-    );
-    const result = toCreate(draft);
-
-    expect(result.ok && result.body.definition).toEqual(COMPOSED.definition);
-  });
-
   it('opens a check that is gone as a card, and refuses to save it', () => {
     const draft = draftFrom(
       viewOf({
@@ -261,7 +229,8 @@ describe('nested blocks', () => {
   it('round-trips if/else, switch, while, do-while, for and parallel through the draft', () => {
     const stateLeaf = {
       type: 'entity' as const,
-      entityId: partialEntityId('light.kitchen'),
+      target: { kind: 'entity' as const, entityId: partialEntityId('light.kitchen') },
+      members: 'all' as const,
       match: { kind: 'state' as const, states: ['on'] },
     };
     const definition = {
@@ -317,9 +286,18 @@ describe('nested blocks', () => {
     expect(blankAction('wait_for')).toMatchObject({ type: 'wait_for', conditions: [] });
   });
 
-  it('starts a group empty and a condition as one entity', () => {
+  it('starts a group empty and a condition with a blank entity target', () => {
     expect(blankCondition('or')).toEqual({ type: 'or', conditions: [] });
-    expect(blankCondition('entity')).toMatchObject({ type: 'entity', entityId: '' });
+    expect(blankCondition('entity')).toMatchObject({
+      type: 'entity',
+      target: { kind: 'entity', entityId: '' },
+      members: 'all',
+    });
+    expect(blankAction('command')).toMatchObject({
+      type: 'command',
+      target: { kind: 'entity', entityId: '' },
+      onFailure: 'partial',
+    });
   });
 
   it('asks a While for a condition, in block words', () => {

@@ -9,14 +9,19 @@ import { useTranslation } from 'react-i18next';
 
 import {
   COMPARISON_OPERATORS,
+  isGroupTarget,
   MONTHS,
   QUIET_TIME_ENTITY_ID,
+  targetDomainSchema,
   TWICE_DAILY_SUN_EVENTS,
   WEBHOOK_METHODS,
+  withChoice,
   type AutomationTrigger,
   type ComparisonOperator,
+  type EntityView,
   type Month,
   type SunEvent,
+  type Target,
   type WebhookMethod,
 } from '@nebulahome/contracts';
 import {
@@ -36,7 +41,7 @@ import {
 import { defineMessage, text, translate } from '@/i18n/messages';
 import { humanise } from '@/lib/command-choices';
 import { WEEK_MS } from '@/lib/duration';
-import { newHookId, partialEntityId, withoutKey } from '@/library/automation-draft';
+import { isBlankTarget, newHookId, partialEntityId, withoutKey } from '@/library/automation-draft';
 import { hasCapability, paramsOf } from '@/library/entity-control';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { readingOf } from '@/routes/library/automation/entity-match-fields';
@@ -60,6 +65,15 @@ import {
 } from '@/routes/library/automation-tree/panel/fields/sun-words';
 import { DurationField } from '@/routes/library/duration-field';
 import { EntityField } from '@/routes/library/entity-field';
+import {
+  domainCounts,
+  DomainField,
+  pickDefaultDomain,
+} from '@/routes/library/targets/domain-field';
+import { ExcludeField } from '@/routes/library/targets/exclude-field';
+import { groupEntityOf, resolveTargetView } from '@/routes/library/targets/group-entity';
+import { PICK } from '@/routes/library/targets/pick';
+import { TargetField } from '@/routes/library/targets/target-field';
 
 /** The value a choice of states uses for Any. */
 const ANY = '';
@@ -276,7 +290,128 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
 
   switch (trigger.type) {
     case 'entity': {
-      const entity = house.entityOf(trigger.entityId);
+      const accept =
+        trigger.change.kind === 'numeric'
+          ? (candidate: EntityView) => readingOf(candidate) !== null
+          : (candidate: EntityView) => stateChoices(candidate) !== null;
+      const isGroup = isGroupTarget(trigger.target);
+      const isEmptyTarget = isBlankTarget(trigger.target);
+      const resolved = resolveTargetView(trigger.target, house.membersOf, accept);
+      const entity = resolved.entity;
+
+      /**
+       * Reconciles state From/To after any change of target, domain, or exclude.
+       *
+       * @param nextTarget - Updated target.
+       * @param nextMembers - Active members after domain and exclude.
+       */
+      const applyTarget = (nextTarget: Target, nextMembers: readonly EntityView[]): void => {
+        if (trigger.change.kind === 'numeric') {
+          onChange({ ...trigger, target: nextTarget });
+
+          return;
+        }
+
+        const nextDomain =
+          nextTarget.kind === 'entity' ? (nextMembers[0]?.domain ?? '') : (nextTarget.domain ?? '');
+        const nextEntity = groupEntityOf(nextMembers, nextDomain);
+        const tokens = new Set((stateChoices(nextEntity) ?? []).map((each) => each.value));
+        const { change } = trigger;
+
+        onChange({
+          ...trigger,
+          target: nextTarget,
+          change: {
+            kind: 'state',
+            ...(change.from === null || change.from === undefined || !tokens.has(change.from)
+              ? {}
+              : { from: change.from }),
+            ...(change.to === null || change.to === undefined || !tokens.has(change.to)
+              ? {}
+              : { to: change.to }),
+          },
+        });
+      };
+
+      const targetSections = (
+        <>
+          <CanvasPanelSection title={t('automationPanels.target.title', 'Target')}>
+            <TargetField
+              label={t('automationPanels.target.title', 'Target')}
+              isLabelHidden
+              pick={PICK.anything}
+              accept={accept}
+              value={isEmptyTarget ? null : trigger.target}
+              onChange={(choice, picked) => {
+                if (choice === null) {
+                  return;
+                }
+
+                const domain = choice.kind === 'entity' ? undefined : pickDefaultDomain(picked);
+                const nextTarget = withChoice(trigger.target, choice, domain);
+                const nextMembers =
+                  domain === undefined
+                    ? picked
+                    : picked.filter((member) => member.domain === domain);
+
+                applyTarget(nextTarget, nextMembers);
+              }}
+            />
+          </CanvasPanelSection>
+          {isGroup && domainCounts(resolved.allMembers).length > 1 ? (
+            <CanvasPanelSection title={t('automationPanels.domain.title', 'Domain')}>
+              <DomainField
+                isLabelHidden
+                members={resolved.allMembers}
+                value={resolved.domain}
+                onChange={(domain) => {
+                  if (trigger.target.kind === 'entity') {
+                    return;
+                  }
+
+                  const parsed = targetDomainSchema.parse(domain);
+                  const nextTarget: Target =
+                    trigger.target.kind === 'area' || trigger.target.kind === 'tag'
+                      ? { ...trigger.target, domain: parsed, exclude: [] }
+                      : { ...trigger.target, domain: parsed };
+                  const nextMembers = resolved.allMembers.filter(
+                    (member) => member.domain === parsed,
+                  );
+
+                  applyTarget(nextTarget, nextMembers);
+                }}
+              />
+            </CanvasPanelSection>
+          ) : null}
+          {(trigger.target.kind === 'area' || trigger.target.kind === 'tag') &&
+          resolved.domainMembers.length > 0 ? (
+            <CanvasPanelSection title={t('automationPanels.exclude.title', 'Exclude')}>
+              <ExcludeField
+                isLabelHidden
+                members={resolved.domainMembers}
+                value={trigger.target.exclude}
+                domain={resolved.domain}
+                onChange={(exclude) => {
+                  if (trigger.target.kind !== 'area' && trigger.target.kind !== 'tag') {
+                    return;
+                  }
+
+                  const nextTarget: Target = {
+                    ...trigger.target,
+                    exclude: exclude.map(partialEntityId),
+                  };
+                  const excludedSet = new Set(exclude);
+                  const nextMembers = resolved.domainMembers.filter(
+                    (member) => !excludedSet.has(String(member.entityId)),
+                  );
+
+                  applyTarget(nextTarget, nextMembers);
+                }}
+              />
+            </CanvasPanelSection>
+          ) : null}
+        </>
+      );
 
       if (trigger.change.kind === 'numeric') {
         const { change } = trigger;
@@ -284,17 +419,7 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
 
         return (
           <>
-            <CanvasPanelSection title={t('automationPanels.entity.title', 'Entity')}>
-              <EntityField
-                label={t('automationPanels.entity.title', 'Entity')}
-                isLabelHidden
-                accept={(candidate) => readingOf(candidate) !== null}
-                value={trigger.entityId}
-                onChange={(entityId) => {
-                  onChange({ ...trigger, entityId: partialEntityId(entityId) });
-                }}
-              />
-            </CanvasPanelSection>
+            {targetSections}
             <CanvasPanelSection
               title={t('automationPanels.line.title', 'The line')}
               note={t(
@@ -338,34 +463,7 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
 
       return (
         <>
-          <CanvasPanelSection title={t('automationPanels.entity.title', 'Entity')}>
-            <EntityField
-              label={t('automationPanels.entity.title', 'Entity')}
-              isLabelHidden
-              accept={(candidate) => stateChoices(candidate) !== null}
-              value={trigger.entityId}
-              onChange={(entityId, chosen) => {
-                const tokens = new Set((stateChoices(chosen) ?? []).map((each) => each.value));
-
-                // A state the new entity does not have is let go: Any again.
-                onChange({
-                  ...trigger,
-                  entityId: partialEntityId(entityId),
-                  change: {
-                    kind: 'state',
-                    ...(change.from === null ||
-                    change.from === undefined ||
-                    !tokens.has(change.from)
-                      ? {}
-                      : { from: change.from }),
-                    ...(change.to === null || change.to === undefined || !tokens.has(change.to)
-                      ? {}
-                      : { to: change.to }),
-                  },
-                });
-              }}
-            />
-          </CanvasPanelSection>
+          {targetSections}
           <CanvasPanelSection
             title={t('automationPanels.change.title', 'The change')}
             {...((change.from ?? null) === null && (change.to ?? null) === null
@@ -718,38 +816,104 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
       );
     }
     case 'event': {
-      const entity =
-        typeof trigger.entityId === 'string' ? house.entityOf(trigger.entityId) : undefined;
+      /**
+       * Filters candidates to event-capable entities.
+       *
+       * @param candidate - Entity to check.
+       * @returns True when it declares the `event` capability.
+       */
+      const accept = (candidate: EntityView): boolean => hasCapability(candidate, 'event');
+      const resolved = resolveTargetView(trigger.target, house.membersOf, accept);
+      const entity = resolved.entity;
       const types = entity === undefined ? [] : (paramsOf(entity, 'event')?.eventTypes ?? []);
       const offered =
         trigger.event === '' || types.includes(trigger.event) ? types : [trigger.event, ...types];
       const match = trigger.match ?? {};
 
+      /**
+       * Reconciles the chosen event type after target or exclude changes.
+       *
+       * @param nextTarget - Updated target, or undefined for any event entity.
+       * @param nextMembers - Active event members.
+       */
+      const applyTarget = (
+        nextTarget: Target | undefined,
+        nextMembers: readonly EntityView[],
+      ): void => {
+        const nextEntity = groupEntityOf(nextMembers, 'event');
+        const chosenTypes =
+          nextEntity === undefined ? [] : (paramsOf(nextEntity, 'event')?.eventTypes ?? []);
+        const rest = withoutKey(trigger, 'target');
+
+        onChange({
+          ...rest,
+          ...(nextTarget === undefined ? {} : { target: nextTarget }),
+          event:
+            chosenTypes.length === 0 || chosenTypes.includes(trigger.event)
+              ? trigger.event
+              : (chosenTypes[0] ?? ''),
+        });
+      };
+
       return (
         <>
           <CanvasPanelSection title={t('automationPanels.event.from', 'From')}>
-            <EntityField
+            <TargetField
               label={t('automationPanels.event.from', 'From')}
               isLabelHidden
+              pick={PICK.anything}
               isOptional
               emptyLabel={t('automationPanels.event.anyEntity', 'Any event entity')}
-              accept={(candidate) => hasCapability(candidate, 'event')}
-              value={trigger.entityId ?? ''}
-              onChange={(entityId, chosen) => {
-                const chosenTypes =
-                  chosen === undefined ? [] : (paramsOf(chosen, 'event')?.eventTypes ?? []);
+              accept={accept}
+              value={trigger.target ?? null}
+              onChange={(choice, picked) => {
+                if (choice === null) {
+                  applyTarget(undefined, []);
 
-                onChange({
-                  ...trigger,
-                  entityId: entityId === '' ? null : partialEntityId(entityId),
-                  event:
-                    chosenTypes.length === 0 || chosenTypes.includes(trigger.event)
-                      ? trigger.event
-                      : (chosenTypes[0] ?? ''),
-                });
+                  return;
+                }
+
+                const nextTarget = withChoice(
+                  trigger.target ?? null,
+                  choice,
+                  choice.kind === 'entity' ? undefined : 'event',
+                );
+                const nextMembers =
+                  choice.kind === 'entity'
+                    ? picked
+                    : picked.filter((member) => member.domain === 'event');
+
+                applyTarget(nextTarget, nextMembers);
               }}
             />
           </CanvasPanelSection>
+          {(trigger.target?.kind === 'area' || trigger.target?.kind === 'tag') &&
+          resolved.domainMembers.length > 0 ? (
+            <CanvasPanelSection title={t('automationPanels.exclude.title', 'Exclude')}>
+              <ExcludeField
+                isLabelHidden
+                members={resolved.domainMembers}
+                value={trigger.target.exclude}
+                domain="event"
+                onChange={(exclude) => {
+                  if (trigger.target?.kind !== 'area' && trigger.target?.kind !== 'tag') {
+                    return;
+                  }
+
+                  const nextTarget: Target = {
+                    ...trigger.target,
+                    exclude: exclude.map(partialEntityId),
+                  };
+                  const excludedSet = new Set(exclude);
+                  const nextMembers = resolved.domainMembers.filter(
+                    (member) => !excludedSet.has(String(member.entityId)),
+                  );
+
+                  applyTarget(nextTarget, nextMembers);
+                }}
+              />
+            </CanvasPanelSection>
+          ) : null}
           <CanvasPanelSection title={t('automationPanels.event.event', 'Event')}>
             {types.length === 0 ? (
               <TextField

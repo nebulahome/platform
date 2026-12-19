@@ -68,7 +68,6 @@ const EVENING: AutomationView = {
     triggers: [{ type: 'manual' }],
     then: [{ type: 'wait_duration', durationMs: 5000 }, { type: 'stop' }],
   },
-  definitionVersion: 1,
   mode: 'single',
   maxRuntimeMs: 300_000,
   isEnabled: true,
@@ -76,7 +75,7 @@ const EVENING: AutomationView = {
   lastRun: null,
   icon: null,
   recentRuns: [],
-  missingEntities: [],
+  missing: { entities: [], areas: [], tags: [] },
 };
 
 /** Measures nothing: jsdom has no layout. */

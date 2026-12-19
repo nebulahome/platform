@@ -19,9 +19,24 @@ import { runMoment } from './format-time';
 const lux = entityIdSchema.parse('sensor.living_room_lux');
 const motion = entityIdSchema.parse('binary_sensor.living_room_motion');
 
-/** A house that names two entities. */
+const lamp1 = entityIdSchema.parse('light.lamp_1');
+const lamp2 = entityIdSchema.parse('light.lamp_2');
+const lamp3 = entityIdSchema.parse('light.lamp_3');
+const lamp4 = entityIdSchema.parse('light.lamp_4');
+
+/** A house that names entities, an area, and a tag. */
 const NAMES: BlockNames = {
-  entity: (entityId) => ({ [lux]: 'Living room lux', [motion]: 'Living room motion' })[entityId],
+  entity: (entityId) =>
+    ({
+      [lux]: 'Living room lux',
+      [motion]: 'Living room motion',
+      [lamp1]: 'Lamp 1',
+      [lamp2]: 'Lamp 2',
+      [lamp3]: 'Lamp 3',
+      [lamp4]: 'Lamp 4',
+    })[entityId],
+  area: (key) => ({ living_room: 'Living room' })[key],
+  tag: (key) => ({ cosy: 'Cosy' })[key],
   stateWord: (entityId, token) => (entityId === motion && token === 'on' ? 'Detected' : undefined),
 };
 
@@ -29,7 +44,11 @@ describe('the sentence a closed block reads', () => {
   it('says what a trigger waits for, with the names of the house', () => {
     expect(
       triggerSummary(
-        { type: 'entity', entityId: motion, change: { kind: 'state', to: 'on' } },
+        {
+          type: 'entity',
+          target: { kind: 'entity', entityId: motion },
+          change: { kind: 'state', to: 'on' },
+        },
         NAMES,
       ),
     ).toBe('Living room motion turns on');
@@ -37,7 +56,7 @@ describe('the sentence a closed block reads', () => {
       triggerSummary(
         {
           type: 'entity',
-          entityId: lux,
+          target: { kind: 'entity', entityId: lux },
           change: { kind: 'numeric', operator: 'lt', value: 50 },
           forMs: 120_000,
         },
@@ -47,9 +66,12 @@ describe('the sentence a closed block reads', () => {
     expect(triggerSummary({ type: 'sun', event: 'sunrise', offsetMinutes: 20 })).toBe(
       'Sunrise, 20 min after',
     );
-    expect(triggerSummary({ type: 'event', event: 'double_press', entityId: lux }, NAMES)).toBe(
-      'Double press from Living room lux',
-    );
+    expect(
+      triggerSummary(
+        { type: 'event', event: 'double_press', target: { kind: 'entity', entityId: lux } },
+        NAMES,
+      ),
+    ).toBe('Double press from Living room lux');
     expect(triggerSummary({ type: 'event', event: 'ring' })).toBe('Ring from any entity');
     expect(triggerSummary({ type: 'sun', event: 'golden_hour_start', period: 'evening' })).toBe(
       'Golden hour started (evening)',
@@ -84,7 +106,12 @@ describe('the sentence a closed block reads', () => {
   it('says what a condition checks, negated the way a person would say it', () => {
     expect(
       conditionSummary(
-        { type: 'entity', entityId: motion, match: { kind: 'state', states: ['on'] } },
+        {
+          type: 'entity',
+          target: { kind: 'entity', entityId: motion },
+          members: 'all',
+          match: { kind: 'state', states: ['on'] },
+        },
         NAMES,
       ),
     ).toBe('Living room motion is detected');
@@ -92,7 +119,8 @@ describe('the sentence a closed block reads', () => {
       conditionSummary(
         {
           type: 'entity',
-          entityId: lux,
+          target: { kind: 'entity', entityId: lux },
+          members: 'all',
           isNot: true,
           match: { kind: 'numeric', operator: 'lt', value: 50 },
         },
@@ -127,7 +155,8 @@ describe('the sentence a closed block reads', () => {
           conditions: [
             {
               type: 'entity',
-              entityId: lux,
+              target: { kind: 'entity', entityId: lux },
+              members: 'all',
               match: { kind: 'numeric', operator: 'lt', value: 50 },
             },
           ],
@@ -160,7 +189,8 @@ describe('the sentence a closed block reads', () => {
   it("never says a password's value", () => {
     const action: AutomationAction = {
       type: 'command',
-      entityId: 'sensor.gate_code',
+      target: { kind: 'entity', entityId: entityIdSchema.parse('sensor.gate_code') },
+      onFailure: 'partial',
       commands: [{ capability: 'sensor_text', params: { command: 'set_value', value: '4321' } }],
     };
 
@@ -180,7 +210,8 @@ describe('the sentence a closed block reads', () => {
       actionSummary(
         {
           type: 'command',
-          entityId: 'sensor.gate_code',
+          target: { kind: 'entity', entityId: entityIdSchema.parse('sensor.gate_code') },
+          onFailure: 'partial',
           commands: [
             { capability: 'sensor_text', params: { command: 'set_value', value: 'a' } },
             { capability: 'sensor_text', params: { command: 'set_value', value: 'b' } },
@@ -203,6 +234,52 @@ describe('the sentence a closed block reads', () => {
     expect(monthsPhrase(['january', 'march'])).toBe('Jan, Mar');
     expect(monthsPhrase([])).toBe('');
   });
+
+  it('reads group targets for triggers, conditions, and actions', () => {
+    expect(
+      triggerSummary(
+        {
+          type: 'entity',
+          target: { kind: 'area', areaKey: 'living_room', domain: 'light', exclude: [lamp1] },
+          change: { kind: 'state', to: 'on' },
+        },
+        NAMES,
+      ),
+    ).toBe('any light in Living room (1 excluded) turns on');
+    expect(
+      conditionSummary(
+        {
+          type: 'entity',
+          target: { kind: 'tag', tagKey: 'cosy', domain: 'light', exclude: [] },
+          members: 'any',
+          match: { kind: 'state', states: ['on'] },
+        },
+        NAMES,
+      ),
+    ).toBe('at least one light tagged Cosy is on');
+    expect(
+      conditionSummary(
+        {
+          type: 'entity',
+          target: { kind: 'entities', entityIds: [lamp1, lamp2, lamp3, lamp4], domain: 'light' },
+          members: 'all',
+          match: { kind: 'state', states: ['off'] },
+        },
+        NAMES,
+      ),
+    ).toBe('every one of 4 lights is off');
+    expect(
+      actionSummary(
+        {
+          type: 'command',
+          target: { kind: 'area', areaKey: 'living_room', domain: 'light', exclude: [] },
+          onFailure: 'partial',
+          commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+        },
+        NAMES,
+      ),
+    ).toBe('Living room · turn on');
+  });
 });
 
 describe('the sentences in Italian', () => {
@@ -215,7 +292,11 @@ describe('the sentences in Italian', () => {
 
     expect(
       triggerSummary(
-        { type: 'entity', entityId: motion, change: { kind: 'state', to: 'on' } },
+        {
+          type: 'entity',
+          target: { kind: 'entity', entityId: motion },
+          change: { kind: 'state', to: 'on' },
+        },
         NAMES,
       ),
     ).toBe('Living room motion si accende');

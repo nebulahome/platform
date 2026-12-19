@@ -211,6 +211,26 @@ export function useBlockTest(): BlockTest {
   };
 
   /**
+   * Formats a failed step's reason, appending failed member names when present in `step.entities`.
+   *
+   * @param step - The trace step.
+   * @returns Combined error note, or undefined when there is none.
+   */
+  const failedReasonOf = (step: TraceStep): string | undefined => {
+    const failedMembers = (step.entities ?? [])
+      .filter((entry) => entry.result === 'failed')
+      .map((entry) => house.names.entity(entry.entityId) ?? entry.entityId);
+
+    if (failedMembers.length === 0) {
+      return step.error;
+    }
+
+    const names = failedMembers.join(', ');
+
+    return step.error === undefined ? names : `${step.error} (${names})`;
+  };
+
+  /**
    * Plays an action's steps back on the tree.
    *
    * @param id - The block tested.
@@ -244,7 +264,7 @@ export function useBlockTest(): BlockTest {
         }
       });
       later(index * gap + gap, () => {
-        const tag = stepTag(step.result, step.error);
+        const tag = stepTag(step.result, failedReasonOf(step));
         const state = useTests.getState();
 
         state.light(stepId, false);
@@ -258,13 +278,19 @@ export function useBlockTest(): BlockTest {
 
     later(steps.length * gap + gap, () => {
       const state = useTests.getState();
-      const failed = reply.steps.find((step) => step.error !== undefined);
+      const failed = reply.steps.find(
+        (step) =>
+          step.error !== undefined ||
+          (step.entities?.some((entry) => entry.result === 'failed') ?? false),
+      );
       // A wait tested on its own is skipped: a test does not wait.
       const own = reply.steps.find((step) => step.path === '0');
+      const failedNote =
+        own !== undefined && (own.entities?.some((entry) => entry.result === 'failed') ?? false)
+          ? failedReasonOf(own)
+          : (reply.error ?? (failed === undefined ? undefined : failedReasonOf(failed)));
       const tag =
-        own?.result === 'skipped'
-          ? stepTag('skipped')
-          : stepTag(reply.result, reply.error ?? failed?.error, true);
+        own?.result === 'skipped' ? stepTag('skipped') : stepTag(reply.result, failedNote, true);
 
       state.light(id, false);
       state.tag(id, tag);

@@ -11,18 +11,32 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  isGroupTarget,
   MAX_COMMANDS_PER_BLOCK,
+  targetDomainSchema,
+  withChoice,
   type AutomationAction,
   type CommandStep,
+  type EntityView,
+  type Target,
 } from '@nebulahome/contracts';
 import { AppIcon, BlockAdd, Card, CanvasPanelSection, IconButton, Menu } from '@nebulahome/ui';
 
-import { partialEntityId } from '@/library/automation-draft';
+import { isBlankTarget, partialEntityId } from '@/library/automation-draft';
 import { hsColor } from '@/library/entity-control';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import type { BlockSectionsProps } from '@/routes/library/automation-tree/panel/block-sections';
 import { ControlBlock } from '@/routes/library/entity/controls/control-block';
-import { EntityField } from '@/routes/library/entity-field';
+import {
+  domainCounts,
+  DomainField,
+  pickDefaultDomain,
+} from '@/routes/library/targets/domain-field';
+import { ExcludeField } from '@/routes/library/targets/exclude-field';
+import { groupEntityOf, resolveTargetView } from '@/routes/library/targets/group-entity';
+import { OnFailureField } from '@/routes/library/targets/on-failure-field';
+import { PICK } from '@/routes/library/targets/pick';
+import { TargetField } from '@/routes/library/targets/target-field';
 
 import { CardBody } from './card-bodies';
 import {
@@ -35,6 +49,7 @@ import {
   cardsFor,
   cardValue,
   colourName,
+  fitStepToEntity,
   type CardContext,
 } from './cards';
 
@@ -51,19 +66,61 @@ export function SetEntitySections(props: BlockSectionsProps<CommandBlock>) {
   const { t } = useTranslation();
   const { block, onChange } = props;
   const house = useEditorHouse();
-  const entity = house.entityOf(block.entityId);
+  const isGroup = isGroupTarget(block.target);
+  const resolved = resolveTargetView(block.target, house.membersOf, acceptsCards);
+  const entity = resolved.entity;
   const [fresh, setFresh] = useState<string | null>(null);
   // The time a new date card starts from: when the panel opened is near enough.
   const [now] = useState(() => Date.now());
   const context: CardContext = {
     entity,
-    state: house.stateOf(block.entityId),
+    state: block.target.kind === 'entity' ? house.stateOf(block.target.entityId) : undefined,
     timeZone: house.timeZone,
     now,
   };
-  const available = cardsFor(entity);
+  const available = cardsFor(entity, isGroup ? resolved.activeMembers : undefined);
   const used = block.commands.map(cardOf);
   const left = available.filter((key) => !used.includes(key));
+  const showOnFailure = isGroup || block.commands.length >= 2;
+  const isEmptyTarget = isBlankTarget(block.target);
+
+  /**
+   * Applies a target update, dropping unavailable cards and fitting kept params to the new view.
+   *
+   * @param nextTarget - Updated target.
+   * @param nextMembers - Active members after domain and exclude.
+   */
+  const applyTarget = (nextTarget: Target, nextMembers: readonly EntityView[]): void => {
+    const nextIsGroup = isGroupTarget(nextTarget);
+    const nextDomain =
+      nextTarget.kind === 'entity' ? (nextMembers[0]?.domain ?? '') : (nextTarget.domain ?? '');
+    const nextEntity = groupEntityOf(nextMembers, nextDomain);
+    const offered = cardsFor(nextEntity, nextIsGroup ? nextMembers : undefined);
+    const kept = block.commands
+      .filter((step) => {
+        const key = cardOf(step);
+
+        return key !== undefined && offered.includes(key);
+      })
+      .map((step) => fitStepToEntity(step, nextEntity));
+    const [first] = offered;
+
+    onChange({
+      ...block,
+      target: nextTarget,
+      commands:
+        kept.length > 0 || first === undefined
+          ? kept
+          : [
+              cardNew(first, {
+                ...context,
+                entity: nextEntity,
+                state:
+                  nextTarget.kind === 'entity' ? house.stateOf(nextTarget.entityId) : undefined,
+              }),
+            ],
+    });
+  };
 
   /**
    * Writes one command back, the others as they are.
@@ -81,52 +138,90 @@ export function SetEntitySections(props: BlockSectionsProps<CommandBlock>) {
 
   return (
     <>
-      <CanvasPanelSection title={t('automationCards.entity', 'Entity')}>
-        <EntityField
-          label={t('automationCards.entity', 'Entity')}
+      <CanvasPanelSection title={t('automationPanels.target.title', 'Target')}>
+        <TargetField
+          label={t('automationPanels.target.title', 'Target')}
           isLabelHidden
+          pick={PICK.anything}
           accept={acceptsCards}
-          value={block.entityId}
-          onChange={(entityId, next) => {
-            const offered = cardsFor(next);
-            const kept = block.commands.filter((step) => {
-              const key = cardOf(step);
+          value={isEmptyTarget ? null : block.target}
+          onChange={(choice, picked) => {
+            if (choice === null) {
+              return;
+            }
 
-              return key !== undefined && offered.includes(key);
-            });
-            const [first] = offered;
+            const domain = choice.kind === 'entity' ? undefined : pickDefaultDomain(picked);
+            const nextTarget = withChoice(block.target, choice, domain);
+            const nextMembers =
+              domain === undefined ? picked : picked.filter((member) => member.domain === domain);
 
-            onChange({
-              ...block,
-              entityId: partialEntityId(entityId),
-              commands:
-                kept.length > 0 || first === undefined
-                  ? kept
-                  : [
-                      cardNew(first, {
-                        ...context,
-                        entity: next,
-                        state: house.stateOf(entityId),
-                      }),
-                    ],
-            });
+            applyTarget(nextTarget, nextMembers);
           }}
         />
       </CanvasPanelSection>
+      {isGroup && domainCounts(resolved.allMembers).length > 1 ? (
+        <CanvasPanelSection title={t('automationPanels.domain.title', 'Domain')}>
+          <DomainField
+            isLabelHidden
+            members={resolved.allMembers}
+            value={resolved.domain}
+            onChange={(domain) => {
+              if (block.target.kind === 'entity') {
+                return;
+              }
+
+              const parsed = targetDomainSchema.parse(domain);
+              const nextTarget: Target =
+                block.target.kind === 'area' || block.target.kind === 'tag'
+                  ? { ...block.target, domain: parsed, exclude: [] }
+                  : { ...block.target, domain: parsed };
+              const nextMembers = resolved.allMembers.filter((member) => member.domain === parsed);
+
+              applyTarget(nextTarget, nextMembers);
+            }}
+          />
+        </CanvasPanelSection>
+      ) : null}
+      {(block.target.kind === 'area' || block.target.kind === 'tag') &&
+      resolved.domainMembers.length > 0 ? (
+        <CanvasPanelSection title={t('automationPanels.exclude.title', 'Exclude')}>
+          <ExcludeField
+            isLabelHidden
+            members={resolved.domainMembers}
+            value={block.target.exclude}
+            domain={resolved.domain}
+            onChange={(exclude) => {
+              if (block.target.kind !== 'area' && block.target.kind !== 'tag') {
+                return;
+              }
+
+              const nextTarget: Target = {
+                ...block.target,
+                exclude: exclude.map(partialEntityId),
+              };
+              const excludedSet = new Set(exclude);
+              const nextMembers = resolved.domainMembers.filter(
+                (member) => !excludedSet.has(String(member.entityId)),
+              );
+
+              applyTarget(nextTarget, nextMembers);
+            }}
+          />
+        </CanvasPanelSection>
+      ) : null}
       <CanvasPanelSection
         title={t('automationCards.whatToSet', 'What to set')}
         {...(entity === undefined
           ? {
-              note:
-                block.entityId === ''
-                  ? t(
-                      'automationCards.chooseEntityFirst',
-                      'Choose the entity first: what it can be set to shows here.',
-                    )
-                  : t(
-                      'automationCards.entityGone',
-                      'The house no longer has this entity: choose another to set more.',
-                    ),
+              note: isEmptyTarget
+                ? t(
+                    'automationCards.chooseEntityFirst',
+                    'Choose the entity first: what it can be set to shows here.',
+                  )
+                : t(
+                    'automationCards.entityGone',
+                    'The house no longer has this entity: choose another to set more.',
+                  ),
             }
           : {
               aside: t('automationCards.used', '{{used}} of {{available}}', {
@@ -223,6 +318,17 @@ export function SetEntitySections(props: BlockSectionsProps<CommandBlock>) {
           />
         )}
       </CanvasPanelSection>
+      {showOnFailure ? (
+        <CanvasPanelSection title={t('onFailure.title', 'On partial failure')}>
+          <OnFailureField
+            isLabelHidden
+            value={block.onFailure}
+            onChange={(onFailure) => {
+              onChange({ ...block, onFailure });
+            }}
+          />
+        </CanvasPanelSection>
+      ) : null}
     </>
   );
 }

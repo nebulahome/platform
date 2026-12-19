@@ -165,6 +165,11 @@ export function AutomationRow(props: AutomationRowProps) {
           },
         ]),
   ].filter((run, index, runs) => runs.findIndex((other) => other.id === run.id) === index);
+  const missingAll = [
+    ...automation.missing.entities,
+    ...automation.missing.areas,
+    ...automation.missing.tags,
+  ];
 
   return (
     <li
@@ -216,15 +221,15 @@ export function AutomationRow(props: AutomationRowProps) {
         </IconWell>
         <span className="flex min-w-0 flex-col gap-px">
           <b className="truncate text-ui font-medium">{automation.name}</b>
-          {automation.missingEntities.length > 0 ? (
+          {missingAll.length > 0 ? (
             <span
               className="flex min-w-0 items-center gap-1 text-[12.5px]/[1.4] text-danger"
-              title={automation.missingEntities.join(', ')}
+              title={missingAll.join(', ')}
             >
               <AppIcon id="triangle-alert" size={13} className="shrink-0" />
               <span className="truncate">
                 {t('library.automationRow.missingEntities', {
-                  count: automation.missingEntities.length,
+                  count: missingAll.length,
                   defaultValue_one: 'Names 1 entity the house does not have: it does not run',
                   defaultValue_other:
                     'Names {{count}} entities the house does not have: it does not run',

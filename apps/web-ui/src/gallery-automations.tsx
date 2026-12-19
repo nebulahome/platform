@@ -79,20 +79,19 @@ function anAutomation(
       triggers: [
         {
           type: 'entity',
-          entityId: 'binary_sensor.lr_motion',
+          target: { kind: 'entity', entityId: entity('binary_sensor.lr_motion') },
           change: { kind: 'state', to: 'on' },
         },
       ],
       then: [{ type: 'scene', sceneKey: 'evening' }],
     },
-    definitionVersion: 1,
     mode: 'single',
     maxRuntimeMs: 300_000,
     isEnabled: true,
     lastTriggeredAt: null,
     lastRun: null,
     recentRuns: [],
-    missingEntities: [],
+    missing: { entities: [], areas: [], tags: [] },
     ...overrides,
     ...(overrides.recentRuns === undefined && overrides.lastRun
       ? { recentRuns: recentRunsEnding(overrides.lastRun.result) }
@@ -136,12 +135,12 @@ const EVENING: AutomationView = anAutomation('e1', 'Evening lights', {
   description: 'Warm light in the living room when someone comes in after sunset.',
   mode: 'restart',
   lastRun: lastRun('success', 20),
-  missingEntities: [],
+  missing: { entities: [], areas: [], tags: [] },
   definition: {
     triggers: [
       {
         type: 'entity',
-        entityId: entity('binary_sensor.lr_motion'),
+        target: { kind: 'entity', entityId: entity('binary_sensor.lr_motion') },
         change: { kind: 'state', to: 'on' },
         name: 'Someone comes in',
       },
@@ -161,12 +160,14 @@ const EVENING: AutomationView = anAutomation('e1', 'Evening lights', {
         conditions: [
           {
             type: 'entity',
-            entityId: entity('person.anna'),
+            target: { kind: 'entity', entityId: entity('person.anna') },
+            members: 'all',
             match: { kind: 'state', states: ['on'] },
           },
           {
             type: 'entity',
-            entityId: entity('person.bobby'),
+            target: { kind: 'entity', entityId: entity('person.bobby') },
+            members: 'all',
             match: { kind: 'state', states: ['on'] },
           },
         ],
@@ -177,7 +178,8 @@ const EVENING: AutomationView = anAutomation('e1', 'Evening lights', {
         conditions: [
           {
             type: 'entity',
-            entityId: entity('sensor.lr_lux'),
+            target: { kind: 'entity', entityId: entity('sensor.lr_lux') },
+            members: 'all',
             match: { kind: 'numeric', operator: 'gt', value: 200 },
           },
           { type: 'time', days: ['saturday', 'sunday'] },
@@ -187,49 +189,57 @@ const EVENING: AutomationView = anAutomation('e1', 'Evening lights', {
     then: [
       {
         type: 'command',
-        entityId: entity('light.living_room'),
+        target: { kind: 'entity', entityId: entity('light.living_room') },
+        onFailure: 'partial',
         commands: [{ capability: 'level', params: { command: 'set_level', level: 60 } }],
         name: 'Warm the room',
       },
       {
         type: 'command',
-        entityId: entity('light.lr_strip'),
+        target: { kind: 'entity', entityId: entity('light.lr_strip') },
+        onFailure: 'partial',
         commands: [
           { capability: 'color_hs', params: { command: 'set_color', hue: 28, saturation: 80 } },
         ],
       },
       {
         type: 'command',
-        entityId: entity('cover.lr_blinds'),
+        target: { kind: 'entity', entityId: entity('cover.lr_blinds') },
+        onFailure: 'partial',
         commands: [{ capability: 'cover', params: { command: 'set_position', position: 40 } }],
       },
       {
         type: 'command',
-        entityId: entity('lock.front_door'),
+        target: { kind: 'entity', entityId: entity('lock.front_door') },
+        onFailure: 'partial',
         commands: [{ capability: 'lock', params: { command: 'lock' } }],
       },
       {
         type: 'command',
-        entityId: entity('climate.hall'),
+        target: { kind: 'entity', entityId: entity('climate.hall') },
+        onFailure: 'partial',
         commands: [
           { capability: 'thermostat', params: { command: 'set_target', temperature: 21 } },
         ],
       },
       {
         type: 'command',
-        entityId: entity('media_player.speaker'),
+        target: { kind: 'entity', entityId: entity('media_player.speaker') },
+        onFailure: 'partial',
         commands: [{ capability: 'media_player', params: { command: 'set_volume', volume: 30 } }],
       },
       {
         type: 'command',
-        entityId: entity('select.fan_speed'),
+        target: { kind: 'entity', entityId: entity('select.fan_speed') },
+        onFailure: 'partial',
         commands: [
           { capability: 'select', params: { command: 'select_option', option: 'medium' } },
         ],
       },
       {
         type: 'command',
-        entityId: entity('vacuum.robbie'),
+        target: { kind: 'entity', entityId: entity('vacuum.robbie') },
+        onFailure: 'partial',
         commands: [
           {
             capability: 'vacuum',
@@ -239,7 +249,8 @@ const EVENING: AutomationView = anAutomation('e1', 'Evening lights', {
       },
       {
         type: 'command',
-        entityId: entity('number.grid_limit'),
+        target: { kind: 'entity', entityId: entity('number.grid_limit') },
+        onFailure: 'partial',
         commands: [{ capability: 'number', params: { command: 'set_value', value: 3000 } }],
       },
       { type: 'wait_duration', durationMs: 600_000 },
@@ -248,7 +259,8 @@ const EVENING: AutomationView = anAutomation('e1', 'Evening lights', {
         conditions: [
           {
             type: 'entity',
-            entityId: entity('sensor.lr_lux'),
+            target: { kind: 'entity', entityId: entity('sensor.lr_lux') },
+            members: 'all',
             match: { kind: 'numeric', operator: 'lt', value: 50 },
           },
         ],
@@ -274,7 +286,8 @@ const EVENING: AutomationView = anAutomation('e1', 'Evening lights', {
         conditions: [
           {
             type: 'entity',
-            entityId: entity('binary_sensor.lr_motion'),
+            target: { kind: 'entity', entityId: entity('binary_sensor.lr_motion') },
+            members: 'all',
             match: { kind: 'state', states: ['on'] },
           },
         ],
@@ -303,7 +316,7 @@ const EVENING_RUNS: AutomationRun[] = [
         at: ago(20),
         durationMs: 0,
         result: 'ok',
-        entityId: 'binary_sensor.lr_motion',
+        entities: [{ entityId: 'binary_sensor.lr_motion', result: 'ok' }],
         detail: 'off → on',
       },
       {
@@ -322,7 +335,7 @@ const EVENING_RUNS: AutomationRun[] = [
         at: ago(20),
         durationMs: 120,
         result: 'ok',
-        entityId: 'light.living_room',
+        entities: [{ entityId: 'light.living_room', result: 'ok' }],
         detail: 'sent set_level',
       },
     ],
@@ -344,7 +357,7 @@ const EVENING_RUNS: AutomationRun[] = [
         at: ago(60 * 26),
         durationMs: 0,
         result: 'false',
-        entityId: 'person.bobby',
+        entities: [{ entityId: 'person.bobby', result: 'false' }],
         detail: 'off',
       },
     ],
@@ -456,22 +469,22 @@ const AUTOMATIONS: AutomationView[] = [
   anAutomation('e2', 'Bathroom fan after a shower', {
     mode: 'restart',
     lastRun: lastRun('success', 90),
-    missingEntities: [],
+    missing: { entities: [], areas: [], tags: [] },
   }),
   anAutomation('e3', 'Dehumidifier in the cellar', {
     lastRun: lastRun('failed', 300),
-    missingEntities: [entity('sensor.cellar_humidity')],
+    missing: { entities: [entity('sensor.cellar_humidity')], areas: [], tags: [] },
   }),
   anAutomation('e4', 'Garden irrigation', {
     mode: 'queued',
     lastRun: lastRun('condition_not_met', 600),
-    missingEntities: [],
+    missing: { entities: [], areas: [], tags: [] },
   }),
   anAutomation('e5', 'Christmas lights', { isEnabled: false }),
   anAutomation('e6', 'Doorbell on the TV', {
     mode: 'parallel',
     lastRun: lastRun('cancelled', 60 * 30),
-    missingEntities: [],
+    missing: { entities: [], areas: [], tags: [] },
   }),
 ];
 
@@ -485,7 +498,7 @@ const EVENING_SCENE: SceneView = {
   name: 'Evening',
   icon: null,
   areaKey: 'living_room',
-  rollbackOnPartialFailure: false,
+  onFailure: 'partial',
   unresolvedMembers: [],
   members: [],
 };

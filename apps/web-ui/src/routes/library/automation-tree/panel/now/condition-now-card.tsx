@@ -15,12 +15,16 @@ import {
 } from '@nebulahome/contracts';
 import { AppIcon, DayStrip, NowCard, ReadingBar } from '@nebulahome/ui';
 
-import { dateTimeFormat } from '@/i18n/formatters';
+import { dateTimeFormat, listFormat } from '@/i18n/formatters';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { readingOf } from '@/routes/library/automation/entity-match-fields';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { clockWords, SunArc } from '@/routes/library/automation-tree/panel/fields/sun-arc';
-import { clockOf, conditionHolds } from '@/routes/library/automation-tree/panel/now/condition-now';
+import {
+  clockOf,
+  conditionHolds,
+  matchHolds,
+} from '@/routes/library/automation-tree/panel/now/condition-now';
 import { readingBarOf } from '@/routes/library/automation-tree/panel/now/reading-scale';
 import {
   hoursOf,
@@ -28,6 +32,8 @@ import {
   sunDayOf,
   useHouseNow,
 } from '@/routes/library/automation-tree/panel/now/use-house-now';
+import { resolveTargetView } from '@/routes/library/targets/group-entity';
+import { domainNoun } from '@/routes/library/targets/target-words';
 
 /** How finely the sun's day is sampled for the stretches a phase holds, in minutes. */
 const SAMPLE_MINUTES = 5;
@@ -100,9 +106,59 @@ export function ConditionNow(props: { readonly condition: ConditionNode }) {
 
   switch (condition.type) {
     case 'entity': {
-      const entity = house.entityOf(condition.entityId);
-      const name = house.names.entity(condition.entityId) ?? condition.entityId;
-      const state = house.stateOf(condition.entityId);
+      if (condition.target.kind !== 'entity') {
+        const resolved = resolveTargetView(condition.target, house.membersOf);
+        const total = resolved.activeMembers.length;
+        const count = resolved.activeMembers.filter(
+          (member) => matchHolds(condition.match, house.stateOf(member.entityId)) === true,
+        ).length;
+        const nouns =
+          resolved.domain === undefined
+            ? t('targets.picker.tab.entities', 'Entities').toLocaleLowerCase()
+            : domainNoun(resolved.domain, total);
+        const qualifier =
+          condition.members === 'all'
+            ? t('automationPanels.now.everyOne', 'every one has to be')
+            : t('automationPanels.now.oneEnough', 'one is enough');
+        const body =
+          condition.match.kind === 'numeric'
+            ? t(
+                'automationPanels.now.groupPast',
+                '{{count}} of {{total}} {{nouns}} are past the line',
+                {
+                  count,
+                  total,
+                  nouns,
+                },
+              )
+            : t(
+                'automationPanels.now.groupState',
+                '{{count}} of {{total}} {{nouns}} are {{state}}',
+                {
+                  count,
+                  total,
+                  nouns,
+                  state: listFormat({ style: 'long', type: 'disjunction' }).format(
+                    condition.match.states.map((token) => stateLabel(token, resolved.entity)),
+                  ),
+                },
+              );
+
+        return (
+          <NowCard
+            tone={tone}
+            icon={icon}
+            label={label}
+            value={value}
+            note={`${body} · ${qualifier}`}
+          />
+        );
+      }
+
+      const entityId = condition.target.entityId;
+      const entity = house.entityOf(entityId);
+      const name = house.names.entity(entityId) ?? entityId;
+      const state = house.stateOf(entityId);
 
       if (condition.match.kind === 'numeric') {
         const reading = numericReadingOf(state) ?? null;

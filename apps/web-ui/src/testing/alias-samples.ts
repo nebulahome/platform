@@ -200,7 +200,8 @@ export const LIGHTS = anAlias({
           then: [
             {
               type: 'command',
-              entityId: 'light.lounge',
+              target: { kind: 'entity', entityId: id('light.lounge') },
+              onFailure: 'partial',
               commands: [
                 {
                   capability: 'level',
@@ -210,7 +211,8 @@ export const LIGHTS = anAlias({
             },
             {
               type: 'command',
-              entityId: 'light.kitchen',
+              target: { kind: 'entity', entityId: id('light.kitchen') },
+              onFailure: 'partial',
               commands: [
                 {
                   capability: 'level',
@@ -226,7 +228,8 @@ export const LIGHTS = anAlias({
           then: [
             {
               type: 'command',
-              entityId: 'light.stairs',
+              target: { kind: 'entity', entityId: id('light.stairs') },
+              onFailure: 'partial',
               commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
             },
           ],

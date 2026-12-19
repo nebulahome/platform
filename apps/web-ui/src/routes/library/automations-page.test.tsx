@@ -57,7 +57,6 @@ const EVENING: AutomationView = {
   name: 'Evening lights',
   description: '',
   definition: { triggers: [{ type: 'manual' }], then: [{ type: 'stop' }] },
-  definitionVersion: 1,
   mode: 'single',
   maxRuntimeMs: 300_000,
   isEnabled: false,
@@ -65,7 +64,7 @@ const EVENING: AutomationView = {
   lastRun: null,
   icon: null,
   recentRuns: [],
-  missingEntities: [],
+  missing: { entities: [], areas: [], tags: [] },
 };
 
 /**

@@ -230,6 +230,16 @@ export function domainLabel(domain: string): string {
 }
 
 /**
+ * Returns the UI icon id representing a domain.
+ *
+ * @param domain - Effective domain string.
+ * @returns The registered icon id, or `'box'` for an unknown domain.
+ */
+export function domainIcon(domain: string): UiIconId {
+  return entryOf(domain)?.icon ?? 'box';
+}
+
+/**
  * Returns the singular or plural noun for a domain (for example `"light"` / `"lights"`).
  *
  * @param domain - Effective domain string.
