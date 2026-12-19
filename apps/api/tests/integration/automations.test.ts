@@ -119,23 +119,41 @@ describe('automations through the API', () => {
 
     automationId = automation.id;
     expect(automation.lastRun).toBeNull();
-    expect(automation.missingEntities).toEqual([]);
+    expect(automation.missing).toEqual({ entities: [], areas: [], tags: [] });
     expect(automationsSynced).toContain(`sync:${automationId}`);
   });
 
-  it('says which entities it names that the house does not have', async () => {
+  it('says which entities, areas and tags it names that the house does not have', async () => {
+    const missingArea = `no_such_area_${suffix}`;
+    const missingTag = `no_such_tag_${suffix}`;
     const { status, body } = await call('PATCH', `/automations/${automationId}`, {
       definition: {
-        triggers: [{ type: 'manual' }],
+        triggers: [
+          {
+            type: 'entity',
+            target: { kind: 'area', areaKey: missingArea, domain: 'light', exclude: [] },
+            change: { kind: 'state', to: 'on' },
+          },
+        ],
         if: [
           { type: 'expression', expression: 'a > 1', variables: { a: `sensor.gone_${suffix}` } },
         ],
-        then: [{ type: 'wait_duration', durationMs: 1000 }],
+        then: [
+          {
+            type: 'command',
+            target: { kind: 'tag', tagKey: missingTag, domain: 'light', exclude: [] },
+            commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
+          },
+        ],
       },
     });
 
     expect(status).toBe(200);
-    expect(automationViewSchema.parse(body).missingEntities).toEqual([`sensor.gone_${suffix}`]);
+    expect(automationViewSchema.parse(body).missing).toEqual({
+      entities: [`sensor.gone_${suffix}`],
+      areas: [missingArea],
+      tags: [missingTag],
+    });
 
     await call('PATCH', `/automations/${automationId}`, {
       definition: {

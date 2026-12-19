@@ -213,7 +213,7 @@ describe('dashboards as files', () => {
       headers: { authorization: await bearer('dashboard:manage') },
       payload: {
         format: 'nebula-home/scene',
-        version: 1,
+        version: 2,
         name: 'Home',
         icon: null,
         layout: { cards: [] },

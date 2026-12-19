@@ -267,7 +267,7 @@ describe('as a file', () => {
 
     const file: unknown = response.json();
 
-    expect(file).toMatchObject({ format: 'nebula-home/dashboard', version: 1, name: 'Home' });
+    expect(file).toMatchObject({ format: 'nebula-home/dashboard', version: 2, name: 'Home' });
     expect(Object.keys(file as object).sort()).toEqual([
       'format',
       'icon',

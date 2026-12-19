@@ -15,11 +15,11 @@ import { and, asc, eq, gt, ilike, inArray, isNull, or, sql, type SQL } from 'dri
 
 import type { BusClient } from '@nebulahome/bus';
 import {
-  ALIAS_TYPES,
   busSubjects,
   containerDeviceId,
   CORE_LINK_SOURCES_METHOD,
   CORE_SERVICE,
+  effectiveDomainOf,
   ENTITY_STATE_CLASSES,
   entityViewSchema,
   isOriginalKind,
@@ -402,15 +402,9 @@ function toView(
     createdAt: row.createdAt,
     entityId: row.entityId,
 
-    // The column is nullable, but an entity id is always `<domain>.<object_id>` - the pattern
-    // is a CHECK constraint - so the prefix is the domain whenever the column was left empty.
     // What the owner shows it as stands in for it everywhere the house reads its kind; an alias
     // is drawn as what it behaves as - a light alias is a light, not a switch.
-    domain:
-      row.shownDomain ??
-      ALIAS_TYPES.find((type) => type.id === row.aliasBehavesAs)?.domain ??
-      row.domain ??
-      row.entityId.split('.')[0],
+    domain: effectiveDomainOf(row),
     name: row.name,
     icon: row.icon,
     areaKey: row.areaKey,

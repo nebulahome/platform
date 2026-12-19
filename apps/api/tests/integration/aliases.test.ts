@@ -303,7 +303,7 @@ describe('the actions of a part', () => {
     then: [
       {
         type: 'command',
-        entityId: lampEntityId,
+        target: { kind: 'entity', entityId: lampEntityId },
         commands: [
           {
             capability: 'level',

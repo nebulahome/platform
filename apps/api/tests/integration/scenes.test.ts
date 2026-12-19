@@ -98,7 +98,7 @@ async function insertDevice(
  */
 async function call(
   grants: readonly { key: string; scope: string }[],
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PATCH',
   url: string,
   payload?: Record<string, unknown>,
 ): Promise<{ status: number; body: unknown }> {
@@ -183,7 +183,32 @@ describe('saving a scene', () => {
     });
 
     expect(status).toBe(201);
-    sceneId = sceneViewSchema.parse(body).id;
+    const created = sceneViewSchema.parse(body);
+    expect(created.onFailure).toBe('partial');
+    sceneId = created.id;
+  });
+
+  it('stores and updates onFailure', async () => {
+    const created = await call([{ key: 'scene:write', scope: '*' }], 'POST', '/scenes', {
+      key: `${slug}_rollback`,
+      name: 'Rollback',
+      onFailure: 'rollback',
+      members: [{ entityId: porchEntityId, targetState: { on_off: { isOn: true } } }],
+    });
+
+    expect(created.status).toBe(201);
+    const scene = sceneViewSchema.parse(created.body);
+    expect(scene.onFailure).toBe('rollback');
+
+    const updated = await call(
+      [{ key: 'scene:write', scope: '*' }],
+      'PATCH',
+      `/scenes/${scene.id}`,
+      { onFailure: 'partial' },
+    );
+
+    expect(updated.status).toBe(200);
+    expect(sceneViewSchema.parse(updated.body).onFailure).toBe('partial');
   });
 });
 

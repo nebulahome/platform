@@ -25,9 +25,10 @@ import {
   automationRecentRunSchema,
   automationRunSchema,
   automationViewSchema,
-  entityIdsOfDefinition,
-  migrateDefinition,
+  missingOf,
+  referencesOfDefinition,
   sceneViewSchema,
+  targetHouseFromRows,
   type AutomationHouse,
   type AutomationLastRun,
   type AutomationRecentRun,
@@ -43,7 +44,7 @@ import {
   type SceneUpdate,
   type SceneView,
 } from '@nebulahome/contracts';
-import { isUniqueViolation, schema, type Database } from '@nebulahome/db';
+import { isUniqueViolation, readTargetHouseRows, schema, type Database } from '@nebulahome/db';
 
 import { decodeCursor, toPage, type PageResult } from '../http/pagination.js';
 
@@ -81,7 +82,7 @@ export async function listScenes(db: Database): Promise<SceneView[]> {
       name: schema.registry.scenes.name,
       icon: schema.registry.scenes.icon,
       areaKey: schema.registry.areas.key,
-      rollbackOnPartialFailure: schema.registry.scenes.rollbackOnPartialFailure,
+      onFailure: schema.registry.scenes.onFailure,
       unresolvedMembers: schema.registry.scenes.unresolvedMembers,
     })
     .from(schema.registry.scenes)
@@ -112,7 +113,7 @@ export async function readScene(db: Database, id: string): Promise<SceneView> {
       name: schema.registry.scenes.name,
       icon: schema.registry.scenes.icon,
       areaKey: schema.registry.areas.key,
-      rollbackOnPartialFailure: schema.registry.scenes.rollbackOnPartialFailure,
+      onFailure: schema.registry.scenes.onFailure,
       unresolvedMembers: schema.registry.scenes.unresolvedMembers,
     })
     .from(schema.registry.scenes)
@@ -176,7 +177,7 @@ export async function createScene(
           name: body.name,
           icon: body.icon ?? null,
           areaId: body.areaId ?? null,
-          rollbackOnPartialFailure: body.rollbackOnPartialFailure,
+          onFailure: body.onFailure,
           unresolvedMembers: body.unresolvedMembers,
           createdBy: userId,
         })
@@ -235,9 +236,7 @@ export async function updateScene(db: Database, id: string, body: SceneUpdate): 
         ...(body.name === undefined ? {} : { name: body.name }),
         ...(body.icon === undefined ? {} : { icon: body.icon }),
         ...(body.areaId === undefined ? {} : { areaId: body.areaId }),
-        ...(body.rollbackOnPartialFailure === undefined
-          ? {}
-          : { rollbackOnPartialFailure: body.rollbackOnPartialFailure }),
+        ...(body.onFailure === undefined ? {} : { onFailure: body.onFailure }),
         ...(body.unresolvedMembers === undefined
           ? {}
           : { unresolvedMembers: body.unresolvedMembers }),
@@ -571,7 +570,6 @@ const AUTOMATION_COLUMNS = {
   description: schema.registry.automations.description,
   icon: schema.registry.automations.icon,
   definition: schema.registry.automations.definition,
-  definitionVersion: schema.registry.automations.definitionVersion,
   mode: schema.registry.automations.mode,
   maxRuntimeMs: schema.registry.automations.maxRuntimeMs,
   isEnabled: schema.registry.automations.isEnabled,
@@ -680,54 +678,85 @@ async function recentRunsOf(
 }
 
 /**
- * An automation's document in the shape the format has now.
- *
- * Read through the same rewrite the schema runs, so the list, the filters and the editor see the
- * current shape whatever is in the column. A document that still does not parse - a check the
- * format no longer has - comes back rewritten as far as it goes, for the editor to point at.
+ * An automation's stored document with sealed secrets masked.
  *
  * @param stored - The column's value.
  * @returns The document.
  */
 function currentDefinition(stored: unknown): JsonObject {
   // A sealed header leaves masked: it is stored to be sent, never to be read back.
-  const migrated = maskSecrets(migrateDefinition(stored ?? {}));
+  const masked: unknown = maskSecrets(stored ?? {});
 
-  return typeof migrated === 'object' && migrated !== null && !Array.isArray(migrated)
-    ? (migrated as JsonObject)
+  return typeof masked === 'object' && masked !== null && !Array.isArray(masked)
+    ? (masked as JsonObject)
     : {};
 }
 
+/** Entities, areas, and tags an automation references that do not exist in the house. */
+type MissingReferences = {
+  readonly entities: string[];
+  readonly areas: string[];
+  readonly tags: string[];
+};
+
 /**
- * The entities each document names that the registry does not have, in one query for them all.
- * A document that does not parse names nothing here: the editor already points at what is wrong.
+ * The entities, areas, and tags each document names that the house does not have, reading the
+ * target house snapshot once per call. A document that does not parse names nothing here: the
+ * editor already points at what is wrong.
  *
  * @param db - The database.
- * @param definitions - The documents, current shape.
- * @returns For each document, in order, the addresses it names that are not there.
+ * @param definitions - The documents.
+ * @returns For each document, in order, the missing entities, areas, and tags.
  */
-async function missingEntitiesOf(
+async function missingReferencesOf(
   db: Database,
   definitions: readonly JsonObject[],
-): Promise<string[][]> {
-  const named = definitions.map((definition) => {
+): Promise<MissingReferences[]> {
+  const referenced = definitions.map((definition) => {
     const parsed = automationDefinitionSchema.safeParse(definition);
 
-    return parsed.success ? entityIdsOfDefinition(parsed.data) : [];
+    return parsed.success ? referencesOfDefinition(parsed.data) : undefined;
   });
-  const all = [...new Set(named.flat())];
+  const hasAnyReference = referenced.some(
+    (references) =>
+      references !== undefined &&
+      (references.entityIds.size > 0 ||
+        references.areaKeys.size > 0 ||
+        references.tagKeys.size > 0),
+  );
 
-  if (all.length === 0) {
-    return named;
+  if (!hasAnyReference) {
+    return referenced.map(() => ({ entities: [], areas: [], tags: [] }));
   }
 
-  const found = await db
-    .select({ entityId: schema.registry.entities.entityId })
-    .from(schema.registry.entities)
-    .where(inArray(schema.registry.entities.entityId, all));
-  const present = new Set(found.map((row) => row.entityId));
+  const house = targetHouseFromRows(await readTargetHouseRows(db));
+  const has = {
+    /**
+     * Whether the house has an entity with this id.
+     *
+     * @param id - Entity id to look up.
+     * @returns True when present.
+     */
+    entity: (id: string) => house.entities.has(id),
+    /**
+     * Whether the house has an area with this key.
+     *
+     * @param key - Area key to look up.
+     * @returns True when present.
+     */
+    area: (key: string) => house.areas.has(key),
+    /**
+     * Whether the house has a tag with this key.
+     *
+     * @param key - Tag key to look up.
+     * @returns True when present.
+     */
+    tag: (key: string) => house.tagKeys.has(key),
+  };
 
-  return named.map((ids) => ids.filter((id) => !present.has(id)));
+  return referenced.map((references) =>
+    references === undefined ? { entities: [], areas: [], tags: [] } : missingOf(references, has),
+  );
 }
 
 /**
@@ -780,7 +809,7 @@ export async function listAutomations(db: Database): Promise<AutomationView[]> {
     rows.map((row) => row.id),
   );
   const definitions = rows.map((row) => currentDefinition(row.definition));
-  const missing = await missingEntitiesOf(db, definitions);
+  const missing = await missingReferencesOf(db, definitions);
 
   return rows.map((row, index) =>
     automationViewSchema.parse({
@@ -788,7 +817,7 @@ export async function listAutomations(db: Database): Promise<AutomationView[]> {
       definition: definitions[index],
       lastRun: lastRuns.get(row.id) ?? null,
       recentRuns: recentRuns.get(row.id) ?? [],
-      missingEntities: missing[index],
+      missing: missing[index],
     }),
   );
 }
@@ -819,14 +848,14 @@ export async function readAutomation(db: Database, id: string): Promise<Automati
   const lastRuns = await lastRunsOf(db, [id]);
   const recentRuns = await recentRunsOf(db, [id]);
   const definition = currentDefinition(row.definition);
-  const [missing] = await missingEntitiesOf(db, [definition]);
+  const [missing] = await missingReferencesOf(db, [definition]);
 
   return automationViewSchema.parse({
     ...row,
     definition,
     lastRun: lastRuns.get(id) ?? null,
     recentRuns: recentRuns.get(id) ?? [],
-    missingEntities: missing,
+    missing,
   });
 }
 

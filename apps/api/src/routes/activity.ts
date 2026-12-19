@@ -11,6 +11,7 @@ import {
   activityQuerySchema,
   pageQuerySchema,
   pageSchema,
+  targetFromQuery,
   type ActivityEntry,
   type Page,
 } from '@nebulahome/contracts';
@@ -83,19 +84,17 @@ export function registerActivityRoutes(environment: RouteEnvironment, context: A
     {
       method: 'GET',
       url: '/activity',
-      summary: 'Read what changed on the entities of the house, an area or a few, newest first',
+      summary: 'Read what changed on the entities of a target, newest first',
       tag: 'History',
       permission: 'history:read',
       query: activityQuerySchema.extend(pageQuerySchema.shape),
       response: pageSchema(activityEntrySchema),
     },
     async (route): Promise<Page<ActivityEntry>> => {
+      const target = targetFromQuery(route.query);
       const entities = readableActivityEntities(
         route.identity,
-        await scopedActivityEntities(context.db, {
-          ...(route.query.areaKey === undefined ? {} : { areaKey: route.query.areaKey }),
-          ...(route.query.entityIds === undefined ? {} : { entityIds: route.query.entityIds }),
-        }),
+        await scopedActivityEntities(context.db, target),
       );
 
       return readActivity(context.db, entities, {

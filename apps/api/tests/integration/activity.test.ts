@@ -15,6 +15,7 @@ import { eq, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { entityIdSchema } from '@nebulahome/contracts';
 import { createDatabase, schema } from '@nebulahome/db';
 
 import { scopedActivityEntities } from '@/services/activity.js';
@@ -27,8 +28,8 @@ const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 const instanceId = `api-activity-test-${randomUUID().slice(0, 8)}`;
 
 /** The relay and the meter, by address. */
-const relayId = `switch.${instanceId.replaceAll('-', '_')}_relay`;
-const meterId = `sensor.${instanceId.replaceAll('-', '_')}_power`;
+const relayId = entityIdSchema.parse(`switch.${instanceId.replaceAll('-', '_')}_relay`);
+const meterId = entityIdSchema.parse(`sensor.${instanceId.replaceAll('-', '_')}_power`);
 
 /** An hour ago, on a whole minute. */
 const start = new Date(Math.floor((Date.now() - 3_600_000) / 60_000) * 60_000);
@@ -249,18 +250,35 @@ describe('the activity of a device', () => {
   });
 });
 
-describe('the activity of an area', () => {
-  /** Two rooms of the run's: the device's, and one the meter is put in of its own. */
+describe('the activity of a target', () => {
+  /** A floor containing the device's room, and another room the meter is placed in. */
+  const floorKey = `${instanceId.replaceAll('-', '_')}_floor`;
   const rooms = [`${instanceId.replaceAll('-', '_')}_a`, `${instanceId.replaceAll('-', '_')}_b`];
+  const tagKey = `${instanceId.replaceAll('-', '_')}_tag`;
 
   beforeAll(async () => {
-    const { areas, devices, entities } = schema.registry;
+    const { areas, devices, entities, entityTags, tags } = schema.registry;
+    const [floor] = await database.db
+      .insert(areas)
+      .values({ key: floorKey, name: floorKey, kind: 'floor' })
+      .returning({ id: areas.id });
     const made = await database.db
       .insert(areas)
-      .values(rooms.map((key) => ({ key, name: key, kind: 'room' })))
+      .values([
+        { key: rooms[0] ?? '', name: rooms[0] ?? '', kind: 'room', parentId: floor?.id ?? null },
+        { key: rooms[1] ?? '', name: rooms[1] ?? '', kind: 'room' },
+      ])
       .returning({ id: areas.id, key: areas.key });
     const idOf = (key: string | undefined): string =>
       made.find((area) => area.key === key)?.id ?? '';
+    const [tag] = await database.db
+      .insert(tags)
+      .values({ key: tagKey, name: tagKey, color: 'blue' })
+      .returning({ id: tags.id });
+    const [relayRow] = await database.db
+      .select({ id: entities.id })
+      .from(entities)
+      .where(eq(entities.entityId, relayId));
 
     await database.db
       .update(devices)
@@ -270,31 +288,92 @@ describe('the activity of an area', () => {
       .update(entities)
       .set({ areaId: idOf(rooms[1]) })
       .where(eq(entities.entityId, meterId));
+    await database.db
+      .insert(entityTags)
+      .values({ entityId: relayRow?.id ?? '', tagId: tag?.id ?? '' });
   });
 
   afterAll(async () => {
     await database.db
       .delete(schema.registry.areas)
       .where(inArray(schema.registry.areas.key, rooms));
+    await database.db.delete(schema.registry.areas).where(eq(schema.registry.areas.key, floorKey));
+    await database.db.delete(schema.registry.tags).where(eq(schema.registry.tags.key, tagKey));
   });
 
-  it('follows the entities each area holds as their views place them, theirs or their device’s', async () => {
-    const all = await scopedActivityEntities(database.db, {});
-    const keys = await database.db
-      .select({ key: schema.registry.areas.key })
-      .from(schema.registry.areas);
-
-    for (const { key } of keys) {
-      expect(await scopedActivityEntities(database.db, { areaKey: key }), key).toEqual(
-        all.filter((entity) => entity.view.areaKey === key),
-      );
-    }
+  it('resolves area descendants, tags, explicit entities, and missing areas via target membership', async () => {
+    const roomA = rooms[0] ?? '';
 
     expect(
-      (await scopedActivityEntities(database.db, { areaKey: rooms[0] ?? '' })).map(
-        (entity) => entity.view.entityId,
-      ),
+      (
+        await scopedActivityEntities(database.db, {
+          kind: 'area',
+          areaKey: roomA,
+          exclude: [],
+        })
+      ).map((entity) => entity.view.entityId),
     ).toEqual([relayId]);
-    expect(await scopedActivityEntities(database.db, { areaKey: 'no_such_area' })).toEqual([]);
+    expect(
+      (
+        await scopedActivityEntities(database.db, {
+          kind: 'area',
+          areaKey: floorKey,
+          exclude: [],
+        })
+      ).map((entity) => entity.view.entityId),
+    ).toEqual([relayId]);
+    expect(
+      (
+        await scopedActivityEntities(database.db, {
+          kind: 'area',
+          areaKey: floorKey,
+          exclude: [relayId],
+        })
+      ).map((entity) => entity.view.entityId),
+    ).toEqual([]);
+    expect(
+      (
+        await scopedActivityEntities(database.db, {
+          kind: 'tag',
+          tagKey,
+          exclude: [],
+        })
+      ).map((entity) => entity.view.entityId),
+    ).toEqual([relayId]);
+    expect(
+      (
+        await scopedActivityEntities(database.db, {
+          kind: 'entities',
+          entityIds: [relayId, meterId],
+        })
+      ).map((entity) => entity.view.entityId),
+    ).toEqual([meterId, relayId].sort());
+    expect(
+      await scopedActivityEntities(database.db, {
+        kind: 'area',
+        areaKey: 'no_such_area',
+        exclude: [],
+      }),
+    ).toEqual([]);
+  });
+
+  it('reads /activity with flattened target parameters and refuses malformed queries', async () => {
+    const headers = { authorization: await bearer('device:read', 'entity:read', 'history:read') };
+    const ok = await server.inject({
+      method: 'GET',
+      url: `/api/v1/activity?kind=area&areaKey=${floorKey}`,
+      headers,
+    });
+    const invalid = await server.inject({
+      method: 'GET',
+      url: '/api/v1/activity?kind=area',
+      headers,
+    });
+
+    expect(ok.statusCode).toBe(200);
+    expect(
+      ok.json<{ items: { entityId: string }[] }>().items.map((item) => item.entityId),
+    ).toContain(relayId);
+    expect(invalid.statusCode).toBe(400);
   });
 });

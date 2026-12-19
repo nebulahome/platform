@@ -13,21 +13,24 @@
  * in the same instant - a relay and its power reading, a device dropping off the network with all
  * its entities at once.
  */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 
 import {
   activityEntrySchema,
+  membersOf,
+  targetHouseFromRows,
   type ActivityEntry,
   type CapabilityName,
   type Identity,
+  type Target,
 } from '@nebulahome/contracts';
-import { schema, type Database } from '@nebulahome/db';
+import { readTargetHouseRows, type Database } from '@nebulahome/db';
 
 import { isPermitted } from '../auth/permissions.js';
 import { decodeCursor, toPage, type PageResult } from '../http/pagination.js';
 
 import { DESCRIBED_ACTION } from './described-devices.js';
-import { EFFECTIVE_AREA_ID, findEntities, type EntityDetail } from './entities.js';
+import { findEntities, type EntityDetail } from './entities.js';
 
 /**
  * Capabilities that never make an entity part of the activity on their own: a numeric reading
@@ -301,48 +304,18 @@ export async function readActivity(
 }
 
 /**
- * The entities a dashboard's activity card follows: the ones picked by address, or every one of
- * an area, or of the whole house. Who may read them is decided after, by
- * {@link readableActivityEntities}.
+ * The entities a target resolves to in the house, for a dashboard's activity card or `/activity`.
+ * Who may read them is decided after, by {@link readableActivityEntities}.
  *
  * @param db - The database.
- * @param scope - What it follows.
- * @param scope.areaKey - One area, by its key.
- * @param scope.entityIds - A few entities, by address.
- * @returns The entities.
+ * @param target - Which entity, entities, area, or tag to follow.
+ * @returns The matching entities.
  */
 export async function scopedActivityEntities(
   db: Database,
-  scope: { readonly areaKey?: string; readonly entityIds?: readonly string[] },
+  target: Target,
 ): Promise<EntityDetail[]> {
-  if (scope.entityIds !== undefined) {
-    return findEntities(db, scope.entityIds);
-  }
+  const house = targetHouseFromRows(await readTargetHouseRows(db));
 
-  if (scope.areaKey !== undefined) {
-    const { entities, devices, areas } = schema.registry;
-    // In the area as an entity's view says it is - its own, else its device's - and read as
-    // itself: one linked to another is listed as that one, which is in the area or not by its
-    // own room.
-    const inArea = await db
-      .select({ entityId: entities.entityId })
-      .from(entities)
-      .leftJoin(devices, eq(devices.id, entities.deviceId))
-      .innerJoin(areas, eq(areas.id, EFFECTIVE_AREA_ID))
-      .where(and(isNull(entities.linkedTo), eq(areas.key, scope.areaKey)));
-
-    return findEntities(
-      db,
-      inArea.map((row) => row.entityId),
-    );
-  }
-
-  const rows = await db
-    .select({ entityId: schema.registry.entities.entityId })
-    .from(schema.registry.entities);
-
-  return findEntities(
-    db,
-    rows.map((row) => row.entityId),
-  );
+  return findEntities(db, membersOf(target, house));
 }
