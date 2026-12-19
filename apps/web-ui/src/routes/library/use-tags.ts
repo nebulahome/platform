@@ -20,6 +20,9 @@ export type Tags = {
   /** Whether the first read is still in flight. */
   readonly isPending: boolean;
 
+  /** Why the tags could not be read, when they could not. */
+  readonly error: unknown;
+
   /**
    * Makes a tag.
    *
@@ -61,6 +64,7 @@ export function useTags(): Tags {
   return {
     tags: query.data ?? [],
     isPending: query.isPending,
+    error: query.error,
 
     /**
      * Makes a tag.
