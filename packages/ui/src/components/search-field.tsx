@@ -43,8 +43,11 @@ export type SearchFieldProps = {
    */
   readonly action?: ReactNode;
 
-  /** pill: on the page's ground (today). box: a 44 px field inside a dialog or panel. */
+  /** pill: on the page's ground (today). box: a field inside a dialog or panel. */
   readonly look?: 'pill' | 'box';
+
+  /** Size for `look="box"`: `large` (44 px, default) or `medium` (38 px). */
+  readonly size?: 'large' | 'medium';
 
   /**
    * Sticks to the top of the dialog body it is in while the list under it scrolls, with a short fade
@@ -71,6 +74,7 @@ export function SearchField(props: SearchFieldProps) {
     trail,
     action,
     look = 'pill',
+    size = 'large',
     isSticky = false,
   } = props;
   const isBox = look === 'box';
@@ -101,8 +105,11 @@ export function SearchField(props: SearchFieldProps) {
                 // A search is a pill on the page's own ground, as tall as the buttons beside it. The
                 // browser's own cross is hidden: this box draws one that every browser shows.
                 'h-control rounded-pill bg-surface pr-8 pl-8.5 text-ui [&::-webkit-search-cancel-button]:appearance-none',
-                // In a dialog or a panel: a field's box, 44 px, its edge lit on focus without a halo.
-                isBox && 'h-11 rounded-tile bg-surface-raised pl-9.5 focus-visible:shadow-none',
+                // In a dialog or a panel: a field's box, its edge lit on focus without a halo.
+                isBox &&
+                  (size === 'medium'
+                    ? 'h-control-field rounded-field bg-surface-raised pl-9.5 focus-visible:shadow-none'
+                    : 'h-11 rounded-tile bg-surface-raised pl-9.5 focus-visible:shadow-none'),
                 trail !== undefined && 'pr-28',
                 // Inside the pill drawn round it and its action: the pill has the border and the light.
                 action !== undefined &&
