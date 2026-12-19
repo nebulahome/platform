@@ -46,7 +46,7 @@ export type SceneApplyRequest = {
 
   readonly traceId: string;
 
-  /** How long the apply may take; a rollback after it has its own `SCENE_ROLLBACK_MS`. */
+  /** How long the apply may take; a rollback after it has its own `ROLLBACK_MS`. */
   readonly deadlineMs: number;
 
   /** Abandons the apply between commands: a run cancelled or out of time. */
@@ -90,7 +90,7 @@ export class SceneEngine {
     const reply = await applyScenePlan(
       {
         sceneId: scene.id,
-        rollbackOnPartialFailure: scene.rollbackOnPartialFailure,
+        onFailure: scene.onFailure,
         members: scene.members.map((member) => ({
           ...member,
           before: this.#options.registry.get(member.entityId)?.state,

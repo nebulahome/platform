@@ -34,9 +34,10 @@ import {
   AUTOMATION_TEST_MAX_MS,
   busSubjects,
   ConflictError,
-  entityIdsOfDefinition,
   isNebulaError,
+  missingOf,
   numericReadingOf,
+  referencesOfDefinition,
   stateTokenOf,
   type AutomationAction,
   type AutomationEvent,
@@ -54,6 +55,7 @@ import {
   type RemoveAutomationReply,
   type SyncAutomationReply,
   type SyncHouseReply,
+  type Target,
   type TestAutomationBlockRequest,
   type TraceStep,
   type TriggerAutomationReply,
@@ -87,16 +89,19 @@ import { TraceRecorder } from '../domain/automation/trace.js';
 import {
   entitiesOfTriggers,
   eventTriggerDetail,
+  holdKeyOf,
   timeEntitiesOfTriggers,
   reactTriggers,
   triggerHoldsNow,
   triggerLeaves,
   watchesAnyEvent,
+  type TriggerContext,
   type TriggerEvent,
 } from '../domain/automation/trigger-match.js';
 import { CallCounter, decideWebhook, webhookTargets } from '../domain/automation/webhook.js';
 import type { EntityDirectory } from '../domain/entity-directory.js';
 import type { EntityRegistry, IngestResult } from '../domain/entity-registry.js';
+import type { HouseIndex } from '../domain/house-index.js';
 import {
   automationIdByKey,
   insertRun,
@@ -124,6 +129,9 @@ export type AutomationEngineOptions = {
 
   /** Which entities exist: a run naming one that does not is refused. */
   readonly directory: EntityDirectory;
+
+  /** Live house snapshot for resolving targets and checking missing areas/tags. */
+  readonly house: Pick<HouseIndex, 'house' | 'membersOf' | 'onChange'>;
 
   /** How commands go out. */
   readonly dispatcher: CommandDispatcher;
@@ -393,6 +401,15 @@ export class AutomationEngine {
    */
   readonly #stateOf = (entityId: string): EntityState | undefined =>
     this.#options.registry.get(entityId as EntityId);
+  /**
+   * Resolves a target's current member entity ids from the house index.
+   *
+   * @param target - Target to resolve.
+   * @returns Matching entity ids.
+   */
+  readonly #membersOf = (target: Target): readonly string[] =>
+    this.#options.house.membersOf(target);
+  #unsubscribeHouse: (() => void) | undefined;
   #isLive = false;
   #isStopped = false;
 
@@ -404,6 +421,9 @@ export class AutomationEngine {
   public constructor(options: AutomationEngineOptions) {
     this.#options = options;
     this.#now = options.now ?? ((): Date => new Date());
+    this.#unsubscribeHouse = options.house.onChange(() => {
+      this.#reindex();
+    });
   }
 
   /**
@@ -716,6 +736,8 @@ export class AutomationEngine {
    */
   public async stop(): Promise<void> {
     this.#isStopped = true;
+    this.#unsubscribeHouse?.();
+    this.#unsubscribeHouse = undefined;
 
     for (const test of this.#tests.values()) {
       test.abort('cancelled');
@@ -889,12 +911,68 @@ export class AutomationEngine {
         };
       }
       case 'event': {
-        const said = eventTriggerDetail(
-          trigger,
-          typeof trigger.entityId === 'string' ? this.#stateOf(trigger.entityId) : undefined,
-        );
+        if (trigger.target === undefined) {
+          const said = eventTriggerDetail(trigger, undefined);
 
-        return 'problem' in said ? { ...nothing, detail: '', ...said } : { ...nothing, ...said };
+          return 'problem' in said ? { ...nothing, detail: '', ...said } : { ...nothing, ...said };
+        }
+
+        const members = this.#membersOf(trigger.target);
+
+        if (members.length === 0) {
+          return {
+            ...nothing,
+            detail:
+              trigger.target.kind === 'entity'
+                ? 'The entity has not reported yet'
+                : 'No entity matches this target',
+          };
+        }
+
+        if (members.length === 1) {
+          const entityId = members[0];
+          const said = eventTriggerDetail(
+            trigger,
+            entityId === undefined ? undefined : this.#stateOf(entityId),
+          );
+
+          return 'problem' in said ? { ...nothing, detail: '', ...said } : { ...nothing, ...said };
+        }
+
+        let newest:
+          | { readonly entityId: string; readonly state: EntityState; readonly time: number }
+          | undefined;
+
+        for (const entityId of members) {
+          const state = this.#stateOf(entityId);
+          const at = state?.state.event?.at;
+
+          if (state === undefined || at === null || at === undefined) {
+            continue;
+          }
+
+          const parsed = Date.parse(at);
+          const time = Number.isNaN(parsed) ? 0 : parsed;
+          const previousAt = newest?.state.state.event?.at ?? '';
+
+          if (
+            newest === undefined ||
+            time > newest.time ||
+            (time === newest.time && at > previousAt)
+          ) {
+            newest = { entityId, state, time };
+          }
+        }
+
+        if (newest === undefined) {
+          return { ...nothing, detail: 'No event has come from them yet' };
+        }
+
+        const said = eventTriggerDetail(trigger, newest.state);
+
+        return 'problem' in said
+          ? { ...nothing, detail: '', problem: `${newest.entityId}: ${said.problem}`.slice(0, 300) }
+          : { ...nothing, detail: `${newest.entityId}: ${said.detail}`.slice(0, 300) };
       }
       case 'webhook': {
         return {
@@ -938,20 +1016,54 @@ export class AutomationEngine {
             };
       }
       case 'entity': {
-        const state = this.#stateOf(trigger.entityId);
-        const matches = triggerHoldsNow(trigger, { stateOf: this.#stateOf, now: this.#now() });
+        const members = this.#membersOf(trigger.target);
+        const context = this.#triggerContext();
+        const matches = triggerHoldsNow(trigger, context);
 
-        if (state === undefined) {
-          return { ...nothing, matches, detail: 'The entity has not reported yet' };
+        if (members.length === 0) {
+          return {
+            ...nothing,
+            matches,
+            detail:
+              trigger.target.kind === 'entity'
+                ? 'The entity has not reported yet'
+                : 'No entity matches this target',
+          };
         }
 
-        const reading = numericReadingOf(state.state);
+        if (members.length === 1) {
+          const entityId = members[0];
+          const state = entityId === undefined ? undefined : this.#stateOf(entityId);
+
+          if (state === undefined) {
+            return { ...nothing, matches, detail: 'The entity has not reported yet' };
+          }
+
+          const reading = numericReadingOf(state.state);
+          const detail =
+            trigger.change.kind === 'numeric'
+              ? reading === undefined
+                ? 'The entity has no reading'
+                : `It reads ${String(reading)}`
+              : `It is ${stateTokenOf(state.state, state.isAvailable) ?? 'in no state the trigger knows'}`;
+
+          return { ...nothing, matches, detail: detail.slice(0, 300) };
+        }
+
+        if (matches === null) {
+          return { ...nothing, matches, detail: 'Fires on any change of its members' };
+        }
+
+        const holding = members.filter((entityId) =>
+          triggerHoldsNow(
+            { ...trigger, target: { kind: 'entity', entityId: entityId as EntityId } },
+            context,
+          ),
+        );
         const detail =
-          trigger.change.kind === 'numeric'
-            ? reading === undefined
-              ? 'The entity has no reading'
-              : `It reads ${String(reading)}`
-            : `It is ${stateTokenOf(state.state, state.isAvailable) ?? 'in no state the trigger knows'}`;
+          holding.length > 0
+            ? `Holding: ${holding.join(', ')}`
+            : `None of ${String(members.length)} entities match`;
 
         return { ...nothing, matches, detail: detail.slice(0, 300) };
       }
@@ -980,7 +1092,7 @@ export class AutomationEngine {
     this.#slots.set(record.id, slot);
     this.#byKey.set(record.key, record.id);
 
-    for (const entityId of entitiesOfTriggers(record.definition.triggers)) {
+    for (const entityId of entitiesOfTriggers(record.definition.triggers, this.#membersOf)) {
       let watching = this.#byEntity.get(entityId);
 
       if (watching === undefined) {
@@ -1045,6 +1157,47 @@ export class AutomationEngine {
     this.#byKey.delete(slot.record.key);
     this.#slots.delete(automationId);
     this.#refusedAt.delete(automationId);
+  }
+
+  /**
+   * Rebuilds `#byEntity` from the current house snapshot and clears holds whose entity left its
+   * trigger's group.
+   */
+  #reindex(): void {
+    if (this.#isStopped) {
+      return;
+    }
+
+    this.#byEntity.clear();
+
+    for (const slot of this.#slots.values()) {
+      for (const entityId of entitiesOfTriggers(slot.record.definition.triggers, this.#membersOf)) {
+        let watching = this.#byEntity.get(entityId);
+
+        if (watching === undefined) {
+          watching = new Set();
+          this.#byEntity.set(entityId, watching);
+        }
+
+        watching.add(slot.record.id);
+      }
+
+      const leavesByPath = new Map(
+        triggerLeaves(slot.record.definition.triggers).map((ref) => [ref.path, ref.leaf]),
+      );
+
+      for (const [key, timer] of slot.holds) {
+        const separator = key.indexOf('|');
+        const path = separator === -1 ? key : key.slice(0, separator);
+        const entityId = separator === -1 ? '' : key.slice(separator + 1);
+        const leaf = leavesByPath.get(path);
+
+        if (leaf?.type !== 'entity' || !this.#membersOf(leaf.target).includes(entityId)) {
+          clearTimeout(timer);
+          slot.holds.delete(key);
+        }
+      }
+    }
   }
 
   /**
@@ -1315,30 +1468,39 @@ export class AutomationEngine {
    * @param chain - The automations that led to it.
    */
   #react(slot: Slot, event: TriggerEvent, chain: readonly string[]): void {
-    const reaction = reactTriggers(slot.record.definition.triggers, event, {
-      stateOf: this.#stateOf,
-      now: this.#now(),
-    });
+    const reaction = reactTriggers(slot.record.definition.triggers, event, this.#triggerContext());
 
-    for (const path of reaction.cancels) {
-      const timer = slot.holds.get(path);
+    for (const key of reaction.cancels) {
+      const timer = slot.holds.get(key);
 
       if (timer !== undefined) {
         clearTimeout(timer);
-        slot.holds.delete(path);
+        slot.holds.delete(key);
       }
     }
 
     for (const hold of reaction.holds) {
+      const key = holdKeyOf(hold.path, hold.entityId);
+      const existing = slot.holds.get(key);
+
+      if (existing !== undefined) {
+        clearTimeout(existing);
+      }
+
       slot.holds.set(
-        hold.path,
+        key,
         setTimeout(() => {
-          slot.holds.delete(hold.path);
+          slot.holds.delete(key);
 
           if (this.#slots.get(slot.record.id) === slot) {
             this.#react(
               slot,
-              { kind: 'hold', path: hold.path, expectToken: hold.expectToken },
+              {
+                kind: 'hold',
+                path: hold.path,
+                entityId: hold.entityId,
+                expectToken: hold.expectToken,
+              },
               chain,
             );
           }
@@ -1378,14 +1540,40 @@ export class AutomationEngine {
       return { runId: null, outcome: 'ignored', reason: 'It is already running' };
     }
 
-    // An automation naming an entity the house does not have is refused whole rather than run to
-    // the step that fails: the list shows it in error until somebody picks the entity.
-    const missing = entityIdsOfDefinition(record.definition).filter(
-      (entityId) => this.#options.directory.get(entityId as EntityId) === undefined,
-    );
+    // An automation naming an entity, area, or tag the house does not have is refused whole rather
+    // than run to the step that fails: the list shows it in error until somebody picks one.
+    const references = referencesOfDefinition(record.definition);
+    const missing = missingOf(references, {
+      /**
+       * Checks whether an entity id is registered in the directory.
+       *
+       * @param id - Entity id.
+       * @returns True when registered.
+       */
+      entity: (id) => this.#options.directory.get(id as EntityId) !== undefined,
+      /**
+       * Checks whether an area key exists in the house index.
+       *
+       * @param key - Area key.
+       * @returns True when present.
+       */
+      area: (key) => this.#options.house.house.areas.has(key),
+      /**
+       * Checks whether a tag key exists in the house index.
+       *
+       * @param key - Tag key.
+       * @returns True when present.
+       */
+      tag: (key) => this.#options.house.house.tagKeys.has(key),
+    });
+    const missingList = [
+      ...missing.entities,
+      ...missing.areas.map((key) => `area ${key}`),
+      ...missing.tags.map((key) => `tag ${key}`),
+    ];
 
-    if (missing.length > 0) {
-      const reason = `It names entities that do not exist: ${missing.join(', ')}`;
+    if (missingList.length > 0) {
+      const reason = `It names things that do not exist: ${missingList.join(', ')}`;
 
       this.#refuse(slot, trigger, reason);
 
@@ -1534,7 +1722,7 @@ export class AutomationEngine {
       at: startedAt,
       durationMs: 0,
       result: 'ok',
-      ...(trigger.entityId === undefined ? {} : { entityId: trigger.entityId }),
+      ...(trigger.entityId === undefined ? {} : { entities: [{ entityId: trigger.entityId }] }),
       detail: triggerDetail(trigger),
     });
 
@@ -1667,6 +1855,19 @@ export class AutomationEngine {
   // --- what a run reaches ----------------------------------------------------------------
 
   /**
+   * What triggers see of the house now.
+   *
+   * @returns The context.
+   */
+  #triggerContext(): TriggerContext {
+    return {
+      stateOf: this.#stateOf,
+      membersOf: this.#membersOf,
+      now: this.#now(),
+    };
+  }
+
+  /**
    * What checks see of the house now.
    *
    * @returns The context.
@@ -1674,6 +1875,7 @@ export class AutomationEngine {
   #conditionContext(): ConditionContext {
     return {
       stateOf: this.#stateOf,
+      membersOf: this.#membersOf,
       now: this.#now(),
       timeZone: this.#house.timeZone,
       position: this.#house.position,
@@ -1731,6 +1933,26 @@ export class AutomationEngine {
        */
       waitForTrigger: (trigger, timeoutMs, signal) =>
         this.#waitForTrigger(trigger, timeoutMs, signal),
+      /** Resolves a target's current member entity ids. */
+      membersOf: this.#membersOf,
+      /**
+       * Returns the registered capabilities of an entity, or undefined when not registered.
+       *
+       * @param entityId - The entity.
+       * @returns Its capability names, or undefined when missing.
+       */
+      capabilitiesOf: (entityId) => {
+        const record = this.#options.directory.get(entityId as EntityId);
+
+        return record === undefined ? undefined : new Set(record.capabilities.keys());
+      },
+      /**
+       * Returns an entity's live capability state for rollback.
+       *
+       * @param entityId - The entity.
+       * @returns Its live state, or undefined when it has not reported.
+       */
+      snapshot: (entityId) => this.#options.registry.get(entityId as EntityId)?.state,
       /**
        * Sends a command carrying the run as its cause.
        *
@@ -1924,8 +2146,6 @@ export class AutomationEngine {
       return Promise.resolve(true);
     }
 
-    const entities = new Set(entitiesOfConditions(conditions));
-
     return new Promise((resolve) => {
       const timers: NodeJS.Timeout[] = [];
 
@@ -1950,7 +2170,10 @@ export class AutomationEngine {
        * @param result - The change.
        */
       const waiter: Waiter = (result) => {
-        if (entities.has(result.entityId) && holds()) {
+        if (
+          entitiesOfConditions(conditions, this.#membersOf).includes(result.entityId) &&
+          holds()
+        ) {
           finish(true);
         }
       };
@@ -2021,21 +2244,28 @@ export class AutomationEngine {
        * @param event - What happened.
        */
       const react = (event: TriggerEvent): void => {
-        const reaction = reactTriggers(triggers, event, {
-          stateOf: this.#stateOf,
-          now: this.#now(),
-        });
+        const reaction = reactTriggers(triggers, event, this.#triggerContext());
 
-        for (const path of reaction.cancels) {
-          clearTimeout(timers.get(`hold:${path}`));
-          timers.delete(`hold:${path}`);
+        for (const key of reaction.cancels) {
+          clearTimeout(timers.get(`hold:${key}`));
+          timers.delete(`hold:${key}`);
         }
 
         for (const hold of reaction.holds) {
+          const key = holdKeyOf(hold.path, hold.entityId);
+          const timerKey = `hold:${key}`;
+
+          clearTimeout(timers.get(timerKey));
           timers.set(
-            `hold:${hold.path}`,
+            timerKey,
             setTimeout(() => {
-              react({ kind: 'hold', path: hold.path, expectToken: hold.expectToken });
+              timers.delete(timerKey);
+              react({
+                kind: 'hold',
+                path: hold.path,
+                entityId: hold.entityId,
+                expectToken: hold.expectToken,
+              });
             }, hold.ms),
           );
         }

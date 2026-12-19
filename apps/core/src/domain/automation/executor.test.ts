@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  MAX_TARGET_MEMBERS,
+  membersOf,
   parseEntityId,
+  targetHouseOf,
   type AutomationAction,
+  type CapabilityState,
   type ConditionNode,
   type JsonObject,
+  type Target,
 } from '@nebulahome/contracts';
 
 import { entityState, statesOf } from '@/testing/entity-states.js';
@@ -24,8 +29,82 @@ import {
 import { TraceRecorder } from './trace.js';
 
 const ceiling = parseEntityId('light.living_room');
+const lamp = parseEntityId('light.reading_lamp');
+const plug = parseEntityId('light.simple_plug');
 const lux = parseEntityId('sensor.living_room_lux');
 const washer = parseEntityId('select.washer_state');
+
+const house = targetHouseOf(
+  [
+    {
+      entityId: ceiling,
+      domain: 'light',
+      areaKey: 'living',
+      tagKeys: [],
+      isEnabled: true,
+      isHidden: false,
+      isLinked: false,
+    },
+    {
+      entityId: lamp,
+      domain: 'light',
+      areaKey: 'living',
+      tagKeys: [],
+      isEnabled: true,
+      isHidden: false,
+      isLinked: false,
+    },
+    {
+      entityId: plug,
+      domain: 'light',
+      areaKey: 'living',
+      tagKeys: [],
+      isEnabled: true,
+      isHidden: false,
+      isLinked: false,
+    },
+    {
+      entityId: lux,
+      domain: 'sensor',
+      areaKey: 'living',
+      tagKeys: [],
+      isEnabled: true,
+      isHidden: false,
+      isLinked: false,
+    },
+    {
+      entityId: washer,
+      domain: 'select',
+      areaKey: 'utility',
+      tagKeys: [],
+      isEnabled: true,
+      isHidden: false,
+      isLinked: false,
+    },
+  ],
+  [
+    { key: 'living', parentKey: null },
+    { key: 'utility', parentKey: null },
+    { key: 'empty', parentKey: null },
+  ],
+  [],
+);
+
+const resolveMembers = (target: Target): readonly string[] => membersOf(target, house);
+
+const defaultCaps: Readonly<Record<string, ReadonlySet<string>>> = {
+  [ceiling]: new Set(['on_off', 'level', 'color_temp']),
+  [lamp]: new Set(['on_off', 'level']),
+  [plug]: new Set(['color_temp']),
+  [lux]: new Set(['sensor_numeric']),
+  [washer]: new Set(['select']),
+};
+
+const defaultSnapshots: Readonly<Record<string, CapabilityState>> = {
+  [ceiling]: { on_off: { isOn: false }, level: { level: 100 } },
+  [lamp]: { on_off: { isOn: false }, level: { level: 80 } },
+  [plug]: { color_temp: { mireds: 300 } },
+};
 
 /** What the fake world saw. */
 type World = {
@@ -63,12 +142,16 @@ function fakePorts(overrides: Partial<ExecutorPorts> = {}): { ports: ExecutorPor
     evaluate: (tree, path) =>
       evaluateConditions(tree, path, {
         stateOf,
+        membersOf: resolveMembers,
         now: new Date(clock),
         timeZone: 'Europe/Rome',
         position: null,
       }),
     waitForCondition: () => Promise.resolve(true),
     waitForTrigger: () => Promise.resolve(false),
+    membersOf: resolveMembers,
+    capabilitiesOf: (entityId) => defaultCaps[entityId],
+    snapshot: (entityId) => defaultSnapshots[entityId],
     command: (entityId, capability, params) => {
       world.commands.push({ entityId, params: { ...params, capability } });
 
@@ -129,14 +212,25 @@ async function run(
 
 const turnOn: AutomationAction = {
   type: 'command',
-  entityId: ceiling,
+  target: { kind: 'entity', entityId: ceiling },
+  onFailure: 'partial',
   commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
 };
 const isDark: ConditionNode[] = [
-  { type: 'entity', entityId: lux, match: { kind: 'numeric', operator: 'lt', value: 50 } },
+  {
+    type: 'entity',
+    target: { kind: 'entity', entityId: lux },
+    members: 'all',
+    match: { kind: 'numeric', operator: 'lt', value: 50 },
+  },
 ];
 const isBright: ConditionNode[] = [
-  { type: 'entity', entityId: lux, match: { kind: 'numeric', operator: 'gt', value: 50 } },
+  {
+    type: 'entity',
+    target: { kind: 'entity', entityId: lux },
+    members: 'all',
+    match: { kind: 'numeric', operator: 'gt', value: 50 },
+  },
 ];
 
 describe('Executor', () => {
@@ -158,6 +252,9 @@ describe('Executor', () => {
       ['then.1', 'ok', 'waited 10 min'],
       ['then.2', 'ok', 'evening: 3 set'],
     ]);
+    expect(steps[0]?.entities).toEqual([
+      { entityId: ceiling, result: 'ok', detail: 'sent turn_on' },
+    ]);
     expect(steps[1]?.durationMs).toBe(600_000);
   });
 
@@ -171,7 +268,13 @@ describe('Executor', () => {
       expect.objectContaining({
         path: 'then.0',
         result: 'failed',
-        entityId: ceiling,
+        entities: [
+          {
+            entityId: ceiling,
+            result: 'failed',
+            error: 'turn_on: light.living_room did not answer',
+          },
+        ],
         error: 'turn_on: light.living_room did not answer',
       }),
     ]);
@@ -181,7 +284,8 @@ describe('Executor', () => {
   it('sends the commands of one block in order, and stops at the first refused', async () => {
     const block: AutomationAction = {
       type: 'command',
-      entityId: ceiling,
+      target: { kind: 'entity', entityId: ceiling },
+      onFailure: 'partial',
       commands: [
         { capability: 'on_off', params: { command: 'turn_on' } },
         { capability: 'level', params: { command: 'set_level', level: 70 } },
@@ -222,6 +326,190 @@ describe('Executor', () => {
         detail: 'sent turn_on',
       }),
     ]);
+  });
+
+  it('fans out across group members and skips capabilities a member lacks', async () => {
+    const block: AutomationAction = {
+      type: 'command',
+      target: { kind: 'area', areaKey: 'living', domain: 'light', exclude: [] },
+      onFailure: 'partial',
+      commands: [
+        { capability: 'on_off', params: { command: 'turn_on' } },
+        { capability: 'level', params: { command: 'set_level', level: 40 } },
+      ],
+    };
+    const { error, trace } = await run([block]);
+
+    expect(error).toBeUndefined();
+    expect(trace.steps(new Date())[0]).toMatchObject({
+      result: 'ok',
+      detail: 'sent to 2 of 3',
+      entities: [
+        { entityId: ceiling, result: 'ok', detail: 'sent turn_on, set_level' },
+        { entityId: lamp, result: 'ok', detail: 'sent turn_on, set_level' },
+        { entityId: plug, result: 'skipped', detail: 'lacks on_off, level' },
+      ],
+    });
+  });
+
+  it('succeeds on an empty area or tag target without sending commands', async () => {
+    const block: AutomationAction = {
+      type: 'command',
+      target: { kind: 'area', areaKey: 'empty', domain: 'light', exclude: [] },
+      onFailure: 'partial',
+      commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+    };
+    const { error, trace, world } = await run([block]);
+
+    expect(error).toBeUndefined();
+    expect(world.commands).toEqual([]);
+    expect(trace.steps(new Date())[0]).toMatchObject({
+      result: 'ok',
+      detail: 'no entity to act on',
+    });
+  });
+
+  it('fails when an explicit target entity is missing or unregistered', async () => {
+    const missingId = parseEntityId('light.gone');
+    const missing = await run([
+      {
+        type: 'command',
+        target: { kind: 'entity', entityId: missingId },
+        onFailure: 'partial',
+        commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+      },
+    ]);
+
+    expect(missing.error).toBeInstanceOf(ActionFailed);
+    expect(missing.trace.steps(new Date())[0]).toMatchObject({
+      result: 'failed',
+      entities: [{ entityId: missingId, result: 'failed', error: 'Entity does not exist' }],
+    });
+
+    const unregistered = await run(
+      [
+        {
+          type: 'command',
+          target: { kind: 'entities', entityIds: [ceiling, lamp], domain: 'light' },
+          onFailure: 'partial',
+          commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+        },
+      ],
+      {
+        capabilitiesOf: (entityId) => (entityId === lamp ? undefined : defaultCaps[entityId]),
+      },
+    );
+
+    expect(unregistered.error).toBeInstanceOf(ActionFailed);
+    expect(unregistered.trace.steps(new Date())[0]).toMatchObject({
+      result: 'failed',
+      error: '1 of 2 failed',
+      entities: [
+        { entityId: ceiling, result: 'ok', detail: 'sent turn_on' },
+        { entityId: lamp, result: 'failed', error: 'Entity is not registered' },
+      ],
+    });
+  });
+
+  it('fails the block on partial failure and keeps successful members when onFailure is partial', async () => {
+    const block: AutomationAction = {
+      type: 'command',
+      target: { kind: 'entities', entityIds: [ceiling, lamp], domain: 'light' },
+      onFailure: 'partial',
+      commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+    };
+    const { error, trace } = await run([block], {
+      command: (entityId) =>
+        entityId === lamp ? Promise.reject(new Error('No answer')) : Promise.resolve(),
+    });
+
+    expect(error).toBeInstanceOf(ActionFailed);
+    expect(trace.steps(new Date())[0]).toMatchObject({
+      result: 'failed',
+      error: '1 of 2 failed',
+      entities: [
+        { entityId: ceiling, result: 'ok', detail: 'sent turn_on' },
+        { entityId: lamp, result: 'failed', error: 'turn_on: No answer' },
+      ],
+    });
+  });
+
+  it('rolls back touched members including one that failed on its second command', async () => {
+    const block: AutomationAction = {
+      type: 'command',
+      target: { kind: 'entities', entityIds: [ceiling, lamp], domain: 'light' },
+      onFailure: 'rollback',
+      commands: [
+        { capability: 'on_off', params: { command: 'turn_on' } },
+        { capability: 'level', params: { command: 'set_level', level: 40 } },
+      ],
+    };
+    const sent: { entityId: string; capability: string; command: JsonObject }[] = [];
+    const { error, trace } = await run([block], {
+      command: (entityId, capability, params) => {
+        if (entityId === lamp && capability === 'level') {
+          return Promise.reject(new Error('Out of range'));
+        }
+
+        sent.push({ entityId, capability, command: params });
+
+        return Promise.resolve();
+      },
+    });
+
+    expect(error).toBeInstanceOf(ActionFailed);
+    expect(trace.steps(new Date())[0]).toMatchObject({
+      result: 'failed',
+      error: '1 of 2 failed',
+      entities: [
+        {
+          entityId: ceiling,
+          result: 'rolled_back',
+          detail: 'Rolled back after partial failure',
+        },
+        {
+          entityId: lamp,
+          result: 'failed',
+          error: 'set_level: Out of range',
+          detail: 'sent turn_on; Rolled back after partial failure',
+        },
+      ],
+    });
+    expect(sent).toContainEqual({
+      entityId: ceiling,
+      capability: 'on_off',
+      command: { command: 'turn_off' },
+    });
+    expect(sent).toContainEqual({
+      entityId: lamp,
+      capability: 'on_off',
+      command: { command: 'turn_off' },
+    });
+  });
+
+  it('fails a dynamic target that resolves above MAX_TARGET_MEMBERS', async () => {
+    const tooMany = Array.from(
+      { length: MAX_TARGET_MEMBERS + 1 },
+      (unused, index) => `light.l_${String(index)}`,
+    );
+    const { error, trace, world } = await run(
+      [
+        {
+          type: 'command',
+          target: { kind: 'area', areaKey: 'living', domain: 'light', exclude: [] },
+          onFailure: 'partial',
+          commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+        },
+      ],
+      { membersOf: () => tooMany },
+    );
+
+    expect(error).toBeInstanceOf(ActionFailed);
+    expect(world.commands).toEqual([]);
+    expect(trace.steps(new Date())[0]).toMatchObject({
+      result: 'failed',
+      error: `The target holds ${String(MAX_TARGET_MEMBERS + 1)} entities; a block acts on at most ${String(MAX_TARGET_MEMBERS)}.`,
+    });
   });
 
   it('skips every wait in a block test and runs what follows at once', async () => {
@@ -363,6 +651,7 @@ describe('Executor', () => {
 
     expect(world.commands).toHaveLength(1);
     expect(steps[0]?.detail).toBe('is done: when "done"');
+    expect(steps[0]?.entities).toEqual([{ entityId: washer }]);
     expect(steps.at(-2)?.detail).toBe('is unknown: otherwise');
     expect(steps.at(-1)?.path).toBe('then.1.default.0');
   });
@@ -444,7 +733,11 @@ describe('Executor', () => {
         { type: 'wait_for', conditions: isDark, timeoutMs: 60_000 },
         {
           type: 'wait_for_trigger',
-          trigger: { type: 'entity', entityId: ceiling, change: { kind: 'state', to: 'off' } },
+          trigger: {
+            type: 'entity',
+            target: { kind: 'entity', entityId: ceiling },
+            change: { kind: 'state', to: 'off' },
+          },
           timeoutMs: 120_000,
         },
         turnOn,

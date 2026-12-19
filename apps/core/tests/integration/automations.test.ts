@@ -203,22 +203,37 @@ describe('automations in a running core', () => {
     ]);
 
     await insertAutomation('lamp_on_motion', {
-      triggers: [{ type: 'entity', entityId: motion, change: { kind: 'state', to: 'on' } }],
+      triggers: [
+        {
+          type: 'entity',
+          target: { kind: 'entity', entityId: motion },
+          change: { kind: 'state', to: 'on' },
+        },
+      ],
       then: [
         {
           type: 'command',
-          entityId: lamp,
+          target: { kind: 'entity', entityId: lamp },
+          onFailure: 'partial',
           commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
         },
       ],
     });
     await insertAutomation('never_true', {
       triggers: [{ type: 'manual' }],
-      if: [{ type: 'entity', entityId: lamp, match: { kind: 'state', states: ['unavailable'] } }],
+      if: [
+        {
+          type: 'entity',
+          target: { kind: 'entity', entityId: lamp },
+          members: 'all',
+          match: { kind: 'state', states: ['unavailable'] },
+        },
+      ],
       then: [
         {
           type: 'command',
-          entityId: lamp,
+          target: { kind: 'entity', entityId: lamp },
+          onFailure: 'partial',
           commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
         },
       ],
@@ -228,12 +243,17 @@ describe('automations in a running core', () => {
       {
         triggers: [
           { type: 'manual' },
-          { type: 'entity', entityId: relay, change: { kind: 'state' } },
+          {
+            type: 'entity',
+            target: { kind: 'entity', entityId: relay },
+            change: { kind: 'state' },
+          },
         ],
         then: [
           {
             type: 'command',
-            entityId: relay,
+            target: { kind: 'entity', entityId: relay },
+            onFailure: 'partial',
             commands: [{ capability: 'on_off', params: { command: 'toggle' } }],
           },
         ],
@@ -277,7 +297,8 @@ describe('automations in a running core', () => {
       then: [
         {
           type: 'command',
-          entityId: parseEntityId(`light.gone_${suffix}`),
+          target: { kind: 'entity', entityId: parseEntityId(`light.gone_${suffix}`) },
+          onFailure: 'partial',
           commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
         },
       ],
@@ -306,7 +327,8 @@ describe('automations in a running core', () => {
       then: [
         {
           type: 'command',
-          entityId: relay,
+          target: { kind: 'entity', entityId: relay },
+          onFailure: 'partial',
           commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
           isEnabled: false,
         },
@@ -568,7 +590,8 @@ describe('automations in a running core', () => {
       kind: 'action',
       action: {
         type: 'command',
-        entityId: lamp,
+        target: { kind: 'entity', entityId: lamp },
+        onFailure: 'partial',
         commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
         isEnabled: false,
       },
@@ -585,7 +608,12 @@ describe('automations in a running core', () => {
   it('tests a condition and a trigger without running anything', async () => {
     const condition = await test({
       kind: 'condition',
-      condition: { type: 'entity', entityId: lamp, match: { kind: 'state', states: ['on'] } },
+      condition: {
+        type: 'entity',
+        target: { kind: 'entity', entityId: lamp },
+        members: 'all',
+        match: { kind: 'state', states: ['on'] },
+      },
     });
     const seven = await test({
       kind: 'trigger',

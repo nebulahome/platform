@@ -65,4 +65,20 @@ describe('EntityDirectory', () => {
     expect(directory.remove(bulb)).toBe(false);
     expect(directory.size).toBe(0);
   });
+
+  it('notifies listeners on set and removing remove, and supports unsubscribe', () => {
+    const directory = new EntityDirectory();
+    let calls = 0;
+    const unsubscribe = directory.onChange(() => {
+      calls += 1;
+    });
+
+    directory.set(record(bulb, 'pkg-weather'));
+    directory.remove(parseEntityId('light.missing'));
+    directory.remove(bulb);
+    unsubscribe();
+    directory.set(record(bulb, 'pkg-weather'));
+
+    expect(calls).toBe(2);
+  });
 });

@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  membersOf,
   parseEntityId,
   SUN_ELEVATION_ENTITY_ID,
+  targetHouseOf,
   type AutomationTrigger,
   type EntityState,
+  type Target,
 } from '@nebulahome/contracts';
 
 import { entityState, statesOf } from '@/testing/entity-states.js';
@@ -12,6 +15,7 @@ import { entityState, statesOf } from '@/testing/entity-states.js';
 import {
   entitiesOfTriggers,
   eventTriggerDetail,
+  holdKeyOf,
   reactTriggers,
   triggerHoldsNow,
   triggerLeaves,
@@ -21,41 +25,66 @@ import {
 
 const now = new Date('2026-10-09T12:00:00Z');
 const motion = parseEntityId('binary_sensor.living_room_motion');
+const hallMotion = parseEntityId('binary_sensor.hall_motion');
 const lux = parseEntityId('sensor.living_room_lux');
+const remote = parseEntityId('event.hallway_remote');
+const doorbell = parseEntityId('event.front_door');
+
+const house = targetHouseOf(
+  [motion, hallMotion, lux, remote, doorbell].map((entityId) => ({
+    entityId,
+    domain: entityId.slice(0, entityId.indexOf('.')),
+    areaKey: entityId === motion || entityId === hallMotion ? 'living' : 'entry',
+    tagKeys: [],
+    isEnabled: true,
+    isHidden: false,
+    isLinked: false,
+  })),
+  [
+    { key: 'living', parentKey: null },
+    { key: 'entry', parentKey: null },
+  ],
+  [],
+);
+
+const resolveMembers = (target: Target): readonly string[] => membersOf(target, house);
 
 /**
  * The motion sensor in a state.
  *
  * @param value - On, off, or gone (unreachable).
+ * @param entityId - Which sensor.
  * @returns The state.
  */
-function motionState(value: boolean | 'gone'): EntityState {
+function motionState(value: boolean | 'gone', entityId: string = motion): EntityState {
   return entityState(
-    motion,
+    entityId,
     { sensor_binary: { isOn: value === true } },
     { isAvailable: value !== 'gone', lastChanged: now },
   );
 }
 
 /**
- * A change of the motion sensor.
+ * A change of a motion sensor.
  *
  * @param from - What it was, or undefined for a first report.
  * @param to - What it is now.
+ * @param entityId - Which sensor.
  * @returns The event and the state after it.
  */
 function motionChange(
   from: boolean | 'gone' | undefined,
   to: boolean | 'gone',
+  entityId: string = motion,
 ): { event: TriggerEvent; current: EntityState } {
-  const current = motionState(to);
+  const current = motionState(to, entityId);
 
   return {
     current,
     event: {
       kind: 'state',
-      entityId: motion,
-      previous: from === undefined ? undefined : motionState(from),
+      entityId,
+      previous: from === undefined ? undefined : motionState(from, entityId),
       current,
     },
   };
@@ -91,14 +120,20 @@ const list = (...triggers: AutomationTrigger[]): AutomationTrigger[] => triggers
 
 const turnsOn: AutomationTrigger = {
   type: 'entity',
-  entityId: motion,
+  target: { kind: 'entity', entityId: motion },
+  change: { kind: 'state', to: 'on' },
+};
+const groupTurnsOn: AutomationTrigger = {
+  type: 'entity',
+  target: { kind: 'area', areaKey: 'living', domain: 'binary_sensor', exclude: [] },
   change: { kind: 'state', to: 'on' },
 };
 const heldOn: AutomationTrigger = { ...turnsOn, forMs: 120_000 };
+const groupHeldOn: AutomationTrigger = { ...groupTurnsOn, forMs: 120_000 };
 const sunset: AutomationTrigger = { type: 'sun', event: 'sunset' };
 const dark: AutomationTrigger = {
   type: 'entity',
-  entityId: lux,
+  target: { kind: 'entity', entityId: lux },
   change: { kind: 'numeric', operator: 'lt', value: 50 },
 };
 const heldDark: AutomationTrigger = { ...dark, forMs: 60_000 };
@@ -107,7 +142,13 @@ describe('reactTriggers: an entity entering a state', () => {
   it('fires when the entity enters the state it waits for', () => {
     const { event, current } = motionChange(false, true);
 
-    expect(reactTriggers(list(turnsOn), event, { stateOf: statesOf(current), now }).fired).toEqual({
+    expect(
+      reactTriggers(list(turnsOn), event, {
+        stateOf: statesOf(current),
+        membersOf: resolveMembers,
+        now,
+      }).fired,
+    ).toEqual({
       kind: 'entity',
       path: 'triggers.0',
       entityId: motion,
@@ -120,20 +161,24 @@ describe('reactTriggers: an entity entering a state', () => {
     const { event, current } = motionChange(undefined, true);
 
     expect(
-      reactTriggers(list(turnsOn), event, { stateOf: statesOf(current), now }).fired,
+      reactTriggers(list(turnsOn), event, {
+        stateOf: statesOf(current),
+        membersOf: resolveMembers,
+        now,
+      }).fired,
     ).toBeNull();
   });
 
   it('does not fire when a device comes back, unless the trigger asks about that', () => {
     const { event, current } = motionChange('gone', true);
-    const context = { stateOf: statesOf(current), now };
+    const context = { stateOf: statesOf(current), membersOf: resolveMembers, now };
 
     expect(reactTriggers(list(turnsOn), event, context).fired).toBeNull();
     expect(
       reactTriggers(
         list({
           type: 'entity',
-          entityId: motion,
+          target: { kind: 'entity', entityId: motion },
           change: { kind: 'state', from: 'unavailable', to: 'on' },
         }),
         event,
@@ -145,7 +190,7 @@ describe('reactTriggers: an entity entering a state', () => {
   it('fires on any change when it names no state, but not on going away', () => {
     const anyChange: AutomationTrigger = {
       type: 'entity',
-      entityId: motion,
+      target: { kind: 'entity', entityId: motion },
       change: { kind: 'state' },
     };
     const away = motionChange(true, 'gone');
@@ -153,11 +198,16 @@ describe('reactTriggers: an entity entering a state', () => {
     expect(
       reactTriggers(list(anyChange), motionChange(true, false).event, {
         stateOf: statesOf(),
+        membersOf: resolveMembers,
         now,
       }).fired,
     ).not.toBeNull();
     expect(
-      reactTriggers(list(anyChange), away.event, { stateOf: statesOf(away.current), now }).fired,
+      reactTriggers(list(anyChange), away.event, {
+        stateOf: statesOf(away.current),
+        membersOf: resolveMembers,
+        now,
+      }).fired,
     ).toBeNull();
   });
 
@@ -166,48 +216,134 @@ describe('reactTriggers: an entity entering a state', () => {
 
     expect(
       reactTriggers(
-        list({ type: 'entity', entityId: motion, change: { kind: 'state', from: 'on', to: 'on' } }),
+        list({
+          type: 'entity',
+          target: { kind: 'entity', entityId: motion },
+          change: { kind: 'state', from: 'on', to: 'on' },
+        }),
         event,
-        { stateOf: statesOf(current), now },
+        { stateOf: statesOf(current), membersOf: resolveMembers, now },
       ).fired,
     ).toBeNull();
   });
 
   it('starts a hold instead of firing when it must last, and cancels it when it does not', () => {
     const on = motionChange(false, true);
-    const started = reactTriggers(list(heldOn), on.event, { stateOf: statesOf(on.current), now });
+    const started = reactTriggers(list(heldOn), on.event, {
+      stateOf: statesOf(on.current),
+      membersOf: resolveMembers,
+      now,
+    });
 
     expect(started.fired).toBeNull();
-    expect(started.holds).toEqual([{ path: 'triggers.0', ms: 120_000, expectToken: 'on' }]);
+    expect(started.holds).toEqual([
+      { path: 'triggers.0', entityId: motion, ms: 120_000, expectToken: 'on' },
+    ]);
 
     const off = motionChange(true, false);
 
     expect(
-      reactTriggers(list(heldOn), off.event, { stateOf: statesOf(off.current), now }).cancels,
-    ).toEqual(['triggers.0']);
+      reactTriggers(list(heldOn), off.event, {
+        stateOf: statesOf(off.current),
+        membersOf: resolveMembers,
+        now,
+      }).cancels,
+    ).toEqual([holdKeyOf('triggers.0', motion)]);
   });
 
   it('fires when a hold runs its course with the entity still in the state', () => {
-    const hold: TriggerEvent = { kind: 'hold', path: 'triggers.0', expectToken: 'on' };
+    const hold: TriggerEvent = {
+      kind: 'hold',
+      path: 'triggers.0',
+      entityId: motion,
+      expectToken: 'on',
+    };
 
     expect(
-      reactTriggers(list(heldOn), hold, { stateOf: statesOf(motionState(true)), now }).fired,
-    ).toMatchObject({ kind: 'entity', to: 'on' });
+      reactTriggers(list(heldOn), hold, {
+        stateOf: statesOf(motionState(true)),
+        membersOf: resolveMembers,
+        now,
+      }).fired,
+    ).toMatchObject({ kind: 'entity', entityId: motion, to: 'on' });
     expect(
-      reactTriggers(list(heldOn), hold, { stateOf: statesOf(motionState(false)), now }).fired,
+      reactTriggers(list(heldOn), hold, {
+        stateOf: statesOf(motionState(false)),
+        membersOf: resolveMembers,
+        now,
+      }).fired,
+    ).toBeNull();
+  });
+
+  it('fires for any member of a group, tracks holds per member, and ignores holds after removal', () => {
+    const hallOn = motionChange(false, true, hallMotion);
+    const livingOn = motionChange(false, true, motion);
+
+    expect(
+      reactTriggers(list(groupTurnsOn), hallOn.event, {
+        stateOf: statesOf(hallOn.current),
+        membersOf: resolveMembers,
+        now,
+      }).fired,
+    ).toEqual({
+      kind: 'entity',
+      path: 'triggers.0',
+      entityId: hallMotion,
+      from: 'off',
+      to: 'on',
+    });
+
+    const firstHold = reactTriggers(list(groupHeldOn), livingOn.event, {
+      stateOf: statesOf(livingOn.current),
+      membersOf: resolveMembers,
+      now,
+    });
+    const secondHold = reactTriggers(list(groupHeldOn), hallOn.event, {
+      stateOf: statesOf(hallOn.current),
+      membersOf: resolveMembers,
+      now,
+    });
+
+    expect(firstHold.holds).toEqual([
+      { path: 'triggers.0', entityId: motion, ms: 120_000, expectToken: 'on' },
+    ]);
+    expect(secondHold.holds).toEqual([
+      { path: 'triggers.0', entityId: hallMotion, ms: 120_000, expectToken: 'on' },
+    ]);
+
+    const hallOff = motionChange(true, false, hallMotion);
+
+    expect(
+      reactTriggers(list(groupHeldOn), hallOff.event, {
+        stateOf: statesOf(hallOff.current),
+        membersOf: resolveMembers,
+        now,
+      }).cancels,
+    ).toEqual([holdKeyOf('triggers.0', hallMotion)]);
+
+    expect(
+      reactTriggers(
+        list(groupHeldOn),
+        { kind: 'hold', path: 'triggers.0', entityId: hallMotion, expectToken: 'on' },
+        { stateOf: statesOf(motionState(true, hallMotion)), membersOf: () => [motion], now },
+      ).fired,
     ).toBeNull();
   });
 
   it('ignores a change of another entity', () => {
     expect(
-      reactTriggers(list(turnsOn), luxChange(80, 40), { stateOf: statesOf(), now }).fired,
+      reactTriggers(list(turnsOn), luxChange(80, 40), {
+        stateOf: statesOf(),
+        membersOf: resolveMembers,
+        now,
+      }).fired,
     ).toBeNull();
   });
 });
 
 describe('reactTriggers: an entity crossing a number', () => {
   it('fires on crossing the threshold, not while it stays past it', () => {
-    const context = { stateOf: statesOf(), now };
+    const context = { stateOf: statesOf(), membersOf: resolveMembers, now };
 
     expect(reactTriggers(list(dark), luxChange(80, 40), context).fired).toEqual({
       kind: 'entity',
@@ -220,24 +356,28 @@ describe('reactTriggers: an entity crossing a number', () => {
   });
 
   it('holds when it must last, and cancels when the reading goes back', () => {
-    const context = { stateOf: statesOf(), now };
+    const context = { stateOf: statesOf(), membersOf: resolveMembers, now };
 
     expect(reactTriggers(list(heldDark), luxChange(80, 40), context).holds).toEqual([
-      { path: 'triggers.0', ms: 60_000 },
+      { path: 'triggers.0', entityId: lux, ms: 60_000 },
     ]);
     expect(reactTriggers(list(heldDark), luxChange(40, 80), context).cancels).toEqual([
-      'triggers.0',
+      holdKeyOf('triggers.0', lux),
     ]);
   });
 
   it('fires at the end of a hold only while the comparison holds', () => {
-    const hold: TriggerEvent = { kind: 'hold', path: 'triggers.0' };
-    const reads = (value: number): { stateOf: ReturnType<typeof statesOf>; now: Date } => ({
+    const hold: TriggerEvent = { kind: 'hold', path: 'triggers.0', entityId: lux };
+    const reads = (value: number) => ({
       stateOf: statesOf(entityState(lux, { sensor_numeric: { value } })),
+      membersOf: resolveMembers,
       now,
     });
 
-    expect(reactTriggers(list(heldDark), hold, reads(10)).fired).toMatchObject({ value: 10 });
+    expect(reactTriggers(list(heldDark), hold, reads(10)).fired).toMatchObject({
+      entityId: lux,
+      value: 10,
+    });
     expect(reactTriggers(list(heldDark), hold, reads(90)).fired).toBeNull();
   });
 });
@@ -248,7 +388,7 @@ describe('reactTriggers: the list', () => {
       reactTriggers(
         list(turnsOn, sunset),
         { kind: 'time', path: 'triggers.1' },
-        { stateOf: statesOf(), now },
+        { stateOf: statesOf(), membersOf: resolveMembers, now },
       ).fired,
     ).toEqual({ kind: 'sun', path: 'triggers.1', event: 'sunset' });
   });
@@ -257,13 +397,16 @@ describe('reactTriggers: the list', () => {
     const seven: AutomationTrigger = { type: 'time', at: { kind: 'clock', time: '07:00' } };
 
     expect(
-      reactTriggers(list(seven), { kind: 'time', path: 'triggers.0' }, { stateOf: statesOf(), now })
-        .fired,
+      reactTriggers(
+        list(seven),
+        { kind: 'time', path: 'triggers.0' },
+        { stateOf: statesOf(), membersOf: resolveMembers, now },
+      ).fired,
     ).toEqual({ kind: 'time', path: 'triggers.0' });
   });
 
   it('wakes a manual trigger only when somebody asks, and never an event', () => {
-    const context = { stateOf: statesOf(), now };
+    const context = { stateOf: statesOf(), membersOf: resolveMembers, now };
 
     expect(reactTriggers(list({ type: 'manual' }), { kind: 'manual' }, context).fired).toEqual({
       kind: 'manual',
@@ -277,7 +420,7 @@ describe('reactTriggers: the list', () => {
 
   it('ignores a trigger turned off, which keeps its place in the list', () => {
     const { event, current } = motionChange(false, true);
-    const context = { stateOf: statesOf(current), now };
+    const context = { stateOf: statesOf(current), membersOf: resolveMembers, now };
     const off: AutomationTrigger = { ...turnsOn, isEnabled: false };
 
     expect(reactTriggers(list(off), event, context).fired).toBeNull();
@@ -295,7 +438,8 @@ describe('reactTriggers: the list', () => {
       'triggers.1',
       'triggers.2',
     ]);
-    expect(entitiesOfTriggers(list(turnsOn, sunset, dark, changed))).toEqual([
+    expect(entitiesOfTriggers(list(groupTurnsOn, sunset, dark, changed), resolveMembers)).toEqual([
+      hallMotion,
       motion,
       lux,
       SUN_ELEVATION_ENTITY_ID,
@@ -314,7 +458,13 @@ describe('reactTriggers: the sun', () => {
       current: entityState(sun, { sensor_numeric: { value: 12.6 } }),
     };
 
-    expect(reactTriggers(list(changed), event, { stateOf: statesOf(), now }).fired).toEqual({
+    expect(
+      reactTriggers(list(changed), event, {
+        stateOf: statesOf(),
+        membersOf: resolveMembers,
+        now,
+      }).fired,
+    ).toEqual({
       kind: 'sun',
       path: 'triggers.0',
       event: 'elevation_changed',
@@ -325,10 +475,25 @@ describe('reactTriggers: the sun', () => {
 });
 
 describe('triggerHoldsNow', () => {
-  it('says whether an entity is where a trigger waits for it, and nothing of an instant', () => {
-    const context = { stateOf: statesOf(motionState(true)), now };
+  it('says whether an entity or group holds where a trigger waits, and nothing of an instant', () => {
+    const context = { stateOf: statesOf(motionState(true)), membersOf: resolveMembers, now };
 
     expect(triggerHoldsNow(turnsOn, context)).toBe(true);
+    expect(triggerHoldsNow(groupTurnsOn, context)).toBe(true);
+    expect(
+      triggerHoldsNow(groupTurnsOn, {
+        stateOf: statesOf(motionState(false, motion), motionState(true, hallMotion)),
+        membersOf: resolveMembers,
+        now,
+      }),
+    ).toBe(true);
+    expect(
+      triggerHoldsNow(groupTurnsOn, {
+        stateOf: statesOf(motionState(false, motion), motionState(false, hallMotion)),
+        membersOf: resolveMembers,
+        now,
+      }),
+    ).toBe(false);
     expect(triggerHoldsNow({ ...turnsOn, change: { kind: 'state', to: 'off' } }, context)).toBe(
       false,
     );
@@ -337,6 +502,7 @@ describe('triggerHoldsNow', () => {
     expect(
       triggerHoldsNow(dark, {
         stateOf: statesOf(entityState(lux, { sensor_numeric: { value: 20 } })),
+        membersOf: resolveMembers,
         now,
       }),
     ).toBe(true);
@@ -363,7 +529,7 @@ describe('reactTriggers: a calendar', () => {
           occurrenceStart: '2026-11-24',
         },
       },
-      { stateOf: statesOf(), now },
+      { stateOf: statesOf(), membersOf: resolveMembers, now },
     ).fired;
 
     expect(fired).toEqual({
@@ -377,7 +543,7 @@ describe('reactTriggers: a calendar', () => {
   });
 
   it("ignores another trigger's moment and every change of an entity", () => {
-    const context = { stateOf: statesOf(), now };
+    const context = { stateOf: statesOf(), membersOf: resolveMembers, now };
 
     expect(reactTriggers(list(bins), { kind: 'time', path: 'triggers.1' }, context).fired).toBe(
       null,
@@ -387,9 +553,16 @@ describe('reactTriggers: a calendar', () => {
 });
 
 describe('reactTriggers: a device event', () => {
-  const remote = parseEntityId('event.hallway_remote');
-  const doorbell = parseEntityId('event.front_door');
-  const double: AutomationTrigger = { type: 'event', event: 'double_press', entityId: remote };
+  const double: AutomationTrigger = {
+    type: 'event',
+    event: 'double_press',
+    target: { kind: 'entity', entityId: remote },
+  };
+  const entryDouble: AutomationTrigger = {
+    type: 'event',
+    event: 'double_press',
+    target: { kind: 'area', areaKey: 'entry', domain: 'event', exclude: [] },
+  };
   const anyRing: AutomationTrigger = { type: 'event', event: 'ring' };
 
   /**
@@ -419,7 +592,7 @@ describe('reactTriggers: a device event', () => {
 
   const first = happened(remote, 'double_press', '2026-10-09T11:58:00.000Z');
   const again = happened(remote, 'double_press', '2026-10-09T11:59:30.000Z');
-  const context = { stateOf: statesOf(), now };
+  const context = { stateOf: statesOf(), membersOf: resolveMembers, now };
 
   it('fires on a new event of its type, the same type twice included', () => {
     expect(reactTriggers(list(double), reported(undefined, first), context).fired).toEqual({
@@ -442,12 +615,18 @@ describe('reactTriggers: a device event', () => {
     ).toBeNull();
   });
 
-  it('fires only on its type, its entity and what it must match', () => {
+  it('fires only on its type, its target members and what it must match', () => {
     const single = happened(remote, 'single_press', '2026-10-09T11:59:40.000Z');
     const other = happened(doorbell, 'double_press', '2026-10-09T11:59:40.000Z');
 
     expect(reactTriggers(list(double), reported(again, single), context).fired).toBeNull();
     expect(reactTriggers(list(double), reported(undefined, other), context).fired).toBeNull();
+    expect(reactTriggers(list(entryDouble), reported(undefined, other), context).fired).toEqual({
+      kind: 'event',
+      path: 'triggers.0',
+      entityId: doorbell,
+      event: 'double_press',
+    });
     expect(
       reactTriggers(
         list({ ...double, match: { eventType: 'single_press' } }),
@@ -457,7 +636,7 @@ describe('reactTriggers: a device event', () => {
     ).toBeNull();
   });
 
-  it('hears any entity when it names none, and watches only the one it names', () => {
+  it('hears any entity when it names no target, and watches only the target members', () => {
     const ring = happened(doorbell, 'ring', '2026-10-09T11:59:50.000Z');
 
     expect(reactTriggers(list(anyRing), reported(undefined, ring), context).fired).toEqual({
@@ -466,7 +645,10 @@ describe('reactTriggers: a device event', () => {
       entityId: doorbell,
       event: 'ring',
     });
-    expect(entitiesOfTriggers(list(double, anyRing))).toEqual([remote]);
+    expect(entitiesOfTriggers(list(entryDouble, anyRing), resolveMembers)).toEqual([
+      doorbell,
+      remote,
+    ]);
     expect(watchesAnyEvent(list(double))).toBe(false);
     expect(watchesAnyEvent(list(double, anyRing))).toBe(true);
   });

@@ -24,7 +24,19 @@ import {
   type ComparisonOperator,
   type EntityChange,
   type EntityState,
+  type Target,
 } from '@nebulahome/contracts';
+
+/**
+ * Builds the composite map key for a pending trigger hold.
+ *
+ * @param path - Trigger leaf path.
+ * @param entityId - Member entity id.
+ * @returns Composite hold key.
+ */
+export function holdKeyOf(path: string, entityId: string): string {
+  return `${path}|${entityId}`;
+}
 
 /** Something that happened. */
 export type TriggerEvent =
@@ -44,6 +56,7 @@ export type TriggerEvent =
   | {
       readonly kind: 'hold';
       readonly path: string;
+      readonly entityId: string;
 
       /** The token the entity was held in, which it must still be in. */
       readonly expectToken?: string | undefined;
@@ -54,6 +67,9 @@ export type TriggerEvent =
 export type TriggerContext = {
   /** The live state of an entity. */
   readonly stateOf: (entityId: string) => EntityState | undefined;
+
+  /** Resolves a target to its current member entity ids. */
+  readonly membersOf: (target: Target) => readonly string[];
 
   /** Now. */
   readonly now: Date;
@@ -68,6 +84,7 @@ export type TriggerLeafRef = {
 /** A hold to start: fire this trigger after `ms` if it is still satisfied then. */
 export type HoldIntent = {
   readonly path: string;
+  readonly entityId: string;
   readonly ms: number;
 
   /** The state token the entity must still be in, for a state change. */
@@ -82,7 +99,7 @@ export type TriggerReaction = {
   /** Holds to start. */
   readonly holds: readonly HoldIntent[];
 
-  /** Paths of holds to cancel: the entity left the state it was held in. */
+  /** Composite hold keys (`${path}|${entityId}`) to cancel: the entity left its held state. */
   readonly cancels: readonly string[];
 };
 
@@ -118,16 +135,24 @@ export function triggerLeaves(
  * how it hears the change.
  *
  * @param triggers - The triggers.
+ * @param membersOf - Resolves a target to its current member entity ids.
  * @returns Each entity once.
  */
-export function entitiesOfTriggers(triggers: readonly AutomationTrigger[]): string[] {
+export function entitiesOfTriggers(
+  triggers: readonly AutomationTrigger[],
+  membersOf: (target: Target) => readonly string[],
+): string[] {
   const found = new Set<string>();
 
   for (const { leaf } of triggerLeaves(triggers)) {
     if (leaf.type === 'entity') {
-      found.add(leaf.entityId);
-    } else if (leaf.type === 'event' && typeof leaf.entityId === 'string') {
-      found.add(leaf.entityId);
+      for (const entityId of membersOf(leaf.target)) {
+        found.add(entityId);
+      }
+    } else if (leaf.type === 'event' && leaf.target !== undefined) {
+      for (const entityId of membersOf(leaf.target)) {
+        found.add(entityId);
+      }
     } else if (leaf.type === 'sun' && leaf.event === 'elevation_changed') {
       found.add(SUN_ELEVATION_ENTITY_ID);
     }
@@ -140,11 +165,11 @@ export function entitiesOfTriggers(triggers: readonly AutomationTrigger[]): stri
  * Whether a list of triggers waits for a device event from any entity, so hears every event entity.
  *
  * @param triggers - The triggers.
- * @returns True when one names no entity.
+ * @returns True when one names no target.
  */
 export function watchesAnyEvent(triggers: readonly AutomationTrigger[]): boolean {
   return triggerLeaves(triggers).some(
-    ({ leaf }) => leaf.type === 'event' && (leaf.entityId ?? null) === null,
+    ({ leaf }) => leaf.type === 'event' && leaf.target === undefined,
   );
 }
 
@@ -259,11 +284,37 @@ function hasHeld(state: EntityState, forMs: number | null | undefined, now: Date
 }
 
 /**
+ * Whether one member satisfies an entity trigger right now.
+ *
+ * @param leaf - The entity trigger.
+ * @param entityId - The member entity id.
+ * @param context - The house.
+ * @returns True when that member holds now.
+ */
+function entityMemberHoldsNow(
+  leaf: EntityTrigger,
+  entityId: string,
+  context: TriggerContext,
+): boolean {
+  const state = context.stateOf(entityId);
+
+  if (state === undefined) {
+    return false;
+  }
+
+  if (leaf.change.kind === 'numeric') {
+    return numericHolds(leaf.change, state) && hasHeld(state, leaf.forMs, context.now);
+  }
+
+  return tokenOf(state) === leaf.change.to && hasHeld(state, leaf.forMs, context.now);
+}
+
+/**
  * Whether what an entity trigger waits for holds right now - for a test from the editor.
  *
- * A state change with a `to` holds while the entity is in that state (for long enough); a number
- * while the comparison holds. A change to any state, and every other kind of trigger, is an
- * instant rather than a condition: null.
+ * A state change with a `to` holds while any member is in that state (for long enough); a number
+ * while any member satisfies the comparison. A change to any state, and every other kind of
+ * trigger, is an instant rather than a condition: null.
  *
  * @param leaf - The trigger.
  * @param context - The house.
@@ -274,30 +325,23 @@ export function triggerHoldsNow(leaf: AutomationTrigger, context: TriggerContext
     return null;
   }
 
-  const state = context.stateOf(leaf.entityId);
-
-  if (leaf.change.kind === 'numeric') {
-    return (
-      state !== undefined &&
-      numericHolds(leaf.change, state) &&
-      hasHeld(state, leaf.forMs, context.now)
-    );
-  }
-
-  const { to } = leaf.change;
-
-  if (to === undefined || to === null || to === '') {
+  if (
+    leaf.change.kind === 'state' &&
+    (leaf.change.to === undefined || leaf.change.to === null || leaf.change.to === '')
+  ) {
     return null;
   }
 
-  return state !== undefined && tokenOf(state) === to && hasHeld(state, leaf.forMs, context.now);
+  return context
+    .membersOf(leaf.target)
+    .some((entityId) => entityMemberHoldsNow(leaf, entityId, context));
 }
 
 /** How one trigger reacted to an event. */
 type LeafReaction = {
   readonly fires: AutomationRunTrigger | null;
   readonly hold?: HoldIntent;
-  readonly cancel?: boolean;
+  readonly cancel?: string;
 };
 
 /** A trigger that did nothing. */
@@ -322,22 +366,23 @@ function reactState(
   const now = tokenOf(event.current);
   const wantsHold = (leaf.forMs ?? 0) > 0;
 
+  const key = holdKeyOf(ref.path, event.entityId);
   // Whatever else happens, a hold whose entity has left the state it was held in is over.
   const cancel = wantsHold && !accepts(change.to, now);
 
   if (event.previous === undefined || was === now || now === undefined) {
-    return cancel ? { fires: null, cancel } : NOTHING;
+    return cancel ? { fires: null, cancel: key } : NOTHING;
   }
 
   if (!accepts(change.from, was) || !accepts(change.to, now)) {
-    return cancel ? { fires: null, cancel } : NOTHING;
+    return cancel ? { fires: null, cancel: key } : NOTHING;
   }
 
   if (wantsHold) {
     return {
       fires: null,
-      cancel: true,
-      hold: { path: ref.path, ms: leaf.forMs ?? 0, expectToken: now },
+      cancel: key,
+      hold: { path: ref.path, entityId: event.entityId, ms: leaf.forMs ?? 0, expectToken: now },
     };
   }
 
@@ -345,7 +390,7 @@ function reactState(
     fires: {
       kind: 'entity',
       path: ref.path,
-      entityId: leaf.entityId,
+      entityId: event.entityId,
       ...(was === undefined ? {} : { from: was }),
       to: now,
     },
@@ -370,8 +415,10 @@ function reactNumeric(
   const holdsNow = numericHolds(change, event.current);
   const wantsHold = (leaf.forMs ?? 0) > 0;
 
+  const key = holdKeyOf(ref.path, event.entityId);
+
   if (!holdsNow) {
-    return wantsHold ? { fires: null, cancel: true } : NOTHING;
+    return wantsHold ? { fires: null, cancel: key } : NOTHING;
   }
 
   // Coming back from unreachable is not crossing a threshold.
@@ -384,7 +431,11 @@ function reactNumeric(
   }
 
   if (wantsHold) {
-    return { fires: null, cancel: true, hold: { path: ref.path, ms: leaf.forMs ?? 0 } };
+    return {
+      fires: null,
+      cancel: key,
+      hold: { path: ref.path, entityId: event.entityId, ms: leaf.forMs ?? 0 },
+    };
   }
 
   const value = numericReadingOf(event.current.state);
@@ -393,7 +444,7 @@ function reactNumeric(
     fires: {
       kind: 'entity',
       path: ref.path,
-      entityId: leaf.entityId,
+      entityId: event.entityId,
       ...(value === undefined ? {} : { value }),
     },
   };
@@ -441,7 +492,7 @@ export function eventTriggerDetail(
   leaf: EventTrigger,
   state: EntityState | undefined,
 ): { readonly detail: string } | { readonly problem: string } {
-  if ((leaf.entityId ?? null) === null) {
+  if (leaf.target === undefined) {
     return { detail: `Fires each time any entity reports ${leaf.event}` };
   }
 
@@ -475,11 +526,11 @@ function reactHold(
 ): LeafReaction {
   const { leaf } = ref;
 
-  if (leaf.type !== 'entity') {
+  if (leaf.type !== 'entity' || !context.membersOf(leaf.target).includes(event.entityId)) {
     return NOTHING;
   }
 
-  const state = context.stateOf(leaf.entityId);
+  const state = context.stateOf(event.entityId);
 
   if (leaf.change.kind === 'state') {
     const token = tokenOf(state);
@@ -489,7 +540,7 @@ function reactHold(
       (event.expectToken === undefined || event.expectToken === token);
 
     return isStill
-      ? { fires: { kind: 'entity', path: ref.path, entityId: leaf.entityId, to: token } }
+      ? { fires: { kind: 'entity', path: ref.path, entityId: event.entityId, to: token } }
       : NOTHING;
   }
 
@@ -500,7 +551,7 @@ function reactHold(
         fires: {
           kind: 'entity',
           path: ref.path,
-          entityId: leaf.entityId,
+          entityId: event.entityId,
           ...(value === undefined ? {} : { value }),
         },
       }
@@ -520,13 +571,16 @@ function react(ref: TriggerLeafRef, event: TriggerEvent, context: TriggerContext
 
   switch (event.kind) {
     case 'state': {
-      if (leaf.type === 'entity' && leaf.entityId === event.entityId) {
+      if (leaf.type === 'entity' && context.membersOf(leaf.target).includes(event.entityId)) {
         return leaf.change.kind === 'state'
           ? reactState(ref, leaf, leaf.change, event)
           : reactNumeric(ref, leaf, leaf.change, event);
       }
 
-      if (leaf.type === 'event' && (leaf.entityId ?? event.entityId) === event.entityId) {
+      if (
+        leaf.type === 'event' &&
+        (leaf.target === undefined || context.membersOf(leaf.target).includes(event.entityId))
+      ) {
         return reactEvent(ref, leaf, event);
       }
 
@@ -608,8 +662,8 @@ export function reactTriggers(
   for (const ref of triggerLeaves(triggers)) {
     const reaction = react(ref, event, context);
 
-    if (reaction.cancel === true) {
-      cancels.push(ref.path);
+    if (reaction.cancel !== undefined) {
+      cancels.push(reaction.cancel);
     }
 
     if (reaction.hold !== undefined) {

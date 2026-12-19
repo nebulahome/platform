@@ -12,6 +12,7 @@ import {
   parseEntityId,
   type CapabilityState,
   type EntityId,
+  type OnFailure,
 } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
 
@@ -26,7 +27,7 @@ export type SceneRecord = {
   readonly id: string;
   readonly key: string;
   readonly name: string;
-  readonly rollbackOnPartialFailure: boolean;
+  readonly onFailure: OnFailure;
   readonly members: readonly SceneMemberRecord[];
 
   /** What is stored as members still waiting for an entity; a scene with any is not applied. */
@@ -53,7 +54,7 @@ export async function loadScene(db: Database, ref: SceneRef): Promise<SceneRecor
       id: scenes.id,
       key: scenes.key,
       name: scenes.name,
-      rollbackOnPartialFailure: scenes.rollbackOnPartialFailure,
+      onFailure: scenes.onFailure,
       unresolvedMembers: scenes.unresolvedMembers,
     })
     .from(scenes)

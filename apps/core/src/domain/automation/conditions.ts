@@ -19,6 +19,7 @@ import {
   isBlockEnabled,
   isConditionGroup,
   isSunPhase,
+  MAX_TARGET_MEMBERS,
   numericReadingOf,
   stateTokenOf,
   sunState,
@@ -27,6 +28,8 @@ import {
   type ConditionNode,
   type EntityState,
   type GeoPosition,
+  type Target,
+  type TraceEntity,
 } from '@nebulahome/contracts';
 
 import { isInTimeCondition, zonedParts } from './house-time.js';
@@ -35,6 +38,7 @@ import { compare } from './trigger-match.js';
 /** What the checks can see of the house. */
 export type ConditionContext = {
   readonly stateOf: (entityId: string) => EntityState | undefined;
+  readonly membersOf: (target: Target) => readonly string[];
   readonly now: Date;
   readonly timeZone: string;
 
@@ -47,7 +51,7 @@ export type ConditionStep = {
   readonly path: string;
   readonly type: string;
   readonly result: 'true' | 'false' | 'failed' | 'skipped';
-  readonly entityId?: string;
+  readonly entities?: TraceEntity[];
   readonly detail?: string;
   readonly error?: string;
 };
@@ -107,7 +111,6 @@ function step(path: string, leaf: ConditionLeaf, value: boolean, detail: string)
     path,
     type: leaf.type,
     result: value ? 'true' : 'false',
-    ...('entityId' in leaf ? { entityId: leaf.entityId } : {}),
     detail,
   };
 }
@@ -192,31 +195,69 @@ function evaluateEntity(
   leaf: Extract<ConditionLeaf, { type: 'entity' }>,
   context: ConditionContext,
 ): ConditionStep {
-  const state = context.stateOf(leaf.entityId);
+  const members = context.membersOf(leaf.target);
 
-  if (leaf.match.kind === 'state') {
-    const token = state === undefined ? undefined : stateTokenOf(state.state, state.isAvailable);
-
-    return step(
+  if (members.length > MAX_TARGET_MEMBERS) {
+    return {
       path,
-      leaf,
-      token !== undefined && leaf.match.states.includes(token),
-      `is ${token ?? 'unknown'}`,
-    );
+      type: leaf.type,
+      result: 'failed',
+      error: `The target holds ${String(members.length)} entities; a block checks at most ${String(MAX_TARGET_MEMBERS)}.`,
+    };
   }
 
-  const reading = state?.isAvailable === true ? numericReadingOf(state.state) : undefined;
-
-  if (reading === undefined) {
-    return step(path, leaf, false, 'has no reading');
+  if (members.length === 0) {
+    return {
+      path,
+      type: leaf.type,
+      result: 'false',
+      detail: 'no entity to check',
+    };
   }
 
-  return step(
+  const outcomes = members.map((entityId) => {
+    const state = context.stateOf(entityId);
+
+    if (leaf.match.kind === 'state') {
+      const token = state === undefined ? undefined : stateTokenOf(state.state, state.isAvailable);
+
+      return {
+        entityId,
+        matched: token !== undefined && leaf.match.states.includes(token),
+        detail: `is ${token ?? 'unknown'}`,
+      };
+    }
+
+    const reading = state?.isAvailable === true ? numericReadingOf(state.state) : undefined;
+
+    if (reading === undefined) {
+      return { entityId, matched: false, detail: 'has no reading' };
+    }
+
+    return {
+      entityId,
+      matched: compare(leaf.match.operator, reading, leaf.match.value),
+      detail: `reads ${String(reading)}`,
+    };
+  });
+
+  const matchCount = outcomes.filter((entry) => entry.matched).length;
+  const value = leaf.members === 'any' ? matchCount > 0 : matchCount === outcomes.length;
+  const first = outcomes[0];
+
+  return {
     path,
-    leaf,
-    compare(leaf.match.operator, reading, leaf.match.value),
-    `reads ${String(reading)}`,
-  );
+    type: leaf.type,
+    result: value ? 'true' : 'false',
+    entities: outcomes.map((entry) => ({
+      entityId: entry.entityId,
+      result: entry.matched ? 'true' : 'false',
+    })),
+    detail:
+      outcomes.length === 1 && first !== undefined
+        ? first.detail
+        : `${String(matchCount)} of ${String(outcomes.length)} match`,
+  };
 }
 
 /**
@@ -390,14 +431,20 @@ export function evaluateConditions(
  * The entities a list of conditions reads, so a wait can listen for them.
  *
  * @param nodes - The conditions.
+ * @param membersOf - Resolves a target to its current member entity ids.
  * @returns Each entity once.
  */
-export function entitiesOfConditions(nodes: readonly ConditionNode[]): string[] {
+export function entitiesOfConditions(
+  nodes: readonly ConditionNode[],
+  membersOf: (target: Target) => readonly string[],
+): string[] {
   const found = new Set<string>();
 
   for (const leaf of conditionLeavesOf(nodes)) {
     if (leaf.type === 'entity') {
-      found.add(leaf.entityId);
+      for (const entityId of membersOf(leaf.target)) {
+        found.add(entityId);
+      }
     } else if (leaf.type === 'expression') {
       for (const entityId of Object.values(leaf.variables ?? {})) {
         found.add(entityId);

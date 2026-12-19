@@ -24,11 +24,14 @@ import { resolveDataLayout } from '@nebulahome/config';
 import {
   BLUETOOTH_COMMAND_TIMEOUT_MS,
   busSubjects,
+  libraryEventSchema,
+  targetHouseFromRows,
   updateEventSchema,
   type EntityId,
+  type LibraryKind,
   type StateReport,
 } from '@nebulahome/contracts';
-import { secretsKeyFrom, type Database } from '@nebulahome/db';
+import { readTargetHouseRows, secretsKeyFrom, type Database } from '@nebulahome/db';
 import { openGeo } from '@nebulahome/geoip';
 import { withTraceId, type PlatformLogger } from '@nebulahome/logging';
 
@@ -38,6 +41,7 @@ import { AliasCatalog } from './domain/alias-catalog.js';
 import { ChangeAttribution } from './domain/change-attribution.js';
 import { EntityDirectory, type EntityRecord } from './domain/entity-directory.js';
 import { EntityRegistry, type IngestResult } from './domain/entity-registry.js';
+import { HouseIndex } from './domain/house-index.js';
 import { PackageTypes } from './domain/package-types.js';
 import { TelemetrySampler } from './domain/telemetry-sampler.js';
 import { loadHouse } from './persistence/automation-store.js';
@@ -86,6 +90,15 @@ import { UpdatingSources } from './services/updating-sources.js';
 
 /** How often the location data is read again, in case `api` downloaded a new copy. */
 const GEO_REFRESH_MS = 60_000;
+
+/** Library event kinds that can change target membership or area/tag existence. */
+const HOUSE_KINDS: ReadonlySet<LibraryKind> = new Set([
+  'areas',
+  'tags',
+  'entities',
+  'devices',
+  'aliases',
+]);
 
 /** What the service is built from. */
 export type CoreServiceOptions = {
@@ -137,6 +150,8 @@ export class CoreService {
   readonly #shutdown = new AbortController();
 
   #directory = new EntityDirectory();
+  #houseIndex: HouseIndex | undefined;
+  #unsubscribeDirectory: (() => void) | undefined;
   #aliases = new AliasCatalog();
   #aliasEngine: AliasEngine | undefined;
   #aliasCode: AliasCodeRuntime | undefined;
@@ -474,11 +489,25 @@ export class CoreService {
     this.#geoRefresh.unref();
     this.#firewallTraffic = new FirewallTrafficService({ client, db, geo, logger });
 
+    const houseIndex = new HouseIndex(
+      async () => targetHouseFromRows(await readTargetHouseRows(db)),
+      (error) => {
+        logger.warn({ err: error }, 'Could not reload the house index');
+      },
+    );
+
+    this.#houseIndex = houseIndex;
+    await houseIndex.reload();
+    this.#unsubscribeDirectory = this.#directory.onChange(() => {
+      houseIndex.scheduleReload();
+    });
+
     const automationEngine = new AutomationEngine({
       db,
       client,
       registry: this.#registry,
       directory: this.#directory,
+      house: houseIndex,
       dispatcher,
       scenes: sceneEngine,
       logger,
@@ -510,6 +539,13 @@ export class CoreService {
 
     this.#subscriptions = [
       this.#firewallTraffic.start(),
+      client.subscribe(busSubjects.libraryEvent(), libraryEventSchema, (event) => {
+        if (HOUSE_KINDS.has(event.kind)) {
+          houseIndex.scheduleReload();
+        }
+
+        return Promise.resolve();
+      }),
       client.subscribe(busSubjects.updateEvent(), updateEventSchema, (event) => {
         for (const source of event.sources) {
           if (event.phase === 'start') {
@@ -643,6 +679,9 @@ export class CoreService {
     }
 
     this.#subscriptions = [];
+    this.#unsubscribeDirectory?.();
+    this.#unsubscribeDirectory = undefined;
+    this.#houseIndex?.stop();
     this.#updating?.clear();
     this.#systemMonitor?.stop();
     this.#aliasEngine?.stop();

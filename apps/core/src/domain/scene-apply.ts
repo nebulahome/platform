@@ -12,21 +12,24 @@
  */
 import {
   commandsForTargetState,
-  restoreStateFor,
   type ApplySceneReply,
   type CapabilityName,
   type CapabilityState,
   type EntityId,
   type JsonObject,
+  type OnFailure,
   type SceneSentCommand,
   type SceneSkip,
 } from '@nebulahome/contracts';
 
-/** How many members are commanded at once. */
-export const SCENE_APPLY_CONCURRENCY = 4;
-
-/** How long a rollback may take, counted from when it starts. */
-export const SCENE_ROLLBACK_MS = 10_000;
+import {
+  FAN_OUT_CONCURRENCY,
+  forEachConcurrently,
+  rollBack,
+  ROLLBACK_NO_STATE_ERROR,
+  ROLLED_BACK_DETAIL,
+  shortError,
+} from './fan-out.js';
 
 /** One member, with what it was before the apply. */
 export type SceneApplyMember = {
@@ -40,7 +43,7 @@ export type SceneApplyMember = {
 /** The scene, as the procedure needs it. */
 export type SceneApplyPlan = {
   readonly sceneId: string;
-  readonly rollbackOnPartialFailure: boolean;
+  readonly onFailure: OnFailure;
   readonly members: readonly SceneApplyMember[];
 };
 
@@ -115,7 +118,7 @@ export async function applyScenePlan(
     }
   };
 
-  await forEachConcurrently(plan.members, SCENE_APPLY_CONCURRENCY, async (member, index) => {
+  await forEachConcurrently(plan.members, FAN_OUT_CONCURRENCY, async (member, index) => {
     const outcome = outcomes[index];
 
     if (outcome === undefined) {
@@ -146,49 +149,44 @@ export async function applyScenePlan(
     }
   });
 
-  if (plan.rollbackOnPartialFailure && outcomes.some((outcome) => !outcome.ok)) {
-    // Its own time: an apply that failed by running out of it must still be put back.
-    const rollbackEnds = Date.now() + SCENE_ROLLBACK_MS;
-    /**
-     * Whether the rollback is out of time.
-     *
-     * @returns True past its budget.
-     */
-    const isRollbackOver = (): boolean => Date.now() > rollbackEnds;
+  if (plan.onFailure === 'rollback' && outcomes.some((outcome) => !outcome.ok)) {
+    const outcomesByEntity = new Map(outcomes.map((outcome) => [outcome.entityId, outcome]));
     // A member is put back once any command reached it: one whose second command failed has
     // still changed.
-    const touched = outcomes.map((outcome) => outcome.sent.length > 0);
-
-    await forEachConcurrently(plan.members, SCENE_APPLY_CONCURRENCY, async (member, index) => {
+    const toRollBack = plan.members.flatMap((member, index) => {
       const outcome = outcomes[index];
 
-      if (outcome === undefined || touched[index] !== true) {
-        return;
+      if (outcome === undefined || outcome.sent.length === 0) {
+        return [];
       }
 
-      const restore =
-        member.before === undefined ? {} : restoreStateFor(member.before, member.targetState);
-      const commands = commandsForTargetState(restore);
+      return [{ entityId: member.entityId, before: member.before, touched: member.targetState }];
+    });
+    const rollbackResults = await rollBack(toRollBack, async (entityId, capability, command) => {
+      await ports.send(entityId, capability, command);
+      outcomesByEntity.get(entityId)?.sent.push({ capability, command });
+    });
+
+    for (const [entityId, result] of rollbackResults) {
+      const outcome = outcomesByEntity.get(entityId);
+
+      if (outcome === undefined) {
+        continue;
+      }
+
       const wasOk = outcome.ok;
 
       outcome.ok = false;
 
-      if (commands.length === 0) {
+      if (result.ok) {
+        outcome.error = wasOk ? ROLLED_BACK_DETAIL : outcome.error;
+      } else if (result.error === ROLLBACK_NO_STATE_ERROR) {
         // A member that failed keeps saying why.
-        outcome.error = wasOk
-          ? 'Could not roll back: no earlier state to return to'
-          : outcome.error;
-
-        return;
+        outcome.error = wasOk ? result.error : outcome.error;
+      } else {
+        outcome.error = result.error ?? outcome.error;
       }
-
-      try {
-        await send(outcome, commands, isRollbackOver);
-        outcome.error = wasOk ? 'Rolled back after partial failure' : outcome.error;
-      } catch (error: unknown) {
-        outcome.error = `Rollback failed: ${shortError(error)}`;
-      }
-    });
+    }
   }
 
   const applied = outcomes.filter((outcome) => outcome.ok).length;
@@ -204,47 +202,4 @@ export async function applyScenePlan(
       sent: outcome.sent,
     })),
   };
-}
-
-/**
- * A short sentence for a failed command, fit for a result field rather than a log line.
- *
- * @param error - What was thrown.
- * @returns The message.
- */
-function shortError(error: unknown): string {
-  return error instanceof Error && error.message.length > 0 ? error.message : 'Command failed';
-}
-
-/**
- * Runs a job over every item, a few at a time.
- *
- * @param items - What to work through.
- * @param concurrency - How many at once.
- * @param job - What to do with each, given its index.
- */
-async function forEachConcurrently<T>(
-  items: readonly T[],
-  concurrency: number,
-  job: (item: T, index: number) => Promise<void>,
-): Promise<void> {
-  let next = 0;
-
-  /** Takes items until there are none left. */
-  const worker = async (): Promise<void> => {
-    while (next < items.length) {
-      const index = next;
-      const item = items[index];
-
-      next += 1;
-
-      if (item !== undefined) {
-        // One after another on purpose: this worker is one lane of a few.
-        // eslint-disable-next-line no-await-in-loop -- see above
-        await job(item, index);
-      }
-    }
-  };
-
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
 }

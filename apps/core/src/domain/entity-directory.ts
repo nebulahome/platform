@@ -98,6 +98,21 @@ export function isLinked(record: EntityRecord): boolean {
 /** Every entity's configuration, indexed by the identifier the bus uses. */
 export class EntityDirectory {
   readonly #records = new Map<EntityId, EntityRecord>();
+  readonly #listeners = new Set<() => void>();
+
+  /**
+   * Subscribes to directory additions, replacements, and removals.
+   *
+   * @param listener - Called after `set` or a removing `remove`.
+   * @returns A function that unsubscribes the listener.
+   */
+  public onChange(listener: () => void): () => void {
+    this.#listeners.add(listener);
+
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
 
   /**
    * How many entities are configured.
@@ -115,6 +130,7 @@ export class EntityDirectory {
    */
   public set(record: EntityRecord): void {
     this.#records.set(record.entityId, record);
+    this.#notify();
   }
 
   /**
@@ -176,7 +192,20 @@ export class EntityDirectory {
    * @returns True when it was there to forget.
    */
   public remove(entityId: EntityId): boolean {
-    return this.#records.delete(entityId);
+    const removed = this.#records.delete(entityId);
+
+    if (removed) {
+      this.#notify();
+    }
+
+    return removed;
+  }
+
+  /** Notifies registered change listeners. */
+  #notify(): void {
+    for (const listener of [...this.#listeners]) {
+      listener();
+    }
   }
 
   /**

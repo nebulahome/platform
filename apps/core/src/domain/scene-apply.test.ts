@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseEntityId, type CapabilityName, type JsonObject } from '@nebulahome/contracts';
+import {
+  parseEntityId,
+  type CapabilityName,
+  type JsonObject,
+  type OnFailure,
+} from '@nebulahome/contracts';
 
 import { applyScenePlan, type SceneApplyMember } from './scene-apply.js';
 
@@ -43,13 +48,13 @@ function port(failing: readonly string[] = []): {
  * A scene around some members.
  *
  * @param members - The members.
- * @param rollbackOnPartialFailure - Whether to roll back.
+ * @param onFailure - What happens on partial failure.
  * @returns The plan.
  */
-function plan(members: SceneApplyMember[], rollbackOnPartialFailure = false) {
+function plan(members: SceneApplyMember[], onFailure: OnFailure = 'partial') {
   return {
     sceneId: '00000000-0000-4000-8000-000000000001',
-    rollbackOnPartialFailure,
+    onFailure,
     members,
   };
 }
@@ -106,7 +111,7 @@ describe('applyScenePlan', () => {
 
   it('rolls back the members that succeeded when the scene asks', async () => {
     const ports = port([lamp]);
-    const reply = await applyScenePlan(plan(evening, true), [], ports);
+    const reply = await applyScenePlan(plan(evening, 'rollback'), [], ports);
 
     expect(reply).toMatchObject({ applied: 0, failed: 2 });
     expect(reply.members[0]?.error).toBe('Rolled back after partial failure');
@@ -129,7 +134,7 @@ describe('applyScenePlan', () => {
             before: undefined,
           },
         ],
-        true,
+        'rollback',
       ),
       [],
       port([door]),
@@ -153,7 +158,7 @@ describe('applyScenePlan', () => {
     // changed all the same, and a rollback cannot be refused for the time the apply used up.
     const sent: string[] = [];
     let commands = 0;
-    const reply = await applyScenePlan(plan([evening[0]!], true), [], {
+    const reply = await applyScenePlan(plan([evening[0]!], 'rollback'), [], {
       send: (entityId, capability, command) => {
         commands += 1;
         sent.push(`${capability}:${JSON.stringify(command['command'])}`);
