@@ -205,6 +205,7 @@ export {
 } from './components/modal.js';
 export { isMotionReduced, playMotion } from './lib/motion.js';
 export { markMatch } from './lib/mark-match.js';
+export { pickedSummary, type PickedSummary } from './lib/picked-summary.js';
 export { foldForSearch, matchesQuery, queryWords } from './lib/search-text.js';
 export { PAGE_CRUMB, PageHeader, type PageHeaderProps } from './components/page-header.js';
 export { FileDrop, type FileDropProps } from './components/file-drop.js';
