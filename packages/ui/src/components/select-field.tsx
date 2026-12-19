@@ -65,6 +65,9 @@ export type SelectOption = {
 
   /** One line under its name in the list, saying what choosing it means. */
   readonly note?: string;
+
+  /** Short count or detail shown after the label in the closed field and at the row's end. */
+  readonly meta?: string;
 };
 
 /** What the field needs. */
@@ -391,6 +394,11 @@ export function SelectField(props: SelectFieldProps) {
                     ? (chosen?.label ?? '')
                     : `${chosen.group} › ${chosen.label}`}
                 </span>
+                {chosen?.meta === undefined ? null : (
+                  <span className="shrink-0 text-foreground-subtle tabular-nums">
+                    {chosen.meta}
+                  </span>
+                )}
                 {hasNote && chosen?.note !== undefined ? (
                   <span className="ml-auto max-w-[46%] shrink truncate text-caption text-foreground-subtle">
                     {chosen.note}
@@ -473,6 +481,11 @@ export function SelectField(props: SelectFieldProps) {
                             <span className="text-caption font-normal text-foreground-subtle">
                               {option.note}
                             </span>
+                          </span>
+                        )}
+                        {option.meta === undefined ? null : (
+                          <span className="ml-auto shrink-0 font-normal text-foreground-subtle tabular-nums">
+                            {option.meta}
                           </span>
                         )}
                       </li>,
