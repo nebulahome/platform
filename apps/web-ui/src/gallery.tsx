@@ -16,12 +16,10 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import {
   composeEntityId,
   TAG_COLORS,
-  withChoice,
   type ApiPackage,
   type IntegrationKind,
   type IntegrationVendorView,
   type TagColor,
-  type Target,
 } from '@nebulahome/contracts';
 import {
   AppIcon,
@@ -144,8 +142,6 @@ import { ModbusBrokerPage } from '@/routes/library/broker-modbus-page';
 import { DeviceDialog } from '@/routes/library/device-dialog';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { EntityField } from '@/routes/library/entity-field';
-import { PICK } from '@/routes/library/targets/pick';
-import { TargetField } from '@/routes/library/targets/target-field';
 import { WaysTag } from '@/routes/library/transport-marks';
 import { ListenerCallout, PassedOverPanel } from '@/routes/library/vendor-hearing';
 import { PairingButton, PairingPanel, type PairingState } from '@/routes/library/vendor-pairing';
@@ -174,6 +170,7 @@ import {
   ScenePageSample,
 } from './gallery-automations';
 import { DeviceParentingSamples } from './gallery-parenting';
+import { TargetsSamples } from './gallery-targets';
 
 import './styles/globals.css';
 
@@ -1049,11 +1046,6 @@ function Gallery() {
   const [kelvin, setKelvin] = useState(3200);
   const [target, setTarget] = useState(21.5);
   const [picked, setPicked] = useState('light.desk');
-  const [pickedTarget, setPickedTarget] = useState<Target | null>({
-    kind: 'area',
-    areaKey: 'kitchen',
-    exclude: [],
-  });
   const [formula, setFormula] = useState('(t1 + t2) / 2 >= 21 ? t1 : t3');
   const [pickerCache] = useState(housePickerCache);
   const [query, setQuery] = useState('citta');
@@ -1871,7 +1863,7 @@ function Gallery() {
 
         <Section
           title="Targets"
-          note="Every field that holds an entity or a group opens the configurable target picker: entities, rooms, floors, the house, and tags."
+          note="Every P1.2 face (medium and compact), missing and fallback states, all PICK presets, DomainField (2 and 7 domains), ExcludeField (3 and 6 members), WhichOnesField, and OnFailureField."
         >
           <QueryClientProvider client={pickerCache}>
             <div className="flex w-full flex-col gap-4">
@@ -1893,33 +1885,9 @@ function Gallery() {
                   onChange={setPicked}
                 />
               </div>
-              <div className="w-90">
-                <TargetField
-                  label="Target"
-                  pick={PICK.anything}
-                  isOptional
-                  value={pickedTarget}
-                  onChange={(choice) => {
-                    setPickedTarget(
-                      choice === null ? null : withChoice(pickedTarget, choice, undefined),
-                    );
-                  }}
-                />
-              </div>
-              <div className="w-90">
-                <TargetField
-                  label="Group only"
-                  pick={PICK.groups}
-                  value={{ kind: 'tag', tagKey: 'energy', exclude: [] }}
-                  onChange={(choice) => {
-                    if (choice !== null) {
-                      setPickedTarget(withChoice(null, choice, undefined));
-                    }
-                  }}
-                />
-              </div>
             </div>
           </QueryClientProvider>
+          <TargetsSamples />
         </Section>
 
         <Section

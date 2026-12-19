@@ -818,7 +818,8 @@ function IconFieldDemo() {
 }
 
 /**
- * EntityField: chosen, optional and empty, limited to some domains, compact, and its states.
+ * EntityField: default medium (38 px), optional and empty, limited to some domains, compact
+ * (30 px), and its states. Live state is always shown on the right.
  *
  * @returns The examples.
  */
@@ -828,8 +829,13 @@ function EntityFieldDemo() {
 
   return (
     <>
-      <Example label="value · isOptional · domains · pickerTitle" isFields>
-        <EntityField label="Entity" value={entityId} onChange={setEntityId} />
+      <Example label="default medium (38 px) · isOptional · domains · pickerTitle" isFields>
+        <EntityField
+          label="Entity"
+          value={entityId}
+          onChange={setEntityId}
+          hint="default size: medium (38 px); reading on the right"
+        />
         <EntityField label="Optional" isOptional value={sensor} onChange={setSensor} />
         <EntityField
           label="Sensors only"
@@ -849,8 +855,14 @@ function EntityFieldDemo() {
           hint="accept: deviceClass is power (1.11)"
         />
       </Example>
-      <Example label="size · error · disabled" isFields>
-        <EntityField label="Compact" size="compact" value={entityId} onChange={setEntityId} />
+      <Example label="compact (30 px) · error · disabled" isFields>
+        <EntityField
+          label="Compact"
+          size="compact"
+          value={entityId}
+          onChange={setEntityId}
+          hint={'size="compact" (30 px)'}
+        />
         <EntityField label="Entity" value="" onChange={setEntityId} error="Choose an entity." />
         <EntityField label="Disabled" value={entityId} onChange={setEntityId} disabled />
       </Example>
@@ -883,7 +895,7 @@ function DeviceFieldDemo() {
 }
 
 /**
- * EntityPicker: the dialog on its own, for one entity and for several.
+ * EntityPicker: the target picker dialog on its own, for one entity or several.
  *
  * @returns The examples.
  */
@@ -1494,11 +1506,13 @@ const COMPONENTS: Record<ComponentName, Entry | ShownWith<ComponentName>> = {
   },
   EntityField: {
     since: '1.7',
-    about: 'One entity of the house, from the interface’s entity picker.',
+    about:
+      'One entity of the house, from the interface’s target picker. Defaults to medium (38 px); live state shows on the right.',
     code: `<EntityField label="Light" value={entityId} onChange={setEntityId}
   domains={['light']} isOptional pickerTitle="Which light?" />
 <EntityField label="Grid power" value={entityId} onChange={setEntityId}
-  domains={['sensor']} accept={(entity) => entity.deviceClass === 'power'} />`,
+  domains={['sensor']} accept={(entity) => entity.deviceClass === 'power'} />
+<EntityField label="Compact" size="compact" value={entityId} onChange={setEntityId} />`,
     demo: EntityFieldDemo,
   },
   DeviceField: {
@@ -1511,7 +1525,7 @@ const COMPONENTS: Record<ComponentName, Entry | ShownWith<ComponentName>> = {
   },
   EntityPicker: {
     since: '1.7',
-    about: 'The entity picker’s dialog on its own, for one entity or several.',
+    about: 'The target picker’s dialog on its own, for one entity or several.',
     code: `<EntityPicker isOpen={isOpen} onClose={close} isMultiple value={entityIds}
   onChoose={(chosen) => { setEntityIds(chosen); close(); }} />`,
     demo: EntityPickerDemo,
