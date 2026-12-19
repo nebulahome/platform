@@ -101,6 +101,15 @@ export type SegmentedOption<TValue extends string> = {
 
   /** A glyph before the label; the whole option when the control is icon-only. */
   readonly icon?: UiIconId;
+
+  /** Short count or detail after the label, such as the number of matching members. */
+  readonly meta?: string;
+
+  /** Shows a primary dot after the label (for example a tab holding the current choice). */
+  readonly marker?: boolean;
+
+  /** Accessible name for the marker dot when {@link marker} is shown. */
+  readonly markerLabel?: string;
 };
 
 /** What the control needs. */
@@ -259,6 +268,22 @@ export function Segmented<TValue extends string>(props: SegmentedProps<TValue>) 
             />
             {choice.icon === undefined ? null : <AppIcon id={choice.icon} size={16} />}
             {isIconOnly ? null : choice.label}
+            {isIconOnly || choice.meta === undefined ? null : (
+              <span className="ml-1.5 font-normal text-foreground-subtle tabular-nums">
+                {choice.meta}
+              </span>
+            )}
+            {choice.marker === true ? (
+              <span
+                role={choice.markerLabel === undefined ? undefined : 'img'}
+                aria-label={choice.markerLabel}
+                aria-hidden={choice.markerLabel === undefined ? true : undefined}
+                className={cn(
+                  'size-1.5 shrink-0 animate-chip-pop rounded-full bg-primary',
+                  !isIconOnly && 'ml-1.5',
+                )}
+              />
+            ) : null}
           </label>
         );
       })}
