@@ -40,6 +40,7 @@ import {
   Bookmark,
   BookOpen,
   Bot,
+  Box,
   Braces,
   Briefcase,
   Cable,
@@ -187,6 +188,7 @@ import {
   Pointer,
   Power,
   PowerOff,
+  Puzzle,
   QrCode,
   Radio,
   RadioTower,
@@ -614,6 +616,8 @@ export const BUILTIN_UI_NODES = {
   fence: drawing(Fence),
   'hard-drive-download': drawing(HardDriveDownload),
   'sun-moon': drawing(SunMoon),
+  box: drawing(Box),
+  puzzle: drawing(Puzzle),
 } satisfies Record<string, IconNode>;
 
 /** A catalogue id the interface draws itself with. */
