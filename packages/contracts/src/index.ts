@@ -103,6 +103,7 @@ export * from './updates.js';
 export * from './supervisor.js';
 export * from './system-monitor.js';
 export * from './tags.js';
+export * from './target.js';
 export * from './thread.js';
 export * from './telemetry.js';
 export * from './timestamp.js';

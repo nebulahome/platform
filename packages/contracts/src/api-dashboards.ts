@@ -18,6 +18,7 @@
  */
 import { z } from 'zod';
 
+import { areaKeySchema } from './areas.js';
 import { entityIdSchema } from './entity-id.js';
 import type { EntityRequirement } from './entity-requirement.js';
 import { iconIdSchema } from './icons.js';
@@ -260,9 +261,6 @@ export const dashboardExtensionCardSchema = z.object({
 /** A card a package or an integration draws. */
 export type DashboardExtensionCard = z.output<typeof dashboardExtensionCardSchema>;
 
-/** Where a card that reads many entities looks: one area, by its key, or the whole house. */
-const areaKeySchema = z.string().trim().min(1).max(64).nullable();
-
 /** The kinds of entity a card that gathers them can stand for. */
 export const TOGETHER_DOMAINS = ['light', 'switch', 'cover', 'lock', 'thermostat'] as const;
 
@@ -276,7 +274,7 @@ export type TogetherDomain = (typeof TOGETHER_DOMAINS)[number];
 export const togetherMembersSchema = z.discriminatedUnion('mode', [
   z.object({
     mode: z.literal('rule'),
-    areaKey: areaKeySchema,
+    areaKey: areaKeySchema.nullable(),
     exclude: z.array(entityIdSchema).max(64),
   }),
   z.object({ mode: z.literal('hand'), entityIds: z.array(entityIdSchema).max(64) }),
@@ -319,7 +317,7 @@ export const dashboardSummaryCardSchema = z.object({
   ...placement,
   type: z.literal('summary'),
   what: z.enum(SUMMARY_SUBJECTS),
-  areaKey: areaKeySchema,
+  areaKey: areaKeySchema.nullable(),
   title: cardTitleSchema,
 });
 

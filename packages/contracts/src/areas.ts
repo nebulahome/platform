@@ -27,6 +27,9 @@ export const AREA_KINDS = ['house', 'floor', 'room'] as const;
 /** One of the kinds. */
 export type AreaKind = (typeof AREA_KINDS)[number];
 
+/** Validates an area key: a trimmed, non-empty key up to 64 characters. */
+export const areaKeySchema = z.string().trim().min(1).max(64);
+
 /** Validates a kind. */
 export const areaKindSchema = z.enum(AREA_KINDS);
 
