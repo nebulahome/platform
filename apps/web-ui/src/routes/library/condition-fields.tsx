@@ -478,6 +478,7 @@ function ExpressionFields(props: {
             <EntityField
               label={t('library.conditionFields.entityForName', 'Entity for {{name}}', { name })}
               isLabelHidden
+              size="compact"
               value={entityId}
               onChange={(next) => {
                 setVariables(

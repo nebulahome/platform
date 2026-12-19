@@ -549,6 +549,7 @@ function CommandFields(props: {
   const entityField = (
     <EntityField
       label={t('library.actionFields.entity', 'Entity')}
+      size="compact"
       accept={isCommandable}
       value={action.entityId}
       onChange={(entityId, next) => {

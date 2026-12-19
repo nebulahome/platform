@@ -85,7 +85,6 @@ export function SetEntitySections(props: BlockSectionsProps<CommandBlock>) {
         <EntityField
           label={t('automationCards.entity', 'Entity')}
           isLabelHidden
-          showsState
           accept={acceptsCards}
           value={block.entityId}
           onChange={(entityId, next) => {

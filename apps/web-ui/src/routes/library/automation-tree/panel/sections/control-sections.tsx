@@ -229,7 +229,6 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
             <EntityField
               label={t('automationPanels.entity.title', 'Entity')}
               isLabelHidden
-              showsState
               accept={(candidate) => stateChoices(candidate) !== null}
               value={block.entityId}
               onChange={(entityId) => {

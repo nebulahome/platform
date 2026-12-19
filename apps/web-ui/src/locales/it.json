@@ -5667,14 +5667,10 @@
   "entityPicker": {
     "entityPicker": {
       "addCount": "Aggiungi {{count}}",
-      "chosenCount": "{{count}} scelte",
-      "chosenOne": "Scelta: {{name}}",
-      "everything": "Tutto",
       "kind": "Tipo",
       "nothingChosenYet": "Ancora niente di scelto.",
       "nothingMatchesTryFewer": "Non corrisponde niente. Prova con meno parole, o un altro tipo.",
       "reading": "Lettura…",
-      "search": "Cerca",
       "searchByNameRoom": "Cerca per nome, stanza o dispositivo…",
       "thereIsNothingHere": "Qui non c'è ancora niente da scegliere.",
       "useThisOne": "Usa questa",
@@ -9285,6 +9281,164 @@
       "nightLights": "Luci notte",
       "outdoors": "Esterno",
       "security": "Sicurezza"
+    }
+  },
+  "targets": {
+    "domain": {
+      "binary_sensor": {
+        "label": "Sensori binari",
+        "nounOne": "sensore binario",
+        "nounOther": "sensori binari"
+      },
+      "button": {
+        "label": "Pulsanti",
+        "nounOne": "pulsante",
+        "nounOther": "pulsanti"
+      },
+      "calendar": {
+        "label": "Calendari",
+        "nounOne": "calendario",
+        "nounOther": "calendari"
+      },
+      "camera": {
+        "label": "Telecamere",
+        "nounOne": "telecamera",
+        "nounOther": "telecamere"
+      },
+      "climate": {
+        "label": "Clima",
+        "nounOne": "termostato",
+        "nounOther": "termostati"
+      },
+      "cover": {
+        "label": "Tapparelle",
+        "nounOne": "tapparella",
+        "nounOther": "tapparelle"
+      },
+      "custom": {
+        "label": "Personalizzate",
+        "nounOne": "entità personalizzata",
+        "nounOther": "entità personalizzate"
+      },
+      "device_tracker": {
+        "label": "Localizzatori",
+        "nounOne": "localizzatore",
+        "nounOther": "localizzatori"
+      },
+      "event": {
+        "label": "Eventi",
+        "nounOne": "entità evento",
+        "nounOther": "entità evento"
+      },
+      "fan": {
+        "label": "Ventilatori",
+        "nounOne": "ventilatore",
+        "nounOther": "ventilatori"
+      },
+      "geo_location": {
+        "label": "Posizioni",
+        "nounOne": "posizione",
+        "nounOther": "posizioni"
+      },
+      "image": {
+        "label": "Immagini",
+        "nounOne": "immagine",
+        "nounOther": "immagini"
+      },
+      "lawn_mower": {
+        "label": "Tosaerba",
+        "nounOne": "tosaerba",
+        "nounOther": "tosaerba"
+      },
+      "light": {
+        "label": "Luci",
+        "nounOne": "luce",
+        "nounOther": "luci"
+      },
+      "lock": {
+        "label": "Serrature",
+        "nounOne": "serratura",
+        "nounOther": "serrature"
+      },
+      "media_player": {
+        "label": "Lettori",
+        "nounOne": "lettore",
+        "nounOther": "lettori"
+      },
+      "number": {
+        "label": "Numeri",
+        "nounOne": "numero",
+        "nounOther": "numeri"
+      },
+      "select": {
+        "label": "Selezioni",
+        "nounOne": "selezione",
+        "nounOther": "selezioni"
+      },
+      "sensor": {
+        "label": "Sensori",
+        "nounOne": "sensore",
+        "nounOther": "sensori"
+      },
+      "switch": {
+        "label": "Interruttori",
+        "nounOne": "interruttore",
+        "nounOther": "interruttori"
+      },
+      "time": {
+        "label": "Orari",
+        "nounOne": "orario",
+        "nounOther": "orari"
+      },
+      "update": {
+        "label": "Aggiornamenti",
+        "nounOne": "aggiornamento",
+        "nounOther": "aggiornamenti"
+      },
+      "vacuum": {
+        "label": "Aspirapolvere",
+        "nounOne": "aspirapolvere",
+        "nounOther": "aspirapolvere"
+      }
+    },
+    "field": {
+      "chooseAny": "Scegli un'entità o un gruppo…",
+      "count_many": "{{count}} entità",
+      "count_one": "{{count}} entità",
+      "count_other": "{{count}} entità",
+      "gone": "{{name}} non esiste più. Scegline un altro.",
+      "missing": "Mancante",
+      "missingCount_many": "{{count}} mancanti",
+      "missingCount_one": "{{count}} mancante",
+      "missingCount_other": "{{count}} mancanti",
+      "wholeHouse": "Tutta la casa"
+    },
+    "picker": {
+      "addToChoice": "Aggiungi {{name}} alla scelta",
+      "allKinds": "Tutti i tipi",
+      "atLeastTwo": "Scegline almeno due",
+      "atMost": "Al massimo {{count}}",
+      "clear": "Svuota",
+      "everyOf": "Tutte le entità di {{name}}",
+      "holdsChoice": "Contiene la scelta",
+      "house": "Casa",
+      "more": "+{{count}}",
+      "noEntities": "Nessuna entità",
+      "rooms_many": "{{count}} stanze",
+      "rooms_one": "{{count}} stanza",
+      "rooms_other": "{{count}} stanze",
+      "searchFloors": "Cerca piani…",
+      "searchRooms": "Cerca stanze…",
+      "searchTags": "Cerca tag…",
+      "tab": {
+        "entities": "Entità",
+        "entity": "Entità",
+        "floor": "Piano",
+        "room": "Stanza",
+        "tag": "Tag"
+      },
+      "tags": "Tag",
+      "useCount": "Usa {{count}}"
     }
   },
   "time": {

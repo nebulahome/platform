@@ -134,6 +134,7 @@ function EventTriggerFields(props: {
       <EntityField
         label={t('library.triggerFields.from', 'From')}
         isOptional
+        size="compact"
         hint={t('library.triggerFields.anyEntityWhenNone', 'Any entity, when none is chosen.')}
         accept={(candidate) => hasCapability(candidate, 'event')}
         value={trigger.entityId ?? ''}
@@ -304,6 +305,7 @@ function TimeTriggerFields(props: {
       ) : trigger.at.kind === 'entity' ? (
         <EntityField
           label={t('library.triggerFields.timeFrom', 'Time from')}
+          size="compact"
           hint={t(
             'library.triggerFields.timeFromHint',
             "Each day at the time it holds, HH:MM on the house's clock; it follows the entity as it changes.",

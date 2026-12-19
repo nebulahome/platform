@@ -368,6 +368,7 @@ export function HttpRequestFields(props: {
                     name,
                   })}
                   isLabelHidden
+                  size="compact"
                   value={entityId}
                   onChange={(next) => {
                     setVariables(

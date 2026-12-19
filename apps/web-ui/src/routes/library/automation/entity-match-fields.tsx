@@ -238,6 +238,7 @@ export function EntityTriggerFields(props: EntityTriggerFieldsProps) {
       <div className="grid gap-3 sm:grid-cols-2">
         <EntityField
           label={t('automation.entityMatchFields.entity', 'Entity')}
+          size="compact"
           value={trigger.entityId}
           onChange={(entityId) => {
             onChange({
@@ -324,6 +325,7 @@ export function EntityConditionFields(props: EntityConditionFieldsProps) {
     <div className="grid gap-3 sm:grid-cols-2">
       <EntityField
         label={t('automation.entityMatchFields.entity', 'Entity')}
+        size="compact"
         value={condition.entityId}
         onChange={(entityId) => {
           onChange({

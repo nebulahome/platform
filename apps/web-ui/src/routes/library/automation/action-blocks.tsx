@@ -384,6 +384,7 @@ function actionContent(
           <div className="grid gap-3 sm:grid-cols-2">
             <EntityField
               label={translate('automation.actionBlocks.entity', 'Entity')}
+              size="compact"
               value={action.entityId}
               onChange={(entityId) => {
                 onChange({ ...action, entityId: partialEntityId(entityId) });

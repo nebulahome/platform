@@ -146,7 +146,6 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
               <EntityField
                 label={t('automationPanels.entity.title', 'Entity')}
                 isLabelHidden
-                showsState
                 accept={(candidate) => readingOf(candidate) !== null}
                 value={condition.entityId}
                 onChange={(entityId) => {
@@ -194,7 +193,6 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
             <EntityField
               label={t('automationPanels.entity.title', 'Entity')}
               isLabelHidden
-              showsState
               accept={(candidate) => stateChoices(candidate) !== null}
               value={condition.entityId}
               onChange={(entityId, chosen) => {

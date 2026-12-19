@@ -16,10 +16,12 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import {
   composeEntityId,
   TAG_COLORS,
+  withChoice,
   type ApiPackage,
   type IntegrationKind,
   type IntegrationVendorView,
   type TagColor,
+  type Target,
 } from '@nebulahome/contracts';
 import {
   AppIcon,
@@ -142,6 +144,8 @@ import { ModbusBrokerPage } from '@/routes/library/broker-modbus-page';
 import { DeviceDialog } from '@/routes/library/device-dialog';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { EntityField } from '@/routes/library/entity-field';
+import { PICK } from '@/routes/library/targets/pick';
+import { TargetField } from '@/routes/library/targets/target-field';
 import { WaysTag } from '@/routes/library/transport-marks';
 import { ListenerCallout, PassedOverPanel } from '@/routes/library/vendor-hearing';
 import { PairingButton, PairingPanel, type PairingState } from '@/routes/library/vendor-pairing';
@@ -149,7 +153,7 @@ import { BackupSettings } from '@/routes/settings/backup-settings';
 import { SoftwareSettings } from '@/routes/settings/software-settings';
 import { backupSampleCache, SAMPLE_OWNER } from '@/testing/backup-samples';
 import { energySample, energySampleCache } from '@/testing/energy-samples';
-import { aDevice, anArea, anEntity } from '@/testing/fixtures';
+import { aDevice, anArea, anEntity, aTag } from '@/testing/fixtures';
 import {
   matterSampleCache,
   MATTER_SAMPLE_DEVICES,
@@ -186,6 +190,8 @@ function housePickerCache(): QueryClient {
   });
   const meter = aDevice({ id: 'shelly-em', name: 'Energy meter' });
   const lamp = aDevice({ id: 'govee-desk', name: 'Desk lamp' });
+  const energyTag = aTag('energy', { name: 'Energy', color: 'amber', icon: 'zap' });
+  const nightTag = aTag('night', { name: 'Night lights', color: 'indigo', icon: 'moon' });
   const entities = [
     ...['Power', 'Voltage', 'Current', 'Energy', 'Frequency', 'Power factor'].map((name) =>
       anEntity({
@@ -195,6 +201,7 @@ function housePickerCache(): QueryClient {
         areaKey: 'kitchen',
         areaName: 'Kitchen',
         deviceClass: name.toLowerCase().replaceAll(' ', '_'),
+        tagIds: [energyTag.id],
         capabilities: [{ capability: 'sensor_numeric', params: {} }],
         state: { sensor_numeric: { value: 230 } },
       }),
@@ -205,6 +212,7 @@ function housePickerCache(): QueryClient {
       source: 'govee-desk',
       areaKey: 'study',
       areaName: 'Study',
+      tagIds: [nightTag.id],
       capabilities: [
         { capability: 'on_off', params: {} },
         { capability: 'level', params: {} },
@@ -226,6 +234,7 @@ function housePickerCache(): QueryClient {
 
   client.setQueryData(LIBRARY_QUERY_KEYS.entities, entities);
   client.setQueryData(LIBRARY_QUERY_KEYS.devices, [meter, lamp, aDevice()]);
+  client.setQueryData(LIBRARY_QUERY_KEYS.tags, [energyTag, nightTag]);
   client.setQueryData(LIBRARY_QUERY_KEYS.areas, [
     anArea('home', 'house', null),
     anArea('ground_floor', 'floor', 'home', { sortOrder: 1 }),
@@ -1040,6 +1049,11 @@ function Gallery() {
   const [kelvin, setKelvin] = useState(3200);
   const [target, setTarget] = useState(21.5);
   const [picked, setPicked] = useState('light.desk');
+  const [pickedTarget, setPickedTarget] = useState<Target | null>({
+    kind: 'area',
+    areaKey: 'kitchen',
+    exclude: [],
+  });
   const [formula, setFormula] = useState('(t1 + t2) / 2 >= 21 ? t1 : t3');
   const [pickerCache] = useState(housePickerCache);
   const [query, setQuery] = useState('citta');
@@ -1856,8 +1870,8 @@ function Gallery() {
         </Section>
 
         <Section
-          title="Entity picker"
-          note="Every field that holds an entity opens this: the house by floor, room and device, with a search and the kinds."
+          title="Targets"
+          note="Every field that holds an entity or a group opens the configurable target picker: entities, rooms, floors, the house, and tags."
         >
           <QueryClientProvider client={pickerCache}>
             <div className="flex w-full flex-col gap-4">
@@ -1867,7 +1881,6 @@ function Gallery() {
                 <EntityField
                   label="Entity, with its state now"
                   value={picked}
-                  showsState
                   onChange={setPicked}
                 />
               </div>
@@ -1878,6 +1891,31 @@ function Gallery() {
                   emptyLabel="Any event entity"
                   value=""
                   onChange={setPicked}
+                />
+              </div>
+              <div className="w-90">
+                <TargetField
+                  label="Target"
+                  pick={PICK.anything}
+                  isOptional
+                  value={pickedTarget}
+                  onChange={(choice) => {
+                    setPickedTarget(
+                      choice === null ? null : withChoice(pickedTarget, choice, undefined),
+                    );
+                  }}
+                />
+              </div>
+              <div className="w-90">
+                <TargetField
+                  label="Group only"
+                  pick={PICK.groups}
+                  value={{ kind: 'tag', tagKey: 'energy', exclude: [] }}
+                  onChange={(choice) => {
+                    if (choice !== null) {
+                      setPickedTarget(withChoice(null, choice, undefined));
+                    }
+                  }}
                 />
               </div>
             </div>

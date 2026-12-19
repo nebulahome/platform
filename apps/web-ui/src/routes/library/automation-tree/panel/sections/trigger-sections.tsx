@@ -288,7 +288,6 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
               <EntityField
                 label={t('automationPanels.entity.title', 'Entity')}
                 isLabelHidden
-                showsState
                 accept={(candidate) => readingOf(candidate) !== null}
                 value={trigger.entityId}
                 onChange={(entityId) => {
@@ -343,7 +342,6 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
             <EntityField
               label={t('automationPanels.entity.title', 'Entity')}
               isLabelHidden
-              showsState
               accept={(candidate) => stateChoices(candidate) !== null}
               value={trigger.entityId}
               onChange={(entityId, chosen) => {
@@ -437,7 +435,6 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
             <AtField trigger={trigger} onChange={onChange} />
             <EntityField
               label={t('automationPanels.time.timeFrom', 'Time from')}
-              showsState
               accept={(candidate) =>
                 candidate.entityId === QUIET_TIME_ENTITY_ID ||
                 hasCapability(candidate, 'time_of_day')
@@ -735,7 +732,6 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
               label={t('automationPanels.event.from', 'From')}
               isLabelHidden
               isOptional
-              showsState
               emptyLabel={t('automationPanels.event.anyEntity', 'Any event entity')}
               accept={(candidate) => hasCapability(candidate, 'event')}
               value={trigger.entityId ?? ''}
