@@ -29,6 +29,7 @@ import {
   Modal,
   ModalActions,
   NEUTRAL_HUE_CLASS,
+  pickedSummary,
   PickerFooterAction,
   PickerFooterClear,
   PickerPanel,
@@ -37,6 +38,7 @@ import {
   type PickerSection,
   SearchField,
   Segmented,
+  SelectField,
   TAG_HUE_CLASSES,
 } from '@nebulahome/ui';
 
@@ -44,7 +46,7 @@ import { useIconFollowsName, type IconRule } from '@/lib/icon-from-name';
 import { NameIconField } from '@/routes/library/name-icon-field';
 
 /** Every size an icon well comes in. */
-const WELL_SIZES = [28, 32, 36, 40, 44, 48] as const;
+const WELL_SIZES = [26, 28, 32, 36, 40, 44, 48] as const;
 
 /**
  * The box of a checkbox, without a checkbox: empty, ticked, partly ticked, and as a warning.
@@ -312,6 +314,13 @@ export function SearchBoxSample() {
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
       <SearchField look="box" value={query} onChange={setQuery} placeholder="Search rooms" />
+      <SearchField
+        look="box"
+        size="medium"
+        value={query}
+        onChange={setQuery}
+        placeholder="Search rooms (38 px medium)"
+      />
       <Button
         variant="ghost"
         className="w-fit"
@@ -1290,5 +1299,256 @@ export function IconSegmentedSample() {
       value={screen}
       onChange={setScreen}
     />
+  );
+}
+
+/**
+ * Medium dialog triggers (with trailing count, note truncation, swap key, invalid monospace state)
+ * and facet triggers driven by `pickedSummary`.
+ *
+ * @returns The sample.
+ */
+export function PickerTriggerVariantsSample() {
+  const [step, setStep] = useState(0);
+  const items = [
+    { key: 'kitchen', name: 'Kitchen lights', note: 'Ground floor, east side', count: '4' },
+    { key: 'hall', name: 'Hallway sconces', note: 'Ground floor entrance', count: '2' },
+  ];
+  const current = items[step % items.length] ?? items[0];
+
+  return (
+    <div className="flex w-full max-w-md flex-col gap-3">
+      <PickerTrigger
+        look="field"
+        size="medium"
+        popup="dialog"
+        isOpen={false}
+        onToggle={() => {
+          setStep(step + 1);
+        }}
+        label="Target"
+        title="Press to swap the preview value"
+        valueKey={current?.key}
+        lead={
+          <IconWell size={26} tagColor="amber">
+            <AppIcon id="lightbulb" size={15} />
+          </IconWell>
+        }
+        value={<span>{current?.name}</span>}
+        note={current?.note}
+        trailing={current?.count}
+      />
+      <PickerTrigger
+        look="field"
+        size="medium"
+        popup="dialog"
+        isOpen={false}
+        onToggle={IGNORE}
+        label="Missing target"
+        title="light.old_lamp is missing"
+        isInvalid
+        isValueKept
+        isValueMono
+        lead={
+          <IconWell size={26} tone="danger" look="dashed">
+            <AppIcon id="unlink-2" size={15} />
+          </IconWell>
+        }
+        value="light.old_lamp"
+        note="Missing"
+      />
+      <div className="flex flex-wrap gap-2">
+        <div className="w-36">
+          <PickerTrigger
+            look="facet"
+            listId="gallery-summary-0"
+            isOpen={false}
+            onToggle={IGNORE}
+            label="Empty summary"
+            summary={pickedSummary([], 'Any')}
+          />
+        </div>
+        <div className="w-44">
+          <PickerTrigger
+            look="facet"
+            listId="gallery-summary-2"
+            isOpen={false}
+            onToggle={IGNORE}
+            label="Two picked summary"
+            summary={pickedSummary(['Kitchen', 'Hall'], 'Any')}
+          />
+        </div>
+        <div className="w-44">
+          <PickerTrigger
+            look="facet"
+            listId="gallery-summary-4"
+            isOpen={false}
+            onToggle={IGNORE}
+            label="Four picked summary"
+            summary={pickedSummary(['Kitchen', 'Hall', 'Office', 'Attic'], 'Any')}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Segmented options with member counts and an animated marker dot on the active group tab.
+ *
+ * @returns The sample.
+ */
+export function SegmentedMetaSample() {
+  const [domain, setDomain] = useState<'light' | 'switch' | 'cover'>('light');
+
+  return (
+    <Segmented
+      label="Target domain"
+      value={domain}
+      onChange={setDomain}
+      options={[
+        { value: 'light', label: 'Lights', meta: '12', marker: true, markerLabel: 'Has choice' },
+        { value: 'switch', label: 'Switches', meta: '4' },
+        { value: 'cover', label: 'Covers', meta: '3' },
+      ]}
+    />
+  );
+}
+
+/**
+ * A select field showing option meta counts in both the closed face and the open list.
+ *
+ * @returns The sample.
+ */
+export function SelectFieldMetaSample() {
+  const [domain, setDomain] = useState('light');
+
+  return (
+    <div className="w-full max-w-xs">
+      <SelectField
+        label="Domain"
+        value={domain}
+        onChange={setDomain}
+        options={[
+          { value: 'light', label: 'Lights', meta: '12' },
+          { value: 'switch', label: 'Switches', meta: '4' },
+          { value: 'cover', label: 'Covers', meta: '3' },
+          { value: 'climate', label: 'Climate', meta: '2' },
+          { value: 'lock', label: 'Locks', meta: '1' },
+        ]}
+      />
+    </div>
+  );
+}
+
+/**
+ * Choice chips in `exclude` tone: chosen chips are dashed, struck through, and dim their mark.
+ *
+ * @returns The sample.
+ */
+export function ExcludeChoiceChipsSample() {
+  const [excluded, setExcluded] = useState<string[]>(['desk']);
+  const options = [
+    { value: 'ceiling', label: 'Ceiling lamp' },
+    { value: 'desk', label: 'Desk lamp' },
+    { value: 'strip', label: 'Shelf strip' },
+  ];
+
+  return (
+    <ChoiceChips
+      label="Exclude lights"
+      tone="exclude"
+      hasCheck
+      value={excluded}
+      onChange={setExcluded}
+      options={options.map((item) => {
+        const isOut = excluded.includes(item.value);
+
+        return {
+          value: item.value,
+          label: item.label,
+          title: isOut ? 'Excluded. Press to put it back.' : 'Press to exclude',
+          leading: (
+            <IconWell size={26} shape="round" tone="neutral">
+              <AppIcon id="lightbulb" size={14} />
+            </IconWell>
+          ),
+        };
+      })}
+    />
+  );
+}
+
+/**
+ * A picker panel with `noteLayout="subline"` so each row places its note beneath the label.
+ *
+ * @returns The sample.
+ */
+export function PickerPanelSublineSample() {
+  const anchor = useRef<HTMLButtonElement>(null);
+  const [isOpen, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set(['desk']));
+  const rows: readonly PickerOption[] = [
+    {
+      value: 'ceiling',
+      label: 'Ceiling lamp',
+      note: 'Kitchen · light.kitchen_ceiling',
+      meta: 'On',
+      lead: (
+        <IconWell size={26} tagColor="amber">
+          <AppIcon id="lightbulb" size={15} />
+        </IconWell>
+      ),
+    },
+    {
+      value: 'desk',
+      label: 'Desk lamp',
+      note: 'Office · light.office_desk',
+      meta: 'Off',
+      lead: (
+        <IconWell size={26}>
+          <AppIcon id="lightbulb" size={15} />
+        </IconWell>
+      ),
+    },
+  ].filter((row) => row.label.toLowerCase().includes(query.trim().toLowerCase()));
+
+  return (
+    <div>
+      <Button
+        ref={anchor}
+        variant="ghost"
+        onClick={() => {
+          setOpen(!isOpen);
+        }}
+      >
+        Subline panel ({String(picked.size)} excluded)
+      </Button>
+      <PickerPanel
+        anchor={anchor}
+        isOpen={isOpen}
+        onClose={() => {
+          setOpen(false);
+        }}
+        width={340}
+        listId="gallery-subline-list"
+        label="Lights"
+        query={query}
+        onQueryChange={setQuery}
+        searchLabel="Search lights"
+        searchPlaceholder="Search lights…"
+        noteLayout="subline"
+        sections={[{ id: 'lights', heading: 'Lights', options: rows }]}
+        selection={{ mode: 'multiple', values: picked }}
+        onActivate={(option) => {
+          const next = new Set(picked);
+          if (!next.delete(option.value)) {
+            next.add(option.value);
+          }
+          setPicked(next);
+        }}
+      />
+    </div>
   );
 }

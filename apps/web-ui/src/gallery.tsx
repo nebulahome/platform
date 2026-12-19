@@ -2416,6 +2416,41 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Picker trigger variants"
+          note="Medium 38 px dialog triggers with trailing count, note truncation, swap key, invalid monospace state, and facet summaries via pickedSummary."
+        >
+          <PickerKit.PickerTriggerVariantsSample />
+        </Section>
+
+        <Section
+          title="Segmented with meta and marker"
+          note="Tab or domain counts in tabular numerals and an animated primary marker dot."
+        >
+          <PickerKit.SegmentedMetaSample />
+        </Section>
+
+        <Section
+          title="Select field with meta"
+          note="Option counts in both the closed field and the end of each dropdown row."
+        >
+          <PickerKit.SelectFieldMetaSample />
+        </Section>
+
+        <Section
+          title="Exclude choice chips"
+          note="Exclude tone draws chosen chips dashed and struck through, dims their leading mark, and ignores hasCheck."
+        >
+          <PickerKit.ExcludeChoiceChipsSample />
+        </Section>
+
+        <Section
+          title="Picker panel, subline note"
+          note="noteLayout='subline' puts each option's note underneath its label while keeping meta on the right."
+        >
+          <PickerKit.PickerPanelSublineSample />
+        </Section>
+
+        <Section
           title="Tag form"
           note="One set of fields for the Tags page's dialog and the tag field's form: the icon follows the name until one is picked, a name another tag has is refused, colours keep focus in the name."
         >

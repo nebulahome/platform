@@ -36,6 +36,7 @@ export const TONE_CLASSES: Readonly<Record<EntityTone, string>> = {
 /** How large a tile is drawn, and the glyph inside it. */
 const SIZES = {
   tiny: { box: 'size-5 rounded-chip', glyph: 12 },
+  field: { box: 'size-6.5 rounded-chip', glyph: 15 },
   small: { box: 'size-7 rounded-chip', glyph: 15 },
   medium: { box: 'size-8 rounded-field', glyph: 16 },
   well: { box: 'size-9 rounded-field', glyph: 18 },

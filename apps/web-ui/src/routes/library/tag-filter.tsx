@@ -14,6 +14,7 @@ import {
   AppIcon,
   CatalogueIcon,
   IconWell,
+  pickedSummary,
   PickerFooterClear,
   PickerPanel,
   PickerTrigger,
@@ -119,12 +120,7 @@ export function TagFilter(props: TagFilterProps) {
 
     return name === undefined || name === null ? [] : [name];
   });
-  const summary =
-    names.length === 0
-      ? { text: t('library.tagFilter.any', 'Any'), more: 0, isEmpty: true }
-      : names.length <= 2
-        ? { text: names.join(', '), more: 0, isEmpty: false }
-        : { text: names[0] ?? '', more: names.length - 1, isEmpty: false };
+  const summary = pickedSummary(names, t('library.tagFilter.any', 'Any'));
 
   return (
     <>

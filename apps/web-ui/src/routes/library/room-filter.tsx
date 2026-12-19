@@ -14,6 +14,7 @@ import type { AreaView } from '@nebulahome/contracts';
 import {
   AppIcon,
   IconWell,
+  pickedSummary,
   PickerFooterClear,
   PickerPanel,
   PickerTrigger,
@@ -229,12 +230,7 @@ export function RoomFilter(props: RoomFilterProps) {
   };
 
   const names = values.map(nameOf);
-  const summary =
-    names.length === 0
-      ? { text: t('library.roomFilter.any', 'Any'), more: 0, isEmpty: true }
-      : names.length <= 2
-        ? { text: names.join(', '), more: 0, isEmpty: false }
-        : { text: names[0] ?? '', more: names.length - 1, isEmpty: false };
+  const summary = pickedSummary(names, t('library.roomFilter.any', 'Any'));
 
   return (
     <>
