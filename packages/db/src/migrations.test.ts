@@ -73,6 +73,7 @@ describe('the migration set', () => {
       '0023_house_radius_is_its_area.sql',
       '0024_house_radius_in_tenths.sql',
       '0025_automation_icon.sql',
+      '0026_targets.sql',
     ]);
   });
 

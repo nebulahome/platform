@@ -877,7 +877,7 @@ export const scenes = registrySchema.table(
     name: text('name').notNull(),
     icon: text('icon'),
     areaId: uuid('area_id').references(() => areas.id, { onDelete: 'set null' }),
-    rollbackOnPartialFailure: boolean('rollback_on_partial_failure').notNull().default(false),
+    onFailure: text('on_failure').$type<'partial' | 'rollback'>().notNull().default('partial'),
 
     /**
      * Members whose entity did not exist when the scene was written, by address, validated
@@ -929,9 +929,6 @@ export const automations = registrySchema.table(
 
     /** Validated against `automationDefinitionSchema` in `@nebulahome/contracts`. */
     definition: jsonb('definition').notNull(),
-
-    /** Versions the automation DSL itself, so old documents can be migrated on read. */
-    definitionVersion: integer('definition_version').notNull().default(1),
 
     mode: text('mode').notNull().default('single'),
     maxRuntimeMs: integer('max_runtime_ms').notNull().default(300_000),

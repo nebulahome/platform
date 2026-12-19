@@ -17,6 +17,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run --passWithNoTests",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
     "migrate": "tsx --env-file-if-exists=../../.env src/bin/migrate.ts"
   },
   "dependencies": {
