@@ -85,12 +85,35 @@ export function IdentityIsland(props: IdentityIslandProps) {
   const icons = useCatalogueIcons([icon]);
   const drawing = icon === null ? undefined : icons.get(icon);
   const definition: unknown = { triggers: draft.triggers, if: draft.if, then: draft.then };
-  const missing = house.isPending
-    ? 0
-    : missingOfAutomations(
-        [{ definition: definition as JsonObject }],
-        (entityId) => house.entityOf(entityId) !== undefined,
-      ).length;
+  const missingFound = house.isPending
+    ? null
+    : missingOfAutomations([{ definition: definition as JsonObject }], {
+        /**
+         * Reports whether an entity exists in the house.
+         *
+         * @param entityId - Entity address.
+         * @returns True when present.
+         */
+        entity: (entityId) => house.entityOf(entityId) !== undefined,
+        /**
+         * Reports whether an area exists in the house.
+         *
+         * @param areaKey - Area key.
+         * @returns True when present.
+         */
+        area: (areaKey) => house.house.areas.has(areaKey),
+        /**
+         * Reports whether a tag exists in the house.
+         *
+         * @param tagKey - Tag key.
+         * @returns True when present.
+         */
+        tag: (tagKey) => house.house.tagKeys.has(tagKey),
+      });
+  const missing =
+    missingFound === null
+      ? 0
+      : missingFound.entities.length + missingFound.areas.length + missingFound.tags.length;
   const count = blockCount(draft);
   const blocks = t('automationTree.identity.blocks', {
     count,

@@ -278,7 +278,7 @@ export function ScenesPage() {
           name: item.name,
           icon: item.icon,
           areaId: item.areaKey === null ? null : (areaByKey.get(item.areaKey)?.id ?? null),
-          rollbackOnPartialFailure: item.rollbackOnPartialFailure,
+          onFailure: item.onFailure,
           members: item.members.map((member) => ({
             entityId: member.entityId as EntityId,
             targetState: member.targetState,

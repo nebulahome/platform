@@ -1,23 +1,15 @@
 /**
- * Who a together card stands for, and what they say as one.
- *
- * By rule the members are worked out in the browser from the entity list every time the card
- * draws: every entity of the card's kind in its area - a floor takes its rooms, a house its floors -
- * or in the whole house, but the ones left out. So a new light in the Kitchen joins by itself and a
- * removed one leaves. By hand the list is the person's and never changes alone; a member that is no
- * longer there, or no longer enabled, is dropped without a word and the count goes down.
+ * What a together card says as one over its members: spread, day roll-up, and row truncation.
+ * Membership itself is resolved through `@nebulahome/contracts`'s `membersOf(card.target, house)`.
  */
 import type {
-  AreaView,
   CapabilityState,
-  DashboardTogetherCard,
   EntityView,
   JsonObject,
   StateHistoryPoint,
 } from '@nebulahome/contracts';
 
 import { activityShares } from '@/dashboard/activity';
-import { cardKindOf } from '@/dashboard/card-sizes';
 import { stateSegments } from '@/library/history-series';
 import type { OnOffDay } from '@/routes/dashboard/cards/on-off-day';
 import type { CardHistory } from '@/routes/dashboard/cards/use-card-history';
@@ -42,83 +34,6 @@ export type TogetherMember = {
   /** When its state last changed. */
   readonly changedAt: Date | null;
 };
-
-/** An area as far as the rule needs it: its key, and where it hangs in the house. */
-export type AreaLink = Pick<AreaView, 'id' | 'key' | 'parentId'>;
-
-/**
- * The keys of an area and of every area inside it: a floor's rooms, a house's floors and rooms.
- *
- * @param areaKey - The area.
- * @param areas - Every area, to walk down from it; empty when not read, and then only the area.
- * @returns The keys.
- */
-export function areaKeysWithin(areaKey: string, areas: readonly AreaLink[]): ReadonlySet<string> {
-  const keys = new Set([areaKey]);
-  const ids = new Set(areas.filter((area) => area.key === areaKey).map((area) => area.id));
-  let hasGrown = ids.size > 0;
-
-  while (hasGrown) {
-    hasGrown = false;
-
-    for (const area of areas) {
-      if (area.parentId !== null && ids.has(area.parentId) && !ids.has(area.id)) {
-        ids.add(area.id);
-        keys.add(area.key);
-        hasGrown = true;
-      }
-    }
-  }
-
-  return keys;
-}
-
-/**
- * The entities a together card stands for, in the order the entity list has them (by rule) or the
- * order they were picked in (by hand).
- *
- * @param card - Its kind and how its members are chosen.
- * @param entities - Every entity this person may see.
- * @param areas - Every area, so a floor's card takes its rooms' entities; empty when not read.
- * @returns The members.
- */
-export function togetherMembers(
-  card: Pick<DashboardTogetherCard, 'domain' | 'members'>,
-  entities: readonly EntityView[],
-  areas: readonly AreaLink[] = [],
-): EntityView[] {
-  const { members } = card;
-
-  /**
-   * Whether an entity can be a member at all: enabled, and drawn as the card's kind.
-   *
-   * @param entity - The entity.
-   * @returns True when it can.
-   */
-  const fits = (entity: EntityView): boolean =>
-    entity.isEnabled && cardKindOf(entity) === card.domain;
-
-  if (members.mode === 'hand') {
-    const byId = new Map(entities.map((entity) => [entity.entityId, entity]));
-
-    return members.entityIds.flatMap((entityId) => {
-      const entity = byId.get(entityId);
-
-      return entity !== undefined && fits(entity) ? [entity] : [];
-    });
-  }
-
-  const within = members.areaKey === null ? null : areaKeysWithin(members.areaKey, areas);
-  const left = new Set<string>(members.exclude);
-
-  return entities.filter(
-    (entity) =>
-      fits(entity) &&
-      !entity.isHidden &&
-      !left.has(entity.entityId) &&
-      (within === null || (entity.areaKey !== null && within.has(entity.areaKey))),
-  );
-}
 
 /** The lowest, the highest and the average of some values. */
 export type Spread = { readonly min: number; readonly max: number; readonly average: number };

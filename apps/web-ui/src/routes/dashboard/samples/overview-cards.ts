@@ -329,14 +329,17 @@ const NIGHT_CHECK: DashboardLeafCard = {
   ...AT,
   w: 1,
   h: 2,
-  entityIds: [
-    'lock.hallway_front_door',
-    'cover.garage_main_door',
-    'light.outside_porch',
-    'binary_sensor.bathroom_window',
-    'climate.bedroom',
-    'switch.kitchen_coffee',
-  ].map((entityId) => entityIdSchema.parse(entityId)),
+  target: {
+    kind: 'entities',
+    entityIds: [
+      'lock.hallway_front_door',
+      'cover.garage_main_door',
+      'light.outside_porch',
+      'binary_sensor.bathroom_window',
+      'climate.bedroom',
+      'switch.kitchen_coffee',
+    ].map((entityId) => entityIdSchema.parse(entityId)),
+  },
   title: 'Night check',
   icon: null,
 };

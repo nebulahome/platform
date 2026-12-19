@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { automationDefinitionSchema, renameEntities } from '@nebulahome/contracts';
+import { automationDefinitionSchema, renameReferences } from '@nebulahome/contracts';
 
 import { durationMsOf } from './ha-import';
 import { automationsFile, readLibraryFile, scenesFile } from './library-file';
@@ -113,18 +113,16 @@ describe('readLibraryFile with Home Assistant automations', async () => {
     }
   });
 
-  it('carries triggers over, one per entity, and notes the template', () => {
+  it('carries triggers over as targets, and notes the template', () => {
     expect(evening?.definition['triggers']).toEqual([
       { type: 'sun', event: 'sunset', offsetMinutes: -15 },
       {
         type: 'entity',
-        entityId: 'binary_sensor.door',
-        change: { kind: 'state', to: 'on' },
-        forMs: 120_000,
-      },
-      {
-        type: 'entity',
-        entityId: 'binary_sensor.back_door',
+        target: {
+          kind: 'entities',
+          entityIds: ['binary_sensor.door', 'binary_sensor.back_door'],
+          domain: 'binary_sensor',
+        },
         change: { kind: 'state', to: 'on' },
         forMs: 120_000,
       },
@@ -141,7 +139,8 @@ describe('readLibraryFile with Home Assistant automations', async () => {
         conditions: [
           {
             type: 'entity',
-            entityId: 'input_boolean.guest',
+            target: { kind: 'entity', entityId: 'input_boolean.guest' },
+            members: 'all',
             match: { kind: 'state', states: ['on'] },
           },
         ],
@@ -150,26 +149,30 @@ describe('readLibraryFile with Home Assistant automations', async () => {
     ]);
   });
 
-  it('splits a light call, and turns a condition step into an If over what follows', () => {
+  it('splits a light call, keeps area targets, and turns a condition step into an If over what follows', () => {
     const then = evening?.definition['then'] as Record<string, unknown>[];
 
     expect(then[0]).toEqual({
       type: 'command',
-      entityId: 'light.living',
+      target: { kind: 'entity', entityId: 'light.living' },
+      onFailure: 'partial',
       commands: [{ capability: 'level', params: { command: 'set_level', level: 60 } }],
     });
     expect(then[1]).toMatchObject({
       commands: [{ capability: 'color_temp', params: { mireds: 370 } }],
     });
-    // The area it was also aimed at stands in as an entity of its own, to be pointed on import.
+    // The area it was also aimed at becomes its own area target, mapped on import if missing.
     expect(then[2]).toMatchObject({
-      entityId: 'light.area_kitchen',
+      target: { kind: 'area', areaKey: 'kitchen', domain: 'light', exclude: [] },
+      onFailure: 'partial',
       commands: [{ capability: 'level' }],
     });
     expect(then[4]).toEqual({ type: 'wait_duration', durationMs: 30_000 });
     expect(then[5]).toMatchObject({
       type: 'if',
-      conditions: [{ type: 'entity', entityId: 'person.anna' }],
+      conditions: [
+        { type: 'entity', target: { kind: 'entity', entityId: 'person.anna' }, members: 'all' },
+      ],
       then: [
         {
           type: 'if',
@@ -179,7 +182,6 @@ describe('readLibraryFile with Home Assistant automations', async () => {
         },
       ],
     });
-    expect(reading.file.hints['light.area_kitchen']).toContain('kitchen');
   });
 
   it('reads the new syntax: cron, a window kept as above, until as a negated AND, parallel', () => {
@@ -187,7 +189,7 @@ describe('readLibraryFile with Home Assistant automations', async () => {
       { type: 'time', at: { kind: 'cron', expression: '*/5 * * * *' } },
       {
         type: 'entity',
-        entityId: 'sensor.temp',
+        target: { kind: 'entity', entityId: 'sensor.temp' },
         change: { kind: 'numeric', operator: 'gt', value: 20 },
       },
     ]);
@@ -212,14 +214,16 @@ describe('readLibraryFile with Home Assistant automations', async () => {
     expect(then).toHaveLength(2);
   });
 
-  it('lets renamed entities through to the document', () => {
-    const renamed = renameEntities(
-      evening?.definition ?? {},
-      new Map([['light.living', 'light.soggiorno']]),
-    );
+  it('lets renamed entities, areas, and tags through to the document', () => {
+    const renamed = renameReferences(evening?.definition ?? {}, {
+      entities: new Map([['light.living', 'light.soggiorno']]),
+      areas: new Map([['kitchen', 'cucina']]),
+    });
 
     expect(JSON.stringify(renamed)).toContain('light.soggiorno');
     expect(JSON.stringify(renamed)).not.toContain('light.living');
+    expect(JSON.stringify(renamed)).toContain('cucina');
+    expect(JSON.stringify(renamed)).not.toContain('"kitchen"');
   });
 });
 
@@ -294,31 +298,42 @@ describe('readLibraryFile with what Home Assistant names by device, area and zon
   const [item] = reading.file.items;
   const definition = item?.definition ?? {};
 
-  it('ports every block, onto stand-ins the dialog describes', () => {
+  it('ports every block onto targets and stand-ins the dialog describes', () => {
     expect(automationDefinitionSchema.safeParse(definition).success).toBe(true);
     expect(definition['triggers']).toEqual([
-      { type: 'entity', entityId: 'light.ha_bbbbbbbbbbbb', change: { kind: 'state', to: 'on' } },
       {
         type: 'entity',
-        entityId: 'sensor.ha_dddddddddddd',
+        target: { kind: 'entity', entityId: 'light.ha_bbbbbbbbbbbb' },
+        change: { kind: 'state', to: 'on' },
+      },
+      {
+        type: 'entity',
+        target: { kind: 'entity', entityId: 'sensor.ha_dddddddddddd' },
         change: { kind: 'numeric', operator: 'lt', value: 90 },
         forMs: 180_000,
       },
-      { type: 'entity', entityId: 'binary_sensor.area_bath', change: { kind: 'state', to: 'on' } },
-      { type: 'entity', entityId: 'binary_sensor.area_hall', change: { kind: 'state', to: 'on' } },
       {
         type: 'entity',
-        entityId: 'sensor.bath_lux',
+        target: { kind: 'area', areaKey: 'bath', domain: 'binary_sensor', exclude: [] },
+        change: { kind: 'state', to: 'on' },
+      },
+      {
+        type: 'entity',
+        target: { kind: 'entity', entityId: 'sensor.bath_lux' },
         change: { kind: 'numeric', operator: 'lt', value: 78 },
       },
-      { type: 'entity', entityId: 'person.anna', change: { kind: 'state', to: 'on' } },
       {
         type: 'entity',
-        entityId: 'light.bed',
+        target: { kind: 'entity', entityId: 'person.anna' },
+        change: { kind: 'state', to: 'on' },
+      },
+      {
+        type: 'entity',
+        target: { kind: 'entity', entityId: 'light.bed' },
         change: { kind: 'numeric', operator: 'gt', value: 30 },
       },
     ]);
-    expect(reading.file.hints['binary_sensor.area_bath']).toContain('bath');
+    expect(reading.file.notes.some((note) => note.message.includes('bath'))).toBe(true);
     expect(reading.file.hints['light.ha_bbbbbbbbbbbb']).toContain('Shower light');
   });
 
@@ -326,27 +341,20 @@ describe('readLibraryFile with what Home Assistant names by device, area and zon
     expect(definition['if']).toEqual([
       {
         type: 'entity',
-        entityId: 'light.ha_bbbbbbbbbbbb',
+        target: { kind: 'entity', entityId: 'light.ha_bbbbbbbbbbbb' },
+        members: 'all',
         match: { kind: 'state', states: ['off'] },
       },
       {
-        type: 'or',
-        conditions: [
-          {
-            type: 'entity',
-            entityId: 'binary_sensor.area_bath',
-            match: { kind: 'state', states: ['on'] },
-          },
-          {
-            type: 'entity',
-            entityId: 'binary_sensor.area_hall',
-            match: { kind: 'state', states: ['on'] },
-          },
-        ],
+        type: 'entity',
+        target: { kind: 'area', areaKey: 'bath', domain: 'binary_sensor', exclude: [] },
+        members: 'any',
+        match: { kind: 'state', states: ['on'] },
       },
       {
         type: 'entity',
-        entityId: 'sensor.garden',
+        target: { kind: 'entity', entityId: 'sensor.garden' },
+        members: 'all',
         match: { kind: 'numeric', operator: 'gt', value: 15 },
       },
       { type: 'sun', phase: 'below', elevation: -0.833 },
@@ -357,17 +365,20 @@ describe('readLibraryFile with what Home Assistant names by device, area and zon
     expect(definition['then']).toEqual([
       {
         type: 'command',
-        entityId: 'light.ha_bbbbbbbbbbbb',
+        target: { kind: 'entity', entityId: 'light.ha_bbbbbbbbbbbb' },
+        onFailure: 'partial',
         commands: [{ capability: 'level', params: { command: 'set_level', level: 30 } }],
       },
       {
         type: 'command',
-        entityId: 'valve.ha_eeeeeeeeeeee',
+        target: { kind: 'entity', entityId: 'valve.ha_eeeeeeeeeeee' },
+        onFailure: 'partial',
         commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
       },
       {
         type: 'command',
-        entityId: 'switch.ha_1a1a1a1a1a1a',
+        target: { kind: 'entity', entityId: 'switch.ha_1a1a1a1a1a1a' },
+        onFailure: 'partial',
         commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
       },
       { type: 'notify', channel: 'mobile_app', message: 'Power is out' },
@@ -403,7 +414,7 @@ describe('readLibraryFile with Home Assistant scenes', () => {
       name: 'Romantic',
       icon: null,
       areaKey: null,
-      rollbackOnPartialFailure: false,
+      onFailure: 'partial',
       members: [
         {
           entityId: 'light.tv',
@@ -462,7 +473,7 @@ describe('our own files', () => {
         name: 'Evening',
         icon: null,
         areaKey: null,
-        rollbackOnPartialFailure: false,
+        onFailure: 'partial',
         members: [],
         unresolvedMembers: [{ entityId: 'light.gone' as never, targetState: {} }],
       },
@@ -474,7 +485,7 @@ describe('our own files', () => {
     ).toEqual([{ entityId: 'light.gone', targetState: {} }]);
   });
 
-  it('refuses a file from a newer platform, and one that is something else', async () => {
+  it('refuses any version other than 2, and one that is something else', async () => {
     expect(
       (
         await readLibraryFile(
@@ -484,9 +495,84 @@ describe('our own files', () => {
       ).ok,
     ).toBe(false);
     expect(
+      await readLibraryFile(
+        JSON.stringify({ format: 'nebula-home/scenes', version: 1, scenes: [] }),
+        NONE,
+      ),
+    ).toEqual({
+      ok: false,
+      problem: 'This file comes from another version of Nebula Home and cannot be read.',
+    });
+    expect(
       (await readLibraryFile(JSON.stringify({ format: 'nebula-home/dashboard' }), NONE)).ok,
     ).toBe(false);
     expect((await readLibraryFile('just: words', NONE)).ok).toBe(false);
+  });
+
+  it('ports area, floor, and label targets in order for commands and keeps only the first for triggers', async () => {
+    const reading = await readLibraryFile(
+      `
+- alias: Targets order
+  triggers:
+    - trigger: state
+      target:
+        label_id: night
+        floor_id: upstairs
+        area_id: kitchen
+        entity_id: binary_sensor.hall
+      to: "on"
+  actions:
+    - action: light.turn_off
+      target:
+        label_id: night
+        floor_id: upstairs
+        area_id: kitchen
+        entity_id: light.desk
+`,
+      NONE,
+    );
+
+    if (!reading.ok || reading.file.kind !== 'automations') {
+      throw new Error('Should have read as automations');
+    }
+
+    const [item] = reading.file.items;
+    expect(item?.definition['triggers']).toEqual([
+      {
+        type: 'entity',
+        target: { kind: 'entity', entityId: 'binary_sensor.hall' },
+        change: { kind: 'state', to: 'on' },
+      },
+    ]);
+    expect(item?.definition['then']).toEqual([
+      {
+        type: 'command',
+        target: { kind: 'entity', entityId: 'light.desk' },
+        onFailure: 'partial',
+        commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
+      },
+      {
+        type: 'command',
+        target: { kind: 'area', areaKey: 'kitchen', domain: 'light', exclude: [] },
+        onFailure: 'partial',
+        commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
+      },
+      {
+        type: 'command',
+        target: { kind: 'area', areaKey: 'upstairs', domain: 'light', exclude: [] },
+        onFailure: 'partial',
+        commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
+      },
+      {
+        type: 'command',
+        target: { kind: 'tag', tagKey: 'night', domain: 'light', exclude: [] },
+        onFailure: 'partial',
+        commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
+      },
+    ]);
+    expect(reading.file.notes.some((note) => note.message.includes('binary_sensor.hall'))).toBe(
+      true,
+    );
   });
 });
 

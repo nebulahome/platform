@@ -16,6 +16,7 @@ import {
   entityIdSchema,
   jsonObjectSchema,
   libraryKeySchema,
+  onFailureSchema,
   type AutomationView,
   type SceneView,
 } from '@nebulahome/contracts';
@@ -35,8 +36,8 @@ export const AUTOMATIONS_FORMAT = 'nebula-home/automations';
 /** This platform's scenes file. */
 export const SCENES_FORMAT = 'nebula-home/scenes';
 
-/** The version of both files this build writes, and the newest it reads. */
-const FILE_VERSION = 1;
+/** The version of both files this build writes and reads. */
+const FILE_VERSION = 2;
 
 /** One automation in a file. */
 const fileAutomationSchema = z.object({
@@ -56,7 +57,7 @@ const fileSceneSchema = z.object({
   name: z.string().trim().min(1).max(120),
   icon: z.string().nullable().default(null),
   areaKey: z.string().nullable().default(null),
-  rollbackOnPartialFailure: z.boolean().default(false),
+  onFailure: onFailureSchema.default('partial'),
   members: z.array(z.object({ entityId: entityIdSchema, targetState: jsonObjectSchema })).max(200),
 });
 
@@ -118,11 +119,11 @@ function readOwnFile(
   taken: Set<string>,
   uniqueKey: typeof UniqueKey,
 ): LibraryFileReading {
-  if (typeof document['version'] !== 'number' || document['version'] > FILE_VERSION) {
+  if (document['version'] !== FILE_VERSION) {
     return refused(
       translate(
-        'libraryFile.newerVersion',
-        'This file comes from a newer Nebula Home. Update this one to import it.',
+        'library.libraryFile.otherVersion',
+        'This file comes from another version of Nebula Home and cannot be read.',
       ),
     );
   }
@@ -345,7 +346,7 @@ export function scenesFile(scenes: readonly SceneView[]): Record<string, unknown
       name: scene.name,
       icon: scene.icon,
       areaKey: scene.areaKey,
-      rollbackOnPartialFailure: scene.rollbackOnPartialFailure,
+      onFailure: scene.onFailure,
       members: [
         ...scene.members.map((member) => ({
           entityId: member.entityId,

@@ -358,11 +358,11 @@ const KIND_LOOKS: Readonly<
       'Whether all are locked, and Lock all.',
     ),
   },
-  'together-thermostat': {
-    name: defineMessage('dashboard.cardKinds.togetherThermostat', 'Climate together'),
+  'together-climate': {
+    name: defineMessage('dashboard.cardKinds.togetherClimate', 'Climate together'),
     icon: 'thermometer',
     description: defineMessage(
-      'dashboard.cardKinds.togetherThermostatDescription',
+      'dashboard.cardKinds.togetherClimateDescription',
       'Their temperatures, and every target at once.',
     ),
   },

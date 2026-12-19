@@ -12,17 +12,19 @@
  * The lights and the switches are drawn here; covers, locks and thermostats in
  * `together-kinds.tsx`. The card's face has no tap of its own: its members are on it.
  */
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import type { DashboardTogetherCard, EntityView, IconView } from '@nebulahome/contracts';
+import {
+  membersOf,
+  type DashboardTogetherCard,
+  type EntityView,
+  type IconView,
+} from '@nebulahome/contracts';
 import { Switch } from '@nebulahome/ui';
 
 import { kindName } from '@/dashboard/card-options';
 import { CARD_SIZES, snapSize } from '@/dashboard/card-sizes';
 import { translate } from '@/i18n/messages';
-import { signalled } from '@/lib/signalled';
-import { fetchAreas, LIBRARY_QUERY_KEYS } from '@/library/api';
 import {
   capabilityStateOf,
   hasCapability,
@@ -43,7 +45,6 @@ import {
   PowerButton,
 } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
-import { useCardSample } from '@/routes/dashboard/cards/card-sample';
 import { cardTime, sizeKey } from '@/routes/dashboard/cards/entity-model';
 import { hoursAndMinutes } from '@/routes/dashboard/cards/on-off-day';
 import { useTogetherCommand } from '@/routes/dashboard/cards/together-command';
@@ -53,11 +54,7 @@ import {
   TogetherCovers,
   TogetherLocks,
 } from '@/routes/dashboard/cards/together-kinds';
-import {
-  spreadOf,
-  togetherMembers,
-  type TogetherMember,
-} from '@/routes/dashboard/cards/together-members';
+import { spreadOf, type TogetherMember } from '@/routes/dashboard/cards/together-members';
 import {
   MemberList,
   MemberMarks,
@@ -136,29 +133,31 @@ export function TogetherCard(props: TogetherCardProps) {
   const { t } = useTranslation();
 
   const { card, data } = props;
-  const sample = useCardSample();
-  const areaKey = card.members.mode === 'rule' ? card.members.areaKey : null;
-  // The areas say which rooms a floor holds; a sample card asks no hub.
-  const areas = useQuery({
-    queryKey: LIBRARY_QUERY_KEYS.areas,
-    queryFn: signalled(fetchAreas),
-    enabled: sample === null && areaKey !== null,
+  const { target } = card;
+  const domain = target.domain;
+  const entities = membersOf(target, data.house).flatMap((entityId) => {
+    const entity = data.entityById.get(entityId);
+
+    return entity === undefined ? [] : [entity];
   });
-  const entities = togetherMembers(card, [...data.entityById.values()], areas.data ?? []);
   const members = entities.map((entity) => memberOf(entity, data));
   const command = useTogetherCommand(members);
 
   const reachable = members.filter((member) => member.isAvailable);
   const isOffline = reachable.length === 0 && members.length > 0;
   const counted = isOffline ? members : reachable;
-  const areaName =
-    areaKey === null
-      ? null
-      : (areas.data?.find((area) => area.key === areaKey)?.name ??
+  const areaKey = target.kind === 'area' ? target.areaKey : null;
+  const tagKey = target.kind === 'tag' ? target.tagKey : null;
+  const groupName =
+    areaKey !== null
+      ? (data.areas.find((area) => area.key === areaKey)?.name ??
         entities.find((entity) => entity.areaKey === areaKey)?.areaName ??
-        null);
-  const title = card.title ?? areaName ?? kindName(`together-${card.domain}`);
-  const count = membersCount(card.domain, members.length);
+        null)
+      : tagKey !== null
+        ? (data.tags.find((tag) => tag.key === tagKey)?.name ?? null)
+        : null;
+  const title = card.title ?? groupName ?? kindName(`together-${domain}`);
+  const count = membersCount(domain, members.length);
   const icon: IconView | undefined = card.icon === null ? undefined : data.icons.get(card.icon);
   const reports = members.flatMap((member) =>
     member.reportedAt === null ? [] : [member.reportedAt],
@@ -168,9 +167,9 @@ export function TogetherCard(props: TogetherCardProps) {
     title,
     // A title that does not name the place says it under it: "Blinds · Ground floor · 5".
     subtitle:
-      areaName !== null && !title.toLocaleLowerCase().includes(areaName.toLocaleLowerCase())
+      groupName !== null && !title.toLocaleLowerCase().includes(groupName.toLocaleLowerCase())
         ? t('dashboard.cards.togetherCard.inArea', '{{area}} · {{count}}', {
-            area: areaName,
+            area: groupName,
             count: members.length,
           })
         : count,
@@ -190,14 +189,14 @@ export function TogetherCard(props: TogetherCardProps) {
   if (members.length === 0) {
     return (
       <CardFrame label={title}>
-        <TogetherHead view={view} kind={togetherKind(card.domain)} isActive={false} />
+        <TogetherHead view={view} kind={togetherKind(domain)} isActive={false} />
         <div className="grow" />
         <Caption>{t('dashboard.cards.togetherCard.noneYet', 'None here yet')}</Caption>
       </CardFrame>
     );
   }
 
-  switch (card.domain) {
+  switch (domain) {
     case 'light':
     case 'switch':
       return <TogetherSwitches view={view} />;
@@ -205,7 +204,7 @@ export function TogetherCard(props: TogetherCardProps) {
       return <TogetherCovers view={view} />;
     case 'lock':
       return <TogetherLocks view={view} />;
-    case 'thermostat':
+    case 'climate':
       return <TogetherClimate view={view} />;
   }
 }
@@ -233,7 +232,7 @@ function TogetherSwitches(props: { readonly view: TogetherView }) {
 
   const { view } = props;
   const { command, counted, members, size } = view;
-  const isLight = view.card.domain === 'light';
+  const isLight = view.card.target.domain === 'light';
   const color = isLight ? LAMP : ON;
   const lit = isLight ? 'text-lamp' : 'text-primary';
   const glyph = isLight ? 'lightbulb' : 'power';
@@ -392,7 +391,7 @@ function TogetherSwitches(props: { readonly view: TogetherView }) {
   const head = (
     <TogetherHead
       view={view}
-      kind={togetherKind(view.card.domain)}
+      kind={togetherKind(view.card.target.domain)}
       isActive={on.length > 0}
       tail={groupSwitch}
     />
@@ -506,7 +505,7 @@ function TogetherSwitches(props: { readonly view: TogetherView }) {
       <CardFrame label={view.title} glow={glow}>
         <TogetherHead
           view={view}
-          kind={togetherKind(view.card.domain)}
+          kind={togetherKind(view.card.target.domain)}
           isActive={on.length > 0}
           subtitle={
             <CommandNote
@@ -584,7 +583,7 @@ function TogetherSwitches(props: { readonly view: TogetherView }) {
       <CardFrame label={view.title} glow={glow}>
         <TogetherHead
           view={view}
-          kind={togetherKind(view.card.domain)}
+          kind={togetherKind(view.card.target.domain)}
           isActive={on.length > 0}
           tail={view.canControl ? undefined : groupSwitch}
         />

@@ -10,13 +10,14 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import type { DashboardListCard, EntityView } from '@nebulahome/contracts';
+import { membersOf, type DashboardListCard, type EntityView } from '@nebulahome/contracts';
 import { AppIcon, cn, Switch } from '@nebulahome/ui';
 
-import { numberFormat } from '@/i18n/formatters';
+import { collator, numberFormat } from '@/i18n/formatters';
 import { capabilityStateOf, hasCapability, paramsOf, powerCommand } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
+import { buildEntityTree } from '@/library/entity-tree';
 import { forHowLong, NoAnswer } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { RoundButton } from '@/routes/dashboard/cards/control-parts';
@@ -50,6 +51,57 @@ function degrees(value: number): string {
   return `${numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)}°`;
 }
 
+/** Maximum number of rows shown on a list card before a `+N more` line. */
+const MAX_ROWS = 12;
+
+/**
+ * Resolves a list card's rows: explicit `entities` keep their list order; groups sort by house
+ * room order and then by entity name.
+ *
+ * @param card - The list card.
+ * @param data - What the page read.
+ * @returns Ordered member entity views.
+ */
+function listEntitiesOf(card: DashboardListCard, data: DashboardData): EntityView[] {
+  const { target } = card;
+  if (target === null) {
+    return [];
+  }
+
+  const resolved = membersOf(target, data.house).flatMap((entityId) => {
+    const entity = data.entityById.get(entityId);
+
+    return entity === undefined ? [] : [entity];
+  });
+
+  if (target.kind === 'entity' || target.kind === 'entities') {
+    return resolved;
+  }
+
+  const tree = buildEntityTree({ areas: data.areas, devices: data.devices, entities: resolved });
+  const compare = collator();
+  const roomOrder = new Map<string, number>();
+  let index = 0;
+
+  for (const floor of tree.floors) {
+    roomOrder.set(floor.floor.key, index);
+    index += 1;
+    for (const room of floor.rooms) {
+      roomOrder.set(room.room.key, index);
+      index += 1;
+    }
+  }
+
+  return [...resolved].sort((left, right) => {
+    const leftOrder =
+      left.areaKey === null ? Number.MAX_SAFE_INTEGER : (roomOrder.get(left.areaKey) ?? index);
+    const rightOrder =
+      right.areaKey === null ? Number.MAX_SAFE_INTEGER : (roomOrder.get(right.areaKey) ?? index);
+
+    return leftOrder - rightOrder || compare.compare(left.name, right.name);
+  });
+}
+
 /**
  * Renders a list card.
  *
@@ -61,12 +113,10 @@ export function ListCard(props: ListCardProps) {
 
   const { card, data } = props;
   const title = card.title ?? t('dashboard.cards.listCard.entityList', 'Entity list');
-  const entities = card.entityIds.flatMap((entityId) => {
-    const entity = data.entityById.get(entityId);
-
-    return entity === undefined ? [] : [entity];
-  });
+  const entities = listEntitiesOf(card, data);
   const isLarge = card.h >= 3;
+  const shown = entities.slice(0, MAX_ROWS);
+  const more = entities.length - shown.length;
 
   if (entities.length === 0) {
     return (
@@ -93,9 +143,14 @@ export function ListCard(props: ListCardProps) {
       />
       <div className="grow" />
       <div>
-        {entities.slice(0, isLarge ? 6 : 4).map((entity) => (
+        {shown.map((entity) => (
           <ListRow key={entity.entityId} entity={entity} data={data} isLarge={isLarge} />
         ))}
+        {more > 0 ? (
+          <div className="flex h-8.5 items-center border-t border-border pl-6 text-caption text-foreground-subtle">
+            {t('dashboard.listCard.more', '+{{count}} more', { count: more })}
+          </div>
+        ) : null}
       </div>
     </CardFrame>
   );

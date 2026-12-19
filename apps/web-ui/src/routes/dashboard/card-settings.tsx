@@ -557,7 +557,7 @@ export function CardSettings(props: CardSettingsProps) {
         : typeName !== undefined
           ? text(typeName)
           : card.type === 'together'
-            ? kindName(`together-${card.domain}`)
+            ? kindName(`together-${card.target.domain}`)
             : t('dashboard.cardSettings.kindCard', '{{kind}} card', { kind: kindName(card.type) });
 
   /** Says the card now has what it waited for. */
@@ -594,7 +594,9 @@ export function CardSettings(props: CardSettingsProps) {
               id={
                 card.type === 'container'
                   ? 'layout-grid'
-                  : kindIcon(card.type === 'together' ? `together-${card.domain}` : card.type)
+                  : kindIcon(
+                      card.type === 'together' ? `together-${card.target.domain}` : card.type,
+                    )
               }
               size={14}
             />

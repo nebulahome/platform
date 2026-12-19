@@ -313,7 +313,7 @@ function sampleScene(id: string, name: string, members: readonly string[]): Scen
     name,
     icon: name === 'Evening' ? 'moon' : 'house',
     areaKey: null,
-    rollbackOnPartialFailure: false,
+    onFailure: 'partial',
     members: members.map((address) => ({
       entityId: entityIdSchema.parse(address),
       entityName: address,

@@ -99,8 +99,8 @@ export function cardTitle(card: DashboardCard, data: DashboardData): string {
     case 'together':
       return (
         card.title ??
-        (card.members.mode === 'rule' ? areaNameOf(card.members.areaKey, data) : null) ??
-        kindName(`together-${card.domain}`)
+        targetGroupName(card.target, data) ??
+        kindName(`together-${card.target.domain}`)
       );
     case 'summary':
       return card.title ?? summaryName(card.what);
@@ -120,21 +120,48 @@ export function cardTitle(card: DashboardCard, data: DashboardData): string {
 }
 
 /**
- * An area's name, read off the entities placed in it.
+ * An area's name from the house areas list, falling back to entities placed in it.
  *
  * @param areaKey - The area, or none.
  * @param data - What the page read.
- * @returns Its name; null when no entity sits there.
+ * @returns Its name; null when unknown.
  */
 function areaNameOf(areaKey: string | null, data: DashboardData): string | null {
   if (areaKey === null) {
     return null;
   }
 
+  const fromAreas = data.areas.find((area) => area.key === areaKey)?.name;
+  if (fromAreas !== undefined) {
+    return fromAreas;
+  }
+
   for (const entity of data.entityById.values()) {
     if (entity.areaKey === areaKey && entity.areaName !== null) {
       return entity.areaName;
     }
+  }
+
+  return null;
+}
+
+/**
+ * The area or tag name of a target, or null for explicit entity targets.
+ *
+ * @param target - The target.
+ * @param data - What the page read.
+ * @returns The group name, or null.
+ */
+function targetGroupName(
+  target: Extract<DashboardCard, { type: 'together' }>['target'],
+  data: DashboardData,
+): string | null {
+  if (target.kind === 'area') {
+    return areaNameOf(target.areaKey, data);
+  }
+
+  if (target.kind === 'tag') {
+    return data.tags.find((tag) => tag.key === target.tagKey)?.name ?? null;
   }
 
   return null;

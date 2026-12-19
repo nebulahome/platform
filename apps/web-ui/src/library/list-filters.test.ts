@@ -26,7 +26,7 @@ const EVENING = {
   name: 'Evening',
   icon: null,
   areaKey: 'lounge',
-  rollbackOnPartialFailure: false,
+  onFailure: 'partial',
   members: [],
   unresolvedMembers: [],
 } as unknown as SceneView;

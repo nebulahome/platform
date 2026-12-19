@@ -19,6 +19,7 @@ import type {
   EntityId,
   EntityView,
   JsonObject,
+  OnFailure,
   SceneCreate,
   SceneUnresolvedMember,
   SceneUpdate,
@@ -37,7 +38,6 @@ import {
   Modal,
   Panel,
   Section,
-  Segmented,
   TextField,
   toast,
 } from '@nebulahome/ui';
@@ -73,6 +73,7 @@ import { PageScroll } from '@/routes/library/library-page';
 import { NameIconField } from '@/routes/library/name-icon-field';
 import { RoomPicker } from '@/routes/library/room-picker';
 import { SceneMemberFields } from '@/routes/library/scene-member-fields';
+import { OnFailureField } from '@/routes/library/targets/on-failure-field';
 import { useAreas } from '@/routes/library/use-areas';
 
 /** What the dialog is for: a new scene, or one that exists. */
@@ -158,7 +159,7 @@ export function SceneDialog(props: SceneDialogProps) {
 
     return areas.find((area) => area.key === existing.areaKey)?.id ?? '';
   });
-  const [rollback, setRollback] = useState(existing?.rollbackOnPartialFailure ?? false);
+  const [onFailure, setOnFailure] = useState<OnFailure>(existing?.onFailure ?? 'partial');
   const [members, setMembers] = useState<SceneMemberDraft[]>(() =>
     existing === undefined ? [] : draftsFromScene(existing),
   );
@@ -195,7 +196,7 @@ export function SceneDialog(props: SceneDialogProps) {
           name: trimmedName,
           icon,
           areaId: areaId === '' ? null : areaId,
-          rollbackOnPartialFailure: rollback,
+          onFailure,
           members: payloadMembers,
           unresolvedMembers: [...unresolved],
         };
@@ -211,7 +212,7 @@ export function SceneDialog(props: SceneDialogProps) {
         name: trimmedName,
         icon,
         areaId: areaId === '' ? null : areaId,
-        rollbackOnPartialFailure: rollback,
+        onFailure,
         members: payloadMembers,
         unresolvedMembers: [...unresolved],
       };
@@ -401,35 +402,7 @@ export function SceneDialog(props: SceneDialogProps) {
     </>
   );
 
-  const applying = (
-    <div className="flex flex-col gap-2">
-      <span className="text-caption font-medium text-foreground-muted">
-        {t('library.sceneDialog.onPartialFailure', 'On partial failure')}
-      </span>
-      <Segmented
-        label={t('library.sceneDialog.onPartialFailure', 'On partial failure')}
-        options={[
-          { value: 'leave', label: t('library.sceneDialog.leavePartial', 'Leave partial') },
-          { value: 'rollback', label: t('library.sceneDialog.rollBack', 'Roll back') },
-        ]}
-        value={rollback ? 'rollback' : 'leave'}
-        onChange={(value) => {
-          setRollback(value === 'rollback');
-        }}
-      />
-      <span className="text-caption text-foreground-subtle">
-        {rollback
-          ? t(
-              'library.sceneDialog.rollBackWhenOne',
-              'Roll back: when one entity refuses, the others go back to how they were.',
-            )
-          : t(
-              'library.sceneDialog.leavePartialWhatCould',
-              'Leave partial: what could be set stays set.',
-            )}
-      </span>
-    </div>
-  );
+  const applying = <OnFailureField value={onFailure} onChange={setOnFailure} />;
 
   const addButton = (
     <Button
@@ -624,7 +597,7 @@ export function SceneDialog(props: SceneDialogProps) {
           name: name.trim(),
           icon,
           areaKey: areas.find((area) => area.id === areaId)?.key ?? null,
-          rollbackOnPartialFailure: rollback,
+          onFailure,
           members: members.map((member) => ({
             entityId: member.entityId,
             entityName: entityById.get(member.entityId)?.name ?? member.entityId,
@@ -661,7 +634,7 @@ export function SceneDialog(props: SceneDialogProps) {
     setAreaId(
       item.areaKey === null ? '' : (areas.find((area) => area.key === item.areaKey)?.id ?? ''),
     );
-    setRollback(item.rollbackOnPartialFailure);
+    setOnFailure(item.onFailure);
     setMembers(
       item.members.map((member) => ({
         entityId: member.entityId as EntityId,

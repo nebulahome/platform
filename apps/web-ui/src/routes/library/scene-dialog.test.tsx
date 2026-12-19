@@ -71,7 +71,7 @@ const SAVED: SceneView = {
   name: 'Evening',
   icon: null,
   areaKey: null,
-  rollbackOnPartialFailure: false,
+  onFailure: 'partial',
   unresolvedMembers: [],
   members: [
     {

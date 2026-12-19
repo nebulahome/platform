@@ -86,12 +86,15 @@ describe('readCode', () => {
     expect(read).toEqual({ ok: false, message: 'When: add a trigger' });
   });
 
-  it('reads an older shape through the migration', () => {
+  it('refuses an older shape with actions instead of then', () => {
     const read = readCode(
       '{ "triggers": [{ "type": "manual" }], "actions": [{ "type": "stop" }] }',
     );
 
-    expect(read.ok && read.definition.then).toEqual([{ type: 'stop' }]);
+    expect(read).toEqual({
+      ok: false,
+      message: 'It needs a "triggers" list and a "then" list.',
+    });
   });
 });
 

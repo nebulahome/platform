@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 
 import { readDashboardFile, summariseDashboardFile } from '@/dashboard/dashboard-file';
 
-/** A dashboard file with one light and one scene. */
+/** A dashboard file with one light, one scene, and a together card targeting a room. */
 const FILE = {
   format: 'nebula-home/dashboard',
-  version: 1,
+  version: 2,
   name: 'Home',
   icon: null,
   layout: {
@@ -30,6 +30,17 @@ const FILE = {
         w: 1,
         h: 1,
         sceneId: '018f1c2e-4a5b-7c8d-9e0f-1a2b3c4d5e6f',
+        title: null,
+        icon: null,
+      },
+      {
+        id: 'group0001',
+        type: 'together',
+        x: 2,
+        y: 0,
+        w: 1,
+        h: 2,
+        target: { kind: 'tag', tagKey: 'downstairs', domain: 'light', exclude: [] },
         title: null,
         icon: null,
       },
@@ -58,14 +69,12 @@ describe('readDashboardFile', () => {
     });
   });
 
-  it('names a file from a newer platform', () => {
-    const reading = readDashboardFile(JSON.stringify({ ...FILE, version: 4 }));
+  it('refuses a version other than 2', () => {
+    const newer = readDashboardFile(JSON.stringify({ ...FILE, version: 4 }));
+    const older = readDashboardFile(JSON.stringify({ ...FILE, version: 1 }));
 
-    expect(reading).toEqual({
-      ok: false,
-      problem:
-        'This dashboard file does not read: Made by a newer NebulaHome (format 4): update to import it.',
-    });
+    expect(newer.ok).toBe(false);
+    expect(older.ok).toBe(false);
   });
 });
 
@@ -82,7 +91,9 @@ describe('summariseDashboardFile', () => {
         reading.document,
         () => false,
         () => true,
+        () => true,
+        () => false,
       ),
-    ).toEqual({ cards: 2, missingEntities: 1, missingScenes: 0 });
+    ).toEqual({ cards: 3, missing: { entities: 1, areas: 0, tags: 1 }, missingScenes: 0 });
   });
 });

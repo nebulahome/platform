@@ -1,18 +1,22 @@
 /**
- * The settings of an activity card: what it follows - the whole house, one area, or a few
- * entities picked by hand.
+ * The settings of an activity card: what it follows, chosen through {@link TargetField} (any
+ * single entity, up to 32 entities, an area, a floor, the house, or a tag) with {@link ExcludeField}
+ * over every member when following a dynamic group.
  */
-import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import type { DashboardActivityCard } from '@nebulahome/contracts';
-import { Segmented } from '@nebulahome/ui';
+import {
+  membersOf,
+  withChoice,
+  type CapabilityState,
+  type DashboardActivityCard,
+} from '@nebulahome/contracts';
 
-import { signalled } from '@/lib/signalled';
-import { fetchAreas, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { EntityRows, SettingsField } from '@/routes/dashboard/settings/settings-parts';
+import { capabilityStateOf } from '@/library/entity-control';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
-import { RoomPicker } from '@/routes/library/room-picker';
+import { ExcludeField } from '@/routes/library/targets/exclude-field';
+import { PICK } from '@/routes/library/targets/pick';
+import { TargetField } from '@/routes/library/targets/target-field';
 
 /**
  * Renders the settings.
@@ -24,71 +28,69 @@ export function ActivitySettings(props: TypeSettingsProps<DashboardActivityCard>
   const { t } = useTranslation();
 
   const { card, data, onChange } = props;
-  const areas = useQuery({ queryKey: LIBRARY_QUERY_KEYS.areas, queryFn: signalled(fetchAreas) });
-  const rooms = (areas.data ?? []).filter((area) => area.kind === 'room');
-  const { scope } = card;
+  const { target } = card;
+  const baseMembers =
+    target.kind === 'area' || target.kind === 'tag'
+      ? membersOf({ ...target, exclude: [] }, data.house).flatMap((entityId) => {
+          const entity = data.entityById.get(entityId);
+
+          return entity === undefined ? [] : [entity];
+        })
+      : [];
 
   /**
-   * Follows something else.
+   * Reads an entity's current capability state from the dashboard data.
    *
-   * @param next - The new scope.
+   * @param entityId - The entity address.
+   * @returns Its state, or undefined if unknown.
    */
-  const follow = (next: DashboardActivityCard['scope']): void => {
-    onChange((current) => (current.type === 'activity' ? { ...current, scope: next } : current));
+  const stateOf = (entityId: string): CapabilityState | undefined => {
+    const entity = data.entityById.get(entityId);
+
+    return entity === undefined ? undefined : capabilityStateOf(entity, data.readings[entityId]);
   };
 
   return (
     <>
-      <SettingsField label={t('dashboard.activitySettings.follows', 'Follows')}>
-        <Segmented
-          isFilled
-          label={t('dashboard.activitySettings.follows', 'Follows')}
-          options={[
-            { value: 'house', label: t('dashboard.activitySettings.house', 'Whole house') },
-            { value: 'area', label: t('dashboard.activitySettings.area', 'A room') },
-            { value: 'entities', label: t('dashboard.activitySettings.entities', 'By hand') },
-          ]}
-          value={scope.kind}
-          onChange={(kind) => {
-            follow(
-              kind === 'house'
-                ? { kind }
-                : kind === 'area'
-                  ? { kind, areaKey: rooms[0]?.key ?? 'home' }
-                  : { kind, entityIds: [] },
+      <TargetField
+        label={t('automationPanels.target.title', 'Target')}
+        pick={PICK.anything}
+        maxEntities={32}
+        value={target}
+        onChange={(choice) => {
+          if (choice === null) {
+            return;
+          }
+
+          const next = withChoice(target, choice, undefined);
+          onChange((current) =>
+            current.type === 'activity' ? { ...current, target: next } : current,
+          );
+        }}
+      />
+
+      {target.kind === 'area' || target.kind === 'tag' ? (
+        <ExcludeField
+          members={baseMembers}
+          value={target.exclude}
+          areas={data.areas}
+          devices={data.devices}
+          stateOf={stateOf}
+          onChange={(exclude) => {
+            onChange((current) =>
+              current.type === 'activity' &&
+              (current.target.kind === 'area' || current.target.kind === 'tag')
+                ? {
+                    ...current,
+                    target: {
+                      ...current.target,
+                      exclude: exclude.flatMap((id) => data.entityById.get(id)?.entityId ?? []),
+                    },
+                  }
+                : current,
             );
           }}
         />
-      </SettingsField>
-      {scope.kind === 'area' ? (
-        <RoomPicker
-          by="key"
-          label={t('dashboard.activitySettings.where', 'Where')}
-          none={null}
-          canAddRoom={false}
-          value={scope.areaKey}
-          onChange={(areaKey) => {
-            if (areaKey !== null) {
-              follow({ kind: 'area', areaKey });
-            }
-          }}
-        />
-      ) : null}
-      {scope.kind === 'entities' ? (
-        <SettingsField label={t('dashboard.activitySettings.entitiesLabel', 'Entities')}>
-          <EntityRows
-            entities={scope.entityIds.flatMap((id) => data.entityById.get(id) ?? [])}
-            accept={() => true}
-            maximum={32}
-            pickerTitle={t('dashboard.activitySettings.pick', 'Entities to follow')}
-            onChange={(entityIds) => {
-              follow({
-                kind: 'entities',
-                entityIds: entityIds.flatMap((id) => data.entityById.get(id)?.entityId ?? []),
-              });
-            }}
-          />
-        </SettingsField>
       ) : null}
     </>
   );

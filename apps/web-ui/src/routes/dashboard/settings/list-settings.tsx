@@ -1,22 +1,32 @@
 /**
- * The settings of an entity list, in the floating panel, above its size: its entities, in their
- * order, each with Move up, Move down and Remove, and Add, which opens the platform's entity
- * picker. A new list waits for its first entity; once it has one, it is no longer left out at
- * Done.
+ * The settings of an entity list, in the floating panel, above its size.
+ *
+ * The target is chosen through {@link TargetField} (any entity, up to 12 entities, a room, a
+ * floor, the house, or a tag). With an explicit `entities` list, ordered rows stay underneath so
+ * entries can be reordered or removed; with a dynamic group (`area` or `tag`), {@link ExcludeField}
+ * appears underneath. A new list waits for its target; once it has one, it is no longer left out
+ * at Done.
  */
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { DashboardCard, DashboardListCard, EntityView } from '@nebulahome/contracts';
+import {
+  membersOf,
+  withChoice,
+  type CapabilityState,
+  type DashboardCard,
+  type DashboardListCard,
+} from '@nebulahome/contracts';
 
+import { capabilityStateOf } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
-import { AddButton, ChosenRow, moved } from '@/routes/dashboard/settings/overview-fields';
-import { SettingsField } from '@/routes/dashboard/settings/settings-parts';
+import { ChosenRow, moved } from '@/routes/dashboard/settings/overview-fields';
 import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-settings';
-import { EntityPicker } from '@/routes/library/entity-picker/entity-picker';
 import { EntityTile } from '@/routes/library/entity-tile';
+import { ExcludeField } from '@/routes/library/targets/exclude-field';
+import { PICK } from '@/routes/library/targets/pick';
+import { TargetField } from '@/routes/library/targets/target-field';
 
-/** The most entities a list holds, as the layout allows (`dashboardListCardSchema`). */
+/** The most entities an explicit list target holds (`dashboardListCardSchema`). */
 const MOST = 12;
 
 /**
@@ -29,50 +39,60 @@ export function ListSettings(props: TypeSettingsProps<DashboardListCard>) {
   const { t } = useTranslation();
 
   const { card, data, isPending, onChange, onSettled } = props;
-  const [isPicking, setPicking] = useState(false);
-  const { entityIds } = card;
+  const { target } = card;
 
   /**
-   * Gives the list its entities.
+   * Stores the next target and settles a newly added pending list card once chosen.
    *
-   * @param next - The entities, in their order.
+   * @param next - The next target, or null when cleared.
    */
-  const keep = (next: DashboardListCard['entityIds']): void => {
+  const setTarget = (next: DashboardListCard['target']): void => {
     onChange((current): DashboardCard =>
-      current.type === 'list' ? { ...current, entityIds: next.slice(0, MOST) } : current,
+      current.type === 'list' ? { ...current, target: next } : current,
     );
 
-    if (isPending && next.length > 0) {
+    if (isPending && next !== null) {
       onSettled();
     }
   };
 
   /**
-   * Takes what the picker chose: the ones already on the list keep their places, the new ones
-   * join at the end, the ones un-chosen leave.
+   * Reads an entity's current capability state from the dashboard data.
    *
-   * @param chosen - The entities chosen.
+   * @param entityId - The entity address.
+   * @returns Its state, or undefined if unknown.
    */
-  const choose = (chosen: readonly EntityView[]): void => {
-    const ids = chosen.map((entity) => entity.entityId);
+  const stateOf = (entityId: string): CapabilityState | undefined => {
+    const entity = data.entityById.get(entityId);
 
-    keep([
-      ...entityIds.filter((entityId) => ids.includes(entityId)),
-      ...ids.filter((entityId) => !entityIds.includes(entityId)),
-    ]);
+    return entity === undefined ? undefined : capabilityStateOf(entity, data.readings[entityId]);
   };
 
+  const baseMembers =
+    target !== null && (target.kind === 'area' || target.kind === 'tag')
+      ? membersOf({ ...target, exclude: [] }, data.house).flatMap((entityId) => {
+          const entity = data.entityById.get(entityId);
+
+          return entity === undefined ? [] : [entity];
+        })
+      : [];
+
   return (
-    <SettingsField
-      label={t('dashboard.settings.list.entities', 'Entities')}
-      note={t('dashboard.settings.list.countOf', '{{count}} of {{most}}', {
-        count: entityIds.length,
-        most: MOST,
-      })}
-    >
-      {entityIds.length === 0 ? null : (
+    <>
+      <TargetField
+        label={t('automationPanels.target.title', 'Target')}
+        pick={PICK.anything}
+        maxEntities={MOST}
+        isOptional
+        value={target}
+        onChange={(choice) => {
+          setTarget(choice === null ? null : withChoice(target, choice, undefined));
+        }}
+      />
+
+      {target?.kind === 'entities' ? (
         <ul className="flex flex-col gap-1.5">
-          {entityIds.map((entityId, index) => {
+          {target.entityIds.map((entityId, index) => {
             const entity = data.entityById.get(entityId);
 
             return (
@@ -95,44 +115,56 @@ export function ListSettings(props: TypeSettingsProps<DashboardListCard>) {
                   index === 0
                     ? undefined
                     : () => {
-                        keep(moved(entityIds, index, -1));
+                        setTarget({ ...target, entityIds: moved(target.entityIds, index, -1) });
                       }
                 }
                 onDown={
-                  index === entityIds.length - 1
+                  index === target.entityIds.length - 1
                     ? undefined
                     : () => {
-                        keep(moved(entityIds, index, 1));
+                        setTarget({ ...target, entityIds: moved(target.entityIds, index, 1) });
                       }
                 }
                 onRemove={() => {
-                  keep(entityIds.filter((each) => each !== entityId));
+                  const rest = target.entityIds.filter((each) => each !== entityId);
+                  if (rest.length === 0) {
+                    setTarget(null);
+                  } else if (rest.length === 1 && rest[0] !== undefined) {
+                    setTarget({ kind: 'entity', entityId: rest[0] });
+                  } else {
+                    setTarget({ ...target, entityIds: rest });
+                  }
                 }}
               />
             );
           })}
         </ul>
-      )}
-      <AddButton
-        label={t('dashboard.settings.list.add', 'Add entities')}
-        disabled={entityIds.length >= MOST}
-        onPress={() => {
-          setPicking(true);
-        }}
-      />
-      <EntityPicker
-        isOpen={isPicking}
-        title={t('dashboard.settings.list.pickTitle', 'Entities on the list')}
-        value={entityIds}
-        isMultiple
-        onClose={() => {
-          setPicking(false);
-        }}
-        onChoose={(chosen) => {
-          setPicking(false);
-          choose(chosen);
-        }}
-      />
-    </SettingsField>
+      ) : null}
+
+      {target !== null && (target.kind === 'area' || target.kind === 'tag') ? (
+        <ExcludeField
+          members={baseMembers}
+          value={target.exclude}
+          areas={data.areas}
+          devices={data.devices}
+          stateOf={stateOf}
+          onChange={(exclude) => {
+            onChange((current) =>
+              current.type === 'list' &&
+              current.target !== null &&
+              (current.target.kind === 'area' || current.target.kind === 'tag')
+                ? {
+                    ...current,
+                    target: {
+                      ...current.target,
+                      exclude: exclude.flatMap((id) => data.entityById.get(id)?.entityId ?? []),
+                    },
+                  }
+                : current,
+            );
+          }}
+        />
+      ) : null}
+    </>
   );
 }

@@ -223,17 +223,17 @@ function startOf(type: keyof typeof CARD_SIZES): Start {
 }
 
 /**
- * A card for every entity of a kind in the house - by rule, so new ones join by themselves.
+ * A card for every entity of a kind in the house, so new ones join by themselves.
  *
  * @param domain - The kind it stands for.
+ * @param houseKey - The key of the house area.
  * @returns The card.
  */
-export function togetherCardFor(domain: TogetherDomain): DashboardTogetherCard {
+export function togetherCardFor(domain: TogetherDomain, houseKey: string): DashboardTogetherCard {
   return {
     ...startOf('together'),
     type: 'together',
-    domain,
-    members: { mode: 'rule', areaKey: null, exclude: [] },
+    target: { kind: 'area', areaKey: houseKey, domain, exclude: [] },
     title: null,
     icon: null,
   };
@@ -265,7 +265,7 @@ export function roomCardFor(areaKey = 'pending'): DashboardRoomCard {
  * @returns The card.
  */
 export function listCard(): DashboardListCard {
-  return { ...startOf('list'), type: 'list', entityIds: [], title: null, icon: null };
+  return { ...startOf('list'), type: 'list', target: null, title: null, icon: null };
 }
 
 /**
@@ -289,10 +289,16 @@ export function compareCard(): DashboardCompareCard {
 /**
  * What happened lately in the whole house.
  *
+ * @param houseKey - The key of the house area.
  * @returns The card.
  */
-export function activityCard(): DashboardActivityCard {
-  return { ...startOf('activity'), type: 'activity', scope: { kind: 'house' }, title: null };
+export function activityCard(houseKey: string): DashboardActivityCard {
+  return {
+    ...startOf('activity'),
+    type: 'activity',
+    target: { kind: 'area', areaKey: houseKey, exclude: [] },
+    title: null,
+  };
 }
 
 /**

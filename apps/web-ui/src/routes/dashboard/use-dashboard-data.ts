@@ -14,14 +14,18 @@ import { createContext, useContext, useMemo } from 'react';
 
 import type {
   ApiPackage,
+  AreaView,
   CardView,
   DashboardExtensionCard,
   DashboardLayout,
+  DeviceView,
   EntityView,
   IconView,
   IntegrationVendorView,
   PackageCard,
   SceneView,
+  TagView,
+  TargetHouse,
 } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
@@ -33,6 +37,7 @@ import { useInstalledVendors } from '@/extensions/use-vendors';
 import { signalled } from '@/lib/signalled';
 import { fetchScenes, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { entityScopesOf, isCommandable } from '@/library/entity-control';
+import { targetHouseOfViews } from '@/library/target-house';
 import type { LiveReading } from '@/live/live-store';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
@@ -42,6 +47,18 @@ import { useTags } from '@/routes/library/use-tags';
 export type DashboardData = {
   /** Every entity this person may see, by address. */
   readonly entityById: ReadonlyMap<string, EntityView>;
+
+  /** Every area in the house (house, floors, rooms). */
+  readonly areas: readonly AreaView[];
+
+  /** Every device in the house. */
+  readonly devices: readonly DeviceView[];
+
+  /** Every tag in the house. */
+  readonly tags: readonly TagView[];
+
+  /** Indexed house snapshot for resolving targets. */
+  readonly house: TargetHouse;
 
   /** Every scene this person may see, by id. */
   readonly sceneById: ReadonlyMap<string, SceneView>;
@@ -184,6 +201,10 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
   const icons = useMemo(() => new Map([...directory.icons, ...chosen]), [directory.icons, chosen]);
   const isPending = directory.isPending;
 
+  const house = useMemo(
+    () => targetHouseOfViews(directory.entities, directory.devices, directory.areas, tags),
+    [directory.entities, directory.devices, directory.areas, tags],
+  );
   const settled = useMemo((): Omit<DashboardData, 'readings'> => {
     /**
      * The scopes an entity falls under, the way the server works them out.
@@ -196,6 +217,10 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
 
     return {
       entityById,
+      areas: directory.areas,
+      devices: directory.devices,
+      tags,
+      house,
       sceneById,
       packageById,
       vendorById,
@@ -261,7 +286,20 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
       },
       isPending,
     };
-  }, [entityById, sceneById, packageById, vendorById, icons, deviceByEntity, tags, can, isPending]);
+  }, [
+    entityById,
+    directory.areas,
+    directory.devices,
+    house,
+    sceneById,
+    packageById,
+    vendorById,
+    icons,
+    deviceByEntity,
+    tags,
+    can,
+    isPending,
+  ]);
   const data = useMemo(
     (): DashboardData => ({ ...settled, readings: directory.readings }),
     [settled, directory.readings],

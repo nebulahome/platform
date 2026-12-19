@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { AreaView, DeviceView, EntityView } from '@nebulahome/contracts';
+import type { AreaView, CapabilityState, DeviceView, EntityView } from '@nebulahome/contracts';
 import { pickedSummary } from '@nebulahome/ui';
 
 import { capabilityStateOf } from '@/library/entity-control';
@@ -100,6 +100,15 @@ export type ExcludeFieldProps = {
 
   /** Hides the visual label when rendered inside a titled panel section. */
   readonly isLabelHidden?: boolean;
+
+  /** Areas for room grouping when rendered outside {@link EditorHouseProvider}. */
+  readonly areas?: readonly AreaView[];
+
+  /** Devices for subline naming when rendered outside {@link EditorHouseProvider}. */
+  readonly devices?: readonly DeviceView[];
+
+  /** Live state lookup when rendered outside {@link EditorHouseProvider}. */
+  readonly stateOf?: (entityId: string) => CapabilityState | undefined;
 };
 
 /**
@@ -110,7 +119,16 @@ export type ExcludeFieldProps = {
  */
 export function ExcludeField(props: ExcludeFieldProps) {
   const { t } = useTranslation();
-  const { members, value, onChange, domain, isLabelHidden = false } = props;
+  const {
+    members,
+    value,
+    onChange,
+    domain,
+    isLabelHidden = false,
+    areas,
+    devices,
+    stateOf,
+  } = props;
   const house = useEditorHouse();
   const isDropdown = members.length > 4;
 
@@ -125,17 +143,18 @@ export function ExcludeField(props: ExcludeFieldProps) {
   const currentExcluded = value.filter((id) => memberIds.has(id));
   const buckets = roomBucketsOf(
     members,
-    house.areas,
-    house.devices,
+    areas ?? house.areas,
+    devices ?? house.devices,
     t('entityPicker.entityPickerTree.notInARoom', 'Not in a room'),
   );
+  const readState = stateOf ?? house.stateOf;
 
   const options: ChoiceOption[] = buckets.flatMap((bucket) =>
     bucket.entries.map(({ entity, deviceName }) => {
       const entityId = String(entity.entityId);
       const isExcluded = currentExcluded.includes(entityId);
       const reading = isDropdown ? readingOf(entity, undefined) : undefined;
-      const state = house.stateOf(entityId) ?? capabilityStateOf(entity, undefined);
+      const state = readState(entityId) ?? capabilityStateOf(entity, undefined);
 
       return {
         value: entityId,

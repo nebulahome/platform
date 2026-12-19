@@ -6,11 +6,12 @@
  */
 import { QueryClient } from '@tanstack/react-query';
 
-import type {
-  DashboardEnergyCard,
-  EntityView,
-  HouseStyle,
-  TelemetryPoint,
+import {
+  targetHouseOf,
+  type DashboardEnergyCard,
+  type EntityView,
+  type HouseStyle,
+  type TelemetryPoint,
 } from '@nebulahome/contracts';
 
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -156,6 +157,10 @@ export function energySample(
     card,
     data: {
       entityById: new Map(entities.map((entity) => [entity.entityId, entity])),
+      areas: [],
+      devices: [],
+      tags: [],
+      house: targetHouseOf([], [], []),
       sceneById: new Map(),
       packageById: new Map(),
       vendorById: new Map(),

@@ -77,7 +77,7 @@ export const TIMELINE_CARDS: readonly DashboardLeafCard[] = [
     id: 'sampleactivity1',
     w: 1,
     h: 2,
-    scope: { kind: 'house' },
+    target: { kind: 'area', areaKey: 'home', exclude: [] },
     title: null,
   }),
   at({
@@ -179,7 +179,6 @@ function automation(
       triggers: [{ type: 'time', at: { kind: 'clock', time: at } }],
       actions: [],
     },
-    definitionVersion: 1,
     mode: 'single',
     maxRuntimeMs: 0,
     isEnabled,
@@ -187,7 +186,7 @@ function automation(
     lastRun: { id, time, finishedAt: time, result: lastRun.result },
     icon: null,
     recentRuns: [],
-    missingEntities: [],
+    missing: { entities: [], areas: [], tags: [] },
   };
 }
 

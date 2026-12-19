@@ -27,7 +27,7 @@ const TONES: Readonly<Record<TogetherDomain, EntityTone>> = {
   switch: 'power',
   cover: 'sensor',
   lock: 'secure',
-  thermostat: 'climate',
+  climate: 'climate',
 };
 
 /**
@@ -77,7 +77,7 @@ export function membersCount(domain: TogetherDomain, count: number): string {
         defaultValue_one: '{{count}} lock',
         defaultValue_other: '{{count}} locks',
       });
-    case 'thermostat':
+    case 'climate':
       return translate('dashboard.cards.togetherCard.thermostats', {
         count,
         defaultValue_one: '{{count}} thermostat',

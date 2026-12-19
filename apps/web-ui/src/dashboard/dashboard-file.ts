@@ -6,7 +6,12 @@
  * that reads is shown before it is imported: its name, how many cards, and how many of them name
  * entities or scenes this house does not have.
  */
-import { dashboardDocumentSchema, type DashboardDocument } from '@nebulahome/contracts';
+import {
+  dashboardDocumentSchema,
+  missingOf,
+  referencesOfTarget,
+  type DashboardDocument,
+} from '@nebulahome/contracts';
 
 import { allCards } from '@/dashboard/dashboard-layout';
 import { translate } from '@/i18n/messages';
@@ -22,8 +27,12 @@ export type DashboardFileSummary = {
   /** How many cards, the ones inside containers counted. */
   readonly cards: number;
 
-  /** How many cards name an entity this house has no entity for. */
-  readonly missingEntities: number;
+  /** Counts of referenced entities, areas, and tags absent from this house. */
+  readonly missing: {
+    readonly entities: number;
+    readonly areas: number;
+    readonly tags: number;
+  };
 
   /** How many cards name a scene this house has no scene for. */
   readonly missingScenes: number;
@@ -93,34 +102,112 @@ export function readDashboardFile(text: string): DashboardFileReading {
  * @param document - The dashboard in the file.
  * @param hasEntity - Whether this house has an entity at an address.
  * @param hasScene - Whether this house has a scene with an id.
+ * @param hasArea - Whether this house has an area with a key.
+ * @param hasTag - Whether this house has a tag with a key.
  * @returns The counts.
  */
 export function summariseDashboardFile(
   document: DashboardDocument,
   hasEntity: (entityId: string) => boolean,
   hasScene: (sceneId: string) => boolean,
+  hasArea: (areaKey: string) => boolean = () => true,
+  hasTag: (tagKey: string) => boolean = () => true,
 ): DashboardFileSummary {
   const cards = allCards(document.layout);
+  const missingEntityIds = new Set<string>();
+  const missingAreaKeys = new Set<string>();
+  const missingTagKeys = new Set<string>();
+
+  /**
+   * Collects missing entity, area, and tag references for a single target.
+   *
+   * @param target - Target carried by the card.
+   */
+  const checkTarget = (target: Parameters<typeof referencesOfTarget>[0]): void => {
+    const found = missingOf(referencesOfTarget(target), {
+      entity: hasEntity,
+      area: hasArea,
+      tag: hasTag,
+    });
+
+    for (const id of found.entities) {
+      missingEntityIds.add(id);
+    }
+
+    for (const key of found.areas) {
+      missingAreaKeys.add(key);
+    }
+
+    for (const key of found.tags) {
+      missingTagKeys.add(key);
+    }
+  };
+
+  for (const card of cards) {
+    switch (card.type) {
+      case 'entity':
+        if (!hasEntity(card.entityId)) {
+          missingEntityIds.add(card.entityId);
+        }
+        break;
+      case 'energy':
+        for (const entityId of [
+          card.solarPower,
+          card.batteryPower,
+          card.batteryLevel,
+          card.gridPower,
+          card.homePower,
+        ]) {
+          if (entityId !== null && !hasEntity(entityId)) {
+            missingEntityIds.add(entityId);
+          }
+        }
+        break;
+      case 'together':
+      case 'activity':
+        checkTarget(card.target);
+        break;
+      case 'list':
+        if (card.target !== null) {
+          checkTarget(card.target);
+        }
+        break;
+      case 'compare':
+        for (const entityId of card.entityIds) {
+          if (!hasEntity(entityId)) {
+            missingEntityIds.add(entityId);
+          }
+        }
+        break;
+      case 'actions':
+        for (const item of card.items) {
+          if (item.kind === 'entity' && !hasEntity(item.entityId)) {
+            missingEntityIds.add(item.entityId);
+          }
+        }
+        break;
+      case 'room':
+        if (!hasArea(card.areaKey)) {
+          missingAreaKeys.add(card.areaKey);
+        }
+        break;
+      case 'summary':
+        if (card.areaKey !== null && !hasArea(card.areaKey)) {
+          missingAreaKeys.add(card.areaKey);
+        }
+        break;
+      default:
+        break;
+    }
+  }
 
   return {
     cards: cards.length,
-    missingEntities: cards.reduce((sum, card) => {
-      if (card.type === 'entity') {
-        return sum + (hasEntity(card.entityId) ? 0 : 1);
-      }
-
-      if (card.type === 'energy') {
-        // Every meter an energy card names counts, as a card of its own would.
-        return (
-          sum +
-          [card.solarPower, card.batteryPower, card.batteryLevel, card.gridPower, card.homePower]
-            .filter((entityId): entityId is NonNullable<typeof entityId> => entityId !== null)
-            .filter((entityId) => !hasEntity(entityId)).length
-        );
-      }
-
-      return sum;
-    }, 0),
+    missing: {
+      entities: missingEntityIds.size,
+      areas: missingAreaKeys.size,
+      tags: missingTagKeys.size,
+    },
     missingScenes: cards.filter((card) => card.type === 'scene' && !hasScene(card.sceneId)).length,
   };
 }

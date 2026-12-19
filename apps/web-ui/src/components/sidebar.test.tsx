@@ -85,7 +85,7 @@ function aScene(key: string): SceneView {
     name: key,
     icon: null,
     areaKey: null,
-    rollbackOnPartialFailure: false,
+    onFailure: 'partial',
     unresolvedMembers: [],
     members: [],
   };

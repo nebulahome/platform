@@ -8,6 +8,7 @@
  */
 import {
   entityIdSchema,
+  type AreaView,
   type EntityView,
   type StateHistoryPoint,
   type TelemetryPoint,
@@ -15,6 +16,7 @@ import {
 
 import { allowedSizes, CARD_SIZES } from '@/dashboard/card-sizes';
 import { capabilityStateOf } from '@/library/entity-control';
+import { targetHouseOfViews } from '@/library/target-house';
 import type { CardSampleSource } from '@/routes/dashboard/cards/card-sample';
 import { CALENDAR_SOURCE } from '@/routes/dashboard/samples/calendar-cards';
 import { CARD_ENTITIES } from '@/routes/dashboard/samples/cards';
@@ -167,6 +169,63 @@ export const SAMPLE_SOURCE: CardSampleSource = {
 };
 
 /**
+ * Builds synthetic area views for the sample house so target resolution covers floors and rooms.
+ *
+ * @param entities - Sample entities whose area keys populate the synthetic tree.
+ * @returns Synthetic house, floor, and room area views.
+ */
+function sampleAreasOf(entities: readonly EntityView[]): AreaView[] {
+  const houseId = '00000000-0000-4000-8000-00000000a000';
+  const areas: AreaView[] = [
+    {
+      id: houseId,
+      key: 'home',
+      name: 'Home',
+      kind: 'house',
+      parentId: null,
+      icon: null,
+      color: null,
+      sortOrder: 0,
+      level: null,
+      latitude: null,
+      longitude: null,
+      radius: null,
+      deviceCount: 0,
+      entityCount: 0,
+    },
+  ];
+  const seen = new Set<string>(['home']);
+  let index = 1;
+
+  for (const entity of entities) {
+    if (entity.areaKey === null || seen.has(entity.areaKey)) {
+      continue;
+    }
+
+    seen.add(entity.areaKey);
+    areas.push({
+      id: `00000000-0000-4000-8000-00000000a${String(index).padStart(3, '0')}`,
+      key: entity.areaKey,
+      name: entity.areaName ?? entity.areaKey,
+      kind: entity.areaKey.endsWith('_floor') || entity.areaKey === 'upstairs' ? 'floor' : 'room',
+      parentId: houseId,
+      icon: null,
+      color: null,
+      sortOrder: index,
+      level: null,
+      latitude: null,
+      longitude: null,
+      radius: null,
+      deviceCount: 0,
+      entityCount: 0,
+    });
+    index += 1;
+  }
+
+  return areas;
+}
+
+/**
  * What the cards read, for sample cards.
  *
  * @param entities - The entities they show; the samples when absent.
@@ -175,8 +234,14 @@ export const SAMPLE_SOURCE: CardSampleSource = {
 export function sampleDashboardData(
   entities: readonly EntityView[] = [...SAMPLE_ENTITIES, ...SAMPLE_VARIANTS],
 ): DashboardData {
+  const areas = sampleAreasOf(entities);
+
   return {
     entityById: new Map(entities.map((entity) => [entity.entityId, entity])),
+    areas,
+    devices: [],
+    tags: [],
+    house: targetHouseOfViews(entities, [], areas, []),
     sceneById: new Map(SAMPLE_SCENES.map((scene) => [scene.id, scene])),
     packageById: new Map(),
     vendorById: new Map(),

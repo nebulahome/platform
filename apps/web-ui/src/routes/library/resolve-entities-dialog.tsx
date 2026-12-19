@@ -1,43 +1,83 @@
 /**
- * The entities an import names that this house does not have, for the person to point at their
- * own (board-less: built from the Modal, Panel and EntityField the editors use).
+ * The entities, areas, and tags an import names that this house does not have, for the person to
+ * point at their own.
  *
- * One row per address, with how often it is used and what it has to be able to do, and a field
- * that picks from the entities that can. Nothing has to be picked: what is left goes in as it is,
- * and the automation or scene it is in is marked in error and does not run until it is pointed at
- * something. Below, what the port left out, when it left anything.
+ * Entities use {@link EntityField} filtered by required capabilities; areas use {@link RoomPicker}
+ * (including floors and the house); tags use a {@link SelectField} with each tag's swatch and icon.
+ * Nothing has to be picked: what is left goes in as it is, and what names it is marked in error
+ * until pointed at something. Below, what the port left out, when it left anything.
  */
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Card, cn, Collapse, Modal, Note } from '@nebulahome/ui';
+import type { ReferenceRenames } from '@nebulahome/contracts';
+import {
+  AppIcon,
+  Button,
+  Card,
+  cn,
+  Collapse,
+  IconWell,
+  Modal,
+  Note,
+  SelectField,
+  type SelectOption,
+} from '@nebulahome/ui';
 
+import { TAG_ICON_FALLBACK } from '@/lib/tag-icons';
 import { hasCapability } from '@/library/entity-control';
 import type { ImportNote } from '@/library/ha-import';
-import type { MissingEntity } from '@/library/library-import';
+import type { MissingReferences } from '@/library/library-import';
+import { DeviceIcon } from '@/routes/library/device-icon';
 import { EntityField } from '@/routes/library/entity-field';
+import { RoomPicker } from '@/routes/library/room-picker';
+import { useTargetDirectory } from '@/routes/library/targets/use-target-directory';
 
 /** What the modal needs. */
 export type ResolveEntitiesDialogProps = {
   readonly isOpen: boolean;
 
-  /** The addresses the house does not have. */
-  readonly missing: readonly MissingEntity[];
+  /** The entities, areas, and tags the house does not have. */
+  readonly missing: MissingReferences;
 
   /** What the port left out, item by item. */
   readonly notes?: readonly ImportNote[];
 
-  /** What the main button says: "Import 12", "Use these". */
+  /** What the main button says: "Import 12", "Use it". */
   readonly confirmLabel: string;
 
   /** Whether the import is under way. */
   readonly isBusy?: boolean;
 
-  /** Called with what was picked: old address to new; the rest left as they are. */
-  readonly onConfirm: (renames: ReadonlyMap<string, string>) => void;
+  /** Called with old-to-new maps for entities, areas, and tags. */
+  readonly onConfirm: (renames: ReferenceRenames) => void;
 
   readonly onClose: () => void;
 };
+
+/**
+ * Updates a map by setting or deleting one entry.
+ *
+ * @param current - Previous map.
+ * @param from - Source id or key.
+ * @param to - Target id or key; empty string clears the mapping.
+ * @returns A new map with the change applied.
+ */
+function withMapping(
+  current: ReadonlyMap<string, string>,
+  from: string,
+  to: string,
+): Map<string, string> {
+  const next = new Map(current);
+
+  if (to === '') {
+    next.delete(from);
+  } else {
+    next.set(from, to);
+  }
+
+  return next;
+}
 
 /**
  * Renders the modal.
@@ -49,10 +89,32 @@ export function ResolveEntitiesDialog(props: ResolveEntitiesDialogProps) {
   const { t } = useTranslation();
 
   const { isOpen, missing, notes = [], confirmLabel, isBusy = false, onConfirm, onClose } = props;
-  const [picked, setPicked] = useState<ReadonlyMap<string, string>>(new Map());
+  const directory = useTargetDirectory(missing.tags.length > 0);
+  const [pickedEntities, setPickedEntities] = useState<ReadonlyMap<string, string>>(new Map());
+  const [pickedAreas, setPickedAreas] = useState<ReadonlyMap<string, string>>(new Map());
+  const [pickedTags, setPickedTags] = useState<ReadonlyMap<string, string>>(new Map());
   const [isNotesOpen, setNotesOpen] = useState(false);
   const notesId = useId();
-  const left = missing.filter((entry) => !picked.has(entry.entityId)).length;
+
+  const totalMissing = missing.entities.length + missing.areas.length + missing.tags.length;
+  const left =
+    missing.entities.filter((entry) => !pickedEntities.has(entry.entityId)).length +
+    missing.areas.filter((entry) => !pickedAreas.has(entry.key)).length +
+    missing.tags.filter((entry) => !pickedTags.has(entry.key)).length;
+
+  const tagOptions: SelectOption[] = directory.tags.map((tag) => ({
+    value: tag.key,
+    label: tag.name,
+    leading: (
+      <IconWell size={28} tagColor={tag.color}>
+        <DeviceIcon
+          icon={tag.icon === null ? undefined : directory.icons.get(tag.icon)}
+          size={15}
+          fallback={TAG_ICON_FALLBACK}
+        />
+      </IconWell>
+    ),
+  }));
 
   return (
     <Modal
@@ -60,12 +122,12 @@ export function ResolveEntitiesDialog(props: ResolveEntitiesDialogProps) {
       onClose={onClose}
       size="medium"
       title={
-        missing.length === 0
+        totalMissing === 0
           ? t('library.resolveEntities.readyTitle', 'Ready to import')
           : t('library.resolveEntities.title', 'Entities not found')
       }
       description={
-        missing.length === 0
+        totalMissing === 0
           ? t('library.resolveEntities.allFound', 'Every entity the file names is in this house.')
           : t(
               'library.resolveEntities.description',
@@ -80,7 +142,11 @@ export function ResolveEntitiesDialog(props: ResolveEntitiesDialogProps) {
           <Button
             isBusy={isBusy}
             onClick={() => {
-              onConfirm(picked);
+              onConfirm({
+                entities: pickedEntities,
+                areas: pickedAreas,
+                tags: pickedTags,
+              });
             }}
           >
             <AppIcon id="check" size={15} />
@@ -90,22 +156,22 @@ export function ResolveEntitiesDialog(props: ResolveEntitiesDialogProps) {
       }
     >
       <div className="flex flex-col gap-4">
-        {missing.length === 0 ? null : (
+        {totalMissing === 0 ? null : (
           <ul className="flex flex-col gap-3">
-            {missing.map((entry) => (
+            {missing.entities.map((entry) => (
               <Card
                 as="li"
                 radius="inner"
                 className="grid gap-3 px-3.5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center"
-                key={entry.entityId}
+                key={`entity:${entry.entityId}`}
               >
                 <div className="min-w-0">
                   <p className="flex items-center gap-1.5 font-mono text-ui break-all text-foreground">
                     <AppIcon
-                      id={picked.has(entry.entityId) ? 'check' : 'triangle-alert'}
+                      id={pickedEntities.has(entry.entityId) ? 'check' : 'triangle-alert'}
                       size={14}
                       className={
-                        picked.has(entry.entityId)
+                        pickedEntities.has(entry.entityId)
                           ? 'shrink-0 text-success'
                           : 'shrink-0 text-warning'
                       }
@@ -128,20 +194,102 @@ export function ResolveEntitiesDialog(props: ResolveEntitiesDialogProps) {
                   label={t('library.resolveEntities.standsFor', 'Use instead')}
                   isLabelHidden
                   isOptional
-                  value={picked.get(entry.entityId) ?? ''}
+                  value={pickedEntities.get(entry.entityId) ?? ''}
                   accept={(entity) =>
                     entry.capabilities.every((capability) => hasCapability(entity, capability))
                   }
                   onChange={(entityId) => {
-                    const next = new Map(picked);
+                    setPickedEntities((current) => withMapping(current, entry.entityId, entityId));
+                  }}
+                />
+              </Card>
+            ))}
 
-                    if (entityId === '') {
-                      next.delete(entry.entityId);
-                    } else {
-                      next.set(entry.entityId, entityId);
-                    }
+            {missing.areas.map((entry) => (
+              <Card
+                as="li"
+                radius="inner"
+                className="grid gap-3 px-3.5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center"
+                key={`area:${entry.key}`}
+              >
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 font-mono text-ui break-all text-foreground">
+                    <AppIcon
+                      id={pickedAreas.has(entry.key) ? 'check' : 'triangle-alert'}
+                      size={14}
+                      className={
+                        pickedAreas.has(entry.key)
+                          ? 'shrink-0 text-success'
+                          : 'shrink-0 text-warning'
+                      }
+                    />
+                    {t('library.resolveEntities.area', 'Area {{key}}', { key: entry.key })}
+                  </p>
+                  {entry.hint === undefined ? null : (
+                    <p className="text-caption text-foreground-muted">{entry.hint}</p>
+                  )}
+                  <p className="text-caption text-foreground-subtle">
+                    {t('library.resolveEntities.uses', {
+                      count: entry.uses,
+                      defaultValue_one: 'Used once',
+                      defaultValue_other: 'Used {{count}} times',
+                    })}
+                  </p>
+                </div>
+                <RoomPicker
+                  by="key"
+                  label={t('library.resolveEntities.standsFor', 'Use instead')}
+                  isLabelHidden
+                  canPickFloors
+                  canPickHouse
+                  canAddRoom={false}
+                  none={null}
+                  value={pickedAreas.get(entry.key) ?? null}
+                  onChange={(areaKey) => {
+                    setPickedAreas((current) => withMapping(current, entry.key, areaKey ?? ''));
+                  }}
+                />
+              </Card>
+            ))}
 
-                    setPicked(next);
+            {missing.tags.map((entry) => (
+              <Card
+                as="li"
+                radius="inner"
+                className="grid gap-3 px-3.5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] sm:items-center"
+                key={`tag:${entry.key}`}
+              >
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 font-mono text-ui break-all text-foreground">
+                    <AppIcon
+                      id={pickedTags.has(entry.key) ? 'check' : 'triangle-alert'}
+                      size={14}
+                      className={
+                        pickedTags.has(entry.key)
+                          ? 'shrink-0 text-success'
+                          : 'shrink-0 text-warning'
+                      }
+                    />
+                    {t('library.resolveEntities.tag', 'Tag {{key}}', { key: entry.key })}
+                  </p>
+                  {entry.hint === undefined ? null : (
+                    <p className="text-caption text-foreground-muted">{entry.hint}</p>
+                  )}
+                  <p className="text-caption text-foreground-subtle">
+                    {t('library.resolveEntities.uses', {
+                      count: entry.uses,
+                      defaultValue_one: 'Used once',
+                      defaultValue_other: 'Used {{count}} times',
+                    })}
+                  </p>
+                </div>
+                <SelectField
+                  label={t('library.resolveEntities.standsFor', 'Use instead')}
+                  isLabelHidden
+                  options={tagOptions}
+                  value={pickedTags.get(entry.key) ?? ''}
+                  onChange={(tagKey) => {
+                    setPickedTags((current) => withMapping(current, entry.key, tagKey));
                   }}
                 />
               </Card>

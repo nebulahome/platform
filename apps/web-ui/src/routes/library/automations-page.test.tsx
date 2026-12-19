@@ -23,6 +23,7 @@ import {
   fetchEntities,
   fetchIcons,
   fetchScenes,
+  fetchTags,
   updateAutomation,
 } from '@/library/api';
 import { useLive } from '@/live/live-store';
@@ -38,6 +39,7 @@ vi.mock('@/library/api', () => ({
   fetchEntities: vi.fn(),
   fetchIcons: vi.fn(),
   fetchScenes: vi.fn(),
+  fetchTags: vi.fn(),
   updateAutomation: vi.fn(),
   deleteAutomation: vi.fn(),
   LIBRARY_QUERY_KEYS: {
@@ -47,6 +49,7 @@ vi.mock('@/library/api', () => ({
     entities: ['library', 'entities'],
     icons: ['library', 'icons'],
     scenes: ['library', 'scenes'],
+    tags: ['library', 'tags'],
   },
 }));
 
@@ -132,6 +135,7 @@ beforeEach(() => {
   vi.mocked(fetchEntities).mockResolvedValue([]);
   vi.mocked(fetchIcons).mockResolvedValue([]);
   vi.mocked(fetchScenes).mockResolvedValue([]);
+  vi.mocked(fetchTags).mockResolvedValue([]);
   vi.mocked(updateAutomation).mockImplementation((automationId, request) =>
     Promise.resolve({
       ...EVENING,

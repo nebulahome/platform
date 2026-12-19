@@ -12,7 +12,7 @@ import {
   type DashboardTogetherCard,
   type EntityView,
   type TogetherDomain,
-  type TogetherMembers,
+  type TogetherTarget,
 } from '@nebulahome/contracts';
 
 import { can, sampleEntity, type SampleEntity } from '@/routes/dashboard/samples/sample-entity';
@@ -270,67 +270,74 @@ export const GATHERED_ENTITIES: readonly EntityView[] = [
 ];
 
 /**
- * Members by rule: every one of the kind in an area, but the ones left out.
+ * Area target for a domain, minus any excluded entity ids.
  *
- * @param areaKey - The area.
- * @param exclude - The ones left out.
- * @returns The rule.
+ * @param domain - The domain gathered.
+ * @param areaKey - The area key.
+ * @param exclude - Entity ids left out.
+ * @returns The target.
  */
-function byRule(areaKey: string, exclude: readonly string[] = []): TogetherMembers {
-  return { mode: 'rule', areaKey, exclude: exclude.map((id) => entityIdSchema.parse(id)) };
+function byArea(
+  domain: TogetherDomain,
+  areaKey: string,
+  exclude: readonly string[] = [],
+): TogetherTarget {
+  return {
+    kind: 'area',
+    areaKey,
+    domain,
+    exclude: exclude.map((id) => entityIdSchema.parse(id)),
+  };
 }
 
 /**
- * Members by hand.
+ * Explicit entity list target for a domain.
  *
- * @param entityIds - The ones picked.
- * @returns The list.
+ * @param domain - The domain gathered.
+ * @param entityIds - The picked entity ids.
+ * @returns The target.
  */
-function byHand(entityIds: readonly string[]): TogetherMembers {
-  return { mode: 'hand', entityIds: entityIds.map((id) => entityIdSchema.parse(id)) };
+function byEntities(domain: TogetherDomain, entityIds: readonly string[]): TogetherTarget {
+  return {
+    kind: 'entities',
+    domain,
+    entityIds: entityIds.map((id) => entityIdSchema.parse(id)),
+  };
 }
 
 /**
  * A together card at its tall size: the lab draws it at every size of its type.
  *
  * @param id - Its id.
- * @param domain - The kind it stands for.
  * @param title - What it is headed.
- * @param members - Who it stands for.
+ * @param target - Who it stands for.
  * @returns The card.
  */
-function together(
-  id: string,
-  domain: TogetherDomain,
-  title: string,
-  members: TogetherMembers,
-): DashboardTogetherCard {
-  return { type: 'together', id, x: 0, y: 0, w: 1, h: 2, domain, members, title, icon: null };
+function together(id: string, title: string, target: TogetherTarget): DashboardTogetherCard {
+  return { type: 'together', id, x: 0, y: 0, w: 1, h: 2, target, title, icon: null };
 }
 
-/** The Kitchen's lights by rule, the fridge's left out: the board's first card. */
-const KITCHEN_LIGHTS = byRule('kitchen', ['light.kitchen_fridge']);
+/** The Kitchen's lights by area, the fridge's left out: the board's first card. */
+const KITCHEN_LIGHTS = byArea('light', 'kitchen', ['light.kitchen_fridge']);
 
 /** The sample cards: one per kind first, the catalogue's, then the board's other cases. */
 export const GATHERED_CARDS: readonly DashboardLeafCard[] = [
-  together('togetherkitchen', 'light', 'Kitchen lights', KITCHEN_LIGHTS),
-  together('togethersockets', 'switch', 'Garden sockets', byRule('garden')),
-  together('togetherblinds', 'cover', 'Blinds', byRule('ground_floor')),
+  together('togetherkitchen', 'Kitchen lights', KITCHEN_LIGHTS),
+  together('togethersockets', 'Garden sockets', byArea('switch', 'garden')),
+  together('togetherblinds', 'Blinds', byArea('cover', 'ground_floor')),
   together(
     'togetherdoors',
-    'lock',
     'Doors',
-    byHand(['lock.door_front', 'lock.door_back', 'lock.door_garage']),
+    byEntities('lock', ['lock.door_front', 'lock.door_back', 'lock.door_garage']),
   ),
-  together('togetherupstairs', 'thermostat', 'Upstairs', byRule('upstairs')),
-  together('togetherbedroom', 'light', 'Bedroom lights', byRule('bedroom')),
-  together('togetherhallway', 'light', 'Hallway lights', byRule('hallway')),
-  together('togethergarden', 'light', 'Garden lights', byRule('garden')),
+  together('togetherupstairs', 'Upstairs', byArea('climate', 'upstairs')),
+  together('togetherbedroom', 'Bedroom lights', byArea('light', 'bedroom')),
+  together('togetherhallway', 'Hallway lights', byArea('light', 'hallway')),
+  together('togethergarden', 'Garden lights', byArea('light', 'garden')),
   together(
     'togetheroffline',
-    'light',
     'Kitchen lights',
-    byHand([
+    byEntities('light', [
       'light.kitchen_island',
       'light.kitchen_ceiling',
       'light.kitchen_table',
@@ -339,18 +346,16 @@ export const GATHERED_CARDS: readonly DashboardLeafCard[] = [
       'light.kitchen_pendant',
     ]),
   ),
-  together('togetherblindsapart', 'cover', 'Blinds', byRule('first_floor')),
+  together('togetherblindsapart', 'Blinds', byArea('cover', 'first_floor')),
   together(
     'togetherlocked',
-    'lock',
     'Doors',
-    byHand(['lock.door_front', 'lock.door_garage', 'lock.door_side']),
+    byEntities('lock', ['lock.door_front', 'lock.door_garage', 'lock.door_side']),
   ),
   together(
     'togethertargets',
-    'thermostat',
     'Upstairs',
-    byHand(['climate.upper_bedroom', 'climate.upper_kids', 'climate.upper_study']),
+    byEntities('climate', ['climate.upper_bedroom', 'climate.upper_kids', 'climate.upper_study']),
   ),
 ];
 
@@ -359,5 +364,5 @@ export const GATHERED_CARDS: readonly DashboardLeafCard[] = [
  * see their settings: on the page's rows 7 to 9, so the families never overlap.
  */
 export const GATHERED_EDITOR_CARDS: readonly DashboardLeafCard[] = [
-  { ...together('labtogether1', 'light', 'Kitchen lights', KITCHEN_LIGHTS), y: 7 },
+  { ...together('labtogether1', 'Kitchen lights', KITCHEN_LIGHTS), y: 7 },
 ];

@@ -12,6 +12,7 @@
  */
 import {
   EVENT_TYPE_MAXIMUM_LENGTH,
+  TARGET_DOMAINS,
   type AutomationMode,
   type JsonObject,
   type JsonValue,
@@ -48,7 +49,7 @@ export type ImportedScene = {
   readonly name: string;
   readonly icon: string | null;
   readonly areaKey: string | null;
-  readonly rollbackOnPartialFailure: boolean;
+  readonly onFailure: 'partial' | 'rollback';
   readonly members: readonly ImportedSceneMember[];
 };
 
@@ -536,18 +537,57 @@ function isRegistryId(value: string): boolean {
   return /^[0-9a-f]{32}$/u.test(value);
 }
 
+const TARGET_DOMAIN_SET: ReadonlySet<string> = new Set(TARGET_DOMAINS);
+
 /**
- * The entities a block names: addresses as they are, and a stand-in for each registry id, device
- * and area, for the person to point at their own when the import asks.
+ * Maps a Home Assistant domain to a valid Nebula Home target domain.
+ *
+ * @param domain - Raw domain string from the service, family, or entity id.
+ * @returns A domain present in `TARGET_DOMAINS`, falling back to `custom`.
+ */
+function targetDomainOf(domain: string): string {
+  return TARGET_DOMAIN_SET.has(domain) ? domain : 'custom';
+}
+
+/**
+ * Formats a short label describing which target was kept when a trigger or condition had several.
+ *
+ * @param target - The kept target object.
+ * @returns A human-readable identifier.
+ */
+function keptLabelOf(target: JsonObject): string {
+  if (target['kind'] === 'entity' && typeof target['entityId'] === 'string') {
+    return target['entityId'];
+  }
+
+  if (target['kind'] === 'entities' && Array.isArray(target['entityIds'])) {
+    return (target['entityIds'] as readonly string[]).join(', ');
+  }
+
+  if (target['kind'] === 'area' && typeof target['areaKey'] === 'string') {
+    return target['areaKey'];
+  }
+
+  if (target['kind'] === 'tag' && typeof target['tagKey'] === 'string') {
+    return target['tagKey'];
+  }
+
+  return '';
+}
+
+/**
+ * Builds ordered targets from a Home Assistant block: explicit entities/devices first, then
+ * areas, floors (as areas), and labels (as tags).
  *
  * @param raw - The trigger, condition or action.
- * @param domain - What the entities are, for the stand-ins.
- * @param notes - Where the stand-ins are described.
- * @returns The addresses.
+ * @param domain - The domain narrowing group targets (from the service or trigger family).
+ * @param notes - Where device and registry-id stand-ins are described.
+ * @returns Ordered target objects.
  */
-function targetsOf(raw: Raw, domain: string, notes: Notebook): string[] {
+function targetsOf(raw: Raw, domain: string, notes: Notebook): JsonObject[] {
   const target = isRaw(raw['target']) ? raw['target'] : {};
   const data = isRaw(raw['data']) ? raw['data'] : {};
+  const groupDomain = targetDomainOf(domain);
   const entities = [
     ...listOf(target['entity_id']),
     ...listOf(raw['entity_id']),
@@ -573,22 +613,93 @@ function targetsOf(raw: Raw, domain: string, notes: Notebook): string[] {
     }
   }
 
+  const uniqueAddresses = [...new Set(addresses)];
+  const results: JsonObject[] = [];
+
+  if (uniqueAddresses.length === 1 && uniqueAddresses[0] !== undefined) {
+    results.push({ kind: 'entity', entityId: uniqueAddresses[0] });
+  } else if (uniqueAddresses.length > 1) {
+    const firstAddress = uniqueAddresses[0] ?? '';
+    const dot = firstAddress.indexOf('.');
+    const inferredDomain = dot > 0 ? firstAddress.slice(0, dot) : '';
+    const entitiesDomain = TARGET_DOMAIN_SET.has(inferredDomain) ? inferredDomain : groupDomain;
+    results.push({ kind: 'entities', entityIds: uniqueAddresses, domain: entitiesDomain });
+  }
+
+  const seenAreas = new Set<string>();
   for (const area of listOf(target['area_id'])) {
-    if (typeof area === 'string' && area !== '') {
-      addresses.push(notes.stand(domain, 'area', area));
+    if (typeof area === 'string' && area !== '' && !seenAreas.has(area)) {
+      seenAreas.add(area);
+      results.push({ kind: 'area', areaKey: area, domain: groupDomain, exclude: [] });
     }
   }
 
-  if (target['floor_id'] !== undefined || target['label_id'] !== undefined) {
+  for (const floor of listOf(target['floor_id'])) {
+    if (typeof floor === 'string' && floor !== '' && !seenAreas.has(floor)) {
+      seenAreas.add(floor);
+      results.push({ kind: 'area', areaKey: floor, domain: groupDomain, exclude: [] });
+    }
+  }
+
+  const seenTags = new Set<string>();
+  for (const label of listOf(target['label_id'])) {
+    if (typeof label === 'string' && label !== '' && !seenTags.has(label)) {
+      seenTags.add(label);
+      results.push({ kind: 'tag', tagKey: label, domain: groupDomain, exclude: [] });
+    }
+  }
+
+  return results;
+}
+
+/**
+ * Picks the single target kept for a trigger or condition (entities > area > floor > label) and
+ * records a note when additional targets were dropped.
+ *
+ * @param raw - The trigger or condition.
+ * @param domain - The domain narrowing group targets.
+ * @param notes - Where stand-ins and dropped targets are recorded.
+ * @returns The kept target, or undefined when none was found.
+ */
+function singleTargetOf(raw: Raw, domain: string, notes: Notebook): JsonObject | undefined {
+  const targets = targetsOf(raw, domain, notes);
+  const [first] = targets;
+
+  if (first === undefined) {
+    return undefined;
+  }
+
+  if (targets.length > 1) {
     notes.add(
       translate(
-        'haImport.floorTarget',
-        'A target by floor or label has no equivalent; only the entities, devices and areas it names were kept.',
+        'haImport.mixedTarget',
+        'A target named entities and areas together; only {{kept}} was kept.',
+        { kept: keptLabelOf(first) },
       ),
     );
   }
 
-  return [...new Set(addresses)];
+  return first;
+}
+
+/**
+ * Extracts explicit entity ids from a list of targets (for scenes and automation calls).
+ *
+ * @param targets - Resolved target objects.
+ * @returns Concrete entity ids in order.
+ */
+function entityIdsFromTargets(targets: readonly JsonObject[]): string[] {
+  return targets.flatMap((target) => {
+    if (target['kind'] === 'entity' && typeof target['entityId'] === 'string') {
+      return [target['entityId']];
+    }
+
+    if (target['kind'] === 'entities' && Array.isArray(target['entityIds'])) {
+      return target['entityIds'] as string[];
+    }
+
+    return [];
+  });
 }
 
 /**
@@ -644,7 +755,7 @@ function convertTargetTrigger(raw: Raw, kind: string, notes: Notebook): JsonObje
   const forMs = options['for'] === undefined ? null : durationMsOf(options['for']);
   const threshold = isRaw(options['threshold']) ? options['threshold'] : null;
   const meta = metaOf(raw);
-  const addresses = targetsOf(raw, domain, notes);
+  const target = singleTargetOf(raw, domain, notes);
   let change: JsonObject;
 
   if (threshold !== null) {
@@ -693,7 +804,11 @@ function convertTargetTrigger(raw: Raw, kind: string, notes: Notebook): JsonObje
     change = { kind: 'state', to };
   }
 
-  if (options['behavior'] === 'all' && addresses.length > 1) {
+  if (target === undefined) {
+    return [];
+  }
+
+  if (options['behavior'] === 'all' && target['kind'] !== 'entity') {
     notes.add(
       translate(
         'haImport.behaviorAll',
@@ -703,13 +818,15 @@ function convertTargetTrigger(raw: Raw, kind: string, notes: Notebook): JsonObje
     );
   }
 
-  return addresses.map((entityId) => ({
-    ...meta,
-    type: 'entity',
-    entityId,
-    change,
-    ...(forMs === null || forMs <= 0 ? {} : { forMs }),
-  }));
+  return [
+    {
+      ...meta,
+      type: 'entity',
+      target,
+      change,
+      ...(forMs === null || forMs <= 0 ? {} : { forMs }),
+    },
+  ];
 }
 
 /**
@@ -748,7 +865,7 @@ function convertTargetCondition(raw: Raw, kind: string, notes: Notebook): JsonOb
   }
 
   const domain = FAMILY_DOMAINS[family] ?? family;
-  const addresses = targetsOf(raw, domain, notes);
+  const target = singleTargetOf(raw, domain, notes);
   const threshold = isRaw(options['threshold']) ? options['threshold'] : null;
   const duration = options['for'] === undefined ? 0 : (durationMsOf(options['for']) ?? 0);
 
@@ -761,6 +878,11 @@ function convertTargetCondition(raw: Raw, kind: string, notes: Notebook): JsonOb
     );
   }
 
+  if (target === undefined) {
+    return null;
+  }
+
+  const members = options['behavior'] === 'any' ? 'any' : 'all';
   let leaves: JsonObject[];
 
   if (check === 'is_value' && threshold !== null) {
@@ -778,13 +900,12 @@ function convertTargetCondition(raw: Raw, kind: string, notes: Notebook): JsonOb
       return null;
     }
 
-    leaves = addresses.flatMap((entityId) =>
-      comparisons.map((comparison) => ({
-        type: 'entity',
-        entityId,
-        match: { kind: 'numeric', ...comparison },
-      })),
-    );
+    leaves = comparisons.map((comparison) => ({
+      type: 'entity',
+      target,
+      members,
+      match: { kind: 'numeric', ...comparison },
+    }));
   } else {
     const state = CHECK_STATES[check];
 
@@ -800,14 +921,17 @@ function convertTargetCondition(raw: Raw, kind: string, notes: Notebook): JsonOb
       return null;
     }
 
-    leaves = addresses.map((entityId) => ({
-      type: 'entity',
-      entityId,
-      match: { kind: 'state', states: [state] },
-    }));
+    leaves = [
+      {
+        type: 'entity',
+        target,
+        members,
+        match: { kind: 'state', states: [state] },
+      },
+    ];
   }
 
-  return grouped(leaves, options['behavior'] === 'any' ? 'or' : 'and', meta);
+  return grouped(leaves, members === 'any' ? 'or' : 'and', meta);
 }
 
 /**
@@ -850,11 +974,11 @@ function convertDeviceTrigger(raw: Raw, notes: Notebook): JsonObject[] {
   const type = textOf(raw['type']);
   const meta = metaOf(raw);
   const forMs = raw['for'] === undefined ? null : durationMsOf(raw['for']);
-  const [entityId] = targetsOf(raw, domain, notes);
+  const target = singleTargetOf(raw, domain, notes);
   const above = raw['above'];
   const below = raw['below'];
 
-  if (entityId === undefined) {
+  if (target === undefined) {
     return [];
   }
 
@@ -890,7 +1014,7 @@ function convertDeviceTrigger(raw: Raw, notes: Notebook): JsonObject[] {
     {
       ...meta,
       type: 'entity',
-      entityId,
+      target,
       change,
       ...(forMs === null || forMs <= 0 ? {} : { forMs }),
     },
@@ -908,9 +1032,9 @@ function convertDeviceCondition(raw: Raw, notes: Notebook): JsonObject | null {
   const domain = textOf(raw['domain']) || 'sensor';
   const type = textOf(raw['type']).replace(/^is_/u, '');
   const meta = metaOf(raw);
-  const [entityId] = targetsOf(raw, domain, notes);
+  const target = singleTargetOf(raw, domain, notes);
 
-  if (entityId === undefined) {
+  if (target === undefined) {
     return null;
   }
 
@@ -923,7 +1047,8 @@ function convertDeviceCondition(raw: Raw, notes: Notebook): JsonObject | null {
     return grouped(
       comparisons.map((comparison) => ({
         type: 'entity',
-        entityId,
+        target,
+        members: 'all',
         match: { kind: 'numeric', ...comparison },
       })),
       'and',
@@ -948,7 +1073,13 @@ function convertDeviceCondition(raw: Raw, notes: Notebook): JsonObject | null {
     return null;
   }
 
-  return { ...meta, type: 'entity', entityId, match: { kind: 'state', states: [state] } };
+  return {
+    ...meta,
+    type: 'entity',
+    target,
+    members: 'all',
+    match: { kind: 'state', states: [state] },
+  };
 }
 
 /**
@@ -1058,12 +1189,18 @@ function convertTrigger(raw: unknown, notes: Notebook): JsonObject[] {
         ),
       );
 
-      return targetsOf(raw, 'person', notes).map((entityId) => ({
-        ...meta,
-        type: 'entity',
-        entityId,
-        change: { kind: 'state', to: entering ? 'on' : 'off' },
-      }));
+      const target = singleTargetOf(raw, 'person', notes);
+
+      return target === undefined
+        ? []
+        : [
+            {
+              ...meta,
+              type: 'entity',
+              target,
+              change: { kind: 'state', to: entering ? 'on' : 'off' },
+            },
+          ];
     }
     case 'state': {
       if (raw['attribute'] !== undefined) {
@@ -1090,17 +1227,23 @@ function convertTrigger(raw: unknown, notes: Notebook): JsonObject[] {
         );
       }
 
-      return targetsOf(raw, 'sensor', notes).map((entityId) => ({
-        ...meta,
-        type: 'entity',
-        entityId,
-        change: {
-          kind: 'state',
-          ...(typeof from[0] === 'string' ? { from: from[0] } : {}),
-          ...(typeof to[0] === 'string' ? { to: to[0] } : {}),
-        },
-        ...(forMs === undefined || forMs === null ? {} : { forMs }),
-      }));
+      const target = singleTargetOf(raw, 'sensor', notes);
+
+      return target === undefined
+        ? []
+        : [
+            {
+              ...meta,
+              type: 'entity',
+              target,
+              change: {
+                kind: 'state',
+                ...(typeof from[0] === 'string' ? { from: from[0] } : {}),
+                ...(typeof to[0] === 'string' ? { to: to[0] } : {}),
+              },
+              ...(forMs === undefined || forMs === null ? {} : { forMs }),
+            },
+          ];
     }
     case 'numeric_state': {
       const above = raw['above'];
@@ -1159,13 +1302,19 @@ function convertTrigger(raw: unknown, notes: Notebook): JsonObject[] {
         return [];
       }
 
-      return targetsOf(raw, 'sensor', notes).map((entityId) => ({
-        ...meta,
-        type: 'entity',
-        entityId,
-        change: { kind: 'numeric', operator, value },
-        ...(forMs === undefined || forMs === null ? {} : { forMs }),
-      }));
+      const target = singleTargetOf(raw, 'sensor', notes);
+
+      return target === undefined
+        ? []
+        : [
+            {
+              ...meta,
+              type: 'entity',
+              target,
+              change: { kind: 'numeric', operator, value },
+              ...(forMs === undefined || forMs === null ? {} : { forMs }),
+            },
+          ];
     }
     case 'time': {
       const weekdays = daysOf(raw['weekday']);
@@ -1335,13 +1484,21 @@ function convertCondition(raw: unknown, notes: Notebook): JsonObject | null {
         .map(textOf)
         .filter((state) => state !== '')
         .slice(0, 20);
-      const leaves = targetsOf(raw, 'sensor', notes).map((entityId) => ({
-        type: 'entity',
-        entityId,
-        match: { kind: 'state', states },
-      }));
+      const target = singleTargetOf(raw, 'sensor', notes);
+      const members = raw['match'] === 'any' ? 'any' : 'all';
+      const leaves =
+        target === undefined
+          ? []
+          : [
+              {
+                type: 'entity',
+                target,
+                members,
+                match: { kind: 'state', states },
+              },
+            ];
 
-      return grouped(leaves, raw['match'] === 'any' ? 'or' : 'and', meta);
+      return grouped(leaves, members === 'any' ? 'or' : 'and', meta);
     }
     case 'numeric_state': {
       const isBrightness = raw['attribute'] === 'brightness';
@@ -1368,16 +1525,29 @@ function convertCondition(raw: unknown, notes: Notebook): JsonObject | null {
         return null;
       }
 
-      const leaves = targetsOf(raw, 'sensor', notes).flatMap((entityId) =>
-        [
-          typeof raw['above'] === 'number' ? { operator: 'gt', value: scaled(raw['above']) } : null,
-          typeof raw['below'] === 'number' ? { operator: 'lt', value: scaled(raw['below']) } : null,
-        ].flatMap((match) =>
-          match === null
-            ? []
-            : [{ type: 'entity', entityId, match: { kind: 'numeric', ...match } }],
-        ),
-      );
+      const target = singleTargetOf(raw, 'sensor', notes);
+      const leaves =
+        target === undefined
+          ? []
+          : [
+              typeof raw['above'] === 'number'
+                ? { operator: 'gt', value: scaled(raw['above']) }
+                : null,
+              typeof raw['below'] === 'number'
+                ? { operator: 'lt', value: scaled(raw['below']) }
+                : null,
+            ].flatMap((match) =>
+              match === null
+                ? []
+                : [
+                    {
+                      type: 'entity',
+                      target,
+                      members: 'all',
+                      match: { kind: 'numeric', ...match },
+                    },
+                  ],
+            );
 
       return grouped(leaves, 'and', meta);
     }
@@ -1513,16 +1683,26 @@ function convertConditions(value: unknown, notes: Notebook): JsonObject[] {
  * @param meta - The block's name and on/off.
  * @returns One command block per entity.
  */
+/**
+ * One command block per target, sending the same capability command.
+ *
+ * @param targets - The targets.
+ * @param capability - The capability of the command.
+ * @param params - The command body.
+ * @param meta - The block's name and on/off.
+ * @returns One command block per target.
+ */
 function commands(
-  entityIds: readonly string[],
+  targets: readonly JsonObject[],
   capability: string,
   params: JsonObject,
   meta: JsonObject,
 ): JsonObject[] {
-  return entityIds.map((entityId) => ({
+  return targets.map((target) => ({
     ...meta,
     type: 'command',
-    entityId,
+    target,
+    onFailure: 'partial',
     commands: [{ capability, params }],
   }));
 }
@@ -1611,7 +1791,8 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
       ? raw['data_template']
       : {};
   const [domain = '', name = ''] = service.split('.');
-  const entityIds = targetsOf(raw, domain, notes);
+  const targets = targetsOf(raw, domain, notes);
+  const entityIds = entityIdsFromTargets(targets);
 
   if (hasTemplate(data) || hasTemplate(target)) {
     notes.add(
@@ -1626,7 +1807,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
   const plain = PLAIN_COMMANDS[service];
 
   if (plain !== undefined) {
-    return commands(entityIds, plain[0], { command: plain[1] }, meta);
+    return commands(targets, plain[0], { command: plain[1] }, meta);
   }
 
   if (domain === 'scene' && (name === 'turn_on' || name === 'apply')) {
@@ -1677,13 +1858,13 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
     const sent: JsonObject[] = [];
 
     if (mode !== undefined) {
-      sent.push(...commands(entityIds, 'thermostat', { command: 'set_mode', mode }, meta));
+      sent.push(...commands(targets, 'thermostat', { command: 'set_mode', mode }, meta));
     }
 
     if (name === 'set_temperature' && typeof data['temperature'] === 'number') {
       sent.push(
         ...commands(
-          entityIds,
+          targets,
           'thermostat',
           { command: 'set_target', temperature: data['temperature'] },
           meta,
@@ -1699,7 +1880,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
   switch (service) {
     case 'cover.set_cover_position': {
       return commands(
-        entityIds,
+        targets,
         'cover',
         { command: 'set_position', position: Number(data['position'] ?? 0) },
         meta,
@@ -1715,12 +1896,12 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
             ? 0
             : Number(data['tilt_position'] ?? 0);
 
-      return commands(entityIds, 'cover', { command: 'set_tilt', tilt }, meta);
+      return commands(targets, 'cover', { command: 'set_tilt', tilt }, meta);
     }
     case 'lock.lock':
     case 'lock.unlock': {
       return commands(
-        entityIds,
+        targets,
         'lock',
         { command: name, ...(typeof data['code'] === 'string' ? { code: data['code'] } : {}) },
         meta,
@@ -1730,7 +1911,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
       const volume = typeof data['volume_level'] === 'number' ? data['volume_level'] : 0;
 
       return commands(
-        entityIds,
+        targets,
         'media_player',
         { command: 'set_volume', volume: Math.round(volume * 100) },
         meta,
@@ -1738,7 +1919,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
     }
     case 'media_player.volume_mute': {
       return commands(
-        entityIds,
+        targets,
         'media_player',
         { command: 'set_mute', isMuted: data['is_volume_muted'] === true },
         meta,
@@ -1746,7 +1927,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
     }
     case 'media_player.select_source': {
       return commands(
-        entityIds,
+        targets,
         'media_player',
         { command: 'set_source', source: textOf(data['source']) },
         meta,
@@ -1754,7 +1935,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
     }
     case 'media_player.media_seek': {
       return commands(
-        entityIds,
+        targets,
         'media_player',
         { command: 'seek', positionSeconds: Number(data['seek_position'] ?? 0) },
         meta,
@@ -1763,7 +1944,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
     case 'select.select_option':
     case 'input_select.select_option': {
       return commands(
-        entityIds,
+        targets,
         'select',
         { command: 'select_option', option: textOf(data['option']) },
         meta,
@@ -1772,7 +1953,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
     case 'number.set_value':
     case 'input_number.set_value': {
       return commands(
-        entityIds,
+        targets,
         'number',
         { command: 'set_value', value: Number(data['value'] ?? 0) },
         meta,
@@ -1781,7 +1962,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
     case 'camera.record': {
       const seconds = typeof data['duration'] === 'number' ? data['duration'] : 30;
 
-      return commands(entityIds, 'camera', { command: 'record', durationSeconds: seconds }, meta);
+      return commands(targets, 'camera', { command: 'record', durationSeconds: seconds }, meta);
     }
     default: {
       break;
@@ -1790,9 +1971,9 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
 
   if (name === 'turn_on' || name === 'turn_off' || name === 'toggle') {
     if (domain === 'light' && name === 'turn_on') {
-      return entityIds.flatMap((entityId) =>
+      return targets.flatMap((targetItem) =>
         lightCommands(data).flatMap(([capability, params]) =>
-          commands([entityId], capability, params, meta),
+          commands([targetItem], capability, params, meta),
         ),
       );
     }
@@ -1809,7 +1990,7 @@ function convertService(raw: Raw, service: string, notes: Notebook): JsonObject[
       return [];
     }
 
-    return commands(entityIds, 'on_off', { command: name }, meta);
+    return commands(targets, 'on_off', { command: name }, meta);
   }
 
   notes.add(
@@ -2332,7 +2513,7 @@ export function convertHaScenes(
       name,
       icon: null,
       areaKey: null,
-      rollbackOnPartialFailure: false,
+      onFailure: 'partial',
       members: members.slice(0, 200),
     });
   }

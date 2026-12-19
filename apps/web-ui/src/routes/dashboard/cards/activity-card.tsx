@@ -10,7 +10,7 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import type { DashboardActivityCard } from '@nebulahome/contracts';
+import { membersOf, type DashboardActivityCard } from '@nebulahome/contracts';
 import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
 
 import { kindName } from '@/dashboard/card-options';
@@ -73,31 +73,36 @@ export function ActivityCard(props: ActivityCardProps) {
   const { card, data } = props;
   const isLarge = card.h >= 3;
   const limit = isLarge ? 6 : 5;
-  const scope = card.scope;
-  const followed =
-    scope.kind === 'entities'
-      ? scope.entityIds.flatMap((id) => data.entityById.get(id) ?? [])
-      : [...data.entityById.values()].filter(
-          (entity) => scope.kind === 'house' || entity.areaKey === scope.areaKey,
-        );
+  const target = card.target;
+  const followed = membersOf(target, data.house).flatMap((id) => {
+    const entity = data.entityById.get(id);
+
+    return entity === undefined ? [] : [entity];
+  });
   const canRead = followed.some((entity) => data.canReadHistory(entity));
   // A few more than shown: a change several entities share becomes one line.
-  const entries = useActivityEntries(scope, limit * 2, canRead);
+  const entries = useActivityEntries(target, limit * 2, canRead);
   const lines =
     entries === undefined
       ? undefined
       : activityLinesOf(entries, data.entityById, '').slice(0, limit);
   const title = card.title ?? kindName('activity');
   const where =
-    scope.kind === 'house'
-      ? t('dashboard.cards.activityCard.wholeHouse', 'Whole house')
-      : scope.kind === 'area'
-        ? (followed[0]?.areaName ?? scope.areaKey)
-        : t('dashboard.cards.activityCard.entities', {
-            count: scope.entityIds.length,
-            defaultValue_one: '{{count}} entity',
-            defaultValue_other: '{{count}} entities',
-          });
+    target.kind === 'area'
+      ? data.areas.find((area) => area.key === target.areaKey)?.kind === 'house'
+        ? t('dashboard.cards.activityCard.wholeHouse', 'Whole house')
+        : (data.areas.find((area) => area.key === target.areaKey)?.name ??
+          followed[0]?.areaName ??
+          target.areaKey)
+      : target.kind === 'tag'
+        ? (data.tags.find((tag) => tag.key === target.tagKey)?.name ?? target.tagKey)
+        : target.kind === 'entity'
+          ? (data.entityById.get(target.entityId)?.name ?? target.entityId)
+          : t('dashboard.cards.activityCard.entities', {
+              count: target.entityIds.length,
+              defaultValue_one: '{{count}} entity',
+              defaultValue_other: '{{count}} entities',
+            });
 
   return (
     <CardFrame label={title}>

@@ -797,7 +797,7 @@ export function TogetherClimate(props: { readonly view: TogetherView }) {
             })}
       </Pill>
     );
-  const kind = togetherKind('thermostat');
+  const kind = togetherKind('climate');
   const isActive =
     counted.length === 0 ? null : counted.some((member) => member.state.thermostat?.mode !== 'off');
 

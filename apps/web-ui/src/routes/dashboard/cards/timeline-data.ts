@@ -11,12 +11,16 @@ import { useEffect, useRef } from 'react';
 import {
   automationTriggerSchema,
   clockAtToCron,
+  membersOf,
   nextSunEvent,
   type ActivityEntry,
-  type ActivityScope,
+  type AreaView,
   type AutomationView,
+  type DeviceView,
   type EntityView,
   type GeoPosition,
+  type TagView,
+  type Target,
 } from '@nebulahome/contracts';
 
 import { nextCronRuns } from '@/lib/cron-words';
@@ -28,6 +32,7 @@ import {
   fetchAutomations,
   LIBRARY_QUERY_KEYS,
 } from '@/library/api';
+import { targetHouseOfViews } from '@/library/target-house';
 import { useLive, type LiveReading } from '@/live/live-store';
 import { useCardSample } from '@/routes/dashboard/cards/card-sample';
 
@@ -147,15 +152,14 @@ const QUIET_CAPABILITIES: ReadonlySet<string> = new Set(['sensor_numeric', 'butt
  * Whether the live channel said something new of an entity an activity card follows: a state
  * that changed or a reach that did, of an entity the activity shows.
  *
- * @param scope - What the card follows.
+ * @param target - What the card follows.
  * @param readings - The readings now.
  * @param before - The readings before.
- * @param queryClient - Where the entities are read: their capabilities, and their areas for a card
- *   that follows an area.
+ * @param queryClient - Where the entities, devices, areas, and tags are read to resolve `target`.
  * @returns True when one of them changed.
  */
 export function hasActivityChanged(
-  scope: ActivityScope,
+  target: Target,
   readings: Readonly<Record<string, LiveReading>>,
   before: Readonly<Record<string, LiveReading>>,
   queryClient: QueryClient,
@@ -181,33 +185,41 @@ export function hasActivityChanged(
     );
   };
 
+  const entities = queryClient.getQueryData<readonly EntityView[]>(LIBRARY_QUERY_KEYS.entities);
+  const devices = queryClient.getQueryData<readonly DeviceView[]>(LIBRARY_QUERY_KEYS.devices) ?? [];
+  const areas = queryClient.getQueryData<readonly AreaView[]>(LIBRARY_QUERY_KEYS.areas) ?? [];
+  const tags = queryClient.getQueryData<readonly TagView[]>(LIBRARY_QUERY_KEYS.tags) ?? [];
+
   const changed =
-    scope.kind === 'entities' ? scope.entityIds.filter(isNew) : Object.keys(readings).filter(isNew);
+    target.kind === 'entity'
+      ? [target.entityId].filter(isNew)
+      : target.kind === 'entities'
+        ? target.entityIds.filter(isNew)
+        : Object.keys(readings).filter(isNew);
 
   if (changed.length === 0) {
     return false;
   }
 
-  // Which of them the activity shows, as the hub tells them apart: never the quiet ones, and for
-  // an area only those in it.
-  const entities = queryClient.getQueryData<readonly EntityView[]>(LIBRARY_QUERY_KEYS.entities);
   const byId = new Map<string, EntityView>(
     (entities ?? []).map((entity) => [entity.entityId, entity]),
   );
+  const house = targetHouseOfViews(entities ?? [], devices, areas, tags);
+  const followed = new Set(membersOf(target, house));
 
   return changed.some((entityId) => {
     const entity = byId.get(entityId);
 
     if (entity === undefined) {
-      // Not read yet: it may well show - but not in an area, which it cannot be placed in.
-      return scope.kind !== 'area';
+      // Not read yet: explicit targets already matched above; dynamic groups cannot be placed.
+      return target.kind === 'entity' || target.kind === 'entities';
     }
 
     if (entity.capabilities.every((entry) => QUIET_CAPABILITIES.has(entry.capability))) {
       return false;
     }
 
-    return scope.kind !== 'area' || entity.areaKey === scope.areaKey;
+    return followed.has(entityId);
   });
 }
 
@@ -217,17 +229,17 @@ export function hasActivityChanged(
  * of a burst included. The card is not drawn again for each message, only for what it reads.
  *
  * @param queryKey - The card's read.
- * @param scope - What it follows.
+ * @param target - What it follows.
  * @param isFollowing - Whether it reads at all.
  */
-function useActivityFollow(queryKey: QueryKey, scope: ActivityScope, isFollowing: boolean): void {
+function useActivityFollow(queryKey: QueryKey, target: Target, isFollowing: boolean): void {
   const queryClient = useQueryClient();
-  // The latest scope and read, which the layout hands over as new objects with each render: read
+  // The latest target and read, which the layout hands over as new objects with each render: read
   // when a message comes, rather than following the channel afresh each time.
-  const followed = useRef({ scope, queryKey });
+  const followed = useRef({ target, queryKey });
 
   useEffect(() => {
-    followed.current = { scope, queryKey };
+    followed.current = { target, queryKey };
   });
 
   useEffect(() => {
@@ -264,7 +276,7 @@ function useActivityFollow(queryKey: QueryKey, scope: ActivityScope, isFollowing
     const unsubscribe = useLive.subscribe((state, previous) => {
       if (
         state.readings === previous.readings ||
-        !hasActivityChanged(followed.current.scope, state.readings, previous.readings, queryClient)
+        !hasActivityChanged(followed.current.target, state.readings, previous.readings, queryClient)
       ) {
         return;
       }
@@ -286,26 +298,19 @@ function useActivityFollow(queryKey: QueryKey, scope: ActivityScope, isFollowing
 /**
  * The latest changes of what an activity card follows, newest first.
  *
- * @param scope - The house, an area, or a few entities.
+ * @param target - What the card follows.
  * @param limit - How many changes.
  * @param isWanted - Whether this person may read them.
  * @returns The changes, once read.
  */
 export function useActivityEntries(
-  scope: ActivityScope,
+  target: Target,
   limit: number,
   isWanted: boolean,
 ): readonly ActivityEntry[] | undefined {
   const sample = useCardSample();
-  const narrowed =
-    scope.kind === 'area'
-      ? { areaKey: scope.areaKey }
-      : scope.kind === 'entities'
-        ? { entityIds: scope.entityIds }
-        : {};
-  const queryKey = ['dashboard', 'activity', narrowed, limit];
-  const isWantedNow =
-    isWanted && sample === null && !(scope.kind === 'entities' && scope.entityIds.length === 0);
+  const queryKey = ['dashboard', 'activity', target, limit];
+  const isWantedNow = isWanted && sample === null;
   const query = useQuery({
     queryKey,
     /**
@@ -315,12 +320,12 @@ export function useActivityEntries(
      * @param context.signal - Cancels the read when the card goes away.
      * @returns The changes.
      */
-    queryFn: async ({ signal }: { signal: AbortSignal }) => fetchActivity(narrowed, limit, signal),
+    queryFn: async ({ signal }: { signal: AbortSignal }) => fetchActivity(target, limit, signal),
     enabled: isWantedNow,
     refetchInterval: ACTIVITY_REFRESH_MS,
   });
 
-  useActivityFollow(queryKey, scope, isWantedNow);
+  useActivityFollow(queryKey, target, isWantedNow);
 
   return sample === null ? query.data : (sample.activity ?? []);
 }

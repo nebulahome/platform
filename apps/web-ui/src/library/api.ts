@@ -85,6 +85,7 @@ import {
   type TagCreate,
   type TagUpdate,
   type TagView,
+  type Target,
   type TelemetryPoint,
   type TelemetryResolution,
   type TileCacheStatus,
@@ -779,29 +780,49 @@ export async function fetchDeviceActivity(
 }
 
 /**
- * Reads the latest changes of the house, an area or a few entities, newest first: what a
- * dashboard's activity card lists.
+ * Reads the latest changes of a target, newest first: what a dashboard's activity card lists.
  *
- * @param scope - What to follow: an area by its key, entities by address, or neither for all.
- * @param scope.areaKey - The area.
- * @param scope.entityIds - The entities.
+ * @param target - What to follow: one entity, several entities, an area (including floors and the
+ *   house), or a tag, with optional domain and exclusions.
  * @param limit - How many changes.
  * @param signal - Cancels the request.
  * @returns The changes.
  */
 export async function fetchActivity(
-  scope: { readonly areaKey?: string; readonly entityIds?: readonly string[] },
+  target: Target,
   limit: number,
   signal?: AbortSignal,
 ): Promise<ActivityPage['items']> {
-  const query = new URLSearchParams({ limit: String(limit) });
+  const query = new URLSearchParams({ limit: String(limit), kind: target.kind });
 
-  if (scope.areaKey !== undefined) {
-    query.set('areaKey', scope.areaKey);
-  }
-
-  if (scope.entityIds !== undefined) {
-    query.set('entityIds', scope.entityIds.join(','));
+  switch (target.kind) {
+    case 'entity':
+      query.set('entityId', target.entityId);
+      break;
+    case 'entities':
+      query.set('entityIds', target.entityIds.join(','));
+      if (target.domain !== undefined) {
+        query.set('domain', target.domain);
+      }
+      break;
+    case 'area':
+      query.set('areaKey', target.areaKey);
+      if (target.domain !== undefined) {
+        query.set('domain', target.domain);
+      }
+      if (target.exclude.length > 0) {
+        query.set('exclude', target.exclude.join(','));
+      }
+      break;
+    case 'tag':
+      query.set('tagKey', target.tagKey);
+      if (target.domain !== undefined) {
+        query.set('domain', target.domain);
+      }
+      if (target.exclude.length > 0) {
+        query.set('exclude', target.exclude.join(','));
+      }
+      break;
   }
 
   const page = await apiRequest(`/activity?${query.toString()}`, pageSchema(activityEntrySchema), {

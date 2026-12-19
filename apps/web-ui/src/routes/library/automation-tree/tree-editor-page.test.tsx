@@ -210,7 +210,7 @@ describe('the tree editor', () => {
       [
         JSON.stringify({
           format: 'nebula-home/automations',
-          version: 1,
+          version: 2,
           automations: [
             {
               key: 'porch',

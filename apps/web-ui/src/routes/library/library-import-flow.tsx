@@ -9,6 +9,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import type { ReferenceRenames } from '@nebulahome/contracts';
 import { Modal, toast } from '@nebulahome/ui';
 
 import type { ImportedAutomation, ImportNote } from '@/library/ha-import';
@@ -16,13 +17,13 @@ import { readLibraryFile, type LibraryImport } from '@/library/library-file';
 import {
   missingOfAutomations,
   missingOfScenes,
-  renameAutomations,
+  renameReferences,
   resolveScenes,
-  type MissingEntity,
+  type MissingReferences,
   type ResolvedScene,
 } from '@/library/library-import';
-import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
 import { ResolveEntitiesDialog } from '@/routes/library/resolve-entities-dialog';
+import { useTargetDirectory } from '@/routes/library/targets/use-target-directory';
 
 /** What an import hands over once the entities are pointed. */
 export type ImportResult =
@@ -63,7 +64,7 @@ type Step =
   | {
       readonly at: 'resolve';
       readonly file: LibraryImport;
-      readonly missing: readonly MissingEntity[];
+      readonly missing: MissingReferences;
     };
 
 /**
@@ -76,7 +77,7 @@ export function LibraryImportFlow(props: LibraryImportFlowProps) {
   const { t } = useTranslation();
 
   const { kind, isSingle = false, isQuiet = false, takenKeys, onImport, children } = props;
-  const directory = useEntityDirectory(false);
+  const directory = useTargetDirectory(false);
   const [step, setStep] = useState<Step>({ at: 'idle' });
   const [isBusy, setBusy] = useState(false);
   const inputId = useId();
@@ -102,18 +103,47 @@ export function LibraryImportFlow(props: LibraryImportFlowProps) {
    * @param file - The file, narrowed to what will be imported.
    */
   const resolve = (file: LibraryImport): void => {
-    const found =
+    const found: MissingReferences =
       file.kind === 'automations'
-        ? missingOfAutomations(file.items, has)
-        : missingOfScenes(file.items, has);
-    const missing = found.map((entry) => {
-      const hint = file.hints[entry.entityId];
+        ? missingOfAutomations(file.items, {
+            entity: has,
+            /**
+             * Reports whether an area key exists in the house.
+             *
+             * @param areaKey - Area key.
+             * @returns True when present.
+             */
+            area: (areaKey) => directory.house.areas.has(areaKey),
+            /**
+             * Reports whether a tag key exists in the house.
+             *
+             * @param tagKey - Tag key.
+             * @returns True when present.
+             */
+            tag: (tagKey) => directory.house.tagKeys.has(tagKey),
+          })
+        : { entities: missingOfScenes(file.items, has), areas: [], tags: [] };
+    const missing: MissingReferences = {
+      entities: found.entities.map((entry) => {
+        const hint = file.hints[entry.entityId];
 
-      return hint === undefined ? entry : { ...entry, hint };
-    });
+        return hint === undefined ? entry : { ...entry, hint };
+      }),
+      areas: found.areas.map((entry) => {
+        const hint = file.hints[entry.key];
 
-    if (isQuiet && missing.length === 0 && file.notes.length === 0) {
-      void confirm(file, new Map());
+        return hint === undefined ? entry : { ...entry, hint };
+      }),
+      tags: found.tags.map((entry) => {
+        const hint = file.hints[entry.key];
+
+        return hint === undefined ? entry : { ...entry, hint };
+      }),
+    };
+    const totalMissing = missing.entities.length + missing.areas.length + missing.tags.length;
+
+    if (isQuiet && totalMissing === 0 && file.notes.length === 0) {
+      void confirm(file, {});
 
       return;
     }
@@ -177,14 +207,17 @@ export function LibraryImportFlow(props: LibraryImportFlowProps) {
    * @param file - What is imported.
    * @param renames - Old address to new.
    */
-  async function confirm(file: LibraryImport, renames: ReadonlyMap<string, string>): Promise<void> {
+  async function confirm(file: LibraryImport, renames: ReferenceRenames): Promise<void> {
     setBusy(true);
 
     try {
       await onImport(
         file.kind === 'automations'
-          ? { kind: 'automations', items: renameAutomations(file.items, renames) }
-          : { kind: 'scenes', items: resolveScenes(file.items, renames, entityOf) },
+          ? { kind: 'automations', items: renameReferences(file.items, renames) }
+          : {
+              kind: 'scenes',
+              items: resolveScenes(file.items, renames.entities ?? new Map(), entityOf),
+            },
       );
       setStep({ at: 'idle' });
     } finally {

@@ -437,6 +437,8 @@ export function DashboardsManagePage() {
         }}
         hasEntity={(entityId) => house.entityById.has(entityId)}
         hasScene={(sceneId) => house.sceneById.has(sceneId)}
+        hasArea={(areaKey) => house.house.areas.has(areaKey)}
+        hasTag={(tagKey) => house.house.tagKeys.has(tagKey)}
         onSaved={(saved) => {
           const isNew = dialog?.mode === 'create';
 

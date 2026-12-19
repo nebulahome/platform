@@ -4540,9 +4540,21 @@
       "nameToKeepOr": "{{name}}, da conservare o da importare altrove.",
       "newDashboard": "Nuova dashboard",
       "pageOfCardsShown": "Una pagina di schede, mostrata nella pagina Dashboard di chiunque a cui è assegnata.",
-      "someMissing_many": "{{count}} schede; {{missing}} nominano cose che questa casa non ha, e lo diranno.",
-      "someMissing_one": "{{count}} scheda; nomina qualcosa che questa casa non ha, e lo dirà.",
-      "someMissing_other": "{{count}} schede; {{missing}} nominano cose che questa casa non ha, e lo diranno.",
+      "missingAreas_one": "{{count}} area",
+      "missingAreas_many": "{{count}} aree",
+      "missingAreas_other": "{{count}} aree",
+      "missingEntities_one": "{{count}} entità",
+      "missingEntities_many": "{{count}} entità",
+      "missingEntities_other": "{{count}} entità",
+      "missingScenes_one": "{{count}} scena",
+      "missingScenes_many": "{{count}} scene",
+      "missingScenes_other": "{{count}} scene",
+      "missingTags_one": "{{count}} tag",
+      "missingTags_many": "{{count}} tag",
+      "missingTags_other": "{{count}} tag",
+      "someMissingBreakdown_many": "{{count}} schede; mancano in questa casa: {{items}}.",
+      "someMissingBreakdown_one": "{{count}} scheda; manca in questa casa: {{items}}.",
+      "someMissingBreakdown_other": "{{count}} schede; mancano in questa casa: {{items}}.",
       "startFromAFile": "Parti da un file"
     },
     "dashboardEditor": {
@@ -4781,8 +4793,8 @@
       "togetherCoverDescription": "Dove si trovano, e tutte in una volta.",
       "togetherLock": "Serrature insieme",
       "togetherLockDescription": "Se sono tutte bloccate, e Blocca tutte.",
-      "togetherThermostat": "Clima insieme",
-      "togetherThermostatDescription": "Le loro temperature, e ogni obiettivo in una volta.",
+      "togetherClimate": "Clima insieme",
+      "togetherClimateDescription": "Le loro temperature, e ogni obiettivo in una volta.",
       "summary": "Riepilogo",
       "summaryDescription": "Cosa va controllato: porte aperte, batterie, aggiornamenti.",
       "room": "Stanza",
@@ -4812,6 +4824,9 @@
       "lightWithoutBrightness": "questa luce non ha la luminosità",
       "fanOnlySwitches": "questo ventilatore si accende e si spegne soltanto"
     },
+    "listCard": {
+      "more": "+{{count}} altre"
+    },
     "settings": {
       "actions": {
         "scenes": "Scene",
@@ -4821,10 +4836,7 @@
         "add": "Aggiungi un pulsante"
       },
       "list": {
-        "countOf": "{{count}} di {{most}}",
-        "entities": "Entità",
-        "add": "Aggiungi entità",
-        "pickTitle": "Entità dell'elenco"
+        "countOf": "{{count}} di {{most}}"
       },
       "overview": {
         "moveUp": "Sposta su",
@@ -4840,15 +4852,6 @@
         "what": "Cosa conta",
         "where": "Dove"
       }
-    },
-    "activitySettings": {
-      "follows": "Segue",
-      "house": "Tutta la casa",
-      "area": "Una stanza",
-      "entities": "A mano",
-      "where": "Dove",
-      "entitiesLabel": "Entità",
-      "pick": "Entità da seguire"
     },
     "automationSettings": {
       "automation": "Automazione",
@@ -4874,28 +4877,9 @@
       "notAnAddress": "Non è ancora un indirizzo"
     },
     "togetherSettings": {
-      "lights": "luci",
-      "switches": "interruttori",
-      "covers": "tapparelle",
-      "locks": "serrature",
-      "thermostats": "termostati",
-      "byRule": "Per regola",
-      "byHand": "A mano",
-      "members": "Membri",
-      "where": "Dove",
-      "wholeHouse": "Tutta la casa",
-      "leaveOut": "Escludi",
-      "letBackIn": "Includi di nuovo {{name}}",
-      "done": "Fatto",
-      "add": "Aggiungi",
-      "searchKind": "Cerca {{kind}}",
       "matchNow_one": "{{members}} corrisponde ora",
       "matchNow_many": "{{members}} corrispondono ora",
-      "matchNow_other": "{{members}} corrispondono ora",
-      "picked_one": "{{count}} scelta",
-      "picked_many": "{{count}} scelte",
-      "picked_other": "{{count}} scelte",
-      "onlyKind": "Possono entrare solo {{kind}}"
+      "matchNow_other": "{{members}} corrispondono ora"
     },
     "agendaSettings": {
       "calendars": "Calendari",
@@ -6825,18 +6809,13 @@
       "key": "Chiave",
       "keyMustStartWith": "La chiave deve iniziare con una lettera e usare solo lettere minuscole, cifre e trattini bassi.",
       "keyNeverChanges": "La chiave non cambia mai.",
-      "leavePartial": "Lascia a metà",
-      "leavePartialWhatCould": "Lascia a metà: quello che si è potuto impostare resta impostato.",
       "members": "Membri",
       "nameCannotBeBlank": "Il nome non può essere vuoto.",
       "newScene": "Nuova scena",
       "noArea": "Nessuna",
       "noneYetAddAn": "Ancora nessuno. Aggiungi un'entità per catturare come è in questo momento.",
-      "onPartialFailure": "Se fallisce in parte",
       "removeQuestion": "Rimuovere {{name}}? Non sarà più possibile applicarla.",
       "removeTitle": "Rimuovi {{title}}",
-      "rollBack": "Annulla tutto",
-      "rollBackWhenOne": "Annulla tutto: quando un'entità rifiuta, le altre tornano com'erano.",
       "savedSetOfStates": "Un insieme di stati salvati. Ogni entità che aggiungi parte da quello che legge ora.",
       "scenes": "Scene",
       "whatItIs": "Cos'è",
@@ -7448,11 +7427,16 @@
       "useThis": "Usala",
       "importCount": "Importa {{count}}"
     },
+    "libraryFile": {
+      "otherVersion": "Questo file viene da un'altra versione di Nebula Home e non si può leggere."
+    },
     "resolveEntities": {
       "readyTitle": "Pronto da importare",
       "title": "Entità non trovate",
       "allFound": "Tutte le entità del file sono in questa casa.",
+      "area": "Area {{key}}",
       "description": "Il file usa entità che questa casa chiama in un altro modo, o che non ha. Collega ognuna a una delle tue, oppure lasciala: quelle rimaste vengono segnate in errore e non partono finché non ne scegli una.",
+      "tag": "Tag {{key}}",
       "uses_one": "Usata una volta",
       "uses_many": "Usata {{count}} volte",
       "uses_other": "Usata {{count}} volte",
@@ -9662,7 +9646,7 @@
     "memberUnread": "Cosa imposta {{entityId}} non si legge; tralasciato.",
     "hintArea": "Area \"{{id}}\" in Home Assistant · {{item}}",
     "hintDevice": "Un {{domain}} ({{kind}} {{id}}…) in Home Assistant · {{item}}",
-    "floorTarget": "Un target per piano o etichetta non ha equivalente; sono state tenute solo le entità, i dispositivi e le aree che nomina.",
+    "mixedTarget": "Un obiettivo nominava insieme entità e aree; è rimasto solo {{kept}}.",
     "thresholdEntity": "Un trigger \"{{kind}}\" confronta con un'altra entità; è stato tralasciato.",
     "thresholdWindow": "Un trigger \"{{kind}}\" tra due valori tiene solo il limite inferiore.",
     "behaviorAll": "Un trigger \"{{kind}}\" aspettava tutti i suoi target; qui basta uno qualsiasi.",
@@ -9676,7 +9660,6 @@
     "brightness": "Una luminosità di {{raw}} su 255 diventa un livello del {{value}}%."
   },
   "libraryFile": {
-    "newerVersion": "Questo file viene da un Nebula Home più recente. Aggiorna questo per importarlo.",
     "itemUnread": "Non si legge ed è stato tralasciato: {{why}}",
     "notReadable": "Questo file non è né JSON né YAML, quindi non contiene automazioni o scene.",
     "otherFormat": "Questo file è un {{format}}, non automazioni o scene.",

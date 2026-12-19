@@ -82,5 +82,6 @@ describe('useDashboardData', () => {
 
     expect(result.current.entityTitleOf(ENTITY)).toBe('Garage relay · Output');
     expect(result.current.canReadHistory(ENTITY)).toBe(true);
+    expect(result.current.house.entities.get(ENTITY.entityId)?.tagKeys).toEqual(['garage']);
   });
 });

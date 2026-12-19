@@ -73,6 +73,12 @@ export type DashboardDialogProps = {
   /** Whether this house has a scene with an id, for a file's preview. */
   readonly hasScene: (sceneId: string) => boolean;
 
+  /** Whether this house has an area with a key, for a file's preview. */
+  readonly hasArea?: (areaKey: string) => boolean;
+
+  /** Whether this house has a tag with a key, for a file's preview. */
+  readonly hasTag?: (tagKey: string) => boolean;
+
   /** Told of a dashboard made or changed, once the list has it. */
   readonly onSaved: (dashboard: DashboardView) => void;
 
@@ -91,7 +97,7 @@ export type DashboardDialogProps = {
 export function DashboardDialog(props: DashboardDialogProps) {
   const { t } = useTranslation();
 
-  const { target, onClose, hasEntity, hasScene, onSaved, onDeleted } = props;
+  const { target, onClose, hasEntity, hasScene, hasArea, hasTag, onSaved, onDeleted } = props;
   const queryClient = useQueryClient();
   const selfId = useSession((state) => state.user?.id);
   const existing = target?.mode === 'edit' ? target.dashboard : undefined;
@@ -251,8 +257,48 @@ export function DashboardDialog(props: DashboardDialogProps) {
   };
 
   const isBusy = save.isPending || removing.isPending;
-  const summary = file === null ? null : summariseDashboardFile(file, hasEntity, hasScene);
-  const missing = summary === null ? 0 : summary.missingEntities + summary.missingScenes;
+  const summary =
+    file === null ? null : summariseDashboardFile(file, hasEntity, hasScene, hasArea, hasTag);
+  const missingParts =
+    summary === null
+      ? []
+      : [
+          summary.missing.entities > 0
+            ? t('dashboard.dashboardDialog.missingEntities', {
+                count: summary.missing.entities,
+                defaultValue_one: '{{count}} entity',
+                defaultValue_other: '{{count}} entities',
+              })
+            : null,
+          summary.missing.areas > 0
+            ? t('dashboard.dashboardDialog.missingAreas', {
+                count: summary.missing.areas,
+                defaultValue_one: '{{count}} area',
+                defaultValue_other: '{{count}} areas',
+              })
+            : null,
+          summary.missing.tags > 0
+            ? t('dashboard.dashboardDialog.missingTags', {
+                count: summary.missing.tags,
+                defaultValue_one: '{{count}} tag',
+                defaultValue_other: '{{count}} tags',
+              })
+            : null,
+          summary.missingScenes > 0
+            ? t('dashboard.dashboardDialog.missingScenes', {
+                count: summary.missingScenes,
+                defaultValue_one: '{{count}} scene',
+                defaultValue_other: '{{count}} scenes',
+              })
+            : null,
+        ].filter((part): part is string => part !== null);
+  const missing =
+    summary === null
+      ? 0
+      : summary.missing.entities +
+        summary.missing.areas +
+        summary.missing.tags +
+        summary.missingScenes;
 
   return (
     <Modal
@@ -402,13 +448,11 @@ export function DashboardDialog(props: DashboardDialogProps) {
                       defaultValue_one: '{{count}} card, for something this house has.',
                       defaultValue_other: '{{count}} cards, all of them for things this house has.',
                     })
-                  : t('dashboard.dashboardDialog.someMissing', {
+                  : t('dashboard.dashboardDialog.someMissingBreakdown', {
                       count: summary.cards,
-                      missing,
-                      defaultValue_one:
-                        '{{count}} card; it names something this house does not have, and will say so.',
-                      defaultValue_other:
-                        '{{count}} cards; {{missing}} of them name things this house does not have, and will say so.',
+                      items: missingParts.join(', '),
+                      defaultValue_one: '{{count}} card; missing from this house: {{items}}.',
+                      defaultValue_other: '{{count}} cards; missing from this house: {{items}}.',
                     })}
               </p>
             )}

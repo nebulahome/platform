@@ -64,6 +64,7 @@ import { SAMPLE_CARDS } from '@/routes/dashboard/samples/cards';
 import { SAMPLE_SCENES } from '@/routes/dashboard/samples/more';
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { EntityTile } from '@/routes/library/entity-tile';
+import { useAreas } from '@/routes/library/use-areas';
 
 /** A card added, and the kind it will be when it still waits for its entity. */
 export type AddedCard = { readonly card: DashboardCard; readonly pendingKind: string | null };
@@ -162,6 +163,7 @@ const SAMPLES = sampleDashboardData();
  * @param input.integrationTiles - The cards the installed integrations offer for this house.
  * @param input.isInGroup - Whether the space is inside a group.
  * @param input.groupName - What a new group is called.
+ * @param input.houseKey - The house area's key for default group targets.
  * @returns The tiles, in the order the catalogue shows them.
  */
 function tilesOf(input: {
@@ -170,8 +172,9 @@ function tilesOf(input: {
   readonly integrationTiles: readonly Tile[];
   readonly isInGroup: boolean;
   readonly groupName: string;
+  readonly houseKey: string;
 }): Tile[] {
-  const { scenes, packageTiles, integrationTiles, isInGroup, groupName } = input;
+  const { scenes, packageTiles, integrationTiles, isInGroup, groupName, houseKey } = input;
   const ordered = [...ENTITY_CARD_KINDS].sort(
     (a, b) =>
       (ENTITY_ORDER.indexOf(a) + 1 || ENTITY_ORDER.length + 1) -
@@ -220,7 +223,7 @@ function tilesOf(input: {
 
   return [
     ...entityTiles,
-    ...newTypeTiles(),
+    ...newTypeTiles(houseKey),
     ...packageTiles,
     ...integrationTiles,
     ...(isInGroup
@@ -324,7 +327,7 @@ const TOGETHER_TILES: readonly { readonly domain: TogetherDomain; readonly name:
     name: defineMessage('dashboard.addCardDialog.locksTogether', 'Locks together'),
   },
   {
-    domain: 'thermostat',
+    domain: 'climate',
     name: defineMessage('dashboard.addCardDialog.climateTogether', 'Climate together'),
   },
 ];
@@ -332,9 +335,10 @@ const TOGETHER_TILES: readonly { readonly domain: TogetherDomain; readonly name:
 /**
  * The tiles of the card types that are not one entity's card.
  *
+ * @param houseKey - The key of the house area, used as default target for group cards.
  * @returns The tiles, with their previews among the sample cards.
  */
-function newTypeTiles(): Tile[] {
+function newTypeTiles(houseKey: string): Tile[] {
   const tiles: TypeTile[] = [
     ...TOGETHER_TILES.map((each): TypeTile => ({
       type: 'together',
@@ -348,7 +352,7 @@ function newTypeTiles(): Tile[] {
        *
        * @returns The card.
        */
-      make: () => ({ card: togetherCardFor(each.domain), pendingKind: null }),
+      make: () => ({ card: togetherCardFor(each.domain, houseKey), pendingKind: null }),
     })),
     {
       type: 'summary',
@@ -426,7 +430,7 @@ function newTypeTiles(): Tile[] {
        *
        * @returns The card.
        */
-      make: () => ({ card: activityCard(), pendingKind: null }),
+      make: () => ({ card: activityCard(houseKey), pendingKind: null }),
     },
     {
       type: 'agenda',
@@ -479,7 +483,9 @@ function newTypeTiles(): Tile[] {
       SAMPLE_CARDS.find(
         (card) =>
           card.type === tile.type &&
-          (card.type !== 'together' || tile.domain === undefined || card.domain === tile.domain),
+          (card.type !== 'together' ||
+            tile.domain === undefined ||
+            card.target.domain === tile.domain),
       ) ?? null,
     make: tile.make,
   }));
@@ -738,12 +744,15 @@ export function AddCardDialog(props: AddCardDialogProps) {
   // Said only once the devices are read: until then every such card is left out.
   const hiddenCount =
     devices.data === undefined ? 0 : integrationCards.filter((each) => each.isHidden).length;
+  const houseAreas = useAreas();
+  const houseKey = houseAreas.tree?.house.key ?? 'home';
   const tiles = tilesOf({
     scenes,
     packageTiles,
     integrationTiles,
     isInGroup,
     groupName: t('dashboard.dashboardEditor.newGroup', 'New group'),
+    houseKey,
   });
   const categories: readonly { readonly id: Category; readonly label: string }[] = [
     { id: 'all', label: t('dashboard.addCardDialog.allCards', 'All cards') },
