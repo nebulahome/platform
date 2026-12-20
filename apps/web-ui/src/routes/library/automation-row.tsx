@@ -21,6 +21,7 @@ import {
   ContextMenu,
   IconWell,
   OverflowMenu,
+  Pill,
   RunStrip,
   StatusDot,
   Switch,
@@ -29,7 +30,7 @@ import {
 
 import { clockText, runDayTime } from '@/lib/format-time';
 import { runOutcome } from '@/lib/run-outcome';
-import { modeLabel } from '@/library/automation-filters';
+import { isCreatorPaused, modeLabel } from '@/library/automation-filters';
 import type { RunningRun } from '@/live/use-running-automations';
 import { DeviceIcon } from '@/routes/library/device-icon';
 
@@ -130,6 +131,8 @@ export function AutomationRow(props: AutomationRowProps) {
   const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
   const [row, setRow] = useState<HTMLLIElement | null>(null);
   const isLive = running !== undefined;
+  const isPaused = isCreatorPaused(automation);
+  const creatorLabel = automation.createdBy?.displayName ?? automation.createdBy?.username;
 
   /**
    * Opens the editor from this row.
@@ -208,10 +211,14 @@ export function AutomationRow(props: AutomationRowProps) {
       <span className="flex min-w-0 items-center gap-3">
         <IconWell
           size={36}
-          tone={isLive ? 'cyan' : automation.isEnabled ? 'primary' : 'neutral'}
+          tone={
+            isLive ? 'cyan' : automation.isEnabled ? 'primary' : isPaused ? 'warning' : 'neutral'
+          }
           {...(automation.isEnabled || isLive ? {} : { look: 'framed' as const })}
           isBusy={isLive}
-          className={automation.isEnabled || isLive ? undefined : 'text-foreground-subtle'}
+          className={
+            automation.isEnabled || isLive || isPaused ? undefined : 'text-foreground-subtle'
+          }
         >
           {automation.icon === null || icon === undefined ? (
             <AppIcon id="zap" size={16} />
@@ -220,7 +227,14 @@ export function AutomationRow(props: AutomationRowProps) {
           )}
         </IconWell>
         <span className="flex min-w-0 flex-col gap-px">
-          <b className="truncate text-ui font-medium">{automation.name}</b>
+          <span className="flex min-w-0 items-center gap-2">
+            <b className="truncate text-ui font-medium">{automation.name}</b>
+            {isPaused ? (
+              <Pill size="small" tone="warning">
+                {t('library.automationRow.pausedPill', 'Paused')}
+              </Pill>
+            ) : null}
+          </span>
           {missingAll.length > 0 ? (
             <span
               className="flex min-w-0 items-center gap-1 text-[12.5px]/[1.4] text-danger"
@@ -233,6 +247,17 @@ export function AutomationRow(props: AutomationRowProps) {
                   defaultValue_one: 'References 1 missing entity: cannot run',
                   defaultValue_other: 'References {{count}} missing entities: cannot run',
                 })}
+              </span>
+            </span>
+          ) : isPaused ? (
+            <span className="flex min-w-0 items-center gap-1 text-[12.5px]/[1.4] text-warning">
+              <AppIcon id="circle-slash" size={13} className="shrink-0" />
+              <span className="truncate">
+                {creatorLabel === undefined
+                  ? t('library.automationRow.pausedAccountOff', 'Paused · creator turned off')
+                  : t('library.automationRow.pausedByCreator', 'Paused · {{creator}} turned off', {
+                      creator: creatorLabel,
+                    })}
               </span>
             </span>
           ) : automation.description === '' ? null : (

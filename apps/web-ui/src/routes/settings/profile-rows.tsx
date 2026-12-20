@@ -16,12 +16,27 @@
  */
 import { useState, type SubmitEventHandler } from 'react';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 
-import { Badge, Button, FormMessage, Modal, TextField, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Badge,
+  Button,
+  Chip,
+  FormMessage,
+  IconWell,
+  Modal,
+  Note,
+  Pill,
+  TextField,
+  toast,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { Avatar } from '@/components/avatar';
 import { PasswordField } from '@/components/password-field';
+import { apiRequest } from '@/lib/api-client';
+import { isApiError } from '@/lib/api-error';
 import { toMessage } from '@/lib/error-message';
 import { isPasswordAcceptable } from '@/lib/password-rules';
 import { roleName } from '@/lib/role-names';
@@ -30,16 +45,28 @@ import { HeroCard, SettingsRow } from '@/routes/settings/settings-ui';
 import { changePassword, updateUser } from '@/settings/api';
 
 /** Which dialog is open, if any. */
-type OpenDialog = 'profile' | 'password' | null;
+type OpenDialog = 'profile' | 'password' | 'local-password' | null;
 
 /** What the rows need. */
 type ProfileRowsProps = {
-  /** Which row: who you are, under Profile, or the password, under Security. */
-  readonly part: 'profile' | 'password';
+  /** Which row: who you are, the linked SSO identity, or the password under Security. */
+  readonly part: 'profile' | 'sso' | 'password';
 };
 
 /**
- * Renders the identity row or the password row, and the dialog behind it.
+ * Sets a hybrid local backup password for an SSO-linked account after a fresh SSO sign-in.
+ *
+ * @param newPassword - Chosen backup password satisfying the platform password policy.
+ */
+async function setLocalBackupPassword(newPassword: string): Promise<void> {
+  await apiRequest('/users/me/local-password', z.undefined(), {
+    method: 'POST',
+    body: { newPassword },
+  });
+}
+
+/**
+ * Renders the identity row, SSO link row, or password row, and the dialogs behind them.
  *
  * @param props - See {@link ProfileRowsProps}.
  * @returns The row.
@@ -54,6 +81,9 @@ export function ProfileRows(props: ProfileRowsProps) {
   const [email, setEmail] = useState('');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [needsFreshSso, setNeedsFreshSso] = useState(false);
+  const [hybridDisabled, setHybridDisabled] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [isBusy, setBusy] = useState(false);
 
@@ -61,14 +91,22 @@ export function ProfileRows(props: ProfileRowsProps) {
     return null;
   }
 
+  const sso = user.sso ?? null;
+  const hasLocalPassword = user.hasLocalPassword !== false;
+  const isProfileFromDirectory = sso?.profileFromDirectory === true;
+  const userEmail = user.email ?? null;
+  const passwordsMismatch = confirmPassword !== '' && newPassword !== confirmPassword;
+
   /**
    * Closes whichever dialog is open and forgets what was typed into it.
    */
   const close = (): void => {
     setOpen(null);
     setError(undefined);
+    setNeedsFreshSso(false);
     setCurrentPassword('');
     setNewPassword('');
+    setConfirmPassword('');
   };
 
   /**
@@ -78,6 +116,11 @@ export function ProfileRows(props: ProfileRowsProps) {
    */
   const onSubmitProfile: SubmitEventHandler<HTMLFormElement> = (event): void => {
     event.preventDefault();
+
+    if (isProfileFromDirectory) {
+      return;
+    }
+
     setError(undefined);
     setBusy(true);
 
@@ -127,100 +170,338 @@ export function ProfileRows(props: ProfileRowsProps) {
     })();
   };
 
-  return part === 'profile' ? (
-    <>
-      <HeroCard
+  /**
+   * Sets a hybrid local backup password for an SSO-only account.
+   *
+   * @param event - The submit event, whose default navigation is prevented.
+   */
+  const onSubmitLocalPassword: SubmitEventHandler<HTMLFormElement> = (event): void => {
+    event.preventDefault();
+
+    if (newPassword !== confirmPassword) {
+      return;
+    }
+
+    setError(undefined);
+    setNeedsFreshSso(false);
+    setBusy(true);
+
+    void (async (): Promise<void> => {
+      try {
+        await setLocalBackupPassword(newPassword);
+        await refreshUser();
+        close();
+        toast.success({
+          title: t('settings.password.localBackupSet', 'Local backup password set'),
+          message: t(
+            'settings.password.localBackupSetNote',
+            'You can now also sign in with your local backup password.',
+          ),
+        });
+      } catch (cause: unknown) {
+        if (isApiError(cause) && cause.details['reason'] === 'fresh_sso_login_required') {
+          setNeedsFreshSso(true);
+        } else if (isApiError(cause) && (cause.status === 403 || cause.status === 409)) {
+          setHybridDisabled(true);
+          close();
+        } else {
+          setError(toMessage(cause));
+        }
+      } finally {
+        setBusy(false);
+      }
+    })();
+  };
+
+  if (part === 'profile') {
+    return (
+      <>
+        <HeroCard
+          leading={
+            <Avatar
+              displayName={user.displayName}
+              avatarUrl={user.avatarUrl}
+              size="medium"
+              isAccented
+            />
+          }
+          title={
+            <>
+              <span className="text-subhead">{user.displayName}</span>
+              <Badge tone="accent">{roleName(user.role)}</Badge>
+            </>
+          }
+          subtitle={
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-ui-sm">
+              <span className="font-mono">@{user.username}</span>
+              {userEmail === null || userEmail === '' ? null : (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{userEmail}</span>
+                </>
+              )}
+              {sso === null ? null : (
+                <Chip
+                  size="small"
+                  tone={sso.status === 'reverify' ? 'warning' : 'primary'}
+                  icon={<AppIcon id="shield-check" size={11} />}
+                >
+                  {t('settings.profile.linkedTo', 'Linked to {{provider}}', {
+                    provider: sso.providerLabel,
+                  })}
+                </Chip>
+              )}
+            </span>
+          }
+          actions={
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setDisplayName(user.displayName);
+                setEmail(isProfileFromDirectory ? (userEmail ?? '') : '');
+                setError(undefined);
+                setOpen('profile');
+              }}
+            >
+              {t('settings.profile.edit', 'Edit profile')}
+            </Button>
+          }
+        />
+
+        <Modal
+          isOpen={open === 'profile'}
+          onClose={close}
+          title={t('settings.profile.edit', 'Edit profile')}
+          description={t(
+            'settings.profile.editNote',
+            'Your username cannot be changed; it is what the audit trail records.',
+          )}
+          footer={
+            <>
+              <Button variant="ghost" onClick={close}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button
+                type="submit"
+                form="profile-form"
+                isBusy={isBusy}
+                disabled={isProfileFromDirectory}
+              >
+                {t('common.save', 'Save')}
+              </Button>
+            </>
+          }
+        >
+          <div className="flex flex-col gap-5">
+            <AvatarPicker
+              userId={user.id}
+              displayName={user.displayName}
+              avatarUrl={user.avatarUrl}
+              onChanged={refreshUser}
+            />
+
+            {sso?.profileFromDirectory ? (
+              <Note tone="neutral">
+                {t(
+                  'settings.profile.managedByProvider',
+                  'Your name and email are managed by {{provider}} and synced automatically.',
+                  { provider: sso.providerLabel },
+                )}
+              </Note>
+            ) : null}
+
+            <form
+              id="profile-form"
+              className="flex flex-col gap-4"
+              onSubmit={onSubmitProfile}
+              noValidate
+            >
+              <TextField
+                label={t('settings.profile.displayName', 'Display name')}
+                value={displayName}
+                disabled={isProfileFromDirectory}
+                onChange={(event) => {
+                  setDisplayName(event.target.value);
+                }}
+                required
+              />
+
+              <TextField
+                label={t('settings.profile.email', 'Email')}
+                type="email"
+                value={email}
+                disabled={isProfileFromDirectory}
+                hint={
+                  isProfileFromDirectory
+                    ? undefined
+                    : t(
+                        'settings.profile.emailHint',
+                        'Optional, and used for nothing but recognising you. Leave it blank to keep what is there.',
+                      )
+                }
+                onChange={(event) => {
+                  setEmail(event.target.value);
+                }}
+              />
+
+              {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
+            </form>
+          </div>
+        </Modal>
+      </>
+    );
+  }
+
+  if (part === 'sso') {
+    if (sso === null) {
+      return null;
+    }
+
+    const needsReverify = sso.status === 'reverify';
+
+    return (
+      <SettingsRow
+        searchId="sso"
         leading={
-          <Avatar
-            displayName={user.displayName}
-            avatarUrl={user.avatarUrl}
-            size="medium"
-            isAccented
-          />
+          <IconWell size={36} tone={needsReverify ? 'warning' : 'primary'}>
+            <AppIcon id="shield-check" size={17} />
+          </IconWell>
         }
-        title={
-          <>
-            <span className="text-subhead">{user.displayName}</span>
-            <Badge tone="accent">{roleName(user.role)}</Badge>
-          </>
+        title={t('settings.profile.ssoTitle', 'Single sign-on')}
+        note={
+          needsReverify
+            ? t(
+                'settings.profile.ssoReverifyNote',
+                '{{provider}} · Linked by the house owner. Sign in again via SSO to re-verify your account.',
+                { provider: sso.providerLabel },
+              )
+            : t('settings.profile.ssoLinkedNote', '{{provider}} · Linked by the house owner', {
+                provider: sso.providerLabel,
+              })
         }
-        subtitle={<span className="text-ui-sm">@{user.username}</span>}
-        actions={
-          <Button
-            variant="ghost"
-            onClick={() => {
-              setDisplayName(user.displayName);
-              setEmail('');
-              setError(undefined);
-              setOpen('profile');
-            }}
-          >
-            {t('settings.profile.edit', 'Edit profile')}
-          </Button>
+        control={
+          <Pill size="small" tone={needsReverify ? 'warning' : 'success'}>
+            {needsReverify
+              ? t('settings.profile.ssoReverify', 'Re-verify needed')
+              : t('settings.profile.ssoLinked', 'Linked')}
+          </Pill>
         }
       />
+    );
+  }
 
-      <Modal
-        isOpen={open === 'profile'}
-        onClose={close}
-        title={t('settings.profile.edit', 'Edit profile')}
-        description={t(
-          'settings.profile.editNote',
-          'Your username cannot be changed; it is what the audit trail records.',
-        )}
-        footer={
-          <>
-            <Button variant="ghost" onClick={close}>
-              {t('common.cancel', 'Cancel')}
-            </Button>
-            <Button type="submit" form="profile-form" isBusy={isBusy}>
-              {t('common.save', 'Save')}
-            </Button>
-          </>
-        }
-      >
-        <div className="flex flex-col gap-5">
-          <AvatarPicker
-            userId={user.id}
-            displayName={user.displayName}
-            avatarUrl={user.avatarUrl}
-            onChanged={refreshUser}
-          />
+  if (sso !== null && !hasLocalPassword) {
+    return (
+      <>
+        <SettingsRow
+          searchId="password"
+          title={t('settings.password.title', 'Password')}
+          note={
+            hybridDisabled
+              ? t(
+                  'settings.password.managedByProvider',
+                  'Managed by {{provider}}. Local backup passwords are turned off by the house owner.',
+                  { provider: sso.providerLabel },
+                )
+              : t(
+                  'settings.password.ssoOnlyNote',
+                  'Optional local backup password for signing in alongside {{provider}}.',
+                  { provider: sso.providerLabel },
+                )
+          }
+          control={
+            <div className="flex shrink-0 flex-wrap items-center gap-2.5">
+              <Pill size="small" tone="neutral">
+                {t('settings.password.notSet', 'Not set')}
+              </Pill>
+              {hybridDisabled ? null : (
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setError(undefined);
+                    setNeedsFreshSso(false);
+                    setNewPassword('');
+                    setConfirmPassword('');
+                    setOpen('local-password');
+                  }}
+                >
+                  {t('settings.password.setLocalBackup', 'Set local backup password')}
+                </Button>
+              )}
+            </div>
+          }
+        />
 
+        <Modal
+          isOpen={open === 'local-password'}
+          onClose={close}
+          title={t('settings.password.setLocalBackup', 'Set local backup password')}
+          description={t(
+            'settings.password.localBackupDesc',
+            'Add a backup password so you can also sign in with the standard password form.',
+          )}
+          footer={
+            <>
+              <Button variant="ghost" onClick={close}>
+                {t('common.cancel', 'Cancel')}
+              </Button>
+              <Button
+                type="submit"
+                form="local-password-form"
+                isBusy={isBusy}
+                disabled={!isPasswordAcceptable(newPassword) || newPassword !== confirmPassword}
+              >
+                {t('settings.password.saveLocalBackup', 'Save password')}
+              </Button>
+            </>
+          }
+        >
           <form
-            id="profile-form"
+            id="local-password-form"
             className="flex flex-col gap-4"
-            onSubmit={onSubmitProfile}
+            onSubmit={onSubmitLocalPassword}
             noValidate
           >
-            <TextField
-              label={t('settings.profile.displayName', 'Display name')}
-              value={displayName}
-              onChange={(event) => {
-                setDisplayName(event.target.value);
-              }}
+            {needsFreshSso ? (
+              <Note tone="warning">
+                {t(
+                  'settings.password.freshSsoRequired',
+                  'Sign in via {{provider}} within the last 10 minutes before setting a local backup password.',
+                  { provider: sso.providerLabel },
+                )}
+              </Note>
+            ) : null}
+
+            <PasswordField
+              label={t('settings.password.new', 'New password')}
+              autoComplete="new-password"
+              value={newPassword}
+              onChange={setNewPassword}
               required
             />
 
-            <TextField
-              label={t('settings.profile.email', 'Email')}
-              type="email"
-              value={email}
-              hint={t(
-                'settings.profile.emailHint',
-                'Optional, and used for nothing but recognising you. Leave it blank to keep what is there.',
-              )}
-              onChange={(event) => {
-                setEmail(event.target.value);
-              }}
+            <PasswordField
+              label={t('settings.password.confirm', 'Confirm password')}
+              autoComplete="new-password"
+              hasRules={false}
+              value={confirmPassword}
+              onChange={setConfirmPassword}
+              error={
+                passwordsMismatch
+                  ? t('settings.password.mismatch', 'Passwords do not match.')
+                  : undefined
+              }
+              required
             />
 
             {error === undefined ? null : <FormMessage as="span">{error}</FormMessage>}
           </form>
-        </div>
-      </Modal>
-    </>
-  ) : (
+        </Modal>
+      </>
+    );
+  }
+
+  return (
     <>
       <SettingsRow
         searchId="password"
@@ -228,7 +509,15 @@ export function ProfileRows(props: ProfileRowsProps) {
         // The row's own note stays whatever else has happened: it says what a password has to be,
         // which is still true after one was changed. A confirmation is an extra line, not a
         // replacement for the explanation the row exists to give.
-        note={t('settings.password.note', 'At least twelve characters, and no other rules.')}
+        note={
+          sso === null
+            ? t('settings.password.note', 'At least twelve characters, and no other rules.')
+            : t(
+                'settings.password.hybridNote',
+                'Local backup password active alongside {{provider}}. At least twelve characters.',
+                { provider: sso.providerLabel },
+              )
+        }
         control={
           <Button
             variant="ghost"

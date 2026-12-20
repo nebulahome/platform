@@ -22,7 +22,7 @@ import type { SortDirection } from '@/lib/use-paging';
  * How an automation stands, as the Status facet ticks it: on or off, and how its runs went. The
  * two pairs overlap - an enabled rule may never have run - so one rule can stand two ways.
  */
-export const AUTOMATION_STANDINGS = ['enabled', 'off', 'never', 'failed'] as const;
+export const AUTOMATION_STANDINGS = ['enabled', 'off', 'paused', 'never', 'failed'] as const;
 
 /** One standing. */
 export type AutomationStanding = (typeof AUTOMATION_STANDINGS)[number];
@@ -58,6 +58,16 @@ export const OPEN_AUTOMATION_FILTER: AutomationFilter = {
 };
 
 /**
+ * Whether an automation was paused automatically because its creator was deactivated.
+ *
+ * @param automation - The automation.
+ * @returns True when the creator-deactivated pause marker is present.
+ */
+export function isCreatorPaused(automation: AutomationView): boolean {
+  return automation.pausedReason === 'creator_deactivated';
+}
+
+/**
  * Whether an automation stands one way.
  *
  * @param automation - The automation.
@@ -70,6 +80,8 @@ export function isStanding(automation: AutomationView, standing: AutomationStand
       return automation.isEnabled;
     case 'off':
       return !automation.isEnabled;
+    case 'paused':
+      return isCreatorPaused(automation);
     // The run on record, as the row and the Last run order read it - not `lastTriggeredAt`.
     case 'never':
       return automation.lastRun === null;
@@ -131,6 +143,7 @@ export function countAutomationStandings(
   return {
     enabled: automations.filter((each) => isStanding(each, 'enabled')).length,
     off: automations.filter((each) => isStanding(each, 'off')).length,
+    paused: automations.filter((each) => isStanding(each, 'paused')).length,
     never: automations.filter((each) => isStanding(each, 'never')).length,
     failed: automations.filter((each) => isStanding(each, 'failed')).length,
   };

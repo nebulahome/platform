@@ -146,6 +146,21 @@ beforeEach(() => {
   vi.mocked(deleteAutomation).mockResolvedValue(EVENING);
 });
 
+const PAUSED: AutomationView = {
+  ...EVENING,
+  id: '00000000-0000-4000-8000-0000000000e9',
+  key: 'morning_blinds',
+  name: 'Morning blinds',
+  isEnabled: false,
+  pausedReason: 'creator_deactivated',
+  createdBy: {
+    id: '00000000-0000-4000-8000-0000000000a1',
+    displayName: 'Anna Rossi',
+    username: 'anna',
+    isActive: false,
+  },
+};
+
 describe('the header', () => {
   it('puts New automation in the search and Import behind the menu', async () => {
     renderPage();
@@ -154,6 +169,34 @@ describe('the header', () => {
 
     expect(screen.queryByRole('menuitem', { name: /Import/u })).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'New automation' })).not.toBeNull();
+    expect(screen.queryByRole('button', { name: /Paused/u })).toBeNull();
+  });
+
+  it('shows a Paused toggle chip without any header banner when creator-paused automations exist', async () => {
+    vi.mocked(fetchAutomations).mockResolvedValue([EVENING, PAUSED]);
+    renderPage();
+
+    const pausedChip = await screen.findByRole('button', { name: /Paused\s*1/u });
+
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.getByText('Evening lights')).toBeTruthy();
+    expect(screen.getByText('Morning blinds')).toBeTruthy();
+
+    fireEvent.click(pausedChip);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Evening lights')).toBeNull();
+      expect(screen.getByText('Morning blinds')).toBeTruthy();
+      expect(pausedChip.getAttribute('aria-pressed')).toBe('true');
+    });
+
+    fireEvent.click(pausedChip);
+
+    await waitFor(() => {
+      expect(screen.getByText('Evening lights')).toBeTruthy();
+      expect(pausedChip.getAttribute('aria-pressed')).toBe('false');
+    });
   });
 
   it('draws no chips under the header for a set facet', async () => {

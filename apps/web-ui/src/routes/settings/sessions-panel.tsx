@@ -12,7 +12,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Pill, toast } from '@nebulahome/ui';
+import type { SessionAuthMethod } from '@nebulahome/contracts';
+import { AppIcon, Button, Chip, Pill, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -58,6 +59,23 @@ export function SessionsPanel() {
     })();
   };
 
+  /**
+   * Formats a session's authentication method for display in a compact chip.
+   *
+   * @param method - How the session authenticated.
+   * @returns Localized label.
+   */
+  const authMethodLabel = (method: SessionAuthMethod): string => {
+    switch (method) {
+      case 'oidc':
+        return t('settings.sessions.methodOidc', 'OIDC');
+      case 'ldap':
+        return t('settings.sessions.methodLdap', 'LDAP');
+      case 'password':
+        return t('settings.sessions.methodPassword', 'Password');
+    }
+  };
+
   return (
     <SettingsSection
       label={t('settings.sessions.section', 'Sessions')}
@@ -92,7 +110,16 @@ export function SessionsPanel() {
               <AppIcon id="globe" size={16} />
             </RowIcon>
           }
-          title={describeUserAgent(entry.userAgent)}
+          title={
+            <>
+              <span>{describeUserAgent(entry.userAgent)}</span>
+              {entry.authMethod === undefined ? null : (
+                <Chip size="small" tone={entry.authMethod === 'password' ? 'neutral' : 'primary'}>
+                  {authMethodLabel(entry.authMethod)}
+                </Chip>
+              )}
+            </>
+          }
           note={
             <span title={absoluteTime(entry.lastSeenAt)}>
               {entry.ipAddress ?? '—'} · {relativeTime(entry.lastSeenAt)}

@@ -219,6 +219,21 @@ const InterfaceSettings = lazy(async () =>
 const PeoplePanel = lazy(async () =>
   import('@/routes/settings/people-panel').then((module) => ({ default: module.PeoplePanel })),
 );
+const ApprovalsQueuePage = lazy(async () =>
+  import('@/routes/settings/people/approvals-queue').then((module) => ({
+    default: module.ApprovalsQueuePage,
+  })),
+);
+const DeclinedPage = lazy(async () =>
+  import('@/routes/settings/people/declined-page').then((module) => ({
+    default: module.DeclinedPage,
+  })),
+);
+const PersonDetailPage = lazy(async () =>
+  import('@/routes/settings/people/person-detail-page').then((module) => ({
+    default: module.PersonDetailPage,
+  })),
+);
 const RolesPanel = lazy(async () =>
   import('@/routes/settings/roles-panel').then((module) => ({ default: module.RolesPanel })),
 );
@@ -801,6 +816,33 @@ export function SessionRoutes() {
                 section={t('settings.sections.users', 'Users')}
               >
                 <PeoplePanel />
+              </RequiresPermission>
+            }
+          />
+          <Route
+            path="people/users/approvals"
+            element={
+              <RequiresOwner section={t('people.approvals.title', 'Approvals')}>
+                <ApprovalsQueuePage />
+              </RequiresOwner>
+            }
+          />
+          <Route
+            path="people/users/declined"
+            element={
+              <RequiresOwner section={t('people.declined.title', 'Declined')}>
+                <DeclinedPage />
+              </RequiresOwner>
+            }
+          />
+          <Route
+            path="people/users/:userId"
+            element={
+              <RequiresPermission
+                permission="user:read"
+                section={t('settings.sections.users', 'Users')}
+              >
+                <PersonDetailPage />
               </RequiresPermission>
             }
           />

@@ -212,4 +212,38 @@ describe('AutomationRow', () => {
   it('draws a row whose definition it cannot read, instead of taking the list down', () => {
     expect(() => renderRow({ ...AUTOMATION, definition: { nonsense: true } })).not.toThrow();
   });
+
+  it('shows a Paused pill and creator warning while keeping the switch enabled', () => {
+    const { onToggle } = renderRow({
+      ...AUTOMATION,
+      isEnabled: false,
+      pausedReason: 'creator_deactivated',
+      createdBy: {
+        id: '00000000-0000-4000-8000-0000000000a1',
+        displayName: 'Anna Rossi',
+        username: 'anna',
+        isActive: false,
+      },
+    });
+
+    expect(screen.getByText('Paused')).toBeTruthy();
+    expect(screen.getByText('Paused · Anna Rossi turned off')).toBeTruthy();
+
+    const toggle = screen.getByRole('switch', { name: 'Evening lights enabled' });
+
+    expect(toggle.hasAttribute('disabled')).toBe(false);
+    fireEvent.click(toggle);
+    expect(onToggle).toHaveBeenCalledWith(true);
+  });
+
+  it('falls back to a generic creator-paused notice when creator metadata is absent', () => {
+    renderRow({
+      ...AUTOMATION,
+      isEnabled: false,
+      pausedReason: 'creator_deactivated',
+      createdBy: null,
+    });
+
+    expect(screen.getByText('Paused · creator turned off')).toBeTruthy();
+  });
 });

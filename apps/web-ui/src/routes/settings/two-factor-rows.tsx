@@ -13,14 +13,13 @@
  * second chance to display them and no honest way to pretend otherwise - which is why the dialog
  * refuses to be a passive thing you can click past without noticing.
  *
- * There is no QR code. Rendering one means a dependency, and typing a base32 secret into an
- * authenticator once is a smaller cost than a library on the page. The `otpauth://` URI is here
- * too, for anyone whose app takes a link.
+ * Enrolment renders a scannable QR code alongside the base32 secret and `otpauth://` URI.
+ * For OIDC-linked accounts, two-factor authentication is delegated to the identity provider.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, copyText, FormMessage, Modal, Pill, TextField } from '@nebulahome/ui';
+import { Button, copyText, FormMessage, Modal, Pill, QrCode, TextField } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -53,12 +52,36 @@ type Stage =
 export function TwoFactorRow() {
   const { t } = useTranslation();
   const isEnabled = useSession((state) => state.user?.isTwoFactorEnabled ?? false);
+  const sso = useSession((state) => state.user?.sso ?? null);
   const refreshUser = useSession((state) => state.refreshUser);
   const [stage, setStage] = useState<Stage>({ step: 'idle' });
   const [code, setCode] = useState('');
   const [error, setError] = useState<string | undefined>(undefined);
   const [isBusy, setBusy] = useState(false);
   const [isCopied, setCopied] = useState(false);
+
+  if (sso?.kind === 'oidc') {
+    return (
+      <SettingsRow
+        searchId="two-factor"
+        title={t('settings.twoFactor.title', 'Authenticator app')}
+        note={t(
+          'settings.twoFactor.managedByOidc',
+          'Two-factor authentication is handled by {{provider}} whenever you sign in with SSO.',
+          { provider: sso.providerLabel },
+        )}
+        control={
+          <Pill size="small" tone="accent">
+            {t('settings.twoFactor.viaProvider', 'Via {{provider}}', {
+              provider: sso.providerLabel,
+            })}
+          </Pill>
+        }
+      />
+    );
+  }
+
+  const isLdap = sso?.kind === 'ldap';
 
   /**
    * Closes whatever is open.
@@ -138,15 +161,25 @@ export function TwoFactorRow() {
         searchId="two-factor"
         title={t('settings.twoFactor.title', 'Authenticator app')}
         note={
-          isEnabled
-            ? t(
-                'settings.twoFactor.onNote',
-                'A code from your authenticator is required at every sign-in.',
-              )
-            : t(
-                'settings.twoFactor.offNote',
-                'A password on its own is one secret. A second factor is the one that survives it leaking.',
-              )
+          isLdap
+            ? isEnabled
+              ? t(
+                  'settings.twoFactor.ldapOnNote',
+                  'Authenticator app (TOTP) is enabled for your account and follows your role policy.',
+                )
+              : t(
+                  'settings.twoFactor.ldapOffNote',
+                  'Optional, unless enforced by your role policy. Add a TOTP authenticator app for an extra check when signing in through LDAP.',
+                )
+            : isEnabled
+              ? t(
+                  'settings.twoFactor.onNote',
+                  'A code from your authenticator is required at every sign-in.',
+                )
+              : t(
+                  'settings.twoFactor.offNote',
+                  'A password on its own is one secret. A second factor is the one that survives it leaking.',
+                )
         }
         control={
           <div className="flex shrink-0 items-center gap-2.5">
@@ -202,6 +235,11 @@ export function TwoFactorRow() {
       >
         {stage.step === 'enrolling' ? (
           <div className="flex flex-col gap-4">
+            <QrCode
+              value={stage.uri}
+              label={t('settings.twoFactor.qrLabel', 'Authenticator setup QR code')}
+              className="mx-auto size-44"
+            />
             <div className="flex flex-col gap-2">
               <span className="text-caption font-medium text-foreground-muted">
                 {t('settings.twoFactor.secret', 'Secret')}

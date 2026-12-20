@@ -18,7 +18,8 @@
  * escapes this column, lands wherever its static position would have been, and stretches the
  * page with a second scrollbar nothing appears to own.
  */
-import { useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
@@ -28,6 +29,7 @@ import { useSession } from '@/auth/session-store';
 import { text } from '@/i18n/messages';
 import { SettingsSearch } from '@/routes/settings/settings-search';
 import { reachableTree, settingsPageAt, type SettingsGroup } from '@/routes/settings/settings-tree';
+import { usePendingCount } from '@/settings/use-pending-count';
 
 /** Badge displayed beside a settings navigation link. */
 export type SettingsNavBadge = {
@@ -242,12 +244,15 @@ function Scope(props: ScopeProps) {
 }
 
 /**
- * Renders the settings frame.
+ * Renders the settings frame shell using resolved navigation badges.
  *
- * @param props - See {@link SettingsLayoutProps}.
- * @returns The page.
+ * @param props - Badge map to show alongside navigation links.
+ * @param props.badges - Optional badges keyed by route path.
+ * @returns The settings layout frame.
  */
-export function SettingsLayout(props: SettingsLayoutProps = {}) {
+function SettingsLayoutFrame(props: {
+  readonly badges: Readonly<Record<string, SettingsNavBadge>> | undefined;
+}) {
   const { t } = useTranslation();
   const can = useSession((state) => state.can);
   const isOwner = useSession((state) => state.user?.role === 'owner');
@@ -308,4 +313,32 @@ export function SettingsLayout(props: SettingsLayoutProps = {}) {
       </div>
     </div>
   );
+}
+
+/**
+ * Wraps {@link SettingsLayoutFrame} with live owner SSO badges from {@link usePendingCount}.
+ *
+ * @returns The settings layout frame fed by the live query cache.
+ */
+function LiveSettingsLayout() {
+  const { badges } = usePendingCount();
+
+  return <SettingsLayoutFrame badges={badges} />;
+}
+
+/**
+ * Renders the settings frame. Automatically subscribes to live owner SSO badges when mounted
+ * inside a QueryClientProvider and `props.badges` is not explicitly supplied.
+ *
+ * @param props - See {@link SettingsLayoutProps}.
+ * @returns The page.
+ */
+export function SettingsLayout(props: SettingsLayoutProps = {}) {
+  const queryClient = useContext(QueryClientContext);
+
+  if (props.badges !== undefined || queryClient === undefined) {
+    return <SettingsLayoutFrame badges={props.badges} />;
+  }
+
+  return <LiveSettingsLayout />;
 }
