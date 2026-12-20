@@ -25,6 +25,7 @@ import { useTests } from '@/routes/library/automation-tree/test/test-store';
 import { useRunTrace } from '@/routes/library/automation-tree/trace/use-run-trace';
 import { useTreeActions } from '@/routes/library/automation-tree/tree-context';
 import { FAR_ZOOM } from '@/routes/library/automation-tree/tree-view';
+import { useIsEdited } from '@/routes/library/automation-tree/unsaved-changes';
 
 /** What a block on the tree needs. */
 export type TreeBlockProps = {
@@ -95,6 +96,8 @@ export function TreeBlock(props: TreeBlockProps) {
   const testTag = useTests((state) => (isTracing ? undefined : state.tags.get(id)));
   const isLit = useTests((state) => !isTracing && state.lights.has(id));
   const flash = useTests((state) => (isTracing ? undefined : state.flashes.get(id)));
+  const glowKey = useEditor((state) => (state.glow?.id === id ? state.glow.key : undefined));
+  const isEdited = useIsEdited(id);
 
   return (
     <BlockNode
@@ -110,7 +113,8 @@ export function TreeBlock(props: TreeBlockProps) {
       isBorn={isBorn}
       testLight={isLit}
       trace={trace === null ? null : traceTag === undefined ? 'dimmed' : 'ran'}
-      flash={flash ?? null}
+      flash={flash ?? (glowKey === undefined ? null : { tone: 'warning', key: glowKey })}
+      isEdited={isEdited}
       label={`${face.kind}: ${face.summary}`}
       statuses={
         isMissing || isDisabled || testTag !== undefined || traceTag !== undefined ? (

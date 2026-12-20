@@ -124,6 +124,12 @@ function LabViews() {
        * @returns Nothing.
        */
       setStartHeight: () => undefined,
+      /**
+       * Nothing to bring into sight on a single block.
+       *
+       * @returns Nothing.
+       */
+      show: () => undefined,
     }),
     [store],
   );

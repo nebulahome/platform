@@ -72,8 +72,11 @@ export type TreeView = {
   /** Zooms to a level round the free area's centre. */
   readonly zoomTo: (zoom: number) => void;
 
-  /** Brings a box of the tree into the free area, when it is not there already. */
-  readonly reveal: (box: ViewBox) => void;
+  /**
+   * Brings a box of the tree into the free area's middle, when it is not in the free area already
+   * (or always, `isCentred`), at the zoom it has.
+   */
+  readonly reveal: (box: ViewBox, options?: { readonly isCentred?: boolean }) => void;
 };
 
 /**
@@ -193,8 +196,9 @@ export function useTreeView(bounds: ViewBox, isPanelOpen: boolean, panelWidth = 
        * Brings a box into the free area.
        *
        * @param box - The box, in the tree's pixels.
+       * @param options - Whether to centre it even when it is in sight.
        */
-      reveal: (box) => {
+      reveal: (box, options = {}) => {
         const { x, y, zoom } = flow.getViewport();
         const free = area();
         const left = x + box.x * zoom;
@@ -203,6 +207,7 @@ export function useTreeView(bounds: ViewBox, isPanelOpen: boolean, panelWidth = 
         const height = box.height * zoom;
 
         if (
+          options.isCentred !== true &&
           left >= free.x + REVEAL_MARGIN &&
           top >= free.y + REVEAL_MARGIN &&
           left + width <= free.x + free.width - REVEAL_MARGIN &&

@@ -1286,6 +1286,22 @@
       "then": "Allora"
     },
     "canvas": "Albero automazione",
+    "changes": {
+      "added": "aggiunto",
+      "changed": "modificato",
+      "condition": "Condizione",
+      "count_many": "{{count}} modifiche non salvate",
+      "count_one": "{{count}} modifica non salvata",
+      "count_other": "{{count}} modifiche non salvate",
+      "detailsChanged": "Dettagli · modificato",
+      "icon": "Icona",
+      "name": "Nome",
+      "removed": "rimosso",
+      "reordered": "È cambiato l’ordine dei blocchi",
+      "see": "Vedi cosa è cambiato",
+      "trigger": "Trigger",
+      "unsaved": "Modifiche non salvate"
+    },
     "code": {
       "applied": "Codice applicato",
       "appliedNote": "Albero aggiornato dal codice.",

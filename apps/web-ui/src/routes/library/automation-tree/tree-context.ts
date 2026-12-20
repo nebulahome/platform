@@ -17,6 +17,9 @@ export type TreeActions = {
   /** Selects a block, which opens its panel, and brings it into sight. */
   readonly open: (id: string) => void;
 
+  /** Brings a block to the middle of the tree and makes it glow once, selecting nothing. */
+  readonly show: (id: string) => void;
+
   /** Says how tall the start card is drawn, for what is laid out under it. */
   readonly setStartHeight: (height: number) => void;
 };

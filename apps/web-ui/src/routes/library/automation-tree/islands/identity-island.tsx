@@ -3,9 +3,11 @@
  * on how it stands, and its On/Off switch (Appendix C §4.2, item 1).
  *
  * The line says whether it is running, whether it cannot run for an entity the house lacks, how
- * its last run went or that it never ran, and how many blocks it has. The switch acts at once, as
- * the list's does: it is saved, so it is not a change the save bar waits for.
+ * its last run went or that it never ran, and how many blocks it has; while there are unsaved
+ * changes it says only how many, and opens their list. The switch acts at once, as the list's
+ * does: it is saved, so it is not a change waiting to be saved.
  */
+import { useLayoutEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { forEachBlock, type JsonObject } from '@nebulahome/contracts';
@@ -16,6 +18,7 @@ import {
   IconWell,
   Island,
   IslandDivider,
+  playMotion,
   StatusDot,
   Switch,
 } from '@nebulahome/ui';
@@ -26,7 +29,8 @@ import type { AutomationDraft } from '@/library/automation-draft';
 import { missingOfAutomations } from '@/library/library-import';
 import type { RunningRun } from '@/live/use-running-automations';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { useEditor } from '@/routes/library/automation-tree/editor-store';
+import { isDirty, useEditor } from '@/routes/library/automation-tree/editor-store';
+import { ChangesMenu } from '@/routes/library/automation-tree/islands/changes-menu';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 
 /** What the island needs. */
@@ -82,6 +86,25 @@ export function IdentityIsland(props: IdentityIslandProps) {
   const icon = useEditor((state) => state.draft.icon);
   const isEnabled = useEditor((state) => state.draft.isEnabled);
   const draft = useEditor((state) => state.draft);
+  const hasChanges = useEditor(isDirty);
+  const subtitle = useRef<HTMLElement>(null);
+  const wasChanged = useRef(hasChanges);
+
+  // The line fades in anew when it changes between how it stands and the changes.
+  useLayoutEffect(() => {
+    if (wasChanged.current !== hasChanges && subtitle.current !== null) {
+      playMotion(
+        subtitle.current,
+        [
+          { opacity: 0, transform: 'translateY(4px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        { duration: 280, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' },
+      );
+    }
+
+    wasChanged.current = hasChanges;
+  }, [hasChanges]);
   const icons = useCatalogueIcons([icon]);
   const drawing = icon === null ? undefined : icons.get(icon);
   const definition: unknown = { triggers: draft.triggers, if: draft.if, then: draft.then };
@@ -182,14 +205,30 @@ export function IdentityIsland(props: IdentityIslandProps) {
         <b className="text-[15px] font-medium tracking-[-0.01em] whitespace-nowrap">
           {name === '' ? t('automationTree.identity.untitled', 'New automation') : name}
         </b>
-        <small className="flex items-center gap-1.5 text-caption whitespace-nowrap text-foreground-subtle">
-          <StatusDot
-            isBare
-            tone={status.tone}
-            isBusy={status.isBusy ?? false}
-            title={status.text}
-          />
-          {status.text} · {blocks}
+        <small
+          ref={subtitle}
+          className="flex items-center gap-1.5 text-caption whitespace-nowrap text-foreground-subtle"
+        >
+          {hasChanges ? (
+            <>
+              <StatusDot
+                isBare
+                tone="warning"
+                title={t('automationTree.changes.unsaved', 'Unsaved changes')}
+              />
+              <ChangesMenu />
+            </>
+          ) : (
+            <>
+              <StatusDot
+                isBare
+                tone={status.tone}
+                isBusy={status.isBusy ?? false}
+                title={status.text}
+              />
+              {status.text} · {blocks}
+            </>
+          )}
         </small>
       </span>
       <IslandDivider />

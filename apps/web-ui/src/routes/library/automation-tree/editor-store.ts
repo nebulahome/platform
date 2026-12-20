@@ -49,6 +49,12 @@ export type EditorState = {
   /** The draft as last saved, as JSON: what "changed" is measured from. */
   readonly saved: string;
 
+  /**
+   * The draft as last saved, as the objects it was: their block ids are the ones the draft's
+   * blocks carry, so what changed can be told block by block.
+   */
+  readonly savedDraft: AutomationDraft;
+
   /** The drafts Undo goes back to, the newest last. */
   readonly past: readonly AutomationDraft[];
 
@@ -94,6 +100,9 @@ export type EditorState = {
 
   /** Whether the right panel's resize edge is currently being dragged. */
   readonly isPanelResizing: boolean;
+
+  /** The block just pointed at from the list of changes, which glows once: a new key each time. */
+  readonly glow: { readonly id: string; readonly key: number } | null;
 };
 
 /** The periods History looks back over, in days. */
@@ -186,6 +195,9 @@ export type EditorActions = {
 
   /** Sets whether the right panel's resize edge is currently being dragged. */
   readonly setPanelResizing: (isResizing: boolean) => void;
+
+  /** Makes a block glow once. */
+  readonly glowAt: (id: string) => void;
 };
 
 /** The store. */
@@ -262,6 +274,7 @@ export function createEditorStore(
   return createStore<EditorState & EditorActions>()((set, get) => ({
     draft,
     saved: JSON.stringify(saved),
+    savedDraft: saved,
     past: [],
     future: [],
     selectedId: null,
@@ -278,6 +291,7 @@ export function createEditorStore(
     historyFilter: 'all',
     panelWidth: readPanelWidth(),
     isPanelResizing: false,
+    glow: null,
 
     /**
      * Changes the document, keeping the version it replaces for Undo.
@@ -365,8 +379,9 @@ export function createEditorStore(
     discard: () => {
       const state = get();
 
+      // The saved objects themselves, so every block comes back with its id.
       if (isDirty(state)) {
-        get().edit(() => JSON.parse(state.saved) as AutomationDraft, { select: null });
+        get().edit(() => state.savedDraft, { select: null });
       }
     },
 
@@ -376,7 +391,9 @@ export function createEditorStore(
      * @param savedDraft - What was saved; the draft as it is when not given.
      */
     markSaved: (savedDraft) => {
-      set({ saved: JSON.stringify(savedDraft ?? get().draft) });
+      const next = savedDraft ?? get().draft;
+
+      set({ saved: JSON.stringify(next), savedDraft: next });
     },
 
     /**
@@ -385,12 +402,13 @@ export function createEditorStore(
      * @param isEnabled - Whether it is on.
      */
     setEnabled: (isEnabled) => {
-      const { draft: current, saved: savedJson } = get();
-      const savedDraft = JSON.parse(savedJson) as AutomationDraft;
+      const { draft: current, savedDraft } = get();
+      const nextSaved = { ...savedDraft, isEnabled };
 
       set({
         draft: { ...current, isEnabled },
-        saved: JSON.stringify({ ...savedDraft, isEnabled }),
+        saved: JSON.stringify(nextSaved),
+        savedDraft: nextSaved,
       });
     },
 
@@ -506,6 +524,15 @@ export function createEditorStore(
      */
     setPanelResizing: (isPanelResizing) => {
       set({ isPanelResizing });
+    },
+
+    /**
+     * Makes a block glow once.
+     *
+     * @param id - The block.
+     */
+    glowAt: (id) => {
+      set({ glow: { id, key: (get().glow?.key ?? 0) + 1 } });
     },
   }));
 }

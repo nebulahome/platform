@@ -17,16 +17,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
+import { type AutomationView, type JsonObject } from '@nebulahome/contracts';
 import {
-  forEachBlock,
-  type AutomationAction,
-  type AutomationView,
-  type JsonObject,
-} from '@nebulahome/contracts';
-import { ConfirmDialog, DetailPlaceholder, Refusal, toast, type MenuItem } from '@nebulahome/ui';
+  ConfirmDialog,
+  DetailPlaceholder,
+  isMotionReduced,
+  Refusal,
+  toast,
+  type MenuItem,
+} from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
-import { blockIdOf, carryBlockId } from '@/lib/block-ids';
+import { blockIdOf } from '@/lib/block-ids';
 import { toMessage } from '@/lib/error-message';
 import {
   deleteAutomation,
@@ -57,8 +59,14 @@ import { useBlockActions } from '@/routes/library/automation-tree/block-actions'
 import { faceOf } from '@/routes/library/automation-tree/block-face';
 import { useBlockClipboard } from '@/routes/library/automation-tree/clipboard';
 import { CodeView } from '@/routes/library/automation-tree/code/code-view';
+import { useViewSwitch } from '@/routes/library/automation-tree/code/use-view-switch';
 import { BlockContextMenu, type MenuTarget } from '@/routes/library/automation-tree/context-menu';
-import { copyOf, findBlock, insertAt } from '@/routes/library/automation-tree/document-ops';
+import {
+  carryDraftBlockIds,
+  copyOf,
+  findBlock,
+  insertAt,
+} from '@/routes/library/automation-tree/document-ops';
 import { EditorSaveBar } from '@/routes/library/automation-tree/editor-save-bar';
 import {
   createEditorStore,
@@ -102,71 +110,14 @@ import { LibraryImportFlow } from '@/routes/library/library-import-flow';
 /** What the picker's Paste choice is called among the kinds. */
 const PASTE = '__paste';
 
+/** How long after the view starts moving a block shown from the list of changes glows. */
+const GLOW_DELAY_MS = 380;
+
 /** The zoom a run is drawn at when the whole tree does not fit at 90 %. */
 const TRACE_ZOOM = 0.62;
 
 /** How the editor was opened: from a row, from New automation or a starter. */
 type EntryState = Partial<EditorEntry> & { readonly starter?: StarterKey };
-
-/**
- * Copies editor block ids (plus switch cases, parallel branches, and HTTP headers) from the draft
- * that was saved onto the fresh draft built from the server answer, matched by path.
- *
- * @param previous - Draft sent to the server.
- * @param next - Fresh draft from the server answer.
- * @returns `next`, with matching object ids preserved.
- */
-function carryDraftBlockIds(previous: AutomationDraft, next: AutomationDraft): AutomationDraft {
-  const byPath = new Map<string, object>();
-
-  forEachBlock(previous, (visited) => {
-    byPath.set(visited.path, visited.block);
-  });
-
-  forEachBlock(next, (visited) => {
-    const old = byPath.get(visited.path);
-
-    if (old === undefined || (old as { readonly type?: string }).type !== visited.block.type) {
-      return;
-    }
-
-    carryBlockId(old, visited.block);
-
-    if (visited.family === 'action' && visited.block.type === 'switch') {
-      const oldSwitch = old as Extract<AutomationAction, { type: 'switch' }>;
-
-      for (const [index, branch] of visited.block.cases.entries()) {
-        const oldBranch = oldSwitch.cases[index];
-
-        if (oldBranch !== undefined) {
-          carryBlockId(oldBranch, branch);
-        }
-      }
-    } else if (visited.family === 'action' && visited.block.type === 'parallel') {
-      const oldParallel = old as Extract<AutomationAction, { type: 'parallel' }>;
-
-      for (const [index, branch] of visited.block.branches.entries()) {
-        const oldBranch = oldParallel.branches[index];
-
-        if (oldBranch !== undefined) {
-          carryBlockId(oldBranch, branch);
-        }
-      }
-    } else if (visited.family === 'action' && visited.block.type === 'http_request') {
-      const oldHttp = old as Extract<AutomationAction, { type: 'http_request' }>;
-
-      for (const [index, header] of (visited.block.headers ?? []).entries()) {
-        const oldHeader = oldHttp.headers?.[index];
-
-        if (oldHeader !== undefined) {
-          carryBlockId(oldHeader, header);
-        }
-      }
-    }
-  });
-
-  return next;
-}
 
 /**
  * The store a new automation opens with: empty, or a starter not saved yet.
@@ -349,6 +300,14 @@ function Editor(props: EditorProps) {
     [draft, startHeight],
   );
   const view = useTreeView(layout.bounds, isPanelOpen, panelWidth);
+  const switchView = useViewSwitch();
+
+  // What the actions read when they run, not when they were made.
+  const latest = useRef({ layout, view });
+
+  useEffect(() => {
+    latest.current = { layout, view };
+  }, [layout, view]);
 
   // The view starts once the start card is measured, and the tree under it laid out.
   const isHome = useRef(false);
@@ -443,6 +402,35 @@ function Editor(props: EditorProps) {
       open: (id) => {
         store.getState().select(id);
       },
+
+      /**
+       * Brings a block to the middle and makes it glow, once the view is on its way.
+       *
+       * @param id - Its id.
+       */
+      show: (id) => {
+        if (store.getState().view === 'code' && !switchView('tree')) {
+          return;
+        }
+
+        const { layout: laid, view: moving } = latest.current;
+        const node =
+          laid.nodes.find((each) => each.key === id) ??
+          (findBlock(store.getState().draft, id)?.family === 'action'
+            ? undefined
+            : laid.nodes.find((each) => each.kind === 'start'));
+
+        if (node !== undefined) {
+          moving.reveal(node, { isCentred: true });
+        }
+
+        globalThis.setTimeout(
+          () => {
+            store.getState().glowAt(id);
+          },
+          isMotionReduced() ? 0 : GLOW_DELAY_MS,
+        );
+      },
       /**
        * Takes the start card's height.
        *
@@ -452,7 +440,7 @@ function Editor(props: EditorProps) {
         setStartHeight((current) => (current === height ? current : height));
       },
     }),
-    [store],
+    [store, switchView],
   );
 
   /**

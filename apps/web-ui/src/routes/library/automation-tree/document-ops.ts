@@ -9,7 +9,7 @@
  * Zones hold their own family only: a trigger goes in `triggers`, a condition in `if` or any list
  * of conditions, an action in any list of actions.
  */
-import { forEachBlock } from '@nebulahome/contracts';
+import { forEachBlock, type AutomationAction } from '@nebulahome/contracts';
 
 import { blockIdOf, carryBlockId } from '@/lib/block-ids';
 import type { AutomationDraft } from '@/library/automation-draft';
@@ -263,4 +263,68 @@ export function toggleEnabled(draft: AutomationDraft, id: string): AutomationDra
  */
 export function isBlockDisabled(block: object): boolean {
   return (block as { readonly isEnabled?: boolean }).isEnabled === false;
+}
+
+/**
+ * Copies editor block ids (plus switch cases, parallel branches, and HTTP headers) from one draft
+ * onto a fresh one built from the same document - the server's answer to a save, or the code view's
+ * text - matched by path, so blocks that stayed where they were stay the same blocks.
+ *
+ * @param previous - The draft as it was.
+ * @param next - The fresh draft.
+ * @returns `next`, with matching object ids preserved.
+ */
+export function carryDraftBlockIds(
+  previous: AutomationDraft,
+  next: AutomationDraft,
+): AutomationDraft {
+  const byPath = new Map<string, object>();
+
+  forEachBlock(previous, (visited) => {
+    byPath.set(visited.path, visited.block);
+  });
+
+  forEachBlock(next, (visited) => {
+    const old = byPath.get(visited.path);
+
+    if (old === undefined || (old as { readonly type?: string }).type !== visited.block.type) {
+      return;
+    }
+
+    carryBlockId(old, visited.block);
+
+    if (visited.family === 'action' && visited.block.type === 'switch') {
+      const oldSwitch = old as Extract<AutomationAction, { type: 'switch' }>;
+
+      for (const [index, branch] of visited.block.cases.entries()) {
+        const oldBranch = oldSwitch.cases[index];
+
+        if (oldBranch !== undefined) {
+          carryBlockId(oldBranch, branch);
+        }
+      }
+    } else if (visited.family === 'action' && visited.block.type === 'parallel') {
+      const oldParallel = old as Extract<AutomationAction, { type: 'parallel' }>;
+
+      for (const [index, branch] of visited.block.branches.entries()) {
+        const oldBranch = oldParallel.branches[index];
+
+        if (oldBranch !== undefined) {
+          carryBlockId(oldBranch, branch);
+        }
+      }
+    } else if (visited.family === 'action' && visited.block.type === 'http_request') {
+      const oldHttp = old as Extract<AutomationAction, { type: 'http_request' }>;
+
+      for (const [index, header] of (visited.block.headers ?? []).entries()) {
+        const oldHeader = oldHttp.headers?.[index];
+
+        if (oldHeader !== undefined) {
+          carryBlockId(oldHeader, header);
+        }
+      }
+    }
+  });
+
+  return next;
 }

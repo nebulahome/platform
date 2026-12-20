@@ -3,7 +3,8 @@
  *
  * Going to the code changes nothing. Leaving it with edited text reads the text first: text with
  * a problem keeps the person in the code with a toast saying what; text that holds becomes the
- * tree's in one step Undo takes back, every block a new object with an id of its own.
+ * tree's in one step Undo takes back. A block still where it was keeps its id, so only what the
+ * text changed shows as changed.
  */
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from '@nebulahome/ui';
 
 import { readCode } from '@/routes/library/automation-tree/code/code-json';
+import { carryDraftBlockIds } from '@/routes/library/automation-tree/document-ops';
 import { useEditorStore } from '@/routes/library/automation-tree/editor-store';
 
 /**
@@ -40,12 +42,13 @@ export function useViewSwitch(): (view: 'tree' | 'code') => boolean {
         const { definition } = read;
 
         state.edit(
-          (draft) => ({
-            ...draft,
-            triggers: structuredClone(definition.triggers),
-            if: structuredClone(definition.if ?? []),
-            then: structuredClone(definition.then),
-          }),
+          (draft) =>
+            carryDraftBlockIds(draft, {
+              ...draft,
+              triggers: structuredClone(definition.triggers),
+              if: structuredClone(definition.if ?? []),
+              then: structuredClone(definition.then),
+            }),
           { select: null },
         );
         state.setCodeText(null);
