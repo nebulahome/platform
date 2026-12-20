@@ -1846,6 +1846,28 @@
   pointer-events: none;
 }
 
+/* A fill drawn as a scale (a saturation from white to the full colour), cut where the value is:
+   the whole bar's scale, shown only up to the value. Its words are drawn twice, each copy seen
+   only on its side of the cut, so they read on the fill and off it. */
+.range-bar--fill-scale .range-bar__fill {
+  width: 100%;
+  background: var(--slider-fill-scale);
+  clip-path: inset(0 calc(100% - var(--slider-at, 0%)) 0 0);
+}
+
+.range-bar--fill-scale .range-bar__text {
+  clip-path: inset(0 0 0 var(--slider-at, 0%));
+}
+
+.range-bar--fill-scale .range-bar__text--on-fill {
+  clip-path: inset(0 calc(100% - var(--slider-at, 0%)) 0 0);
+  font-weight: 500;
+}
+
+.range-bar--fill-scale .range-bar__mark {
+  box-shadow: 0 0 0 1.5px rgb(5 6 12 / 0.45);
+}
+
 /* A scale is painted in light colours whichever the theme, so its words are dark on it. */
 .range-bar--scale .range-bar__text {
   font-weight: 500;

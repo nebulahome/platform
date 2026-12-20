@@ -66,10 +66,17 @@ export type SliderProps = {
   readonly fill?: 'accent' | 'warm' | 'violet' | 'cyan';
 
   /**
-   * A colour computed from what the control sets, drawn in place of `fill`: a saturation bar
-   * filled in the hue chosen. A CSS colour.
+   * The bar's fill as a scale (a CSS gradient across the whole bar), cut where the value is: a
+   * saturation drawn from white to the full colour, so the fill shows the colour at each point.
+   * For the bar look; `fill` is then not used.
    */
-  readonly tint?: string | undefined;
+  readonly fillScale?: string | undefined;
+
+  /**
+   * The ink of the words that lie on a scaled fill: at its start (the label) and at its end (the
+   * value). The words off the fill keep the usual ink.
+   */
+  readonly fillInk?: { readonly start: 'dark' | 'light'; readonly end: 'dark' | 'light' };
 
   /** How far Shift and an arrow move it, when more than one step: 10 for a saturation. */
   readonly bigStep?: number;
@@ -92,6 +99,9 @@ export type SliderProps = {
   /** Anything extra for the outer element. */
   readonly className?: string;
 };
+
+/** The ink of words on a scaled fill. */
+const INK = { dark: 'text-[rgb(5_6_12)]', light: 'text-white' } as const;
 
 /** The token each fill is drawn in. */
 const FILL_COLOR: Readonly<Record<NonNullable<SliderProps['fill']>, string>> = {
@@ -136,7 +146,8 @@ export function Slider(props: SliderProps) {
     onCommit,
     gradient,
     fill = 'accent',
-    tint,
+    fillScale,
+    fillInk = { start: 'dark', end: 'dark' },
     bigStep,
     look = 'groove',
     icon,
@@ -174,11 +185,8 @@ export function Slider(props: SliderProps) {
   // a computed gradient for a colour picker, as the exception to inline styles.
   const groove: CSSProperties & Record<`--${string}`, string> = {
     '--slider-at': `${String(sliderPercent(value, min, max))}%`,
-    ...(tint === undefined
-      ? fill === 'accent'
-        ? {}
-        : { '--slider-fill': FILL_COLOR[fill] }
-      : { '--slider-fill': tint }),
+    ...(fill === 'accent' ? {} : { '--slider-fill': FILL_COLOR[fill] }),
+    ...(fillScale === undefined ? {} : { '--slider-fill-scale': fillScale }),
     ...(gradient === undefined ? {} : { '--slider-track': gradient }),
   };
   const field = (
@@ -225,11 +233,26 @@ export function Slider(props: SliderProps) {
           </span>
         )}
         <div
-          className={cn('range-bar', gradient !== undefined && 'range-bar--scale')}
+          className={cn(
+            'range-bar',
+            gradient !== undefined && 'range-bar--scale',
+            fillScale !== undefined && 'range-bar--fill-scale',
+          )}
           /* eslint-disable-next-line react/forbid-dom-props -- see the note on `groove` above. */
           style={groove}
         >
           {gradient === undefined ? <span aria-hidden="true" className="range-bar__fill" /> : null}
+          {fillScale === undefined ? null : (
+            // The words again, in the fill's ink, seen only over the fill; the words below are
+            // seen only off it.
+            <span aria-hidden="true" className="range-bar__text range-bar__text--on-fill">
+              <span className={cn('flex items-center gap-1.5', INK[fillInk.start])}>
+                {icon}
+                {label}
+              </span>
+              <span className={cn('tabular', INK[fillInk.end])}>{display}</span>
+            </span>
+          )}
           <span aria-hidden="true" className="range-bar__mark" />
           <span className="range-bar__text">
             <label htmlFor={id} className="flex items-center gap-1.5">
