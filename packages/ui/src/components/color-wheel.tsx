@@ -12,10 +12,13 @@
  * house cannot use: left and right turn the hue, up and down the saturation, one step at a time,
  * ten with Shift. It is one slider to a screen reader, its value spoken as both.
  *
+ * **As a ring** (`shape="ring"`) it sets the hue alone, round its rim, and holds whatever it is
+ * given in its middle - the light as it will look. Every arrow turns the hue there.
+ *
  * The gradients are the one place a component paints with inline style: they are computed from
  * nothing the palette holds, which is what RULES.md 15.3 allows a colour picker.
  */
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '../lib/cn.js';
@@ -51,6 +54,15 @@ export type ColorWheelProps = {
 
   /** Anything extra for the outer element. */
   readonly className?: string;
+
+  /** A disc of hues and saturations (the default), or a ring of hues alone. */
+  readonly shape?: 'disc' | 'ring';
+
+  /** What a ring holds in its middle. */
+  readonly children?: ReactNode;
+
+  /** What a screen reader says of the value, in place of the hue and saturation. */
+  readonly valueText?: string;
 };
 
 /**
@@ -88,6 +100,17 @@ const HUES = `conic-gradient(from 90deg, ${[0, 60, 120, 180, 240, 300, 360]
 /** The white middle, fading out towards the rim. */
 const WHITE_MIDDLE = 'radial-gradient(circle closest-side, #fff 0%, rgb(255 255 255 / 0) 100%)';
 
+/** A ring's hues: a little lighter than the disc's rim, as a light shows them. */
+const RING_HUES = `conic-gradient(from 90deg, ${[0, 60, 120, 180, 240, 300, 360]
+  .map((hue) => `hsl(${String(hue)} 100% 55%)`)
+  .join(', ')})`;
+
+/** How far out a ring's knob sits, as a part of the radius: the middle of the band. */
+const RING_REACH = 0.87;
+
+/** Where a ring's band starts, as a part of the radius. */
+const RING_INNER = 0.73;
+
 /**
  * Renders the wheel.
  *
@@ -96,12 +119,24 @@ const WHITE_MIDDLE = 'radial-gradient(circle closest-side, #fff 0%, rgb(255 255 
  */
 export function ColorWheel(props: ColorWheelProps) {
   const { t } = useTranslation();
-  const { label, value, onChange, onCommit, size = 208, disabled = false, className } = props;
+  const {
+    label,
+    value,
+    onChange,
+    onCommit,
+    size = 208,
+    disabled = false,
+    className,
+    shape = 'disc',
+    children,
+    valueText,
+  } = props;
   const wheelRef = useRef<HTMLDivElement>(null);
   const [isDragging, setDragging] = useState(false);
+  const isRing = shape === 'ring';
   const radius = size / 2;
   const angle = (value.hue * Math.PI) / 180;
-  const reach = (value.saturation / 100) * radius;
+  const reach = isRing ? radius * RING_REACH : (value.saturation / 100) * radius;
   const knob = { x: radius + Math.cos(angle) * reach, y: radius + Math.sin(angle) * reach };
 
   /**
@@ -117,11 +152,14 @@ export function ColorWheel(props: ColorWheelProps) {
       return undefined;
     }
 
-    return colorAt(
+    const at = colorAt(
       event.clientX - box.left - box.width / 2,
       event.clientY - box.top - box.height / 2,
       box.width / 2,
     );
+
+    // A ring sets the hue alone.
+    return isRing ? { hue: at.hue % 360, saturation: value.saturation } : at;
   };
 
   /**
@@ -131,11 +169,25 @@ export function ColorWheel(props: ColorWheelProps) {
    */
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
     const step = event.shiftKey ? 10 : 1;
+    /**
+     * The colour with its hue turned.
+     *
+     * @param by - How many degrees, clockwise.
+     * @returns The colour.
+     */
+    const turned = (by: number): WheelColor => ({
+      hue: (value.hue + by + 360) % 360,
+      saturation: value.saturation,
+    });
     const moves: Readonly<Record<string, WheelColor>> = {
-      ArrowRight: { hue: (value.hue + step) % 360, saturation: value.saturation },
-      ArrowLeft: { hue: (value.hue - step + 360) % 360, saturation: value.saturation },
-      ArrowUp: { hue: value.hue, saturation: Math.min(100, value.saturation + step) },
-      ArrowDown: { hue: value.hue, saturation: Math.max(0, value.saturation - step) },
+      ArrowRight: turned(step),
+      ArrowLeft: turned(-step),
+      ArrowUp: isRing
+        ? turned(step)
+        : { hue: value.hue, saturation: Math.min(100, value.saturation + step) },
+      ArrowDown: isRing
+        ? turned(-step)
+        : { hue: value.hue, saturation: Math.max(0, value.saturation - step) },
     };
     const next = moves[event.key];
 
@@ -158,19 +210,28 @@ export function ColorWheel(props: ColorWheelProps) {
       aria-valuemin={0}
       aria-valuemax={360}
       aria-valuenow={Math.round(value.hue)}
-      aria-valuetext={t('ui.colorWheel.value', 'Hue {{hue}}°, saturation {{saturation}}%', {
-        hue: Math.round(value.hue),
-        saturation: Math.round(value.saturation),
-      })}
+      aria-valuetext={
+        valueText ??
+        t('ui.colorWheel.value', 'Hue {{hue}}°, saturation {{saturation}}%', {
+          hue: Math.round(value.hue),
+          saturation: Math.round(value.saturation),
+        })
+      }
       className={cn(
-        'relative shrink-0 touch-none rounded-full ring-1 ring-border-strong select-none',
-        'focus-visible:ring-3 focus-visible:ring-primary/40 focus-visible:outline-none',
-        disabled ? 'cursor-not-allowed opacity-50' : 'cursor-crosshair',
+        'relative shrink-0 touch-none rounded-full select-none',
+        isRing
+          ? 'focus-visible:shadow-[var(--shadow-focus)] focus-visible:outline-none'
+          : 'ring-1 ring-border-strong focus-visible:ring-3 focus-visible:ring-primary/40 focus-visible:outline-none',
+        disabled ? 'cursor-not-allowed opacity-50' : isRing ? 'cursor-pointer' : 'cursor-crosshair',
         className,
       )}
       /* eslint-disable-next-line react/forbid-dom-props -- the wheel's size and its gradients
          are computed, not tokens (RULES.md 15.3). */
-      style={{ width: size, height: size, backgroundImage: `${WHITE_MIDDLE}, ${HUES}` }}
+      style={
+        isRing
+          ? { width: size, height: size }
+          : { width: size, height: size, backgroundImage: `${WHITE_MIDDLE}, ${HUES}` }
+      }
       onKeyDown={onKeyDown}
       onPointerDown={(event) => {
         if (disabled) {
@@ -210,16 +271,38 @@ export function ColorWheel(props: ColorWheelProps) {
         setDragging(false);
       }}
     >
+      {isRing ? (
+        <>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-0 rounded-full"
+            /* eslint-disable-next-line react/forbid-dom-props -- the band of hues, computed. */
+            style={{
+              backgroundImage: RING_HUES,
+              mask: `radial-gradient(circle closest-side, transparent ${String(RING_INNER * 100)}%, #000 ${String(RING_INNER * 100 + 1)}%)`,
+            }}
+          />
+          {children}
+        </>
+      ) : null}
       <span
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute size-6 -translate-x-1/2 -translate-y-1/2 rounded-full',
-          'border-2 border-surface ring-1 ring-border-strong',
+          'pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-full',
+          isRing
+            ? 'size-5 border-[2.5px] border-white shadow-[0_0_0_1px_rgb(5_6_12/0.55),0_4px_10px_rgb(0_0_0/0.45)]'
+            : 'size-6 border-2 border-surface ring-1 ring-border-strong',
           isDragging ? 'scale-110' : 'transition-[left,top] duration-150',
         )}
         /* eslint-disable-next-line react/forbid-dom-props -- where the knob is, and the colour it
            points at, are live values (RULES.md 15.3). */
-        style={{ left: knob.x, top: knob.y, backgroundColor: wheelColor(value) }}
+        style={{
+          left: knob.x,
+          top: knob.y,
+          backgroundColor: isRing
+            ? `hsl(${String(Math.round(value.hue))} 100% 55%)`
+            : wheelColor(value),
+        }}
       />
     </div>
   );

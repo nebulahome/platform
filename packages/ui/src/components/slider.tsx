@@ -65,6 +65,15 @@ export type SliderProps = {
    */
   readonly fill?: 'accent' | 'warm' | 'violet' | 'cyan';
 
+  /**
+   * A colour computed from what the control sets, drawn in place of `fill`: a saturation bar
+   * filled in the hue chosen. A CSS colour.
+   */
+  readonly tint?: string | undefined;
+
+  /** How far Shift and an arrow move it, when more than one step: 10 for a saturation. */
+  readonly bigStep?: number;
+
   /** The thin groove, or the editors' bar. */
   readonly look?: 'groove' | 'bar';
 
@@ -127,6 +136,8 @@ export function Slider(props: SliderProps) {
     onCommit,
     gradient,
     fill = 'accent',
+    tint,
+    bigStep,
     look = 'groove',
     icon,
     caption = label,
@@ -163,7 +174,11 @@ export function Slider(props: SliderProps) {
   // a computed gradient for a colour picker, as the exception to inline styles.
   const groove: CSSProperties & Record<`--${string}`, string> = {
     '--slider-at': `${String(sliderPercent(value, min, max))}%`,
-    ...(fill === 'accent' ? {} : { '--slider-fill': FILL_COLOR[fill] }),
+    ...(tint === undefined
+      ? fill === 'accent'
+        ? {}
+        : { '--slider-fill': FILL_COLOR[fill] }
+      : { '--slider-fill': tint }),
     ...(gradient === undefined ? {} : { '--slider-track': gradient }),
   };
   const field = (
@@ -182,6 +197,20 @@ export function Slider(props: SliderProps) {
       style={look === 'bar' ? undefined : groove}
       onChange={(event) => {
         onChange(Number(event.target.value));
+      }}
+      onKeyDown={(event) => {
+        const direction = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[event.key];
+
+        if (bigStep === undefined || !event.shiftKey || direction === undefined || disabled) {
+          return;
+        }
+
+        event.preventDefault();
+
+        const next = Math.min(max, Math.max(min, value + direction * bigStep));
+
+        onChange(next);
+        onCommit?.(next);
       }}
     />
   );
