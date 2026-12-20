@@ -141,7 +141,7 @@ describe('the tree editor', () => {
     expect(screen.getByRole('button', { name: /^Stop:/u })).toBeTruthy();
   });
 
-  it('removes a selected block, brings it back with Undo, and saves', async () => {
+  it('removes a selected block, brings it back with Undo, and saves in place of Run now', async () => {
     openEditor();
 
     const wait = await screen.findByRole('button', { name: /^Wait:/u });
@@ -152,14 +152,14 @@ describe('the tree editor', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /^Wait:/u })).toBeNull();
     });
-    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /1 unsaved change/u })).toBeTruthy();
+    // Save stands where Run now was.
+    expect(screen.queryByRole('button', { name: /Run now/u })).toBeNull();
 
     fireEvent.keyDown(document, { key: 'z', ctrlKey: true });
     expect(await screen.findByRole('button', { name: /^Wait:/u })).toBeTruthy();
-    // Nothing left to save: the bar sinks away, then goes.
-    await waitFor(() => {
-      expect(screen.queryByText('Unsaved changes')).toBeNull();
-    });
+    expect(screen.queryByRole('button', { name: /unsaved change/u })).toBeNull();
+    expect(screen.getByRole('button', { name: /Run now/u })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: /^Wait:/u }));
     fireEvent.keyDown(document, { key: 'Delete' });
@@ -172,9 +172,10 @@ describe('the tree editor', () => {
       triggers: [{ type: 'manual' }],
       then: [{ type: 'stop' }],
     });
-    await waitFor(() => {
-      expect(screen.queryByText('Unsaved changes')).toBeNull();
-    });
+    expect(await screen.findByText('Saved')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /unsaved change/u })).toBeNull();
+    // What was saved is no longer a change: no block keeps the edited badge.
+    expect(document.querySelector('[data-edited]')).toBeNull();
   });
 
   it('adds the block picked at the end of the trunk, selected', async () => {

@@ -3,6 +3,7 @@
  * it all, and the map (Appendix C §4.2, item 3).
  */
 import { useStore } from '@xyflow/react';
+import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppIcon, Button, IconButton, Island, IslandDivider } from '@nebulahome/ui';
@@ -15,10 +16,14 @@ import { ZOOM, type TreeView } from '@/routes/library/automation-tree/tree-view'
  *
  * @param props - What moves the view.
  * @param props.view - The view.
+ * @param props.ref - The island's element, which the run's dock keeps clear of.
  * @returns The island.
  */
-export function ZoomIsland(props: { readonly view: TreeView }) {
-  const { view } = props;
+export function ZoomIsland(props: {
+  readonly view: TreeView;
+  readonly ref?: Ref<HTMLDivElement> | undefined;
+}) {
+  const { view, ref } = props;
   const { t } = useTranslation();
   const zoom = useStore((state) => state.transform[2]);
   const isMapOn = useEditor((state) => state.isMapOn);
@@ -26,6 +31,7 @@ export function ZoomIsland(props: { readonly view: TreeView }) {
 
   return (
     <Island
+      ref={ref}
       label={t('automationTree.zoom.label', 'Zoom')}
       className="absolute bottom-4 left-[calc(var(--rail-inset,0px)+16px)] z-10 p-1.25"
     >

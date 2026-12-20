@@ -67,10 +67,10 @@ import {
   findBlock,
   insertAt,
 } from '@/routes/library/automation-tree/document-ops';
-import { EditorSaveBar } from '@/routes/library/automation-tree/editor-save-bar';
 import {
   createEditorStore,
   EditorStoreProvider,
+  isDirty,
   useEditor,
   useEditorStore,
   type EditorStore,
@@ -109,6 +109,9 @@ import { LibraryImportFlow } from '@/routes/library/library-import-flow';
 
 /** What the picker's Paste choice is called among the kinds. */
 const PASTE = '__paste';
+
+/** How long «Saved» stands in the actions island after a save. */
+const SAVED_MS = 2400;
 
 /** How long after the view starts moving a block shown from the list of changes glows. */
 const GLOW_DELAY_MS = 380;
@@ -291,6 +294,9 @@ function Editor(props: EditorProps) {
   const copied = useBlockClipboard((state) => state.copied);
   const house = useEditorHouse();
   const [isSaving, setSaving] = useState(false);
+  const [isJustSaved, setJustSaved] = useState(false);
+  const identity = useRef<HTMLDivElement>(null);
+  const zoomIsland = useRef<HTMLDivElement>(null);
   const [isSwitching, setSwitching] = useState(false);
   const [isDeleting, setDeleting] = useState(false);
   const [isAskingDelete, setAskingDelete] = useState(false);
@@ -533,6 +539,7 @@ function Editor(props: EditorProps) {
         store.setState({
           draft: synced,
           saved: JSON.stringify(synced),
+          savedDraft: synced,
           ...(currentSelectedId !== null && findBlock(synced, currentSelectedId) === null
             ? { selectedId: null }
             : {}),
@@ -545,12 +552,8 @@ function Editor(props: EditorProps) {
         queryKey: LIBRARY_QUERY_KEYS.automations,
         exact: true,
       });
-      toast.success({
-        title: t('automationTree.save.saved', 'Saved'),
-        message: t('automationTree.save.savedNote', '{{name}} saved.', {
-          name: answer.name,
-        }),
-      });
+      // «Saved» stands in the actions island for a moment, in place of a toast.
+      setJustSaved(true);
 
       if (automationId === undefined) {
         setAutomationId(answer.id);
@@ -570,6 +573,43 @@ function Editor(props: EditorProps) {
       setSaving(false);
     }
   }, [automationId, navigate, onCreated, queryClient, store, t]);
+
+  // «Saved» goes at the first change, else after a moment.
+  const hasChanges = useEditor(isDirty);
+
+  if (hasChanges && isJustSaved) {
+    setJustSaved(false);
+  }
+
+  useEffect(() => {
+    if (!isJustSaved) {
+      return;
+    }
+
+    const timer = setTimeout(() => {
+      setJustSaved(false);
+    }, SAVED_MS);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [isJustSaved]);
+
+  /**
+   * Runs the automation now; with changes not saved yet, it saves them first, so what runs is
+   * what is on the tree.
+   */
+  const saveThenRun = async (): Promise<void> => {
+    if (isDirty(store.getState()) && !(await save())) {
+      return;
+    }
+
+    if (automationId === undefined) {
+      saveFirst(t('automationTree.saveFirstRun', 'Save this automation before running it.'));
+    } else {
+      await runNow(automationId);
+    }
+  };
 
   /** Puts the saved version back, with Undo in the toast. */
   const discard = (): void => {
@@ -793,6 +833,7 @@ function Editor(props: EditorProps) {
         </div>
         <CodeView />
         <IdentityIsland
+          ref={identity}
           lastRun={saved?.lastRun ?? null}
           running={running}
           isNew={isNew}
@@ -810,14 +851,17 @@ function Editor(props: EditorProps) {
               setImporting(true);
             },
           })}
+          isSaving={isSaving}
+          isRunning={running !== undefined}
+          isNew={isNew}
+          isJustSaved={isJustSaved}
+          identity={identity}
+          onSave={() => {
+            void save();
+          }}
+          onDiscard={discard}
           onRunNow={() => {
-            if (automationId === undefined) {
-              saveFirst(
-                t('automationTree.saveFirstRun', 'Save this automation before running it.'),
-              );
-            } else {
-              void runNow(automationId);
-            }
+            void saveThenRun();
           }}
         />
         <LibraryImportFlow
@@ -843,22 +887,15 @@ function Editor(props: EditorProps) {
             />
           )}
         </LibraryImportFlow>
-        {editorView === 'code' ? null : <ZoomIsland view={view} />}
+        {editorView === 'code' ? null : <ZoomIsland ref={zoomIsland} view={view} />}
         <EditorPanel automationId={automationId} onTest={blockTest.run} />
-        <RunDock runs={allRuns} />
+        <RunDock runs={allRuns} zoom={zoomIsland} />
         {guard.dialog}
         <BlockContextMenu
           target={menuTarget}
           test={blockTest}
           onClose={() => {
             setMenuTarget(null);
-          }}
-        />
-        <EditorSaveBar
-          isSaving={isSaving}
-          onDiscard={discard}
-          onSave={() => {
-            void save();
           }}
         />
         <BlockPickerDialog

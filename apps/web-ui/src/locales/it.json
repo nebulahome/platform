@@ -1631,9 +1631,7 @@
       "addTrigger": "Aggiungi prima un'attivazione",
       "addTriggerNote": "Aggiungi almeno un'attivazione prima di salvare.",
       "discarded": "Modifiche scartate",
-      "discardedNote": "Ripristinata alla versione salvata.",
-      "saved": "Salvata",
-      "savedNote": "{{name}} salvata."
+      "discardedNote": "Ripristinata alla versione salvata."
     },
     "saveFirst": "Salva prima",
     "saveFirstDuplicate": "Salva l'automazione prima di duplicarla.",
@@ -1703,7 +1701,12 @@
       "history": "Cronologia",
       "label": "Viste e azioni",
       "more": "Altro",
+      "runNewTitle": "Aggiungi un trigger e un’azione, poi salva, per eseguirla",
       "runNow": "Esegui ora",
+      "runTitle": "Eseguila adesso, come se un trigger fosse scattato",
+      "running": "In esecuzione",
+      "runningTitle": "È in esecuzione adesso",
+      "saved": "Salvata",
       "tree": "Albero",
       "view": "Vista"
     },

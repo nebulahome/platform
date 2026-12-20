@@ -7,7 +7,7 @@
  * changes it says only how many, and opens their list. The switch acts at once, as the list's
  * does: it is saved, so it is not a change waiting to be saved.
  */
-import { useLayoutEffect, useRef } from 'react';
+import { useLayoutEffect, useRef, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { forEachBlock, type JsonObject } from '@nebulahome/contracts';
@@ -52,6 +52,9 @@ export type IdentityIslandProps = {
 
   /** Turns it on or off, at once. */
   readonly onSwitch: (isEnabled: boolean) => void;
+
+  /** The island's element, which the actions island keeps clear of. */
+  readonly ref?: Ref<HTMLDivElement>;
 };
 
 /**
@@ -79,7 +82,7 @@ export function blockCount(draft: AutomationDraft): number {
  * @returns The island.
  */
 export function IdentityIsland(props: IdentityIslandProps) {
-  const { lastRun, running, isNew, isSwitching, onBack, onSwitch } = props;
+  const { lastRun, running, isNew, isSwitching, onBack, onSwitch, ref } = props;
   const { t } = useTranslation();
   const house = useEditorHouse();
   const name = useEditor((state) => state.draft.name);
@@ -183,6 +186,7 @@ export function IdentityIsland(props: IdentityIslandProps) {
 
   return (
     <Island
+      ref={ref}
       label={t('automationTree.identity.label', 'Automation')}
       className="absolute top-4 left-[calc(var(--rail-inset,0px)+16px)] z-10 pr-2"
     >
