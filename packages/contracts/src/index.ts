@@ -25,6 +25,7 @@ export * from './api-registry.js';
 export * from './areas.js';
 export * from './api-settings.js';
 export * from './api-setup.js';
+export * from './api-sso.js';
 export * from './api-users.js';
 export * from './api-webhooks.js';
 export * from './api-ws.js';

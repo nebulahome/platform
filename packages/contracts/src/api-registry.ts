@@ -13,6 +13,7 @@ import {
   automationLastRunSchema,
   automationRecentRunSchema,
 } from './api-history.js';
+import { automationPausedReasonSchema } from './auth.js';
 import { automationDefinitionSchema } from './automation-definition.js';
 import { capabilityStateSchema } from './capabilities.js';
 import { connectionIdSchema } from './connections.js';
@@ -552,6 +553,17 @@ export const sceneApplyResultSchema = z.object({
 /** What applying a scene produced. */
 export type SceneApplyResult = z.output<typeof sceneApplyResultSchema>;
 
+/** Minimal account metadata for the user who created an automation. */
+export const automationCreatorSchema = z.object({
+  id: z.uuid(),
+  displayName: z.string(),
+  username: z.string(),
+  isActive: z.boolean(),
+});
+
+/** Minimal account metadata for the user who created an automation. */
+export type AutomationCreator = z.output<typeof automationCreatorSchema>;
+
 /** A rule: when this happens, if these hold, do this. */
 export const automationViewSchema = z.object({
   id: z.uuid(),
@@ -590,6 +602,12 @@ export const automationViewSchema = z.object({
     areas: z.array(z.string()),
     tags: z.array(z.string()),
   }),
+
+  /** The user who created this automation, or null when unattributed. */
+  createdBy: automationCreatorSchema.nullable().optional(),
+
+  /** Why this automation was paused automatically, or null when not auto-paused. */
+  pausedReason: automationPausedReasonSchema.nullable().optional(),
 });
 
 /** A rule. */
