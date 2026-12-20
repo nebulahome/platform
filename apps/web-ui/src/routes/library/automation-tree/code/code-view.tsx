@@ -62,6 +62,8 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
   const codeText = useEditor((state) => state.codeText);
   const selectedId = useEditor((state) => state.selectedId);
   const isPanelOpen = useEditor((state) => state.selectedId !== null || state.overlay !== null);
+  const panelWidth = useEditor((state) => state.panelWidth);
+  const isPanelResizing = useEditor((state) => state.isPanelResizing);
   const isSaved = useEditor((state) => !isDirty(state) && state.codeText === null);
   const setCodeText = useEditor((state) => state.setCodeText);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
@@ -150,12 +152,12 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
       if (isCopied) {
         toast.success({
           title: t('automationTree.code.copied', 'Copied'),
-          message: t('automationTree.code.copiedNote', 'The JSON is on the clipboard.'),
+          message: t('automationTree.code.copiedNote', 'JSON copied to clipboard.'),
         });
       } else {
         toast.warning({
-          title: t('automationTree.code.copyRefused', 'The browser refused the clipboard'),
-          message: t('automationTree.code.copyRefusedNote', 'Select the text instead.'),
+          title: t('automationTree.code.copyRefused', 'Clipboard access blocked'),
+          message: t('automationTree.code.copyRefusedNote', 'Select and copy the text manually.'),
         });
       }
     });
@@ -166,8 +168,12 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
       ref={card}
       inert={isLeaving}
       aria-label={t('automationTree.code.label', 'Code')}
-      className={`absolute top-20 bottom-4 left-[calc(var(--rail-inset,0px)+16px)] z-6 flex transition-[right] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none ${
-        isPanelOpen ? 'right-[392px]' : 'right-4'
+      /* eslint-disable-next-line react/forbid-dom-props -- tracks the resizable panel width. */
+      style={{ right: isPanelOpen ? panelWidth + 32 : 16 }}
+      className={`absolute top-20 bottom-4 left-[calc(var(--rail-inset,0px)+16px)] z-6 flex motion-reduce:transition-none ${
+        isPanelResizing
+          ? ''
+          : 'transition-[right] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]'
       }`}
     >
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-panel border border-border-strong bg-well shadow-float">
@@ -224,14 +230,14 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
               <AppIcon id="pencil" size={14} className="shrink-0 text-warning" />
               {t('automationTree.code.changed', {
                 count: changed,
-                defaultValue_one: '{{count}} line changed · applied when you go back to Tree',
-                defaultValue_other: '{{count}} lines changed · applied when you go back to Tree',
+                defaultValue_one: '{{count}} line changed · applied on return to Tree',
+                defaultValue_other: '{{count}} lines changed · applied on return to Tree',
               })}
             </>
           ) : (
             <>
               <AppIcon id="check" size={14} className="shrink-0 text-success" />
-              {t('automationTree.code.same', 'Same as the tree')}
+              {t('automationTree.code.same', 'Matches tree')}
             </>
           )}
         </div>

@@ -82,9 +82,9 @@ describe('the blocks lab', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByRole('button', { name: /^(Test|Check now)$/u })).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: new RegExp(`^${kind.label}`, 'u') })).toHaveLength(
-      3,
-    );
+    expect(screen.getByRole('button', { name: /^(Test|Check)$/u })).toBeTruthy();
+    expect(
+      screen.getAllByRole('button', { name: new RegExp(`^${kind.label}:`, 'u') }),
+    ).toHaveLength(3);
   });
 });

@@ -186,7 +186,7 @@ function RunDetail(props: { readonly run: AutomationRun; readonly index: number 
       {reason === undefined || run.result === 'success' ? null : (
         <Note tone={isSkipped ? 'neutral' : 'danger'}>
           {isSkipped
-            ? t('automationTree.history.skippedNote', 'The If did not hold: {{reason}}.', {
+            ? t('automationTree.history.skippedNote', 'Condition not met: {{reason}}.', {
                 reason: reason.charAt(0).toLowerCase() + reason.slice(1),
               })
             : reason}
@@ -201,7 +201,7 @@ function RunDetail(props: { readonly run: AutomationRun; readonly index: number 
         }}
       >
         <AppIcon id="workflow" size={14} />
-        {t('automationTree.history.showOnTree', 'Show on the tree')}
+        {t('automationTree.history.showOnTree', 'Show on tree')}
       </Button>
     </div>
   );
@@ -274,15 +274,15 @@ export function HistoryPanelBody(props: { readonly automationId: string | undefi
       <div className="border-t border-border">
         {automationId === undefined ? (
           <p className="p-4.5 text-ui-sm text-foreground-subtle">
-            {t('automationTree.history.notSaved', 'It has not run: it is not saved yet.')}
+            {t('automationTree.history.notSaved', 'Not run yet: save the automation first.')}
           </p>
         ) : runs.isPending ? (
           <p className="p-4.5 text-ui-sm text-foreground-subtle">
-            {t('library.library.reading', 'Reading…')}
+            {t('library.library.reading', 'Loading…')}
           </p>
         ) : shown.length === 0 ? (
           <p className="p-4.5 text-ui-sm text-foreground-subtle">
-            {t('automationTree.history.empty', 'No runs like this {{period}}.', {
+            {t('automationTree.history.empty', 'No matching runs {{period}}.', {
               period: periodWords,
             })}
           </p>

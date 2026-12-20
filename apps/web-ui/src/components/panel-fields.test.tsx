@@ -4,12 +4,14 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AppIcon, IconWell } from '@nebulahome/ui';
 
 import { ColorPicker } from '@/components/color-picker';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
+import { OffsetStepper } from '@/routes/library/automation-tree/panel/fields/panel-fields';
 import { DurationField } from '@/routes/library/duration-field';
 import { ControlBlock } from '@/routes/library/entity/controls/control-block';
 import { EntityField } from '@/routes/library/entity-field';
@@ -47,29 +49,156 @@ describe('ColorPicker as a card', () => {
   });
 });
 
-describe('DurationField presets', () => {
-  it('offers the common durations, None first when it may be empty', () => {
+describe('DurationField', () => {
+  it('decomposes into the largest even unit and converts edits and unit changes', () => {
+    const onChange = vi.fn();
+
+    function Controlled() {
+      const [value, setValue] = useState<number | null>(300_000);
+
+      return (
+        <DurationField
+          label="For at least"
+          value={value}
+          maxMs={3_600_000}
+          isOptional
+          onChange={(next) => {
+            onChange(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+
+    render(<Controlled />);
+
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'For at least' });
+
+    expect(input.value).toBe('5');
+    expect(screen.getByRole('button', { name: 'Unit: min' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Common durations' })).toBeNull();
+
+    // Non-digit characters are rejected.
+    fireEvent.change(input, { target: { value: '5a' } });
+    expect(input.value).toBe('5');
+    expect(onChange).not.toHaveBeenCalled();
+
+    // Valid integer update multiplies by the active unit.
+    fireEvent.change(input, { target: { value: '10' } });
+    expect(onChange).toHaveBeenLastCalledWith(600_000);
+
+    // Clearing an optional field emits null.
+    fireEvent.change(input, { target: { value: '' } });
+    expect(onChange).toHaveBeenLastCalledWith(null);
+
+    // Re-enter value and switch unit.
+    fireEvent.change(input, { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unit: min' }));
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+
+    expect(items).toEqual(['s', 'min', 'h']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 's' }));
+    expect(onChange).toHaveBeenLastCalledWith(2_000);
+  });
+
+  it('validates against maxMs and hides units larger than maxMs', () => {
     const onChange = vi.fn();
 
     render(
-      <DurationField
-        label="For at least"
-        value={30_000}
-        isOptional
-        presets={[null, 5_000, 60_000]}
-        onChange={onChange}
-      />,
+      <DurationField label="Time out after" value={10_000} maxMs={60_000} onChange={onChange} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Common durations' }));
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Time out after' });
 
-    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(input.value).toBe('10');
+    fireEvent.change(input, { target: { value: '90' } });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByRole('alert').textContent).toContain('At most 1 min.');
+    expect(onChange).not.toHaveBeenCalled();
 
-    expect(items[0]).toBe('None');
+    fireEvent.click(screen.getByRole('button', { name: 'Unit: s' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['s', 'min']);
+  });
 
-    fireEvent.click(screen.getByRole('menuitem', { name: '1 min' }));
+  it('shows ms only for sub-second values or bounds', () => {
+    render(<DurationField label="Debounce" value={250} maxMs={10_000} onChange={vi.fn()} />);
 
-    expect(onChange).toHaveBeenCalledWith(60_000);
+    expect(screen.getByRole<HTMLInputElement>('textbox', { name: 'Debounce' }).value).toBe('250');
+    fireEvent.click(screen.getByRole('button', { name: 'Unit: ms' }));
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['ms', 's']);
+  });
+
+  it('supports compact size and hidden label', () => {
+    const { container } = render(
+      <DurationField label="Hold" value={5_000} size="compact" isLabelHidden onChange={vi.fn()} />,
+    );
+
+    const label = container.querySelector('label');
+
+    expect(label?.className).toContain('sr-only');
+    expect(screen.getByRole('textbox', { name: 'Hold' }).parentElement?.className).toContain(
+      'h-control-sm',
+    );
+  });
+});
+
+describe('OffsetStepper', () => {
+  it('supports custom before, exact time, and after offsets with a single label', () => {
+    const onChange = vi.fn();
+
+    function Controlled() {
+      const [value, setValue] = useState<number | undefined>(undefined);
+
+      return (
+        <OffsetStepper
+          label="Offset"
+          isLabelHidden={false}
+          value={value}
+          max={720}
+          onChange={(next) => {
+            onChange(next);
+            setValue(next);
+          }}
+        />
+      );
+    }
+
+    const { container } = render(<Controlled />);
+
+    expect(container.querySelectorAll('label').length).toBe(4); // 1 field label + 3 radio labels
+    expect(screen.getByText('Offset')).toBeTruthy();
+    expect(screen.queryByRole('spinbutton')).toBeNull();
+
+    // Switch from Exact time to Before: seeds 15 min.
+    fireEvent.click(screen.getByRole('radio', { name: 'Before' }));
+    expect(onChange).toHaveBeenLastCalledWith(-15);
+
+    const input = screen.getByRole<HTMLInputElement>('textbox', { name: 'Offset' });
+
+    expect(input.value).toBe('15');
+    fireEvent.change(input, { target: { value: '45' } });
+    expect(onChange).toHaveBeenLastCalledWith(-45);
+
+    // Switch unit to hours with an in-bounds value.
+    fireEvent.change(input, { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Unit: min' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'h' }));
+    expect(onChange).toHaveBeenLastCalledWith(-120);
+
+    // Exceeding max shows an alert and does not emit.
+    onChange.mockClear();
+    fireEvent.change(input, { target: { value: '20' } });
+    expect(screen.getByRole('alert').textContent).toContain('At most 12 h.');
+    expect(onChange).not.toHaveBeenCalled();
+
+    // Switch to After with valid value, then back to Exact time.
+    fireEvent.change(input, { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'After' }));
+    expect(onChange).toHaveBeenLastCalledWith(60);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Exact time' }));
+    expect(onChange).toHaveBeenLastCalledWith(undefined);
+    expect(screen.queryByRole('textbox', { name: 'Offset' })).toBeNull();
   });
 });
 

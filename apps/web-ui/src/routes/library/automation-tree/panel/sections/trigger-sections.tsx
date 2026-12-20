@@ -78,9 +78,6 @@ import { TargetField } from '@/routes/library/targets/target-field';
 /** The value a choice of states uses for Any. */
 const ANY = '';
 
-/** The durations Hold offers. */
-const HOLD_PRESETS = [null, 5_000, 30_000, 60_000, 300_000, 900_000] as const;
-
 /** The comparisons in the words of a menu: Below, At most… */
 const OPERATOR_WORDS = {
   lt: defineMessage('automationPanels.operators.lt', 'Below'),
@@ -205,31 +202,31 @@ function AtField(props: {
           value: 'clock',
           label: t('automationPanels.time.clock', 'Time of day'),
           icon: 'clock',
-          note: t('automationPanels.time.clockNote', 'A time, on some days'),
+          note: t('automationPanels.time.clockNote', 'Specific time on selected days'),
         },
         {
           value: 'sun',
           label: t('automationPanels.time.sun', 'Sun'),
           icon: 'sunset',
-          note: t('automationPanels.time.sunNote', 'Sunrise, sunset and 14 more'),
+          note: t('automationPanels.time.sunNote', 'Sunrise, sunset, and 14 more'),
         },
         {
           value: 'quiet',
           label: t('automationPanels.time.quiet', 'Quietest time'),
           icon: 'moon',
-          note: t('automationPanels.time.quietNote', 'Learned from the house'),
+          note: t('automationPanels.time.quietNote', 'Learned from home activity'),
         },
         {
           value: 'cron',
           label: t('automationPanels.time.cron', 'Cron'),
           icon: 'calendar-clock',
-          note: t('automationPanels.time.cronNote', 'A schedule as an expression'),
+          note: t('automationPanels.time.cronNote', 'Cron schedule expression'),
         },
         {
           value: 'entity',
           label: t('automationPanels.time.entity', 'From an entity'),
           icon: 'clock-arrow-up',
-          note: t('automationPanels.time.entityNote', 'The time an entity holds'),
+          note: t('automationPanels.time.entityNote', 'Time provided by an entity'),
         },
       ]}
       value={at}
@@ -264,11 +261,7 @@ function HoldSection(props: {
         value={trigger.forMs ?? null}
         isOptional
         maxMs={WEEK_MS}
-        presets={HOLD_PRESETS}
-        hint={t(
-          'automationPanels.hold.hint',
-          'It must stay like this before the automation wakes.',
-        )}
+        hint={t('automationPanels.hold.hint', 'Must stay in this state before triggering.')}
         onChange={(forMs) => {
           onChange(forMs === null ? withoutKey(trigger, 'forMs') : { ...trigger, forMs });
         }}
@@ -421,10 +414,10 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
           <>
             {targetSections}
             <CanvasPanelSection
-              title={t('automationPanels.line.title', 'The line')}
+              title={t('automationPanels.line.title', 'Threshold')}
               note={t(
                 'automationPanels.line.triggerHint',
-                'It wakes when the reading crosses into this, not while it stays there.',
+                'Triggers when the value crosses this threshold, not while it stays past it.',
               )}
             >
               <TwoColumns>
@@ -465,12 +458,12 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
         <>
           {targetSections}
           <CanvasPanelSection
-            title={t('automationPanels.change.title', 'The change')}
+            title={t('automationPanels.change.title', 'State change')}
             {...((change.from ?? null) === null && (change.to ?? null) === null
               ? {
                   note: t(
                     'automationPanels.change.anyHint',
-                    'With Any and Any, every change wakes it, except to or from Unavailable.',
+                    'With Any to Any, every change triggers it except Unavailable.',
                   ),
                 }
               : {})}
@@ -514,7 +507,7 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
               value={at.expression}
               hint={t(
                 'automationPanels.time.expressionHint',
-                'Seconds (if six fields), minutes, hours, day, month, weekday. In the house’s time zone.',
+                'Seconds (optional, 6 fields), minutes, hours, day, month, weekday. Uses home time zone.',
               )}
               onChange={(event) => {
                 props.onChange(
@@ -678,8 +671,8 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
                   label={t('automationPanels.sun.going', 'Going')}
                   options={[
                     { value: ANY, label: t('automationPanels.sun.either', 'Either') },
-                    { value: 'rising', label: t('automationPanels.sun.up', 'Up') },
-                    { value: 'setting', label: t('automationPanels.sun.down', 'Down') },
+                    { value: 'rising', label: t('automationPanels.sun.up', 'Rising') },
+                    { value: 'setting', label: t('automationPanels.sun.down', 'Setting') },
                   ]}
                   value={trigger.direction ?? ANY}
                   onChange={(direction) => {
@@ -770,11 +763,16 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
             />
             {models.length === 0 ? null : (
               <ManyOf
-                label={t('automationPanels.calendar.models', 'Only these models')}
+                label={t('automationPanels.calendar.models', 'Filter by model')}
                 options={models.map((model) => ({ value: model.id, label: model.name }))}
                 value={trigger.modelIds ?? []}
                 {...((trigger.modelIds ?? []).length === 0
-                  ? { hint: t('automationPanels.calendar.anyModel', 'None picked: any event.') }
+                  ? {
+                      hint: t(
+                        'automationPanels.calendar.anyModel',
+                        'All events when none selected.',
+                      ),
+                    }
                   : {})}
                 summary={(chosen) => chosen.map((model) => model.label).join(', ')}
                 onChange={(modelIds) => {
@@ -787,7 +785,7 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
           </CanvasPanelSection>
           <CanvasPanelSection title={t('automationPanels.calendar.whenEvent', 'When an event')}>
             <OneOf
-              label={t('automationPanels.calendar.edge', 'Edge')}
+              label={t('automationPanels.calendar.edge', 'Event')}
               isLabelHidden
               options={[
                 { value: 'start', label: t('automationPanels.calendar.starts', 'Starts') },
@@ -939,10 +937,10 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
             )}
           </CanvasPanelSection>
           <CanvasPanelSection
-            title={t('automationPanels.event.alsoMatch', 'Also match')}
+            title={t('automationPanels.event.alsoMatch', 'Match fields')}
             note={t(
               'automationPanels.event.alsoMatchHint',
-              'Fields the event must carry, exactly as written.',
+              'Exact field values the event must include.',
             )}
           >
             <NameRows
@@ -1005,7 +1003,7 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
                     : { ...trigger, match: rest },
                 );
               }}
-              addLabel={t('automationPanels.event.addField', 'Add a field')}
+              addLabel={t('automationPanels.event.addField', 'Add field')}
               onAdd={() => {
                 let key = 'field';
 
@@ -1030,16 +1028,13 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
               </code>
               <IconButton
                 size="small"
-                label={t('automationPanels.webhook.copy', 'Copy the address')}
+                label={t('automationPanels.webhook.copy', 'Copy address')}
                 title={t('automationPanels.webhook.copyTitle', 'Copy')}
                 onClick={() => {
                   void navigator.clipboard.writeText(webhookAddress(trigger.hookId)).then(() => {
                     toast.success({
                       title: t('automationTree.block.copied', 'Copied'),
-                      message: t(
-                        'automationPanels.webhook.copied',
-                        'The address is on the clipboard.',
-                      ),
+                      message: t('automationPanels.webhook.copied', 'Address copied to clipboard.'),
                     });
                   });
                 }}
@@ -1048,18 +1043,18 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
               </IconButton>
               <IconButton
                 size="small"
-                label={t('automationPanels.webhook.newAddress', 'A new address')}
+                label={t('automationPanels.webhook.newAddress', 'Regenerate address')}
                 title={t(
                   'automationPanels.webhook.newAddressTitle',
-                  'A new address: the old one stops working',
+                  'Regenerate address: the old one stops working',
                 )}
                 onClick={() => {
                   onChange({ ...trigger, hookId: newHookId() });
                   toast.info({
-                    title: t('automationPanels.webhook.newAddress', 'A new address'),
+                    title: t('automationPanels.webhook.newAddress', 'Regenerate address'),
                     message: t(
                       'automationPanels.webhook.newAddressNote',
-                      'The old one stops working once you save.',
+                      'The old address stops working after you save.',
                     ),
                   });
                 }}
@@ -1068,7 +1063,7 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
               </IconButton>
             </div>
           </CanvasPanelSection>
-          <CanvasPanelSection title={t('automationPanels.webhook.who', 'Who can call it')}>
+          <CanvasPanelSection title={t('automationPanels.webhook.who', 'Access')}>
             <OneOf
               label={t('automationPanels.webhook.method', 'Method')}
               options={[
@@ -1080,10 +1075,7 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
                 {
                   value: 'any',
                   label: t('automationPanels.webhook.anyMethod', 'Any method'),
-                  note: t(
-                    'automationPanels.webhook.anyMethodNote',
-                    'Whatever method the call uses',
-                  ),
+                  note: t('automationPanels.webhook.anyMethodNote', 'Matches any HTTP method'),
                 },
               ]}
               value={trigger.method}
@@ -1094,10 +1086,10 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
             <OneOf
               label={t('automationPanels.webhook.from', 'From')}
               options={[
-                { value: 'local', label: t('automationPanels.webhook.local', 'This network') },
+                { value: 'local', label: t('automationPanels.webhook.local', 'Local network') },
                 {
                   value: 'internet',
-                  label: t('automationPanels.webhook.internet', 'The internet'),
+                  label: t('automationPanels.webhook.internet', 'Internet'),
                 },
               ]}
               value={trigger.reach}
@@ -1109,7 +1101,7 @@ export function TriggerSections(props: BlockSectionsProps<AutomationTrigger>) {
               <Note tone="warning">
                 {t(
                   'automationPanels.webhook.internetNote',
-                  'Anyone with the address can run it. Share it only with what needs it.',
+                  'Anyone with this address can trigger it. Share carefully.',
                 )}
               </Note>
             ) : null}
@@ -1142,6 +1134,7 @@ export function ElevationStepper(props: {
       <span className="text-caption font-medium text-foreground-muted">{label}</span>
       <Stepper
         label={label}
+        isLabelHidden
         size="field"
         value={props.value}
         min={-90}

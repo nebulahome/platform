@@ -696,7 +696,7 @@ function triggerSaid(trigger: AutomationTrigger, names: BlockNames): Said {
     }
     case 'manual': {
       return {
-        text: translate('automations.summary.manual', 'Only when somebody asks for it'),
+        text: translate('automations.summary.manual', 'Manual trigger'),
         isNamed: false,
       };
     }
@@ -1171,7 +1171,7 @@ export function actionSummary(action: AutomationAction, names: BlockNames = NO_N
     case 'notify': {
       return translate(
         'automations.summary.notifyUnavailable',
-        '{{channel}} · "{{message}}" - not available yet',
+        '{{channel}} · “{{message}}” - unavailable',
         { channel: action.channel, message: action.message },
       );
     }

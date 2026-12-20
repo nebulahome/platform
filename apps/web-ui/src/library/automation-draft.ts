@@ -96,16 +96,24 @@ export type AutomationDraft = {
  * under an author is worse than one they have to think about once.
  *
  * @param name - What it is called.
- * @returns A key, or an empty string when the name has nothing usable in it.
+ * @returns A valid key matching `libraryKeySchema`.
  */
 export function toKey(name: string): string {
-  return name
+  const cleaned = name
     .toLowerCase()
     .normalize('NFD')
     .replaceAll(/[̀-ͯ]/gu, '')
     .replaceAll(/[^a-z0-9]+/gu, '_')
-    .replaceAll(/^_+|_+$/gu, '')
-    .slice(0, 63);
+    .replaceAll(/^_+|_+$/gu, '');
+
+  if (cleaned === '') {
+    return 'automation';
+  }
+
+  const prefixed = /^[a-z]/u.test(cleaned) ? cleaned : `a_${cleaned}`;
+  const padded = prefixed.length < 2 ? `${prefixed}_1` : prefixed;
+
+  return padded.slice(0, 63);
 }
 
 /**
@@ -434,7 +442,7 @@ export function describePath(path: readonly PropertyKey[]): string {
 
   return (
     words.filter((word) => word !== '').join(' › ') ||
-    translate('library.automationDraft.rule', 'The rule')
+    translate('library.automationDraft.rule', 'Automation')
   );
 }
 
@@ -452,15 +460,15 @@ function describeIssue(issue: z.core.$ZodIssue): string {
       ? translate('library.automationDraft.addACondition', 'add a condition')
       : last === 'states'
         ? translate('library.automationDraft.chooseAState', 'choose a state')
-        : translate('library.automationDraft.addABlock', 'add a block');
+        : translate('library.automationDraft.addABlock', 'add an action');
   }
 
   if (issue.code === 'too_small' && issue.origin === 'string' && Number(issue.minimum) <= 1) {
-    return translate('library.automationDraft.needsAValue', 'needs a value');
+    return translate('library.automationDraft.needsAValue', 'requires a value');
   }
 
   if (issue.code === 'invalid_type') {
-    return translate('library.automationDraft.hasNotBeenFilled', 'has not been filled in');
+    return translate('library.automationDraft.hasNotBeenFilled', 'is incomplete');
   }
 
   if (issue.code === 'invalid_union' && last === 'type') {
@@ -480,14 +488,14 @@ export function toCreate(draft: AutomationDraft): DraftResult {
   const problems: string[] = [];
 
   if (draft.name.trim() === '') {
-    problems.push(translate('library.automationDraft.itNeedsAName', 'It needs a name.'));
+    problems.push(translate('library.automationDraft.itNeedsAName', 'Name is required.'));
   }
 
   if (!/^[a-z][a-z0-9_]{1,62}$/u.test(draft.key)) {
     problems.push(
       translate(
         'library.automationDraft.keyMustBeLower',
-        'The key must be lower case letters, digits and underscores.',
+        'Key must use only lowercase letters, digits, and underscores.',
       ),
     );
   }
@@ -497,7 +505,7 @@ export function toCreate(draft: AutomationDraft): DraftResult {
   }
 
   if (draft.then.length === 0) {
-    problems.push(translate('library.automationDraft.thenAddABlock', 'Then: add a block'));
+    problems.push(translate('library.automationDraft.thenAddABlock', 'Then: add an action'));
   }
 
   const definition = automationDefinitionSchema.safeParse({
@@ -555,11 +563,20 @@ const META_KEYS = ['name', 'isEnabled', 'isNot'] as const;
  */
 export function keepMeta<TBlock extends object>(previous: object, next: TBlock): TBlock {
   const old = previous as Readonly<Record<string, unknown>>;
+  const nextRecord = next as Readonly<Record<string, unknown>>;
+  const clearsNot = 'isNot' in nextRecord && nextRecord['isNot'] === false;
   const kept = Object.fromEntries(
-    META_KEYS.filter((key) => key in old && !(key in next)).map((key) => [key, old[key]]),
+    META_KEYS.filter((key) => key in old && !(key in nextRecord)).map((key) => [key, old[key]]),
   );
 
-  return Object.keys(kept).length === 0 ? next : { ...next, ...kept };
+  if (!clearsNot) {
+    return Object.keys(kept).length === 0 ? next : { ...next, ...kept };
+  }
+
+  const stripped = withoutKey(nextRecord, 'isNot');
+  const merged: Record<string, unknown> = { ...stripped, ...kept };
+
+  return merged as TBlock;
 }
 
 /**

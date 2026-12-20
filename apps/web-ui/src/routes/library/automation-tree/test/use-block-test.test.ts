@@ -20,12 +20,12 @@ describe('block tests', () => {
       outcome: 'failed',
       reason: 'No answer',
     });
-    expect(stepTag('skipped')?.title).toBe('A test does not wait');
+    expect(stepTag('skipped')?.title).toBe('Tests skip waits');
     expect(stepTag('cancelled')).toBeNull();
   });
 
   it('says what a check found', () => {
-    expect(checkTag({ kind: 'condition', value: false, steps: [] }, 'UTC')?.label).toBe('Not now');
+    expect(checkTag({ kind: 'condition', value: false, steps: [] }, 'UTC')?.label).toBe('Not met');
     expect(
       checkTag(
         { kind: 'trigger', matches: null, nextAt: null, detail: '', problem: 'Never' },

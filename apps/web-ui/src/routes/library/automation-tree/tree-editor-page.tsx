@@ -17,11 +17,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
-import type { AutomationView, JsonObject } from '@nebulahome/contracts';
+import {
+  forEachBlock,
+  type AutomationAction,
+  type AutomationView,
+  type JsonObject,
+} from '@nebulahome/contracts';
 import { ConfirmDialog, DetailPlaceholder, Refusal, toast, type MenuItem } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
-import { blockIdOf } from '@/lib/block-ids';
+import { blockIdOf, carryBlockId } from '@/lib/block-ids';
 import { toMessage } from '@/lib/error-message';
 import {
   deleteAutomation,
@@ -102,6 +107,66 @@ const TRACE_ZOOM = 0.62;
 
 /** How the editor was opened: from a row, from New automation or a starter. */
 type EntryState = Partial<EditorEntry> & { readonly starter?: StarterKey };
+
+/**
+ * Copies editor block ids (plus switch cases, parallel branches, and HTTP headers) from the draft
+ * that was saved onto the fresh draft built from the server answer, matched by path.
+ *
+ * @param previous - Draft sent to the server.
+ * @param next - Fresh draft from the server answer.
+ * @returns `next`, with matching object ids preserved.
+ */
+function carryDraftBlockIds(previous: AutomationDraft, next: AutomationDraft): AutomationDraft {
+  const byPath = new Map<string, object>();
+
+  forEachBlock(previous, (visited) => {
+    byPath.set(visited.path, visited.block);
+  });
+
+  forEachBlock(next, (visited) => {
+    const old = byPath.get(visited.path);
+
+    if (old === undefined || (old as { readonly type?: string }).type !== visited.block.type) {
+      return;
+    }
+
+    carryBlockId(old, visited.block);
+
+    if (visited.family === 'action' && visited.block.type === 'switch') {
+      const oldSwitch = old as Extract<AutomationAction, { type: 'switch' }>;
+
+      for (const [index, branch] of visited.block.cases.entries()) {
+        const oldBranch = oldSwitch.cases[index];
+
+        if (oldBranch !== undefined) {
+          carryBlockId(oldBranch, branch);
+        }
+      }
+    } else if (visited.family === 'action' && visited.block.type === 'parallel') {
+      const oldParallel = old as Extract<AutomationAction, { type: 'parallel' }>;
+
+      for (const [index, branch] of visited.block.branches.entries()) {
+        const oldBranch = oldParallel.branches[index];
+
+        if (oldBranch !== undefined) {
+          carryBlockId(oldBranch, branch);
+        }
+      }
+    } else if (visited.family === 'action' && visited.block.type === 'http_request') {
+      const oldHttp = old as Extract<AutomationAction, { type: 'http_request' }>;
+
+      for (const [index, header] of (visited.block.headers ?? []).entries()) {
+        const oldHeader = oldHttp.headers?.[index];
+
+        if (oldHeader !== undefined) {
+          carryBlockId(oldHeader, header);
+        }
+      }
+    }
+  });
+
+  return next;
+}
 
 /**
  * The store a new automation opens with: empty, or a starter not saved yet.
@@ -214,14 +279,14 @@ function EditorLoader(props: {
       <div
         ref={stage}
         data-tree-stage
-        className="absolute inset-y-0 right-0 left-[calc(-1*var(--rail-inset,0px))] overflow-hidden bg-well"
+        className="absolute inset-y-0 right-0 left-[calc(-1*var(--rail-inset,0px))] overflow-hidden bg-canvas"
       >
         {store === null ? (
           <div className="flex size-full items-center justify-center">
             {existing.isError ? (
               <Refusal>{toMessage(existing.error)}</Refusal>
             ) : (
-              <DetailPlaceholder>{t('library.library.reading', 'Reading…')}</DetailPlaceholder>
+              <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>
             )}
           </div>
         ) : (
@@ -261,6 +326,7 @@ function Editor(props: EditorProps) {
   const draft = useEditor((state) => state.draft);
   const selectedId = useEditor((state) => state.selectedId);
   const isPanelOpen = useEditor((state) => state.selectedId !== null || state.overlay !== null);
+  const panelWidth = useEditor((state) => state.panelWidth);
   const [automationId, setAutomationId] = useState(props.automationId);
   const isNew = automationId === undefined;
   const running = useRunningAutomations((state) =>
@@ -282,7 +348,7 @@ function Editor(props: EditorProps) {
     () => layoutTree(draft, startHeight ?? START_HEIGHT_GUESS),
     [draft, startHeight],
   );
-  const view = useTreeView(layout.bounds, isPanelOpen);
+  const view = useTreeView(layout.bounds, isPanelOpen, panelWidth);
 
   // The view starts once the start card is measured, and the tree under it laid out.
   const isHome = useRef(false);
@@ -427,7 +493,7 @@ function Editor(props: EditorProps) {
     if (current.triggers.length === 0) {
       toast.warning({
         title: t('automationTree.save.addTrigger', 'Add a trigger first'),
-        message: t('automationTree.save.addTriggerNote', 'Without one it never runs.'),
+        message: t('automationTree.save.addTriggerNote', 'Add at least one trigger before saving.'),
       });
 
       return false;
@@ -436,16 +502,14 @@ function Editor(props: EditorProps) {
     if (current.then.length === 0) {
       toast.warning({
         title: t('automationTree.save.addAction', 'Add an action first'),
-        message: t('automationTree.save.addActionNote', 'Without one it does nothing.'),
+        message: t('automationTree.save.addActionNote', 'Add at least one action before saving.'),
       });
 
       return false;
     }
 
     const body = toCreate(
-      automationId === undefined
-        ? { ...current, key: toKey(current.name) === '' ? 'automation' : toKey(current.name) }
-        : current,
+      automationId === undefined ? { ...current, key: toKey(current.name) } : current,
     );
 
     if (!body.ok) {
@@ -473,7 +537,21 @@ function Editor(props: EditorProps) {
               isEnabled: body.body.isEnabled,
             });
 
-      store.getState().markSaved(current);
+      const synced = carryDraftBlockIds(current, draftFrom(answer));
+
+      if (JSON.stringify(store.getState().draft) === JSON.stringify(current)) {
+        const { selectedId: currentSelectedId } = store.getState();
+
+        store.setState({
+          draft: synced,
+          saved: JSON.stringify(synced),
+          ...(currentSelectedId !== null && findBlock(synced, currentSelectedId) === null
+            ? { selectedId: null }
+            : {}),
+        });
+      } else {
+        store.getState().markSaved(synced);
+      }
       queryClient.setQueryData([...LIBRARY_QUERY_KEYS.automations, answer.id], answer);
       await queryClient.invalidateQueries({
         queryKey: LIBRARY_QUERY_KEYS.automations,
@@ -481,7 +559,7 @@ function Editor(props: EditorProps) {
       });
       toast.success({
         title: t('automationTree.save.saved', 'Saved'),
-        message: t('automationTree.save.savedNote', '{{name}} is up to date with your changes.', {
+        message: t('automationTree.save.savedNote', '{{name}} saved.', {
           name: answer.name,
         }),
       });
@@ -510,7 +588,7 @@ function Editor(props: EditorProps) {
     store.getState().discard();
     toast.info({
       title: t('automationTree.save.discarded', 'Discarded'),
-      message: t('automationTree.save.discardedNote', 'Back to the saved version.'),
+      message: t('automationTree.save.discardedNote', 'Reverted to saved version.'),
       action: {
         label: t('common.undo', 'Undo'),
         /** Brings the changes back. */
@@ -540,24 +618,10 @@ function Editor(props: EditorProps) {
           queryKey: LIBRARY_QUERY_KEYS.automations,
           exact: true,
         });
-        toast.info(
-          isEnabled
-            ? {
-                title: t('automationTree.switch.on', 'Turned on'),
-                message: t('automationTree.switch.onNote', 'It runs whenever its triggers fire.'),
-              }
-            : {
-                title: t('automationTree.switch.off', 'Turned off'),
-                message: t(
-                  'automationTree.switch.offNote',
-                  'Its triggers are ignored until you turn it on. Run now still works.',
-                ),
-              },
-        );
       })
       .catch((error: unknown) => {
         toast.error({
-          title: t('automationTree.switch.failed', 'It was not switched'),
+          title: t('automationTree.switch.failed', 'Could not update state'),
           message: toMessage(error),
         });
       })
@@ -615,13 +679,13 @@ function Editor(props: EditorProps) {
    * @param message - What it can do once saved.
    */
   const saveFirst = (message: string): void => {
-    toast.info({ title: t('automationTree.saveFirst', 'Save it first'), message });
+    toast.info({ title: t('automationTree.saveFirst', 'Save first'), message });
   };
 
   const menu: MenuItem[] = [
     {
       label: t('automationTree.menu.duplicate', 'Duplicate'),
-      description: t('automationTree.menu.duplicateNote', 'A copy you can change'),
+      description: t('automationTree.menu.duplicateNote', 'Create an editable copy'),
       icon: 'copy-plus',
 
       /** Copies the saved automation, the copy off. */
@@ -636,10 +700,7 @@ function Editor(props: EditorProps) {
 
         if (automationId === undefined || current === undefined) {
           saveFirst(
-            t(
-              'automationTree.saveFirstDuplicate',
-              'A new automation can be duplicated once it is saved.',
-            ),
+            t('automationTree.saveFirstDuplicate', 'Save this automation before duplicating it.'),
           );
 
           return;
@@ -662,7 +723,7 @@ function Editor(props: EditorProps) {
               title: t('automationList.duplicated', 'Duplicated'),
               message: t(
                 'automationList.duplicatedNote',
-                '“{{name}}” starts off, so the two don’t run twice.',
+                '“{{name}}” starts disabled so the two do not run twice.',
                 { name },
               ),
               action: {
@@ -676,7 +737,7 @@ function Editor(props: EditorProps) {
           })
           .catch((error: unknown) => {
             toast.error({
-              title: t('automationList.notDuplicated', 'It was not copied'),
+              title: t('automationList.notDuplicated', 'Could not duplicate automation'),
               message: toMessage(error),
             });
           });
@@ -684,13 +745,13 @@ function Editor(props: EditorProps) {
     },
     {
       label: t('automationTree.menu.export', 'Export'),
-      description: t('automationTree.menu.exportNote', 'This automation as a .json file'),
+      description: t('automationTree.menu.exportNote', 'Download as .json'),
       icon: 'download',
 
       /** Saves the automation as it now is in a file. */
       onSelect: () => {
         const current = store.getState().draft;
-        const fileKey = current.key === '' ? toKey(current.name) || 'automation' : current.key;
+        const fileKey = current.key === '' ? toKey(current.name) : current.key;
 
         const definition: unknown = {
           triggers: current.triggers,
@@ -721,7 +782,7 @@ function Editor(props: EditorProps) {
     },
     {
       label: t('automationTree.menu.delete', 'Delete'),
-      description: t('automationTree.menu.deleteNote', 'Remove the automation'),
+      description: t('automationTree.menu.deleteNote', 'Remove this automation'),
       icon: 'trash-2',
       tone: 'danger',
 
@@ -754,7 +815,7 @@ function Editor(props: EditorProps) {
         <ViewIsland
           menu={menu.toSpliced(1, 0, {
             label: t('automationTree.menu.import', 'Import…'),
-            description: t('automationTree.menu.importNote', 'Bring in a .json file'),
+            description: t('automationTree.menu.importNote', 'Import a .json file'),
             icon: 'upload',
             /** Opens the Import dialog. */
             onSelect: () => {
@@ -764,7 +825,7 @@ function Editor(props: EditorProps) {
           onRunNow={() => {
             if (automationId === undefined) {
               saveFirst(
-                t('automationTree.saveFirstRun', 'A new automation can run once it is saved.'),
+                t('automationTree.saveFirstRun', 'Save this automation before running it.'),
               );
             } else {
               void runNow(automationId);
@@ -843,7 +904,7 @@ function Editor(props: EditorProps) {
           title={t('library.automations.deleteName', 'Delete {{name}}?', { name: draft.name })}
           description={t(
             'library.automations.itStopsRunningAt',
-            'It stops running at once. Its past runs stay in the history until they expire.',
+            'Stops running immediately. Past runs remain in history until they expire.',
           )}
           confirmLabel={t('common.delete', 'Delete')}
           isBusy={isDeleting}
@@ -863,7 +924,7 @@ function Editor(props: EditorProps) {
                   title: t('automationList.deleted', '{{name}} deleted', { name: draft.name }),
                   message: t(
                     'library.automations.itStopsRunningAtHistory',
-                    'Its past runs stay in the history until they expire.',
+                    'Past runs remain in history until they expire.',
                   ),
                 });
                 void navigate('/automations');
@@ -871,7 +932,7 @@ function Editor(props: EditorProps) {
               .catch((error: unknown) => {
                 setDeleting(false);
                 toast.error({
-                  title: t('automationTree.notDeleted', 'It was not deleted'),
+                  title: t('automationTree.notDeleted', 'Could not delete automation'),
                   message: toMessage(error),
                 });
               });
@@ -908,7 +969,7 @@ function pickerWords(
   if (family === 'trigger') {
     return {
       title: t('automation.triggerBlocks.addATrigger', 'Add a trigger'),
-      description: t('automationTree.picker.trigger', 'Something that wakes the automation.'),
+      description: t('automationTree.picker.trigger', 'Starts this automation.'),
       groups: withPaste(TRIGGER_CHOICE_GROUPS),
     };
   }
@@ -916,17 +977,14 @@ function pickerWords(
   if (family === 'condition') {
     return {
       title: t('automationTree.picker.addCondition', 'Add a condition'),
-      description: t('automationTree.picker.condition', 'Something that must hold before it acts.'),
+      description: t('automationTree.picker.condition', 'Must match before actions run.'),
       groups: withPaste(CONDITION_CHOICE_GROUPS),
     };
   }
 
   return {
     title: t('automation.actionBlocks.addAnAction', 'Add an action'),
-    description: t(
-      'automationTree.picker.action',
-      'Something to do, or a block that holds other actions.',
-    ),
+    description: t('automationTree.picker.action', 'An action or control block.'),
     groups: withPaste(ACTION_CHOICE_GROUPS),
   };
 }

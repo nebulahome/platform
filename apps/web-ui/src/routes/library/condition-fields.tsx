@@ -213,7 +213,7 @@ function SunConditionFields(props: {
         <Note tone="warning">
           {t(
             'library.conditionFields.houseHasNoPosition',
-            'The house has no position yet, so the sun has no height here. Set it on the house, under Library › Areas.',
+            'Set your home location in Library › Areas to enable sun conditions.',
           )}
         </Note>
       )}
@@ -249,7 +249,7 @@ function SunConditionFields(props: {
             max={90}
             hint={t(
               'library.conditionFields.aboveTheHorizonNegative',
-              'Above the horizon; negative is below it.',
+              'Degrees above horizon (negative for below).',
             )}
             value={String(condition.elevation ?? 0)}
             onChange={(event) => {
@@ -289,7 +289,7 @@ function SunConditionFields(props: {
         {now === null ? (
           t(
             'library.conditionFields.workedOutWhereThe',
-            'Worked out where the house stands, once it has a position.',
+            'Calculated from your home location once set.',
           )
         ) : (
           <>
@@ -302,23 +302,23 @@ function SunConditionFields(props: {
               ? now.isRising
                 ? t(
                     'library.conditionFields.sunRisingHolds',
-                    'Now: the sun is at {{elevation}}° and rising, so it holds.',
+                    'Sun is at {{elevation}}° and rising - condition met.',
                     { elevation: now.elevation.toFixed(1) },
                   )
                 : t(
                     'library.conditionFields.sunSettingHolds',
-                    'Now: the sun is at {{elevation}}° and setting, so it holds.',
+                    'Sun is at {{elevation}}° and setting - condition met.',
                     { elevation: now.elevation.toFixed(1) },
                   )
               : now.isRising
                 ? t(
                     'library.conditionFields.sunRisingFails',
-                    'Now: the sun is at {{elevation}}° and rising, so it does not hold.',
+                    'Sun is at {{elevation}}° and rising - condition not met.',
                     { elevation: now.elevation.toFixed(1) },
                   )
                 : t(
                     'library.conditionFields.sunSettingFails',
-                    'Now: the sun is at {{elevation}}° and setting, so it does not hold.',
+                    'Sun is at {{elevation}}° and setting - condition not met.',
                     { elevation: now.elevation.toFixed(1) },
                   )}
           </>
@@ -362,7 +362,7 @@ function previewOf(
     return {
       text: translate(
         'library.conditionFields.writeWhatHasTo',
-        'Write what has to hold, using the names below.',
+        'Enter a condition using the input names below.',
       ),
       tone: 'error',
     };
@@ -384,8 +384,8 @@ function previewOf(
   return {
     text: `${
       holds
-        ? translate('library.conditionFields.readsTrue', 'Reads true now')
-        : translate('library.conditionFields.readsFalse', 'Reads false now')
+        ? translate('library.conditionFields.readsTrue', 'True now')
+        : translate('library.conditionFields.readsFalse', 'False now')
     }${read.length === 0 ? '' : ` · ${read.join(', ')}`}`,
     tone: holds ? 'true' : 'false',
   };

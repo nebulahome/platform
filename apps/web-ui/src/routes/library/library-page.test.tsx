@@ -56,7 +56,7 @@ describe('LibraryPage with an empty state', () => {
   it('says it is reading quietly, without the outline', () => {
     renderPage(0, true);
 
-    expect(screen.getByText('Reading…')).toBeTruthy();
+    expect(screen.getByText('Loading…')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Create your first automation' })).toBeNull();
   });
 

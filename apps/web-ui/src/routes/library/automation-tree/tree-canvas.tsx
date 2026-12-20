@@ -259,15 +259,15 @@ export function TreeCanvas(props: TreeCanvasProps) {
       selectionKeyCode={null}
       multiSelectionKeyCode={null}
       proOptions={{ hideAttribution: true }}
-      aria-label={t('automationTree.canvas', 'The automation as a tree')}
+      aria-label={t('automationTree.canvas', 'Automation tree')}
       className="tree-canvas"
     >
       <Background
         variant={BackgroundVariant.Dots}
         gap={22}
-        size={1}
-        color="color-mix(in srgb, var(--color-foreground-subtle) 15%, transparent)"
-        bgColor="var(--color-well)"
+        size={1.25}
+        color="color-mix(in srgb, var(--color-foreground-subtle) 28%, transparent)"
+        bgColor="var(--color-canvas)"
       />
       <TreeMap layout={layout} view={view} />
     </ReactFlow>

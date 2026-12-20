@@ -25,14 +25,15 @@ function problemOf(error: z.ZodError): string {
   const [issue] = error.issues;
   const where = issue === undefined ? '' : describePath(['', ...issue.path]);
 
-  const problem =
-    issue?.message ?? translate('automation.blockTools.itIsNotWhole', 'it is not whole');
+  const problem = issue?.message ?? translate('automation.blockTools.itIsNotWhole', 'incomplete');
 
   return where === ''
-    ? translate('automation.blockTools.finishItFirst', 'Finish it first: {{problem}}', { problem })
+    ? translate('automation.blockTools.finishItFirst', 'Complete this first: {{problem}}', {
+        problem,
+      })
     : translate(
         'automation.blockTools.finishItFirstWhere',
-        'Finish it first - {{where}}: {{problem}}',
+        'Complete this first - {{where}}: {{problem}}',
         {
           where,
           problem,

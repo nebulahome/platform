@@ -129,7 +129,7 @@ describe('CodeView', () => {
     render(<CodeView />, { wrapper: wrapperOf(codeStore()) });
 
     expect(screen.getByText('evening.json')).toBeTruthy();
-    expect(screen.getByText('Same as the tree')).toBeTruthy();
+    expect(screen.getByText('Matches tree')).toBeTruthy();
     expect(await screen.findByLabelText('Automation as JSON')).toBeTruthy();
   });
 
@@ -140,6 +140,6 @@ describe('CodeView', () => {
     act(() => {
       store.getState().setCodeText('{}');
     });
-    expect(screen.getByText('It needs a "triggers" list and a "then" list.')).toBeTruthy();
+    expect(screen.getByText('Requires both "triggers" and "then" arrays.')).toBeTruthy();
   });
 });

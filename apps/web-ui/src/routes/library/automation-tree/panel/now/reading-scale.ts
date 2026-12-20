@@ -75,7 +75,7 @@ export function readingBarOf(
   return {
     label: translate(
       'automationPanels.now.readingBar',
-      'It reads {{reading}}; the line is {{line}}',
+      'Reads {{reading}}; threshold is {{line}}',
       {
         reading: reading === null ? '—' : `${short(reading)} ${unit}`.trim(),
         line: said,

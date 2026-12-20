@@ -57,13 +57,13 @@ export function LastRuns(props: LastRunsProps) {
       <div className="flex flex-col border-t border-border">
         {runs.isPending ? (
           <p className="px-5.5 py-4 text-ui-sm text-foreground-subtle">
-            {t('automation.lastRuns.reading', 'Reading…')}
+            {t('automation.lastRuns.reading', 'Loading…')}
           </p>
         ) : runs.data === undefined || runs.data.items.length === 0 ? (
           <p className="px-5.5 py-4 text-ui-sm text-foreground-subtle">
             {t(
               'automation.lastRuns.notRunYetIt',
-              'Not run yet. It runs when one of its triggers fires, or from Run now.',
+              'Not run yet. Runs when a trigger fires or from Run now.',
             )}
           </p>
         ) : (
@@ -159,7 +159,7 @@ export function RunRow(props: RunRowProps) {
 export function triggerLine(run: AutomationRun): string {
   switch (run.trigger.kind) {
     case 'manual': {
-      return translate('automation.lastRuns.runByHand', 'Run by hand');
+      return translate('automation.lastRuns.runByHand', 'Manual run');
     }
     case 'automation': {
       return translate(
@@ -168,23 +168,23 @@ export function triggerLine(run: AutomationRun): string {
       );
     }
     case 'alias': {
-      return translate('automation.lastRuns.startedByAlias', 'Started by an action of an alias');
+      return translate('automation.lastRuns.startedByAlias', 'Started by an alias');
     }
     case 'time': {
-      return translate('automation.lastRuns.itsTimeCame', 'Its time came');
+      return translate('automation.lastRuns.itsTimeCame', 'Scheduled time reached');
     }
     case 'quiet': {
-      return translate('automation.lastRuns.quietTimeCame', 'The quietest time came');
+      return translate('automation.lastRuns.quietTimeCame', 'Quietest time reached');
     }
     case 'calendar': {
       return run.trigger.eventTitle === undefined
-        ? translate('automation.lastRuns.calendarEvent', 'An event of its calendar')
-        : translate('automation.lastRuns.calendarEventNamed', 'The event {{title}}', {
+        ? translate('automation.lastRuns.calendarEvent', 'Calendar event')
+        : translate('automation.lastRuns.calendarEventNamed', 'Event {{title}}', {
             title: run.trigger.eventTitle,
           });
     }
     case 'webhook': {
-      return translate('automation.lastRuns.itsWebhookWasCalled', 'Its webhook was called');
+      return translate('automation.lastRuns.itsWebhookWasCalled', 'Webhook called');
     }
     default: {
       return translate('automation.lastRuns.entityChanged', 'An entity changed');

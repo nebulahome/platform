@@ -150,7 +150,7 @@ export function TreeLinesNode(props: LinesProps) {
         edge.label === undefined ? null : (
           <span
             key={`label:${edge.key}`}
-            className="tree-line-in pointer-events-none absolute -translate-1/2 bg-well px-1.5 whitespace-nowrap"
+            className="tree-line-in pointer-events-none absolute -translate-1/2 bg-canvas px-1.5 whitespace-nowrap"
             // eslint-disable-next-line react/forbid-dom-props -- where the layout put it, moving
             style={{ left: edge.label.x, top: edge.label.y }}
           >
@@ -175,8 +175,8 @@ export function TreeLinesNode(props: LinesProps) {
                 <IconButton
                   size="small"
                   variant="raised"
-                  label={t('automationTree.addHere', 'Add a step here')}
-                  title={t('automationTree.addHere', 'Add a step here')}
+                  label={t('automationTree.addHere', 'Add step here')}
+                  title={t('automationTree.addHere', 'Add step here')}
                   onClick={() => {
                     pick(plus.slot);
                   }}

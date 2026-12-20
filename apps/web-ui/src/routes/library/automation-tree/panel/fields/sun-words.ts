@@ -32,13 +32,13 @@ export const SUN_MOMENTS: Readonly<Record<SunEvent, Moment>> = {
   sunrise: {
     label: defineMessage('automationPanels.sun.sunrise', 'Sunrise'),
     icon: 'sunrise',
-    note: defineMessage('automationPanels.sun.sunriseNote', 'The sun clears the horizon'),
+    note: defineMessage('automationPanels.sun.sunriseNote', 'Sun rises above the horizon'),
     group: 'riseSet',
   },
   sunset: {
     label: defineMessage('automationPanels.sun.sunset', 'Sunset'),
     icon: 'sunset',
-    note: defineMessage('automationPanels.sun.sunsetNote', 'The sun goes under'),
+    note: defineMessage('automationPanels.sun.sunsetNote', 'Sun drops below the horizon'),
     group: 'riseSet',
   },
   dawn: {
@@ -56,13 +56,13 @@ export const SUN_MOMENTS: Readonly<Record<SunEvent, Moment>> = {
   solar_noon: {
     label: defineMessage('automationPanels.sun.noon', 'Solar noon'),
     icon: 'sun',
-    note: defineMessage('automationPanels.sun.noonNote', 'The sun at its highest'),
+    note: defineMessage('automationPanels.sun.noonNote', 'Sun at highest elevation'),
     group: 'highLow',
   },
   solar_midnight: {
     label: defineMessage('automationPanels.sun.midnight', 'Solar midnight'),
     icon: 'moon-star',
-    note: defineMessage('automationPanels.sun.midnightNote', 'The sun at its lowest'),
+    note: defineMessage('automationPanels.sun.midnightNote', 'Sun at lowest elevation'),
     group: 'highLow',
   },
   golden_hour_start: {
@@ -86,37 +86,37 @@ export const SUN_MOMENTS: Readonly<Record<SunEvent, Moment>> = {
   blue_hour_end: {
     label: defineMessage('automationPanels.sun.blueEnd', 'Blue hour ends'),
     icon: 'cloud-moon',
-    note: defineMessage('automationPanels.sun.blueEndNote', 'Deep blue sky ends'),
+    note: defineMessage('automationPanels.sun.blueEndNote', 'Deep blue sky fades'),
     group: 'blue',
   },
   midnight_sun_start: {
     label: defineMessage('automationPanels.sun.midnightSunStart', 'Midnight sun starts'),
     icon: 'sun',
-    note: defineMessage('automationPanels.sun.midnightSunStartNote', 'The sun stops setting'),
+    note: defineMessage('automationPanels.sun.midnightSunStartNote', 'Sun stops setting'),
     group: 'poles',
   },
   midnight_sun_end: {
     label: defineMessage('automationPanels.sun.midnightSunEnd', 'Midnight sun ends'),
     icon: 'sun',
-    note: defineMessage('automationPanels.sun.midnightSunEndNote', 'The sun sets again'),
+    note: defineMessage('automationPanels.sun.midnightSunEndNote', 'Sun sets again'),
     group: 'poles',
   },
   polar_night_start: {
     label: defineMessage('automationPanels.sun.polarNightStart', 'Polar night starts'),
     icon: 'moon',
-    note: defineMessage('automationPanels.sun.polarNightStartNote', 'The sun stops rising'),
+    note: defineMessage('automationPanels.sun.polarNightStartNote', 'Sun stops rising'),
     group: 'poles',
   },
   polar_night_end: {
     label: defineMessage('automationPanels.sun.polarNightEnd', 'Polar night ends'),
     icon: 'moon',
-    note: defineMessage('automationPanels.sun.polarNightEndNote', 'The sun rises again'),
+    note: defineMessage('automationPanels.sun.polarNightEndNote', 'Sun rises again'),
     group: 'poles',
   },
   elevation_crossed: {
     label: defineMessage('automationPanels.sun.crossed', 'Crosses an elevation'),
     icon: 'move-vertical',
-    note: defineMessage('automationPanels.sun.crossedNote', 'The sun passes an angle you set'),
+    note: defineMessage('automationPanels.sun.crossedNote', 'Sun crosses the angle you set'),
     group: 'elevation',
   },
   elevation_changed: {
@@ -193,12 +193,12 @@ export const SUN_PHASE_WORDS: Readonly<Record<SunPhase, Phase>> = {
   above: {
     label: defineMessage('automationPanels.sun.phases.above', 'Above an elevation'),
     icon: 'arrow-up',
-    note: defineMessage('automationPanels.sun.phases.aboveNote', 'Higher than an angle you set'),
+    note: defineMessage('automationPanels.sun.phases.aboveNote', 'Higher than the angle you set'),
   },
   below: {
     label: defineMessage('automationPanels.sun.phases.below', 'Below an elevation'),
     icon: 'arrow-down',
-    note: defineMessage('automationPanels.sun.phases.belowNote', 'Lower than an angle you set'),
+    note: defineMessage('automationPanels.sun.phases.belowNote', 'Lower than the angle you set'),
   },
 };
 

@@ -22,6 +22,7 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
+import { blockIdOf, carryBlockId } from '@/lib/block-ids';
 import { partialEntityId, withoutKey } from '@/library/automation-draft';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { stateChoices, stateLabel } from '@/routes/library/automation/state-choices';
@@ -181,7 +182,7 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
                 <BranchRow
                   label={t('automationTree.branches.else', 'Else')}
                   isDim
-                  note={t('automationPanels.branches.otherwise', 'What to do otherwise')}
+                  note={t('automationPanels.branches.otherwise', 'Otherwise')}
                   trailing={
                     <Button
                       variant="ghost"
@@ -232,7 +233,17 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
               accept={(candidate) => stateChoices(candidate) !== null}
               value={block.entityId}
               onChange={(entityId) => {
-                onChange({ ...block, entityId: partialEntityId(entityId) });
+                const nextEntityId = partialEntityId(entityId);
+
+                if (nextEntityId === block.entityId) {
+                  return;
+                }
+
+                onChange({
+                  ...block,
+                  entityId: nextEntityId,
+                  cases: [{ value: '', actions: [] }],
+                });
               }}
             />
           </CanvasPanelSection>
@@ -246,8 +257,7 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
             <RowList>
               {block.cases.map((branch, index) => (
                 <BranchRow
-                  // Cases have no id of their own; their values are unique.
-                  key={branch.value}
+                  key={blockIdOf(branch)}
                   label={t('automationPanels.cases.whenItIs', 'When it is')}
                   value={branch.value === '' ? '…' : stateLabel(branch.value, entity)}
                   blocks={branch.actions}
@@ -255,7 +265,7 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
                     block.cases.length > 1 ? (
                       <IconButton
                         size="small"
-                        label={t('automationPanels.cases.remove', 'Remove this case')}
+                        label={t('automationPanels.cases.remove', 'Remove case')}
                         onClick={() => {
                           onChange({ ...block, cases: block.cases.toSpliced(index, 1) });
                         }}
@@ -281,23 +291,27 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
                   onSelect: () => {
                     // A case still blank takes the state; otherwise a new case is added.
                     const blank = block.cases.findIndex((each) => each.value === '');
+                    const existing = block.cases[blank];
 
                     onChange({
                       ...block,
                       cases:
-                        blank === -1
+                        existing === undefined
                           ? [...block.cases, { value: choice.value, actions: [] }]
-                          : block.cases.with(blank, {
-                              ...block.cases[blank],
-                              value: choice.value,
-                              actions: block.cases[blank]?.actions ?? [],
-                            }),
+                          : block.cases.with(
+                              blank,
+                              carryBlockId(existing, {
+                                ...existing,
+                                value: choice.value,
+                                actions: existing.actions,
+                              }),
+                            ),
                     });
                   },
                 }))}
                 trigger={({ isOpen, toggle, buttonRef }) => (
                   <BlockAdd ref={buttonRef} isWide isExpanded={isOpen} onClick={toggle}>
-                    {t('automationPanels.cases.add', 'Add a case')}
+                    {t('automationPanels.cases.add', 'Add case')}
                   </BlockAdd>
                 )}
               />
@@ -352,7 +366,7 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
                 <Note tone="warning">
                   {t(
                     'automationPanels.for.notYet',
-                    'For each is not available yet. A run that reaches it fails.',
+                    'For each is not available yet. Reaching it fails the run.',
                   )}
                 </Note>
                 <TextField
@@ -391,22 +405,25 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
       return (
         <>
           <CanvasPanelSection
-            title={t('automationPanels.loop.checks', 'It checks')}
+            title={t('automationPanels.loop.checks', 'Checks')}
             note={
               isWhile
-                ? t(
-                    'automationPanels.loop.whileHint',
-                    'If it does not hold at first, nothing runs.',
-                  )
-                : t('automationPanels.loop.doHint', 'The blocks run once before the first check.')
+                ? t('automationPanels.loop.whileHint', 'If false initially, nothing runs.')
+                : t('automationPanels.loop.doHint', 'Runs once before the first check.')
             }
           >
             <OneOf
-              label={t('automationPanels.loop.checks', 'It checks')}
+              label={t('automationPanels.loop.checks', 'Checks')}
               isLabelHidden
               options={[
-                { value: 'while', label: t('automationPanels.loop.before', 'Before each round') },
-                { value: 'do_while', label: t('automationPanels.loop.after', 'After each round') },
+                {
+                  value: 'while',
+                  label: t('automationPanels.loop.before', 'Before each iteration'),
+                },
+                {
+                  value: 'do_while',
+                  label: t('automationPanels.loop.after', 'After each iteration'),
+                },
               ]}
               value={block.type}
               onChange={(type) => {
@@ -416,7 +433,10 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
           </CanvasPanelSection>
           <CanvasPanelSection
             title={t('automationPanels.loop.while', 'While')}
-            note={t('automationPanels.loop.allHold', 'All of them must hold for another round.')}
+            note={t(
+              'automationPanels.loop.allHold',
+              'All conditions must match for another iteration.',
+            )}
           >
             {conditionsOf(
               t('automationPanels.nested.addCondition', 'Add a condition'),
@@ -490,7 +510,7 @@ export function ControlSections(props: BlockSectionsProps<ControlAction>) {
               onChange({ ...block, branches: [...block.branches, []] });
             }}
           >
-            {t('automationPanels.branches.add', 'Add a branch')}
+            {t('automationPanels.branches.add', 'Add branch')}
           </BlockAdd>
         </CanvasPanelSection>
       );

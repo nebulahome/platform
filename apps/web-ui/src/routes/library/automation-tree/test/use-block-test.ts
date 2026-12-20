@@ -45,7 +45,7 @@ export function stepTag(
   reason?: string,
   isTested = false,
 ): TestTag | null {
-  const title = isTested ? undefined : translate('automationTree.test.inLast', 'In the last test');
+  const title = isTested ? undefined : translate('automationTree.test.inLast', 'Last test');
 
   switch (result) {
     case 'ok':
@@ -54,7 +54,7 @@ export function stepTag(
     case 'false': {
       return {
         tone: 'success',
-        label: translate('automationTree.test.worked', 'Worked'),
+        label: translate('automationTree.test.worked', 'Passed'),
         outcome: 'worked',
         ...(title === undefined ? {} : { title }),
       };
@@ -73,7 +73,7 @@ export function stepTag(
       return {
         tone: 'neutral',
         label: translate('automationTree.test.skipped', 'Skipped'),
-        title: translate('automationTree.test.noWait', 'A test does not wait'),
+        title: translate('automationTree.test.noWait', 'Tests skip waits'),
         outcome: 'skipped',
       };
     }
@@ -95,12 +95,12 @@ export function checkTag(reply: AutomationTestReply, timeZone: string): TestTag 
     return reply.value
       ? {
           tone: 'success',
-          label: translate('automation.blockTools.holdsNow', 'Holds now'),
+          label: translate('automation.blockTools.holdsNow', 'Met'),
           outcome: 'checked',
         }
       : {
           tone: 'neutral',
-          label: translate('automation.blockTools.notNow', 'Not now'),
+          label: translate('automation.blockTools.notNow', 'Not met'),
           outcome: 'checked',
         };
   }
@@ -140,8 +140,8 @@ export function checkTag(reply: AutomationTestReply, timeZone: string): TestTag 
     : {
         tone: reply.matches ? 'success' : 'neutral',
         label: reply.matches
-          ? translate('automation.blockTools.holdsNow', 'Holds now')
-          : translate('automation.blockTools.notNow', 'Not now'),
+          ? translate('automation.blockTools.holdsNow', 'Met')
+          : translate('automation.blockTools.notNow', 'Not met'),
         title: reply.detail,
         outcome: 'checked',
       };
@@ -322,7 +322,7 @@ export function useBlockTest(): BlockTest {
 
       if ('problem' in checked) {
         toast.warning({
-          title: translate('automationTree.test.notWhole', 'It cannot be tested yet'),
+          title: translate('automationTree.test.notWhole', 'Cannot be tested yet'),
           message: checked.problem,
         });
 
@@ -335,7 +335,7 @@ export function useBlockTest(): BlockTest {
       tests.start({ id, testId, isRunning: true, reply: null });
       tests.tag(id, {
         tone: 'running',
-        label: translate('automationTree.test.testing', 'Testing'),
+        label: translate('automationTree.test.testing', 'Testing…'),
         outcome: 'testing',
       });
 

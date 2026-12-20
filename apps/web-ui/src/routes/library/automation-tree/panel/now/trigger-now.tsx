@@ -215,12 +215,12 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
               label={t('automationPanels.now.rightNow', 'Right now')}
               value={t(
                 'automationPanels.now.groupPast',
-                '{{count}} of {{total}} {{nouns}} are past the line',
+                '{{count}} of {{total}} {{nouns}} past threshold',
                 { count, total, nouns },
               )}
               note={t(
                 'automationPanels.now.crossNote',
-                'It wakes when it {{cross}} {{value}}{{hold}}.',
+                'Triggers when it {{cross}} {{value}}{{hold}}.',
                 {
                   cross: text(CROSSINGS[operator]),
                   value: `${String(value)} ${unit}`.trim(),
@@ -266,10 +266,10 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
             }
             note={
               to === null || to === undefined
-                ? t('automationPanels.now.anyChange', 'Any change wakes it.')
+                ? t('automationPanels.now.anyChange', 'Any change triggers it.')
                 : t(
                     'automationPanels.now.wakesWhen',
-                    'It wakes when it {{verb}}{{from}}{{hold}}.',
+                    'Triggers when it {{verb}}{{from}}{{hold}}.',
                     {
                       verb:
                         VERBS[to] === undefined
@@ -312,7 +312,7 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
             value={reading === undefined ? '—' : `${String(reading)} ${unit}`.trim()}
             note={t(
               'automationPanels.now.crossNote',
-              'It wakes when it {{cross}} {{value}}{{hold}}.',
+              'Triggers when it {{cross}} {{value}}{{hold}}.',
               {
                 cross: text(CROSSINGS[operator]),
                 value: `${String(value)} ${unit}`.trim(),
@@ -342,8 +342,8 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
           })}
           note={
             to === null || to === undefined
-              ? t('automationPanels.now.anyChange', 'Any change wakes it.')
-              : t('automationPanels.now.wakesWhen', 'It wakes when it {{verb}}{{from}}{{hold}}.', {
+              ? t('automationPanels.now.anyChange', 'Any change triggers it.')
+              : t('automationPanels.now.wakesWhen', 'Triggers when it {{verb}}{{from}}{{hold}}.', {
                   verb:
                     VERBS[to] === undefined
                       ? t('automationPanels.now.becomes', 'becomes {{state}}', {
@@ -417,7 +417,7 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
             })}
             note={t(
               'automationPanels.now.entityTime',
-              'The time {{entity}} holds now. It moves when that changes.',
+              'Current time stored in {{entity}}. Updates when it changes.',
               { entity: house.names.entity(at.entityId) ?? at.entityId },
             )}
           />
@@ -468,7 +468,7 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
             value={t('automationPanels.now.noPosition', 'The house has no position')}
             note={t(
               'automationPanels.now.noPositionNote',
-              'Set where the house is in Settings, and the sun’s times follow.',
+              'Set the house location in Settings to calculate sun times.',
             )}
           />
         );
@@ -484,10 +484,7 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
             icon={<AppIcon id="activity" size={19} />}
             label={t('automationPanels.now.howOften', 'How often')}
             value={t('automationPanels.now.everyMinute', 'About once a minute')}
-            note={t(
-              'automationPanels.now.elevationNote',
-              'Each time the sun’s elevation is reported.',
-            )}
+            note={t('automationPanels.now.elevationNote', 'Each time sun elevation updates.')}
           >
             {day === null ? undefined : <SunArc label={text(moment.label)} isBare {...day} />}
           </NowCard>
@@ -573,7 +570,7 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
           })}
           note={t(
             'automationPanels.now.quietNote',
-            'The house is usually quietest at {{time}}, as its sensors have learned.',
+            'Usually quietest at {{time}}, learned from sensor history.',
             { time: held.slice(0, 5) },
           )}
         />
@@ -632,7 +629,7 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
           }
           note={t(
             'automationPanels.now.eventNote',
-            'Each new event wakes it, the same one twice in a row included.',
+            'Triggers on every new event, including duplicates.',
           )}
         />
       );
@@ -653,11 +650,9 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
           {...(last === null
             ? {}
             : {
-                note: t(
-                  'automationPanels.now.callNote',
-                  'From {{ip}}. The body of a call is not read.',
-                  { ip: last.remoteIp },
-                ),
+                note: t('automationPanels.now.callNote', 'From {{ip}}. Request body is ignored.', {
+                  ip: last.remoteIp,
+                }),
               })}
         />
       );
@@ -667,11 +662,11 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
         <NowCard
           tone="lane"
           icon={<AppIcon id="mouse-pointer-click" size={19} />}
-          label={t('automationPanels.now.byHand', 'Started by hand')}
-          value={t('automationPanels.now.onlyAsked', 'Only when asked')}
+          label={t('automationPanels.now.byHand', 'Manual')}
+          value={t('automationPanels.now.onlyAsked', 'Manual only')}
           note={t(
             'automationPanels.now.manualNote',
-            'Run now here or in the list, another automation’s Run automation block, or the API.',
+            'Run manually from here, the list, another automation, or the API.',
           )}
         />
       );

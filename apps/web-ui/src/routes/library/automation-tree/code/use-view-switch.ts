@@ -51,7 +51,7 @@ export function useViewSwitch(): (view: 'tree' | 'code') => boolean {
         state.setCodeText(null);
         toast.success({
           title: t('automationTree.code.applied', 'Code applied'),
-          message: t('automationTree.code.appliedNote', 'The tree now follows the code.'),
+          message: t('automationTree.code.appliedNote', 'Tree updated from code.'),
           action: { label: t('common.undo', 'Undo'), onSelect: store.getState().undo },
         });
       }

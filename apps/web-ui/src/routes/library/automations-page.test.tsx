@@ -159,7 +159,7 @@ describe('the header', () => {
   it('draws no chips under the header for a set facet', async () => {
     renderPage('/automations?status=off');
 
-    await screen.findByRole('switch', { name: 'Evening lights on' });
+    await screen.findByRole('switch', { name: 'Evening lights enabled' });
 
     expect(screen.queryByRole('button', { name: /^Remove /u })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull();
@@ -170,7 +170,7 @@ describe('the headings', () => {
   it('sort the table from every one, and say which way', async () => {
     renderPage();
 
-    await screen.findByRole('switch', { name: 'Evening lights on' });
+    await screen.findByRole('switch', { name: 'Evening lights enabled' });
 
     const headings = screen.getAllByRole('columnheader');
 
@@ -178,11 +178,11 @@ describe('the headings', () => {
       'Name',
       'Last run',
       'Mode',
-      'On',
+      'Enabled',
     ]);
     expect(headings[0]?.getAttribute('aria-sort')).toBe('ascending');
 
-    fireEvent.click(screen.getByRole('button', { name: /^Sort by on/iu }));
+    fireEvent.click(screen.getByRole('button', { name: /^Sort by enabled/iu }));
 
     await waitFor(() => {
       expect(headings[3]?.getAttribute('aria-sort')).toBe('ascending');
@@ -195,7 +195,7 @@ describe('turning an automation on from its row', () => {
   it('writes the answer where the editor reads it', async () => {
     const client = renderPage();
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Evening lights on' }));
+    fireEvent.click(await screen.findByRole('switch', { name: 'Evening lights enabled' }));
 
     await waitFor(() => {
       expect(client.getQueryData<AutomationView>(EDITOR_KEY)?.isEnabled).toBe(true);
@@ -246,22 +246,38 @@ describe('a row’s menu', () => {
 });
 
 describe('turning an automation on, and back', () => {
-  it('offers to undo it', async () => {
+  it('toggles the automation without emitting an info toast', async () => {
     const said = vi.spyOn(toast, 'info');
+    let current = EVENING;
+
+    vi.mocked(fetchAutomations).mockImplementation(() => Promise.resolve([current]));
+    vi.mocked(updateAutomation).mockImplementation((id, body) => {
+      if (id === EVENING.id && body.isEnabled !== undefined) {
+        current = { ...current, isEnabled: body.isEnabled };
+      }
+
+      return Promise.resolve(current);
+    });
 
     renderPage();
 
-    fireEvent.click(await screen.findByRole('switch', { name: 'Evening lights on' }));
+    const toggle = await screen.findByRole('switch', { name: 'Evening lights enabled' });
+
+    fireEvent.click(toggle);
 
     await waitFor(() => {
-      expect(said).toHaveBeenCalled();
+      expect(updateAutomation).toHaveBeenLastCalledWith(EVENING.id, { isEnabled: true });
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
     });
+    expect(said).not.toHaveBeenCalled();
 
-    said.mock.calls[0]?.[0].action?.onSelect();
+    fireEvent.click(toggle);
 
     await waitFor(() => {
       expect(updateAutomation).toHaveBeenLastCalledWith(EVENING.id, { isEnabled: false });
+      expect(toggle.getAttribute('aria-checked')).toBe('false');
     });
+    expect(said).not.toHaveBeenCalled();
   });
 });
 

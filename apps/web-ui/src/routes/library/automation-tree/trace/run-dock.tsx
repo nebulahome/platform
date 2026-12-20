@@ -61,7 +61,7 @@ export function RunDock(props: { readonly runs: readonly AutomationRun[] }) {
       )}
     >
       <Island
-        label={t('automationTree.trace.label', 'The run on the tree')}
+        label={t('automationTree.trace.label', 'Run trace')}
         className="rounded-[18px] py-1.5 pr-1.5 pl-1.75"
       >
         <IconWell

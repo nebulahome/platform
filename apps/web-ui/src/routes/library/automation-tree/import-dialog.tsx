@@ -44,10 +44,7 @@ export function ImportDialog(props: {
       size="brief"
       layout="card"
       title={t('automationTree.import.title', 'Import')}
-      description={t(
-        'automationTree.import.lead',
-        'An automation exported from this platform or another house.',
-      )}
+      description={t('automationTree.import.lead', 'Import an automation from a JSON file.')}
       onClose={onClose}
       footer={
         <ModalActions>
@@ -80,7 +77,7 @@ export function ImportDialog(props: {
                         defaultValue_other: 'Added {{count}} actions at the end',
                       })
                     : t('automationTree.import.imported', 'Imported'),
-                message: t('automationTree.import.saveToKeep', 'Save to keep it.'),
+                message: t('automationTree.import.saveToKeep', 'Save to apply changes.'),
                 action: {
                   label: t('common.undo', 'Undo'),
                   /** Takes the import back. */
@@ -100,7 +97,7 @@ export function ImportDialog(props: {
       <div className="flex flex-col gap-4">
         <FileDrop
           accept=".json,.yaml,.yml,application/json,application/yaml,text/yaml"
-          hint={t('automationTree.import.drop', 'Drop a .json file, or choose one')}
+          hint={t('automationTree.import.drop', 'Drop a .json file here or browse')}
           chosen={
             read === null
               ? null
@@ -128,16 +125,16 @@ export function ImportDialog(props: {
           onFile={onFile}
         />
         <RadioGroup
-          label={t('automationTree.import.way', 'What it does')}
+          label={t('automationTree.import.way', 'Import mode')}
           isLabelHidden
           look="cards"
           options={[
             {
               value: 'append',
-              label: t('automationTree.import.append', 'Add its actions at the end'),
+              label: t('automationTree.import.append', 'Append actions'),
               note: t(
                 'automationTree.import.appendNote',
-                'Keeps what is here; its triggers and conditions are left out.',
+                'Keeps existing blocks; ignores triggers and conditions.',
               ),
             },
             {
@@ -145,7 +142,7 @@ export function ImportDialog(props: {
               label: t('automationTree.import.replace', 'Replace everything'),
               note: t(
                 'automationTree.import.replaceNote',
-                'Triggers, conditions and actions become the file’s. Undo brings them back.',
+                'Replaces triggers, conditions, and actions. Undo restores them.',
               ),
             },
           ]}

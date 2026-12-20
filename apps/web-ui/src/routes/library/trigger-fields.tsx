@@ -83,7 +83,7 @@ export function TriggerFields(props: TriggerFieldsProps) {
         <p className="text-ui-sm text-foreground-subtle">
           {t(
             'library.triggerFields.runsFromItsRun',
-            'Runs from its Run button, from the API, or from another automation.',
+            'Starts from Run now, the API, or another automation.',
           )}
         </p>
       );
@@ -149,7 +149,7 @@ function EventTriggerFields(props: {
         pick={PICK.entities}
         isOptional
         size="compact"
-        hint={t('library.triggerFields.anyEntityWhenNone', 'Any entity, when none is chosen.')}
+        hint={t('library.triggerFields.anyEntityWhenNone', 'Matches any entity if left empty.')}
         accept={accept}
         value={trigger.target ?? null}
         onChange={(choice, picked) => {
@@ -298,7 +298,7 @@ function TimeTriggerFields(props: {
           options={[
             { value: 'clock', label: t('library.triggerFields.timeOfDay', 'Time of day') },
             { value: 'sun', label: t('library.triggerFields.sun', 'Sun') },
-            { value: 'quiet', label: t('library.triggerFields.quiet', 'Quietest') },
+            { value: 'quiet', label: t('library.triggerFields.quiet', 'Quietest time') },
             { value: 'cron', label: t('library.triggerFields.cron', 'Cron') },
             { value: 'entity', label: t('library.triggerFields.fromEntity', 'Entity') },
           ]}
@@ -318,7 +318,7 @@ function TimeTriggerFields(props: {
           max={720}
           hint={t(
             'library.triggerFields.quietHint',
-            'Once a day at the quietest time, learned from the house; what this automation does is left out of it. Negative is before.',
+            "Runs once daily at the quietest time learned from home sensors, excluding this automation's actions. Negative values trigger earlier.",
           )}
           value={String(trigger.offsetMinutes ?? 0)}
           onChange={(event) => {
@@ -340,7 +340,7 @@ function TimeTriggerFields(props: {
           size="compact"
           hint={t(
             'library.triggerFields.timeFromHint',
-            "Each day at the time it holds, HH:MM on the house's clock; it follows the entity as it changes.",
+            'Runs daily at the HH:MM time stored by this entity (home time zone).',
           )}
           value={trigger.at.entityId}
           onChange={(entityId) => {
@@ -399,7 +399,7 @@ function SimpleTimeFields(props: {
         <TimeField
           label={t('library.triggerFields.time', 'Time')}
           size="compact"
-          hint={t('library.triggerFields.onTheHouseS', "On the house's clock.")}
+          hint={t('library.triggerFields.onTheHouseS', 'Uses home time zone.')}
           value={at.time.slice(0, 5)}
           onChange={(clock) => {
             write({ time: clock });
@@ -483,11 +483,11 @@ function CronFields(props: {
         said ??
         t(
           'library.triggerFields.fiveFieldsAsCron',
-          'Five fields as cron writes them - minute, hour, day, month, weekday - or six with seconds first.',
+          'Five cron fields (minute, hour, day, month, weekday), or six with seconds first.',
         )
       }
       {...(words === null && expression.trim() !== ''
-        ? { error: t('library.triggerFields.notAScheduleCron', 'Not a schedule cron can read') }
+        ? { error: t('library.triggerFields.notAScheduleCron', 'Invalid cron expression') }
         : {})}
       value={expression}
       onChange={(event) => {
@@ -568,7 +568,7 @@ function SunTriggerFields(props: {
         <Note tone="warning">
           {t(
             'library.triggerFields.houseHasNoPosition',
-            'The house has no position yet, so the sun has no time here. Set it on the house, under Library › Areas.',
+            'Set your home location in Library › Areas to enable sun triggers.',
           )}
         </Note>
       )}
@@ -602,7 +602,7 @@ function SunTriggerFields(props: {
             className="font-mono"
             min={-720}
             max={720}
-            hint={t('library.triggerFields.negativeIsBefore', 'Negative is before.')}
+            hint={t('library.triggerFields.negativeIsBefore', 'Negative values trigger earlier.')}
             value={String(trigger.offsetMinutes ?? 0)}
             onChange={(event) => {
               const minutes = Math.round(Number(event.target.value));
@@ -668,7 +668,7 @@ function SunTriggerFields(props: {
             max={90}
             hint={t(
               'library.triggerFields.aboveTheHorizonNegative',
-              'Above the horizon; negative is below it.',
+              'Degrees above horizon (negative for below).',
             )}
             value={String(trigger.elevation ?? 0)}
             onChange={(event) => {
@@ -682,10 +682,10 @@ function SunTriggerFields(props: {
           />
           <div className="flex flex-col gap-1.5">
             <span className="text-caption font-medium text-foreground-muted">
-              {t('library.triggerFields.going', 'Going')}
+              {t('library.triggerFields.going', 'Direction')}
             </span>
             <Segmented
-              label={t('library.triggerFields.going', 'Going')}
+              label={t('library.triggerFields.going', 'Direction')}
               size="compact"
               options={[
                 { value: 'either', label: t('library.triggerFields.eitherWay', 'Either way') },
@@ -707,19 +707,19 @@ function SunTriggerFields(props: {
         {trigger.event === 'elevation_changed'
           ? t(
               'library.triggerFields.firesEachTimeThe',
-              'Fires each time the sun entity reports its elevation, about once a minute.',
+              'Triggers whenever sun elevation updates (about once a minute).',
             )
           : next === null
             ? house.position === null
               ? t(
                   'library.triggerFields.workedOutWhereThe',
-                  'Worked out where the house stands, once it has a position.',
+                  'Calculated from your home location once set.',
                 )
               : t(
                   'library.triggerFields.thisDoesNotHappen',
-                  'This does not happen where the house is.',
+                  "Does not occur at your home's location.",
                 )
-            : t('library.triggerFields.nextNextOnThe', "Next: {{next}}, on the house's clock.", {
+            : t('library.triggerFields.nextNextOnThe', 'Next: {{next}} (home time zone).', {
                 next: shortMoment(next, house.timeZone),
               })}
       </p>
@@ -803,7 +803,7 @@ function CalendarTriggerFields(props: {
           max={limit}
           hint={t(
             'library.triggerFields.calendarOffsetHint',
-            'Negative is before. An all-day event starts at midnight: -240 is 20:00 the day before.',
+            'Negative values trigger earlier. All-day events start at midnight (-240 is 20:00 the day before).',
           )}
           value={String(trigger.offsetMinutes)}
           onChange={(event) => {

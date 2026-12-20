@@ -121,8 +121,8 @@ export function IdentityIsland(props: IdentityIslandProps) {
     defaultValue_other: '{{count}} blocks',
   });
   const onTitle = isEnabled
-    ? t('automationTree.identity.onTitle', 'On: it runs when its triggers fire')
-    : t('automationTree.identity.offTitle', 'Off: its triggers are ignored');
+    ? t('automationTree.identity.onTitle', 'Enabled: runs when triggered')
+    : t('automationTree.identity.offTitle', 'Disabled: triggers are ignored');
 
   let status: {
     readonly tone: 'cyan' | 'danger' | 'neutral' | ReturnType<typeof runOutcome>['tone'];
@@ -160,7 +160,7 @@ export function IdentityIsland(props: IdentityIslandProps) {
 
   return (
     <Island
-      label={t('automationTree.identity.label', 'The automation')}
+      label={t('automationTree.identity.label', 'Automation')}
       className="absolute top-4 left-[calc(var(--rail-inset,0px)+16px)] z-10 pr-2"
     >
       <IconButton
@@ -195,7 +195,7 @@ export function IdentityIsland(props: IdentityIslandProps) {
       <IslandDivider />
       <span
         className="flex items-center gap-2"
-        title={isNew ? t('automationTree.identity.saveFirst', 'Save it first') : onTitle}
+        title={isNew ? t('automationTree.identity.saveFirst', 'Save first') : onTitle}
       >
         <Switch
           size="small"
@@ -207,8 +207,8 @@ export function IdentityIsland(props: IdentityIslandProps) {
         />
         <span className="min-w-5.5 text-ui-sm text-foreground-muted">
           {isEnabled
-            ? t('automationTree.identity.on', 'On')
-            : t('automationTree.identity.off', 'Off')}
+            ? t('automationTree.identity.on', 'Enabled')
+            : t('automationTree.identity.off', 'Disabled')}
         </span>
       </span>
     </Island>

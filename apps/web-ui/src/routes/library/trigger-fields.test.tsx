@@ -17,7 +17,7 @@ describe('TriggerFields, the quietest time', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Quietest' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Quietest time' }));
 
     expect(onChange).toHaveBeenCalledWith({ type: 'quiet' });
   });

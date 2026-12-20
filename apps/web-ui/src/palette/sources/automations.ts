@@ -39,8 +39,8 @@ export function automationItems(
       icon: { kind: 'ui', id: 'zap' },
       isName: true,
       state: automation.isEnabled
-        ? { text: translate('palette.on', 'On'), isQuiet: false }
-        : { text: translate('palette.off', 'Off'), isQuiet: true },
+        ? { text: translate('palette.on', 'Enabled'), isQuiet: false }
+        : { text: translate('palette.off', 'Disabled'), isQuiet: true },
       ...(isMissing ? { warning: missing } : {}),
       isDimmed: !automation.isEnabled,
       primary: goTo(`/automations/${automation.id}`),

@@ -142,7 +142,7 @@ export function ActionList(props: ActionListProps) {
           pickerTitle={t('automation.actionBlocks.addAnAction', 'Add an action')}
           pickerDescription={t(
             'automation.actionBlocks.somethingToDoOrActions',
-            'Something to do, or a block that holds other actions.',
+            'An action or control block.',
           )}
           groups={ACTION_CHOICE_GROUPS}
           onPick={(type) => {
@@ -263,7 +263,7 @@ function ActionBlock(props: ActionBlockProps) {
       (isForEach
         ? t('automation.actionBlocks.forEachIsNot', 'For each is not available yet')
         : action.type === 'stop'
-          ? t('automation.actionBlocks.stopHasNothingTo', 'Stop has nothing to do on its own')
+          ? t('automation.actionBlocks.stopHasNothingTo', 'Stop cannot be tested on its own')
           : undefined),
   });
   const missing =
@@ -417,7 +417,17 @@ function actionContent(
               size="compact"
               value={action.entityId}
               onChange={(entityId) => {
-                onChange({ ...action, entityId: partialEntityId(entityId) });
+                const nextEntityId = partialEntityId(entityId);
+
+                if (nextEntityId === action.entityId) {
+                  return;
+                }
+
+                onChange({
+                  ...action,
+                  entityId: nextEntityId,
+                  cases: [{ value: '', actions: [] }],
+                });
               }}
             />
           </div>
@@ -579,7 +589,7 @@ function actionContent(
                 <p className="text-ui-sm text-warning">
                   {translate(
                     'automation.actionBlocks.forEachIsNot2',
-                    'For each is not available yet: a run that reaches this block records it as failed. Repeat a number of times instead.',
+                    'For each is not available yet: reaching this block fails the run. Repeat a fixed number of times instead.',
                   )}
                 </p>
               </>
@@ -617,7 +627,7 @@ function actionContent(
             action.type === 'while'
               ? translate(
                   'automation.actionBlocks.checksFirstRunsWhile',
-                  'Checks first, runs while they all hold, and checks again each time round.',
+                  'Checks first, repeats while all match, and re-checks each iteration.',
                 )
               : translate(
                   'automation.actionBlocks.runsOnceBeforeIt2',
@@ -748,7 +758,7 @@ function actionContent(
           <p className="text-ui-sm text-foreground-subtle">
             {translate(
               'automation.actionBlocks.nothingAfterThisBlock',
-              'Nothing after this block runs. The automation is not turned off.',
+              'Stops the run here. The automation stays enabled.',
             )}
           </p>
         ),
@@ -764,7 +774,7 @@ function actionContent(
               path={`${path}.conditions`}
               note={translate(
                 'automation.actionBlocks.runWaitsHereUntil',
-                'The run waits here until they all hold.',
+                'Waits until all conditions are met.',
               )}
               onChange={(conditions) => {
                 onChange({ ...action, conditions: [...conditions] });
@@ -772,11 +782,11 @@ function actionContent(
             />
             <div className="grid gap-3 sm:grid-cols-2">
               <DurationField
-                label={translate('automation.actionBlocks.giveUpAfter', 'Give up after')}
+                label={translate('automation.actionBlocks.giveUpAfter', 'Timeout')}
                 maxMs={WEEK_MS}
                 hint={translate(
                   'automation.actionBlocks.thenTheRunCarries',
-                  'Then the run carries on.',
+                  'Then continues with the next block.',
                 )}
                 value={action.timeoutMs}
                 onChange={(timeoutMs) => {
@@ -805,11 +815,11 @@ function actionContent(
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               <DurationField
-                label={translate('automation.actionBlocks.giveUpAfter', 'Give up after')}
+                label={translate('automation.actionBlocks.giveUpAfter', 'Timeout')}
                 maxMs={WEEK_MS}
                 hint={translate(
                   'automation.actionBlocks.thenTheRunCarries',
-                  'Then the run carries on.',
+                  'Then continues with the next block.',
                 )}
                 value={action.timeoutMs}
                 onChange={(timeoutMs) => {

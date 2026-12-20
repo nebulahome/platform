@@ -93,7 +93,7 @@ export function PackagePageFrame(props: PackagePageFrameProps) {
   let body: ReactNode;
 
   if (isPending) {
-    body = <DetailPlaceholder>{t('library.library.reading', 'Reading…')}</DetailPlaceholder>;
+    body = <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>;
   } else if (hasError) {
     body = <Refusal>{toMessage(error)}</Refusal>;
   } else {

@@ -67,7 +67,7 @@ export function WebhookFields(props: {
         label={t('library.webhookFields.address', 'Address')}
         hint={t(
           'library.webhookFields.keepItSecret',
-          'Anyone with this address can start the automation: keep it like a password. A new address stops the old one at once.',
+          'Anyone with this address can trigger this automation. Regenerating it immediately invalidates the old address.',
         )}
       >
         {(ids) => (
@@ -84,7 +84,7 @@ export function WebhookFields(props: {
               }}
             />
             <IconButton
-              label={t('library.webhookFields.newAddress', 'Make a new address')}
+              label={t('library.webhookFields.newAddress', 'Regenerate address')}
               size="small"
               onClick={() => {
                 setCopied(false);

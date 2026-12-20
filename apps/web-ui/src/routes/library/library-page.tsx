@@ -166,10 +166,10 @@ export function LibraryPage(props: LibraryPageProps) {
 
         {isPending ? (
           empty === undefined ? (
-            <DetailPlaceholder>{t('library.library.reading', 'Reading…')}</DetailPlaceholder>
+            <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>
           ) : (
             <p role="status" className="py-16 text-center text-ui text-foreground-subtle">
-              {t('library.library.reading', 'Reading…')}
+              {t('library.library.reading', 'Loading…')}
             </p>
           )
         ) : null}

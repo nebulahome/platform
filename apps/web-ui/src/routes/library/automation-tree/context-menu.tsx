@@ -66,13 +66,13 @@ export function BlockContextMenu(props: BlockContextMenuProps) {
     },
     isTesting
       ? {
-          label: t('automationTree.menu.stopTest', 'Stop the test'),
+          label: t('automationTree.menu.stopTest', 'Stop test'),
           icon: 'square',
           onSelect: test.stop,
         }
       : {
           label: isCheck
-            ? t('automationTree.panel.checkNow', 'Check now')
+            ? t('automationTree.panel.checkNow', 'Check')
             : t('automationTree.panel.test', 'Test'),
           icon: isCheck ? 'flask-conical' : 'play',
           disabled: untestable !== undefined,
@@ -145,7 +145,7 @@ export function BlockContextMenu(props: BlockContextMenuProps) {
 
   return (
     <ContextMenu
-      label={t('automationTree.menu.label', 'The block')}
+      label={t('automationTree.menu.label', 'Block actions')}
       heading={faceOf(place.block, place.family, house.names).summary}
       items={items}
       at={target.at}

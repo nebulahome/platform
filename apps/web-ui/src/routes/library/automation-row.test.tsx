@@ -121,7 +121,7 @@ describe('AutomationRow', () => {
       missing: { entities: [entity('light.porch')], areas: [], tags: [] },
     });
 
-    expect(screen.getByText(/does not have: it does not run/u)).toBeTruthy();
+    expect(screen.getByText(/missing entity: cannot run/u)).toBeTruthy();
     expect(screen.queryByText('Warm light when someone comes in after sunset.')).toBeNull();
   });
 
@@ -179,7 +179,7 @@ describe('AutomationRow', () => {
 
   it('turns it off and on from its switch', () => {
     const { onToggle } = renderRow(AUTOMATION);
-    const on = screen.getByRole('switch', { name: 'Evening lights on' });
+    const on = screen.getByRole('switch', { name: 'Evening lights enabled' });
 
     expect(on.getAttribute('aria-checked')).toBe('true');
 
@@ -191,9 +191,9 @@ describe('AutomationRow', () => {
   it('keeps the switch from somebody who may not change it', () => {
     renderRow(AUTOMATION, { canWrite: false });
 
-    expect(screen.getByRole('switch', { name: 'Evening lights on' }).hasAttribute('disabled')).toBe(
-      true,
-    );
+    expect(
+      screen.getByRole('switch', { name: 'Evening lights enabled' }).hasAttribute('disabled'),
+    ).toBe(true);
   });
 
   it('holds its choices in its menu, and in a right-click on the row', () => {

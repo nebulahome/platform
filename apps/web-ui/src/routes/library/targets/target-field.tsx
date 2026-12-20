@@ -133,11 +133,11 @@ function TargetFieldView(props: TargetFieldViewProps) {
           (directory.error === null
             ? t(
                 'library.entityField.nothingAdoptedYetSo',
-                'Nothing adopted yet, so this is typed rather than chosen.',
+                'No entities available yet; enter the ID manually.',
               )
             : t(
                 'library.entityField.entitiesCouldNotBe',
-                'The entities could not be read, so this is typed rather than chosen.',
+                'Could not load entities; enter the ID manually.',
               ))
         }
         onChange={(event) => {

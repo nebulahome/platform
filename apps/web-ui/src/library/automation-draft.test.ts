@@ -81,8 +81,21 @@ describe('toKey', () => {
     expect(toKey('  Hallway!  ')).toBe('hallway');
   });
 
-  it('gives back nothing when there is nothing usable', () => {
-    expect(toKey('!!!')).toBe('');
+  it('falls back to automation when there is nothing usable', () => {
+    expect(toKey('!!!')).toBe('automation');
+    expect(toKey('')).toBe('automation');
+  });
+
+  it('always produces a valid key for digit-led, single-character, and long names', () => {
+    expect(toKey('1st floor')).toBe('a_1st_floor');
+    expect(toKey('A')).toBe('a_1');
+    expect(toKey('1')).toBe('a_1');
+    expect(toKey('a'.repeat(80))).toBe('a'.repeat(63));
+    expect(toKey(`1${'x'.repeat(80)}`)).toHaveLength(63);
+
+    for (const sample of ['1st floor', 'A', '1', '!!!', '', 'a'.repeat(80)]) {
+      expect(toKey(sample)).toMatch(/^[a-z][a-z0-9_]{1,62}$/u);
+    }
   });
 });
 
@@ -113,7 +126,7 @@ describe('toCreate', () => {
     expect(result.ok).toBe(false);
 
     if (!result.ok) {
-      expect(result.problems.join(' ')).toContain('key');
+      expect(result.problems.join(' ')).toMatch(/key/iu);
     }
   });
 
@@ -359,6 +372,19 @@ describe('block helpers', () => {
     expect(rebuilt).toEqual({ ...before, from: '09:00' });
   });
 
+  it('removes isNot instead of restoring it when explicitly turned off', () => {
+    const before = {
+      type: 'time' as const,
+      from: '08:00',
+      name: 'Mornings',
+      isNot: true,
+    };
+    const cleared = keepMeta(before, { type: 'time' as const, from: '08:00', isNot: false });
+
+    expect(cleared).toEqual({ type: 'time', from: '08:00', name: 'Mornings' });
+    expect('isNot' in cleared).toBe(false);
+  });
+
   it('drops a field rather than writing it as undefined', () => {
     const block = { type: 'time' as const, from: '08:00', to: '10:00' };
 
@@ -374,7 +400,7 @@ describe('what a problem reads like', () => {
 
     if (!result.ok) {
       // Not `then › 0 › sceneKey`: the screen says Then, and its first block is block 1.
-      expect(result.problems[0]).toBe('Then › block 1 › sceneKey: needs a value');
+      expect(result.problems[0]).toBe('Then › block 1 › sceneKey: requires a value');
     }
   });
 

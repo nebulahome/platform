@@ -235,9 +235,7 @@ describe('TargetField', () => {
     const { onChange } = renderField({ pick: PICK.entity }, emptyClient);
     const input = screen.getByRole('textbox', { name: 'Target' });
 
-    expect(
-      screen.getByText('Nothing adopted yet, so this is typed rather than chosen.'),
-    ).toBeTruthy();
+    expect(screen.getByText('No entities available yet; enter the ID manually.')).toBeTruthy();
     fireEvent.change(input, { target: { value: 'light.future' } });
     expect(onChange).toHaveBeenCalledWith({ kind: 'entity', entityId: 'light.future' }, []);
   });

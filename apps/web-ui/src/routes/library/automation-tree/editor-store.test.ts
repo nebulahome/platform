@@ -1,11 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 
+import { blockIdOf } from '@/lib/block-ids';
 import { emptyDraft, type AutomationDraft } from '@/library/automation-draft';
 import {
   createEditorStore,
   isDirty,
+  PANEL_WIDTH,
   UNDO_STEPS,
 } from '@/routes/library/automation-tree/editor-store';
+
+beforeEach(() => {
+  globalThis.sessionStorage.clear();
+});
 
 /**
  * A draft renamed.
@@ -63,16 +69,42 @@ describe('the editor store', () => {
     expect(isDirty(store.getState())).toBe(true);
   });
 
-  it('clears tests on an edit, and keeps the selection unless told', () => {
-    const store = createEditorStore(emptyDraft());
+  it('clears tests on an edit, and keeps the selection unless told or gone', () => {
+    const trigger = { type: 'manual' as const };
+    const id = blockIdOf(trigger);
+    const store = createEditorStore({ ...emptyDraft(), triggers: [trigger] });
 
-    store.getState().select('block-1');
-    store.getState().setTests(new Map([['block-1', 'worked']]), null);
+    store.getState().select(id);
+    store.getState().setTests(new Map([[id, 'worked']]), null);
     store.getState().edit(rename('a'), { born: ['block-2'] });
     expect(store.getState().tests.size).toBe(0);
-    expect(store.getState().selectedId).toBe('block-1');
+    expect(store.getState().selectedId).toBe(id);
     expect(store.getState().born.has('block-2')).toBe(true);
     store.getState().edit(rename('b'), { select: null });
+    expect(store.getState().selectedId).toBeNull();
+  });
+
+  it('clears selection when edit, undo, or redo removes the selected block', () => {
+    const store = createEditorStore(emptyDraft());
+    const added = { type: 'manual' as const };
+    const id = blockIdOf(added);
+
+    // Selecting a block that disappears on undo clears the selection.
+    store.getState().edit((draft) => ({ ...draft, triggers: [added] }), { select: id });
+    expect(store.getState().selectedId).toBe(id);
+    store.getState().undo();
+    expect(store.getState().selectedId).toBeNull();
+
+    // Selecting a block that disappears on edit clears the selection.
+    store.getState().redo();
+    store.getState().select(id);
+    store.getState().edit((draft) => ({ ...draft, triggers: [] }));
+    expect(store.getState().selectedId).toBeNull();
+
+    // Selecting a block that disappears on redo clears the selection.
+    store.getState().undo();
+    store.getState().select(id);
+    store.getState().redo();
     expect(store.getState().selectedId).toBeNull();
   });
 
@@ -108,5 +140,32 @@ describe('typing in one field', () => {
     expect(store.getState().past).toHaveLength(3);
     store.getState().undo();
     expect(store.getState().draft.name).toBe('x');
+  });
+});
+
+describe('panel width', () => {
+  it('reads, rounds, clamps, and persists panelWidth in sessionStorage', () => {
+    const store = createEditorStore(emptyDraft());
+
+    expect(store.getState().panelWidth).toBe(PANEL_WIDTH.default);
+    expect(store.getState().isPanelResizing).toBe(false);
+
+    store.getState().setPanelWidth(420.6);
+    expect(store.getState().panelWidth).toBe(421);
+    expect(globalThis.sessionStorage.getItem('nebulahome.automation-tree.panel-width')).toBe('421');
+
+    store.getState().setPanelWidth(999);
+    expect(store.getState().panelWidth).toBe(PANEL_WIDTH.max);
+
+    store.getState().setPanelWidth(100);
+    expect(store.getState().panelWidth).toBe(PANEL_WIDTH.min);
+
+    store.getState().setPanelResizing(true);
+    expect(store.getState().isPanelResizing).toBe(true);
+
+    globalThis.sessionStorage.setItem('nebulahome.automation-tree.panel-width', '500.2');
+    const reopened = createEditorStore(emptyDraft());
+
+    expect(reopened.getState().panelWidth).toBe(500);
   });
 });

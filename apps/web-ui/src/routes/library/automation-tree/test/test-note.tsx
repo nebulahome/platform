@@ -41,9 +41,9 @@ function wentOf(
   switch (action.type) {
     case 'if': {
       return ran('then')
-        ? t('automationTree.test.wentThen', 'It went to Then')
+        ? t('automationTree.test.wentThen', 'Went to Then')
         : ran('else')
-          ? t('automationTree.test.wentElse', 'It went to Else')
+          ? t('automationTree.test.wentElse', 'Went to Else')
           : null;
     }
     case 'switch': {
@@ -52,24 +52,24 @@ function wentOf(
 
       return value === undefined
         ? ran('default')
-          ? t('automationTree.test.wentTo', 'It went to “{{branch}}”', {
+          ? t('automationTree.test.wentTo', 'Went to “{{branch}}”', {
               branch: t('automationTree.branches.otherwise', 'Otherwise'),
             })
           : null
-        : t('automationTree.test.wentTo', 'It went to “{{branch}}”', { branch: caseLabel(value) });
+        : t('automationTree.test.wentTo', 'Went to “{{branch}}”', { branch: caseLabel(value) });
     }
     case 'parallel': {
       return t('automationTree.test.ranBranches', {
         count: [...action.branches.keys()].filter((at) => ran(`branches.${String(at)}`)).length,
-        defaultValue_one: 'It ran {{count}} branch',
-        defaultValue_other: 'It ran {{count}} branches',
+        defaultValue_one: 'Ran {{count}} branch',
+        defaultValue_other: 'Ran {{count}} branches',
       });
     }
     case 'for':
     case 'while':
     case 'do_while':
     case 'sequence': {
-      return t('automationTree.test.ranOnce', 'It ran once');
+      return t('automationTree.test.ranOnce', 'Ran once');
     }
     default: {
       return null;
@@ -103,19 +103,19 @@ export function TestNote(props: { readonly id: string }) {
   if (!isTested) {
     words =
       tag.outcome === 'worked'
-        ? t('automationTree.test.workedLast', 'Worked in the last test.')
+        ? t('automationTree.test.workedLast', 'Passed in last test.')
         : tag.outcome === 'failed'
-          ? t('automationTree.test.failedLast', 'Failed in the last test: {{reason}}.', {
+          ? t('automationTree.test.failedLast', 'Failed in last test: {{reason}}.', {
               reason: tag.reason ?? '—',
             })
-          : t('automationTree.test.skippedLast', 'Skipped in the test: a test does not wait.');
+          : t('automationTree.test.skippedLast', 'Skipped in test: tests skip waits.');
   } else if (tag.outcome === 'skipped') {
     words = t(
       'automationTree.test.skippedTested',
-      'Skipped: a test does not wait. The blocks after it would run now.',
+      'Skipped: tests skip waits. Following blocks would run immediately.',
     );
   } else if (tag.outcome === 'failed') {
-    words = t('automationTree.test.failedTested', 'The test failed: {{reason}}.', {
+    words = t('automationTree.test.failedTested', 'Test failed: {{reason}}.', {
       reason: tag.reason ?? '—',
     });
   } else {
@@ -146,7 +146,7 @@ export function TestNote(props: { readonly id: string }) {
           }),
     ].filter((part): part is string => part !== null);
 
-    words = t('automationTree.test.workedTested', 'The test worked in {{seconds}} s.{{more}}', {
+    words = t('automationTree.test.workedTested', 'Test passed in {{seconds}} s.{{more}}', {
       seconds: reply === null ? '—' : (reply.durationMs / 1000).toFixed(1),
       more: extra.length === 0 ? '' : ` ${extra.join(', ')}.`,
     });

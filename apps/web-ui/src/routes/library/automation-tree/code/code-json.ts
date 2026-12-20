@@ -163,7 +163,7 @@ export function readCode(text: string): CodeCheck {
       ok: false,
       message: translate(
         'automationTree.code.needsLists',
-        'It needs a "triggers" list and a "then" list.',
+        'Requires both "triggers" and "then" arrays.',
       ),
     };
   }

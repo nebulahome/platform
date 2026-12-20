@@ -96,7 +96,7 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
           })}
           note={t(
             'automationPanels.now.sceneNote',
-            'If some of them do not answer, the run still goes on.',
+            'Continues even if some entities do not respond.',
           )}
         />
       );
@@ -114,18 +114,15 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
           icon={<AppIcon id="zap" size={19} />}
           label={t('automationPanels.now.itStarts', 'It starts')}
           value={target.name}
-          note={t('automationPanels.now.startsNote', 'This run carries on without waiting for it.')}
+          note={t('automationPanels.now.startsNote', 'This run continues without waiting.')}
         />
       ) : (
         <NowCard
           tone="warning"
           icon={<AppIcon id="triangle-alert" size={19} />}
-          label={t('automationPanels.now.isOff', 'It is off')}
+          label={t('automationPanels.now.isOff', 'Disabled')}
           value={target.name}
-          note={t(
-            'automationPanels.now.offNote',
-            'When this block runs it is skipped, and the run goes on.',
-          )}
+          note={t('automationPanels.now.offNote', 'Skipped when reached; the run continues.')}
         />
       );
     }
@@ -138,7 +135,7 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
           value={formatDuration(action.durationMs)}
           note={t(
             'automationPanels.now.waitNote',
-            'Then the next block runs. The run stays open meanwhile.',
+            'Continues with the next block afterward. The run stays open.',
           )}
         />
       );
@@ -156,7 +153,7 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
               ? t('automationPanels.now.goOn', 'It would go on at once')
               : t('automationPanels.now.wouldWait', 'It would wait')
           }
-          note={t('automationPanels.now.upTo', 'Up to {{time}}; then the run goes on.', {
+          note={t('automationPanels.now.upTo', 'Up to {{time}}, then continues.', {
             time: formatDuration(action.timeoutMs),
           })}
         />
@@ -167,9 +164,9 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
         <NowCard
           tone="lane"
           icon={<AppIcon id="hourglass" size={19} />}
-          label={t('automationPanels.now.waitsUntil', 'It waits until')}
+          label={t('automationPanels.now.waitsUntil', 'Waits until')}
           value={faceOf(action.trigger, 'trigger', house.names).summary}
-          note={t('automationPanels.now.upTo', 'Up to {{time}}; then the run goes on.', {
+          note={t('automationPanels.now.upTo', 'Up to {{time}}, then continues.', {
             time: formatDuration(action.timeoutMs),
           })}
         />
@@ -182,7 +179,10 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
           icon={<AppIcon id="triangle-alert" size={19} />}
           label={t('automationPanels.now.notYet', 'Not available yet')}
           value={t('automationPanels.now.runFails', 'A run that reaches it fails')}
-          note={t('automationPanels.now.notifyNote', 'Keep it off until notifications arrive.')}
+          note={t(
+            'automationPanels.now.notifyNote',
+            'Keep it disabled until notifications are available.',
+          )}
         />
       );
     }
@@ -323,10 +323,7 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
                 ? t('automationPanels.now.nothingRuns', 'Nothing would run')
                 : t('automationPanels.now.runsOnce', 'It would run once')
           }
-          note={t(
-            'automationPanels.now.loopNote',
-            'It stops after 10 000 rounds, and the block fails.',
-          )}
+          note={t('automationPanels.now.loopNote', 'Stops and fails after 10,000 iterations.')}
         />
       );
     }
@@ -339,7 +336,7 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
           value={countWords(action.actions, t)}
           note={t(
             'automationPanels.now.sequenceNote',
-            'In order, as one block: name it, move it or turn it off together.',
+            'Runs in order as one block: name, move, or disable it together.',
           )}
         />
       );
@@ -355,7 +352,7 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
           })}
           note={t(
             'automationPanels.now.parallelNote',
-            'The run goes on when all have finished. The first to fail stops the others.',
+            'Continues when all branches finish. The first failure stops the others.',
           )}
         />
       );
@@ -366,10 +363,10 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
           tone="lane"
           icon={<AppIcon id="octagon-x" size={19} />}
           label={t('automationPanels.now.itEnds', 'It ends')}
-          value={t('automationPanels.now.runAsDone', 'The run, as done')}
+          value={t('automationPanels.now.runAsDone', 'Run finishes as completed')}
           note={t(
             'automationPanels.now.stopNote',
-            'Nothing after it runs. The automation stays on; in a Parallel branch every branch ends.',
+            'Nothing after it runs. The automation stays enabled; in Parallel, all branches stop.',
           )}
         />
       );

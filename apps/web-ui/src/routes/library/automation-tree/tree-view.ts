@@ -81,12 +81,14 @@ export type TreeView = {
  *
  * @param bounds - The box round the tree.
  * @param isPanelOpen - Whether the panel covers the canvas's right.
+ * @param panelWidth - Width of the right panel in pixels.
  * @returns What moves it.
  */
-export function useTreeView(bounds: ViewBox, isPanelOpen: boolean): TreeView {
+export function useTreeView(bounds: ViewBox, isPanelOpen: boolean, panelWidth = 360): TreeView {
   const flow = useReactFlow();
   const store = useStoreApi();
   const isReduced = useReducedMotion();
+  const panelRoom = panelWidth + 32;
 
   const area = useCallback((): ViewBox => {
     const { width, height, domNode } = store.getState();
@@ -98,10 +100,10 @@ export function useTreeView(bounds: ViewBox, isPanelOpen: boolean): TreeView {
     return {
       x: rail,
       y: TOP_ROOM,
-      width: width - rail - (isPanelOpen ? PANEL_ROOM : 0),
+      width: width - rail - (isPanelOpen ? panelRoom : 0),
       height: height - TOP_ROOM,
     };
-  }, [store, isPanelOpen]);
+  }, [store, isPanelOpen, panelRoom]);
 
   const goTo = useCallback(
     (x: number, y: number, zoom: number, ms: number = VIEW_MS.zoom): void => {

@@ -280,33 +280,13 @@ export function AutomationsPage() {
       updateAutomation(change.automation.id, { isEnabled: change.isEnabled }),
 
     /**
-     * Keeps the editor's copy current, and says it, with a way back.
+     * Keeps the editor's copy current.
      *
      * @param saved - The automation as it now stands.
-     * @param change - What was asked.
      */
-    onSuccess: (saved, change) => {
+    onSuccess: (saved) => {
       // The editor reads the automation under its own key, and opens on whatever that holds.
       queryClient.setQueryData([...LIBRARY_QUERY_KEYS.automations, saved.id], saved);
-      toast.info({
-        title: change.isEnabled
-          ? t('automationList.turnedOn', '{{name}} turned on', { name: saved.name })
-          : t('automationList.turnedOff', '{{name}} turned off', { name: saved.name }),
-        message: change.isEnabled
-          ? t('automationList.turnedOnNote', 'It runs whenever its triggers fire.')
-          : t(
-              'automationList.turnedOffNote',
-              'Its triggers are ignored until you turn it on. Run now still works.',
-            ),
-        action: {
-          label: t('common.undo', 'Undo'),
-          /** Turns it back the way it was. */
-          onSelect: () => {
-            setBusyId(saved.id);
-            toggle.mutate({ automation: saved, isEnabled: !change.isEnabled });
-          },
-        },
-      });
     },
 
     /**
@@ -371,7 +351,7 @@ export function AutomationsPage() {
         title: t('automationList.deleted', '{{name}} deleted', { name: automation.name }),
         message: t(
           'library.automations.itStopsRunningAtHistory',
-          'Its past runs stay in the history until they expire.',
+          'Past runs remain in history until they expire.',
         ),
       });
     },
@@ -444,7 +424,7 @@ export function AutomationsPage() {
         title: t('automationList.duplicated', 'Duplicated'),
         message: t(
           'automationList.duplicatedNote',
-          '“{{name}}” starts off, so the two don’t run twice.',
+          '“{{name}}” starts disabled so the two do not run twice.',
           { name },
         ),
         action: {
@@ -462,7 +442,7 @@ export function AutomationsPage() {
       });
     } catch (error: unknown) {
       toast.error({
-        title: t('automationList.notDuplicated', 'It was not copied'),
+        title: t('automationList.notDuplicated', 'Could not duplicate automation'),
         message: toMessage(error),
       });
     }
@@ -597,7 +577,7 @@ export function AutomationsPage() {
         }),
         message: t(
           'automationList.importedNote',
-          'They run as the file says: turn off any you want to check first.',
+          'Imported automations keep their saved state: disable any you want to review first.',
         ),
       });
     } else {
@@ -644,8 +624,8 @@ export function AutomationsPage() {
               summary={[
                 t('automationList.onCount', {
                   count: onCount,
-                  defaultValue_one: '{{count}} on',
-                  defaultValue_other: '{{count}} on',
+                  defaultValue_one: '{{count}} enabled',
+                  defaultValue_other: '{{count}} enabled',
                 }),
               ]}
               tools={
@@ -730,7 +710,7 @@ export function AutomationsPage() {
                     )}
                     description={t(
                       'library.automations.automationLetsTheHouse',
-                      'An automation lets the house act on its own. You choose what starts it, what it checks first and what it does next, like turning on the lights at sunset or switching off the heating when a window opens.',
+                      'Automate your home by choosing what triggers an action, which conditions must match, and what happens next - for example, turning on lights at sunset or turning off heating when a window opens.',
                     )}
                     action={
                       canWrite ? (
@@ -799,7 +779,7 @@ export function AutomationsPage() {
                       {t('automationList.lastRuns', 'Last runs')}
                     </span>
                     {sortCell('mode', t('library.automations.mode', 'Mode'), 'hidden md:flex')}
-                    {sortCell('enabled', t('automationList.on', 'On'))}
+                    {sortCell('enabled', t('automationList.on', 'Enabled'))}
                     <span />
                   </>
                 }
@@ -865,7 +845,7 @@ export function AutomationsPage() {
                 }
                 description={t(
                   'library.automations.itStopsRunningAt',
-                  'It stops running at once. Its past runs stay in the history until they expire.',
+                  'Stops running immediately. Past runs remain in history until they expire.',
                 )}
                 confirmLabel={t('common.delete', 'Delete')}
                 onConfirm={() => {

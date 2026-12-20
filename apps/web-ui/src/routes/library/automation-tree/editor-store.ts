@@ -15,9 +15,16 @@ import { createContext, createElement, useContext, type ReactNode } from 'react'
 import { createStore, useStore, type StoreApi } from 'zustand';
 
 import type { AutomationDraft } from '@/library/automation-draft';
+import { findBlock } from '@/routes/library/automation-tree/document-ops';
 
 /** How many edits Undo goes back through. */
 export const UNDO_STEPS = 100;
+
+/** The right panel's width bounds and default, in pixels. */
+export const PANEL_WIDTH = { min: 360, max: 580, default: 360 } as const;
+
+/** Session storage key holding the user's chosen panel width. */
+const PANEL_WIDTH_STORAGE_KEY = 'nebulahome.automation-tree.panel-width';
 
 /** What a test of a block said of it: running, or how it ended. */
 export type TestTag = 'testing' | 'worked' | 'failed' | 'skipped';
@@ -81,6 +88,12 @@ export type EditorState = {
   /** History's period, in days, and which runs it shows. */
   readonly historyDays: HistoryDays;
   readonly historyFilter: HistoryFilter;
+
+  /** The right panel's width, in pixels. */
+  readonly panelWidth: number;
+
+  /** Whether the right panel's resize edge is currently being dragged. */
+  readonly isPanelResizing: boolean;
 };
 
 /** The periods History looks back over, in days. */
@@ -167,6 +180,12 @@ export type EditorActions = {
     readonly days?: HistoryDays;
     readonly filter?: HistoryFilter;
   }) => void;
+
+  /** Sets the right panel's width, rounded, clamped, and persisted for the session. */
+  readonly setPanelWidth: (width: number) => void;
+
+  /** Sets whether the right panel's resize edge is currently being dragged. */
+  readonly setPanelResizing: (isResizing: boolean) => void;
 };
 
 /** The store. */
@@ -200,6 +219,35 @@ function pushed(list: readonly AutomationDraft[], item: AutomationDraft): Automa
 }
 
 /**
+ * Rounds and clamps a panel width into {@link PANEL_WIDTH}.
+ *
+ * @param width - Candidate width in pixels.
+ * @returns The clamped integer width, or the default when non-finite.
+ */
+function clampPanelWidth(width: number): number {
+  if (!Number.isFinite(width)) {
+    return PANEL_WIDTH.default;
+  }
+
+  return Math.min(PANEL_WIDTH.max, Math.max(PANEL_WIDTH.min, Math.round(width)));
+}
+
+/**
+ * Reads the persisted panel width from `sessionStorage`, falling back to {@link PANEL_WIDTH.default}.
+ *
+ * @returns Initial panel width in pixels.
+ */
+function readPanelWidth(): number {
+  try {
+    const raw = globalThis.sessionStorage.getItem(PANEL_WIDTH_STORAGE_KEY);
+
+    return raw === null ? PANEL_WIDTH.default : clampPanelWidth(Number(raw));
+  } catch {
+    return PANEL_WIDTH.default;
+  }
+}
+
+/**
  * Makes an editor's store.
  *
  * @param draft - The automation as it opens.
@@ -228,6 +276,8 @@ export function createEditorStore(
     codeText: null,
     historyDays: 7,
     historyFilter: 'all',
+    panelWidth: readPanelWidth(),
+    isPanelResizing: false,
 
     /**
      * Changes the document, keeping the version it replaces for Undo.
@@ -253,6 +303,13 @@ export function createEditorStore(
 
       lastCoalesce =
         options.coalesce === undefined ? null : { past, key: options.coalesce, at: now };
+      const nextSelectedId =
+        options.select !== undefined
+          ? options.select
+          : state.selectedId !== null && findBlock(next, state.selectedId) === null
+            ? null
+            : state.selectedId;
+
       set({
         draft: next,
         past,
@@ -260,13 +317,13 @@ export function createEditorStore(
         tests: NO_TESTS,
         testRun: null,
         born: options.born === undefined ? NO_BORN : new Set(options.born),
-        ...(options.select === undefined ? {} : { selectedId: options.select }),
+        ...(nextSelectedId === state.selectedId ? {} : { selectedId: nextSelectedId }),
       });
     },
 
     /** Goes back one edit. */
     undo: () => {
-      const { past, future, draft: current } = get();
+      const { past, future, draft: current, selectedId } = get();
       const previous = past.at(-1);
 
       if (previous !== undefined) {
@@ -277,13 +334,16 @@ export function createEditorStore(
           tests: NO_TESTS,
           testRun: null,
           born: NO_BORN,
+          ...(selectedId !== null && findBlock(previous, selectedId) === null
+            ? { selectedId: null }
+            : {}),
         });
       }
     },
 
     /** Goes forward one edit. */
     redo: () => {
-      const { past, future, draft: current } = get();
+      const { past, future, draft: current, selectedId } = get();
       const next = future.at(-1);
 
       if (next !== undefined) {
@@ -294,6 +354,9 @@ export function createEditorStore(
           tests: NO_TESTS,
           testRun: null,
           born: NO_BORN,
+          ...(selectedId !== null && findBlock(next, selectedId) === null
+            ? { selectedId: null }
+            : {}),
         });
       }
     },
@@ -417,6 +480,32 @@ export function createEditorStore(
         ...(change.days === undefined ? {} : { historyDays: change.days }),
         ...(change.filter === undefined ? {} : { historyFilter: change.filter }),
       });
+    },
+
+    /**
+     * Updates the right panel width, clamped to {@link PANEL_WIDTH} and saved in `sessionStorage`.
+     *
+     * @param width - Requested width in pixels.
+     */
+    setPanelWidth: (width) => {
+      const next = clampPanelWidth(width);
+
+      try {
+        globalThis.sessionStorage.setItem(PANEL_WIDTH_STORAGE_KEY, String(next));
+      } catch {
+        // Storage may be unavailable; still update in-memory state.
+      }
+
+      set({ panelWidth: next });
+    },
+
+    /**
+     * Records whether the user is dragging the panel's resize handle.
+     *
+     * @param isPanelResizing - Drag state.
+     */
+    setPanelResizing: (isPanelResizing) => {
+      set({ isPanelResizing });
     },
   }));
 }

@@ -358,7 +358,7 @@ export function SceneDialog(props: SceneDialogProps) {
           setName(next);
 
           if (isKeyFollowing) {
-            setKey(toKey(next));
+            setKey(next.trim() === '' ? '' : toKey(next));
           }
         }}
         icon={icon}

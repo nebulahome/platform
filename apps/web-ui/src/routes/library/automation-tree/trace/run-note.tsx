@@ -32,27 +32,24 @@ export function RunNote(props: { readonly id: string }) {
     <div className="mx-4 mb-3.5 animate-rise">
       {tag === undefined ? (
         <Note tone="neutral">
-          {t('automationTree.trace.notReached', 'Not reached in the run of {{when}}.', { when })}
+          {t('automationTree.trace.notReached', 'Not reached on {{when}}.', { when })}
         </Note>
       ) : tag.outcome === 'failed' ? (
         <Note tone="danger">
-          {t('automationTree.trace.failedHere', 'Failed here in the run of {{when}}: {{reason}}.', {
+          {t('automationTree.trace.failedHere', 'Failed here on {{when}}: {{reason}}.', {
             when,
             reason,
           })}
         </Note>
       ) : tag.outcome === 'stopped' ? (
         <Note tone="warning">
-          {t(
-            'automationTree.trace.stoppedHere',
-            'The run stopped here in the run of {{when}}: {{reason}}.',
-            { when, reason },
-          )}
+          {t('automationTree.trace.stoppedHere', 'Stopped here on {{when}}: {{reason}}.', {
+            when,
+            reason,
+          })}
         </Note>
       ) : (
-        <Note tone="success">
-          {t('automationTree.trace.ran', 'Ran in the run of {{when}}.', { when })}
-        </Note>
+        <Note tone="success">{t('automationTree.trace.ran', 'Ran on {{when}}.', { when })}</Note>
       )}
     </div>
   );

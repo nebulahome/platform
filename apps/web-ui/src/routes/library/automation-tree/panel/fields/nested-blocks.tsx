@@ -72,8 +72,8 @@ export function NestedConditions(props: NestedConditionsProps) {
               holds === null ? undefined : (
                 <BlockStatus tone={holds ? 'success' : 'neutral'}>
                   {holds
-                    ? t('automationPanels.nested.holds', 'Holds')
-                    : t('automationPanels.nested.notNow', 'Not now')}
+                    ? t('automationPanels.nested.holds', 'True')
+                    : t('automationPanels.nested.notNow', 'False')}
                 </BlockStatus>
               )
             }
@@ -116,10 +116,7 @@ export function NestedConditions(props: NestedConditionsProps) {
           setPicking(false);
         }}
         title={addLabel}
-        description={t(
-          'automationTree.picker.condition',
-          'Something that must hold before it acts.',
-        )}
+        description={t('automationTree.picker.condition', 'Must match before actions run.')}
         groups={canGroup ? CONDITION_CHOICE_GROUPS : CONDITION_CHOICE_GROUPS.slice(0, 1)}
         onPick={(type) => {
           const added = blankCondition(type);

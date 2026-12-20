@@ -8,23 +8,26 @@
  * uses. A header named Authorization is a password field: the server seals it on save and only
  * says it is kept from then on.
  */
-import type { ReactNode } from 'react';
+import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
   aliasScalarFromState,
+  expressionVariableNameSchema,
   HTTP_METHODS,
   type AutomationAction,
   type HttpBodyKind,
   type HttpHeader,
   type HttpMethod,
+  type TagColor,
 } from '@nebulahome/contracts';
 import {
   AppIcon,
   Badge,
-  CanvasPanelSection,
   Button,
+  CanvasPanelSection,
   cn,
+  FormMessage,
   IconButton,
   Segmented,
   SelectField,
@@ -137,6 +140,165 @@ function dropOnlyIntoTemplates(): void {
  */
 function isSecret(header: HttpHeader): boolean {
   return header.name.toLowerCase() === 'authorization';
+}
+
+/**
+ * Checks a candidate parameter name against the contract schema and existing sibling names.
+ *
+ * @param candidate - Lower-cased input string.
+ * @param taken - Names already used by other rows.
+ * @param t - Translation function.
+ * @returns Error message when invalid or duplicate, otherwise undefined.
+ */
+function parameterNameIssue(
+  candidate: string,
+  taken: ReadonlySet<string>,
+  t: ReturnType<typeof useTranslation>['t'],
+): string | undefined {
+  if (candidate === '') {
+    return t(
+      'library.httpRequestFields.nameEmpty',
+      'Name must start with a letter and cannot be empty.',
+    );
+  }
+
+  if (candidate === 'true' || candidate === 'false') {
+    return t('library.httpRequestFields.nameReserved', '"{{name}}" is a reserved word.', {
+      name: candidate,
+    });
+  }
+
+  if (!expressionVariableNameSchema.safeParse(candidate).success) {
+    return t(
+      'library.httpRequestFields.nameInvalid',
+      'Use lower-case letters, digits, and underscores (max 32), starting with a letter.',
+    );
+  }
+
+  if (taken.has(candidate)) {
+    return t('library.httpRequestFields.nameTaken', 'Another parameter already uses "{{name}}".', {
+      name: candidate,
+    });
+  }
+
+  return undefined;
+}
+
+/**
+ * One parameter row with local buffering for invalid intermediate variable names.
+ *
+ * @param props - Row data and callbacks.
+ * @param props.name - Committed variable name.
+ * @param props.entityId - Selected entity id.
+ * @param props.taken - Variable names used by sibling rows.
+ * @param props.color - Palette color assigned to this parameter.
+ * @param props.reading - Live reading value for display.
+ * @param props.onRename - Called only with valid, non-duplicate names.
+ * @param props.onEntityChange - Called when the entity changes.
+ * @param props.onRemove - Called when removing this row.
+ * @returns The row and any inline validation message beneath it.
+ */
+function ParameterRow(props: {
+  readonly name: string;
+  readonly entityId: string;
+  readonly taken: ReadonlySet<string>;
+  readonly color: TagColor;
+  readonly reading: ReturnType<typeof aliasScalarFromState>;
+  readonly onRename: (next: string) => void;
+  readonly onEntityChange: (entityId: string) => void;
+  readonly onRemove: () => void;
+}) {
+  const { name, entityId, taken, color, reading, onRename, onEntityChange, onRemove } = props;
+  const { t } = useTranslation();
+  const [draftName, setDraftName] = useState<string | null>(null);
+  const shown = draftName ?? name;
+  const issue = draftName === null ? undefined : parameterNameIssue(draftName, taken, t);
+
+  return (
+    <div className="flex flex-col gap-1">
+      <div className={cn(PARAMETER_COLUMNS, 'items-center')}>
+        <span className="relative">
+          {/* shortcut: HTML5 drag, so no touch screen; there the name is typed in braces. */}
+          <span
+            aria-hidden="true"
+            draggable
+            title={t('library.httpRequestFields.dragIntoText', 'Drag into address or body')}
+            className={cn(
+              'absolute inset-y-0 left-1.5 z-10 flex cursor-grab items-center active:cursor-grabbing',
+              VARIABLE_TEXT[color],
+            )}
+            onDragStart={(event) => {
+              // The browser drops the text where it is let go and tells React.
+              event.dataTransfer.setData('text/plain', `{{ ${name} }}`);
+              event.dataTransfer.effectAllowed = 'copy';
+              dropOnlyIntoTemplates();
+
+              if (event.currentTarget.parentElement !== null) {
+                event.dataTransfer.setDragImage(event.currentTarget.parentElement, 12, 12);
+              }
+            }}
+          >
+            <AppIcon id="grip-vertical" size={14} />
+          </span>
+          <TextField
+            label={t('library.httpRequestFields.name', 'Name')}
+            isLabelHidden
+            size="compact"
+            aria-invalid={issue !== undefined}
+            className={cn(
+              'pl-6 font-mono',
+              SOURCE_COLOR_CLASSES[color],
+              issue !== undefined ? 'border-danger focus-visible:border-danger' : undefined,
+            )}
+            value={shown}
+            onChange={(event) => {
+              const next = event.target.value.toLowerCase();
+
+              if (parameterNameIssue(next, taken, t) !== undefined) {
+                setDraftName(next);
+
+                return;
+              }
+
+              setDraftName(null);
+
+              if (next !== name) {
+                onRename(next);
+              }
+            }}
+            onBlur={() => {
+              setDraftName(null);
+            }}
+          />
+        </span>
+        <EntityField
+          label={t('library.httpRequestFields.entityForName', 'Entity for {{name}}', {
+            name,
+          })}
+          isLabelHidden
+          size="compact"
+          value={entityId}
+          onChange={onEntityChange}
+        />
+        <span className="truncate text-right font-mono text-caption text-foreground-muted">
+          {reading === undefined
+            ? '-'
+            : typeof reading === 'number'
+              ? numberFormat({ maximumFractionDigits: 2 }).format(reading)
+              : String(reading)}
+        </span>
+        <IconButton
+          label={t('library.httpRequestFields.removeName', 'Remove {{name}}', { name })}
+          variant="danger"
+          size="small"
+          onClick={onRemove}
+        >
+          <AppIcon id="x" size={13} />
+        </IconButton>
+      </div>
+      {issue === undefined ? null : <FormMessage tone="danger">{issue}</FormMessage>}
+    </div>
+  );
 }
 
 /**
@@ -285,7 +447,7 @@ export function HttpRequestFields(props: {
           </div>
         </div>,
         {
-          note: t('automationPanels.http.requestHint', 'Put a reading in it with {{ example }}.', {
+          note: t('automationPanels.http.requestHint', 'Insert a reading using {{ example }}.', {
             example: TOKEN_EXAMPLE,
           }),
         },
@@ -315,88 +477,37 @@ export function HttpRequestFields(props: {
           {variables.map(([name, entityId], index) => {
             const reading =
               entityId === '' ? undefined : aliasScalarFromState(house.stateOf(entityId));
+            const taken = new Set(
+              variables.filter((unused, at) => at !== index).map(([each]) => each),
+            );
 
             return (
-              <div key={rows.keyOf(index)} className={cn(PARAMETER_COLUMNS, 'items-center')}>
-                <span className="relative">
-                  {/* shortcut: HTML5 drag, so no touch screen; there the name is typed in braces. */}
-                  <span
-                    aria-hidden="true"
-                    draggable
-                    title={t(
-                      'library.httpRequestFields.dragIntoText',
-                      'Drag into the address or the body',
-                    )}
-                    className={cn(
-                      'absolute inset-y-0 left-1.5 z-10 flex cursor-grab items-center active:cursor-grabbing',
-                      VARIABLE_TEXT[sources[index]?.color ?? 'blue'],
-                    )}
-                    onDragStart={(event) => {
-                      // The browser drops the text where it is let go and tells React.
-                      event.dataTransfer.setData('text/plain', `{{ ${name} }}`);
-                      event.dataTransfer.effectAllowed = 'copy';
-                      dropOnlyIntoTemplates();
-
-                      if (event.currentTarget.parentElement !== null) {
-                        event.dataTransfer.setDragImage(event.currentTarget.parentElement, 12, 12);
-                      }
-                    }}
-                  >
-                    <AppIcon id="grip-vertical" size={14} />
-                  </span>
-                  <TextField
-                    label={t('library.httpRequestFields.name', 'Name')}
-                    isLabelHidden
-                    size="compact"
-                    className={cn(
-                      'pl-6 font-mono',
-                      SOURCE_COLOR_CLASSES[sources[index]?.color ?? 'blue'],
-                    )}
-                    value={name}
-                    onChange={(event) => {
-                      const next = event.target.value.toLowerCase();
-
-                      setVariables(
-                        variables.map((entry, at) => (at === index ? [next, entry[1]] : entry)),
-                        [name, next],
-                      );
-                    }}
-                  />
-                </span>
-                <EntityField
-                  label={t('library.httpRequestFields.entityForName', 'Entity for {{name}}', {
-                    name,
-                  })}
-                  isLabelHidden
-                  size="compact"
-                  value={entityId}
-                  onChange={(next) => {
+              <Fragment key={rows.keyOf(index)}>
+                <ParameterRow
+                  name={name}
+                  entityId={entityId}
+                  taken={taken}
+                  color={sources[index]?.color ?? 'blue'}
+                  reading={reading}
+                  onRename={(next) => {
+                    setVariables(
+                      variables.map((entry, at) => (at === index ? [next, entry[1]] : entry)),
+                      [name, next],
+                    );
+                  }}
+                  onEntityChange={(next) => {
                     setVariables(
                       variables.map((entry, at) =>
                         at === index ? [entry[0], partialEntityId(next)] : entry,
                       ),
                     );
                   }}
-                />
-                <span className="truncate text-right font-mono text-caption text-foreground-muted">
-                  {reading === undefined
-                    ? '-'
-                    : typeof reading === 'number'
-                      ? numberFormat({ maximumFractionDigits: 2 }).format(reading)
-                      : String(reading)}
-                </span>
-                <IconButton
-                  label={t('library.httpRequestFields.removeName', 'Remove {{name}}', { name })}
-                  variant="danger"
-                  size="small"
-                  onClick={() => {
+                  onRemove={() => {
                     rows.removed(index);
                     setVariables(variables.filter((entry) => entry !== variables[index]));
                   }}
-                >
-                  <AppIcon id="x" size={13} />
-                </IconButton>
-              </div>
+                />
+              </Fragment>
             );
           })}
           <Button
@@ -415,7 +526,7 @@ export function HttpRequestFields(props: {
           <span className="text-caption text-foreground-subtle">
             {t(
               'library.httpRequestFields.parametersHint',
-              'Put a parameter in the address or the body by dragging it by its grip, or by typing its name between braces, {{example}}; it shows in its colour. Rename it here and every use follows.',
+              'Insert a parameter into the address or body by dragging its handle or typing {{example}}. Renaming it updates every use.',
               { example: TOKEN_EXAMPLE },
             )}
           </span>
@@ -519,7 +630,7 @@ export function HttpRequestFields(props: {
           <span className="text-caption text-foreground-subtle">
             {t(
               'library.httpRequestFields.secretHint',
-              'A header named Authorization is kept secret on its own: stored encrypted, never shown again.',
+              'Authorization headers are automatically encrypted and hidden.',
             )}
           </span>
         </div>,
@@ -594,7 +705,7 @@ export function HttpRequestFields(props: {
                     value={body.text}
                     hint={t(
                       'library.httpRequestFields.bodyHint',
-                      'Format tidies the indentation. Parameters are sent as numbers, text or true/false, as the entity reports them.',
+                      'Format adjusts indentation. Parameters keep their entity type (number, text, or boolean).',
                     )}
                     onChange={(text) => {
                       setBody({ text });
@@ -608,10 +719,10 @@ export function HttpRequestFields(props: {
         : null}
 
       {part(
-        t('automationPanels.http.timeout', 'Time out after'),
+        t('automationPanels.http.timeout', 'Timeout'),
         <div className="grid gap-3 sm:grid-cols-2">
           <DurationField
-            label={t('library.httpRequestFields.timeOutAfter', 'Time out after')}
+            label={t('library.httpRequestFields.timeOutAfter', 'Timeout')}
             maxMs={60_000}
             value={action.timeoutMs}
             onChange={(timeoutMs) => {

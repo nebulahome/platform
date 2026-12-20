@@ -34,12 +34,6 @@ import { CONTROL_KINDS } from '@/routes/library/editor-choices';
 /** The longest a wait may be: a week. */
 const WEEK_MS = 604_800_000;
 
-/** The durations a fixed wait offers. */
-const WAIT_PRESETS = [5_000, 30_000, 60_000, 300_000, 900_000, 3_600_000] as const;
-
-/** The durations Give up after offers. */
-const GIVE_UP_PRESETS = [60_000, 300_000, 900_000, 3_600_000, 86_400_000] as const;
-
 /** The triggers a run cannot wait for. */
 const UNWAITABLE: ReadonlySet<string> = new Set(['event', 'webhook', 'manual']);
 
@@ -55,13 +49,16 @@ function GiveUpSection(props: { readonly value: number; readonly onChange: (ms: 
   const { t } = useTranslation();
 
   return (
-    <CanvasPanelSection title={t('automationPanels.wait.giveUp', 'Give up after')}>
+    <CanvasPanelSection title={t('automationPanels.wait.giveUp', 'Timeout')}>
       <DurationField
-        label={t('automationPanels.wait.giveUp', 'Give up after')}
+        label={t('automationPanels.wait.giveUp', 'Timeout')}
+        isLabelHidden
         value={props.value}
         maxMs={WEEK_MS}
-        presets={GIVE_UP_PRESETS}
-        hint={t('automationPanels.wait.giveUpHint', 'Then the run goes on with the next block.')}
+        hint={t(
+          'automationPanels.wait.giveUpHint',
+          'Continues with the next block after this time.',
+        )}
         onChange={(ms) => {
           if (ms !== null) {
             props.onChange(ms);
@@ -230,8 +227,8 @@ export function ActionSections(props: BlockSectionsProps<AutomationAction>) {
                 label: each.name,
                 icon: 'zap' as const,
                 note: each.isEnabled
-                  ? t('automationTree.identity.on', 'On')
-                  : t('automationTree.identity.off', 'Off'),
+                  ? t('automationTree.identity.on', 'Enabled')
+                  : t('automationTree.identity.off', 'Disabled'),
               })),
             ]}
             value={action.automationKey}
@@ -247,13 +244,10 @@ export function ActionSections(props: BlockSectionsProps<AutomationAction>) {
         <CanvasPanelSection title={t('automationPanels.wait.title', 'Wait')}>
           <DurationField
             label={t('automationPanels.wait.title', 'Wait')}
+            isLabelHidden
             value={action.durationMs}
             maxMs={WEEK_MS}
-            presets={WAIT_PRESETS}
-            hint={t(
-              'automationPanels.wait.hint',
-              'Up to a week. The run stays open while it waits.',
-            )}
+            hint={t('automationPanels.wait.hint', 'Up to 1 week. Run stays open while waiting.')}
             onChange={(durationMs) => {
               if (durationMs !== null) {
                 onChange({ ...action, durationMs });
@@ -270,7 +264,7 @@ export function ActionSections(props: BlockSectionsProps<AutomationAction>) {
             title={t('automationPanels.wait.until', 'Until')}
             note={t(
               'automationPanels.wait.untilHint',
-              'All of them must hold. It checks again whenever an entity they read changes.',
+              'All conditions must match. Re-checked whenever a referenced entity changes.',
             )}
           >
             <NestedConditions
@@ -323,7 +317,7 @@ export function ActionSections(props: BlockSectionsProps<AutomationAction>) {
               <Note tone="danger">
                 {t(
                   'automationPanels.wait.unwaitable',
-                  'A run cannot wait for this trigger: it would fail here. Pick another trigger.',
+                  'Cannot wait for this trigger: choose a different trigger.',
                 )}
               </Note>
             ) : null}
@@ -396,7 +390,10 @@ export function ActionSections(props: BlockSectionsProps<AutomationAction>) {
               label={t('automationPanels.package.service', 'Service')}
               className="font-mono"
               value={action.service}
-              hint={t('automationPanels.package.serviceHint', 'The name the package gives it.')}
+              hint={t(
+                'automationPanels.package.serviceHint',
+                'Service name defined by the package.',
+              )}
               onChange={(event) => {
                 props.onChange({ ...action, service: event.target.value }, { coalesce: 'service' });
               }}
@@ -406,7 +403,7 @@ export function ActionSections(props: BlockSectionsProps<AutomationAction>) {
             title={t('automationPanels.package.parameters', 'Parameters')}
             note={t(
               'automationPanels.package.parametersHint',
-              'Sent as they are; the package checks them.',
+              'Passed directly to the package for validation.',
             )}
           >
             <ParametersField

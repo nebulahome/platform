@@ -72,7 +72,7 @@ export function StartCardNode() {
           lane="when"
           glyph={<AppIcon id="zap" size={20} />}
           title={t('automationTree.start.when', 'When')}
-          note={t('automationTree.start.whenNote', 'What wakes it. Any one of these.')}
+          note={t('automationTree.start.whenNote', 'Triggers this automation. Any one suffices.')}
         >
           {triggers.map((trigger) => (
             <TreeBlock key={blockIdOf(trigger)} block={trigger} family="trigger" size="row" />
@@ -93,8 +93,8 @@ export function StartCardNode() {
           title={t('automationTree.start.if', 'If')}
           note={
             conditions.length === 0
-              ? t('automationTree.start.ifNoteEmpty', 'Optional. Checks before it acts.')
-              : t('automationTree.start.ifNote', 'Checks before it acts. All of these.')
+              ? t('automationTree.start.ifNoteEmpty', 'Optional. Checked before actions run.')
+              : t('automationTree.start.ifNote', 'Checked before actions run. All must match.')
           }
         >
           {conditions.map((condition) => (
@@ -127,7 +127,7 @@ export function ThenHeadNode() {
         lane="then"
         glyph={<AppIcon id="play" size={20} />}
         title={t('automationTree.start.then', 'Then')}
-        note={t('automationTree.start.thenNote', 'What it does, in order. Control blocks branch.')}
+        note={t('automationTree.start.thenNote', 'Actions run in order. Control blocks branch.')}
       />
     </div>
   );

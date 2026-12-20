@@ -129,7 +129,7 @@ describe('selecting a block', () => {
 
     fireEvent.click(screen.getByText('Evening'));
 
-    expect(blockOf('Apply a scene').hasAttribute('data-selected')).toBe(true);
+    expect(blockOf('Apply scene').hasAttribute('data-selected')).toBe(true);
     expect(blockOf('If / else').hasAttribute('data-selected')).toBe(false);
   });
 
@@ -139,7 +139,7 @@ describe('selecting a block', () => {
     fireEvent.click(screen.getByText('Evening'));
     fireEvent.click(screen.getByRole('button', { name: 'Remove else' }));
 
-    expect(blockOf('Apply a scene').hasAttribute('data-selected')).toBe(true);
+    expect(blockOf('Apply scene').hasAttribute('data-selected')).toBe(true);
   });
 
   it('lets the selection go on Escape', () => {
@@ -148,7 +148,7 @@ describe('selecting a block', () => {
     fireEvent.click(screen.getByText('Evening'));
     fireEvent.keyDown(document, { key: 'Escape' });
 
-    expect(blockOf('Apply a scene').hasAttribute('data-selected')).toBe(false);
+    expect(blockOf('Apply scene').hasAttribute('data-selected')).toBe(false);
   });
 });
 
@@ -190,9 +190,9 @@ describe('the blocks that hold others', () => {
     const adds = screen.getAllByRole('button', { name: 'Add an action' });
 
     fireEvent.click(adds.at(-1)!);
-    fireEvent.click(screen.getByRole('option', { name: /End this run/u }));
+    fireEvent.click(screen.getByRole('option', { name: /^StopEnd this run immediately$/u }));
 
-    expect(screen.getAllByText('End this run').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Stop').length).toBeGreaterThan(0);
   });
 
   it('calls the Add of a list "Add an action"', () => {
@@ -213,7 +213,7 @@ describe('the blocks that hold others', () => {
   it('says a block the engine cannot run yet is not available', () => {
     renderList([{ type: 'notify', channel: 'push', message: 'Hello' }]);
 
-    expect(screen.getByText(/not available yet/u)).toBeTruthy();
+    expect(screen.getByText(/unavailable/iu)).toBeTruthy();
   });
 
   it('renames an HTTP parameter where it is used, and keeps Authorization secret', () => {
@@ -247,7 +247,7 @@ describe('the ⋯ menu', () => {
   it('renames a block, which then reads as its name', () => {
     renderList([{ type: 'scene', sceneKey: 'evening' }]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'More for Apply a scene' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More for Apply scene' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Rename/u }));
 
     const field = screen.getByRole('textbox', { name: /name/iu });
@@ -262,14 +262,14 @@ describe('the ⋯ menu', () => {
   it('disables a block and enables it again, keeping it', () => {
     renderList([{ type: 'scene', sceneKey: 'evening' }]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'More for Apply a scene' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More for Apply scene' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Disable/u }));
 
-    expect(blockOf('Apply a scene').hasAttribute('data-disabled')).toBe(true);
-    expect(within(blockOf('Apply a scene')).getByText('Disabled')).toBeTruthy();
+    expect(blockOf('Apply scene').hasAttribute('data-disabled')).toBe(true);
+    expect(within(blockOf('Apply scene')).getByText('Disabled')).toBeTruthy();
     expect(seen.then[0]).toEqual({ type: 'scene', sceneKey: 'evening', isEnabled: false });
 
-    fireEvent.click(screen.getByRole('button', { name: 'More for Apply a scene' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More for Apply scene' }));
     fireEvent.click(screen.getByRole('menuitem', { name: /Enable/u }));
 
     expect(seen.then[0]).toEqual({ type: 'scene', sceneKey: 'evening' });
@@ -278,7 +278,7 @@ describe('the ⋯ menu', () => {
   it('keeps Test out of reach without the right to run it', () => {
     renderList([{ type: 'scene', sceneKey: 'evening' }]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'More for Apply a scene' }));
+    fireEvent.click(screen.getByRole('button', { name: 'More for Apply scene' }));
 
     expect(screen.getByRole('menuitem', { name: /Test/u }).hasAttribute('disabled')).toBe(true);
   });
@@ -288,7 +288,7 @@ describe('moving with the keyboard', () => {
   it('walks a block out of Then and into Else', () => {
     renderList([IF_ELSE]);
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Apply a scene' }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Apply scene' }), {
       key: 'ArrowDown',
     });
 
@@ -305,7 +305,7 @@ describe('moving with the keyboard', () => {
   it('walks a block out of the If it is in', () => {
     renderList([IF_ELSE]);
 
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Apply a scene' }), {
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Move Apply scene' }), {
       key: 'ArrowUp',
     });
 

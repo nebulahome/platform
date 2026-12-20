@@ -32,26 +32,26 @@ const MODES: Readonly<Record<AutomationMode, { readonly label: Message; readonly
       label: defineMessage('automations.modes.single', 'Single'),
       note: defineMessage(
         'automationTree.details.singleNote',
-        'A trigger while it runs is ignored.',
+        'Ignores new triggers while running.',
       ),
     },
     restart: {
       label: defineMessage('automations.modes.restart', 'Restart'),
       note: defineMessage(
         'automationTree.details.restartNote',
-        'The current run stops and it starts over.',
+        'Stops the current run and starts over.',
       ),
     },
     queued: {
       label: defineMessage('automations.modes.queued', 'Queued'),
       note: defineMessage(
         'automationTree.details.queuedNote',
-        'The new run waits for this one to end.',
+        'Waits for the current run to finish.',
       ),
     },
     parallel: {
       label: defineMessage('automations.modes.parallel', 'Parallel'),
-      note: defineMessage('automationTree.details.parallelNote', 'Both runs go on at once.'),
+      note: defineMessage('automationTree.details.parallelNote', 'Runs both at the same time.'),
     },
   };
 
@@ -100,6 +100,7 @@ export function DetailsPanelBody() {
       <CanvasPanelSection>
         <NameIconField
           value={draft.name}
+          maxLength={120}
           icon={draft.icon}
           fallback="zap"
           placeholder={t('automationTree.details.namePlaceholder', 'Evening lights')}
@@ -113,14 +114,18 @@ export function DetailsPanelBody() {
         <TextArea
           label={t('automationTree.details.description', 'Description')}
           rows={2}
+          maxLength={2_000}
           value={draft.description}
-          placeholder={t('automationTree.details.descriptionPlaceholder', 'What it is for')}
+          placeholder={t(
+            'automationTree.details.descriptionPlaceholder',
+            'Optional note about what this automation does',
+          )}
           onChange={(event) => {
             set({ description: event.target.value }, 'description');
           }}
         />
       </CanvasPanelSection>
-      <CanvasPanelSection title={t('automationTree.details.running', 'When it is already running')}>
+      <CanvasPanelSection title={t('automationTree.details.running', 'If already running')}>
         <FieldShell
           label={t('automationTree.details.mode', 'Mode')}
           isLabelHidden
@@ -143,10 +148,13 @@ export function DetailsPanelBody() {
           )}
         </FieldShell>
         <DurationField
-          label={t('automationTree.details.stopAfter', 'Stop a run after')}
+          label={t('automationTree.details.stopAfter', 'Max run time')}
           value={draft.maxRuntimeMs}
           maxMs={DAY_MS}
-          hint={t('automationTree.details.stopAfterHint', 'A run that takes longer is ended.')}
+          hint={t(
+            'automationTree.details.stopAfterHint',
+            'Stops any run that exceeds this duration.',
+          )}
           onChange={(value) => {
             if (value !== null) {
               set({ maxRuntimeMs: value }, 'maxRuntimeMs');

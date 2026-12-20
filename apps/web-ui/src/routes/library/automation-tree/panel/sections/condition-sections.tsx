@@ -113,22 +113,18 @@ function LogicSection(props: {
   return (
     <CanvasPanelSection title={t('automationPanels.logic.title', 'Logic')}>
       <PanelRow
-        title={t('automationPanels.logic.turn', 'Turn it around')}
+        title={t('automationPanels.logic.turn', 'Invert (NOT)')}
         note={
           isNot
-            ? t('automationPanels.logic.not', 'It holds when this is not true (NOT)')
-            : t('automationPanels.logic.plain', 'It holds when this is true')
+            ? t('automationPanels.logic.not', 'Matches when false (NOT)')
+            : t('automationPanels.logic.plain', 'Matches when true')
         }
         control={
           <Switch
-            label={t('automationPanels.logic.turn', 'Turn it around')}
+            label={t('automationPanels.logic.turn', 'Invert (NOT)')}
             isOn={isNot}
             onChange={(next) => {
-              onChange(
-                next
-                  ? { ...condition, isNot: true }
-                  : (withoutKey(condition, 'isNot') as ConditionNode),
-              );
+              onChange(next ? { ...condition, isNot: true } : { ...condition, isNot: false });
             }}
           />
         }
@@ -287,7 +283,7 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
         return (
           <>
             {targetSections}
-            <CanvasPanelSection title={t('automationPanels.line.title', 'The line')}>
+            <CanvasPanelSection title={t('automationPanels.line.title', 'Threshold')}>
               <TwoColumns>
                 <OneOf
                   label={t('automationPanels.line.is', 'Is')}
@@ -363,7 +359,7 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
               ? {
                   note: t(
                     'automationPanels.time.crossesMidnight',
-                    'It crosses midnight: {{from}} to {{to}} is one night, judged by the day it starts.',
+                    'Crosses midnight: {{from}} to {{to}} spans one night, matched by the start day.',
                     { from, to },
                   ),
                 }
@@ -427,6 +423,10 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
               hasPresets
               value={condition.days ?? []}
               onChange={(days) => {
+                if (!isWindow && days.length === 0) {
+                  return;
+                }
+
                 const rest = withoutKey(condition, 'days');
 
                 onChange(days.length === 0 ? rest : { ...rest, days });
@@ -442,7 +442,7 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
 
       return (
         <>
-          <CanvasPanelSection title={t('automationPanels.sun.title', 'The sun')}>
+          <CanvasPanelSection title={t('automationPanels.sun.title', 'Sun')}>
             <OneOf
               label={t('automationPanels.line.is', 'Is')}
               options={(
@@ -511,7 +511,7 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
             title={t('automationPanels.formula.title', 'Formula')}
             note={t(
               'automationPanels.formula.hint',
-              'It can use avg, min, max, sum, abs, round and clamp.',
+              'Supports avg, min, max, sum, abs, round, and clamp.',
             )}
           >
             <AliasFormulaField
@@ -528,7 +528,7 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
             />
           </CanvasPanelSection>
           <CanvasPanelSection
-            title={t('automationPanels.formula.readings', 'Readings it uses')}
+            title={t('automationPanels.formula.readings', 'Inputs')}
             aside={t('automationPanels.formula.readingsCount', '{{n}} of {{max}}', {
               n: names.length,
               max: MAX_READINGS,
@@ -602,7 +602,7 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
                     : { ...condition, variables: rest },
                 );
               }}
-              addLabel={t('automationPanels.formula.add', 'Add a reading')}
+              addLabel={t('automationPanels.formula.add', 'Add input')}
               isFull={names.length >= MAX_READINGS}
               onAdd={() => {
                 let name = 'reading';
@@ -626,20 +626,23 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
     case 'or': {
       return (
         <>
-          <CanvasPanelSection title={t('automationPanels.group.holdsWhen', 'It holds when')}>
-            <FieldShell
-              label={t('automationPanels.group.holdsWhen', 'It holds when')}
-              isLabelHidden
-            >
+          <CanvasPanelSection title={t('automationPanels.group.holdsWhen', 'Matches when')}>
+            <FieldShell label={t('automationPanels.group.holdsWhen', 'Matches when')} isLabelHidden>
               {() => (
                 <Segmented
-                  label={t('automationPanels.group.holdsWhen', 'It holds when')}
+                  label={t('automationPanels.group.holdsWhen', 'Matches when')}
                   isFilled
                   size="compact"
                   tone="lane"
                   options={[
-                    { value: 'and', label: t('automationPanels.group.all', 'All of them hold') },
-                    { value: 'or', label: t('automationPanels.group.any', 'Any of them holds') },
+                    {
+                      value: 'and',
+                      label: t('automationPanels.group.all', 'All conditions match'),
+                    },
+                    {
+                      value: 'or',
+                      label: t('automationPanels.group.any', 'Any condition matches'),
+                    },
                   ]}
                   value={condition.type}
                   onChange={(type) => {
@@ -658,7 +661,7 @@ export function ConditionSections(props: BlockSectionsProps<ConditionNode>) {
           >
             <NestedConditions
               conditions={condition.conditions}
-              addLabel={t('automationPanels.group.add', 'Add to the group')}
+              addLabel={t('automationPanels.group.add', 'Add to group')}
               canGroup={false}
               sectionsOf={(member, change) => (
                 <ConditionSections block={member} onChange={change} />

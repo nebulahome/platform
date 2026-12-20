@@ -68,12 +68,12 @@ export function untestableOf(
     return type === 'manual'
       ? t(
           'automation.triggerBlocks.manualTriggerHasNothing',
-          'A manual trigger has nothing to test: it fires from Run',
+          'Manual triggers cannot be tested: use Run now',
         )
       : type === 'webhook'
         ? t(
             'automation.triggerBlocks.webhookHasNothing',
-            'A webhook has nothing to test: call its address',
+            'Webhooks cannot be tested here: call the address directly',
           )
         : undefined;
   }
@@ -89,7 +89,7 @@ export function untestableOf(
     (action.type === 'for' && action.over.kind !== 'count'
       ? t('automation.actionBlocks.forEachIsNot', 'For each is not available yet')
       : action.type === 'stop'
-        ? t('automation.actionBlocks.stopHasNothingTo', 'Stop has nothing to do on its own')
+        ? t('automation.actionBlocks.stopHasNothingTo', 'Stop cannot be tested on its own')
         : undefined)
   );
 }
@@ -171,18 +171,18 @@ export function BlockPanelTop(props: {
               ? t('automationTree.panel.testing', 'Testing…')
               : wasTested
                 ? isCheck
-                  ? t('automationTree.panel.checkAgain', 'Check again')
-                  : t('automationTree.panel.testAgain', 'Test again')
+                  ? t('automationTree.panel.checkAgain', 'Check')
+                  : t('automationTree.panel.testAgain', 'Test')
                 : isCheck
-                  ? t('automationTree.panel.checkNow', 'Check now')
+                  ? t('automationTree.panel.checkNow', 'Check')
                   : t('automationTree.panel.test', 'Test')
           }
           isBusy={isTesting}
           title={
             untestable ??
             (isCheck
-              ? t('automationTree.panel.checkNowTitle', 'See whether it holds right now')
-              : t('automationTree.panel.testTitle', 'Run only this block, now'))
+              ? t('automationTree.panel.checkNowTitle', 'Check current state')
+              : t('automationTree.panel.testTitle', 'Run this block now'))
           }
           disabled={untestable !== undefined || onTest === undefined || isTesting}
           onPress={() => {
@@ -267,43 +267,51 @@ export function BlockPanelBody(props: { readonly id: string }) {
    * @param options.coalesce - The field being typed in.
    */
   const change: BlockChange<object> = (next, options) => {
-    store
-      .getState()
-      .edit(
-        (current) => replaceBlock(current, id, keepMeta(block, next)),
-        options?.coalesce === undefined ? {} : { coalesce: `${id}:${options.coalesce}` },
-      );
+    store.getState().edit(
+      (current) => {
+        const live = findBlock(current, id)?.block ?? block;
+
+        return replaceBlock(current, id, keepMeta(live, next));
+      },
+      options?.coalesce === undefined ? {} : { coalesce: `${id}:${options.coalesce}` },
+    );
   };
 
   return (
     <>
       <BlockNow block={block} family={family} />
-      <CanvasPanelSection title={t('automationTree.panel.nameOnTree', 'Name on the tree')}>
+      <CanvasPanelSection title={t('automationTree.panel.nameOnTree', 'Custom name')}>
         <TextField
-          label={t('automationTree.panel.nameOnTree', 'Name on the tree')}
+          label={t('automationTree.panel.nameOnTree', 'Custom name')}
           isLabelHidden
           value={name}
+          maxLength={80}
           placeholder={sentence}
           hint={t(
             'automationTree.panel.nameHint',
-            'Optional. Shown on the tree in place of the sentence.',
+            'Optional. Shown on the block instead of the summary.',
           )}
           onChange={(event) => {
             const typed = event.target.value;
 
-            store
-              .getState()
-              .edit(
-                (current) =>
-                  replaceBlock(
-                    current,
-                    id,
-                    typed.trim() === ''
-                      ? withoutKey(block as { readonly name?: string }, 'name')
-                      : { ...block, name: typed },
-                  ),
-                { coalesce: `${id}:name` },
-              );
+            store.getState().edit(
+              (current) => {
+                const live = findBlock(current, id)?.block;
+
+                if (live === undefined) {
+                  return current;
+                }
+
+                return replaceBlock(
+                  current,
+                  id,
+                  typed.trim() === ''
+                    ? withoutKey(live as { readonly name?: string }, 'name')
+                    : { ...live, name: typed },
+                );
+              },
+              { coalesce: `${id}:name` },
+            );
           }}
         />
       </CanvasPanelSection>
@@ -338,11 +346,8 @@ export function BlockPanelFoot(props: { readonly id: string }) {
         size="compact"
         title={
           isDisabled
-            ? t('automationTree.panel.enableTitle', 'It runs again with the automation')
-            : t(
-                'automationTree.panel.disableTitle',
-                'Keep it, but skip it when the automation runs',
-              )
+            ? t('automationTree.panel.enableTitle', 'Include when the automation runs')
+            : t('automationTree.panel.disableTitle', 'Keep in tree, but skip when running')
         }
         onClick={() => {
           actions.toggle(id);

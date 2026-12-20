@@ -98,7 +98,7 @@ export function AutomationFilterButton(props: AutomationFilterButtonProps) {
 
   return (
     <FilterSheet
-      label={t('library.automationFilter.narrowTheAutomations', 'Narrow the automations')}
+      label={t('library.automationFilter.narrowTheAutomations', 'Filter automations')}
       count={automationFacetCount(filter)}
       onClear={() => {
         onChange({ ...OPEN_AUTOMATION_FILTER, search: filter.search });

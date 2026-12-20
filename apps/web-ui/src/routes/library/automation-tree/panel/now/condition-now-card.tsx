@@ -101,8 +101,8 @@ export function ConditionNow(props: { readonly condition: ConditionNode }) {
     holds === null
       ? t('automationPanels.now.unknown', 'Unknown')
       : holds
-        ? t('automationPanels.now.holds', 'It holds')
-        : t('automationPanels.now.doesNotHold', 'It does not hold');
+        ? t('automationPanels.now.holds', 'Met')
+        : t('automationPanels.now.doesNotHold', 'Not met');
 
   switch (condition.type) {
     case 'entity': {
@@ -124,7 +124,7 @@ export function ConditionNow(props: { readonly condition: ConditionNode }) {
           condition.match.kind === 'numeric'
             ? t(
                 'automationPanels.now.groupPast',
-                '{{count}} of {{total}} {{nouns}} are past the line',
+                '{{count}} of {{total}} {{nouns}} past threshold',
                 {
                   count,
                   total,
@@ -236,7 +236,7 @@ export function ConditionNow(props: { readonly condition: ConditionNode }) {
             tone="neutral"
             icon={<AppIcon id="circle-minus" size={19} />}
             label={t('automationPanels.now.whereHouseIs', 'Where this house is')}
-            value={t('automationPanels.now.neverHolds', 'It never holds')}
+            value={t('automationPanels.now.neverHolds', 'Never matches')}
             note={t('automationPanels.now.polarState', 'A whole-day state, only near the poles.')}
           />
         );
@@ -316,7 +316,7 @@ export function ConditionNow(props: { readonly condition: ConditionNode }) {
           icon={icon}
           label={label}
           value={value}
-          note={t('automationPanels.now.groupCount', '{{k}} of {{n}} hold.', {
+          note={t('automationPanels.now.groupCount', '{{k}} of {{n}} met.', {
             k: count,
             n: condition.conditions.length,
           })}

@@ -294,10 +294,10 @@ function ConditionBlock(props: ConditionBlockProps) {
           ? [
               ...tools.menu,
               {
-                label: t('automation.conditionBlocks.turnAround', 'Turn it around (NOT)'),
+                label: t('automation.conditionBlocks.turnAround', 'Invert (NOT)'),
                 description: t(
                   'automation.conditionBlocks.turnAroundNote',
-                  'Holds when this does not.',
+                  'Matches when this condition is false.',
                 ),
                 icon: 'repeat',
                 /** Turns NOT on. */

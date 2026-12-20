@@ -98,8 +98,8 @@ function statusOf(reply: AutomationTestReply, timeZone: string): ReactNode {
       return (
         <BlockStatus tone={reply.matches ? 'success' : 'neutral'} title={reply.detail}>
           {reply.matches
-            ? translate('automation.blockTools.holdsNow', 'Holds now')
-            : translate('automation.blockTools.notNow', 'Not now')}
+            ? translate('automation.blockTools.holdsNow', 'Met')
+            : translate('automation.blockTools.notNow', 'Not met')}
         </BlockStatus>
       );
     }
@@ -107,8 +107,8 @@ function statusOf(reply: AutomationTestReply, timeZone: string): ReactNode {
       return (
         <BlockStatus tone={reply.value ? 'success' : 'neutral'}>
           {reply.value
-            ? translate('automation.blockTools.trueNow', 'True now')
-            : translate('automation.blockTools.falseNow', 'False now')}
+            ? translate('automation.blockTools.trueNow', 'True')
+            : translate('automation.blockTools.falseNow', 'False')}
         </BlockStatus>
       );
     }
@@ -140,7 +140,7 @@ function statusOf(reply: AutomationTestReply, timeZone: string): ReactNode {
         case 'timeout': {
           return (
             <BlockStatus tone="warning">
-              {translate('automation.blockTools.stoppedAfterAMinute', 'Stopped after a minute')}
+              {translate('automation.blockTools.stoppedAfterAMinute', 'Stopped after 1 minute')}
             </BlockStatus>
           );
         }
@@ -231,7 +231,7 @@ export function useBlockTools<TBlock extends MetaBlock>(
       icon: 'pencil',
       description: t(
         'automation.blockTools.nameOfItsOwn',
-        'A name of its own, in place of what the card says.',
+        'Custom name shown instead of the summary.',
       ),
       onSelect: ui.startRename,
     },
@@ -239,7 +239,7 @@ export function useBlockTools<TBlock extends MetaBlock>(
       ? []
       : [
           {
-            label: t('automation.blockTools.clearTheName', 'Clear the name'),
+            label: t('automation.blockTools.clearTheName', 'Clear name'),
             icon: 'x' as const,
             /** Takes the name away: the card says what the block does again. */
             onSelect: () => {
@@ -249,7 +249,7 @@ export function useBlockTools<TBlock extends MetaBlock>(
         ]),
     isRunning
       ? {
-          label: t('automation.blockTools.stopTheTest', 'Stop the test'),
+          label: t('automation.blockTools.stopTheTest', 'Stop test'),
           icon: 'square' as const,
           /** Asks core to stop the test going on. */
           onSelect: () => {
@@ -261,15 +261,12 @@ export function useBlockTools<TBlock extends MetaBlock>(
           icon: 'play' as const,
           description:
             family === 'action'
-              ? t(
-                  'automation.blockTools.runsItNowOn',
-                  'Runs it now, on its own: the devices will move.',
-                )
+              ? t('automation.blockTools.runsItNowOn', 'Runs this block now on your devices.')
               : family === 'condition'
-                ? t('automation.blockTools.checksItAgainstThe', 'Checks it against the house now.')
+                ? t('automation.blockTools.checksItAgainstThe', 'Checks against current state.')
                 : t(
                     'automation.blockTools.saysWhetherItHolds',
-                    'Says whether it holds now, or when it next fires.',
+                    'Shows whether it matches now or when it next runs.',
                   ),
           disabled: untestable !== undefined || !canTest,
           disabledReason:
@@ -277,11 +274,11 @@ export function useBlockTools<TBlock extends MetaBlock>(
             (family === 'action'
               ? t(
                   'automation.blockTools.testingAnActionTakes',
-                  'Testing an action takes the right to write and to run automations',
+                  'Testing an action requires write and run permissions for automations',
                 )
               : t(
                   'automation.blockTools.testingTakesTheRight',
-                  'Testing takes the right to write automations',
+                  'Testing requires write permission for automations',
                 )),
           onSelect: run,
         },
@@ -291,10 +288,10 @@ export function useBlockTools<TBlock extends MetaBlock>(
         : t('automation.blockTools.disable', 'Disable'),
       icon: isDisabled ? 'circle-check' : 'circle-slash',
       description: isDisabled
-        ? t('automation.blockTools.itCountsAgainWhen', 'It counts again when the automation runs.')
+        ? t('automation.blockTools.itCountsAgainWhen', 'Runs again with the automation.')
         : t(
             'automation.blockTools.keptHereAndSkipped',
-            'Kept here, and skipped when the automation runs.',
+            'Kept in the automation, but skipped when it runs.',
           ),
       /** Disables the block, or enables it again. */
       onSelect: () => {
@@ -326,7 +323,7 @@ export function useBlockTools<TBlock extends MetaBlock>(
     status = (
       <span
         className="opacity-55"
-        title={t('automation.blockTools.changedSinceItWas', 'Changed since it was tested')}
+        title={t('automation.blockTools.changedSinceItWas', 'Changed since last test')}
       >
         {status}
       </span>

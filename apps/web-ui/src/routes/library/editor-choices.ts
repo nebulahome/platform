@@ -67,7 +67,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.trigger.entityNumeric.label', 'Numeric threshold'),
       description: defineMessage(
         'automationTree.kinds.trigger.entityNumeric.description',
-        'A number crosses a value',
+        'When a value crosses a threshold',
       ),
       glyph: 'gauge',
     },
@@ -75,23 +75,23 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.trigger.time.label', 'Time'),
       description: defineMessage(
         'automationTree.kinds.trigger.time.description',
-        'A time of day, the sun, or a schedule',
+        'Time of day, sun event, or schedule',
       ),
       glyph: 'clock',
     },
     sun: {
-      label: defineMessage('automationTree.kinds.trigger.sun.label', 'Time'),
+      label: defineMessage('automationTree.kinds.trigger.sun.label', 'Sun'),
       description: defineMessage(
         'automationTree.kinds.trigger.sun.description',
-        'Sunrise, sunset, the golden hour…',
+        'Sunrise, sunset, golden hour…',
       ),
       glyph: 'sunset',
     },
     quiet: {
-      label: defineMessage('automationTree.kinds.trigger.quiet.label', 'Time'),
+      label: defineMessage('automationTree.kinds.trigger.quiet.label', 'Quietest time'),
       description: defineMessage(
         'automationTree.kinds.trigger.quiet.description',
-        'The quietest time of the day',
+        'Quietest time of the day',
       ),
       glyph: 'moon',
     },
@@ -99,7 +99,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.trigger.calendar.label', 'Calendar'),
       description: defineMessage(
         'automationTree.kinds.trigger.calendar.description',
-        'An event of a calendar starts or ends',
+        'When a calendar event starts or ends',
       ),
       glyph: 'calendar',
     },
@@ -107,23 +107,20 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.trigger.event.label', 'Event'),
       description: defineMessage(
         'automationTree.kinds.trigger.event.description',
-        'A device event, such as a button press',
+        'Device event, such as a button press',
       ),
       glyph: 'radio',
     },
     manual: {
       label: defineMessage('automationTree.kinds.trigger.manual.label', 'Manual'),
-      description: defineMessage(
-        'automationTree.kinds.trigger.manual.description',
-        'Only when somebody asks for it',
-      ),
+      description: defineMessage('automationTree.kinds.trigger.manual.description', 'Run manually'),
       glyph: 'mouse-pointer-click',
     },
     webhook: {
       label: defineMessage('automationTree.kinds.trigger.webhook.label', 'Webhook'),
       description: defineMessage(
         'automationTree.kinds.trigger.webhook.description',
-        'A link that starts it',
+        'Start via HTTP request',
       ),
       glyph: 'webhook',
     },
@@ -141,23 +138,23 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.condition.entityNumeric.label', 'Numeric'),
       description: defineMessage(
         'automationTree.kinds.condition.entityNumeric.description',
-        'A number is past a value',
+        'Compare a number to a threshold',
       ),
       glyph: 'gauge',
     },
     time: {
-      label: defineMessage('automationTree.kinds.condition.time.label', 'Between two times'),
+      label: defineMessage('automationTree.kinds.condition.time.label', 'Time window'),
       description: defineMessage(
         'automationTree.kinds.condition.time.description',
-        'A stretch of the day',
+        'Active between two times of day',
       ),
       glyph: 'clock',
     },
     days: {
-      label: defineMessage('automationTree.kinds.condition.days.label', 'On certain days'),
+      label: defineMessage('automationTree.kinds.condition.days.label', 'Weekdays'),
       description: defineMessage(
         'automationTree.kinds.condition.days.description',
-        'Some days of the week',
+        'Active on selected weekdays',
       ),
       glyph: 'calendar',
     },
@@ -165,7 +162,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.condition.sun.label', 'Sun'),
       description: defineMessage(
         'automationTree.kinds.condition.sun.description',
-        'Day, night, the golden hour…',
+        'Day, night, golden hour…',
       ),
       glyph: 'sun',
     },
@@ -173,7 +170,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.condition.expression.label', 'Expression'),
       description: defineMessage(
         'automationTree.kinds.condition.expression.description',
-        'A formula over readings',
+        'Evaluate a formula over readings',
       ),
       glyph: 'braces',
     },
@@ -181,7 +178,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.condition.and.label', 'All of'),
       description: defineMessage(
         'automationTree.kinds.condition.and.description',
-        'A group whose conditions must all hold',
+        'All conditions must match',
       ),
       glyph: 'list-filter',
     },
@@ -189,7 +186,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.condition.or.label', 'Any of'),
       description: defineMessage(
         'automationTree.kinds.condition.or.description',
-        'A group where one condition is enough',
+        'At least one condition must match',
       ),
       glyph: 'list-filter',
     },
@@ -198,7 +195,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       glyph: 'users',
       unavailable: defineMessage(
         'automationTree.kinds.condition.areaOccupancy.unavailable',
-        'Not available any more: remove it to save',
+        'No longer available: remove to save',
       ),
     },
   },
@@ -207,28 +204,31 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.action.command.label', 'Set entity'),
       description: defineMessage(
         'automationTree.kinds.action.command.description',
-        'Tell an entity to do something',
+        'Control an entity',
       ),
       glyph: 'lightbulb',
     },
     scene: {
-      label: defineMessage('automationTree.kinds.action.scene.label', 'Apply a scene'),
-      description: defineMessage('automationTree.kinds.action.scene.description', 'Apply a scene'),
+      label: defineMessage('automationTree.kinds.action.scene.label', 'Apply scene'),
+      description: defineMessage(
+        'automationTree.kinds.action.scene.description',
+        'Activate a saved scene',
+      ),
       glyph: 'layers',
     },
     automation: {
       label: defineMessage('automationTree.kinds.action.automation.label', 'Run automation'),
       description: defineMessage(
         'automationTree.kinds.action.automation.description',
-        'Start another automation by key',
+        'Start another automation',
       ),
       glyph: 'zap',
     },
     wait_duration: {
-      label: defineMessage('automationTree.kinds.action.waitDuration.label', 'Wait a fixed time'),
+      label: defineMessage('automationTree.kinds.action.waitDuration.label', 'Wait'),
       description: defineMessage(
         'automationTree.kinds.action.waitDuration.description',
-        'Wait a fixed time',
+        'Pause for a set duration',
       ),
       glyph: 'hourglass',
     },
@@ -236,7 +236,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.action.waitFor.label', 'Wait for condition'),
       description: defineMessage(
         'automationTree.kinds.action.waitFor.description',
-        'Wait until a condition holds',
+        'Wait until a condition is met',
       ),
       glyph: 'hourglass',
     },
@@ -244,7 +244,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.action.waitForTrigger.label', 'Wait for trigger'),
       description: defineMessage(
         'automationTree.kinds.action.waitForTrigger.description',
-        'Wait until something wakes it',
+        'Wait until a trigger fires',
       ),
       glyph: 'hourglass',
     },
@@ -257,14 +257,14 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       glyph: 'bell',
       unavailable: defineMessage(
         'automationTree.kinds.action.notify.unavailable',
-        'Not available yet: there is no notification service',
+        'Unavailable: no notification service configured',
       ),
     },
     package_service: {
       label: defineMessage('automationTree.kinds.action.packageService.label', 'Package service'),
       description: defineMessage(
         'automationTree.kinds.action.packageService.description',
-        'Call a package service',
+        'Call a service from a package',
       ),
       glyph: 'package',
     },
@@ -272,7 +272,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.action.httpRequest.label', 'HTTP request'),
       description: defineMessage(
         'automationTree.kinds.action.httpRequest.description',
-        'Call an address on the web',
+        'Send an HTTP request',
       ),
       glyph: 'send',
     },
@@ -280,7 +280,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.action.if.label', 'If / else'),
       description: defineMessage(
         'automationTree.kinds.action.if.description',
-        'Run one branch or the other',
+        'Run a branch based on conditions',
       ),
       glyph: 'git-branch',
     },
@@ -288,15 +288,15 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.action.switch.label', 'Switch'),
       description: defineMessage(
         'automationTree.kinds.action.switch.description',
-        'Pick a branch from an entity state',
+        "Branch on an entity's state",
       ),
       glyph: 'split',
     },
     for: {
-      label: defineMessage('automationTree.kinds.action.for.label', 'For'),
+      label: defineMessage('automationTree.kinds.action.for.label', 'Repeat'),
       description: defineMessage(
         'automationTree.kinds.action.for.description',
-        'Repeat a number of times',
+        'Repeat a set number of times',
       ),
       glyph: 'repeat',
     },
@@ -304,7 +304,7 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.action.while.label', 'While'),
       description: defineMessage(
         'automationTree.kinds.action.while.description',
-        'Check, run, repeat while true',
+        'Check condition, then repeat while true',
       ),
       glyph: 'repeat',
     },
@@ -326,13 +326,16 @@ const KINDS: Readonly<Record<BlockFamily, Readonly<Record<string, Kind>>>> = {
       label: defineMessage('automationTree.kinds.action.parallel.label', 'Parallel'),
       description: defineMessage(
         'automationTree.kinds.action.parallel.description',
-        'Run several branches together',
+        'Run branches at the same time',
       ),
       glyph: 'columns-2',
     },
     stop: {
-      label: defineMessage('automationTree.kinds.action.stop.label', 'End this run'),
-      description: defineMessage('automationTree.kinds.action.stop.description', 'Stop'),
+      label: defineMessage('automationTree.kinds.action.stop.label', 'Stop'),
+      description: defineMessage(
+        'automationTree.kinds.action.stop.description',
+        'End this run immediately',
+      ),
       glyph: 'octagon-x',
     },
   },

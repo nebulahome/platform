@@ -612,8 +612,7 @@ export function PanelFieldsSample() {
           label="For at least"
           value={hold}
           isOptional
-          presets={[null, 5_000, 30_000, 60_000, 300_000, 900_000]}
-          hint="It must stay like this before the automation wakes."
+          hint="It must stay like this before the automation starts."
           onChange={setHold}
         />
         <div className="flex items-center gap-4">

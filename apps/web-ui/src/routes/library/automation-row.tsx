@@ -230,9 +230,8 @@ export function AutomationRow(props: AutomationRowProps) {
               <span className="truncate">
                 {t('library.automationRow.missingEntities', {
                   count: missingAll.length,
-                  defaultValue_one: 'Names 1 entity the house does not have: it does not run',
-                  defaultValue_other:
-                    'Names {{count}} entities the house does not have: it does not run',
+                  defaultValue_one: 'References 1 missing entity: cannot run',
+                  defaultValue_other: 'References {{count}} missing entities: cannot run',
                 })}
               </span>
             </span>
@@ -282,12 +281,12 @@ export function AutomationRow(props: AutomationRowProps) {
         className="relative z-2 flex"
         title={
           automation.isEnabled
-            ? t('library.automationRow.onTitle', 'On: it runs when its triggers fire')
-            : t('library.automationRow.offTitle', 'Off: its triggers are ignored')
+            ? t('library.automationRow.onTitle', 'Enabled: runs when triggered')
+            : t('library.automationRow.offTitle', 'Disabled: triggers are ignored')
         }
       >
         <Switch
-          label={t('library.automationRow.nameOn', '{{name}} on', { name: automation.name })}
+          label={t('library.automationRow.nameOn', '{{name}} enabled', { name: automation.name })}
           size="small"
           isOn={automation.isEnabled}
           isBusy={isBusy}
@@ -345,7 +344,7 @@ function LastRun(props: LastRunProps): ReactNode {
         variant="bare"
         size="compact"
         className="-ml-2 px-2 text-cyan"
-        title={t('library.automationRow.showItsHistory', 'Show its History')}
+        title={t('library.automationRow.showItsHistory', 'Show history')}
         onClick={() => {
           onOpen({ overlay: 'history' });
         }}
@@ -379,7 +378,7 @@ function LastRun(props: LastRunProps): ReactNode {
       variant="bare"
       size="compact"
       className={cn('-ml-2 max-w-full px-2', outcome.tone === 'danger' ? 'text-danger' : undefined)}
-      title={t('library.automationRow.showThisRun', 'Show this run on the tree')}
+      title={t('library.automationRow.showThisRun', 'Show run on tree')}
       onClick={() => {
         onOpen({ showRun: 0 });
       }}

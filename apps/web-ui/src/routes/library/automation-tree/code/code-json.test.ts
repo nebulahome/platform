@@ -76,7 +76,7 @@ describe('readCode', () => {
   it('needs a triggers list and a then list', () => {
     expect(readCode('{ "triggers": [] }')).toEqual({
       ok: false,
-      message: 'It needs a "triggers" list and a "then" list.',
+      message: 'Requires both "triggers" and "then" arrays.',
     });
   });
 
@@ -93,7 +93,7 @@ describe('readCode', () => {
 
     expect(read).toEqual({
       ok: false,
-      message: 'It needs a "triggers" list and a "then" list.',
+      message: 'Requires both "triggers" and "then" arrays.',
     });
   });
 });

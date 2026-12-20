@@ -204,7 +204,7 @@ describe('describeAutomation', () => {
         ...CROWDED,
         triggers: [...(first === undefined ? [] : [{ ...first, isEnabled: false }]), ...rest],
       }).trigger,
-    ).toBe('Only when somebody asks for it +1');
+    ).toBe('Manual trigger +1');
     expect(
       describeAutomation({
         ...CROWDED,

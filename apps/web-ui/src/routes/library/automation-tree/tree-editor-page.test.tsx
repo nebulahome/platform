@@ -137,31 +137,31 @@ describe('the tree editor', () => {
 
     expect(await screen.findByText('Evening lights')).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Manual:/u })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Wait a fixed time:/u })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^End this run:/u })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Wait:/u })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Stop:/u })).toBeTruthy();
   });
 
   it('removes a selected block, brings it back with Undo, and saves', async () => {
     openEditor();
 
-    const wait = await screen.findByRole('button', { name: /^Wait a fixed time:/u });
+    const wait = await screen.findByRole('button', { name: /^Wait:/u });
 
     fireEvent.click(wait);
     expect(wait.getAttribute('aria-pressed')).toBe('true');
     fireEvent.keyDown(document, { key: 'Delete' });
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /^Wait a fixed time:/u })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Wait:/u })).toBeNull();
     });
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
 
     fireEvent.keyDown(document, { key: 'z', ctrlKey: true });
-    expect(await screen.findByRole('button', { name: /^Wait a fixed time:/u })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /^Wait:/u })).toBeTruthy();
     // Nothing left to save: the bar sinks away, then goes.
     await waitFor(() => {
       expect(screen.queryByText('Unsaved changes')).toBeNull();
     });
 
-    fireEvent.click(screen.getByRole('button', { name: /^Wait a fixed time:/u }));
+    fireEvent.click(screen.getByRole('button', { name: /^Wait:/u }));
     fireEvent.keyDown(document, { key: 'Delete' });
     fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
 
@@ -184,13 +184,15 @@ describe('the tree editor', () => {
 
     const picker = await screen.findByRole('dialog');
 
-    fireEvent.click(within(picker).getByRole('option', { name: /Wait a fixed time/u }));
+    fireEvent.click(
+      within(picker).getByRole('option', { name: /^WaitPause for a set duration$/u }),
+    );
 
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: /^Wait a fixed time:/u })).toHaveLength(2);
+      expect(screen.getAllByRole('button', { name: /^Wait:/u })).toHaveLength(2);
     });
 
-    const added = screen.getAllByRole('button', { name: /^Wait a fixed time:/u })[1];
+    const added = screen.getAllByRole('button', { name: /^Wait:/u })[1];
 
     expect(added?.getAttribute('aria-pressed')).toBe('true');
   });
@@ -243,25 +245,25 @@ describe('the tree editor', () => {
     fireEvent.click(importButton);
 
     await waitFor(() => {
-      expect(screen.getAllByRole('button', { name: /^Wait a fixed time:/u })).toHaveLength(2);
+      expect(screen.getAllByRole('button', { name: /^Wait:/u })).toHaveLength(2);
     });
   });
 
   it('removes a block from its context menu', async () => {
     openEditor();
 
-    fireEvent.contextMenu(await screen.findByRole('button', { name: /^Wait a fixed time:/u }));
+    fireEvent.contextMenu(await screen.findByRole('button', { name: /^Wait:/u }));
     fireEvent.click(await screen.findByRole('menuitem', { name: /Remove/u }));
 
     await waitFor(() => {
-      expect(screen.queryByRole('button', { name: /^Wait a fixed time:/u })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Wait:/u })).toBeNull();
     });
   });
 
   it('asks before leaving with changes, and keeps editing when told', async () => {
     openEditor();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^Wait a fixed time:/u }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Wait:/u }));
     fireEvent.keyDown(document, { key: 'Delete' });
     fireEvent.click(screen.getByRole('button', { name: 'Back to Automations' }));
 
@@ -282,10 +284,10 @@ describe('the tree editor', () => {
     });
     openEditor();
 
-    fireEvent.click(await screen.findByRole('button', { name: /^Wait a fixed time:/u }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Wait:/u }));
     fireEvent.click(screen.getByRole('button', { name: /^Test/u }));
 
-    expect(await screen.findByText('Worked')).toBeTruthy();
+    expect(await screen.findByText('Passed')).toBeTruthy();
   });
 
   it('draws a run on the tree: what ran is Done', async () => {

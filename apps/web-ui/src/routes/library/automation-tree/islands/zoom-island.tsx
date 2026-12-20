@@ -41,7 +41,7 @@ export function ZoomIsland(props: { readonly view: TreeView }) {
       <Button
         variant="bare"
         size="compact"
-        title={t('automationTree.zoom.resetKey', 'Back to 100% (0)')}
+        title={t('automationTree.zoom.resetKey', 'Reset to 100% (0)')}
         className="min-w-13.5 justify-center font-mono"
         onClick={() => {
           view.zoomTo(1);
@@ -60,8 +60,8 @@ export function ZoomIsland(props: { readonly view: TreeView }) {
       </IconButton>
       <IslandDivider />
       <IconButton
-        label={t('automationTree.zoom.fit', 'Show it all')}
-        title={t('automationTree.zoom.fitKey', 'Show it all (1)')}
+        label={t('automationTree.zoom.fit', 'Fit view')}
+        title={t('automationTree.zoom.fitKey', 'Fit view (1)')}
         onClick={() => {
           view.fit();
         }}
