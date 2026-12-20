@@ -13,7 +13,7 @@
 import type { ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { AppIcon } from '@nebulahome/ui';
+import { AppIcon, Refusal } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 
@@ -63,5 +63,36 @@ export function RequiresPermission(props: RequiresPermissionProps) {
         </p>
       </div>
     </div>
+  );
+}
+
+/** What {@link RequiresOwner} needs. */
+export type RequiresOwnerProps = {
+  /** What the section is called, so the refusal can name it. */
+  readonly section: string;
+
+  /** The page. */
+  readonly children: ReactNode;
+};
+
+/**
+ * Renders the page only for the `owner` role, otherwise a {@link Refusal}.
+ *
+ * @param props - See {@link RequiresOwnerProps}.
+ * @returns Whichever applies.
+ */
+export function RequiresOwner(props: RequiresOwnerProps) {
+  const { t } = useTranslation();
+  const { section, children } = props;
+  const isOwner = useSession((state) => state.user?.role === 'owner');
+
+  if (isOwner) {
+    return children;
+  }
+
+  return (
+    <Refusal>
+      {t('settings.forbidden.ownerOnly', 'Only the owner can open {{section}}.', { section })}
+    </Refusal>
   );
 }

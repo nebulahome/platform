@@ -122,4 +122,23 @@ describe('settingItems', () => {
     expect(personal.some((item) => item.refId === 'system.restart')).toBe(false);
     expect(personal.some((item) => item.refId === 'theme')).toBe(true);
   });
+
+  it('shows owner-only settings pages only when isOwner is true', () => {
+    const canAll = () => true;
+    const adminPages = pageItems({
+      settings: reachableTree(canAll),
+      dashboards: [],
+      areas: [],
+      can: canAll,
+    }).map((item) => item.refId);
+    const ownerPages = pageItems({
+      settings: reachableTree(canAll, { isOwner: true }),
+      dashboards: [],
+      areas: [],
+      can: canAll,
+    }).map((item) => item.refId);
+
+    expect(adminPages).not.toContain('/settings/people/sso');
+    expect(ownerPages).toContain('/settings/people/sso');
+  });
 });

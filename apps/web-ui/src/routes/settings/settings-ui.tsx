@@ -37,6 +37,9 @@ export type SettingsPageProps = {
   /** In place of the entry's line: what the page knows now, such as how long it has run. */
   readonly line?: ReactNode;
 
+  /** Controls aligned to the right of the header row (wrapping below on narrow screens). */
+  readonly actions?: ReactNode;
+
   /** The blocks. */
   readonly children: ReactNode;
 };
@@ -49,7 +52,7 @@ export type SettingsPageProps = {
  */
 export function SettingsPage(props: SettingsPageProps) {
   const { t } = useTranslation();
-  const { path, sub, badge, line, children } = props;
+  const { path, sub, badge, line, actions, children } = props;
   const found = settingsPageAt(path);
 
   if (found === undefined) {
@@ -90,21 +93,26 @@ export function SettingsPage(props: SettingsPageProps) {
           ))}
         </nav>
 
-        <div className="flex items-center gap-3.5">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-inner border border-primary/22 bg-primary/14 text-primary">
-            <AppIcon id={page.icon} size={22} />
-          </span>
-          <div className="flex min-w-0 flex-col gap-1">
-            <span className="flex flex-wrap items-center gap-3">
-              <h2 className="text-headline-lg font-medium text-foreground">
-                {sub?.title ?? text(page.label)}
-              </h2>
-              {badge}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3.5">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-inner border border-primary/22 bg-primary/14 text-primary">
+              <AppIcon id={page.icon} size={22} />
             </span>
-            <span className="text-ui text-foreground-subtle">
-              {line ?? sub?.description ?? text(page.description)}
-            </span>
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="flex flex-wrap items-center gap-3">
+                <h2 className="text-headline-lg font-medium text-foreground">
+                  {sub?.title ?? text(page.label)}
+                </h2>
+                {badge}
+              </span>
+              <span className="text-ui text-foreground-subtle">
+                {line ?? sub?.description ?? text(page.description)}
+              </span>
+            </div>
           </div>
+          {actions === undefined ? null : (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+          )}
         </div>
       </div>
 
@@ -112,6 +120,17 @@ export function SettingsPage(props: SettingsPageProps) {
     </div>
   );
 }
+
+/** Glow tone for {@link HeroCard}. */
+export type HeroCardTone = 'primary' | 'warning' | 'danger' | 'success';
+
+/** Surface glow class per {@link HeroCardTone}. */
+const HERO_GLOWS: Readonly<Record<HeroCardTone, string>> = {
+  primary: 'hero-glow',
+  warning: 'warning-glow',
+  danger: 'danger-glow',
+  success: 'success-glow',
+};
 
 /** What a hero card needs. */
 export type HeroCardProps = {
@@ -127,6 +146,9 @@ export type HeroCardProps = {
   /** The buttons on the right. */
   readonly actions?: ReactNode;
 
+  /** The subtle corner light; defaults to `primary`. */
+  readonly tone?: HeroCardTone;
+
   /** Under it all, the whole width: a breakdown of the state. */
   readonly children?: ReactNode;
 };
@@ -138,10 +160,15 @@ export type HeroCardProps = {
  * @returns The card.
  */
 export function HeroCard(props: HeroCardProps) {
-  const { leading, title, subtitle, actions, children } = props;
+  const { leading, title, subtitle, actions, tone = 'primary', children } = props;
 
   return (
-    <div className="hero-glow flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-border-strong px-5 py-4.5 shadow-edge">
+    <div
+      className={cn(
+        HERO_GLOWS[tone],
+        'flex flex-wrap items-center gap-x-4 gap-y-3 rounded-card border border-border-strong px-5 py-4.5 shadow-edge',
+      )}
+    >
       {leading}
       <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-1">
         <span className="flex flex-wrap items-center gap-2.5 text-title font-medium text-foreground">
@@ -386,26 +413,37 @@ export function SecretCodeList(props: { readonly codes: readonly string[] }) {
  *
  * @param props - The text.
  * @param props.children - What it says.
- * @param props.tone - `danger` for a problem rather than an explanation.
+ * @param props.tone - `danger` or `warning` for a problem rather than an explanation.
+ * @param props.icon - Optional glyph vertically centred beside the text.
  * @returns The note.
  */
 export function SettingsNote(props: {
   readonly children: ReactNode;
   readonly tone?: 'danger' | 'warning';
+  readonly icon?: ReactNode;
 }) {
+  const toneClass =
+    props.tone === 'danger'
+      ? 'text-danger'
+      : props.tone === 'warning'
+        ? 'text-warning'
+        : 'text-foreground-subtle';
+
   return (
     <p
       role={props.tone === undefined ? undefined : 'alert'}
       className={cn(
         'border-t border-border py-3 text-caption first:border-t-0',
-        props.tone === 'danger'
-          ? 'text-danger'
-          : props.tone === 'warning'
-            ? 'text-warning'
-            : 'text-foreground-subtle',
+        props.icon !== undefined && 'flex items-center gap-2',
+        toneClass,
       )}
     >
-      {props.children}
+      {props.icon === undefined ? null : (
+        <span aria-hidden="true" className="flex shrink-0 items-center">
+          {props.icon}
+        </span>
+      )}
+      {props.icon === undefined ? props.children : <span>{props.children}</span>}
     </p>
   );
 }

@@ -33,13 +33,15 @@ function Address() {
  *
  * @param at - Where the browser starts.
  * @param status - Where the session is.
+ * @param pendingReturnTo - Optional post-SSO destination waiting in the session store.
  */
-function renderAt(at: string, status: SessionStatus): void {
+function renderAt(at: string, status: SessionStatus, pendingReturnTo: string | null = null): void {
   useSession.setState({
     status,
     user: undefined,
     accessToken: null,
     challengeId: null,
+    pendingReturnTo,
 
     /**
      * Stands in for the real start-up, which would talk to the API.
@@ -137,6 +139,50 @@ describe('the address follows the session', () => {
     // Nothing has been decided yet. Correcting the address now would be a guess, and the guess
     // would be wrong for anyone whose session is about to be restored.
     renderAt('/devices', 'starting');
+
+    expect(address()).toBe('/devices');
+  });
+
+  it('keeps the flow query parameter on /sign-in/sso while signed out', () => {
+    renderAt('/sign-in/sso?flow=abc-123', 'signed-out');
+
+    expect(address()).toBe('/sign-in/sso?flow=abc-123');
+  });
+
+  it('will not let a signed-out visitor reach /sign-in/change-password directly', () => {
+    renderAt('/sign-in/change-password', 'signed-out');
+
+    expect(address()).toBe('/sign-in');
+  });
+
+  it('sends a password-change-required session to /sign-in/change-password keeping returnTo', () => {
+    renderAt('/devices', 'password-change-required');
+
+    expect(address()).toBe('/sign-in/change-password?returnTo=%2Fdevices');
+  });
+
+  it('carries pendingReturnTo from /sign-in/sso to /sign-in/change-password', () => {
+    renderAt('/sign-in/sso?flow=abc-123', 'password-change-required', '/devices');
+
+    expect(address()).toBe('/sign-in/change-password?returnTo=%2Fdevices');
+    expect(useSession.getState().pendingReturnTo).toBeNull();
+  });
+
+  it('carries pendingReturnTo from /sign-in/sso when signed in', () => {
+    renderAt('/sign-in/sso?flow=abc-123', 'signed-in', '/devices');
+
+    expect(address()).toBe('/devices');
+    expect(useSession.getState().pendingReturnTo).toBeNull();
+  });
+
+  it('refuses an external pendingReturnTo returned by SSO', () => {
+    renderAt('/sign-in/sso?flow=abc-123', 'signed-in', 'https://example.invalid');
+
+    expect(address()).toBe('/dashboards');
+  });
+
+  it('sends a signed-in person leaving /sign-in/change-password to returnTo', () => {
+    renderAt('/sign-in/change-password?returnTo=%2Fdevices', 'signed-in');
 
     expect(address()).toBe('/devices');
   });

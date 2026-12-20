@@ -31,6 +31,7 @@ import { SetupSteps } from '@nebulahome/ui';
 import { useSession, type SessionStatus } from '@/auth/session-store';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { AuthLayout } from '@/routes/auth-layout';
+import { ChangePasswordFooter, ChangePasswordForm } from '@/routes/change-password';
 import {
   FIRST_RUN_STEP_COUNT,
   FirstRunForm,
@@ -39,10 +40,16 @@ import {
   useFirstRunStep,
 } from '@/routes/first-run';
 import { RETURN_TO_PARAM, safeReturnTo } from '@/routes/return-to';
-import { RequiresPermission } from '@/routes/settings/requires-permission';
+import { RequiresOwner, RequiresPermission } from '@/routes/settings/requires-permission';
 import { DEFAULT_SETTINGS_PAGE } from '@/routes/settings/settings-tree';
 import { PagePlaceholder, Shell } from '@/routes/shell';
 import { SignInForm } from '@/routes/sign-in';
+import {
+  SSO_CALLBACK_PATH,
+  SsoCallback,
+  ssoCallbackHeading,
+  useSsoCallbackStore,
+} from '@/routes/sso-callback';
 import { TwoFactorFooter, TwoFactorForm } from '@/routes/two-factor';
 import { useIntroHold } from '@/routes/use-intro-hold';
 import { usePreferences } from '@/settings/preferences';
@@ -215,6 +222,34 @@ const PeoplePanel = lazy(async () =>
 const RolesPanel = lazy(async () =>
   import('@/routes/settings/roles-panel').then((module) => ({ default: module.RolesPanel })),
 );
+const SsoAccessPage = lazy(async () =>
+  import('@/routes/settings/sso/sso-access-page').then((module) => ({
+    default: module.SsoAccessPage,
+  })),
+);
+const SsoActivityPage = lazy(async () =>
+  import('@/routes/settings/sso/sso-activity-page').then((module) => ({
+    default: module.SsoActivityPage,
+  })),
+);
+const SsoConnectionPage = lazy(async () =>
+  import('@/routes/settings/sso/sso-connection-page').then((module) => ({
+    default: module.SsoConnectionPage,
+  })),
+);
+const SsoPage = lazy(async () =>
+  import('@/routes/settings/sso/sso-page').then((module) => ({ default: module.SsoPage })),
+);
+const SsoRolesPage = lazy(async () =>
+  import('@/routes/settings/sso/sso-roles-page').then((module) => ({
+    default: module.SsoRolesPage,
+  })),
+);
+const SsoWizardPage = lazy(async () =>
+  import('@/routes/settings/sso/wizard/sso-wizard-page').then((module) => ({
+    default: module.SsoWizardPage,
+  })),
+);
 const SettingsLayout = lazy(async () =>
   import('@/routes/settings/settings-layout').then((module) => ({
     default: module.SettingsLayout,
@@ -261,6 +296,9 @@ type Screen = {
   /** Its address. */
   readonly path: string;
 
+  /** Optional eyebrow above the heading. */
+  readonly eyebrow?: Message;
+
   /** The heading on the card. */
   readonly title: Message;
 
@@ -275,7 +313,7 @@ type Screen = {
 };
 
 /**
- * The three screens, by the status that produces them.
+ * The unauthenticated and gate screens, by the status that produces them.
  *
  * One table, so that the address, the heading and the form cannot be changed independently of
  * each other - which is exactly how a url comes to say one thing while the page says another.
@@ -306,10 +344,24 @@ const SCREENS: Readonly<Record<UnauthenticatedStatus, Screen>> = {
     form: <TwoFactorForm />,
     footer: <TwoFactorFooter />,
   },
+  'password-change-required': {
+    path: '/sign-in/change-password',
+    eyebrow: defineMessage('auth.changePassword.eyebrow', 'Action required'),
+    title: defineMessage('auth.changePassword.title', 'Choose a new password'),
+    subtitle: defineMessage(
+      'auth.changePassword.subtitle',
+      'Your temporary password must be replaced before entering Nebula.',
+    ),
+    form: <ChangePasswordForm />,
+    footer: <ChangePasswordFooter />,
+  },
 };
 
-/** Every address an unauthenticated screen occupies. */
-const AUTH_PATHS = new Set(Object.values(SCREENS).map((screen) => screen.path));
+/** Every address an unauthenticated or gate screen occupies. */
+const AUTH_PATHS = new Set([
+  ...Object.values(SCREENS).map((screen) => screen.path),
+  SSO_CALLBACK_PATH,
+]);
 
 /**
  * Reads the screen a status calls for.
@@ -332,8 +384,15 @@ function screenFor(status: SessionStatus): Screen | undefined {
  * @param startPage - Where somebody with no particular destination ends up. A preference rather
  * than a constant: "open on Devices" is a thing this browser was told, and being sent to the
  * sign-in form should not quietly forget it.
+ * @param pendingReturnTo - Post-SSO destination returned by `/auth/sso/complete`, when waiting.
+ * @param clearPendingReturnTo - Clears `pendingReturnTo` once the router has left auth screens.
  */
-function useAddressFollowsSession(status: SessionStatus, startPage: string): void {
+function useAddressFollowsSession(
+  status: SessionStatus,
+  startPage: string,
+  pendingReturnTo: string | null,
+  clearPendingReturnTo: () => void,
+): void {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -348,26 +407,40 @@ function useAddressFollowsSession(status: SessionStatus, startPage: string): voi
       // Signed in, and standing on a sign-in screen. Go where they were headed before they were
       // asked to sign in, or to the dashboard when they came here of their own accord.
       if (AUTH_PATHS.has(location.pathname)) {
-        const requested = new URLSearchParams(location.search).get(RETURN_TO_PARAM);
+        const requested =
+          new URLSearchParams(location.search).get(RETURN_TO_PARAM) ?? pendingReturnTo;
 
         // No destination at all is not the same as a destination that turned out to be no good.
         // The first goes wherever this browser was told to open; the second is caller input that
         // failed, and it lands on the dashboard rather than on anything a link could choose.
         void navigate(requested === null ? startPage : safeReturnTo(requested), { replace: true });
+      } else if (pendingReturnTo !== null) {
+        // Clear only once the router has committed a non-auth route, avoiding a race where
+        // clearing inside the navigating render re-runs this effect with `pendingReturnTo === null`.
+        clearPendingReturnTo();
       }
 
       return;
     }
 
-    if (location.pathname === screen.path) {
+    // Leave `/sign-in/sso?flow=...` intact while signed out so the callback screen can consume
+    // the single-use flow identifier before moving onward.
+    if (
+      location.pathname === screen.path ||
+      (status === 'signed-out' && location.pathname === SSO_CALLBACK_PATH)
+    ) {
+      if (location.pathname === screen.path && pendingReturnTo !== null) {
+        clearPendingReturnTo();
+      }
+
       return;
     }
 
     // Where they were trying to go, kept so they land there rather than on the dashboard. A
-    // sign-in address carries the destination it was already given; anywhere else *is* the
-    // destination.
+    // sign-in address carries the destination it was already given (or the post-SSO return path
+    // returned by `/auth/sso/complete`); anywhere else *is* the destination.
     const intended = AUTH_PATHS.has(location.pathname)
-      ? new URLSearchParams(location.search).get(RETURN_TO_PARAM)
+      ? (new URLSearchParams(location.search).get(RETURN_TO_PARAM) ?? pendingReturnTo)
       : `${location.pathname}${location.search}`;
     const destination = safeReturnTo(intended);
     const query =
@@ -376,7 +449,15 @@ function useAddressFollowsSession(status: SessionStatus, startPage: string): voi
     // Replace, not push: being sent to the sign-in screen is a correction, and a correction
     // that lands in the history means the back button walks into the page you cannot see.
     void navigate(`${screen.path}${query}`, { replace: true });
-  }, [status, startPage, location.pathname, location.search, navigate]);
+  }, [
+    status,
+    startPage,
+    pendingReturnTo,
+    clearPendingReturnTo,
+    location.pathname,
+    location.search,
+    navigate,
+  ]);
 }
 
 /**
@@ -388,16 +469,21 @@ export function SessionRoutes() {
   const status = useSession((state) => state.status);
   const initialise = useSession((state) => state.initialise);
   const isWaitingForApi = useSession((state) => state.isWaitingForApi);
+  const pendingReturnTo = useSession((state) => state.pendingReturnTo);
+  const clearPendingReturnTo = useSession((state) => state.clearPendingReturnTo);
   const isHeld = useIntroHold(status !== 'starting');
   const startPage = usePreferences((state) => state.startPage);
   const setupStep = useFirstRunStep((state) => state.step);
+  const ssoView = useSsoCallbackStore((state) => state.view);
+  const ssoProviderLabel = useSsoCallbackStore((state) => state.providerLabel);
+  const location = useLocation();
 
   // What is drawn below is drawn again whole when the language changes, keyed by it: a label
   // worked out once and kept - in a memo, a table, a query's selection - cannot then stay in the
   // language before. This component itself is not, so the session is not decided twice.
   const { t, i18n } = useTranslation();
 
-  useAddressFollowsSession(status, startPage);
+  useAddressFollowsSession(status, startPage, pendingReturnTo, clearPendingReturnTo);
 
   useEffect(() => {
     void initialise();
@@ -408,9 +494,25 @@ export function SessionRoutes() {
 
   if (isIntro || screen !== undefined) {
     // The first run is two steps in one card: the card is titled by the step, and the steps
-    // stand above it.
+    // stand above it. The OIDC callback keeps the same frame while updating its outcome heading.
     const isSetup = status === 'setup-required' && !isIntro;
-    const heading = isSetup ? firstRunHeading(setupStep) : undefined;
+    const isSsoCallback =
+      status === 'signed-out' && !isIntro && location.pathname === SSO_CALLBACK_PATH;
+    const heading = isSetup
+      ? firstRunHeading(setupStep)
+      : isSsoCallback
+        ? ssoCallbackHeading(ssoView, ssoProviderLabel)
+        : undefined;
+    const eyebrow = isSetup
+      ? i18n.t('firstRun.stepOf', 'Step {{step}} of {{count}}', {
+          step: setupStep + 1,
+          count: FIRST_RUN_STEP_COUNT,
+        })
+      : isSsoCallback || screen?.eyebrow === undefined
+        ? undefined
+        : text(screen.eyebrow);
+    const form = isSsoCallback ? <SsoCallback /> : screen?.form;
+    const footer = isSsoCallback ? undefined : screen?.footer;
 
     return (
       <AuthLayout
@@ -418,21 +520,14 @@ export function SessionRoutes() {
         loadingNote={
           isWaitingForApi ? i18n.t('auth.waiting', 'Waiting for Nebula to answer…') : undefined
         }
-        eyebrow={
-          isSetup
-            ? i18n.t('firstRun.stepOf', 'Step {{step}} of {{count}}', {
-                step: setupStep + 1,
-                count: FIRST_RUN_STEP_COUNT,
-              })
-            : undefined
-        }
+        eyebrow={eyebrow}
         title={heading?.title ?? (screen === undefined ? '' : text(screen.title))}
         subtitle={heading?.subtitle ?? (screen === undefined ? '' : text(screen.subtitle))}
         isWide={isSetup}
         {...(isSetup ? { steps: <SetupSteps steps={firstRunSteps()} current={setupStep} /> } : {})}
-        {...(screen?.footer === undefined ? {} : { footer: screen.footer })}
+        {...(footer === undefined ? {} : { footer })}
       >
-        <Fragment key={i18n.language}>{screen?.form}</Fragment>
+        <Fragment key={i18n.language}>{form}</Fragment>
       </AuthLayout>
     );
   }
@@ -718,6 +813,54 @@ export function SessionRoutes() {
               >
                 <RolesPanel />
               </RequiresPermission>
+            }
+          />
+          <Route
+            path="people/sso"
+            element={
+              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+                <SsoPage />
+              </RequiresOwner>
+            }
+          />
+          <Route
+            path="people/sso/setup"
+            element={
+              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+                <SsoWizardPage />
+              </RequiresOwner>
+            }
+          />
+          <Route
+            path="people/sso/connection"
+            element={
+              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+                <SsoConnectionPage />
+              </RequiresOwner>
+            }
+          />
+          <Route
+            path="people/sso/access"
+            element={
+              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+                <SsoAccessPage />
+              </RequiresOwner>
+            }
+          />
+          <Route
+            path="people/sso/roles"
+            element={
+              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+                <SsoRolesPage />
+              </RequiresOwner>
+            }
+          />
+          <Route
+            path="people/sso/activity"
+            element={
+              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+                <SsoActivityPage />
+              </RequiresOwner>
             }
           />
           <Route
