@@ -27,6 +27,7 @@ import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logg
 
 import { Authenticator } from './auth/authenticator.js';
 import { ChallengeStore } from './auth/challenges.js';
+import { ReauthStore } from './auth/reauth.js';
 import { apiEnvSchema, SERVICE_NAME } from './config.js';
 import type { ApiContext } from './context.js';
 import { IdempotencyStore } from './http/idempotency.js';
@@ -50,7 +51,9 @@ import { createIconStore, IconService } from './services/icons.js';
 import { libraryKindOf } from './services/library-events.js';
 import { MaintenanceMonitor } from './services/maintenance.js';
 import { createMapTileService } from './services/map-tiles.js';
+import { createSsoContext } from './services/sso/runtime.js';
 import { TrustedProxies } from './services/trusted-proxies.js';
+import { WsRegistry } from './services/ws-registry.js';
 
 /** How long a graceful shutdown is given before the process ends regardless. */
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -320,6 +323,38 @@ async function start(): Promise<void> {
 
   await maintenance.start(client, database.db);
 
+  const reauth = new ReauthStore();
+  const wsRegistry = new WsRegistry();
+  const audit = new AuditLog(database.db, logger, (entry) => {
+    const kind = entry.result === 'success' ? libraryKindOf(entry.action) : null;
+
+    // Every open page listing that part reads it again, in whichever browser it is open.
+    if (kind !== null && client !== undefined) {
+      const event: LibraryEvent = { kind };
+
+      client.publish(busSubjects.libraryEvent(), event);
+    }
+  });
+  const secretsKey = secretsKeyFrom(config.NEBULA_SECRETS_KEY);
+  /**
+   * Reads the wall clock.
+   *
+   * @returns The current moment.
+   */
+  const now = (): Date => new Date();
+  const sso = createSsoContext({
+    db: database.db,
+    bus: client,
+    config,
+    logger,
+    authenticator,
+    reauth,
+    wsRegistry,
+    audit,
+    secretsKey,
+    now,
+  });
+
   const context: ApiContext = {
     config,
     db: database.db,
@@ -328,18 +363,11 @@ async function start(): Promise<void> {
     authenticator,
     maintenance,
     challenges: new ChallengeStore(),
+    reauth,
     idempotency,
-    audit: new AuditLog(database.db, logger, (entry) => {
-      const kind = entry.result === 'success' ? libraryKindOf(entry.action) : null;
-
-      // Every open page listing that part reads it again, in whichever browser it is open.
-      if (kind !== null && client !== undefined) {
-        const event: LibraryEvent = { kind };
-
-        client.publish(busSubjects.libraryEvent(), event);
-      }
-    }),
+    audit,
     events,
+    wsRegistry,
     icons,
     mapTiles: createMapTileService({
       directory: layout.mapTiles,
@@ -358,14 +386,9 @@ async function start(): Promise<void> {
     proxies,
     jwtSecret: new TextEncoder().encode(config.API_JWT_SECRET),
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
-    secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),
-
-    /**
-     * Reads the wall clock.
-     *
-     * @returns The current moment.
-     */
-    now: (): Date => new Date(),
+    secretsKey,
+    sso,
+    now,
   };
 
   const server = await buildServer(context);
@@ -386,6 +409,9 @@ async function start(): Promise<void> {
 
   geoip.start();
   firewallGate.start();
+  sso.health.start();
+  sso.sync.start();
+  sso.oidcCheck.start();
 
   const described =
     client === undefined
@@ -437,6 +463,9 @@ async function start(): Promise<void> {
         autoAdoption.stop();
         geoip.stop();
         firewallGate.stop();
+        sso.health.stop();
+        sso.sync.stop();
+        sso.oidcCheck.stop();
         firewall.stop();
         await firewallLog.stop();
         await firewallEvents.stop();

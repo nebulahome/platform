@@ -33,16 +33,13 @@ import {
   maintenanceStateSchema,
   type BackupKeyFile,
   type BackupStatusView,
-  type Identity,
 } from '@nebulahome/contracts';
 import { openSecret, sealSecret } from '@nebulahome/db';
 
-import { verifyPassword } from '../auth/password.js';
 import { requirePermission } from '../auth/permissions.js';
-import { findUserById } from '../auth/repository.js';
+import { confirmPassword } from '../auth/reauth.js';
 import { loginRateLimit } from '../config.js';
 import type { ApiContext } from '../context.js';
-import { requireSession } from '../http/guard.js';
 import { definePublicRoute, defineRoute, type RouteEnvironment } from '../http/route.js';
 import { auditOrigin } from '../services/audit.js';
 import {
@@ -66,44 +63,6 @@ const runParamsSchema = z.object({ runId: z.uuid() });
 
 /** How many runs to list. */
 const runsQuerySchema = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) });
-
-/**
- * Checks that whoever asks is who they say, again: their password, on a signed-in session. A
- * refusal is written down, as a wrong password at sign-in is.
- *
- * @param context - The service's collaborators.
- * @param identity - Who is asking.
- * @param password - What they typed.
- * @param attempt - What the password was typed for, for the audit entry of a refusal.
- * @param attempt.action - The audit action.
- * @param attempt.resourceType - The audit resource type.
- * @param attempt.ipAddress - Where the request came from.
- * @param attempt.traceId - The request's trace id.
- * @throws {AuthenticationError} With a personal access token, which is never enough for this.
- * @throws {ValidationError} When the password is not theirs.
- */
-async function confirmPassword(
-  context: ApiContext,
-  identity: Identity,
-  password: string,
-  attempt: { action: string; resourceType: string; ipAddress: string; traceId: string },
-): Promise<void> {
-  try {
-    requireSession(identity);
-
-    const user = await findUserById(context.db, identity.userId);
-
-    if (user === undefined || !(await verifyPassword(user.passwordHash, password))) {
-      throw new ValidationError('The password is not correct', {
-        details: { issues: [{ path: 'password', message: 'The password is not correct' }] },
-      });
-    }
-  } catch (error: unknown) {
-    await context.audit.record({ ...attempt, result: 'failure', identity });
-
-    throw error;
-  }
-}
 
 /**
  * Registers the backup routes.
@@ -501,12 +460,18 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
      */
     async (route): Promise<BackupKeyFile> => {
       requirePermission(route.identity, 'backup:restore');
-      await confirmPassword(context, route.identity, route.body.password, {
-        action: 'backup.key_download',
-        resourceType: 'backup_key',
-        ipAddress: route.request.ip,
-        traceId: route.request.traceId,
-      });
+      await confirmPassword(
+        context,
+        route.identity,
+        route.body.password,
+        {
+          action: 'backup.key_download',
+          resourceType: 'backup_key',
+          ipAddress: route.request.ip,
+          traceId: route.request.traceId,
+        },
+        { allowGrace: false },
+      );
 
       const reply = await askBackup(
         { bus: context.bus, traceId: route.request.traceId },
@@ -561,12 +526,18 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
      */
     async (route) => {
       requirePermission(route.identity, 'backup:restore');
-      await confirmPassword(context, route.identity, route.body.password, {
-        action: 'backup.restore',
-        resourceType: 'backup_run',
-        ipAddress: route.request.ip,
-        traceId: route.request.traceId,
-      });
+      await confirmPassword(
+        context,
+        route.identity,
+        route.body.password,
+        {
+          action: 'backup.restore',
+          resourceType: 'backup_run',
+          ipAddress: route.request.ip,
+          traceId: route.request.traceId,
+        },
+        { allowGrace: false },
+      );
 
       let sealedKeyFile: string | undefined;
 

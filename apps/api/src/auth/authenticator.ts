@@ -11,6 +11,7 @@
  * current permissions.
  */
 import {
+  ACCESS_TOKEN_TTL_SECONDS,
   AuthenticationError,
   PERSONAL_ACCESS_TOKEN_PREFIX,
   parsePermission,
@@ -27,10 +28,16 @@ import {
   readIdentityGrants,
   touchAccessToken,
 } from './repository.js';
-import { hashOpaqueToken, verifyAccessToken } from './tokens.js';
+import { hashOpaqueToken, verifySessionToken } from './tokens.js';
 
 /** How often a personal access token's last use is written at most, in milliseconds. */
 const TOUCH_EVERY_MS = 60_000;
+
+/** Lifetime of an access token in milliseconds, after which per-user cutoffs can be pruned. */
+const ACCESS_TOKEN_TTL_MS = ACCESS_TOKEN_TTL_SECONDS * 1_000;
+
+/** Safety cap on remembered per-user revocation timestamps. */
+const MAX_USER_CUTOFFS = 10_000;
 
 /** What the authenticator needs to do its work. */
 export type AuthenticatorOptions = {
@@ -79,6 +86,16 @@ export class Authenticator {
    */
   #tokensValidFrom: Date | null = null;
 
+  /**
+   * Per-user access-token cutoffs in epoch milliseconds: tokens whose `iat` falls before the
+   * stored cutoff are refused immediately across HTTP, WebSocket and ingress paths. Entries older
+   * than {@link ACCESS_TOKEN_TTL_MS} are pruned because those tokens have already expired.
+   */
+  readonly #perUserCutoffs = new Map<string, number>();
+
+  /** Identities derived from tokens carrying the `mcp` claim for forced password change. */
+  readonly #mustChangePasswordTokens = new WeakSet<Identity>();
+
   /** When each personal access token's last use was last written, in epoch milliseconds. */
   readonly #touchedAt = new Map<string, number>();
 
@@ -101,6 +118,66 @@ export class Authenticator {
   public rejectTokensIssuedBefore(moment: Date): void {
     if (this.#tokensValidFrom === null || moment.getTime() > this.#tokensValidFrom.getTime()) {
       this.#tokensValidFrom = moment;
+    }
+  }
+
+  /**
+   * Refuses access tokens issued for one user before a moment.
+   *
+   * @param userId - Whose tokens should be rejected.
+   * @param moment - The cutoff moment; defaults to now and only moves forward.
+   */
+  public rejectUserTokensIssuedBefore(userId: string, moment: Date = this.#now()): void {
+    this.#pruneUserCutoffs();
+
+    const momentMs = moment.getTime();
+    const existing = this.#perUserCutoffs.get(userId);
+
+    if (existing !== undefined && momentMs <= existing) {
+      return;
+    }
+
+    this.#perUserCutoffs.delete(userId);
+
+    if (this.#perUserCutoffs.size >= MAX_USER_CUTOFFS) {
+      const oldest = this.#perUserCutoffs.keys().next();
+
+      if (!oldest.done) {
+        this.#perUserCutoffs.delete(oldest.value);
+      }
+    }
+
+    this.#perUserCutoffs.set(userId, momentMs);
+  }
+
+  /**
+   * Says whether an authenticated identity came from a token carrying the `mcp` claim and should
+   * have `must_change_password` re-checked against the database for non-allow-listed routes.
+   *
+   * @param identity - Identity produced by {@link authenticate}.
+   * @returns True when the originating JWT requested password-change enforcement.
+   */
+  public requiresPasswordChangeCheck(identity: Identity): boolean {
+    return this.#mustChangePasswordTokens.has(identity);
+  }
+
+  /**
+   * Number of active per-user token cutoff entries currently held in memory.
+   *
+   * @returns Entry count before pruning.
+   */
+  public get userCutoffCount(): number {
+    return this.#perUserCutoffs.size;
+  }
+
+  /** Drops per-user cutoffs old enough that every token they rejected has already expired. */
+  #pruneUserCutoffs(): void {
+    const expiryBoundary = this.#now().getTime() - ACCESS_TOKEN_TTL_MS;
+
+    for (const [userId, cutoffMs] of this.#perUserCutoffs) {
+      if (cutoffMs < expiryBoundary) {
+        this.#perUserCutoffs.delete(userId);
+      }
     }
   }
 
@@ -134,11 +211,22 @@ export class Authenticator {
    * @returns Who the request is from.
    */
   async #fromSessionToken(token: string): Promise<Identity> {
-    const claims = await verifyAccessToken(token, this.#secret);
+    const { claims, mustChangePassword } = await verifySessionToken(token, this.#secret);
+    const issuedAtMs = claims.iat * 1000;
 
     // Issued before the installation was restored: its user may not even exist any more.
-    if (this.#tokensValidFrom !== null && claims.iat * 1000 < this.#tokensValidFrom.getTime()) {
+    if (this.#tokensValidFrom !== null && issuedAtMs < this.#tokensValidFrom.getTime()) {
       throw new AuthenticationError('Access token is not valid');
+    }
+
+    const userCutoff = this.#perUserCutoffs.get(claims.sub);
+
+    if (userCutoff !== undefined) {
+      if (userCutoff < this.#now().getTime() - ACCESS_TOKEN_TTL_MS) {
+        this.#perUserCutoffs.delete(claims.sub);
+      } else if (issuedAtMs < userCutoff) {
+        throw new AuthenticationError('Access token is not valid');
+      }
     }
 
     const permissions: GrantedPermission[] = [];
@@ -154,7 +242,7 @@ export class Authenticator {
       }
     }
 
-    return {
+    const identity: Identity = {
       userId: claims.sub,
       username: claims.usr,
       role: claims.rol,
@@ -162,6 +250,12 @@ export class Authenticator {
       credential: 'session',
       sessionId: claims.sid,
     };
+
+    if (mustChangePassword) {
+      this.#mustChangePasswordTokens.add(identity);
+    }
+
+    return identity;
   }
 
   /**

@@ -42,6 +42,18 @@ export type AccessTokenSubject = {
 
   /** The resolved allow set. */
   readonly permissions: readonly GrantedPermission[];
+
+  /** Marks the token so middleware enforces `must_change_password` without querying normal sessions. */
+  readonly mustChangePassword?: boolean;
+};
+
+/** Validated session token claims paired with the optional password-change enforcement flag. */
+export type VerifiedSessionToken = {
+  /** Validated contract claims. */
+  readonly claims: AccessTokenClaims;
+
+  /** True when the token was minted while `must_change_password` was set on the user row. */
+  readonly mustChangePassword: boolean;
 };
 
 /**
@@ -63,6 +75,8 @@ export async function signAccessToken(
     usr: subject.username,
     rol: subject.role,
     prm: subject.permissions.map(formatPermission),
+    // Carry a marker only when required so normal sessions stay unchanged and skip DB checks.
+    ...(subject.mustChangePassword === true ? { mcp: true } : {}),
   })
     .setProtectedHeader({ alg: ACCESS_TOKEN_ALGORITHM })
     .setSubject(subject.userId)
@@ -75,19 +89,18 @@ export async function signAccessToken(
 }
 
 /**
- * Verifies an access token and reads its claims.
+ * Verifies an access token and reads both its contract claims and internal flags.
  *
  * @param token - The compact JWS from the `Authorization` header.
  * @param secret - The signing key.
- * @returns The validated claims.
+ * @returns The validated claims and whether the token requests password-change enforcement.
  * @throws {AuthenticationError} When the signature, the issuer, the audience, the expiry or the
- * claim shape is wrong. One error for all of them: telling a caller which part failed helps
- * nobody but someone probing the token format.
+ * claim shape is wrong.
  */
-export async function verifyAccessToken(
+export async function verifySessionToken(
   token: string,
   secret: Uint8Array,
-): Promise<AccessTokenClaims> {
+): Promise<VerifiedSessionToken> {
   let payload: JWTPayload;
 
   try {
@@ -116,7 +129,24 @@ export async function verifyAccessToken(
     throw new AuthenticationError('Access token is not valid');
   }
 
-  return claims.data;
+  return { claims: claims.data, mustChangePassword: payload['mcp'] === true };
+}
+
+/**
+ * Verifies an access token and reads its claims.
+ *
+ * @param token - The compact JWS from the `Authorization` header.
+ * @param secret - The signing key.
+ * @returns The validated claims.
+ * @throws {AuthenticationError} When the signature, the issuer, the audience, the expiry or the
+ * claim shape is wrong. One error for all of them: telling a caller which part failed helps
+ * nobody but someone probing the token format.
+ */
+export async function verifyAccessToken(
+  token: string,
+  secret: Uint8Array,
+): Promise<AccessTokenClaims> {
+  return (await verifySessionToken(token, secret)).claims;
 }
 
 /** A generated opaque token, in both the form the caller gets and the form that is stored. */

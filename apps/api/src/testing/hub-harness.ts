@@ -192,6 +192,7 @@ import { createLogger } from '@nebulahome/logging';
 
 import { Authenticator } from '../auth/authenticator.js';
 import { ChallengeStore } from '../auth/challenges.js';
+import { ReauthStore } from '../auth/reauth.js';
 import { signAccessToken } from '../auth/tokens.js';
 import { apiEnvSchema } from '../config.js';
 import type { ApiContext } from '../context.js';
@@ -201,6 +202,8 @@ import { AuditLog } from '../services/audit.js';
 import { EventFanout } from '../services/events.js';
 import type { FirewallGate } from '../services/firewall-gate.js';
 import { MaintenanceMonitor } from '../services/maintenance.js';
+import { createSsoContext } from '../services/sso/runtime.js';
+import { WsRegistry } from '../services/ws-registry.js';
 
 import { serveBrokersFake } from './brokers-fake.js';
 import { testGeoip } from './geoip.js';
@@ -1784,32 +1787,53 @@ export async function buildTestServer(
 
   lastMaintenance = maintenance;
 
+  const bus = isBusUp
+    ? new BusClient({ transport, source: 'api', logger, requestTimeoutMs: 500 })
+    : undefined;
+  const reauth = new ReauthStore();
+  const audit = new AuditLog(db, logger);
+  const wsRegistry = new WsRegistry();
+  const secretsKey = secretsKeyFrom(config.NEBULA_SECRETS_KEY);
+  /**
+   * The wall clock.
+   *
+   * @returns The current moment.
+   */
+  const now = (): Date => new Date();
+  const sso = createSsoContext({
+    db,
+    bus,
+    config,
+    logger,
+    authenticator,
+    reauth,
+    wsRegistry,
+    audit,
+    secretsKey,
+    now,
+  });
+
   const context: ApiContext = {
     config,
     db,
-    bus: isBusUp
-      ? new BusClient({ transport, source: 'api', logger, requestTimeoutMs: 500 })
-      : undefined,
+    bus,
     logger,
     authenticator,
     maintenance,
     challenges: new ChallengeStore(),
+    reauth,
     idempotency: new IdempotencyStore(),
-    audit: new AuditLog(db, logger),
+    audit,
     events: new EventFanout(logger),
+    wsRegistry,
     icons: await testIcons(),
     mapTiles: testMapTiles(),
     ...testGeoip(db, logger),
     jwtSecret: secret,
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
-    secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),
-
-    /**
-     * The wall clock.
-     *
-     * @returns The current moment.
-     */
-    now: (): Date => new Date(),
+    secretsKey,
+    sso,
+    now,
   };
 
   lastFirewallGate = context.firewallGate;
