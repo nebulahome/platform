@@ -3434,11 +3434,9 @@
     "cyan": "Ciano",
     "green": "Verde",
     "hex": "Hex",
-    "hsl": "HSL",
     "hue": "Tinta",
     "indigo": "Indaco",
     "label": "Colore",
-    "lightnessNote": "La luminosità segue la card Luminosità.",
     "lime": "Lime",
     "orange": "Arancione",
     "pale": "{{colour}} tenue",
@@ -3446,6 +3444,7 @@
     "pink": "Rosa",
     "purple": "Viola",
     "red": "Rosso",
+    "rgb": "RGB",
     "ringValue": "{{name}}, tinta {{hue}}°",
     "rose": "Rosa antico",
     "saturation": "Saturazione",
@@ -5463,8 +5462,7 @@
         "warmWhite": "Bianco caldo",
         "white": "Bianco",
         "whiteAt": "bianco al {{value}}%",
-        "whiteChannel": "Canale bianco",
-        "done": "Fatto"
+        "whiteChannel": "Canale bianco"
       },
       "list": {
         "back": "Indietro",
@@ -5959,8 +5957,6 @@
       "command": "Comando",
       "entity": "Entità",
       "evening": "sera",
-      "ff8800": "#ff8800",
-      "hex": "HEX",
       "itStartsAndThis": "Parte, e questa esecuzione prosegue senza aspettarla.",
       "itsKeyThereAre": "La sua chiave. Non ci sono ancora scene tra cui scegliere.",
       "jsonObjectAsThe": "Un oggetto JSON, come lo descrive la documentazione del pacchetto.",
@@ -5976,7 +5972,6 @@
       "scenekeyNotFound": "{{sceneKey}} (non trovata)",
       "separatedByCommas": "Separati da virgole.",
       "service": "Servizio",
-      "sixHexDigitsAs": "Sei cifre esadecimali, come #ff8800",
       "telegram": "telegram",
       "whatItIsGiven": "Cosa riceve",
       "do": "Azione",
@@ -6351,6 +6346,12 @@
       "nothingMatches": "Non corrisponde niente.",
       "searchBlocks": "Cerca blocchi",
       "searchBlocks2": "Cerca blocchi…"
+    },
+    "colorField": {
+      "hex": "Hex",
+      "rgb": "RGB",
+      "wrongHex": "Un colore, come #FF8800 o rgb(255, 136, 0)",
+      "wrongRgb": "Tre numeri da 0 a 255, come 255, 136, 0"
     },
     "conditionFields": {
       "aboveTheHorizonNegative": "Gradi sopra l'orizzonte (negativo per sotto).",

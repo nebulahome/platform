@@ -294,6 +294,20 @@ export function hexToHs(hex: string): { hue: number; saturation: number } | null
   }
 
   const [r = 0, g = 0, b = 0] = parts.map((part) => Number.parseInt(part, 16));
+
+  return rgbToHs(r, g, b);
+}
+
+/**
+ * The hue and saturation of a colour given as red, green and blue; its brightness left out, as
+ * {@link hexToHs} says why.
+ *
+ * @param r - Red, 0 to 255.
+ * @param g - Green, 0 to 255.
+ * @param b - Blue, 0 to 255.
+ * @returns The hue (0 to 360) and saturation (0 to 100).
+ */
+export function rgbToHs(r: number, g: number, b: number): { hue: number; saturation: number } {
   const max = Math.max(r, g, b);
   const delta = max - Math.min(r, g, b);
 
@@ -316,6 +330,20 @@ export function hexToHs(hex: string): { hue: number; saturation: number } | null
  * @returns The colour.
  */
 export function hsToHex(hue: number, saturation: number): string {
+  return `#${hsToRgb(hue, saturation)
+    .map((value) => value.toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+/**
+ * The red, green and blue a hue and a saturation stand for at full brightness: what an RGB field
+ * shows, and what {@link rgbToHs} reads back to the same hue and saturation.
+ *
+ * @param hue - 0 to 360.
+ * @param saturation - 0 to 100.
+ * @returns Red, green and blue, 0 to 255 each.
+ */
+export function hsToRgb(hue: number, saturation: number): [number, number, number] {
   const s = Math.min(100, Math.max(0, saturation)) / 100;
   const h = (((hue % 360) + 360) % 360) / 60;
 
@@ -331,9 +359,7 @@ export function hsToHex(hue: number, saturation: number): string {
     return Math.round((1 - s * Math.max(0, Math.min(k, 4 - k, 1))) * 255);
   };
 
-  return `#${[channel(5), channel(3), channel(1)]
-    .map((value) => value.toString(16).padStart(2, '0'))
-    .join('')}`;
+  return [channel(5), channel(3), channel(1)];
 }
 
 /**

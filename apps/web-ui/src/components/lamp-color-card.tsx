@@ -2,11 +2,11 @@
  * The colour card (round 11): the colour a light will have, chosen the way it will look.
  *
  * From the top: a ring of hues with the light as it will be in its middle (its name and code, the
- * words dark on a pale light), the saturation as a bar filled in the hue chosen, the common lamp
- * colours, and a line to write the colour by hand - in Hex, or as hue and saturation - or to take
- * it from the screen. Ring and bar show the colour as they move and choose it once let go; the
- * arrows move them, ten steps at a time with Shift. Brightness is the light's own setting, so the
- * colour has none here: in HSL a line says so.
+ * words dark on a pale light), the saturation as a bar whose fill is the colour at each point from
+ * white to the full hue, the common lamp colours, and a line to write the colour by hand - in Hex
+ * or as RGB, any common form pasted - or to take it from the screen. Ring and bar show the colour
+ * as they move and choose it once let go; the arrows move them, ten steps at a time with Shift.
+ * Brightness is the light's own setting, so the colour has none here.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,12 +18,12 @@ import {
   IconButton,
   Segmented,
   Slider,
-  TextField,
   type WheelColor,
 } from '@nebulahome/ui';
 
-import { HexField } from '@/components/hex-field';
+import { ColorField } from '@/components/color-field';
 import { defineMessage, text, type Message } from '@/i18n/messages';
+import type { ColourFormat } from '@/library/colour-text';
 import { hsColor, hsToHex } from '@/library/entity-control';
 
 /** The common lamp colours, in tints a lamp gives; Candle is a warm white. */
@@ -125,54 +125,21 @@ export type LampColorCardProps = {
   readonly onPickFromScreen: (() => Promise<void>) | undefined;
 };
 
+/**
+ * The saturation bar's scale: from white to the full hue, each point in the colour the light has
+ * at that saturation, so the fill shows the colour as it is wherever it is cut.
+ *
+ * @param hue - The hue.
+ * @returns A CSS gradient.
+ */
+function saturationScale(hue: number): string {
+  const stops = [0, 25, 50, 75, 100].map((at) => `${hsColor(hue, at)} ${String(at)}%`);
+
+  return `linear-gradient(90deg, ${stops.join(', ')})`;
+}
+
 /** The ring's size, in pixels. */
 const RING_SIZE = 168;
-
-/**
- * A whole number typed in a field, kept as typed until it reads.
- *
- * @param props - The field.
- * @param props.label - What it is.
- * @param props.value - The number now.
- * @param props.max - The most it can be.
- * @param props.trail - Its unit.
- * @param props.onChange - Called with each number that reads.
- * @returns The field.
- */
-function WholeField(props: {
-  readonly label: string;
-  readonly value: number;
-  readonly max: number;
-  readonly trail: string;
-  readonly onChange: (value: number) => void;
-}) {
-  const { label, value, max, trail, onChange } = props;
-  const [typed, setTyped] = useState<string | null>(null);
-
-  return (
-    <TextField
-      label={label}
-      isLabelHidden
-      inputMode="numeric"
-      size="compact"
-      trail={trail}
-      className="font-mono"
-      value={typed ?? String(Math.round(value))}
-      onChange={(event) => {
-        const next = Number(event.target.value);
-
-        setTyped(event.target.value);
-
-        if (event.target.value.trim() !== '' && Number.isInteger(next) && next >= 0) {
-          onChange(Math.min(max, next));
-        }
-      }}
-      onBlur={() => {
-        setTyped(null);
-      }}
-    />
-  );
-}
 
 /**
  * Renders the card.
@@ -183,7 +150,7 @@ function WholeField(props: {
 export function LampColorCard(props: LampColorCardProps) {
   const { value, onChange, onCommit, disabled, hasSwatches, onPickFromScreen } = props;
   const { t } = useTranslation();
-  const [writing, setWriting] = useState<'hex' | 'hsl'>('hex');
+  const [format, setFormat] = useState<ColourFormat>('hex');
   const hue = Math.round(value.hue);
   const saturation = Math.round(value.saturation);
   const name = colourName(value);
@@ -218,14 +185,15 @@ export function LampColorCard(props: LampColorCardProps) {
           aria-hidden="true"
           className={cn(
             'pointer-events-none absolute inset-8 flex flex-col items-center justify-center gap-px rounded-full',
-            'shadow-[inset_0_0_0_1px_rgb(255_255_255/0.15)] transition-shadow duration-200',
+            // No transition: a drag moves it on every frame, and one restarted each time would
+            // lag behind until the ring was let go.
             isPaleLight(value) ? 'text-[rgb(5_6_12)]' : 'text-white',
           )}
           /* eslint-disable-next-line react/forbid-dom-props -- the light as it will look, which is
              no token (RULES.md 15.3). */
           style={{
             background: `radial-gradient(circle at 50% 36%, color-mix(in srgb, ${shown} 55%, #fff), ${shown} 72%)`,
-            boxShadow: `0 0 40px -6px ${shown}, inset 0 0 0 1px rgb(255 255 255 / 0.15)`,
+            boxShadow: `0 0 18px -6px color-mix(in srgb, ${shown} 70%, transparent), inset 0 0 0 1px rgb(255 255 255 / 0.15)`,
           }}
         >
           <b className="text-ui font-medium">{name}</b>
@@ -244,7 +212,8 @@ export function LampColorCard(props: LampColorCardProps) {
         max={100}
         value={saturation}
         display={`${String(saturation)} %`}
-        tint={`hsl(${String(hue)} 100% 50%)`}
+        fillScale={saturationScale(hue)}
+        fillInk={{ start: 'dark', end: isPaleLight(value) ? 'dark' : 'light' }}
         disabled={disabled}
         bigStep={10}
         isLabelHidden
@@ -303,36 +272,13 @@ export function LampColorCard(props: LampColorCardProps) {
           className="shrink-0"
           options={[
             { value: 'hex', label: t('colours.hex', 'Hex') },
-            { value: 'hsl', label: t('colours.hsl', 'HSL') },
+            { value: 'rgb', label: t('colours.rgb', 'RGB') },
           ]}
-          value={writing}
-          onChange={setWriting}
+          value={format}
+          onChange={setFormat}
         />
-        <div className="flex min-w-0 grow gap-1.5 [&>*]:min-w-0 [&>*]:grow">
-          {writing === 'hex' ? (
-            <HexField hue={hue} saturation={saturation} onChange={choose} isBare />
-          ) : (
-            <>
-              <WholeField
-                label={t('colours.hue', 'Hue')}
-                value={hue}
-                max={359}
-                trail="°"
-                onChange={(next) => {
-                  choose({ hue: next, saturation });
-                }}
-              />
-              <WholeField
-                label={t('colours.saturation', 'Saturation')}
-                value={saturation}
-                max={100}
-                trail="%"
-                onChange={(next) => {
-                  choose({ hue, saturation: next });
-                }}
-              />
-            </>
-          )}
+        <div className="min-w-0 grow">
+          <ColorField hue={hue} saturation={saturation} format={format} onChange={choose} isBare />
         </div>
         {onPickFromScreen === undefined ? null : (
           <IconButton
@@ -347,11 +293,6 @@ export function LampColorCard(props: LampColorCardProps) {
           </IconButton>
         )}
       </div>
-      {writing === 'hsl' ? (
-        <p className="text-caption text-foreground-subtle">
-          {t('colours.lightnessNote', 'Lightness follows the Brightness card.')}
-        </p>
-      ) : null}
     </div>
   );
 }

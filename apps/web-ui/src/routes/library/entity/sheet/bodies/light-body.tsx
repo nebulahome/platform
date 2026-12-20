@@ -16,7 +16,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { CapabilityState, EntityView } from '@nebulahome/contracts';
-import { AppIcon, cn } from '@nebulahome/ui';
+import { AppIcon, cn, Collapse } from '@nebulahome/ui';
 
 import { ColorPicker } from '@/components/color-picker';
 import { defineMessage, text, translate } from '@/i18n/messages';
@@ -449,92 +449,79 @@ export function LightBody(props: SheetBodyProps) {
         </div>
       ) : null}
 
-      {isColorShown && isPicking ? (
-        // Any colour: the colour card in place of the swatches (they are here already, so it has
-        // none of its own), the lamp following the ring and the bar as they move.
-        <div className="entity-slide flex flex-col items-center gap-3.5 rounded-panel border border-border bg-well p-4">
-          <div className="flex w-full items-center justify-between gap-3">
-            <span className="flex items-center gap-2.5">
-              <span
-                aria-hidden="true"
-                className="size-4 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.16)] transition-colors duration-200"
-                // eslint-disable-next-line react/forbid-dom-props -- the colour being picked
-                style={{ background: hsColor(hue, saturation) }}
-              />
-              <span className="text-ui">
-                {t('entity.sheet.light.anyColour', 'Pick any colour')}
-              </span>
-            </span>
+      {isColorShown ? (
+        // The swatches stay; Any colour unfolds the colour card under them, the card growing
+        // to make room, and folds it away again.
+        <div className="flex flex-col">
+          <div className="grid grid-cols-6 justify-items-center gap-x-2 gap-y-3">
+            {SWATCHES.map(([key, name, hex]) => {
+              const isChosen = swatch?.[0] === key;
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={text(name)}
+                  aria-pressed={isChosen}
+                  disabled={disabled}
+                  onClick={() => {
+                    const next = hexToHs(hex);
+
+                    if (next !== null) {
+                      setColor(next);
+                    }
+                  }}
+                  className={cn(
+                    'press-scale size-11 cursor-pointer rounded-full p-0 transition-shadow duration-300',
+                    'hover:shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-border-strong)]',
+                    isChosen
+                      ? 'entity-pop shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-foreground)]'
+                      : 'shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)]',
+                  )}
+                  // eslint-disable-next-line react/forbid-dom-props -- a swatch is its colour
+                  style={{ background: hex }}
+                />
+              );
+            })}
             <button
               type="button"
+              aria-label={t('entity.sheet.light.anyColour', 'Pick any colour')}
+              aria-expanded={isPicking}
+              aria-pressed={swatch === undefined}
+              disabled={disabled}
               onClick={() => {
-                setIsPicking(false);
+                setIsPicking(!isPicking);
               }}
-              className="press h-8 cursor-pointer rounded-pill border border-border-strong bg-surface-raised px-3.5 text-ui-sm font-medium text-foreground transition-colors duration-200 hover:border-foreground-subtle"
+              className={cn(
+                'press-scale flex size-11 cursor-pointer items-center justify-center rounded-full p-0 text-canvas transition-shadow duration-300',
+                'bg-[conic-gradient(var(--color-art-hue-red),var(--color-art-hue-amber),var(--color-art-hue-green),var(--color-art-hue-cyan),var(--color-art-hue-indigo),var(--color-art-hue-violet),var(--color-art-hue-rose),var(--color-art-hue-red))]',
+                swatch === undefined || isPicking
+                  ? 'shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-foreground)]'
+                  : 'hover:shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-border-strong)]',
+              )}
             >
-              {t('entity.sheet.light.done', 'Done')}
+              <AppIcon
+                id="plus"
+                size={18}
+                className={cn(
+                  'transition-transform duration-260 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+                  isPicking && 'rotate-45',
+                )}
+              />
             </button>
           </div>
-          <div className="w-full">
-            <ColorPicker
-              look="card"
-              hasSwatches={false}
-              value={{ hue, saturation }}
-              disabled={disabled}
-              onChange={picked.hold}
-              onCommit={setColor}
-            />
-          </div>
-        </div>
-      ) : isColorShown ? (
-        <div className="grid grid-cols-6 justify-items-center gap-x-2 gap-y-3">
-          {SWATCHES.map(([key, name, hex]) => {
-            const isChosen = swatch?.[0] === key;
-
-            return (
-              <button
-                key={key}
-                type="button"
-                aria-label={text(name)}
-                aria-pressed={isChosen}
+          <Collapse isOpen={isPicking} pace="calm" className="pt-4">
+            <div className="rounded-panel border border-border bg-well p-4">
+              <ColorPicker
+                look="card"
+                hasSwatches={false}
+                value={{ hue, saturation }}
                 disabled={disabled}
-                onClick={() => {
-                  const next = hexToHs(hex);
-
-                  if (next !== null) {
-                    setColor(next);
-                  }
-                }}
-                className={cn(
-                  'press-scale size-11 cursor-pointer rounded-full p-0 transition-shadow duration-300',
-                  'hover:shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-border-strong)]',
-                  isChosen
-                    ? 'entity-pop shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-foreground)]'
-                    : 'shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)]',
-                )}
-                // eslint-disable-next-line react/forbid-dom-props -- a swatch is its colour
-                style={{ background: hex }}
+                onChange={picked.hold}
+                onCommit={setColor}
               />
-            );
-          })}
-          <button
-            type="button"
-            aria-label={t('entity.sheet.light.anyColour', 'Pick any colour')}
-            aria-pressed={swatch === undefined}
-            disabled={disabled}
-            onClick={() => {
-              setIsPicking(true);
-            }}
-            className={cn(
-              'press-scale flex size-11 cursor-pointer items-center justify-center rounded-full p-0 text-canvas transition-shadow duration-300',
-              'bg-[conic-gradient(var(--color-art-hue-red),var(--color-art-hue-amber),var(--color-art-hue-green),var(--color-art-hue-cyan),var(--color-art-hue-indigo),var(--color-art-hue-violet),var(--color-art-hue-rose),var(--color-art-hue-red))]',
-              swatch === undefined
-                ? 'shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-foreground)]'
-                : 'hover:shadow-[0_0_0_3px_var(--color-surface),0_0_0_5px_var(--color-border-strong)]',
-            )}
-          >
-            <AppIcon id="plus" size={18} />
-          </button>
+            </div>
+          </Collapse>
         </div>
       ) : null}
 

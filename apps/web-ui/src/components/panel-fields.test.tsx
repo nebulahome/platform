@@ -69,7 +69,7 @@ describe('ColorPicker as a card', () => {
     ]);
   });
 
-  it('writes the colour as hue and saturation in HSL, and leaves the common colours out when asked', () => {
+  it('takes a colour typed as RGB or pasted in any common form, and shows it in its own', () => {
     const onCommit = vi.fn();
 
     render(
@@ -84,11 +84,17 @@ describe('ColorPicker as a card', () => {
 
     expect(screen.queryByRole('radiogroup', { name: 'Common colours' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'HSL' }));
-    fireEvent.change(screen.getByRole('textbox', { name: 'Hue' }), { target: { value: '210' } });
+    const hex = screen.getByRole<HTMLInputElement>('textbox', { name: 'Hex' });
 
-    expect(onCommit).toHaveBeenCalledWith({ hue: 210, saturation: 50 });
-    expect(screen.getByText('Lightness follows the Brightness card.')).toBeTruthy();
+    fireEvent.paste(hex, { clipboardData: { getData: () => 'rgb(255, 136, 0)' } });
+    expect(onCommit).toHaveBeenLastCalledWith({ hue: 32, saturation: 100 });
+
+    fireEvent.click(screen.getByRole('radio', { name: 'RGB' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'RGB' }), {
+      target: { value: '0, 128, 255' },
+    });
+
+    expect(onCommit).toHaveBeenLastCalledWith({ hue: 210, saturation: 100 });
   });
 });
 

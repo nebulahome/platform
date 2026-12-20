@@ -110,14 +110,23 @@ export function ChangesMenu() {
           aria-expanded={isOpen}
           title={t('automationTree.changes.see', 'See what changed')}
           onClick={toggle}
+          // Plain words that are plainly a button: they dim under the pointer, the arrow turns
+          // as the list opens, and the keyboard's focus underlines them.
           className={cn(
-            '-mx-1 -my-0.5 inline-flex items-center gap-0.5 rounded-[6px] px-1 py-0.5 text-warning',
-            'transition-colors duration-120 hover:bg-warning-soft',
-            isOpen && 'bg-warning-soft',
+            'inline-flex cursor-pointer items-center gap-0.5 text-warning',
+            'transition-opacity duration-150 hover:opacity-75',
+            'underline-offset-2 focus-visible:underline focus-visible:outline-none',
           )}
         >
           {words}
-          <AppIcon id="chevron-down" size={12} />
+          <AppIcon
+            id="chevron-down"
+            size={12}
+            className={cn(
+              'transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] motion-reduce:transition-none',
+              isOpen && 'rotate-180',
+            )}
+          />
         </button>
       )}
     />

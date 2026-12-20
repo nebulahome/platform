@@ -48,7 +48,7 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
-import { HexField } from '@/components/hex-field';
+import { ColorField } from '@/components/color-field';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { useRowIds } from '@/lib/block-ids';
 import {
@@ -497,7 +497,7 @@ function CommandStepFields(props: {
             );
           })}
           {hasColorFields ? (
-            <HexField
+            <ColorField
               hue={hue}
               saturation={saturation}
               onChange={(next) => {
