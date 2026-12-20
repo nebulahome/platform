@@ -6,7 +6,7 @@
  * the bottom left. Glass so the tree stays visible under them as it moves; one toolbar each, the
  * arrow keys moving between its controls.
  */
-import type { KeyboardEvent, ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
 
 import { cn } from '../lib/cn.js';
 
@@ -24,6 +24,9 @@ export type IslandProps = {
 
   /** Where it floats: position classes only. */
   readonly className?: string;
+
+  /** The element, for what measures or animates it. */
+  readonly ref?: Ref<HTMLDivElement> | undefined;
 };
 
 /**
@@ -62,10 +65,11 @@ function rove(event: KeyboardEvent<HTMLDivElement>): void {
  * @returns The island.
  */
 export function Island(props: IslandProps) {
-  const { label, children, className } = props;
+  const { label, children, className, ref } = props;
 
   return (
     <div
+      ref={ref}
       role="toolbar"
       aria-label={label}
       onKeyDown={rove}
