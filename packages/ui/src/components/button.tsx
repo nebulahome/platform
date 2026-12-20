@@ -35,6 +35,15 @@ const button = cva(
 
         /** Cancel, Back, Skip for now: no face until it is pointed at. */
         bare: 'bg-transparent text-foreground-muted hover:enabled:bg-surface-raised hover:enabled:text-foreground',
+
+        /** Soft tinted action button coloured by {@link ButtonTone} (defaults to `primary`). */
+        soft: '',
+      },
+      tone: {
+        primary: '',
+        warning: '',
+        danger: '',
+        success: '',
       },
       size: {
         /** In a header or a row, beside other row controls. */
@@ -54,10 +63,37 @@ const button = cva(
         size: 'large',
         className: 'disabled:bg-surface-high disabled:text-foreground-subtle disabled:opacity-100',
       },
+      {
+        variant: 'soft',
+        tone: 'primary',
+        className:
+          'border-primary/35 bg-primary-soft text-primary hover:enabled:border-primary/55 hover:enabled:bg-primary/16',
+      },
+      {
+        variant: 'soft',
+        tone: 'warning',
+        className:
+          'border-warning-line bg-warning-soft text-warning hover:enabled:border-warning/60 hover:enabled:bg-warning/18',
+      },
+      {
+        variant: 'soft',
+        tone: 'danger',
+        className:
+          'border-danger-line bg-danger-soft text-danger hover:enabled:border-danger/60 hover:enabled:bg-danger/16',
+      },
+      {
+        variant: 'soft',
+        tone: 'success',
+        className:
+          'border-success/40 bg-success-soft text-success hover:enabled:border-success/60 hover:enabled:bg-success/18',
+      },
     ],
-    defaultVariants: { variant: 'primary', size: 'medium' },
+    defaultVariants: { variant: 'primary', size: 'medium', tone: 'primary' },
   },
 );
+
+/** Tone applied to the `soft` button variant. */
+export type ButtonTone = 'primary' | 'warning' | 'danger' | 'success';
 
 /**
  * A button's look for something that is not a button: a link that navigates. The same faces as
@@ -104,6 +140,7 @@ export function Button(props: ButtonProps) {
   const {
     variant,
     size,
+    tone,
     isBusy = false,
     isPressed,
     disabled,
@@ -119,7 +156,7 @@ export function Button(props: ButtonProps) {
       aria-busy={isBusy}
       aria-pressed={isPressed}
       className={cn(
-        button({ variant, size }),
+        button({ variant, size, tone }),
         isPressed === true &&
           (variant === 'ghost' || variant === 'bare') &&
           'bg-surface-high text-foreground hover:enabled:bg-surface-high',

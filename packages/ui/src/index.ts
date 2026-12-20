@@ -67,7 +67,7 @@ export {
   type ColorWheelProps,
   type WheelColor,
 } from './components/color-wheel.js';
-export { Button, buttonFace, type ButtonProps } from './components/button.js';
+export { Button, buttonFace, type ButtonProps, type ButtonTone } from './components/button.js';
 export {
   Calendar,
   dayKey,
@@ -245,6 +245,7 @@ export {
   CountTag,
   type CapabilityChipProps,
   type CountTagProps,
+  type CountTagTone,
 } from './components/count-tag.js';
 export { copyText, lastCopiedText } from './lib/clipboard.js';
 export { SaveBar, type SaveBarProps } from './components/save-bar.js';
@@ -275,11 +276,16 @@ export {
   type PickerSelection,
 } from './components/picker-panel.js';
 export { PickerTrigger, type PickerTriggerProps } from './components/picker-trigger.js';
-export { Pill, type PillProps, type PillTone } from './components/pill.js';
+export { Pill, type PillProps, type PillSize, type PillTone } from './components/pill.js';
 export { Popover, type PopoverProps } from './components/popover.js';
 export { ProgressBar, type ProgressBarProps } from './components/progress-bar.js';
 export { QrCode, type QrCodeProps } from './components/qr-code.js';
-export { Segmented, type SegmentedOption, type SegmentedProps } from './components/segmented.js';
+export {
+  Segmented,
+  type SegmentedOption,
+  type SegmentedOptionTone,
+  type SegmentedProps,
+} from './components/segmented.js';
 export { SetupSteps, type SetupStep, type SetupStepsProps } from './components/setup-steps.js';
 export { Slider, sliderPercent, type SliderProps } from './components/slider.js';
 export { StatusDot, type StatusDotProps, type StatusDotTone } from './components/status-dot.js';

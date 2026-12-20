@@ -8,7 +8,7 @@
  * As the boards draw it, the word takes the tone too, and the three states that matter - success,
  * warning, danger - sit on their soft ground; neutral is `foreground-muted`: idle, stopped.
  */
-import { cva, type VariantProps } from 'class-variance-authority';
+import { cva } from 'class-variance-authority';
 import type { ReactNode } from 'react';
 
 import { cn } from '../lib/cn.js';
@@ -25,17 +25,32 @@ const WORD_CLASSES = {
 } as const;
 
 const pill = cva(
-  'inline-flex h-6 shrink-0 items-center gap-1.5 rounded-pill border border-border-strong ' +
-    'px-2.5 text-caption font-medium whitespace-nowrap',
+  'inline-flex shrink-0 items-center gap-1.5 rounded-pill border border-border-strong ' +
+    'font-medium whitespace-nowrap',
+  {
+    variants: {
+      size: {
+        small: 'h-5.5 px-2 text-micro',
+        medium: 'h-6 px-2.5 text-caption',
+      },
+    },
+    defaultVariants: { size: 'medium' },
+  },
 );
 
 /** What a pill can say. */
 export type PillTone = DotTone;
 
+/** How tall a pill is drawn. */
+export type PillSize = 'small' | 'medium';
+
 /** What a pill needs. */
-export type PillProps = VariantProps<typeof pill> & {
+export type PillProps = {
   /** What the dot says, beside the word. */
   readonly tone?: PillTone;
+
+  /** How tall it sits; defaults to `medium`. */
+  readonly size?: PillSize;
 
   /** The status, in words. */
   readonly children: ReactNode;
@@ -51,10 +66,10 @@ export type PillProps = VariantProps<typeof pill> & {
  * @returns The pill.
  */
 export function Pill(props: PillProps) {
-  const { tone = 'neutral', children, className } = props;
+  const { tone = 'neutral', size = 'medium', children, className } = props;
 
   return (
-    <span className={cn(pill(), WORD_CLASSES[tone], className)}>
+    <span className={cn(pill({ size }), WORD_CLASSES[tone], className)}>
       <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT[tone])} />
       {children}
     </span>
