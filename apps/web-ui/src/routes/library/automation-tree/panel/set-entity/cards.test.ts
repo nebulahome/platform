@@ -239,7 +239,7 @@ describe('the words of a card', () => {
     expect(cardValue('hvac', { command: 'set_mode', mode: 'heat' }, context)).toBe('Heat');
     expect(
       cardSummary(
-        { capability: 'color_hs', params: { command: 'set_color', hue: 30, saturation: 100 } },
+        { capability: 'color_hs', params: { command: 'set_color', hue: 28, saturation: 88 } },
         context,
       ),
     ).toBe('orange');

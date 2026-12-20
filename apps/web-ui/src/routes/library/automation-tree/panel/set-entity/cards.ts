@@ -132,7 +132,8 @@ const CARDS: Readonly<Record<CardKey, CardDef>> = {
     icon: 'palette',
     commands: ['set_color'],
     needs: null,
-    base: { command: 'set_color', hue: 30, saturation: 100 },
+    // Orange, the first warm one of the common lamp colours.
+    base: { command: 'set_color', hue: 28, saturation: 88 },
     line: defineMessage('automationCards.color.line', 'A colour from the wheel'),
   },
   white: {

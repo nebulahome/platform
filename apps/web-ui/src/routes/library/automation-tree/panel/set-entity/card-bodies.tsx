@@ -138,8 +138,8 @@ function numberOf(value: unknown, fallback: number): number {
 }
 
 /**
- * The colour card: the common colours, and the wheel behind Any colour. The wheel shows the
- * colour as it moves and writes it once let go.
+ * The colour card (`lamp-color-card.tsx`): ring, light, saturation, common colours, Hex or HSL and
+ * the dropper. It shows the colour as it moves and writes it once let go.
  *
  * @param props - The colour and where it goes.
  * @param props.hue - Its hue.

@@ -16,8 +16,9 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { CapabilityState, EntityView } from '@nebulahome/contracts';
-import { AppIcon, ColorWheel, cn } from '@nebulahome/ui';
+import { AppIcon, cn } from '@nebulahome/ui';
 
+import { ColorPicker } from '@/components/color-picker';
 import { defineMessage, text, translate } from '@/i18n/messages';
 import {
   hasCapability,
@@ -449,7 +450,8 @@ export function LightBody(props: SheetBodyProps) {
       ) : null}
 
       {isColorShown && isPicking ? (
-        // Any colour: the wheel in place of the swatches, the lamp following the knob as it moves.
+        // Any colour: the colour card in place of the swatches (they are here already, so it has
+        // none of its own), the lamp following the ring and the bar as they move.
         <div className="entity-slide flex flex-col items-center gap-3.5 rounded-panel border border-border bg-well p-4">
           <div className="flex w-full items-center justify-between gap-3">
             <span className="flex items-center gap-2.5">
@@ -473,14 +475,16 @@ export function LightBody(props: SheetBodyProps) {
               {t('entity.sheet.light.done', 'Done')}
             </button>
           </div>
-          <ColorWheel
-            label={t('entity.sheet.light.anyColour', 'Pick any colour')}
-            value={{ hue, saturation }}
-            size={232}
-            disabled={disabled}
-            onChange={picked.hold}
-            onCommit={setColor}
-          />
+          <div className="w-full">
+            <ColorPicker
+              look="card"
+              hasSwatches={false}
+              value={{ hue, saturation }}
+              disabled={disabled}
+              onChange={picked.hold}
+              onCommit={setColor}
+            />
+          </div>
         </div>
       ) : isColorShown ? (
         <div className="grid grid-cols-6 justify-items-center gap-x-2 gap-y-3">

@@ -18,34 +18,77 @@ import { EntityField } from '@/routes/library/entity-field';
 import { anEntity } from '@/testing/fixtures';
 
 describe('ColorPicker as a card', () => {
-  it('chooses a common colour at once, and folds the wheel open from Any colour', () => {
+  it('chooses a common lamp colour at once and names the light after it', () => {
     const onCommit = vi.fn();
 
     render(
       <ColorPicker
         look="card"
-        value={{ hue: 30, saturation: 100 }}
+        value={{ hue: 28, saturation: 88 }}
         onChange={vi.fn()}
         onCommit={onCommit}
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Orange' }).getAttribute('aria-pressed')).toBe(
-      'true',
+    expect(screen.getByRole('radio', { name: 'Orange' }).getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('slider', { name: 'Hue' }).getAttribute('aria-valuetext')).toBe(
+      'Orange, hue 28°',
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Blue' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Candle' }));
 
-    expect(onCommit).toHaveBeenCalledWith({ hue: 230, saturation: 100 });
+    expect(onCommit).toHaveBeenCalledWith({ hue: 32, saturation: 22 });
+  });
 
-    const any = screen.getByRole('button', { name: 'Any colour' });
+  it('turns the ring and moves the saturation with the arrows, ten at a time with Shift', () => {
+    const onCommit = vi.fn();
 
-    expect(any.getAttribute('aria-expanded')).toBe('false');
+    render(
+      <ColorPicker
+        look="card"
+        value={{ hue: 100, saturation: 40 }}
+        onChange={vi.fn()}
+        onCommit={onCommit}
+      />,
+    );
 
-    fireEvent.click(any);
+    const ring = screen.getByRole('slider', { name: 'Hue' });
 
-    expect(any.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText('30°')).toBeTruthy();
+    fireEvent.keyDown(ring, { key: 'ArrowRight' });
+    fireEvent.keyDown(ring, { key: 'ArrowLeft', shiftKey: true });
+
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Saturation' }), {
+      key: 'ArrowRight',
+      shiftKey: true,
+    });
+
+    expect(onCommit.mock.calls).toEqual([
+      [{ hue: 101, saturation: 40 }],
+      [{ hue: 90, saturation: 40 }],
+      [{ hue: 100, saturation: 50 }],
+    ]);
+  });
+
+  it('writes the colour as hue and saturation in HSL, and leaves the common colours out when asked', () => {
+    const onCommit = vi.fn();
+
+    render(
+      <ColorPicker
+        look="card"
+        hasSwatches={false}
+        value={{ hue: 200, saturation: 50 }}
+        onChange={vi.fn()}
+        onCommit={onCommit}
+      />,
+    );
+
+    expect(screen.queryByRole('radiogroup', { name: 'Common colours' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'HSL' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Hue' }), { target: { value: '210' } });
+
+    expect(onCommit).toHaveBeenCalledWith({ hue: 210, saturation: 50 });
+    expect(screen.getByText('Lightness follows the Brightness card.')).toBeTruthy();
   });
 });
 
