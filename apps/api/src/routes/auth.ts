@@ -266,6 +266,10 @@ export async function issueSession(
     context.now,
   );
 
+  // Sessions opened strictly at or after a revocation inside the same second must not be refused
+  // by the integer-second truncation of the JWT `iat` claim.
+  context.authenticator.allowIssuedSession(user.id, session.sessionId, now);
+
   await recordLoginSuccess(context.db, user.id, now);
 
   return authenticatedResponseSchema.parse({
@@ -690,11 +694,11 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
 
             throw new AuthenticationError(REJECTED);
           } catch (error: unknown) {
-            if (error instanceof AuthenticationError && error.details['reason'] !== undefined) {
-              throw error;
-            }
-
-            if (error instanceof AuthenticationError && error.message !== REJECTED) {
+            if (
+              error instanceof AuthenticationError &&
+              error.details['reason'] !== 'invalid_credentials' &&
+              (error.details['reason'] !== undefined || error.message !== REJECTED)
+            ) {
               throw error;
             }
 

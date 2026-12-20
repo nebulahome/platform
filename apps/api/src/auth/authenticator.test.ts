@@ -117,4 +117,35 @@ describe('Authenticator per-user cutoff', () => {
     expect(authenticator.requiresPasswordChangeCheck(normal)).toBe(false);
     expect(authenticator.requiresPasswordChangeCheck(restricted)).toBe(true);
   });
+
+  it('allows a newly opened session in the cutoff second while still rejecting pre-cutoff sessions', async () => {
+    const baseMs = Math.floor(Date.now() / 1_000) * 1_000 + 500;
+    const cutoff = new Date(baseMs);
+    const authenticator = new Authenticator({
+      db: emptyDatabase(),
+      secret: SECRET,
+      now: () => cutoff,
+    });
+
+    const preCutoffToken = await mint(USER_A, SESSION_A, new Date(baseMs - 200));
+    const postCutoffToken = await mint(USER_A, SESSION_B, new Date(baseMs));
+
+    authenticator.rejectUserTokensIssuedBefore(USER_A, cutoff);
+    authenticator.allowIssuedSession(USER_A, SESSION_A, new Date(baseMs - 1));
+    authenticator.allowIssuedSession(USER_A, SESSION_B, new Date(baseMs));
+
+    await expect(authenticator.authenticate(preCutoffToken)).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+    await expect(authenticator.authenticate(postCutoffToken)).resolves.toMatchObject({
+      userId: USER_A,
+      sessionId: SESSION_B,
+    });
+
+    // A later revocation (even at the same millisecond) invalidates the exempted session too.
+    authenticator.rejectUserTokensIssuedBefore(USER_A, cutoff);
+    await expect(authenticator.authenticate(postCutoffToken)).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+  });
 });

@@ -36,6 +36,15 @@ const TOUCH_EVERY_MS = 60_000;
 /** Lifetime of an access token in milliseconds, after which per-user cutoffs can be pruned. */
 const ACCESS_TOKEN_TTL_MS = ACCESS_TOKEN_TTL_SECONDS * 1_000;
 
+/** Stored per-user JWT cutoff plus sessions opened during the same second after revocation. */
+type UserTokenCutoff = {
+  /** Epoch milliseconds before which access tokens are refused. */
+  readonly cutoffMs: number;
+
+  /** Session ids newly opened at or after `cutoffMs` whose integer-second `iat` precedes it. */
+  readonly allowedSessionIds: Set<string>;
+};
+
 /** Safety cap on remembered per-user revocation timestamps. */
 const MAX_USER_CUTOFFS = 10_000;
 
@@ -88,10 +97,11 @@ export class Authenticator {
 
   /**
    * Per-user access-token cutoffs in epoch milliseconds: tokens whose `iat` falls before the
-   * stored cutoff are refused immediately across HTTP, WebSocket and ingress paths. Entries older
-   * than {@link ACCESS_TOKEN_TTL_MS} are pruned because those tokens have already expired.
+   * stored cutoff are refused immediately across HTTP, WebSocket and ingress paths, unless their
+   * session was freshly opened at or after the cutoff inside the same second. Entries older than
+   * {@link ACCESS_TOKEN_TTL_MS} are pruned because those tokens have already expired.
    */
-  readonly #perUserCutoffs = new Map<string, number>();
+  readonly #perUserCutoffs = new Map<string, UserTokenCutoff>();
 
   /** Identities derived from tokens carrying the `mcp` claim for forced password change. */
   readonly #mustChangePasswordTokens = new WeakSet<Identity>();
@@ -133,7 +143,7 @@ export class Authenticator {
     const momentMs = moment.getTime();
     const existing = this.#perUserCutoffs.get(userId);
 
-    if (existing !== undefined && momentMs <= existing) {
+    if (existing !== undefined && momentMs < existing.cutoffMs) {
       return;
     }
 
@@ -147,7 +157,41 @@ export class Authenticator {
       }
     }
 
-    this.#perUserCutoffs.set(userId, momentMs);
+    this.#perUserCutoffs.set(userId, {
+      cutoffMs: momentMs,
+      allowedSessionIds: new Set<string>(),
+    });
+  }
+
+  /**
+   * Exempts a newly opened session from a user's active cutoff when both fall in the same second.
+   *
+   * JWT `iat` claims are integer seconds, so a legitimate sign-in immediately after a revocation
+   * within the same second would otherwise produce `iat * 1000 < cutoffMs` and fail verification.
+   *
+   * @param userId - User owning the new session.
+   * @param sessionId - Session identifier opened at or after the active cutoff.
+   * @param issuedAt - When the session was opened; defaults to now.
+   */
+  public allowIssuedSession(userId: string, sessionId: string, issuedAt: Date = this.#now()): void {
+    const entry = this.#perUserCutoffs.get(userId);
+
+    if (entry === undefined) {
+      return;
+    }
+
+    if (entry.cutoffMs < this.#now().getTime() - ACCESS_TOKEN_TTL_MS) {
+      this.#perUserCutoffs.delete(userId);
+
+      return;
+    }
+
+    const issuedAtMs = issuedAt.getTime();
+    const tokenIatMs = Math.floor(issuedAtMs / 1_000) * 1_000;
+
+    if (issuedAtMs >= entry.cutoffMs && tokenIatMs < entry.cutoffMs) {
+      entry.allowedSessionIds.add(sessionId);
+    }
   }
 
   /**
@@ -174,8 +218,8 @@ export class Authenticator {
   #pruneUserCutoffs(): void {
     const expiryBoundary = this.#now().getTime() - ACCESS_TOKEN_TTL_MS;
 
-    for (const [userId, cutoffMs] of this.#perUserCutoffs) {
-      if (cutoffMs < expiryBoundary) {
+    for (const [userId, entry] of this.#perUserCutoffs) {
+      if (entry.cutoffMs < expiryBoundary) {
         this.#perUserCutoffs.delete(userId);
       }
     }
@@ -222,9 +266,12 @@ export class Authenticator {
     const userCutoff = this.#perUserCutoffs.get(claims.sub);
 
     if (userCutoff !== undefined) {
-      if (userCutoff < this.#now().getTime() - ACCESS_TOKEN_TTL_MS) {
+      if (userCutoff.cutoffMs < this.#now().getTime() - ACCESS_TOKEN_TTL_MS) {
         this.#perUserCutoffs.delete(claims.sub);
-      } else if (issuedAtMs < userCutoff) {
+      } else if (
+        issuedAtMs < userCutoff.cutoffMs &&
+        !userCutoff.allowedSessionIds.has(claims.sid)
+      ) {
         throw new AuthenticationError('Access token is not valid');
       }
     }
