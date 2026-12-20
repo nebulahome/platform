@@ -318,10 +318,11 @@
       "offNote": "Non funziona nulla"
     },
     "install": {
+      "fromTo": "Da {{from}} a {{to}}",
+      "hintLatest": "Installa l’ultima versione quando il blocco viene eseguito. Il dispositivo potrebbe riavviarsi.",
+      "hintVersion": "Installa questa versione quando il blocco viene eseguito. Il dispositivo potrebbe riavviarsi.",
       "label": "Installa",
-      "latest": "l'ultima versione",
-      "line": "L'ultima versione",
-      "note": "Installa {{version}} quando il blocco viene eseguito. Il dispositivo potrebbe riavviarsi."
+      "line": "L'ultima versione"
     },
     "level": {
       "label": "Luminosità",
@@ -1346,26 +1347,32 @@
     },
     "history": {
       "all": "Tutte",
-      "day": "Ultime 24 ore",
+      "count_many": "{{count}} esecuzioni",
+      "count_one": "{{count}} esecuzione",
+      "count_other": "{{count}} esecuzioni",
       "done": "Completata",
+      "doneLower": "completate",
       "empty": "Nessuna esecuzione corrispondente {{period}}.",
       "failed": "Fallita",
+      "failedLower": "non riuscite",
       "inDay": "nelle ultime 24 ore",
       "inMonth": "negli ultimi 30 giorni",
       "inWeek": "negli ultimi 7 giorni",
       "lacks": "{{name}} · non ha {{capabilities}}",
-      "month": "Ultimi 30 giorni",
       "more": "+{{count}} altre",
       "noAnswer": "Nessuna risposta",
       "notSaved": "Non ancora eseguita: salvala prima.",
       "older": "Mostra precedenti",
       "period": "Periodo",
+      "periodDay": "24 h",
+      "periodMonth": "30 giorni",
+      "periodWeek": "7 giorni",
       "show": "Mostra",
       "showOnTree": "Mostra sull'albero",
       "skipped": "Saltata",
+      "skippedLower": "saltate",
       "skippedNote": "Condizione non soddisfatta: {{reason}}.",
-      "title": "Cronologia",
-      "week": "Ultimi 7 giorni"
+      "title": "Cronologia"
     },
     "identity": {
       "back": "Torna alle automazioni",

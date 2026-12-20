@@ -16,7 +16,6 @@ import {
   FieldShell,
   Note,
   Segmented,
-  SelectField,
 } from '@nebulahome/ui';
 
 import { runDay } from '@/lib/format-time';
@@ -57,8 +56,6 @@ const FILTERS: Readonly<Record<Exclude<HistoryFilter, 'all'>, readonly Automatio
  */
 export function HistoryPanelHead() {
   const { t } = useTranslation();
-  const days = useEditor((state) => state.historyDays);
-  const setHistory = useEditor((state) => state.setHistory);
   const openOverlay = useEditor((state) => state.openOverlay);
 
   return (
@@ -68,22 +65,6 @@ export function HistoryPanelHead() {
       onClose={() => {
         openOverlay(null);
       }}
-      aside={
-        <SelectField
-          label={t('automationTree.history.period', 'Period')}
-          isLabelHidden
-          size="compact"
-          options={[
-            { value: '1', label: t('automationTree.history.day', 'Last 24 hours') },
-            { value: '7', label: t('automationTree.history.week', 'Last 7 days') },
-            { value: '30', label: t('automationTree.history.month', 'Last 30 days') },
-          ]}
-          value={String(days)}
-          onChange={(value) => {
-            setHistory({ days: Number(value) as HistoryDays });
-          }}
-        />
-      }
     />
   );
 }
@@ -208,6 +189,75 @@ function RunDetail(props: { readonly run: AutomationRun; readonly index: number 
 }
 
 /**
+ * The runs History shows: those of its period, of the kind it is filtered to.
+ *
+ * @param automationId - The automation; none while it is new.
+ * @returns The runs read so far, those shown, and whether older ones of the period are left.
+ */
+function useHistoryRuns(automationId: string | undefined) {
+  const days = useEditor((state) => state.historyDays);
+  const filter = useEditor((state) => state.historyFilter);
+  const runs = useAutomationRuns(automationId);
+  const { now } = useHouseNow();
+  const since = now.getTime() - days * DAY_MS;
+  const all = runs.data?.pages.flatMap((page) => page.items) ?? [];
+  const inPeriod = all.filter((run) => new Date(run.time).getTime() >= since);
+  const shown = inPeriod.filter((run) => filter === 'all' || FILTERS[filter].includes(run.result));
+  const isMoreInPeriod = runs.hasNextPage && inPeriod.length === all.length && all.length > 0;
+
+  return { runs, all, shown, isMoreInPeriod };
+}
+
+/**
+ * History's foot, as the blocks' panels have theirs: how many runs it shows (and of what kind,
+ * when filtered) at the left, the period at the right.
+ *
+ * @param props - The automation.
+ * @param props.automationId - Its id; none while it is new.
+ * @returns The foot.
+ */
+export function HistoryPanelFoot(props: { readonly automationId: string | undefined }) {
+  const { automationId } = props;
+  const { t } = useTranslation();
+  const days = useEditor((state) => state.historyDays);
+  const filter = useEditor((state) => state.historyFilter);
+  const setHistory = useEditor((state) => state.setHistory);
+  const { shown } = useHistoryRuns(automationId);
+  const kinds: Readonly<Record<Exclude<HistoryFilter, 'all'>, string>> = {
+    done: t('automationTree.history.doneLower', 'done'),
+    skipped: t('automationTree.history.skippedLower', 'skipped'),
+    failed: t('automationTree.history.failedLower', 'failed'),
+  };
+  const count = t('automationTree.history.count', {
+    count: shown.length,
+    defaultValue_one: '{{count}} run',
+    defaultValue_other: '{{count}} runs',
+  });
+
+  return (
+    <>
+      <span className="text-ui-sm whitespace-nowrap text-foreground-subtle">
+        {filter === 'all' ? count : `${count} · ${kinds[filter]}`}
+      </span>
+      <span className="grow" />
+      <Segmented
+        label={t('automationTree.history.period', 'Period')}
+        size="compact"
+        options={[
+          { value: '1', label: t('automationTree.history.periodDay', '24 h') },
+          { value: '7', label: t('automationTree.history.periodWeek', '7 days') },
+          { value: '30', label: t('automationTree.history.periodMonth', '30 days') },
+        ]}
+        value={String(days)}
+        onChange={(value) => {
+          setHistory({ days: Number(value) as HistoryDays });
+        }}
+      />
+    </>
+  );
+}
+
+/**
  * History's body.
  *
  * @param props - The automation.
@@ -222,13 +272,7 @@ export function HistoryPanelBody(props: { readonly automationId: string | undefi
   const openRunIndex = useEditor((state) => state.openRunIndex);
   const openRun = useEditor((state) => state.openRun);
   const setHistory = useEditor((state) => state.setHistory);
-  const runs = useAutomationRuns(automationId);
-  const { now } = useHouseNow();
-  const since = now.getTime() - days * DAY_MS;
-  const all = runs.data?.pages.flatMap((page) => page.items) ?? [];
-  const inPeriod = all.filter((run) => new Date(run.time).getTime() >= since);
-  const shown = inPeriod.filter((run) => filter === 'all' || FILTERS[filter].includes(run.result));
-  const isMoreInPeriod = runs.hasNextPage && inPeriod.length === all.length && all.length > 0;
+  const { runs, all, shown, isMoreInPeriod } = useHistoryRuns(automationId);
   const periodWords =
     days === 1
       ? t('automationTree.history.inDay', 'in the last 24 hours')

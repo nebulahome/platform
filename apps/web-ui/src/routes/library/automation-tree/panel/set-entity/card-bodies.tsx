@@ -15,7 +15,6 @@ import { secondsOfDay } from '@nebulahome/contracts';
 import {
   AppIcon,
   DateField,
-  Note,
   ReadingBar,
   Slider,
   Stepper,
@@ -949,20 +948,36 @@ export function CardBody(props: CardBodyProps) {
     case 'install': {
       const installed = state?.update?.installedVersion ?? null;
       const latest = state?.update?.latestVersion ?? null;
+      const isKnown = installed !== null && latest !== null;
 
+      // Plain like the other cards: the version it goes from and to, then a line on what happens.
       return (
-        <Note tone="warning">
-          {t(
-            'automationCards.install.note',
-            'It installs {{version}} when the block runs. The device may restart.',
-            {
-              version:
-                installed !== null && latest !== null
-                  ? `${installed} → ${latest}`
-                  : t('automationCards.install.latest', 'the latest version'),
-            },
-          )}
-        </Note>
+        <>
+          {isKnown ? (
+            <div
+              aria-label={t('automationCards.install.fromTo', 'From {{from}} to {{to}}', {
+                from: installed,
+                to: latest,
+              })}
+              className="flex h-10 items-center gap-2.5 rounded-field border border-border bg-surface-raised px-3 font-mono text-ui-sm text-foreground-subtle"
+            >
+              <span>{installed}</span>
+              <AppIcon id="arrow-right" size={14} />
+              <b className="font-medium text-foreground">{latest}</b>
+            </div>
+          ) : null}
+          <Hint>
+            {isKnown
+              ? t(
+                  'automationCards.install.hintVersion',
+                  'It installs this version when the block runs. The device may restart.',
+                )
+              : t(
+                  'automationCards.install.hintLatest',
+                  'It installs the latest version when the block runs. The device may restart.',
+                )}
+          </Hint>
+        </>
       );
     }
     case 'mower': {

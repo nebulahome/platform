@@ -26,6 +26,7 @@ import {
 } from '@/routes/library/automation-tree/panel/details-panel';
 import {
   HistoryPanelBody,
+  HistoryPanelFoot,
   HistoryPanelHead,
 } from '@/routes/library/automation-tree/panel/history-panel';
 
@@ -116,7 +117,11 @@ export function EditorPanel(props: EditorPanelProps) {
           <HistoryPanelHead />
         ) : null
       }
-      {...(view?.kind === 'block' ? { foot: <BlockPanelFoot id={view.id} /> } : {})}
+      {...(view?.kind === 'block'
+        ? { foot: <BlockPanelFoot id={view.id} /> }
+        : view?.kind === 'history'
+          ? { foot: <HistoryPanelFoot automationId={automationId} /> }
+          : {})}
     >
       {view?.kind === 'block' ? (
         <BlockPanelBody id={view.id} />
