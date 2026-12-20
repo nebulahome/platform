@@ -74,6 +74,7 @@ describe('the migration set', () => {
       '0024_house_radius_in_tenths.sql',
       '0025_automation_icon.sql',
       '0026_targets.sql',
+      '0027_sso.sql',
     ]);
   });
 
@@ -102,6 +103,8 @@ describe('the brokers migrations', () => {
     '0017_calendar.sql',
     // The firewall's: written by api and core, never by hub, which runs the integrations.
     '0019_firewall.sql',
+    // Single Sign-On: written by api alone, never by core or the integration host.
+    '0027_sso.sql',
   ];
   const later = files.slice(1).filter(({ name }) => !CORE_MIGRATIONS.includes(name));
 
@@ -228,6 +231,47 @@ describe('the firewall migration', () => {
     expect(firewall).toContain(
       "add_retention_policy('history.firewall_traffic_1d', INTERVAL '365 days')",
     );
+  });
+});
+
+describe('the sso migration', () => {
+  const sso = files.find(({ name }) => name === '0027_sso.sql')?.sql ?? '';
+
+  it('grants every new table to nebula_api alone and never to nebula_hub', () => {
+    const created = [...sso.matchAll(/CREATE TABLE (\w+\.\w+) \(([\s\S]*?)\n\);/g)];
+    const grant = /GRANT SELECT, INSERT, UPDATE, DELETE\s+ON ([^;]*?)\s+TO nebula_api;/.exec(sso);
+
+    expect(created).toHaveLength(5);
+    expect(sso).not.toMatch(/nebula_hub/);
+    expect(sso).not.toMatch(/nebula_core/);
+
+    for (const [, table, body] of created) {
+      expect(grant?.[1], String(table)).toContain(String(table));
+
+      if (/^\s*updated_at\s/m.test(body ?? '')) {
+        expect(sso).toContain(`BEFORE UPDATE ON ${String(table)}\n`);
+      }
+    }
+  });
+
+  it('updates the sessions_revoked_reason constraint with all SSO and merge reasons', () => {
+    expect(sso).toContain('ALTER TABLE auth.sessions DROP CONSTRAINT sessions_revoked_reason;');
+
+    for (const reason of [
+      'logout',
+      'expired',
+      'token_reuse',
+      'admin',
+      'password_change',
+      'restore',
+      'sso_disabled',
+      'sso_unreachable',
+      'sso_off',
+      'sso_relink',
+      'merged',
+    ]) {
+      expect(sso).toContain(`'${reason}'`);
+    }
   });
 });
 
