@@ -1010,6 +1010,54 @@
   --block-flash: color-mix(in srgb, var(--color-danger) 60%, transparent);
 }
 
+.block-node-flash[data-tone='warning'] {
+  --block-flash: color-mix(in srgb, var(--color-warning) 75%, transparent);
+  animation-duration: 900ms;
+}
+
+/* Changed since the last save: an amber badge on the top-right corner, out of the tags' way. It
+   pops in, and shrinks away once saved or discarded. */
+.block-node-edited {
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--color-warning);
+  color: var(--color-canvas);
+  box-shadow: 0 0 0 3px var(--edited-ring, var(--color-canvas));
+  opacity: 0;
+  scale: 0.3;
+  pointer-events: none;
+  transition:
+    opacity 140ms,
+    scale 200ms cubic-bezier(0.4, 0, 1, 1);
+}
+
+.block-node-edited svg {
+  stroke-width: 2.6;
+}
+
+.block-node[data-edited] .block-node-edited {
+  opacity: 1;
+  scale: 1;
+  transition:
+    opacity 160ms,
+    scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.block-node[data-far] .block-node-edited {
+  top: -14px;
+  right: -14px;
+  width: 34px;
+  height: 34px;
+}
+
 @keyframes block-flash {
   from {
     box-shadow: 0 0 0 0 var(--block-flash);
@@ -1208,6 +1256,10 @@
   animation: block-flash-still 760ms ease-out forwards;
 }
 
+[data-motion='reduced'] .block-node .block-node-edited {
+  transition: none;
+}
+
 @keyframes block-flash-still {
   from {
     box-shadow: 0 0 0 3px var(--block-flash);
@@ -1226,6 +1278,10 @@
 
   :root:not([data-motion='full']) .block-node-flash {
     animation: block-flash-still 760ms ease-out forwards;
+  }
+
+  :root:not([data-motion='full']) .block-node .block-node-edited {
+    transition: none;
   }
 }
 

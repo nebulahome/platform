@@ -1168,8 +1168,14 @@ export type BlockNodeProps = {
   /** Being tested: a light runs round its edge. */
   readonly testLight?: boolean;
 
-  /** Just finished: a ring that flashes out from its edge, a new `key` for each. */
-  readonly flash?: { readonly tone: 'success' | 'danger'; readonly key: number } | null;
+  /**
+   * A ring that flashes out from its edge, a new `key` for each: a test just finished (success,
+   * danger), or the block was just pointed at (warning).
+   */
+  readonly flash?: { readonly tone: 'success' | 'danger' | 'warning'; readonly key: number } | null;
+
+  /** Changed since the last save: an amber badge with a pencil sits on its top-right corner. */
+  readonly isEdited?: boolean;
 
   /** In a run drawn on the tree: one that ran, or one the run never reached, dimmed. */
   readonly trace?: 'ran' | 'dimmed' | null;
@@ -1218,6 +1224,7 @@ export function BlockNode(props: BlockNodeProps) {
     flash = null,
     trace = null,
     isBorn = false,
+    isEdited = false,
     onSelect,
     onMenu,
     label,
@@ -1252,6 +1259,8 @@ export function BlockNode(props: BlockNodeProps) {
       data-test-light={testLight ? '' : undefined}
       data-trace={trace ?? undefined}
       data-born={isBorn ? '' : undefined}
+      data-edited={isEdited ? '' : undefined}
+      data-far={isFar ? '' : undefined}
       onClick={onSelect}
       onContextMenu={(event) => {
         if (onMenu !== undefined) {
@@ -1348,6 +1357,16 @@ export function BlockNode(props: BlockNodeProps) {
           className="block-node-flash"
         />
       )}
+      {/* Always there, so it can shrink away once saved. */}
+      <span
+        aria-hidden="true"
+        className={cn(
+          'block-node-edited',
+          (isNested || size === 'row') && '[--edited-ring:var(--color-surface)]',
+        )}
+      >
+        <AppIcon id="pencil" size={isFar ? 18 : 10} />
+      </span>
     </button>
   );
 }

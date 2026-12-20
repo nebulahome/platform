@@ -44,6 +44,9 @@ export type MenuItem = {
   /** What it does, in words. */
   readonly label: string;
 
+  /** What tells it from the others, when two may share a label; the label when not given. */
+  readonly id?: string;
+
   /** A line under it: what choosing it means. */
   readonly description?: string;
 
@@ -53,11 +56,14 @@ export type MenuItem = {
   /** Whether it is the current choice: a drawn tick before it, in place of an icon. */
   readonly isChosen?: boolean;
 
-  /** A choice that destroys something: drawn in `danger`. */
-  readonly tone?: 'danger';
+  /** A choice that destroys something: drawn in `danger`; or its glyph in `warning`. */
+  readonly tone?: 'danger' | 'warning';
 
   /** Whether it can be chosen now. */
   readonly disabled?: boolean;
+
+  /** Something gone, listed for the record: its label struck through, and it cannot be chosen. */
+  readonly isStruck?: boolean;
 
   /** Why it cannot, shown on hover. */
   readonly disabledReason?: string;
@@ -97,6 +103,9 @@ export type MenuProps = {
 
   /** Anything extra for the outer element. */
   readonly className?: string | undefined;
+
+  /** A small line over the choices, saying what they are: "3 unsaved changes". */
+  readonly heading?: string;
 };
 
 /** The tallest a menu gets before its choices scroll: room for six described ones. */
@@ -109,7 +118,7 @@ const MAX_MENU_HEIGHT = 420;
  * @returns The menu.
  */
 export function Menu(props: MenuProps) {
-  const { items, trigger, align = 'end', width = 'narrow', className } = props;
+  const { items, trigger, align = 'end', width = 'narrow', className, heading } = props;
   const buttonRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const wrapperRef = useRef<HTMLDivElement>(null);
@@ -237,8 +246,13 @@ export function Menu(props: MenuProps) {
                 width === 'wide' ? 'w-72' : 'w-max max-w-72 min-w-48',
               )}
             >
+              {heading === undefined ? null : (
+                <div className="px-3 pt-1.5 pb-1 text-caption font-medium text-foreground-subtle">
+                  {heading}
+                </div>
+              )}
               {items.map((item) => (
-                <MenuRow key={item.label} item={item} onChoose={close} />
+                <MenuRow key={item.id ?? item.label} item={item} onChoose={close} />
               ))}
             </div>,
             host,
@@ -272,7 +286,7 @@ function MenuRow(props: MenuRowProps) {
     <button
       type="button"
       role="menuitem"
-      disabled={item.disabled}
+      disabled={item.disabled === true || item.isStruck === true}
       title={item.disabled === true ? item.disabledReason : undefined}
       onClick={() => {
         onChoose();
@@ -282,7 +296,9 @@ function MenuRow(props: MenuRowProps) {
         'flex w-full gap-2.5 rounded-field text-left transition-colors',
         isSlim ? 'items-center px-2.5 py-1.75' : 'items-start px-3 py-2',
         'focus-visible:bg-surface-raised focus-visible:outline-none enabled:hover:bg-surface-raised',
-        'disabled:cursor-not-allowed disabled:opacity-50',
+        item.isStruck === true
+          ? 'cursor-default opacity-60'
+          : 'disabled:cursor-not-allowed disabled:opacity-50',
         item.tone === 'danger' ? 'text-danger' : 'text-foreground',
       )}
     >
@@ -302,12 +318,24 @@ function MenuRow(props: MenuRowProps) {
           className={cn(
             'shrink-0',
             !isSlim && 'mt-0.5',
-            item.tone === 'danger' ? 'text-danger' : 'text-primary',
+            item.tone === 'danger'
+              ? 'text-danger'
+              : item.tone === 'warning'
+                ? 'text-warning'
+                : 'text-primary',
           )}
         />
       )}
       <span className="flex min-w-0 grow flex-col gap-0.5">
-        <span className={cn('text-ui', isSlim ? 'font-normal' : 'font-medium')}>{item.label}</span>
+        <span
+          className={cn(
+            'text-ui',
+            isSlim ? 'font-normal' : 'font-medium',
+            item.isStruck === true && 'line-through',
+          )}
+        >
+          {item.label}
+        </span>
         {item.description === undefined ? null : (
           <span className="text-ui-sm text-foreground-subtle">{item.description}</span>
         )}
@@ -478,7 +506,7 @@ export function ContextMenu(props: ContextMenuProps) {
         </span>
       )}
       {items.map((item) => (
-        <MenuRow key={item.label} item={item} onChoose={close} isSlim />
+        <MenuRow key={item.id ?? item.label} item={item} onChoose={close} isSlim />
       ))}
     </div>,
     document.body,
