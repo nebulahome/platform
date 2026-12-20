@@ -156,4 +156,23 @@ describe('Stepper', () => {
     fireEvent.keyDown(box, { key: 'ArrowUp' });
     expect(onChange).toHaveBeenLastCalledWith(2);
   });
+
+  it('hides the visual label on a field stepper when isLabelHidden is true', () => {
+    const { container } = render(
+      <Stepper
+        label="Offset"
+        value={0}
+        min={-60}
+        max={60}
+        step={5}
+        size="field"
+        isLabelHidden
+        format={String}
+        onChange={vi.fn()}
+      />,
+    );
+
+    expect(container.querySelector('span[aria-hidden="true"]')).toBeNull();
+    expect(screen.getByRole('spinbutton', { name: 'Offset' })).toBeTruthy();
+  });
 });

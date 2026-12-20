@@ -58,8 +58,7 @@ export type SelectOption = {
    * The heading it is listed under, such as the floor a room is on.
    *
    * Options sharing a group are listed together under it, in the order given; the closed field
-   * names the group with the choice - "Ground floor › Kitchen" - since two floors can each have
-   * a room called Bathroom.
+   * shows the option's label on its own so the chosen value stays readable.
    */
   readonly group?: string;
 
@@ -137,6 +136,7 @@ export function SelectField(props: SelectFieldProps) {
   const isLane = tone === 'lane';
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const shouldScrollRef = useRef(false);
   const search = useRef<{ text: string; at: number }>({ text: '', at: 0 });
 
   const [placement, setPlacement] = useState<Placement | null>(null);
@@ -147,13 +147,18 @@ export function SelectField(props: SelectFieldProps) {
   const isOpen = placement !== null;
 
   useEffect(() => {
-    if (!isOpen) {
+    if (!isOpen || !shouldScrollRef.current) {
       return;
     }
 
+    shouldScrollRef.current = false;
+
     // `block: 'nearest'` rather than `center`: a list that re-centres on every arrow press moves
-    // under the reader instead of scrolling with them.
-    list.current?.children[activeIndex]?.scrollIntoView({ block: 'nearest' });
+    // under the reader instead of scrolling with them. Match by `data-option-index` because group
+    // label `<li>` siblings shift DOM child indices.
+    list.current
+      ?.querySelector(`[data-option-index="${String(activeIndex)}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
   }, [isOpen, activeIndex]);
 
   useEffect(() => {
@@ -161,8 +166,17 @@ export function SelectField(props: SelectFieldProps) {
       return undefined;
     }
 
-    /** Keeps the list against the button while anything under it moves. */
-    const follow = (): void => {
+    /**
+     * Keeps the list against the button while anything under it moves.
+     *
+     * @param event - The scroll or resize event.
+     */
+    const follow = (event: Event): void => {
+      // Scrolling inside the portalled list itself never moves the trigger button.
+      if (event.target instanceof Node && list.current?.contains(event.target) === true) {
+        return;
+      }
+
       const element = button.current;
 
       if (element !== null) {
@@ -193,6 +207,7 @@ export function SelectField(props: SelectFieldProps) {
       return;
     }
 
+    shouldScrollRef.current = true;
     setHost(hostFor(element));
     setPlacement(placeUnder(element));
     setActiveIndex(from);
@@ -200,6 +215,7 @@ export function SelectField(props: SelectFieldProps) {
 
   /** Shuts the list. */
   const close = (): void => {
+    shouldScrollRef.current = false;
     setPlacement(null);
   };
 
@@ -229,6 +245,7 @@ export function SelectField(props: SelectFieldProps) {
       return;
     }
 
+    shouldScrollRef.current = true;
     setActiveIndex((current) => (current + by + options.length) % options.length);
   };
 
@@ -316,6 +333,7 @@ export function SelectField(props: SelectFieldProps) {
 
     if (event.key === 'Home' || event.key === 'End') {
       event.preventDefault();
+      shouldScrollRef.current = true;
       setActiveIndex(event.key === 'Home' ? 0 : options.length - 1);
 
       return;
@@ -326,6 +344,7 @@ export function SelectField(props: SelectFieldProps) {
 
       if (found >= 0) {
         event.preventDefault();
+        shouldScrollRef.current = true;
         setActiveIndex(found);
       }
     }
@@ -389,17 +408,13 @@ export function SelectField(props: SelectFieldProps) {
                     {chosen.leading}
                   </span>
                 )}
-                <span className="truncate">
-                  {chosen?.group === undefined
-                    ? (chosen?.label ?? '')
-                    : `${chosen.group} › ${chosen.label}`}
-                </span>
+                <span className="truncate">{chosen?.label ?? ''}</span>
                 {chosen?.meta === undefined ? null : (
                   <span className="shrink-0 text-foreground-subtle tabular-nums">
                     {chosen.meta}
                   </span>
                 )}
-                {hasNote && chosen?.note !== undefined ? (
+                {hasNote && chosen?.note !== undefined && chosen.group === undefined ? (
                   <span className="ml-auto max-w-[46%] shrink truncate text-caption text-foreground-subtle">
                     {chosen.note}
                   </span>
@@ -450,6 +465,7 @@ export function SelectField(props: SelectFieldProps) {
                       <li
                         key={option.value}
                         id={`${ids.id}-option-${String(index)}`}
+                        data-option-index={index}
                         role="option"
                         aria-selected={option.value === value}
                         // The button must keep focus: losing it would close the list through

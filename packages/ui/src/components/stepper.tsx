@@ -60,6 +60,9 @@ export type StepperProps = {
 
   /** Every text typed in the box, valid or not, for a caller that explains what is wrong. */
   readonly onText?: (text: string) => void;
+
+  /** Hides the visual label above a field-sized stepper while keeping its accessible name. */
+  readonly isLabelHidden?: boolean;
 };
 
 /** A whole number as typed: an optional minus (either sign) and digits. */
@@ -122,6 +125,7 @@ export function Stepper(props: StepperProps) {
     size = 'large',
     isTypeable = false,
     onText,
+    isLabelHidden = false,
   } = props;
   const [typed, setTyped] = useState({ value, text: format(value) });
 
@@ -256,9 +260,11 @@ export function Stepper(props: StepperProps) {
 
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
-      <span aria-hidden="true" className="text-caption font-medium text-foreground-muted">
-        {label}
-      </span>
+      {isLabelHidden ? null : (
+        <span aria-hidden="true" className="text-caption font-medium text-foreground-muted">
+          {label}
+        </span>
+      )}
       {control}
     </div>
   );
