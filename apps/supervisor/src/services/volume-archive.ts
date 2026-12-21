@@ -14,12 +14,13 @@
  * them, so a compose project takes it as its own again.
  */
 import { createReadStream, createWriteStream } from 'node:fs';
-import { readFile, stat, statfs, writeFile } from 'node:fs/promises';
+import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 import { z } from 'zod';
 
+import { roomIn } from '@nebulahome/config';
 import {
   ConflictError,
   errorMessage,
@@ -145,10 +146,9 @@ async function assertRoomFor(options: VolumeCopyOptions, names: readonly string[
   }
 
   const neededBytes = 2 * names.reduce((sum, name) => sum + (sizes.get(name) ?? 0), 0);
-  const { bavail, bsize } = await statfs(options.directory);
-  const freeBytes = bavail * bsize;
+  const freeBytes = await roomIn(options.directory);
 
-  if (neededBytes > freeBytes) {
+  if (freeBytes !== null && neededBytes > freeBytes) {
     throw new ConflictError(
       `Not enough room to copy the containers' volumes: ${String(Math.ceil(neededBytes / 1024 ** 2))} MB are needed, ${String(Math.floor(freeBytes / 1024 ** 2))} MB are free`,
       { details: { reason: 'no-room', neededBytes, freeBytes } },
