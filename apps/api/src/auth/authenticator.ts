@@ -11,6 +11,7 @@
  * current permissions.
  */
 import {
+  ACCESS_TOKEN_TTL_SECONDS,
   AuthenticationError,
   PERSONAL_ACCESS_TOKEN_PREFIX,
   parsePermission,
@@ -27,10 +28,28 @@ import {
   readIdentityGrants,
   touchAccessToken,
 } from './repository.js';
-import { hashOpaqueToken, verifyAccessToken } from './tokens.js';
+import { hashOpaqueToken, verifySessionToken } from './tokens.js';
 
 /** How often a personal access token's last use is written at most, in milliseconds. */
 const TOUCH_EVERY_MS = 60_000;
+
+/** Lifetime of an access token in milliseconds, after which per-user cutoffs can be pruned. */
+const ACCESS_TOKEN_TTL_MS = ACCESS_TOKEN_TTL_SECONDS * 1_000;
+
+/** Stored per-user JWT cutoff plus sessions opened during the same second after revocation. */
+type UserTokenCutoff = {
+  /** Epoch milliseconds before which access tokens are refused. */
+  readonly cutoffMs: number;
+
+  /** Session ids newly opened at or after `cutoffMs` whose integer-second `iat` precedes it. */
+  readonly allowedSessionIds: Set<string>;
+};
+
+/** Safety cap on remembered per-user revocation timestamps. */
+const MAX_USER_CUTOFFS = 10_000;
+
+/** Safety cap on remembered per-session revocation timestamps. */
+const MAX_REVOKED_SESSIONS = 10_000;
 
 /** What the authenticator needs to do its work. */
 export type AuthenticatorOptions = {
@@ -79,6 +98,23 @@ export class Authenticator {
    */
   #tokensValidFrom: Date | null = null;
 
+  /**
+   * Per-user access-token cutoffs in epoch milliseconds: tokens whose `iat` falls before the
+   * stored cutoff are refused immediately across HTTP, WebSocket and ingress paths, unless their
+   * session was freshly opened at or after the cutoff inside the same second. Entries older than
+   * {@link ACCESS_TOKEN_TTL_MS} are pruned because those tokens have already expired.
+   */
+  readonly #perUserCutoffs = new Map<string, UserTokenCutoff>();
+
+  /**
+   * Per-session revocations keyed by `sid` storing revocation time in epoch milliseconds.
+   * Entries older than {@link ACCESS_TOKEN_TTL_MS} are pruned because those tokens have expired.
+   */
+  readonly #revokedSessions = new Map<string, number>();
+
+  /** Identities derived from tokens carrying the `mcp` claim for forced password change. */
+  readonly #mustChangePasswordTokens = new WeakSet<Identity>();
+
   /** When each personal access token's last use was last written, in epoch milliseconds. */
   readonly #touchedAt = new Map<string, number>();
 
@@ -101,6 +137,149 @@ export class Authenticator {
   public rejectTokensIssuedBefore(moment: Date): void {
     if (this.#tokensValidFrom === null || moment.getTime() > this.#tokensValidFrom.getTime()) {
       this.#tokensValidFrom = moment;
+    }
+  }
+
+  /**
+   * Refuses access tokens issued for one user before a moment.
+   *
+   * @param userId - Whose tokens should be rejected.
+   * @param moment - The cutoff moment; defaults to now and only moves forward.
+   */
+  public rejectUserTokensIssuedBefore(userId: string, moment: Date = this.#now()): void {
+    this.#pruneUserCutoffs();
+
+    const momentMs = moment.getTime();
+    const existing = this.#perUserCutoffs.get(userId);
+
+    if (existing !== undefined && momentMs < existing.cutoffMs) {
+      return;
+    }
+
+    this.#perUserCutoffs.delete(userId);
+
+    if (this.#perUserCutoffs.size >= MAX_USER_CUTOFFS) {
+      const oldest = this.#perUserCutoffs.keys().next();
+
+      if (!oldest.done) {
+        this.#perUserCutoffs.delete(oldest.value);
+      }
+    }
+
+    this.#perUserCutoffs.set(userId, {
+      cutoffMs: momentMs,
+      allowedSessionIds: new Set<string>(),
+    });
+  }
+
+  /**
+   * Exempts a newly opened session from a user's active cutoff when both fall in the same second.
+   *
+   * JWT `iat` claims are integer seconds, so a legitimate sign-in immediately after a revocation
+   * within the same second would otherwise produce `iat * 1000 < cutoffMs` and fail verification.
+   *
+   * @param userId - User owning the new session.
+   * @param sessionId - Session identifier opened at or after the active cutoff.
+   * @param issuedAt - When the session was opened; defaults to now.
+   */
+  public allowIssuedSession(userId: string, sessionId: string, issuedAt: Date = this.#now()): void {
+    const entry = this.#perUserCutoffs.get(userId);
+
+    if (entry === undefined) {
+      return;
+    }
+
+    if (entry.cutoffMs < this.#now().getTime() - ACCESS_TOKEN_TTL_MS) {
+      this.#perUserCutoffs.delete(userId);
+
+      return;
+    }
+
+    const issuedAtMs = issuedAt.getTime();
+    const tokenIatMs = Math.floor(issuedAtMs / 1_000) * 1_000;
+
+    if (issuedAtMs >= entry.cutoffMs && tokenIatMs < entry.cutoffMs) {
+      entry.allowedSessionIds.add(sessionId);
+    }
+  }
+
+  /**
+   * Says whether an authenticated identity came from a token carrying the `mcp` claim and should
+   * have `must_change_password` re-checked against the database for non-allow-listed routes.
+   *
+   * @param identity - Identity produced by {@link authenticate}.
+   * @returns True when the originating JWT requested password-change enforcement.
+   */
+  public requiresPasswordChangeCheck(identity: Identity): boolean {
+    return this.#mustChangePasswordTokens.has(identity);
+  }
+
+  /**
+   * Immediately rejects every access token belonging to a single revoked session until TTL expiry.
+   *
+   * @param sessionId - Revoked session identifier (`sid` claim).
+   * @param moment - When the revocation happened; defaults to now.
+   */
+  public rejectSession(sessionId: string, moment: Date = this.#now()): void {
+    this.#pruneRevokedSessions();
+
+    const momentMs = moment.getTime();
+    const existing = this.#revokedSessions.get(sessionId);
+
+    if (existing !== undefined && momentMs < existing) {
+      return;
+    }
+
+    this.#revokedSessions.delete(sessionId);
+
+    if (this.#revokedSessions.size >= MAX_REVOKED_SESSIONS) {
+      const oldest = this.#revokedSessions.keys().next();
+
+      if (!oldest.done) {
+        this.#revokedSessions.delete(oldest.value);
+      }
+    }
+
+    this.#revokedSessions.set(sessionId, momentMs);
+  }
+
+  /**
+   * Number of active per-user token cutoff entries currently held in memory.
+   *
+   * @returns Entry count before pruning.
+   */
+  public get userCutoffCount(): number {
+    return this.#perUserCutoffs.size;
+  }
+
+  /**
+   * Number of active per-session revocation entries currently held in memory.
+   *
+   * @returns Entry count before pruning.
+   */
+  public get revokedSessionCount(): number {
+    return this.#revokedSessions.size;
+  }
+
+  /** Drops per-user cutoffs old enough that every token they rejected has already expired. */
+  #pruneUserCutoffs(): void {
+    const expiryBoundary = this.#now().getTime() - ACCESS_TOKEN_TTL_MS;
+
+    for (const [userId, entry] of this.#perUserCutoffs) {
+      if (entry.cutoffMs < expiryBoundary) {
+        this.#perUserCutoffs.delete(userId);
+      }
+    }
+  }
+
+  /** Drops per-session revocations old enough that every token in the session has expired. */
+  #pruneRevokedSessions(): void {
+    const expiryBoundary = this.#now().getTime() - ACCESS_TOKEN_TTL_MS;
+
+    for (const [sessionId, revokedAtMs] of this.#revokedSessions) {
+      if (revokedAtMs < expiryBoundary) {
+        this.#revokedSessions.delete(sessionId);
+      }
     }
   }
 
@@ -134,11 +313,35 @@ export class Authenticator {
    * @returns Who the request is from.
    */
   async #fromSessionToken(token: string): Promise<Identity> {
-    const claims = await verifyAccessToken(token, this.#secret);
+    const { claims, mustChangePassword } = await verifySessionToken(token, this.#secret);
+    const issuedAtMs = claims.iat * 1000;
 
     // Issued before the installation was restored: its user may not even exist any more.
-    if (this.#tokensValidFrom !== null && claims.iat * 1000 < this.#tokensValidFrom.getTime()) {
+    if (this.#tokensValidFrom !== null && issuedAtMs < this.#tokensValidFrom.getTime()) {
       throw new AuthenticationError('Access token is not valid');
+    }
+
+    const revokedSessionAtMs = this.#revokedSessions.get(claims.sid);
+
+    if (revokedSessionAtMs !== undefined) {
+      if (revokedSessionAtMs < this.#now().getTime() - ACCESS_TOKEN_TTL_MS) {
+        this.#revokedSessions.delete(claims.sid);
+      } else {
+        throw new AuthenticationError('Access token is not valid');
+      }
+    }
+
+    const userCutoff = this.#perUserCutoffs.get(claims.sub);
+
+    if (userCutoff !== undefined) {
+      if (userCutoff.cutoffMs < this.#now().getTime() - ACCESS_TOKEN_TTL_MS) {
+        this.#perUserCutoffs.delete(claims.sub);
+      } else if (
+        issuedAtMs < userCutoff.cutoffMs &&
+        !userCutoff.allowedSessionIds.has(claims.sid)
+      ) {
+        throw new AuthenticationError('Access token is not valid');
+      }
     }
 
     const permissions: GrantedPermission[] = [];
@@ -154,7 +357,7 @@ export class Authenticator {
       }
     }
 
-    return {
+    const identity: Identity = {
       userId: claims.sub,
       username: claims.usr,
       role: claims.rol,
@@ -162,6 +365,12 @@ export class Authenticator {
       credential: 'session',
       sessionId: claims.sid,
     };
+
+    if (mustChangePassword) {
+      this.#mustChangePasswordTokens.add(identity);
+    }
+
+    return identity;
   }
 
   /**

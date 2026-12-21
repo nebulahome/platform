@@ -135,7 +135,14 @@ const LIBRARY_LISTS: Readonly<Record<LibraryKind, readonly Stale[]>> = {
   automations: [LIBRARY_QUERY_KEYS.automations, LIBRARY_QUERY_KEYS.webhooks],
   dashboards: [DASHBOARD_QUERY_KEYS.dashboards],
   calendar: [CALENDAR_QUERY_KEYS.all],
-  people: [SETTINGS_QUERY_KEYS.users, SETTINGS_QUERY_KEYS.roles, DASHBOARD_QUERY_KEYS.assignees],
+  people: [
+    SETTINGS_QUERY_KEYS.users,
+    SETTINGS_QUERY_KEYS.roles,
+    SETTINGS_QUERY_KEYS.sso,
+    SETTINGS_QUERY_KEYS.ssoApprovals,
+    SETTINGS_QUERY_KEYS.ssoRelink,
+    DASHBOARD_QUERY_KEYS.assignees,
+  ],
   // The holidays' place, the weekend and the hidden holidays are settings.
   settings: [SETTINGS_QUERY_KEYS.server, CALENDAR_QUERY_KEYS.all],
   icons: [LIBRARY_QUERY_KEYS.icons],

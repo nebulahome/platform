@@ -12,6 +12,7 @@ import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { Authenticator } from './auth/authenticator.js';
 import type { ChallengeStore } from './auth/challenges.js';
+import type { ReauthStore } from './auth/reauth.js';
 import type { ApiConfig } from './config.js';
 import type { IdempotencyStore } from './http/idempotency.js';
 import type { AuditLog } from './services/audit.js';
@@ -25,7 +26,9 @@ import type { GeoipUpdater } from './services/geoip-updater.js';
 import type { IconService } from './services/icons.js';
 import type { MaintenanceMonitor } from './services/maintenance.js';
 import type { MapTileService } from './services/map-tiles.js';
+import type { SsoContext } from './services/sso/runtime.js';
 import type { TrustedProxies } from './services/trusted-proxies.js';
+import type { WsRegistry } from './services/ws-registry.js';
 
 /** Everything a route can reach. */
 export type ApiContext = {
@@ -53,6 +56,9 @@ export type ApiContext = {
   /** Pending two-factor challenges. */
   readonly challenges: ChallengeStore;
 
+  /** Bounded in-memory owner password-confirmation grace window. */
+  readonly reauth: ReauthStore;
+
   /** Remembered command replies, keyed by `Idempotency-Key`. */
   readonly idempotency: IdempotencyStore;
 
@@ -61,6 +67,9 @@ export type ApiContext = {
 
   /** The live channel's fan-out. */
   readonly events: EventFanout;
+
+  /** Authenticated live WebSocket connections indexed by user and session. */
+  readonly wsRegistry: WsRegistry;
 
   /** The icon catalogue: the built-in set with the owner's rows laid over it. */
   readonly icons: IconService;
@@ -103,6 +112,9 @@ export type ApiContext = {
 
   /** Whether the installation is being restored, and what the last restore changed. */
   readonly maintenance: MaintenanceMonitor;
+
+  /** Single sign-on protocol clients, flow store, rate limiter, and background runners. */
+  readonly sso: SsoContext;
 
   /** The clock, injectable so tests can control expiry. */
   readonly now: () => Date;

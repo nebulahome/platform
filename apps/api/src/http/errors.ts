@@ -211,7 +211,7 @@ export function handleNotFound(request: FastifyRequest, reply: FastifyReply): vo
       {
         status: 404,
         code: ERROR_CODES.NOT_FOUND,
-        message: `No route for ${request.method} ${request.url}`,
+        message: `No route for ${request.method} ${loggedPath(request.url)}`,
         details: {},
       },
       request.traceId,

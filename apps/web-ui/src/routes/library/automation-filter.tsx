@@ -30,6 +30,7 @@ import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
 const STANDING_LABELS: Readonly<Record<AutomationStanding, Message>> = {
   enabled: defineMessage('library.automationFilter.enabled', 'Enabled'),
   off: defineMessage('common.off', 'Off'),
+  paused: defineMessage('library.automationFilter.paused', 'Paused'),
   never: defineMessage('library.automationFilter.neverRun', 'Never run'),
   failed: defineMessage('library.automationFilter.lastRunFailed', 'Last run failed'),
 };
@@ -38,6 +39,7 @@ const STANDING_LABELS: Readonly<Record<AutomationStanding, Message>> = {
 const DOTS: Readonly<Record<AutomationStanding, string>> = {
   enabled: 'bg-success',
   off: 'bg-foreground-subtle',
+  paused: 'bg-warning',
   never: 'bg-border-strong',
   failed: 'bg-danger',
 };

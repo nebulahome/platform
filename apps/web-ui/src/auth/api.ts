@@ -10,18 +10,193 @@ import { z } from 'zod';
 
 import {
   authenticatedResponseSchema,
+  authMethodsResponseSchema,
   loginResponseSchema,
   sessionUserSchema,
   setupResponseSchema,
   setupStatusSchema,
+  ssoCompleteResponseSchema,
+  ssoStartResponseSchema,
   type AuthenticatedResponse,
+  type AuthMethodsResponse,
   type LoginResponse,
   type SessionUser,
   type SetupRequest,
   type SetupStatus,
+  type SsoCompleteRequest,
+  type SsoCompleteResponse,
+  type SsoStartRequest,
+  type SsoStartResponse,
 } from '@nebulahome/contracts';
 
+import { translate } from '@/i18n/messages';
 import { apiRequest } from '@/lib/api-client';
+
+/** Storage key for the single-use browser-binding secret of an in-flight OIDC sign-in. */
+const SSO_BROWSER_TOKEN_KEY = 'nebula.sso-browser-token';
+
+/** Number of random bytes generated for the OIDC browser-binding secret. */
+const SSO_BROWSER_TOKEN_BYTES = 32;
+
+/** Pair of plaintext browser-binding secret and its SHA-256 hex digest for `/auth/sso/start`. */
+export type SsoBrowserBinding = {
+  /** Base64url secret kept in `sessionStorage` and presented to `/auth/sso/complete`. */
+  readonly browserToken: string;
+
+  /** Lowercase 64-character SHA-256 hex digest sent to `/auth/sso/start`. */
+  readonly browserTokenHash: string;
+};
+
+/**
+ * Encodes raw bytes as unpadded base64url.
+ *
+ * @param bytes - Random bytes to encode.
+ * @returns The base64url string.
+ */
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = '';
+
+  for (const byte of bytes) {
+    binary += String.fromCodePoint(byte);
+  }
+
+  return globalThis.btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/u, '');
+}
+
+/**
+ * Encodes raw bytes as lowercase hexadecimal.
+ *
+ * @param bytes - Digest bytes to encode.
+ * @returns The lowercase hex string.
+ */
+function bytesToHex(bytes: Uint8Array): string {
+  let hex = '';
+
+  for (const byte of bytes) {
+    hex += byte.toString(16).padStart(2, '0');
+  }
+
+  return hex;
+}
+
+/**
+ * Reads the stored OIDC browser-binding secret without removing it.
+ *
+ * Storage access is guarded because private browsing or strict site-data policies can throw.
+ *
+ * @returns The stored secret, or null when missing or unreadable.
+ */
+export function readSsoBrowserToken(): string | null {
+  try {
+    return globalThis.sessionStorage.getItem(SSO_BROWSER_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Writes or clears the OIDC browser-binding secret in `sessionStorage`.
+ *
+ * @param token - Secret to persist, or null to clear it.
+ */
+export function writeSsoBrowserToken(token: string | null): void {
+  try {
+    if (token === null) {
+      globalThis.sessionStorage.removeItem(SSO_BROWSER_TOKEN_KEY);
+
+      return;
+    }
+
+    globalThis.sessionStorage.setItem(SSO_BROWSER_TOKEN_KEY, token);
+  } catch {
+    // Storage refusal will surface cleanly when the callback looks for the secret.
+  }
+}
+
+/**
+ * Reads and removes the OIDC browser-binding secret in one step.
+ *
+ * @returns The secret that was stored, or null when absent or unreadable.
+ */
+export function consumeSsoBrowserToken(): string | null {
+  const token = readSsoBrowserToken();
+
+  writeSsoBrowserToken(null);
+
+  return token;
+}
+
+/**
+ * Generates a 32-byte CSPRNG browser-binding secret, stores it in `sessionStorage`, and computes
+ * its SHA-256 hex digest for `POST /api/v1/auth/sso/start`.
+ *
+ * @returns The generated secret and its SHA-256 hex digest.
+ * @throws {Error} When Web Crypto `subtle.digest` is unavailable (for example, an insecure origin).
+ */
+export async function createSsoBrowserToken(): Promise<SsoBrowserBinding> {
+  if (typeof globalThis.crypto.subtle === 'undefined') {
+    throw new Error(
+      translate(
+        'auth.sso.insecureContext',
+        'Single sign-on requires a secure (HTTPS) connection in this browser.',
+      ),
+    );
+  }
+
+  const bytes = new Uint8Array(SSO_BROWSER_TOKEN_BYTES);
+
+  globalThis.crypto.getRandomValues(bytes);
+
+  const browserToken = bytesToBase64Url(bytes);
+  const encoded = new TextEncoder().encode(browserToken);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', encoded);
+  const browserTokenHash = bytesToHex(new Uint8Array(digest));
+
+  writeSsoBrowserToken(browserToken);
+
+  return { browserToken, browserTokenHash };
+}
+
+/**
+ * Asks which sign-in methods this installation offers right now.
+ *
+ * @param signal - Cancels the request.
+ * @returns Local sign-in availability and any active SSO provider summary.
+ */
+export async function fetchAuthMethods(signal?: AbortSignal): Promise<AuthMethodsResponse> {
+  return apiRequest('/auth/methods', authMethodsResponseSchema, {
+    isAuthenticated: false,
+    signal,
+  });
+}
+
+/**
+ * Begins an OIDC sign-in flow and returns the identity provider authorization URL.
+ *
+ * @param body - The browser-binding digest and optional safe return path.
+ * @returns The authorization URL and opaque flow identifier.
+ */
+export async function startSsoLogin(body: SsoStartRequest): Promise<SsoStartResponse> {
+  return apiRequest('/auth/sso/start', ssoStartResponseSchema, {
+    method: 'POST',
+    body,
+    isAuthenticated: false,
+  });
+}
+
+/**
+ * Completes an OIDC sign-in flow after the provider redirected back to `/sign-in/sso`.
+ *
+ * @param body - The callback flow identifier and matching browser-binding secret.
+ * @returns Either an authenticated session pair or a structured outcome reason.
+ */
+export async function completeSsoLogin(body: SsoCompleteRequest): Promise<SsoCompleteResponse> {
+  return apiRequest('/auth/sso/complete', ssoCompleteResponseSchema, {
+    method: 'POST',
+    body,
+    isAuthenticated: false,
+  });
+}
 
 /**
  * Asks whether this installation still needs its first account.

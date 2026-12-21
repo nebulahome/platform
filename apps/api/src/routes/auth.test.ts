@@ -9,8 +9,16 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { sealSecret, secretsKeyFrom } from '@nebulahome/db';
+
 import type * as PasswordModule from '../auth/password.js';
-import { buildTestServer, databaseAnswering, stopHub } from '../testing/hub-harness.js';
+import { LDAP_PRESETS } from '../services/sso/presets.js';
+import {
+  ENVIRONMENT,
+  buildTestServer,
+  databaseAnswering,
+  stopHub,
+} from '../testing/hub-harness.js';
 
 // A wrong guess costs a production argon2id check against the decoy hash; these tests are about
 // the routes, so the check answers at once instead of taking ~0.5 s a guess.
@@ -90,13 +98,62 @@ describe('signing in', () => {
     expect(statuses.slice(0, 10).every((status) => status === 401)).toBe(true);
     expect(statuses[10]).toBe(429);
   });
+
+  it('returns the uniform rejected message when LDAP rejects a whitespace-only password', async () => {
+    const secretsKey = secretsKeyFrom(ENVIRONMENT.NEBULA_SECRETS_KEY);
+    const ldapProvider = {
+      id: '00000000-0000-4000-8000-000000000099',
+      kind: 'ldap',
+      realm: 'dc=example,dc=local',
+      label: 'Corporate LDAP',
+      isEnabled: true,
+      config: {
+        kind: 'ldap',
+        preset: 'openldap',
+        serverUrl: 'ldaps://ldap.example.local:636',
+        security: 'ldaps',
+        bindDn: 'cn=svc-nebula,dc=example,dc=local',
+        bindPassword: sealSecret('service-bind-secret', secretsKey),
+        baseDn: 'dc=example,dc=local',
+        userSearchBase: null,
+        groupSearchBase: null,
+        userFilter: LDAP_PRESETS.openldap.userFilter,
+        groupFilter: LDAP_PRESETS.openldap.groupFilter,
+        nestedGroups: false,
+        attributes: LDAP_PRESETS.openldap.attributes,
+        customCaPem: null,
+        customCaInfo: null,
+        hint: null,
+      },
+      publicUrl: null,
+      defaultAccessPolicy: 'blocked',
+      defaultRoleId: '00000000-0000-4000-8000-000000000003',
+      allowLocalCredentials: false,
+      lastSyncAt: null,
+      lastSyncResult: null,
+      unreachableSince: null,
+      updatedAt: new Date('2026-11-01T00:00:00Z'),
+    };
+    server = await buildTestServer(true, databaseAnswering([], [ldapProvider]));
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username: 'nobody', password: '   \t ' },
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({
+      error: { message: 'Username or password is not correct' },
+    });
+  });
 });
 
 describe('a spent refresh token presented again', () => {
   it('a moment later gets a pair of its own in the same session', async () => {
     server = await buildTestServer(
       true,
-      databaseAnswering([spentToken(5000)], [USER], [{ id: 'next-token' }]),
+      databaseAnswering([spentToken(5000)], [USER], [], [{ id: 'next-token' }]),
     );
 
     const response = await server.inject({

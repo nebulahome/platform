@@ -26,6 +26,8 @@
     "infra:up": "docker compose -f infra/docker-compose.yml up -d --wait postgres nats",
     "infra:down": "docker compose -f infra/docker-compose.yml stop postgres nats",
     "infra:logs": "docker compose -f infra/docker-compose.yml logs -f --tail=100 postgres nats",
+    "infra:sso:up": "docker compose -f infra/docker-compose.sso.yml up -d --wait lldap",
+    "infra:sso:down": "docker compose -f infra/docker-compose.sso.yml stop lldap",
     "db:reset": "docker compose -f infra/docker-compose.yml up -d --wait postgres nats && docker compose -f infra/docker-compose.yml exec -T postgres psql -q -U nebula -d postgres -c \"DROP DATABASE IF EXISTS nebula WITH (FORCE)\" -c \"CREATE DATABASE nebula\" && pnpm db:migrate",
     "db:psql": "docker compose -f infra/docker-compose.yml exec postgres psql -U nebula -d nebula",
     "docker:build": "docker compose -f infra/docker-compose.yml build nebulahome",

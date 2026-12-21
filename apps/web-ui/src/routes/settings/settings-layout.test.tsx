@@ -16,15 +16,16 @@ import { describe, expect, it } from 'vitest';
 import type { GrantedPermission } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
-import { RequiresPermission } from '@/routes/settings/requires-permission';
-import { SettingsLayout } from '@/routes/settings/settings-layout';
+import { RequiresOwner, RequiresPermission } from '@/routes/settings/requires-permission';
+import { SettingsLayout, type SettingsNavBadge } from '@/routes/settings/settings-layout';
 
 /**
- * Signs somebody in holding exactly these permissions.
+ * Signs somebody in holding exactly these permissions and optional role.
  *
+ * @param role - Role key.
  * @param keys - What they hold, unscoped.
  */
-function signedInWith(...keys: string[]): void {
+function signedInWithRole(role: string, ...keys: string[]): void {
   const permissions: GrantedPermission[] = keys.map((key) => ({
     key,
     scope: '*',
@@ -37,7 +38,7 @@ function signedInWith(...keys: string[]): void {
       id: '00000000-0000-4000-8000-000000000001',
       username: 'mattia',
       displayName: 'Mattia Carli',
-      role: 'member',
+      role,
       permissions,
       avatarUrl: null,
       locale: 'en',
@@ -50,16 +51,37 @@ function signedInWith(...keys: string[]): void {
 }
 
 /**
+ * Signs somebody in holding exactly these permissions.
+ *
+ * @param keys - What they hold, unscoped.
+ */
+function signedInWith(...keys: string[]): void {
+  signedInWithRole('member', ...keys);
+}
+
+/**
  * Renders the settings frame at an address.
  *
  * @param pathname - Where the person currently is.
+ * @param badges - Optional navigation badges keyed by route path.
  */
-function renderAt(pathname: string): void {
+function renderAt(pathname: string, badges?: Readonly<Record<string, SettingsNavBadge>>): void {
   render(
     <MemoryRouter initialEntries={[pathname]}>
       <Routes>
-        <Route path="/settings" element={<SettingsLayout />}>
+        <Route
+          path="/settings"
+          element={<SettingsLayout {...(badges === undefined ? {} : { badges })} />}
+        >
           <Route path="account" element={<p>the account page</p>} />
+          <Route
+            path="people/sso"
+            element={
+              <RequiresOwner section="Single sign-on">
+                <p>the sso settings</p>
+              </RequiresOwner>
+            }
+          />
           <Route
             path="data/retention"
             element={
@@ -161,5 +183,36 @@ describe('a settings page behind a permission', () => {
     renderAt('/settings/data/retention');
 
     expect(screen.getByText('settings:read')).toBeTruthy();
+  });
+});
+
+describe('owner-only settings pages and badges', () => {
+  it('hides Single sign-on from non-owners even when they can read users', () => {
+    signedInWithRole('admin', 'user:read');
+    renderAt('/settings/account');
+
+    expect(screen.getByRole('link', { name: 'Users' })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: 'Single sign-on' })).toBeNull();
+  });
+
+  it('shows Single sign-on and its badges for the owner', () => {
+    signedInWithRole('owner', 'user:read');
+    renderAt('/settings/people/sso', {
+      '/settings/people/users': { count: 3, tone: 'warning' },
+      '/settings/people/sso': { isDot: true, tone: 'danger' },
+    });
+
+    expect(screen.getByText('the sso settings')).toBeTruthy();
+    expect(screen.getByText('3')).toBeTruthy();
+    expect(screen.getByText('!')).toBeTruthy();
+    expect(screen.getByText('Needs attention')).toBeTruthy();
+  });
+
+  it('refuses non-owners who navigate directly to an owner-only page', () => {
+    signedInWithRole('admin', 'user:read');
+    renderAt('/settings/people/sso');
+
+    expect(screen.queryByText('the sso settings')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain('Only the owner can open');
   });
 });

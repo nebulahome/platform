@@ -83,10 +83,27 @@ const pillBox = cva('segment-pill absolute left-0 rounded-pill', {
       lane:
         'bg-[color-mix(in_srgb,var(--lane)_20%,var(--color-surface-high))] ' +
         'shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--lane)_38%,transparent)]',
+      danger: 'bg-danger-soft shadow-[inset_0_0_0_1px_var(--color-danger-line)]',
+      warning: 'bg-warning-soft shadow-[inset_0_0_0_1px_var(--color-warning-line)]',
+      success:
+        'bg-success-soft shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-success)_40%,transparent)]',
+      primary:
+        'bg-primary-soft shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--color-primary)_40%,transparent)]',
     },
   },
   defaultVariants: { size: 'medium', tone: 'neutral' },
 });
+
+/** Semantic tone an individual segmented option can wear when selected. */
+export type SegmentedOptionTone = 'neutral' | 'danger' | 'warning' | 'success' | 'primary';
+
+/** Text colour for a chosen option with a semantic tone. */
+const OPTION_TEXT_TONES: Readonly<Record<Exclude<SegmentedOptionTone, 'neutral'>, string>> = {
+  danger: 'text-danger',
+  warning: 'text-warning',
+  success: 'text-success',
+  primary: 'text-primary',
+};
 
 /** One option. */
 export type SegmentedOption<TValue extends string> = {
@@ -110,6 +127,9 @@ export type SegmentedOption<TValue extends string> = {
 
   /** Accessible name for the marker dot when {@link marker} is shown. */
   readonly markerLabel?: string;
+
+  /** Optional semantic highlight for the sliding pill and label while this option is chosen. */
+  readonly tone?: SegmentedOptionTone;
 };
 
 /** What the control needs. */
@@ -181,6 +201,9 @@ export function Segmented<TValue extends string>(props: SegmentedProps<TValue>) 
   const trackElement = useRef<HTMLDivElement>(null);
   const [pill, setPill] = useState<PillBox | null>(null);
   const chosenIndex = options.findIndex((choice) => choice.value === value);
+  const chosenOptionTone = options[chosenIndex]?.tone;
+  const activePillTone =
+    chosenOptionTone !== undefined && chosenOptionTone !== 'neutral' ? chosenOptionTone : tone;
 
   // Found by position rather than held in a ref. One ref object shared between elements that
   // appear conditionally is at the mercy of the order React detaches and attaches them in: the
@@ -236,12 +259,16 @@ export function Segmented<TValue extends string>(props: SegmentedProps<TValue>) 
             ? { opacity: 0 }
             : { transform: `translateX(${String(pill.left)}px)`, width: pill.width }
         }
-        className={pillBox({ size, tone })}
+        className={pillBox({ size, tone: activePillTone })}
       />
 
       {options.map((choice, index) => {
         const isChosen = index === chosenIndex;
         const isDisabled = disabled || choice.disabled === true;
+        const optionToneClass =
+          isChosen && choice.tone !== undefined && choice.tone !== 'neutral'
+            ? OPTION_TEXT_TONES[choice.tone]
+            : undefined;
 
         return (
           <label
@@ -249,6 +276,7 @@ export function Segmented<TValue extends string>(props: SegmentedProps<TValue>) 
             title={isIconOnly ? choice.label : undefined}
             className={cn(
               option({ size, isChosen, isDisabled }),
+              optionToneClass,
               isFilled && 'grow basis-0 justify-center',
               choice.icon !== undefined && 'gap-1.5',
               isIconOnly && 'w-9 justify-center px-0',

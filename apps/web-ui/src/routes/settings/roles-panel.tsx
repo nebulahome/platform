@@ -17,12 +17,25 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import type { IconView, RoleView, UserView } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, cn, Collapse, GroupLabel, IconButton, toast } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  Chip,
+  cn,
+  Collapse,
+  GroupLabel,
+  iconButtonFace,
+  Pill,
+  ProgressBar,
+  toast,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { Avatar } from '@/components/avatar';
+import { Avatar, AvatarStack } from '@/components/avatar';
 import { text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
@@ -33,7 +46,6 @@ import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { RoleDeleteDialog, RoleDialog, type RoleDialogMode } from '@/routes/settings/role-dialog';
 import { RoleChip, RoleKindTag } from '@/routes/settings/role-parts';
 import { SettingsPage, SettingsSection } from '@/routes/settings/settings-ui';
-import { UserEditDialog } from '@/routes/settings/user-edit-dialog';
 import { SETTINGS_QUERY_KEYS, fetchRoles, fetchUsers, updateRole } from '@/settings/api';
 
 /** How many faces a row shows before it says "+N". */
@@ -58,11 +70,11 @@ type RoleRowProps = {
   readonly isFirst: boolean;
   readonly canManage: boolean;
   readonly canEditPeople: boolean;
+  readonly showSsoProtectedNote: boolean;
   readonly onToggle: () => void;
   readonly onDuplicate: () => void;
   readonly onEdit: () => void;
   readonly onRemove: () => void;
-  readonly onEditPerson: (person: UserView) => void;
 };
 
 /**
@@ -73,11 +85,15 @@ type RoleRowProps = {
  */
 function RoleRow(props: RoleRowProps) {
   const { t } = useTranslation();
-  const { role, icon, people, isOpen, isFirst, canManage, canEditPeople } = props;
+  const { role, icon, people, isOpen, isFirst, canManage, canEditPeople, showSsoProtectedNote } =
+    props;
   const can = useSession((state) => state.can);
   const queryClient = useQueryClient();
   const held = heldKeys(role);
   const isOwner = role.key === 'owner';
+  const isSsoProtected = role.key === 'owner' || role.key === 'service';
+  const ssoGroups = role.ssoGroups ?? [];
+  const isDefaultSsoRole = role.isDefaultSsoRole === true;
   const heldCount = isOwner ? PERMISSION_COUNT : held.size;
   const isEditable = !role.isBuiltin && canManage;
 
@@ -176,6 +192,26 @@ function RoleRow(props: RoleRowProps) {
             <span className="truncate text-ui-sm text-foreground-subtle">
               {roleDescription(role.key, role.description)}
             </span>
+            {ssoGroups.length > 0 || isDefaultSsoRole ? (
+              <span className="flex flex-wrap items-center gap-1.5 pt-0.5 text-caption text-foreground-subtle">
+                <span>{t('settings.roles.fromSso', 'From SSO:')}</span>
+                {ssoGroups.map((groupName) => (
+                  <Chip key={groupName} size="small" tone="neutral">
+                    <span className="font-mono">{groupName}</span>
+                  </Chip>
+                ))}
+                {isDefaultSsoRole ? (
+                  <Pill size="small" tone="accent">
+                    {t('settings.roles.ssoDefault', 'Default')}
+                  </Pill>
+                ) : null}
+              </span>
+            ) : isSsoProtected && showSsoProtectedNote ? (
+              <span className="inline-flex items-center gap-1 pt-0.5 text-caption text-foreground-subtle">
+                <AppIcon id="lock" size={11} />
+                <span>{t('settings.roles.neverAssignedBySso', 'Never assigned by SSO')}</span>
+              </span>
+            ) : null}
           </span>
         </span>
 
@@ -186,16 +222,13 @@ function RoleRow(props: RoleRowProps) {
               count: PERMISSION_COUNT,
             })}`}
           </span>
-          <span className="h-1 overflow-hidden rounded-pill bg-surface-high">
-            <span
-              className={cn(
-                'block h-full rounded-pill transition-[width,background-color] duration-300',
-                isOpen ? 'bg-primary' : 'bg-foreground-muted',
-              )}
-              /* eslint-disable-next-line react/forbid-dom-props -- the bar's width is the share of permissions held. */
-              style={{ width: `${String((heldCount / PERMISSION_COUNT) * 100)}%` }}
-            />
-          </span>
+          <ProgressBar
+            percent={(heldCount / PERMISSION_COUNT) * 100}
+            label={t('settings.roles.ofPermissions', 'of {{count}} permissions', {
+              count: PERMISSION_COUNT,
+            })}
+            tone="primary"
+          />
         </span>
 
         <span className="flex flex-[0_0_150px] items-center gap-2.5">
@@ -205,22 +238,12 @@ function RoleRow(props: RoleRowProps) {
             </span>
           ) : (
             <>
-              <span className="flex items-center">
-                {people.slice(0, FACES).map((person, index) => (
-                  <Avatar
-                    key={person.id}
-                    displayName={person.displayName}
-                    avatarUrl={person.avatarUrl}
-                    isAccented={role.key === 'owner'}
-                    className={cn('size-7 text-label ring-2 ring-surface', index > 0 && '-ml-2')}
-                  />
-                ))}
-                {people.length > FACES ? (
-                  <span className="-ml-2 flex size-7 items-center justify-center rounded-full bg-surface-high font-mono text-label text-foreground-muted ring-2 ring-surface">
-                    +{people.length - FACES}
-                  </span>
-                ) : null}
-              </span>
+              <AvatarStack
+                people={people}
+                max={FACES}
+                size="xs"
+                tone={role.key === 'owner' ? 'neutral' : 'auto'}
+              />
               <span className="text-ui-sm whitespace-nowrap text-foreground-muted">
                 {t('settings.roles.people', {
                   count: people.length,
@@ -321,17 +344,18 @@ function RoleRow(props: RoleRowProps) {
                   </span>
                 </span>
                 {canEditPeople ? (
-                  <IconButton
-                    variant="raised"
-                    label={t('settings.people.editPerson', 'Edit {{name}}', {
+                  <Link
+                    to={`/settings/people/users/${person.id}`}
+                    aria-label={t('settings.people.editPerson', 'Edit {{name}}', {
                       name: person.displayName,
                     })}
-                    onClick={() => {
-                      props.onEditPerson(person);
-                    }}
+                    title={t('settings.people.editPerson', 'Edit {{name}}', {
+                      name: person.displayName,
+                    })}
+                    className={iconButtonFace({ variant: 'raised' })}
                   >
                     <AppIcon id="pencil" size={14} />
-                  </IconButton>
+                  </Link>
                 ) : null}
               </div>
             ))}
@@ -518,7 +542,6 @@ export function RolesPanel() {
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [dialog, setDialog] = useState<RoleDialogMode | null>(null);
   const [deleting, setDeleting] = useState<RoleView | null>(null);
-  const [editingPerson, setEditingPerson] = useState<UserView | null>(null);
 
   const roles = useQuery({
     queryKey: SETTINGS_QUERY_KEYS.roles,
@@ -529,6 +552,9 @@ export function RolesPanel() {
     queryFn: signalled(fetchUsers),
   });
   const list = roles.data ?? [];
+  const hasSsoMappings = list.some(
+    (role) => (role.ssoGroups?.length ?? 0) > 0 || role.isDefaultSsoRole === true,
+  );
   const icons = useCatalogueIcons(list.map((role) => role.icon));
   const people = [...(users.data ?? [])].sort((left, right) =>
     left.displayName.localeCompare(right.displayName),
@@ -580,6 +606,7 @@ export function RolesPanel() {
               isFirst={index === 0}
               canManage={canManage}
               canEditPeople={canEditPeople}
+              showSsoProtectedNote={hasSsoMappings}
               onToggle={() => {
                 setOpenKey(openKey === role.key ? null : role.key);
               }}
@@ -592,7 +619,6 @@ export function RolesPanel() {
               onRemove={() => {
                 setDeleting(role);
               }}
-              onEditPerson={setEditingPerson}
             />
           ))}
         </Card>
@@ -615,13 +641,6 @@ export function RolesPanel() {
         roles={list}
         onClose={() => {
           setDeleting(null);
-        }}
-      />
-
-      <UserEditDialog
-        user={editingPerson}
-        onClose={() => {
-          setEditingPerson(null);
         }}
       />
     </SettingsPage>

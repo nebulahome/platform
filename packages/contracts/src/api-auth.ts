@@ -9,8 +9,15 @@
  */
 import { z } from 'zod';
 
-import { grantedPermissionSchema } from './auth.js';
+import {
+  authFailureReasonSchema,
+  grantedPermissionSchema,
+  sessionAuthMethodSchema,
+  ssoIdentityStatusSchema,
+  ssoProviderKindSchema,
+} from './auth.js';
 import { supportedLocaleSchema } from './locale.js';
+import { timestampSchema } from './timestamp.js';
 
 /** What `POST /api/v1/auth/login` accepts. */
 export const loginRequestSchema = z.object({
@@ -47,6 +54,56 @@ export const tokenPairSchema = z.object({
 /** The pair of tokens a completed sign-in produces. */
 export type TokenPair = z.output<typeof tokenPairSchema>;
 
+/** Summary of an active SSO provider shown on the sign-in screen (no secrets). */
+export const authMethodsSsoSchema = z.object({
+  kind: ssoProviderKindSchema,
+  label: z.string(),
+  isReachable: z.boolean(),
+  buttonVisible: z.boolean(),
+});
+
+/** Summary of an active SSO provider shown on the sign-in screen. */
+export type AuthMethodsSso = z.output<typeof authMethodsSsoSchema>;
+
+/** What `GET /api/v1/auth/methods` answers. */
+export const authMethodsResponseSchema = z.object({
+  /** Whether local username/password sign-in is available. */
+  local: z.boolean(),
+
+  /** Active SSO provider summary, or null when SSO is disabled. */
+  sso: authMethodsSsoSchema.nullable(),
+
+  /** Optional non-sensitive hint shown under the password form when LDAP is enabled. */
+  ldapHint: z.string().optional(),
+});
+
+/** What `GET /api/v1/auth/methods` answers. */
+export type AuthMethodsResponse = z.output<typeof authMethodsResponseSchema>;
+
+/**
+ * Structured `error.details` shape for authentication and step-up authorization failures.
+ *
+ * `reason` uses {@link authFailureReasonSchema} so clients can branch deterministically without
+ * inspecting English message text.
+ */
+export const authFailureDetailsSchema = z.object({
+  reason: authFailureReasonSchema,
+});
+
+/** Structured `error.details` shape for authentication and step-up authorization failures. */
+export type AuthFailureDetails = z.output<typeof authFailureDetailsSchema>;
+
+/** Summary of the signed-in user's linked SSO identity. */
+export const sessionUserSsoSchema = z.object({
+  providerLabel: z.string(),
+  kind: ssoProviderKindSchema,
+  status: ssoIdentityStatusSchema,
+  profileFromDirectory: z.boolean(),
+});
+
+/** Summary of the signed-in user's linked SSO identity. */
+export type SessionUserSso = z.output<typeof sessionUserSsoSchema>;
+
 /** Who is signed in, as the interface needs them. */
 export const sessionUserSchema = z.object({
   /** The user id. */
@@ -54,6 +111,9 @@ export const sessionUserSchema = z.object({
 
   /** Their username. */
   username: z.string(),
+
+  /** Their email address, or null when none is set. */
+  email: z.email().nullable().optional(),
 
   /** The name shown in the interface. */
   displayName: z.string(),
@@ -90,6 +150,18 @@ export const sessionUserSchema = z.object({
 
   /** Whether they must set a new password before doing anything else. */
   mustChangePassword: z.boolean(),
+
+  /** How the current session authenticated. */
+  authMethod: sessionAuthMethodSchema.optional(),
+
+  /** Whether the user currently holds a local password hash. */
+  hasLocalPassword: z.boolean().optional(),
+
+  /** Linked SSO identity details, or null for local-only accounts. */
+  sso: sessionUserSsoSchema.nullable().optional(),
+
+  /** Until when owner password confirmation grace remains valid for this session. */
+  reauthValidUntil: timestampSchema.nullable().optional(),
 });
 
 /** Who is signed in, as the interface needs them. */

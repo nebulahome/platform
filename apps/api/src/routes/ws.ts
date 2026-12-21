@@ -37,7 +37,7 @@ import {
 import { normalizeIp } from '@nebulahome/geoip';
 
 import { isPermitted } from '../auth/permissions.js';
-import { touchSessionAddress } from '../auth/repository.js';
+import { findUserById, touchSessionAddress } from '../auth/repository.js';
 import { verifyAccessToken } from '../auth/tokens.js';
 import type { ApiContext } from '../context.js';
 import { readableEntityIds } from '../services/entities.js';
@@ -583,6 +583,10 @@ export function registerWebSocket(
 
         state.detach?.();
 
+        if (state.identity !== undefined) {
+          context.wsRegistry.unregister(state.identity.userId, socket);
+        }
+
         // A tab closed, reloaded or lost its network: its pages are gone with its socket.
         for (const page of state.packagePages.values()) {
           publishPresence(context.bus, page, 'closed', request.traceId);
@@ -592,6 +596,10 @@ export function registerWebSocket(
       });
 
       socket.on('error', (error: unknown) => {
+        if (state.identity !== undefined) {
+          context.wsRegistry.unregister(state.identity.userId, socket);
+        }
+
         context.logger.debug({ err: error, traceId: request.traceId }, 'Socket failed');
       });
 
@@ -652,6 +660,21 @@ export function registerWebSocket(
 
               // A country the house does not admit is let in by a trusted session only (F5.4).
               context.firewallGate.admit(request, identity);
+
+              if (context.authenticator.requiresPasswordChangeCheck(identity)) {
+                const user = await findUserById(context.db, identity.userId);
+
+                if (hasClosed()) {
+                  return;
+                }
+
+                if (user?.mustChangePassword === true) {
+                  socket.close(WS_CLOSE_UNAUTHENTICATED, 'Password change is required');
+
+                  return;
+                }
+              }
+
               state.identity = identity;
 
               // The address a session was last seen at names its person on the firewall page (F4.4).
@@ -669,6 +692,7 @@ export function registerWebSocket(
 
               state.readable = narrowReadable(state.permitted, state.requested);
               clearTimeout(authTimer);
+              context.wsRegistry.register(identity.userId, socket, identity.sessionId);
 
               const expiresAt = new Date(claims.exp * 1000);
 

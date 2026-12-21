@@ -41,6 +41,7 @@ import {
   SortHeader,
   TableFooter,
   TILE_GRID,
+  ToggleChip,
   toast,
   type MenuItem,
 } from '@nebulahome/ui';
@@ -592,6 +593,9 @@ export function AutomationsPage() {
   };
 
   const onCount = items.filter((automation) => automation.isEnabled).length;
+  const standingCounts = countAutomationStandings(items);
+  const pausedCount = standingCounts.paused;
+  const isOnlyPaused = filter.statuses.length === 1 && filter.statuses[0] === 'paused';
 
   return (
     <>
@@ -630,10 +634,24 @@ export function AutomationsPage() {
               ]}
               tools={
                 <>
+                  {pausedCount > 0 ? (
+                    <ToggleChip
+                      isOn={isOnlyPaused}
+                      label={t('library.automations.pausedFilter', 'Paused')}
+                      count={pausedCount}
+                      dot="tag-orange"
+                      onToggle={() => {
+                        setFilter({
+                          ...filter,
+                          statuses: isOnlyPaused ? [] : ['paused'],
+                        });
+                      }}
+                    />
+                  ) : null}
                   <AutomationFilterButton
                     filter={filter}
                     choices={automationChoices(items)}
-                    counts={countAutomationStandings(items)}
+                    counts={standingCounts}
                     onChange={setFilter}
                   />
                   <SearchField

@@ -6,11 +6,46 @@
  */
 import { z } from 'zod';
 
-import { grantedPermissionSchema, scopedPermissionSchema } from './auth.js';
+import {
+  grantedPermissionSchema,
+  scopedPermissionSchema,
+  sessionAuthMethodSchema,
+  ssoIdentityStatusSchema,
+  userDeactivatedBySchema,
+} from './auth.js';
 import { iconIdSchema } from './icons.js';
 import { supportedLocaleSchema } from './locale.js';
 import { permissionKeySchema, permissionScopeSchema } from './permissions.js';
 import { timestampSchema } from './timestamp.js';
+
+/** Possible credential sources for a user account. */
+export const USER_SIGN_IN_SOURCES = ['local', 'sso', 'both'] as const;
+
+/** Possible credential sources for a user account. */
+export type UserSignInSource = (typeof USER_SIGN_IN_SOURCES)[number];
+
+/** Summary of a user's linked SSO identity shown on user list and detail views. */
+export const userSsoSummarySchema = z.object({
+  identityId: z.uuid(),
+  externalUsername: z.string().nullable(),
+  email: z.email().nullable(),
+  groups: z.array(z.string()),
+  status: ssoIdentityStatusSchema,
+  profileFromDirectory: z.boolean(),
+  lastVerifiedAt: timestampSchema.nullable(),
+});
+
+/** Summary of a user's linked SSO identity shown on user list and detail views. */
+export type UserSsoSummary = z.output<typeof userSsoSummarySchema>;
+
+/** How a user account can sign in. */
+export const userSignInSchema = z.object({
+  source: z.enum(USER_SIGN_IN_SOURCES),
+  sso: userSsoSummarySchema.nullable(),
+});
+
+/** How a user account can sign in. */
+export type UserSignIn = z.output<typeof userSignInSchema>;
 
 /** One person with an account. */
 export const userViewSchema = z.object({
@@ -52,6 +87,18 @@ export const userViewSchema = z.object({
 
   /** Until when sign-in is refused after repeated failures. */
   lockedUntil: timestampSchema.nullable(),
+
+  /** Credential source summary including linked SSO identity state. */
+  signIn: userSignInSchema.optional(),
+
+  /** What deactivated the account, or null when active or unspecified. */
+  deactivatedBy: userDeactivatedBySchema.nullable().optional(),
+
+  /** Number of enabled automations paused because this creator was deactivated. */
+  pausedAutomationCount: z.int().min(0).optional(),
+
+  /** Number of active automations created by this user. */
+  activeAutomationCount: z.int().min(0).optional(),
 
   createdAt: timestampSchema,
 });
@@ -109,6 +156,8 @@ export const updateUserRequestSchema = z.object({
   locale: supportedLocaleSchema.nullable().optional(),
   timezone: z.string().min(1).max(64).optional(),
   isActive: z.boolean().optional(),
+  /** Whether name and email stay synchronized from the SSO directory. */
+  profileFromDirectory: z.boolean().optional(),
 });
 
 /** What `PATCH /api/v1/users/:userId` accepts. */
@@ -150,6 +199,15 @@ export const roleViewSchema = z.object({
 
   /** How many people hold it. */
   userCount: z.int().min(0),
+
+  /** SSO group names mapped to this role. */
+  ssoGroups: z.array(z.string()).optional(),
+
+  /** Whether this role is the default assigned to unmatched SSO users. */
+  isDefaultSsoRole: z.boolean().optional(),
+
+  /** Role-mapping precedence index (lower or higher order per mapping config), or null. */
+  ssoPriority: z.int().min(0).nullable().optional(),
 });
 
 /** A named permission template. */
@@ -232,6 +290,9 @@ export const sessionViewSchema = z.object({
 
   /** Whether it passes the firewall's country rule (HANDOFF_FIREWALL.md §6.8). */
   trusted: z.boolean().default(false),
+
+  /** How this session authenticated. */
+  authMethod: sessionAuthMethodSchema.optional(),
 });
 
 /** One signed-in browser or app. */
@@ -260,6 +321,9 @@ export const accessTokenViewSchema = z.object({
 
   /** Whether it passes the firewall's country rule (HANDOFF_FIREWALL.md §6.8). */
   trusted: z.boolean().default(false),
+
+  /** How this session authenticated. */
+  authMethod: sessionAuthMethodSchema.optional(),
 });
 
 /** One personal access token, as listed. */
@@ -382,3 +446,63 @@ export const setAvatarRequestSchema = z.object({
 
 /** What `PUT /api/v1/users/:userId/avatar` accepts. */
 export type SetAvatarRequest = z.output<typeof setAvatarRequestSchema>;
+
+/** Reusable body accepting an optional owner password confirmation (subject to session grace). */
+export const confirmPasswordBodySchema = z.strictObject({
+  /** Owner's current password; may be omitted while the 5-minute re-auth grace window is valid. */
+  confirmPassword: z.string().min(1).max(1024).optional(),
+});
+
+/** Reusable body accepting an optional owner password confirmation. */
+export type ConfirmPasswordBody = z.output<typeof confirmPasswordBodySchema>;
+
+/** What `POST /api/v1/users/:userId/reset-password` accepts. */
+export const resetPasswordRequestSchema = confirmPasswordBodySchema;
+
+/** What `POST /api/v1/users/:userId/reset-password` accepts. */
+export type ResetPasswordRequest = z.output<typeof resetPasswordRequestSchema>;
+
+/** What `POST /api/v1/users/:userId/reset-password` answers (returned once, never logged). */
+export const resetPasswordResponseSchema = z.object({
+  userId: z.uuid(),
+  username: z.string(),
+  oneTimePassword: z.string().min(20),
+  mustChangePassword: z.literal(true),
+});
+
+/** What `POST /api/v1/users/:userId/reset-password` answers. */
+export type ResetPasswordResponse = z.output<typeof resetPasswordResponseSchema>;
+
+/** Which automations to transfer during ownership reassignment. */
+export const TRANSFER_AUTOMATION_SCOPES = ['all', 'paused'] as const;
+
+/** Which automations to transfer during ownership reassignment. */
+export type TransferAutomationScope = (typeof TRANSFER_AUTOMATION_SCOPES)[number];
+
+/** What `POST /api/v1/users/:userId/transfer-automations` accepts. */
+export const transferAutomationsRequestSchema = z.strictObject({
+  targetUserId: z.uuid(),
+  scope: z.enum(TRANSFER_AUTOMATION_SCOPES).default('all'),
+});
+
+/** What `POST /api/v1/users/:userId/transfer-automations` accepts. */
+export type TransferAutomationsRequest = z.output<typeof transferAutomationsRequestSchema>;
+
+/** What `POST /api/v1/users/:userId/transfer-automations` answers. */
+export const transferAutomationsResponseSchema = z.object({
+  fromUserId: z.uuid(),
+  targetUserId: z.uuid(),
+  transferredCount: z.int().min(0),
+  automationIds: z.array(z.uuid()),
+});
+
+/** What `POST /api/v1/users/:userId/transfer-automations` answers. */
+export type TransferAutomationsResponse = z.output<typeof transferAutomationsResponseSchema>;
+
+/** What `POST /api/v1/users/me/local-password` accepts (hybrid backup password). */
+export const setLocalPasswordRequestSchema = z.strictObject({
+  newPassword: z.string().min(12).max(1024),
+});
+
+/** What `POST /api/v1/users/me/local-password` accepts. */
+export type SetLocalPasswordRequest = z.output<typeof setLocalPasswordRequestSchema>;

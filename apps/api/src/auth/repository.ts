@@ -4,13 +4,14 @@
  * Kept apart from the rules in `permissions.ts` so that those stay pure and exhaustively
  * testable. Everything here is a query; everything there is a decision.
  */
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import {
   REFRESH_TOKEN_TTL_SECONDS,
   SESSION_TTL_SECONDS,
   type GrantedPermission,
   type ScopedPermission,
+  type SessionAuthMethod,
 } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
 
@@ -19,7 +20,7 @@ import type { StoredGrant } from './permissions.js';
 /**
  * Why a session was ended.
  *
- * Exactly the five the `sessions_revoked_reason` constraint allows. The column is not free text,
+ * Exactly the values the `sessions_revoked_reason` constraint allows. The column is not free text,
  * and a value it does not know fails the write - which, because a revocation is usually a side
  * effect of something else succeeding, surfaces as a 500 on an action that otherwise worked.
  */
@@ -31,6 +32,11 @@ export const SESSION_REVOKED_REASONS = [
   'password_change',
   // Every session the installation had before a restore: the users are the archive's now.
   'restore',
+  'sso_disabled',
+  'sso_unreachable',
+  'sso_off',
+  'sso_relink',
+  'merged',
 ] as const;
 
 /** Why a session was ended. */
@@ -50,6 +56,7 @@ export type UserRecord = {
   locale: string | null;
   timezone: string;
   isActive: boolean;
+  deactivatedBy?: string | null;
   mustChangePassword: boolean;
   failedLoginCount: number;
   lockedUntil: Date | null;
@@ -84,6 +91,7 @@ export async function findUserByUsername(
       locale: schema.auth.users.locale,
       timezone: schema.auth.users.timezone,
       isActive: schema.auth.users.isActive,
+      deactivatedBy: schema.auth.users.deactivatedBy,
       mustChangePassword: schema.auth.users.mustChangePassword,
       failedLoginCount: schema.auth.users.failedLoginCount,
       lockedUntil: schema.auth.users.lockedUntil,
@@ -118,6 +126,7 @@ export async function findUserById(db: Database, userId: string): Promise<UserRe
       locale: schema.auth.users.locale,
       timezone: schema.auth.users.timezone,
       isActive: schema.auth.users.isActive,
+      deactivatedBy: schema.auth.users.deactivatedBy,
       mustChangePassword: schema.auth.users.mustChangePassword,
       failedLoginCount: schema.auth.users.failedLoginCount,
       lockedUntil: schema.auth.users.lockedUntil,
@@ -272,6 +281,7 @@ export type IssuedSession = {
  * @param input.userAgent - What signed in.
  * @param input.refreshDigest - The digest of the refresh token handed back.
  * @param input.now - The moment the session opened.
+ * @param input.authMethod - How the user proved their identity; defaults to `'password'`.
  * @returns The identifiers of both rows.
  */
 export async function openSession(
@@ -282,6 +292,7 @@ export async function openSession(
     userAgent: string | null;
     refreshDigest: Buffer;
     now: Date;
+    authMethod?: SessionAuthMethod;
   },
 ): Promise<IssuedSession> {
   return db.transaction(async (tx) => {
@@ -296,6 +307,7 @@ export async function openSession(
         lastIp: input.ipAddress,
         lastIpAt: input.ipAddress === null ? null : input.now,
         expiresAt: new Date(input.now.getTime() + SESSION_TTL_SECONDS * 1000),
+        authMethod: input.authMethod ?? 'password',
       })
       .returning({ id: schema.auth.sessions.id });
 
@@ -332,7 +344,40 @@ export type RefreshTokenRecord = {
   revokedAt: Date | null;
   sessionRevokedAt: Date | null;
   sessionExpiresAt: Date;
+  authMethod?: string;
 };
+
+/**
+ * Reads authentication method and creation timestamp for a session.
+ *
+ * @param db - The database.
+ * @param sessionId - The session identifier.
+ * @returns Session method and creation time, or undefined when missing.
+ */
+export async function findSessionSummary(
+  db: Database,
+  sessionId: string,
+): Promise<{ readonly authMethod: SessionAuthMethod; readonly createdAt: Date } | undefined> {
+  const rows = await db
+    .select({
+      authMethod: schema.auth.sessions.authMethod,
+      createdAt: schema.auth.sessions.createdAt,
+    })
+    .from(schema.auth.sessions)
+    .where(eq(schema.auth.sessions.id, sessionId))
+    .limit(1);
+
+  const row = rows[0];
+
+  if (row === undefined) {
+    return undefined;
+  }
+
+  const authMethod: SessionAuthMethod =
+    row.authMethod === 'ldap' || row.authMethod === 'oidc' ? row.authMethod : 'password';
+
+  return { authMethod, createdAt: row.createdAt };
+}
 
 /**
  * Looks a refresh token up by its digest.
@@ -356,6 +401,7 @@ export async function findRefreshToken(
       revokedAt: schema.auth.refreshTokens.revokedAt,
       sessionRevokedAt: schema.auth.sessions.revokedAt,
       sessionExpiresAt: schema.auth.sessions.expiresAt,
+      authMethod: schema.auth.sessions.authMethod,
     })
     .from(schema.auth.refreshTokens)
     .innerJoin(
@@ -489,6 +535,62 @@ export async function revokeSession(
 }
 
 /**
+ * Revokes every active session and refresh token for a user inside an existing transaction.
+ *
+ * @param tx - Database or active transaction.
+ * @param userId - Whose sessions to revoke.
+ * @param reason - Why the sessions were ended.
+ * @param now - When the revocation happened.
+ * @returns The revoked session ids, so callers can clear in-memory caches after commit.
+ */
+export async function revokeAllSessionsInTx(
+  tx: Pick<Database, 'update'>,
+  userId: string,
+  reason: SessionRevokedReason,
+  now: Date,
+): Promise<string[]> {
+  const revoked = await tx
+    .update(schema.auth.sessions)
+    .set({ revokedAt: now, revokedReason: reason })
+    .where(and(eq(schema.auth.sessions.userId, userId), isNull(schema.auth.sessions.revokedAt)))
+    .returning({ id: schema.auth.sessions.id });
+
+  const sessionIds = revoked.map((row) => row.id);
+
+  if (sessionIds.length > 0) {
+    await tx
+      .update(schema.auth.refreshTokens)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          inArray(schema.auth.refreshTokens.sessionId, sessionIds),
+          isNull(schema.auth.refreshTokens.revokedAt),
+        ),
+      );
+  }
+
+  return sessionIds;
+}
+
+/**
+ * Revokes every session a user has and returns the revoked session ids.
+ *
+ * @param db - The database.
+ * @param userId - Whose sessions.
+ * @param reason - Why.
+ * @param now - When.
+ * @returns The revoked session ids.
+ */
+export async function revokeAllSessionsWithIds(
+  db: Database,
+  userId: string,
+  reason: SessionRevokedReason,
+  now: Date,
+): Promise<string[]> {
+  return revokeAllSessionsInTx(db, userId, reason, now);
+}
+
+/**
  * Revokes every session a user has.
  *
  * @param db - The database.
@@ -503,25 +605,7 @@ export async function revokeAllSessions(
   reason: SessionRevokedReason,
   now: Date,
 ): Promise<number> {
-  const revoked = await db
-    .update(schema.auth.sessions)
-    .set({ revokedAt: now, revokedReason: reason })
-    .where(and(eq(schema.auth.sessions.userId, userId), isNull(schema.auth.sessions.revokedAt)))
-    .returning({ id: schema.auth.sessions.id });
-
-  if (revoked.length > 0) {
-    await db
-      .update(schema.auth.refreshTokens)
-      .set({ revokedAt: now })
-      .where(
-        and(
-          sql`${schema.auth.refreshTokens.sessionId} IN ${revoked.map((row) => row.id)}`,
-          isNull(schema.auth.refreshTokens.revokedAt),
-        ),
-      );
-  }
-
-  return revoked.length;
+  return (await revokeAllSessionsWithIds(db, userId, reason, now)).length;
 }
 
 /**

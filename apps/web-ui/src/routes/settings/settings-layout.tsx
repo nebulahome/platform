@@ -18,16 +18,82 @@
  * escapes this column, lands wherever its static position would have been, and stretches the
  * page with a second scrollbar nothing appears to own.
  */
-import { useState } from 'react';
+import { QueryClientContext } from '@tanstack/react-query';
+import { useContext, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, Outlet, useLocation } from 'react-router';
 
-import { AppIcon, cn, Collapse, GroupLabel } from '@nebulahome/ui';
+import { AppIcon, cn, Collapse, CountTag, GroupLabel } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { text } from '@/i18n/messages';
 import { SettingsSearch } from '@/routes/settings/settings-search';
 import { reachableTree, settingsPageAt, type SettingsGroup } from '@/routes/settings/settings-tree';
+import { usePendingCount } from '@/settings/use-pending-count';
+
+/** Badge displayed beside a settings navigation link. */
+export type SettingsNavBadge = {
+  /** Positive count shown inside a {@link CountTag}. */
+  readonly count?: number;
+
+  /** Colour tone for the count or indicator dot. */
+  readonly tone?: 'accent' | 'warning' | 'danger';
+
+  /** Draws a compact attention indicator dot (with `!` when `tone` is `danger`). */
+  readonly isDot?: boolean;
+};
+
+/** Props accepted by {@link SettingsLayout}. */
+export type SettingsLayoutProps = {
+  /** Optional per-path badges keyed by settings route path. */
+  readonly badges?: Readonly<Record<string, SettingsNavBadge>>;
+};
+
+/** Dot colour classes for {@link SettingsNavBadge.isDot}. */
+const DOT_CLASSES: Readonly<Record<'accent' | 'warning' | 'danger', string>> = {
+  accent: 'bg-primary text-primary-foreground',
+  warning: 'bg-warning text-canvas',
+  danger: 'bg-danger text-canvas',
+};
+
+/**
+ * Renders an optional count tag or indicator dot on a settings link.
+ *
+ * @param props - The badge descriptor.
+ * @param props.badge - Count or dot configuration.
+ * @returns The badge node, or null when nothing needs displaying.
+ */
+function NavBadge(props: { readonly badge: SettingsNavBadge | undefined }) {
+  const { t } = useTranslation();
+  const { badge } = props;
+
+  if (badge === undefined) {
+    return null;
+  }
+
+  const tone = badge.tone ?? 'accent';
+
+  if (badge.count !== undefined && badge.count > 0) {
+    return <CountTag tone={tone}>{badge.count}</CountTag>;
+  }
+
+  if (badge.isDot === true) {
+    return (
+      <span
+        className={cn(
+          'flex shrink-0 items-center justify-center rounded-pill font-mono font-semibold',
+          tone === 'danger' ? 'size-4 text-micro leading-none' : 'size-2',
+          DOT_CLASSES[tone],
+        )}
+      >
+        {tone === 'danger' ? <span aria-hidden="true">!</span> : null}
+        <span className="sr-only">{t('settings.nav.attention', 'Needs attention')}</span>
+      </span>
+    );
+  }
+
+  return null;
+}
 
 /** What one scope of the tree needs. */
 type ScopeProps = {
@@ -43,6 +109,9 @@ type ScopeProps = {
   /** The group opened or shut by hand on this page, overriding the default. */
   readonly toggled: { readonly id: string; readonly isOpen: boolean } | undefined;
 
+  /** Optional per-path badges keyed by settings route path. */
+  readonly badges: Readonly<Record<string, SettingsNavBadge>> | undefined;
+
   /** Called when a group's button is pressed. */
   readonly onToggle: (id: string, isOpen: boolean) => void;
 };
@@ -54,7 +123,7 @@ type ScopeProps = {
  * @returns The scope, or nothing when every entry in it is out of reach.
  */
 function Scope(props: ScopeProps) {
-  const { title, groups, activeId, toggled, onToggle } = props;
+  const { title, groups, activeId, toggled, badges, onToggle } = props;
 
   if (groups.length === 0) {
     return null;
@@ -96,7 +165,8 @@ function Scope(props: ScopeProps) {
                         : 'text-foreground-subtle group-hover:text-foreground-muted',
                     )}
                   />
-                  <span className="grow">{text(group.label)}</span>
+                  <span className="grow truncate">{text(group.label)}</span>
+                  <NavBadge badge={badges?.[page.path]} />
                 </>
               )}
             </NavLink>
@@ -154,14 +224,15 @@ function Scope(props: ScopeProps) {
                   to={page.path}
                   className={({ isActive: isHere }) =>
                     cn(
-                      'flex h-8.5 items-center rounded-chip px-2.5 text-ui transition-colors duration-150',
+                      'flex h-8.5 items-center gap-2 rounded-chip px-2.5 text-ui transition-colors duration-150',
                       isHere
                         ? 'bg-surface-raised font-medium text-foreground'
                         : 'text-foreground-muted hover:bg-surface-raised/60 hover:text-foreground',
                     )
                   }
                 >
-                  {text(page.label)}
+                  <span className="grow truncate">{text(page.label)}</span>
+                  <NavBadge badge={badges?.[page.path]} />
                 </NavLink>
               ))}
             </Collapse>
@@ -173,15 +244,20 @@ function Scope(props: ScopeProps) {
 }
 
 /**
- * Renders the settings frame.
+ * Renders the settings frame shell using resolved navigation badges.
  *
- * @returns The page.
+ * @param props - Badge map to show alongside navigation links.
+ * @param props.badges - Optional badges keyed by route path.
+ * @returns The settings layout frame.
  */
-export function SettingsLayout() {
+function SettingsLayoutFrame(props: {
+  readonly badges: Readonly<Record<string, SettingsNavBadge>> | undefined;
+}) {
   const { t } = useTranslation();
   const can = useSession((state) => state.can);
+  const isOwner = useSession((state) => state.user?.role === 'owner');
   const { pathname } = useLocation();
-  const tree = reachableTree(can);
+  const tree = reachableTree(can, { isOwner });
   const activeId = settingsPageAt(pathname)?.group.id;
 
   // A group opened or shut by hand holds only on the page it was pressed on; moving to another
@@ -215,6 +291,7 @@ export function SettingsLayout() {
               groups={tree.filter((group) => group.scope === 'personal')}
               activeId={activeId}
               toggled={override}
+              badges={props.badges}
               onToggle={onToggle}
             />
             <Scope
@@ -222,6 +299,7 @@ export function SettingsLayout() {
               groups={tree.filter((group) => group.scope === 'server')}
               activeId={activeId}
               toggled={override}
+              badges={props.badges}
               onToggle={onToggle}
             />
           </nav>
@@ -235,4 +313,32 @@ export function SettingsLayout() {
       </div>
     </div>
   );
+}
+
+/**
+ * Wraps {@link SettingsLayoutFrame} with live owner SSO badges from {@link usePendingCount}.
+ *
+ * @returns The settings layout frame fed by the live query cache.
+ */
+function LiveSettingsLayout() {
+  const { badges } = usePendingCount();
+
+  return <SettingsLayoutFrame badges={badges} />;
+}
+
+/**
+ * Renders the settings frame. Automatically subscribes to live owner SSO badges when mounted
+ * inside a QueryClientProvider and `props.badges` is not explicitly supplied.
+ *
+ * @param props - See {@link SettingsLayoutProps}.
+ * @returns The page.
+ */
+export function SettingsLayout(props: SettingsLayoutProps = {}) {
+  const queryClient = useContext(QueryClientContext);
+
+  if (props.badges !== undefined || queryClient === undefined) {
+    return <SettingsLayoutFrame badges={props.badges} />;
+  }
+
+  return <LiveSettingsLayout />;
 }

@@ -13,6 +13,27 @@ import { retryDelayMs, useSession } from '@/auth/session-store';
 import { SAMPLE_OWNER } from '@/testing/backup-samples';
 
 /**
+ * Builds a valid sample session user with optional overrides.
+ *
+ * @param overrides - Fields to replace on the default owner sample.
+ * @returns A complete `SessionUser` fixture.
+ */
+function makeUser(overrides: Partial<typeof SAMPLE_OWNER> = {}): typeof SAMPLE_OWNER {
+  return {
+    ...SAMPLE_OWNER,
+    id: '00000000-0000-4000-8000-000000000001',
+    username: 'mattia',
+    displayName: 'Mattia Carli',
+    locale: 'en',
+    houseLocale: 'en',
+    timezone: 'UTC',
+    isTwoFactorEnabled: false,
+    mustChangePassword: false,
+    ...overrides,
+  };
+}
+
+/**
  * Answers the way Vite does while nothing is listening on the API's port.
  *
  * @returns An empty `502`.
@@ -68,6 +89,7 @@ beforeEach(() => {
     user: undefined,
     accessToken: null,
     challengeId: null,
+    pendingReturnTo: null,
     isWaitingForApi: false,
   });
 });
@@ -156,6 +178,147 @@ describe('initialise, while the API is not there', () => {
     expect(counts['/setup']).toBe(1);
     expect(useSession.getState().status).toBe('signed-out');
     expect(useSession.getState().isWaitingForApi).toBe(false);
+  });
+
+  it('routes a refreshed session with mustChangePassword to password-change-required', async () => {
+    globalThis.localStorage.setItem('nebula.refresh-token', 'still-good');
+
+    stubFetch({
+      '/auth/refresh': [
+        () => json(200, { tokens: { accessToken: 'fresh', refreshToken: 'rotated' } }),
+      ],
+      '/auth/session': [() => json(200, makeUser({ mustChangePassword: true }))],
+    });
+
+    await useSession.getState().initialise();
+
+    expect(useSession.getState().status).toBe('password-change-required');
+    expect(useSession.getState().user?.mustChangePassword).toBe(true);
+    expect(useSession.getState().accessToken).toBe('fresh');
+  });
+});
+
+describe('mandatory password change and SSO completion', () => {
+  it('transitions to password-change-required on password login when required', async () => {
+    stubFetch({
+      '/auth/login': [
+        () =>
+          json(200, {
+            status: 'authenticated',
+            tokens: {
+              accessToken: 'pw-access',
+              tokenType: 'Bearer',
+              expiresIn: 900,
+              refreshToken: 'pw-refresh',
+            },
+            user: makeUser({ mustChangePassword: true }),
+          }),
+      ],
+    });
+
+    const needsTwoFactor = await useSession
+      .getState()
+      .signInWithPassword('mattia', 'temporary-pass');
+
+    expect(needsTwoFactor).toBe(false);
+    expect(useSession.getState().status).toBe('password-change-required');
+    expect(useSession.getState().accessToken).toBe('pw-access');
+    expect(globalThis.localStorage.getItem('nebula.refresh-token')).toBe('pw-refresh');
+  });
+
+  it('transitions to password-change-required after two-factor verification when required', async () => {
+    useSession.setState({ status: 'awaiting-second-factor', challengeId: 'chal-1' });
+
+    stubFetch({
+      '/auth/two-factor': [
+        () =>
+          json(200, {
+            tokens: {
+              accessToken: 'tf-access',
+              tokenType: 'Bearer',
+              expiresIn: 900,
+              refreshToken: 'tf-refresh',
+            },
+            user: makeUser({ mustChangePassword: true }),
+          }),
+      ],
+    });
+
+    await useSession.getState().submitCode('123456');
+
+    expect(useSession.getState().status).toBe('password-change-required');
+    expect(useSession.getState().challengeId).toBeNull();
+  });
+
+  it('stores tokens, user, and pendingReturnTo when completing an SSO session', () => {
+    useSession.getState().completeSsoSession({
+      status: 'authenticated',
+      tokens: {
+        accessToken: 'sso-access',
+        tokenType: 'Bearer',
+        expiresIn: 900,
+        refreshToken: 'sso-refresh',
+      },
+      user: makeUser(),
+      returnTo: '/devices',
+    });
+
+    expect(useSession.getState().status).toBe('signed-in');
+    expect(useSession.getState().accessToken).toBe('sso-access');
+    expect(useSession.getState().pendingReturnTo).toBe('/devices');
+    expect(globalThis.localStorage.getItem('nebula.refresh-token')).toBe('sso-refresh');
+
+    useSession.getState().completeSsoSession({
+      status: 'authenticated',
+      tokens: {
+        accessToken: 'sso-access-2',
+        tokenType: 'Bearer',
+        expiresIn: 900,
+        refreshToken: 'sso-refresh-2',
+      },
+      user: makeUser({ mustChangePassword: true }),
+      returnTo: '/settings',
+    });
+
+    expect(useSession.getState().status).toBe('password-change-required');
+    expect(useSession.getState().pendingReturnTo).toBe('/settings');
+  });
+
+  it('refreshes the session and enters signed-in after onPasswordChanged', async () => {
+    useSession.setState({
+      status: 'password-change-required',
+      user: makeUser({ mustChangePassword: true }),
+      accessToken: 'temp-token',
+      pendingReturnTo: '/devices',
+    });
+
+    stubFetch({
+      '/auth/session': [() => json(200, makeUser({ mustChangePassword: false }))],
+    });
+
+    await useSession.getState().onPasswordChanged();
+
+    expect(useSession.getState().status).toBe('signed-in');
+    expect(useSession.getState().user?.mustChangePassword).toBe(false);
+    expect(useSession.getState().pendingReturnTo).toBe('/devices');
+  });
+
+  it('clears pendingReturnTo on signOut', async () => {
+    useSession.setState({
+      status: 'signed-in',
+      user: makeUser(),
+      accessToken: 'token',
+      pendingReturnTo: '/devices',
+    });
+
+    stubFetch({
+      '/auth/logout': [() => new Response(null, { status: 204 })],
+    });
+
+    await useSession.getState().signOut();
+
+    expect(useSession.getState().status).toBe('signed-out');
+    expect(useSession.getState().pendingReturnTo).toBeNull();
   });
 });
 

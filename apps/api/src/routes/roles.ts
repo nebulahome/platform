@@ -21,6 +21,7 @@ import { collectionSchema } from '../http/collection.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
 import { auditOrigin } from '../services/audit.js';
 import { createRole, deleteRole, listRoles, updateRole } from '../services/roles.js';
+import { loadRoleMappingRules, loadSsoProvider } from '../services/sso/provisioning.js';
 
 /** Which role a request is about. */
 const roleParamsSchema = z.object({ roleId: z.uuid() });
@@ -52,7 +53,50 @@ export function registerRoleRoutes(environment: RouteEnvironment, context: ApiCo
     async (route): Promise<{ items: RoleView[] }> => {
       requirePermission(route.identity, 'user:read');
 
-      return { items: await listRoles(context.db) };
+      const [roles, provider] = await Promise.all([
+        listRoles(context.db),
+        loadSsoProvider(context.db),
+      ]);
+
+      if (provider?.isEnabled !== true) {
+        return {
+          items: roles.map((role) =>
+            roleViewSchema.parse({
+              ...role,
+              ssoGroups: [],
+              isDefaultSsoRole: false,
+              ssoPriority: null,
+            }),
+          ),
+        };
+      }
+
+      const mappings = await loadRoleMappingRules(context.db, provider.id);
+      const groupsByRole = new Map<string, string[]>();
+      const priorityByRole = new Map<string, number>();
+
+      for (const mapping of mappings) {
+        groupsByRole.set(mapping.roleId, [
+          ...(groupsByRole.get(mapping.roleId) ?? []),
+          mapping.groupName,
+        ]);
+        const currentPriority = priorityByRole.get(mapping.roleId);
+
+        if (currentPriority === undefined || mapping.sortOrder < currentPriority) {
+          priorityByRole.set(mapping.roleId, mapping.sortOrder);
+        }
+      }
+
+      return {
+        items: roles.map((role) =>
+          roleViewSchema.parse({
+            ...role,
+            ssoGroups: groupsByRole.get(role.id) ?? [],
+            isDefaultSsoRole: role.id === provider.defaultRoleId,
+            ssoPriority: priorityByRole.get(role.id) ?? null,
+          }),
+        ),
+      };
     },
   );
 

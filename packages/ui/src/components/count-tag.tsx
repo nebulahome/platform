@@ -7,6 +7,17 @@ import { cn } from '../lib/cn.js';
 
 import { Chip } from './chip.js';
 
+/** What colour tone a count tag can wear. */
+export type CountTagTone = 'neutral' | 'accent' | 'warning' | 'danger';
+
+/** The ground and text classes for each tone. */
+const TONE_CLASSES: Readonly<Record<CountTagTone, string>> = {
+  neutral: 'bg-surface-raised text-foreground-muted',
+  accent: 'bg-primary/15 text-primary',
+  warning: 'bg-warning-soft text-warning',
+  danger: 'bg-danger-soft text-danger',
+};
+
 /** What the count needs. */
 export type CountTagProps = {
   /** What it says: "12 buttons", "2 of 12". */
@@ -14,6 +25,9 @@ export type CountTagProps = {
 
   /** Lit when it counts a list narrowed by a search or a filter. */
   readonly isLit?: boolean;
+
+  /** Explicit tone; when omitted, `isLit` chooses between `accent` and `neutral`. */
+  readonly tone?: CountTagTone;
 };
 
 /**
@@ -24,13 +38,13 @@ export type CountTagProps = {
  * @returns The tag.
  */
 export function CountTag(props: CountTagProps) {
+  const tone: CountTagTone = props.tone ?? (props.isLit === true ? 'accent' : 'neutral');
+
   return (
     <span
       className={cn(
         'rounded-pill px-2 py-px font-mono text-mono-caption whitespace-nowrap tabular transition-colors duration-200',
-        props.isLit === true
-          ? 'bg-primary/15 text-primary'
-          : 'bg-surface-raised text-foreground-muted',
+        TONE_CLASSES[tone],
       )}
     >
       {props.children}

@@ -32,6 +32,7 @@ import { createLogger } from '@nebulahome/logging';
 
 import { Authenticator } from './auth/authenticator.js';
 import { ChallengeStore } from './auth/challenges.js';
+import { ReauthStore } from './auth/reauth.js';
 import { signAccessToken } from './auth/tokens.js';
 import { apiEnvSchema } from './config.js';
 import type { ApiContext } from './context.js';
@@ -40,6 +41,8 @@ import { buildServer } from './server.js';
 import { AuditLog } from './services/audit.js';
 import { EventFanout } from './services/events.js';
 import { MaintenanceMonitor } from './services/maintenance.js';
+import { createSsoContext } from './services/sso/runtime.js';
+import { WsRegistry } from './services/ws-registry.js';
 import { testGeoip } from './testing/geoip.js';
 import { testIcons } from './testing/icons.js';
 import { testMapTiles } from './testing/map-tiles.js';
@@ -87,6 +90,28 @@ async function testContext(db: ApiContext['db']): Promise<ApiContext> {
   const secret = new TextEncoder().encode(config.API_JWT_SECRET);
 
   const authenticator = new Authenticator({ db, secret });
+  const reauth = new ReauthStore();
+  const audit = new AuditLog(db, logger);
+  const wsRegistry = new WsRegistry();
+  const secretsKey = secretsKeyFrom(config.NEBULA_SECRETS_KEY);
+  /**
+   * The wall clock.
+   *
+   * @returns The current moment.
+   */
+  const now = (): Date => new Date();
+  const sso = createSsoContext({
+    db,
+    bus: undefined,
+    config,
+    logger,
+    authenticator,
+    reauth,
+    wsRegistry,
+    audit,
+    secretsKey,
+    now,
+  });
   const context: ApiContext = {
     config,
     db,
@@ -95,22 +120,19 @@ async function testContext(db: ApiContext['db']): Promise<ApiContext> {
     authenticator,
     maintenance: new MaintenanceMonitor({ authenticator, logger }),
     challenges: new ChallengeStore(),
+    reauth,
     idempotency: new IdempotencyStore(),
-    audit: new AuditLog(db, logger),
+    audit,
     events: new EventFanout(logger),
+    wsRegistry,
     icons: await testIcons(),
     mapTiles: testMapTiles(),
     ...testGeoip(db, logger),
     jwtSecret: secret,
     totpKey: Buffer.from(config.API_TOTP_ENCRYPTION_KEY, 'hex'),
-    secretsKey: secretsKeyFrom(config.NEBULA_SECRETS_KEY),
-
-    /**
-     * The wall clock.
-     *
-     * @returns The current moment.
-     */
-    now: (): Date => new Date(),
+    secretsKey,
+    sso,
+    now,
   };
 
   return context;
@@ -188,6 +210,25 @@ async function validToken(...permissions: string[]): Promise<string> {
       username: 'tester',
       role: 'owner',
       permissions: permissions.map((key) => ({ key, scope: '*', effect: 'allow' })),
+    },
+    new TextEncoder().encode(ENVIRONMENT.API_JWT_SECRET),
+  );
+}
+
+/**
+ * Mints a session token flagged for forced password change.
+ *
+ * @returns The compact JWS.
+ */
+async function passwordChangeToken(): Promise<string> {
+  return signAccessToken(
+    {
+      userId: '00000000-0000-4000-8000-000000000001',
+      sessionId: '00000000-0000-4000-8000-000000000002',
+      username: 'tester',
+      role: 'member',
+      permissions: [{ key: 'entity:read', scope: '*', effect: 'allow' }],
+      mustChangePassword: true,
     },
     new TextEncoder().encode(ENVIRONMENT.API_JWT_SECRET),
   );
@@ -419,6 +460,312 @@ describe('the server', () => {
 
     // Refused for the credential before it ever reaches the bus, which is the right order.
     expect(response.statusCode).toBe(401);
+  });
+});
+
+describe('must_change_password enforcement', () => {
+  /**
+   * Builds a minimal DB stub returning one user row with the requested `mustChangePassword` flag.
+   *
+   * @param mustChangePassword - Whether the user still must change their password.
+   * @returns The database stub.
+   */
+  function userDb(mustChangePassword: boolean): ApiContext['db'] {
+    const userRow = {
+      id: '00000000-0000-4000-8000-000000000001',
+      username: 'tester',
+      email: null,
+      displayName: 'Tester',
+      passwordHash: '',
+      roleId: '00000000-0000-4000-8000-000000000003',
+      roleKey: 'member',
+      locale: null,
+      timezone: 'UTC',
+      isActive: true,
+      mustChangePassword,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    };
+    const makeChain = (rows: readonly unknown[]): Record<string, unknown> => {
+      const chain: Record<string, unknown> = {
+        from: () => chain,
+        innerJoin: () => chain,
+        leftJoin: () => chain,
+        where: () => chain,
+        orderBy: () => chain,
+        limit: () => Promise.resolve(rows),
+        set: () => chain,
+        values: () => chain,
+        returning: () => Promise.resolve([]),
+        then: (resolve: (value: readonly unknown[]) => unknown) =>
+          Promise.resolve(rows).then(resolve),
+      };
+
+      return chain;
+    };
+
+    const tx = {
+      select: () => makeChain([userRow]),
+      update: () => makeChain([]),
+      insert: () => makeChain([]),
+    };
+
+    return {
+      select: () => makeChain([userRow]),
+      update: () => makeChain([]),
+      insert: () => makeChain([]),
+      transaction: async <T>(work: (handle: typeof tx) => Promise<T>): Promise<T> => work(tx),
+    } as unknown as ApiContext['db'];
+  }
+
+  it('blocks non-allow-listed routes with 403 must_change_password while allowing the three escapes', async () => {
+    const context = await testContext(userDb(true));
+    const server = await buildServer(context);
+    const token = await passwordChangeToken();
+
+    try {
+      const blocked = await server.inject({
+        method: 'GET',
+        url: '/api/v1/entities',
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(blocked.statusCode).toBe(403);
+      expect(blocked.json()).toMatchObject({
+        error: {
+          code: 'PERMISSION',
+          details: { reason: 'must_change_password' },
+        },
+      });
+
+      const allowedPassword = await server.inject({
+        method: 'POST',
+        url: '/api/v1/users/me/password',
+        headers: { authorization: `Bearer ${token}` },
+        payload: { currentPassword: 'old-password', newPassword: 'new-strong-password-123' },
+      });
+      // Reaches the route handler (wrong currentPassword -> 400) rather than 403 middleware block.
+      expect(allowedPassword.statusCode).toBe(400);
+
+      context.reauth.markConfirmed('00000000-0000-4000-8000-000000000002');
+      const allowedLogout = await server.inject({
+        method: 'POST',
+        url: '/api/v1/auth/logout',
+        headers: { authorization: `Bearer ${token}` },
+        payload: { allSessions: false },
+      });
+      expect(allowedLogout.statusCode).toBe(204);
+      expect(context.reauth.isValid('00000000-0000-4000-8000-000000000002')).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('allows GET /api/v1/auth/session while must_change_password is true and lifts block once cleared', async () => {
+    const context = await testContext(userDb(true));
+    const server = await buildServer(context);
+    const token = await passwordChangeToken();
+
+    try {
+      const session = await server.inject({
+        method: 'GET',
+        url: '/api/v1/auth/session',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      // Even if a downstream settings/avatar stub shape differs, middleware must NOT return 403.
+      expect(session.statusCode).not.toBe(403);
+    } finally {
+      await server.close();
+    }
+
+    const clearedContext = await testContext(userDb(false));
+    const clearedServer = await buildServer(clearedContext);
+
+    try {
+      const lifted = await clearedServer.inject({
+        method: 'GET',
+        url: '/api/v1/entities',
+        headers: { authorization: `Bearer ${token}` },
+      });
+      expect(lifted.statusCode).not.toBe(403);
+    } finally {
+      await clearedServer.close();
+    }
+  });
+});
+
+describe('session revocation and user deactivation wiring', () => {
+  /**
+   * Builds a minimal DB stub recording update payloads and returning queued rows.
+   *
+   * @param answers - Rows returned sequentially by `limit()`, `returning()` or awaited queries.
+   * @returns The database stub and captured `set()` payloads.
+   */
+  function recordingDb(answers: readonly (readonly unknown[])[]): {
+    db: ApiContext['db'];
+    updates: Record<string, unknown>[];
+  } {
+    let cursor = 0;
+    const updates: Record<string, unknown>[] = [];
+    const next = (): readonly unknown[] => {
+      const answer = answers[cursor] ?? [];
+      cursor += 1;
+
+      return answer;
+    };
+    const makeChain = (): Record<string, unknown> => {
+      const chain: Record<string, unknown> = {
+        from: () => chain,
+        innerJoin: () => chain,
+        leftJoin: () => chain,
+        where: () => chain,
+        for: () => Promise.resolve(next()),
+        limit: () => Promise.resolve(next()),
+        set: (values: Record<string, unknown>) => {
+          updates.push(values);
+
+          return chain;
+        },
+        values: () => chain,
+        returning: () => Promise.resolve(next()),
+        then: (resolve: (value: readonly unknown[]) => unknown) =>
+          Promise.resolve(next()).then(resolve),
+      };
+
+      return chain;
+    };
+    const tx = {
+      select: () => makeChain(),
+      update: () => makeChain(),
+      insert: () => makeChain(),
+    };
+
+    return {
+      db: {
+        select: () => makeChain(),
+        update: () => makeChain(),
+        insert: () => makeChain(),
+        transaction: async <T>(work: (handle: typeof tx) => Promise<T>): Promise<T> => work(tx),
+      } as unknown as ApiContext['db'],
+      updates,
+    };
+  }
+
+  it('clears reauth grace when deleting one of the caller sessions', async () => {
+    const targetSession = '00000000-0000-4000-8000-0000000000c1';
+    const { db } = recordingDb([[{ id: targetSession }], [], []]);
+    const context = await testContext(db);
+    const server = await buildServer(context);
+    const token = await validToken();
+
+    context.reauth.markConfirmed(targetSession);
+
+    try {
+      const response = await server.inject({
+        method: 'DELETE',
+        url: `/api/v1/users/me/sessions/${targetSession}`,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      expect(response.statusCode).toBe(204);
+      expect(context.reauth.isValid(targetSession)).toBe(false);
+    } finally {
+      await server.close();
+    }
+  });
+
+  it('routes PATCH /users/:userId isActive=false through deactivation, revoking tokens and sockets', async () => {
+    const targetUser = '00000000-0000-4000-8000-0000000000d9';
+    const targetSession = '00000000-0000-4000-8000-0000000000e1';
+    const closed: number[] = [];
+    const { db, updates } = recordingDb([
+      // lockOwners
+      [],
+      // auth.users update ... returning
+      [{ id: targetUser, username: 'bob' }],
+      // auth.sessions update ... returning
+      [{ id: targetSession }],
+      // auth.refresh_tokens update
+      [],
+      // auth.access_tokens update
+      [],
+      // registry.automations update ... returning
+      [{ id: '00000000-0000-4000-8000-0000000000f9' }],
+      // audit insert
+      [],
+      // readUserView -> findUserById
+      [
+        {
+          id: targetUser,
+          username: 'bob',
+          email: null,
+          displayName: 'Bob',
+          passwordHash: '',
+          roleId: '00000000-0000-4000-8000-000000000003',
+          roleKey: 'member',
+          locale: null,
+          timezone: 'UTC',
+          isActive: false,
+          mustChangePassword: false,
+          failedLoginCount: 0,
+          lockedUntil: null,
+          lastLoginAt: null,
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+        },
+      ],
+      // readUserView -> totpSecrets
+      [],
+      // readUserView -> readAvatarUrl
+      [],
+    ]);
+    const context = await testContext(db);
+    const server = await buildServer(context);
+    const adminToken = await validToken('user:manage');
+    const targetToken = await signAccessToken(
+      {
+        userId: targetUser,
+        sessionId: targetSession,
+        username: 'bob',
+        role: 'member',
+        permissions: [{ key: 'entity:read', scope: '*', effect: 'allow' }],
+      },
+      context.jwtSecret,
+      () => new Date(Date.now() - 5_000),
+    );
+
+    context.reauth.markConfirmed(targetSession);
+    context.wsRegistry.register(
+      targetUser,
+      {
+        close: (code?: number) => {
+          if (code !== undefined) {
+            closed.push(code);
+          }
+        },
+      },
+      targetSession,
+    );
+
+    try {
+      const response = await server.inject({
+        method: 'PATCH',
+        url: `/api/v1/users/${targetUser}`,
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { isActive: false },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(updates[0]).toMatchObject({ isActive: false, deactivatedBy: 'admin' });
+      expect(updates[1]).toMatchObject({ revokedReason: 'admin' });
+      expect(updates[4]).toMatchObject({ isEnabled: false, pausedReason: 'creator_deactivated' });
+      expect(context.reauth.isValid(targetSession)).toBe(false);
+      expect(closed).toHaveLength(1);
+      await expect(context.authenticator.authenticate(targetToken)).rejects.toThrow();
+    } finally {
+      await server.close();
+    }
   });
 });
 

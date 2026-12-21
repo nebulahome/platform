@@ -43,6 +43,7 @@ import {
   Box,
   Braces,
   Briefcase,
+  Building2,
   Cable,
   Calendar,
   CalendarCheck,
@@ -117,6 +118,7 @@ import {
   Footprints,
   Gauge,
   GitBranch,
+  GitMerge,
   Globe,
   GripHorizontal,
   GripVertical,
@@ -264,6 +266,7 @@ import {
   UserRound,
   UserRoundCheck,
   Users,
+  UserX,
   Video,
   VideoOff,
   Volume1,
@@ -489,6 +492,9 @@ export const BUILTIN_UI_NODES = {
   'toggle-left': drawing(ToggleLeft),
   'user-plus': drawing(UserPlus),
   'user-round': drawing(UserRound),
+  'user-x': drawing(UserX),
+  'building-2': drawing(Building2),
+  'git-merge': drawing(GitMerge),
 
   // The brokers: a remote's kind, a serial port on USB, a Matter code to scan, the serial console.
   tv: drawing(Tv),

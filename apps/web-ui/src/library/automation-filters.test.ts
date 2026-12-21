@@ -189,7 +189,23 @@ describe('the standings', () => {
   it('counts each standing, a rule in more than one', () => {
     expect(
       countAutomationStandings([AUTOMATION, ran('timeout'), { ...AUTOMATION, isEnabled: false }]),
-    ).toEqual({ enabled: 2, off: 1, never: 2, failed: 1 });
+    ).toEqual({ enabled: 2, off: 1, paused: 0, never: 2, failed: 1 });
+  });
+
+  it('matches and counts automations paused because their creator was deactivated', () => {
+    const pausedRule = {
+      ...AUTOMATION,
+      isEnabled: false,
+      pausedReason: 'creator_deactivated' as const,
+    };
+
+    expect(
+      matchesAutomationFilter(pausedRule, {
+        ...OPEN_AUTOMATION_FILTER,
+        statuses: ['paused' as const],
+      }),
+    ).toBe(true);
+    expect(countAutomationStandings([AUTOMATION, pausedRule]).paused).toBe(1);
   });
 });
 

@@ -18,6 +18,7 @@ import {
   resolveDisplayLocale,
   type GrantedPermission,
   type SessionUser,
+  type SsoCompleteResponse,
   type SupportedLocale,
 } from '@nebulahome/contracts';
 
@@ -36,6 +37,12 @@ import { connectSession, refreshAccessToken } from '@/lib/api-client';
 import { isApiUnreachable } from '@/lib/api-error';
 import { forgetListStates } from '@/lib/use-list-state';
 
+/** The authenticated branch of `POST /api/v1/auth/sso/complete`. */
+export type SsoAuthenticatedResponse = Extract<
+  SsoCompleteResponse,
+  { readonly status: 'authenticated' }
+>;
+
 /** Where a person is in the sign-in flow. */
 export type SessionStatus =
   /** Nothing has been decided yet; the application is still working out which screen to show. */
@@ -49,6 +56,9 @@ export type SessionStatus =
 
   /** The password was right and the second factor is outstanding. */
   | 'awaiting-second-factor'
+
+  /** Authenticated, but the account must replace its temporary password before entering. */
+  | 'password-change-required'
 
   /** Signed in. */
   | 'signed-in';
@@ -71,6 +81,9 @@ export type SessionState = {
 
   /** The outstanding two-factor challenge, when there is one. */
   readonly challengeId: string | null;
+
+  /** Post-SSO destination returned by `/auth/sso/complete` until the router consumes it. */
+  readonly pendingReturnTo: string | null;
 
   /**
    * Whether the opening decision is being held up by an API that has not answered yet.
@@ -101,6 +114,15 @@ export type SessionState = {
 
   /** Creates the first owner and signs them in. */
   readonly createFirstOwner: (request: Parameters<typeof completeSetup>[0]) => Promise<void>;
+
+  /** Records an authenticated OIDC callback response and preserves any return destination. */
+  readonly completeSsoSession: (response: SsoAuthenticatedResponse) => void;
+
+  /** Re-reads the session after a mandatory password change and clears the gate when allowed. */
+  readonly onPasswordChanged: () => Promise<void>;
+
+  /** Clears the stored post-SSO return destination once the router has applied it. */
+  readonly clearPendingReturnTo: () => void;
 
   /** Re-reads the signed-in account, after something about it has changed. */
   readonly refreshUser: () => Promise<void>;
@@ -196,10 +218,29 @@ type DecisionSetter = (
   partial: Partial<
     Pick<
       SessionState,
-      'status' | 'user' | 'accessToken' | 'challengeId' | 'houseLocale' | 'language'
+      | 'status'
+      | 'user'
+      | 'accessToken'
+      | 'challengeId'
+      | 'pendingReturnTo'
+      | 'houseLocale'
+      | 'language'
     >
   >,
 ) => void;
+
+/**
+ * Picks the session status for an authenticated account.
+ *
+ * Accounts holding a temporary password enter the mandatory password-change screen instead of
+ * the application shell.
+ *
+ * @param user - The authenticated user returned by the API.
+ * @returns `'password-change-required'` when forced to rotate credentials, else `'signed-in'`.
+ */
+function statusForUser(user: SessionUser): 'password-change-required' | 'signed-in' {
+  return user.mustChangePassword ? 'password-change-required' : 'signed-in';
+}
 
 /**
  * The languages a signed-in person brings with them.
@@ -249,7 +290,13 @@ async function decideOnce(set: DecisionSetter): Promise<DecisionOutcome> {
           set({ accessToken });
           const user = await fetchSession();
 
-          set({ status: 'signed-in', user, challengeId: null, ...languagesOf(user) });
+          set({
+            status: statusForUser(user),
+            user,
+            challengeId: null,
+            pendingReturnTo: null,
+            ...languagesOf(user),
+          });
 
           return 'decided';
         } catch (cause: unknown) {
@@ -312,6 +359,7 @@ export const useSession = create<SessionState>((set, get) => ({
   user: undefined,
   accessToken: null,
   challengeId: null,
+  pendingReturnTo: null,
   isWaitingForApi: false,
 
   // The language this browser spoke last time, until the server says which it is.
@@ -362,17 +410,22 @@ export const useSession = create<SessionState>((set, get) => ({
     const answer = await signIn(username, password);
 
     if (answer.status === 'two_factor_required') {
-      set({ status: 'awaiting-second-factor', challengeId: answer.challengeId });
+      set({
+        status: 'awaiting-second-factor',
+        challengeId: answer.challengeId,
+        pendingReturnTo: null,
+      });
 
       return true;
     }
 
     writeRefreshToken(answer.tokens.refreshToken);
     set({
-      status: 'signed-in',
+      status: statusForUser(answer.user),
       user: answer.user,
       accessToken: answer.tokens.accessToken,
       challengeId: null,
+      pendingReturnTo: null,
       ...languagesOf(answer.user),
     });
 
@@ -399,10 +452,11 @@ export const useSession = create<SessionState>((set, get) => ({
 
     writeRefreshToken(answer.tokens.refreshToken);
     set({
-      status: 'signed-in',
+      status: statusForUser(answer.user),
       user: answer.user,
       accessToken: answer.tokens.accessToken,
       challengeId: null,
+      pendingReturnTo: null,
       ...languagesOf(answer.user),
     });
   },
@@ -417,12 +471,56 @@ export const useSession = create<SessionState>((set, get) => ({
 
     writeRefreshToken(answer.tokens.refreshToken);
     set({
-      status: 'signed-in',
+      status: statusForUser(answer.user),
       user: answer.user,
       accessToken: answer.tokens.accessToken,
       challengeId: null,
+      pendingReturnTo: null,
       ...languagesOf(answer.user),
     });
+  },
+
+  /**
+   * Records a completed OIDC authentication response and transitions to the right gate.
+   *
+   * @param response - The authenticated answer from `POST /api/v1/auth/sso/complete`.
+   */
+  completeSsoSession: (response: SsoAuthenticatedResponse): void => {
+    const returnTo =
+      typeof response.returnTo === 'string' && response.returnTo.length > 0
+        ? response.returnTo
+        : null;
+
+    writeRefreshToken(response.tokens.refreshToken);
+    set({
+      status: statusForUser(response.user),
+      user: response.user,
+      accessToken: response.tokens.accessToken,
+      challengeId: null,
+      pendingReturnTo: returnTo,
+      ...languagesOf(response.user),
+    });
+  },
+
+  /**
+   * Re-reads the session after changing a mandatory temporary password and moves into the app
+   * once the server clears `mustChangePassword`.
+   */
+  onPasswordChanged: async (): Promise<void> => {
+    const user = await fetchSession();
+
+    set({
+      status: statusForUser(user),
+      user,
+      ...languagesOf(user),
+    });
+  },
+
+  /** Clears the pending post-SSO destination after the router consumes it. */
+  clearPendingReturnTo: (): void => {
+    if (get().pendingReturnTo !== null) {
+      set({ pendingReturnTo: null });
+    }
   },
 
   /**
@@ -440,8 +538,15 @@ export const useSession = create<SessionState>((set, get) => ({
   refreshUser: async (): Promise<void> => {
     try {
       const user = await fetchSession();
+      const currentStatus = get().status;
 
-      set({ user, ...languagesOf(user) });
+      set({
+        ...(currentStatus === 'signed-in' || currentStatus === 'password-change-required'
+          ? { status: statusForUser(user) }
+          : {}),
+        user,
+        ...languagesOf(user),
+      });
     } catch {
       // Deliberately quiet: see above.
     }
@@ -478,6 +583,7 @@ export const useSession = create<SessionState>((set, get) => ({
         user: undefined,
         accessToken: null,
         challengeId: null,
+        pendingReturnTo: null,
         language: get().houseLocale,
       });
     }
@@ -529,6 +635,7 @@ connectSession({
       user: undefined,
       accessToken: null,
       challengeId: null,
+      pendingReturnTo: null,
       language: state.houseLocale,
     }));
   },

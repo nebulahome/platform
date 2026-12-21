@@ -933,6 +933,9 @@ export const automations = registrySchema.table(
     mode: text('mode').notNull().default('single'),
     maxRuntimeMs: integer('max_runtime_ms').notNull().default(300_000),
     isEnabled: boolean('is_enabled').notNull().default(true),
+
+    /** Why the platform paused this automation (`creator_deactivated`); null otherwise. */
+    pausedReason: text('paused_reason'),
     lastTriggeredAt: timestamp('last_triggered_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

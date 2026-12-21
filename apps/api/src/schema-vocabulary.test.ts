@@ -12,7 +12,6 @@
  * instead of at three in the afternoon.
  */
 import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
@@ -34,35 +33,35 @@ import {
 import { SESSION_REVOKED_REASONS } from './auth/repository.js';
 import { ACTOR_TYPES, AUDIT_RESULTS } from './services/audit.js';
 
-/** The initial migration, which is the authority on what every column accepts. */
-const MIGRATION = readFileSync(
-  fileURLToPath(
-    new URL('../../../packages/db/migrations/0001_initial_schema.sql', import.meta.url),
-  ),
-  'utf8',
-);
+/** Every migration in order, stripped of SQL line comments so rollback docs do not shadow live SQL. */
+const MIGRATIONS_DIR = new URL('../../../packages/db/migrations/', import.meta.url);
+const ALL_MIGRATIONS = readdirSync(MIGRATIONS_DIR)
+  .filter((name) => name.endsWith('.sql'))
+  .sort()
+  .map((name) =>
+    readFileSync(new URL(name, MIGRATIONS_DIR), 'utf8')
+      .split(/\r?\n/u)
+      .filter((line) => !line.trimStart().startsWith('--'))
+      .join('\n'),
+  )
+  .join('\n');
 
 /**
- * Reads the values one CHECK constraint allows.
+ * Reads the values the latest definition of a CHECK constraint allows across all migrations.
  *
  * @param constraint - The constraint's name.
  * @returns The literals it lists.
  */
 function allowedValues(constraint: string): string[] {
-  const clause = new RegExp(
-    `CONSTRAINT ${constraint}\\s*\\n?\\s*CHECK \\([^)]*IN \\(([^)]*)\\)`,
-  ).exec(MIGRATION);
+  const matches = [
+    ...ALL_MIGRATIONS.matchAll(
+      new RegExp(`CONSTRAINT ${constraint}\\s+CHECK \\([^)]*IN \\(([^)]*)\\)`, 'g'),
+    ),
+  ];
+  const clause = matches.at(-1);
 
   return [...(clause?.[1] ?? '').matchAll(/'([a-z_]+)'/g)].map((match) => match[1] ?? '');
 }
-
-/** Every migration in order: a later one may redefine a constraint the first made. */
-const MIGRATIONS_DIR = new URL('../../../packages/db/migrations/', import.meta.url);
-const ALL_MIGRATIONS = readdirSync(MIGRATIONS_DIR)
-  .filter((name) => name.endsWith('.sql'))
-  .sort()
-  .map((name) => readFileSync(new URL(name, MIGRATIONS_DIR), 'utf8'))
-  .join('\n');
 
 describe('the vocabularies the database constrains', () => {
   it('lets a backup run record every part a backup takes', () => {

@@ -18,7 +18,13 @@ import {
   ValidationError,
 } from '@nebulahome/contracts';
 
-import { loggedPath, toErrorBody, toErrorShape, toValidationIssues } from './errors.js';
+import {
+  handleNotFound,
+  loggedPath,
+  toErrorBody,
+  toErrorShape,
+  toValidationIssues,
+} from './errors.js';
 
 describe('loggedPath', () => {
   it('leaves out the query, and hides the id that is a webhook’s credential', () => {
@@ -29,6 +35,46 @@ describe('loggedPath', () => {
     );
     expect(loggedPath('/api/calendar/9f8e7d6c5b4a')).toBe('/api/calendar/***');
     expect(loggedPath(`/api/v1/${'a'.repeat(400)}`)).toHaveLength(300);
+  });
+});
+
+describe('handleNotFound', () => {
+  it('scrubs query strings and credential segments from 404 messages', () => {
+    let sentStatus: number | undefined;
+    let sentBody: unknown;
+    const reply = {
+      status(code: number) {
+        sentStatus = code;
+
+        return reply;
+      },
+      send(body: unknown) {
+        sentBody = body;
+
+        return reply;
+      },
+    };
+    const request = {
+      method: 'GET',
+      url: '/api/v1/missing?code=secret-code&state=secret-state',
+      traceId: 'trace-404',
+    };
+
+    handleNotFound(
+      request as Parameters<typeof handleNotFound>[0],
+      reply as Parameters<typeof handleNotFound>[1],
+    );
+
+    expect(sentStatus).toBe(404);
+    expect(sentBody).toMatchObject({
+      error: {
+        code: ERROR_CODES.NOT_FOUND,
+        message: 'No route for GET /api/v1/missing',
+        traceId: 'trace-404',
+      },
+    });
+    expect(JSON.stringify(sentBody)).not.toContain('secret-code');
+    expect(JSON.stringify(sentBody)).not.toContain('secret-state');
   });
 });
 

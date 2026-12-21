@@ -112,6 +112,143 @@ export const FAILED_LOGIN_LIMIT = 10;
 /** How long an account stays locked after {@link FAILED_LOGIN_LIMIT} failures, in seconds. */
 export const ACCOUNT_LOCK_SECONDS = 900;
 
+/** How many consecutive failed LDAP sign-ins lock an account. */
+export const LDAP_FAILED_LOGIN_LIMIT = 5;
+
+/** How many failed sign-in attempts against unknown usernames are allowed per window. */
+export const SSO_UNKNOWN_USER_LIMIT = 5;
+
+/** Window length for the unknown-username sign-in limiter, in seconds. */
+export const SSO_UNKNOWN_USER_WINDOW_SECONDS = 900;
+
+/** Interval between background directory sync and OIDC liveness checks, in seconds. */
+export const SSO_SYNC_INTERVAL_SECONDS = 900;
+
+/** Interval between provider reachability probes, in seconds. */
+export const SSO_PROBE_INTERVAL_SECONDS = 60;
+
+/** Consecutive outage duration before SSO-linked sessions and logins are cut off, in seconds. */
+export const SSO_UNREACHABLE_GRACE_SECONDS = 300;
+
+/** Lifetime of an in-flight OIDC authorization flow before callback, in seconds. */
+export const SSO_FLOW_TTL_SECONDS = 600;
+
+/** Lifetime of a completed OIDC callback awaiting browser exchange, in seconds. */
+export const SSO_COMPLETE_TTL_SECONDS = 120;
+
+/** Maximum age of an SSO authentication required to add a hybrid local password, in seconds. */
+export const SSO_FRESH_LOGIN_SECONDS = 600;
+
+/** Owner password-confirmation grace window for sensitive SSO mutations, in seconds. */
+export const SSO_REAUTH_GRACE_SECONDS = 300;
+
+/** Width of each persisted SSO health rollup bucket, in seconds (72 buckets per 24 hours). */
+export const SSO_HEALTH_BUCKET_SECONDS = 1_200;
+
+/** Retention window for persisted SSO health samples, in hours. */
+export const SSO_HEALTH_RETENTION_HOURS = 48;
+
+/** Length of generated one-time passwords during SSO unlink or turn-off conversion. */
+export const SSO_CONVERSION_PASSWORD_LENGTH = 24;
+
+/** How a session proved who signed in. */
+export const SESSION_AUTH_METHODS = ['password', 'ldap', 'oidc'] as const;
+
+/** How a session proved who signed in. */
+export type SessionAuthMethod = (typeof SESSION_AUTH_METHODS)[number];
+
+/** Schema for {@link SESSION_AUTH_METHODS}. */
+export const sessionAuthMethodSchema = z.enum(SESSION_AUTH_METHODS);
+
+/** What deactivated a user account. */
+export const USER_DEACTIVATED_BY = ['admin', 'directory', 'sso_off'] as const;
+
+/** What deactivated a user account. */
+export type UserDeactivatedBy = (typeof USER_DEACTIVATED_BY)[number];
+
+/** Schema for {@link USER_DEACTIVATED_BY}. */
+export const userDeactivatedBySchema = z.enum(USER_DEACTIVATED_BY);
+
+/** Supported single sign-on provider protocols. */
+export const SSO_PROVIDER_KINDS = ['oidc', 'ldap'] as const;
+
+/** Supported single sign-on provider protocols. */
+export type SsoProviderKind = (typeof SSO_PROVIDER_KINDS)[number];
+
+/** Schema for {@link SSO_PROVIDER_KINDS}. */
+export const ssoProviderKindSchema = z.enum(SSO_PROVIDER_KINDS);
+
+/** Lifecycle states for an external identity record. */
+export const SSO_IDENTITY_STATUSES = [
+  'linked',
+  'pending',
+  'conflict',
+  'excluded',
+  'disabled',
+  'reverify',
+  'relink',
+] as const;
+
+/** Lifecycle states for an external identity record. */
+export type SsoIdentityStatus = (typeof SSO_IDENTITY_STATUSES)[number];
+
+/** Schema for {@link SSO_IDENTITY_STATUSES}. */
+export const ssoIdentityStatusSchema = z.enum(SSO_IDENTITY_STATUSES);
+
+/** Access policies assignable to an SSO group. */
+export const SSO_ACCESS_POLICIES = ['blocked', 'approve', 'auto'] as const;
+
+/** Access policies assignable to an SSO group. */
+export type SsoAccessPolicy = (typeof SSO_ACCESS_POLICIES)[number];
+
+/** Schema for {@link SSO_ACCESS_POLICIES}. */
+export const ssoAccessPolicySchema = z.enum(SSO_ACCESS_POLICIES);
+
+/** Default access policies for users who match no explicit group rule. */
+export const SSO_DEFAULT_ACCESS_POLICIES = ['blocked', 'approve'] as const;
+
+/** Default access policies for users who match no explicit group rule. */
+export type SsoDefaultAccessPolicy = (typeof SSO_DEFAULT_ACCESS_POLICIES)[number];
+
+/** Schema for {@link SSO_DEFAULT_ACCESS_POLICIES}. */
+export const ssoDefaultAccessPolicySchema = z.enum(SSO_DEFAULT_ACCESS_POLICIES);
+
+/** Health states recorded for an SSO provider reachability bucket. */
+export const SSO_HEALTH_STATUSES = ['up', 'degraded', 'down'] as const;
+
+/** Health states recorded for an SSO provider reachability bucket. */
+export type SsoHealthStatus = (typeof SSO_HEALTH_STATUSES)[number];
+
+/** Schema for {@link SSO_HEALTH_STATUSES}. */
+export const ssoHealthStatusSchema = z.enum(SSO_HEALTH_STATUSES);
+
+/** Reasons an automation was paused automatically. */
+export const AUTOMATION_PAUSED_REASONS = ['creator_deactivated'] as const;
+
+/** Reasons an automation was paused automatically. */
+export type AutomationPausedReason = (typeof AUTOMATION_PAUSED_REASONS)[number];
+
+/** Schema for {@link AUTOMATION_PAUSED_REASONS}. */
+export const automationPausedReasonSchema = z.enum(AUTOMATION_PAUSED_REASONS);
+
+/** Structured failure reasons returned in `error.details.reason` or SSO completion outcomes. */
+export const AUTH_FAILURE_REASONS = [
+  'pending_approval',
+  'account_disabled',
+  'not_authorized',
+  'provider_unreachable',
+  'sso_error',
+  'must_change_password',
+  'password_confirmation_required',
+  'fresh_sso_login_required',
+] as const;
+
+/** Structured failure reasons returned in `error.details.reason` or SSO completion outcomes. */
+export type AuthFailureReason = (typeof AUTH_FAILURE_REASONS)[number];
+
+/** Schema for {@link AUTH_FAILURE_REASONS}. */
+export const authFailureReasonSchema = z.enum(AUTH_FAILURE_REASONS);
+
 /**
  * A permission and where it applies.
  *

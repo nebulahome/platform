@@ -1700,6 +1700,32 @@
     var(--color-surface);
 }
 
+/*
+ * The same light in danger red, for an outage or critical state.
+ */
+.danger-glow {
+  background:
+    radial-gradient(
+      120% 160% at var(--glow-at, 0% 0%),
+      color-mix(in oklab, var(--color-danger) 9%, transparent),
+      transparent 58%
+    ),
+    var(--color-surface);
+}
+
+/*
+ * The same light in success green, for a healthy or verified state.
+ */
+.success-glow {
+  background:
+    radial-gradient(
+      120% 160% at var(--glow-at, 0% 0%),
+      color-mix(in oklab, var(--color-success) 9%, transparent),
+      transparent 58%
+    ),
+    var(--color-surface);
+}
+
 /* A toast's shadow: the float under it, and below that a glow in its kind's colour. */
 .toast-card {
   --toast-tint: var(--color-cyan);

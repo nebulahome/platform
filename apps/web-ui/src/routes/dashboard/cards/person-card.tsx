@@ -15,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 
 import { AppIcon, cn, useNow } from '@nebulahome/ui';
 
+import { Avatar } from '@/components/avatar';
 import { numberFormat } from '@/i18n/formatters';
 import { durationText } from '@/library/history-stats';
 import {
@@ -39,43 +40,6 @@ const HouseMap = lazy(async () => {
 
   return { default: module.HouseMap };
 });
-
-/** The rings a person's initials are drawn in, one per person, spelled out for Tailwind. */
-const AVATARS = [
-  'border-violet/50 bg-violet/18',
-  'border-primary/50 bg-primary/18',
-  'border-cyan/50 bg-cyan/18',
-] as const;
-
-/**
- * A person's ring: the same one every time for the same person.
- *
- * @param entityId - The person's entity.
- * @returns The ring's classes.
- */
-function avatarOf(entityId: string): string {
-  let sum = 0;
-
-  for (let index = 0; index < entityId.length; index += 1) {
-    sum += entityId.charCodeAt(index);
-  }
-
-  return AVATARS[sum % AVATARS.length] ?? AVATARS[0];
-}
-
-/**
- * A name's initials: the first letters of its first and last words.
- *
- * @param name - "Roberto Tani".
- * @returns "RT"; "R" for one word.
- */
-function initialsOf(name: string): string {
-  const words = name.trim().split(/\s+/u);
-  const first = words[0]?.charAt(0) ?? '';
-  const last = words.length > 1 ? (words.at(-1)?.charAt(0) ?? '') : '';
-
-  return `${first}${last}`.toUpperCase();
-}
 
 /**
  * Renders one fact under the place: what it is, and its value.
@@ -190,17 +154,18 @@ export function PersonCard(props: { readonly model: EntityCardModel }) {
   const head = (
     <CardHeadFrame
       mark={
-        <span
-          aria-hidden="true"
+        <Avatar
+          displayName={title}
+          size="small"
+          tone={model.isOffline ? 'neutral' : 'auto'}
+          toneSeed={entity.entityId}
+          isDim={model.isOffline}
+          isDecorative
           className={cn(
-            'flex size-8 shrink-0 items-center justify-center rounded-full border text-caption font-medium transition-colors duration-200',
-            model.isOffline
-              ? 'border-border-strong bg-surface-raised text-foreground-subtle'
-              : `${avatarOf(entity.entityId)} text-foreground`,
+            'text-caption transition-colors duration-200',
+            model.isOffline && 'border border-border-strong text-foreground-subtle',
           )}
-        >
-          {initialsOf(title)}
-        </span>
+        />
       }
       title={title}
       subtitle={

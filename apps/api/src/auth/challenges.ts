@@ -13,7 +13,7 @@
  */
 import { randomBytes } from 'node:crypto';
 
-import { TWO_FACTOR_CHALLENGE_TTL_SECONDS } from '@nebulahome/contracts';
+import { TWO_FACTOR_CHALLENGE_TTL_SECONDS, type SessionAuthMethod } from '@nebulahome/contracts';
 
 /** What is remembered between the password step and the code step. */
 export type Challenge = {
@@ -25,6 +25,9 @@ export type Challenge = {
 
   /** What with. */
   readonly userAgent: string | null;
+
+  /** Authentication method that cleared the first factor (defaults to `'password'`). */
+  readonly authMethod?: SessionAuthMethod;
 
   /** When it stops being usable, in epoch milliseconds. */
   readonly expiresAt: number;
@@ -62,12 +65,15 @@ export class ChallengeStore {
    * @param userId - Who passed the password step.
    * @param ipAddress - Where from.
    * @param userAgent - What with.
+   * @param options - Optional first-factor authentication method metadata.
+   * @param options.authMethod - Authentication method recorded on the resulting session.
    * @returns The id to hand to the client, and when it expires.
    */
   public open(
     userId: string,
     ipAddress: string | null,
     userAgent: string | null,
+    options?: { readonly authMethod?: SessionAuthMethod },
   ): { id: string; expiresAt: Date } {
     this.sweep();
 
@@ -82,7 +88,14 @@ export class ChallengeStore {
     const id = randomBytes(24).toString('base64url');
     const expiresAt = this.#now() + TWO_FACTOR_CHALLENGE_TTL_SECONDS * 1000;
 
-    this.#entries.set(id, { userId, ipAddress, userAgent, expiresAt, attempts: 0 });
+    this.#entries.set(id, {
+      userId,
+      ipAddress,
+      userAgent,
+      ...(options?.authMethod === undefined ? {} : { authMethod: options.authMethod }),
+      expiresAt,
+      attempts: 0,
+    });
 
     return { id, expiresAt: new Date(expiresAt) };
   }

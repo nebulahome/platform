@@ -13,6 +13,11 @@ describe('libraryKindOf', () => {
     expect(libraryKindOf('integration.configure')).toBe('vendors');
     expect(libraryKindOf('calendar.event.update')).toBe('calendar');
     expect(libraryKindOf('calendar.feed.create')).toBe('calendar');
+    expect(libraryKindOf('user.merge')).toBe('people');
+    expect(libraryKindOf('user.unlink')).toBe('people');
+    expect(libraryKindOf('user.reset_password')).toBe('people');
+    expect(libraryKindOf('user.reset_two_factor')).toBe('people');
+    expect(libraryKindOf('automation.transfer')).toBe('automations');
   });
 
   it('announces no sign-in, token or command, which would only echo', () => {
@@ -22,5 +27,9 @@ describe('libraryKindOf', () => {
     expect(libraryKindOf('scene.apply')).toBeNull();
     expect(libraryKindOf('package.install')).toBeNull();
     expect(libraryKindOf('calendar.ics_file.upload')).toBeNull();
+    expect(libraryKindOf('sso.login')).toBeNull();
+    expect(libraryKindOf('sso.sync')).toBeNull();
+    expect(libraryKindOf('sso.provider_update')).toBeNull();
+    expect(libraryKindOf('sso.unreachable')).toBeNull();
   });
 });

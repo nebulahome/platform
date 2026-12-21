@@ -65,6 +65,7 @@ const NONE: readonly never[] = [];
  */
 export function usePaletteItems(): PaletteItems {
   const can = useSession((state) => state.can);
+  const isOwner = useSession((state) => state.user?.role === 'owner');
   // One moment per opening, so opening the same setting twice lights its row twice.
   const [openedAt] = useState(() => Date.now());
 
@@ -112,7 +113,7 @@ export function usePaletteItems(): PaletteItems {
   const items = useMemo(() => {
     const areaList = areas.data ?? NONE;
     const vendorList = vendors.data ?? NONE;
-    const settings = reachableTree(can);
+    const settings = reachableTree(can, { isOwner });
 
     return [
       ...entityItems({
@@ -140,6 +141,7 @@ export function usePaletteItems(): PaletteItems {
     ];
   }, [
     can,
+    isOwner,
     openedAt,
     entities.data,
     devices.data,

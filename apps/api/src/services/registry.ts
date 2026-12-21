@@ -573,8 +573,50 @@ const AUTOMATION_COLUMNS = {
   mode: schema.registry.automations.mode,
   maxRuntimeMs: schema.registry.automations.maxRuntimeMs,
   isEnabled: schema.registry.automations.isEnabled,
+  pausedReason: schema.registry.automations.pausedReason,
+  createdById: schema.registry.automations.createdBy,
   lastTriggeredAt: schema.registry.automations.lastTriggeredAt,
 };
+
+/** Public creator summary attached to automation responses. */
+type AutomationCreator = {
+  readonly id: string;
+  readonly displayName: string;
+  readonly username: string;
+  readonly isActive: boolean;
+};
+
+/**
+ * Loads creator summaries for a batch of automations in one query.
+ *
+ * @param db - The database.
+ * @param userIds - Creator user ids (nullable entries ignored).
+ * @returns Creator summaries indexed by user id.
+ */
+async function creatorsOf(
+  db: Database,
+  userIds: readonly (string | null | undefined)[],
+): Promise<Map<string, AutomationCreator>> {
+  const uniqueIds = [
+    ...new Set(userIds.filter((id): id is string => typeof id === 'string' && id.length > 0)),
+  ];
+
+  if (uniqueIds.length === 0) {
+    return new Map();
+  }
+
+  const rows = await db
+    .select({
+      id: schema.auth.users.id,
+      displayName: schema.auth.users.displayName,
+      username: schema.auth.users.username,
+      isActive: schema.auth.users.isActive,
+    })
+    .from(schema.auth.users)
+    .where(inArray(schema.auth.users.id, uniqueIds));
+
+  return new Map(rows.map((row) => [row.id, row]));
+}
 
 /** How a latest run is read off a run row. */
 const lastRunSchema = automationRunSchema.pick({
@@ -810,6 +852,10 @@ export async function listAutomations(db: Database): Promise<AutomationView[]> {
   );
   const definitions = rows.map((row) => currentDefinition(row.definition));
   const missing = await missingReferencesOf(db, definitions);
+  const creators = await creatorsOf(
+    db,
+    rows.map((row) => row.createdById),
+  );
 
   return rows.map((row, index) =>
     automationViewSchema.parse({
@@ -818,6 +864,8 @@ export async function listAutomations(db: Database): Promise<AutomationView[]> {
       lastRun: lastRuns.get(row.id) ?? null,
       recentRuns: recentRuns.get(row.id) ?? [],
       missing: missing[index],
+      createdBy: row.createdById === null ? null : (creators.get(row.createdById) ?? null),
+      pausedReason: row.pausedReason === 'creator_deactivated' ? 'creator_deactivated' : null,
     }),
   );
 }
@@ -849,6 +897,7 @@ export async function readAutomation(db: Database, id: string): Promise<Automati
   const recentRuns = await recentRunsOf(db, [id]);
   const definition = currentDefinition(row.definition);
   const [missing] = await missingReferencesOf(db, [definition]);
+  const creators = await creatorsOf(db, [row.createdById]);
 
   return automationViewSchema.parse({
     ...row,
@@ -856,6 +905,8 @@ export async function readAutomation(db: Database, id: string): Promise<Automati
     lastRun: lastRuns.get(id) ?? null,
     recentRuns: recentRuns.get(id) ?? [],
     missing,
+    createdBy: row.createdById === null ? null : (creators.get(row.createdById) ?? null),
+    pausedReason: row.pausedReason === 'creator_deactivated' ? 'creator_deactivated' : null,
   });
 }
 
@@ -989,7 +1040,11 @@ export async function updateAutomation(
 ): Promise<AutomationView> {
   const [row] = await db
     .update(schema.registry.automations)
-    .set({ ...body, updatedAt: new Date() })
+    .set({
+      ...body,
+      ...(body.isEnabled === true ? { pausedReason: null } : {}),
+      updatedAt: new Date(),
+    })
     .where(eq(schema.registry.automations.id, id))
     .returning({ id: schema.registry.automations.id });
 

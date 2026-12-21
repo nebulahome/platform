@@ -12,10 +12,12 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgSchema,
   smallint,
   timestamp,
   text,
+  unique,
   uniqueIndex,
   uuid,
   inet,
@@ -91,6 +93,18 @@ export const users = authSchema.table(
     locale: text('locale'),
     timezone: text('timezone').notNull().default('UTC'),
     isActive: boolean('is_active').notNull().default(true),
+
+    /** Who deactivated the account (`admin`, `directory`, `sso_off`); null while active. */
+    deactivatedBy: text('deactivated_by'),
+
+    /**
+     * The surviving account when this row was soft-deleted by a merge.
+     *
+     * Typed through {@link AnyPgColumn} because it points back at this table.
+     */
+    mergedInto: uuid('merged_into').references((): AnyPgColumn => users.id, {
+      onDelete: 'set null',
+    }),
     mustChangePassword: boolean('must_change_password').notNull().default(false),
 
     /** Combined with `lockedUntil` to throttle sign-in. The policy itself lives in `api`. */
@@ -187,6 +201,9 @@ export const sessions = authSchema.table(
 
     /** Passes the firewall's country rule and is never blocked automatically. */
     trusted: boolean('trusted').notNull().default(false),
+
+    /** How the session authenticated: `password`, `ldap` or `oidc`. */
+    authMethod: text('auth_method').notNull().default('password'),
   },
   (table) => [
     index('sessions_user_id_idx').on(table.userId),
@@ -332,4 +349,154 @@ export const totpRecoveryCodes = authSchema.table(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index('totp_recovery_codes_user_id_idx').on(table.userId)],
+);
+
+/**
+ * Singleton configuration for the active SSO identity provider (OIDC or LDAP).
+ *
+ * Protocol secrets inside `config` are sealed with `NEBULA_SECRETS_KEY` (`{ "$sealed": "v1:..." }`).
+ * A unique index on the constant `(true)` enforces at most one provider row in the database.
+ */
+export const ssoProviders = authSchema.table(
+  'sso_providers',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    kind: text('kind').notNull(),
+    realm: text('realm').notNull(),
+    label: text('label').notNull(),
+    isEnabled: boolean('is_enabled').notNull().default(false),
+    config: jsonb('config').notNull(),
+    publicUrl: text('public_url'),
+    defaultAccessPolicy: text('default_access_policy').notNull().default('blocked'),
+    defaultRoleId: uuid('default_role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'restrict' }),
+    allowLocalCredentials: boolean('allow_local_credentials').notNull().default(false),
+    lastSyncAt: timestamp('last_sync_at', { withTimezone: true }),
+    lastSyncResult: jsonb('last_sync_result'),
+    unreachableSince: timestamp('unreachable_since', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  () => [uniqueIndex('sso_providers_singleton_key').on(sql`(true)`)],
+);
+
+/** Per-group access policy matrix (`blocked`, `approve`, `auto`) for the configured SSO provider. */
+export const ssoAccessGroups = authSchema.table(
+  'sso_access_groups',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    providerId: uuid('provider_id')
+      .notNull()
+      .references(() => ssoProviders.id, { onDelete: 'cascade' }),
+    groupName: text('group_name').notNull(),
+    policy: text('policy').notNull(),
+    seenMemberCount: integer('seen_member_count').notNull().default(0),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('sso_access_groups_provider_group_key').on(table.providerId, table.groupName),
+    index('sso_access_groups_provider_idx').on(table.providerId),
+  ],
+);
+
+/** Ordered group-to-role mappings for SSO; one role per group with lower `sortOrder` taking precedence. */
+export const ssoRoleMappings = authSchema.table(
+  'sso_role_mappings',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    providerId: uuid('provider_id')
+      .notNull()
+      .references(() => ssoProviders.id, { onDelete: 'cascade' }),
+    groupName: text('group_name').notNull(),
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'restrict' }),
+    sortOrder: integer('sort_order').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('sso_role_mappings_provider_group_key').on(table.providerId, table.groupName),
+    index('sso_role_mappings_order_idx').on(table.providerId, table.sortOrder),
+  ],
+);
+
+/**
+ * External identities observed through the active SSO provider.
+ *
+ * Covers linked accounts, pending approvals, conflicts with existing local users, exclusions,
+ * disabled accounts, OIDC `reverify` states and `relink` candidates after a provider switch.
+ */
+export const ssoIdentities = authSchema.table(
+  'sso_identities',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    providerId: uuid('provider_id')
+      .notNull()
+      .references(() => ssoProviders.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+    externalId: text('external_id').notNull(),
+    externalUsername: text('external_username'),
+    email: citext('email'),
+    emailVerified: boolean('email_verified').notNull().default(false),
+    displayName: text('display_name'),
+    groups: text('groups')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    status: text('status').notNull(),
+    conflictUserId: uuid('conflict_user_id').references(() => users.id, { onDelete: 'set null' }),
+    profileFromDirectory: boolean('profile_from_directory').notNull().default(true),
+
+    /** Argon2id hash cached after a successful LDAP login for turn-off conversion; null for OIDC. */
+    directoryPasswordHash: text('directory_password_hash'),
+
+    /** Sealed OIDC refresh token (`{ "$sealed": "v1:..." }`); null for LDAP. */
+    providerRefreshToken: jsonb('provider_refresh_token'),
+    lastVerifiedAt: timestamp('last_verified_at', { withTimezone: true }),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    excludedReason: text('excluded_reason'),
+    excludedBy: uuid('excluded_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('sso_identities_provider_external_key').on(table.providerId, table.externalId),
+    uniqueIndex('sso_identities_user_key')
+      .on(table.providerId, table.userId)
+      .where(sql`user_id IS NOT NULL`),
+    index('sso_identities_status_idx').on(
+      table.providerId,
+      table.status,
+      table.createdAt.desc(),
+      table.id.desc(),
+    ),
+    index('sso_identities_conflict_idx')
+      .on(table.conflictUserId)
+      .where(sql`conflict_user_id IS NOT NULL`),
+  ],
+);
+
+/** 20-minute aligned UTC reachability buckets backing the 24-hour uptime strip and overview rollup. */
+export const ssoHealthSamples = authSchema.table(
+  'sso_health_samples',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    providerId: uuid('provider_id')
+      .notNull()
+      .references(() => ssoProviders.id, { onDelete: 'cascade' }),
+    bucketAt: timestamp('bucket_at', { withTimezone: true }).notNull(),
+    status: text('status').notNull(),
+    okCount: integer('ok_count').notNull().default(0),
+    failCount: integer('fail_count').notNull().default(0),
+    latencyMs: integer('latency_ms'),
+    lastError: text('last_error'),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    unique('sso_health_samples_provider_bucket_key').on(table.providerId, table.bucketAt),
+    index('sso_health_samples_bucket_idx').on(table.providerId, table.bucketAt.desc()),
+  ],
 );

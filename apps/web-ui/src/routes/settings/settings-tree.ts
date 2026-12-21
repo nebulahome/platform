@@ -29,6 +29,9 @@ export type SettingsPageEntry = {
 
   /** The permission needed to open it, or null when anyone signed in may. */
   readonly permission: string | null;
+
+  /** When true, only the `owner` role may see and open this page. */
+  readonly ownerOnly?: boolean;
 };
 
 /** One entry of the tree: a page of its own (Personal), or a group of pages (Server). */
@@ -109,6 +112,17 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
         ),
         icon: 'shield',
         permission: 'user:read',
+      },
+      {
+        path: '/settings/people/sso',
+        label: defineMessage('settings.sso.label', 'Single sign-on'),
+        description: defineMessage(
+          'settings.sso.description',
+          'Sign in with your identity provider or directory.',
+        ),
+        icon: 'key-round',
+        permission: null,
+        ownerOnly: true,
       },
     ],
   },
@@ -241,16 +255,32 @@ export function settingsPageAt(
   return undefined;
 }
 
+/** Extra viewer flags controlling which pages appear in {@link reachableTree}. */
+export type ReachableTreeOptions = {
+  /** Whether the signed-in person holds the `owner` role. Defaults to false. */
+  readonly isOwner?: boolean;
+};
+
 /**
- * The tree as far as somebody may open it: pages they lack the permission for left out, and
- * groups left with none left out with them.
+ * The tree as far as somebody may open it: pages they lack the permission or owner role for left
+ * out, and groups left with none left out with them.
  *
  * @param can - Whether the person holds a permission.
+ * @param options - Extra role flags such as {@link ReachableTreeOptions.isOwner}.
  * @returns The reachable tree.
  */
-export function reachableTree(can: (permission: string) => boolean): SettingsGroup[] {
+export function reachableTree(
+  can: (permission: string) => boolean,
+  options?: ReachableTreeOptions,
+): SettingsGroup[] {
+  const isOwner = options?.isOwner === true;
+
   return SETTINGS_TREE.map((group) => ({
     ...group,
-    pages: group.pages.filter((page) => page.permission === null || can(page.permission)),
+    pages: group.pages.filter(
+      (page) =>
+        (page.ownerOnly === true ? isOwner : true) &&
+        (page.permission === null || can(page.permission)),
+    ),
   })).filter((group) => group.pages.length > 0);
 }

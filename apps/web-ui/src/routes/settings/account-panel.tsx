@@ -17,6 +17,7 @@ export function AccountPanel() {
     <>
       <ProfileRows part="profile" />
       <SettingsSection label={t('settings.account.security', 'Security')}>
+        <ProfileRows part="sso" />
         <ProfileRows part="password" />
         <TwoFactorRow />
       </SettingsSection>

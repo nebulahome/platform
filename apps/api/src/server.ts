@@ -19,11 +19,13 @@ import {
   CURRENT_API_VERSION,
   INGRESS_PREFIX,
   MaintenanceError,
+  PermissionError,
   VENDOR_ID_PATTERN,
 } from '@nebulahome/contracts';
 import { normalizeIp } from '@nebulahome/geoip';
 
 import { readBearer } from './auth/authenticator.js';
+import { findUserById } from './auth/repository.js';
 import type { ApiContext } from './context.js';
 import { registerTracing } from './http/context.js';
 import { createErrorHandler, handleNotFound, loggedPath } from './http/errors.js';
@@ -67,6 +69,8 @@ import { registerRoleRoutes } from './routes/roles.js';
 import { registerSerialRoutes } from './routes/serial.js';
 import { registerSettingsRoutes } from './routes/settings.js';
 import { registerSetupRoutes } from './routes/setup.js';
+import { registerSsoAdminRoutes } from './routes/sso-admin.js';
+import { registerSsoPublicRoutes } from './routes/sso-public.js';
 import { registerSystemUpdateRoutes } from './routes/system-updates.js';
 import { registerSystemRoutes } from './routes/system.js';
 import { registerTagRoutes } from './routes/tags.js';
@@ -77,7 +81,11 @@ import { registerWebSocket } from './routes/ws.js';
 import { refuse } from './services/firewall-gate.js';
 
 /** The sign-ins whose refusal the firewall counts against an address (PLAN_FIREWALL.md F4.2). */
-const SIGN_IN_PATHS = new Set(['/api/v1/auth/login', '/api/v1/auth/two-factor']);
+const SIGN_IN_PATHS = new Set([
+  '/api/v1/auth/login',
+  '/api/v1/auth/two-factor',
+  '/api/v1/auth/sso/complete',
+]);
 
 /** Paths that are reachable without a credential. */
 const PUBLIC_PATHS = new Set([
@@ -88,6 +96,10 @@ const PUBLIC_PATHS = new Set([
   '/api/v1/auth/login',
   '/api/v1/auth/two-factor',
   '/api/v1/auth/refresh',
+  '/api/v1/auth/methods',
+  '/api/v1/auth/sso/start',
+  '/api/v1/auth/sso/callback',
+  '/api/v1/auth/sso/complete',
 
   // Both halves of the first-boot flow. They refuse themselves once an account exists, which
   // is a check they have to make anyway - a credential requirement here would mean needing an
@@ -96,6 +108,19 @@ const PUBLIC_PATHS = new Set([
 
   // Whether a restore is running: the screen that waits on one has nobody signed in.
   '/api/v1/system/maintenance',
+]);
+
+/**
+ * Routes a session flagged with `must_change_password = true` may still call (PLAN_SSO.md D10).
+ *
+ * The JWT carries `mcp: true` only when minted while `must_change_password` is true, so normal
+ * sessions never incur a database lookup here. Once the user updates their password, the DB check
+ * immediately lifts the restriction even for the same access token.
+ */
+const PASSWORD_CHANGE_ALLOWED_ROUTES = new Set([
+  'POST /api/v1/users/me/password',
+  'GET /api/v1/auth/session',
+  'POST /api/v1/auth/logout',
 ]);
 
 /**
@@ -314,6 +339,22 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
       if (verdict === 'country' && !context.firewallGate.isTrusted(request.identity)) {
         refuse(request, 'country');
       }
+
+      const path = request.url.split('?')[0] ?? '';
+
+      if (
+        request.identity.credential === 'session' &&
+        context.authenticator.requiresPasswordChangeCheck(request.identity) &&
+        !PASSWORD_CHANGE_ALLOWED_ROUTES.has(`${request.method} ${path}`)
+      ) {
+        const user = await findUserById(context.db, request.identity.userId);
+
+        if (user?.mustChangePassword === true) {
+          throw new PermissionError('Password change is required', {
+            details: { reason: 'must_change_password' },
+          });
+        }
+      }
     },
   );
 
@@ -384,6 +425,8 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
 
   registerSetupRoutes(environment, context);
   registerAuthRoutes(environment, context);
+  registerSsoPublicRoutes(environment, context);
+  registerSsoAdminRoutes(environment, context);
   registerEntityRoutes(environment, context);
   registerRegistryRoutes(environment, context);
   registerAreaRoutes(environment, context);

@@ -39,6 +39,7 @@ const SECTIONS = {
   schedule: defineMessage('backup.schedule', 'Schedule'),
   key: defineMessage('backup.key.section', 'Encryption key'),
   endpoint: defineMessage('settings.webhooks.endpoint', 'Endpoint'),
+  sso: defineMessage('settings.sso.label', 'Single sign-on'),
   core: defineMessage('settingsMaintenance.core', 'Core'),
   packages: defineMessage('settingsMaintenance.packages', 'Packages'),
   integrations: defineMessage('settingsMaintenance.integrations', 'Integrations'),
@@ -352,5 +353,60 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     title: defineMessage('settings.webhooks.limit', 'Limit'),
     note: defineMessage('settings.webhooks.limitNote', 'Calls above it get 429 and start nothing.'),
     icon: 'gauge',
+  },
+  {
+    id: 'sso.overview',
+    path: '/settings/people/sso',
+    section: SECTIONS.sso,
+    title: defineMessage('settings.sso.search.overviewTitle', 'Single sign-on (OIDC and LDAP)'),
+    note: defineMessage(
+      'settings.sso.search.overviewNote',
+      'Configure an identity provider or directory, backup passwords, and provider switching.',
+    ),
+    icon: 'key-round',
+  },
+  {
+    id: 'sso.connection',
+    path: '/settings/people/sso',
+    section: SECTIONS.sso,
+    title: defineMessage('settings.sso.nav.connection', 'Connection'),
+    note: defineMessage(
+      'settings.sso.search.connectionNote',
+      'Issuer URL, server URL, public URL, sealed credentials, and custom Root CA.',
+    ),
+    icon: 'plug',
+  },
+  {
+    id: 'sso.access',
+    path: '/settings/people/sso',
+    section: SECTIONS.sso,
+    title: defineMessage('settings.sso.nav.access', 'Access'),
+    note: defineMessage(
+      'settings.sso.search.accessNote',
+      'Control which groups are blocked, approved, or auto-created.',
+    ),
+    icon: 'sliders-horizontal',
+  },
+  {
+    id: 'sso.roles',
+    path: '/settings/people/sso',
+    section: SECTIONS.sso,
+    title: defineMessage('settings.sso.nav.roles', 'Roles'),
+    note: defineMessage(
+      'settings.sso.search.rolesNote',
+      'Map provider groups to Nebula roles and choose the default role.',
+    ),
+    icon: 'shield',
+  },
+  {
+    id: 'sso.activity',
+    path: '/settings/people/sso',
+    section: SECTIONS.sso,
+    title: defineMessage('settings.sso.nav.activity', 'Activity'),
+    note: defineMessage(
+      'settings.sso.search.activityNote',
+      '24-hour reachability history and sanitized SSO sync log.',
+    ),
+    icon: 'clock',
   },
 ];
