@@ -1,6 +1,6 @@
 /**
  * How the page looks for Nebula Home while it restarts or updates itself
- * (docs/releases-and-updates.md 4, What every page shows): whether it answers (`/api/versions`, no
+ * (ARCHITECTURE.md 14): whether it answers (`/api/versions`, no
  * sign-in), then what it says of itself (`GET /system/platform`), then - for a restart - the live
  * channel coming back and the hub answering, which the devices come back with.
  *

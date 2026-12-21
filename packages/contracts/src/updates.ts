@@ -1,6 +1,6 @@
 /**
  * Updates: of Nebula Home itself, of the packages and of the integrations
- * (docs/releases-and-updates.md 4, board N-Settings-System).
+ * (ARCHITECTURE.md 14, board N-Settings-System).
  *
  * The packet-manager runs a round of updates - one at a time, whether started by Update, Update
  * all or the schedule - backing up first when asked; Nebula Home is updated by the supervisor,

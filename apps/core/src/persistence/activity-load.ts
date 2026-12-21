@@ -1,6 +1,6 @@
 /**
  * The house's activity the quietest time is learned from (`domain/quietest.ts`,
- * docs/releases-and-updates.md 4): what people did, per quarter hour of the house's day.
+ * ARCHITECTURE.md 4.1): what people did, per quarter hour of the house's day.
  *
  * One point for each of:
  * - a change a person asked for: a command from the page or the API (`user`), a scene applied

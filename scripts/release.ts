@@ -1,6 +1,6 @@
 /**
  * `pnpm release:dev` / `release:beta` / `release:stable` [--dry-run]: cuts a release of the platform
- * (docs/releases-and-updates.md 3).
+ * (ARCHITECTURE.md 11).
  *
  * Checks the checkout, works out the version, bumps every private workspace, runs the gates,
  * builds the image, commits and tags (a stable release also merges `dev` into `main`), then

@@ -1,7 +1,7 @@
 /**
  * The screen every signed-in page shows while Nebula Home restarts or updates itself (boards
  * N-Restart, N-Update, N-Update-Failed, N-Transition-Flow, N-Back-Online;
- * docs/releases-and-updates.md 4).
+ * ARCHITECTURE.md 14).
  *
  * Whoever started it, every open page is taken over: the page steps back - blurred, dimmed, a
  * little smaller - the mark appears in the middle and keeps turning while the server is

@@ -1,6 +1,6 @@
 /**
  * The quietest time of day, as `sensor.system_quiet_time` on the system device
- * (docs/releases-and-updates.md 4).
+ * (ARCHITECTURE.md 4.1).
  *
  * Learned from the house's activity at start and just after midnight in the house's zone, when
  * the day that ended is in the history, and handed to the ingest pipeline like any other reading:
