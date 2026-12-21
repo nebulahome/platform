@@ -34,6 +34,11 @@ done
 mkdir -p "$data/cache/maps"
 chown -R nebula-api:nebula-api "$data/cache/maps"
 
+# The backups uploaded from a computer, which the api receives and the backup service (root) reads.
+# Their downloads go the other way, in `cache/transfers/out`, which the backup service makes itself.
+mkdir -p "$data/cache/transfers/in"
+chown nebula-api:nebula-api "$data/cache/transfers/in"
+
 # The firewall's (HANDOFF_FIREWALL.md §7): root holds `firewall/`, so nobody else can rename what is
 # in it; the location data in it is the api's to write and everybody's to read, since `netwatch`
 # turns it into the kernel's rules. `netwatch/` keeps the rules last applied, root's alone.

@@ -29,6 +29,8 @@ describe('resolveDataLayout', () => {
       secrets: path.join(root, 'secrets'),
       cache: path.join(root, 'cache'),
       mapTiles: path.join(root, 'cache', 'maps'),
+      transfersOut: path.join(root, 'cache', 'transfers', 'out'),
+      transfersIn: path.join(root, 'cache', 'transfers', 'in'),
       backups: path.join(root, 'backups'),
       geoip: path.join(root, 'firewall', 'geoip'),
       netwatch: path.join(root, 'netwatch'),

@@ -100,6 +100,12 @@ export const CACHE_DIRECTORY = 'cache';
 /** The map tiles `api` keeps for when the internet is away, under the cache. */
 export const MAPS_DIRECTORY = 'maps';
 
+/**
+ * Backups on their way to or from a computer, under the cache: `out/` holds a download the backup
+ * service staged for `api` to stream, `in/` an upload `api` received for the backup service.
+ */
+export const TRANSFERS_DIRECTORY = 'transfers';
+
 /** What the backups write. */
 export const BACKUPS_DIRECTORY = 'backups';
 
@@ -176,6 +182,12 @@ export type DataLayout = {
   /** The map tiles, as `<z>/<x>/<y>.png`. */
   readonly mapTiles: string;
 
+  /** Downloads the backup service staged, one folder each, which `api` streams: root's. */
+  readonly transfersOut: string;
+
+  /** Uploads `api` received, which the backup service reads: `nebula-api`'s. */
+  readonly transfersIn: string;
+
   /** What the backups write. */
   readonly backups: string;
 
@@ -212,6 +224,8 @@ export function resolveDataLayout(config: {
     secrets: path.join(root, SECRETS_DIRECTORY),
     cache,
     mapTiles: path.join(cache, MAPS_DIRECTORY),
+    transfersOut: path.join(cache, TRANSFERS_DIRECTORY, 'out'),
+    transfersIn: path.join(cache, TRANSFERS_DIRECTORY, 'in'),
     backups: path.join(root, BACKUPS_DIRECTORY),
     geoip: path.join(root, FIREWALL_DIRECTORY, GEOIP_DIRECTORY),
     netwatch: path.join(root, NETWATCH_DIRECTORY),
