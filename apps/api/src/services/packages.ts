@@ -64,8 +64,11 @@ const READ_TIMEOUT_MS = 10_000;
 /** How long an install or an update may take: every archive downloaded and started. */
 const INSTALL_TIMEOUT_MS = 900_000;
 
-/** How long starting, stopping or removing may take: a process is given twelve seconds to stop. */
+/** How long starting or stopping may take: a process is given twelve seconds to stop. */
 const CONTROL_TIMEOUT_MS = 60_000;
+
+/** How long removing may take: its containers are stopped too, each given twenty seconds. */
+const REMOVE_TIMEOUT_MS = 120_000;
 
 /** How long a package's method may take. */
 const RPC_TIMEOUT_MS = 30_000;
@@ -410,7 +413,7 @@ export async function removePackage(
     PACKET_MANAGER_METHODS.packageRemove,
     { packageId, isDataRemoved },
     packetManagerAcknowledgementSchema,
-    CONTROL_TIMEOUT_MS,
+    REMOVE_TIMEOUT_MS,
   );
 }
 

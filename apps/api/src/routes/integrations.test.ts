@@ -362,7 +362,7 @@ describe('installing integrations from the Community Hub', () => {
     const authorization = await bearer('integration:install');
     const removed = await server.inject({
       method: 'DELETE',
-      url: '/api/v1/integrations/vendors/zigbee',
+      url: '/api/v1/integrations/vendors/zigbee?data=true',
       headers: { authorization },
     });
     const builtIn = await server.inject({
@@ -375,7 +375,7 @@ describe('installing integrations from the Community Hub', () => {
     expect(removed.json()).toEqual({ devices: 0, accounts: 0, isRestartNeeded: false });
     expect(packetManagerRequests.at(-1)).toEqual({
       method: 'integration_remove',
-      payload: { vendorId: 'zigbee' },
+      payload: { vendorId: 'zigbee', isDataRemoved: true },
     });
     expect(builtIn.statusCode).toBe(409);
     expect(JSON.stringify(builtIn.json())).toContain('a copy under development');

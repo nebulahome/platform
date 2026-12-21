@@ -36,6 +36,7 @@ import { deleteDevice, type DevicesContext } from './devices.js';
 import {
   catalogueIfUp,
   integrationDeviceColumns,
+  listCatalogue,
   type IntegrationsContext,
 } from './integrations.js';
 import { assertIntegrationTrusted } from './trust.js';
@@ -49,8 +50,8 @@ const DETAIL_TIMEOUT_MS = 20_000;
 /** How long an install may take: a download, then `hub` loading the build. */
 const INSTALL_TIMEOUT_MS = 900_000;
 
-/** How long removing the bundle may take: `hub` lets go of the vendor. */
-const REMOVE_TIMEOUT_MS = 90_000;
+/** How long removing it may take: `hub` lets go of the vendor, and its containers are stopped. */
+const REMOVE_TIMEOUT_MS = 180_000;
 
 /**
  * Asks the packet-manager.
@@ -159,10 +160,14 @@ export async function installIntegration(
 
 /**
  * Removes an integration the platform installed, and everything that came in through it: its
- * devices, the accounts signed in to, its settings - then its bundle.
+ * devices, the accounts signed in to, its settings - then its bundle, and the containers it ran.
+ *
+ * Asked again after a removal that was cut short, it does what was left to do: the bundle may be
+ * gone while the accounts and the settings are still there.
  *
  * @param context - The request's collaborators.
  * @param vendorId - The vendor.
+ * @param isDataRemoved - Whether what its containers kept goes too.
  * @returns How many devices and accounts went with it.
  * @throws {ConflictError} For a vendor under development, which the platform did not install,
  *   and while a derived entity reads one of its devices; nothing is removed then.
@@ -171,6 +176,7 @@ export async function installIntegration(
 export async function removeIntegration(
   context: DevicesContext,
   vendorId: string,
+  isDataRemoved = false,
 ): Promise<IntegrationRemoved> {
   const vendor = (await catalogueIfUp(context)).find((each) => each.id === vendorId);
 
@@ -225,28 +231,52 @@ export async function removeIntegration(
     }
   }
 
-  const removed = await ask(
-    context,
-    PACKET_MANAGER_METHODS.integrationRemove,
-    { vendorId },
-    integrationRemoveReplySchema,
-    REMOVE_TIMEOUT_MS,
-  );
+  let isRestartNeeded = false;
+  let missing: NotFoundError | null = null;
+
+  try {
+    const removed = await ask(
+      context,
+      PACKET_MANAGER_METHODS.integrationRemove,
+      { vendorId, isDataRemoved },
+      integrationRemoveReplySchema,
+      REMOVE_TIMEOUT_MS,
+    );
+
+    ({ isRestartNeeded } = removed);
+  } catch (error: unknown) {
+    // Asked of a hub that must answer now: a copy under development, which it could not name
+    // before, is not what is left of a removal.
+    if (
+      !(error instanceof NotFoundError) ||
+      (await listCatalogue(context)).some((each) => each.id === vendorId)
+    ) {
+      throw error;
+    }
+
+    missing = error;
+  }
 
   // Once the packet-manager has let it go: a removal it refused keeps the owner's accounts and
   // settings for the integration still installed.
-  await context.db
+  const deletedAccounts = await context.db
     .delete(schema.registry.integrationAccounts)
-    .where(eq(schema.registry.integrationAccounts.vendorId, vendorId));
-  await context.db
+    .where(eq(schema.registry.integrationAccounts.vendorId, vendorId))
+    .returning({ id: schema.registry.integrationAccounts.id });
+  const deletedSettings = await context.db
     .delete(schema.registry.integrationVendors)
-    .where(eq(schema.registry.integrationVendors.id, vendorId));
+    .where(eq(schema.registry.integrationVendors.id, vendorId))
+    .returning({ id: schema.registry.integrationVendors.id });
 
-  return {
-    devices: deviceIds.length,
-    accounts: accounts.length,
-    isRestartNeeded: removed.isRestartNeeded,
-  };
+  // Nothing of it anywhere: it never was here.
+  if (
+    missing !== null &&
+    deviceIds.length + deletedAccounts.length + deletedSettings.length === 0
+  ) {
+    throw missing;
+  }
+
+  return { devices: deviceIds.length, accounts: accounts.length, isRestartNeeded };
 }
 
 /**
