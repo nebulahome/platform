@@ -346,6 +346,29 @@ export function canReusePassword(
   return next.kind === 'ftp' || (stored['domain'] ?? '') === next.domain;
 }
 
+/**
+ * Whether a target is where a location writes already, apart from its password.
+ *
+ * @param stored - The stored location.
+ * @param stored.kind - Its kind.
+ * @param stored.config - Its stored settings, the password sealed or left out.
+ * @param next - The target as now typed.
+ * @returns True when nothing but the password could differ.
+ */
+export function isSameBackupTarget(
+  stored: { readonly kind: string; readonly config: Readonly<Record<string, unknown>> },
+  next: BackupTargetInput,
+): boolean {
+  const typed: Record<string, unknown> = { ...next };
+
+  return (
+    stored.kind === next.kind &&
+    Object.entries(stored.config).every(
+      ([key, value]) => key === 'password' || JSON.stringify(typed[key]) === JSON.stringify(value),
+    )
+  );
+}
+
 /** Where a location writes, as it is shown: the password replaced by whether there is one. */
 export const backupTargetViewSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('system') }),
@@ -753,9 +776,15 @@ export const backupStatusSchema = z.object({
 /** The backup service's state. */
 export type BackupStatus = z.output<typeof backupStatusSchema>;
 
-/** The status as `api` answers it: with when the key was last downloaded, from the audit log. */
+/**
+ * The status as `api` answers it: with when the key was last downloaded, from the audit log, and
+ * the largest backup it can take in now.
+ */
 export const backupStatusViewSchema = backupStatusSchema.extend({
   key: backupKeyInfoSchema.extend({ downloadedAt: timestampSchema.nullable() }),
+
+  /** An upload passes through this machine's disk, wherever it goes: what has room there. */
+  maxUploadBytes: z.number(),
 });
 
 /** The status as `api` answers it. */
@@ -845,6 +874,12 @@ export const backupArchiveListSchema = z.object({
 
   /** Why the last listing failed, in English; null when it worked. */
   problem: z.string().nullable(),
+
+  /**
+   * Whether the location looks unplugged: its folder is empty, and the catalog knows backups in it.
+   * The list is then what the catalog had, until the owner says the folder was emptied.
+   */
+  isDisconnected: z.boolean(),
 });
 
 /** A location's archives. */
@@ -952,8 +987,14 @@ export const backupCancelRequestSchema = z.strictObject({ runId: z.uuid() });
 /** The reply to `svc.backup.reload`, `svc.backup.cancel` and `svc.backup.release_download`. */
 export const backupAcknowledgementSchema = z.object({ ok: z.literal(true) });
 
-/** `svc.backup.location_archives`, `svc.backup.scan_location`. */
+/** `svc.backup.location_archives`. */
 export const backupLocationRequestSchema = z.strictObject({ locationId: z.uuid() });
+
+/** `svc.backup.scan_location`. */
+export const backupScanRequestSchema = backupLocationRequestSchema.extend({
+  /** The owner's word that an empty folder is empty, not unplugged: its backups are forgotten. */
+  isEmptied: z.boolean().default(false),
+});
 
 /** `svc.backup.prepare_download`. */
 export const backupArchiveRequestSchema = z.strictObject({

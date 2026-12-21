@@ -13,6 +13,7 @@ import {
   backupScheduleSchema,
   backupTargetInputSchema,
   canReusePassword,
+  isSameBackupTarget,
   localPathProblem,
   timeOfDaySchema,
 } from './backup.js';
@@ -140,6 +141,26 @@ describe('canReusePassword', () => {
     expect(canReusePassword(STORED, { ...SMB, ...change })).toBe(false);
   });
 
+  it('knows the place a location writes to already, whatever its password', () => {
+    const stored = {
+      kind: 'smb',
+      config: {
+        version: 'auto',
+        host: 'nas',
+        share: 'b',
+        path: '',
+        username: 'robin',
+        domain: 'HOME',
+        password: { $sealed: 'v1:x' },
+      },
+    };
+
+    expect(isSameBackupTarget(stored, { ...SMB, password: 'typed again' })).toBe(true);
+    expect(isSameBackupTarget(stored, { ...SMB, host: '192.168.1.20' })).toBe(false);
+    expect(isSameBackupTarget(stored, { ...SMB, path: 'casa' })).toBe(false);
+    expect(isSameBackupTarget({ kind: 'local', config: { path: '/mnt/usb' } }, SMB)).toBe(false);
+  });
+
   it('ignores the domain for FTP', () => {
     const ftp = backupTargetInputSchema.parse({ kind: 'ftp', host: 'nas', username: 'robin' });
 
@@ -167,6 +188,7 @@ describe('an archive list', () => {
       items: [ARCHIVE],
       scannedAt: null,
       problem: null,
+      isDisconnected: false,
     });
 
     expect(list.items[0]?.madeAt).toBeInstanceOf(Date);
