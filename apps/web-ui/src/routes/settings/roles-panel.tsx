@@ -28,8 +28,6 @@ import {
   cn,
   Collapse,
   GroupLabel,
-  iconButtonFace,
-  Pill,
   ProgressBar,
   toast,
 } from '@nebulahome/ui';
@@ -38,7 +36,6 @@ import { useSession } from '@/auth/session-store';
 import { Avatar, AvatarStack } from '@/components/avatar';
 import { text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
-import { relativeTime } from '@/lib/format-time';
 import { PERMISSION_COUNT, PERMISSION_GROUPS, permissionLabel } from '@/lib/permission-labels';
 import { roleDescription, roleName } from '@/lib/role-names';
 import { signalled } from '@/lib/signalled';
@@ -208,21 +205,25 @@ function RoleRow(props: RoleRowProps) {
               {roleName(role.key, role.name)}
               <RoleKindTag isBuiltin={role.isBuiltin} />
               {ssoGroups.map((groupName) => (
-                <span
-                  key={groupName}
-                  className="inline-flex h-5 items-center rounded-chip border border-border bg-surface-raised px-1.75 font-mono text-label font-normal text-foreground"
-                >
-                  {groupName}
-                </span>
+                <Chip key={groupName} size="small" tone="quiet">
+                  <span className="font-mono font-normal text-foreground">{groupName}</span>
+                </Chip>
               ))}
               {isDefaultSsoRole ? (
-                <Pill size="small" tone="accent">
+                <Chip size="small" tone="primary">
                   {t('settings.roles.ssoDefault', 'Default')}
-                </Pill>
+                </Chip>
               ) : null}
-              {isSsoProtected && showSsoProtectedNote ? (
+              {showSsoProtectedNote && isSsoProtected ? (
                 <Chip size="small" tone="quiet" icon={<AppIcon id="lock" size={11} />}>
                   {t('settings.roles.localOnly', 'Local only')}
+                </Chip>
+              ) : showSsoProtectedNote &&
+                !isSsoProtected &&
+                ssoGroups.length === 0 &&
+                !isDefaultSsoRole ? (
+                <Chip size="small" tone="quiet">
+                  {t('settings.roles.manual', 'Manual')}
                 </Chip>
               ) : null}
             </span>
@@ -371,51 +372,53 @@ function RoleRow(props: RoleRowProps) {
           </div>
         ) : null}
 
-        {people.length === 0 ? null : (
-          <div className="flex flex-col">
-            <GroupLabel as="h4" className="pt-1 pb-2">
-              {t('settings.roles.peopleCount', 'People · {{count}}', { count: people.length })}
-            </GroupLabel>
-            {people.map((person, index) => (
-              <div
-                key={person.id}
-                className={cn(
-                  'flex items-center gap-3 py-3',
-                  index > 0 && 'border-t border-border',
-                )}
-              >
-                <Avatar
-                  displayName={person.displayName}
-                  avatarUrl={person.avatarUrl}
-                  isAccented={role.key === 'owner'}
-                />
-                <span className="flex min-w-0 grow flex-col gap-0.5">
-                  <span className="truncate text-ui text-foreground">{person.displayName}</span>
-                  <span className="truncate text-caption text-foreground-subtle">
-                    @{person.username} ·{' '}
-                    {person.lastLoginAt === null
-                      ? t('settings.people.neverSignedIn', 'never signed in')
-                      : relativeTime(person.lastLoginAt)}
-                  </span>
-                </span>
-                {canEditPeople ? (
+        <div className="flex flex-col gap-2">
+          <GroupLabel as="h4" className="pt-1">
+            {t('settings.roles.peopleCount', 'People · {{count}}', { count: people.length })}
+          </GroupLabel>
+          {people.length === 0 ? (
+            <span className="text-ui-sm text-foreground-subtle">
+              {t('settings.roles.nobodyYet', 'Nobody has this role yet.')}
+            </span>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {people.map((person) => {
+                const chipClass =
+                  'inline-flex h-8 items-center gap-2 rounded-pill border border-border-strong bg-surface-raised pr-3 pl-1.25 text-ui-sm font-medium text-foreground transition-colors';
+                const content = (
+                  <>
+                    <Avatar
+                      displayName={person.displayName}
+                      avatarUrl={person.avatarUrl}
+                      size="xs"
+                      tone={role.key === 'owner' ? 'owner' : 'auto'}
+                      toneSeed={person.id}
+                      isDecorative
+                    />
+                    <span className="truncate">{person.displayName}</span>
+                  </>
+                );
+
+                return canEditPeople ? (
                   <Link
+                    key={person.id}
                     to={`/settings/people/users/${person.id}`}
-                    aria-label={t('settings.people.editPerson', 'Edit {{name}}', {
-                      name: person.displayName,
-                    })}
-                    title={t('settings.people.editPerson', 'Edit {{name}}', {
-                      name: person.displayName,
-                    })}
-                    className={iconButtonFace({ variant: 'raised' })}
+                    className={cn(
+                      chipClass,
+                      'hover:border-primary/40 hover:bg-surface-high focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+                    )}
                   >
-                    <AppIcon id="pencil" size={14} />
+                    {content}
                   </Link>
-                ) : null}
-              </div>
-            ))}
-          </div>
-        )}
+                ) : (
+                  <span key={person.id} className={chipClass}>
+                    {content}
+                  </span>
+                );
+              })}
+            </div>
+          )}
+        </div>
 
         <div className="flex flex-col">
           <GroupLabel as="h4" className="pt-1 pb-2">

@@ -13,13 +13,13 @@ import { useTranslation } from 'react-i18next';
 import type { SsoEligibleRole, SsoRolesView } from '@nebulahome/contracts';
 import {
   AppIcon,
+  Chip,
   cn,
   FormMessage,
   GroupLabel,
   IconButton,
   IconWell,
   Note,
-  Pill,
   SaveBar,
   SelectField,
   toast,
@@ -380,9 +380,9 @@ export function SsoRolesPage() {
                     <span className="flex flex-wrap items-center gap-1.5 text-ui font-medium text-foreground">
                       <span className="truncate">{rule.role.name}</span>
                       {isDefault ? (
-                        <Pill tone="accent" size="small">
+                        <Chip tone="primary" size="small">
                           {t('settings.sso.roles.defaultPill', 'Default')}
-                        </Pill>
+                        </Chip>
                       ) : null}
                       <RoleKindTag isBuiltin={rule.role.isBuiltin} />
                     </span>

@@ -16,6 +16,7 @@ import type { RoleView, SsoOverviewResponse, UserView } from '@nebulahome/contra
 import { useSession } from '@/auth/session-store';
 import {
   fetchRoles,
+  fetchSessions,
   fetchSsoOverview,
   fetchSsoRoles,
   fetchUser,
@@ -33,6 +34,7 @@ vi.mock('@/settings/api', async (importOriginal) => ({
   fetchUser: vi.fn(),
   fetchUsers: vi.fn(),
   fetchRoles: vi.fn(),
+  fetchSessions: vi.fn(),
   fetchSsoOverview: vi.fn(),
   fetchSsoRoles: vi.fn(),
   unlinkUserSso: vi.fn(),
@@ -194,6 +196,19 @@ function renderPerson(user: UserView): void {
   vi.mocked(fetchUser).mockResolvedValue(user);
   vi.mocked(fetchUsers).mockResolvedValue([SSO_USER, LOCAL_USER]);
   vi.mocked(fetchRoles).mockResolvedValue(ROLES);
+  vi.mocked(fetchSessions).mockResolvedValue([
+    {
+      id: '00000000-0000-4000-8000-000000000901',
+      ipAddress: '127.0.0.1',
+      userAgent: 'Mozilla/5.0 Chrome/141',
+      createdAt: NOW,
+      lastSeenAt: NOW,
+      expiresAt: NOW,
+      isCurrent: true,
+      trusted: true,
+      authMethod: 'password',
+    },
+  ]);
   vi.mocked(fetchSsoOverview).mockResolvedValue(OVERVIEW);
   vi.mocked(fetchSsoRoles).mockResolvedValue({
     defaultRoleId: ROLES[0]?.id ?? '00000000-0000-4000-8000-000000000102',
@@ -352,5 +367,27 @@ describe('PersonDetailPage', () => {
         winner: 'local',
       });
     });
+  });
+
+  it('hides local profile picker on owner self view and renders Access + Sessions & items', async () => {
+    const ownerSelf: UserView = {
+      ...LOCAL_USER,
+      id: OWNER_ID,
+      username: 'owner',
+      displayName: 'Casa Owner',
+      role: 'owner',
+      isTwoFactorEnabled: false,
+      activeAutomationCount: 2,
+    };
+
+    renderPerson(ownerSelf);
+
+    expect(await screen.findByRole('heading', { name: 'Access' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Sessions & items' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Refused' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Change…' })).toBeTruthy();
+    expect(screen.getByText('2 automations')).toBeTruthy();
+    expect(screen.queryByText('Choose a picture')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save profile' })).toBeNull();
   });
 });

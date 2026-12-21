@@ -183,16 +183,19 @@ export function AvatarStack(props: AvatarStackProps) {
   return (
     <div className={cn('flex shrink-0 items-center -space-x-1.5', className)}>
       {shown.map((person, index) => (
-        <Avatar
+        <span
           key={person.id ?? `${person.displayName}-${String(index)}`}
-          displayName={person.displayName}
-          avatarUrl={person.avatarUrl}
-          size={size}
-          tone={tone}
-          isDecorative
-          className={cn('ring-2 ring-surface', tone === 'owner' && 'bg-surface')}
-          {...(person.id === undefined ? {} : { toneSeed: person.id })}
-        />
+          className="inline-flex rounded-full bg-surface ring-2 ring-surface"
+        >
+          <Avatar
+            displayName={person.displayName}
+            avatarUrl={person.avatarUrl}
+            size={size}
+            tone={tone}
+            isDecorative
+            {...(person.id === undefined ? {} : { toneSeed: person.id })}
+          />
+        </span>
       ))}
       {overflow > 0 ? (
         <span

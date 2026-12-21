@@ -20,6 +20,7 @@ import {
   Badge,
   Button,
   Card,
+  Chip,
   Collapse,
   CopyButton,
   FormMessage,
@@ -679,10 +680,9 @@ export function SsoConnectionPage() {
                 <span className="truncate font-mono text-mono-caption text-foreground">
                   {view.config.bindDn}
                 </span>
-                <Pill tone="neutral" size="small">
-                  <AppIcon id="lock" size={11} />
+                <Chip size="small" tone="quiet" icon={<AppIcon id="lock" size={11} />}>
                   {t('settings.sso.connection.passwordSealed', 'Sealed')}
-                </Pill>
+                </Chip>
               </span>
               <span aria-hidden="true" />
             </div>
@@ -765,10 +765,9 @@ export function SsoConnectionPage() {
                 {t('settings.sso.connection.clientSecret', 'Client secret')}
               </span>
               <span className="flex min-w-0 items-center gap-2">
-                <Pill tone="neutral" size="small">
-                  <AppIcon id="lock" size={11} />
+                <Chip size="small" tone="quiet" icon={<AppIcon id="lock" size={11} />}>
                   {t('settings.sso.connection.passwordSealed', 'Sealed')}
-                </Pill>
+                </Chip>
               </span>
               <span aria-hidden="true" />
             </div>

@@ -22,6 +22,7 @@ import {
   Button,
   buttonFace,
   Chip,
+  Collapse,
   ConfirmDialog,
   FormMessage,
   IconWell,
@@ -40,7 +41,6 @@ import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { roleDescription, roleName } from '@/lib/role-names';
 import { signalled } from '@/lib/signalled';
-import { AvatarPicker } from '@/routes/settings/avatar-picker';
 import {
   invalidatePeopleQueries,
   isSsoActive,
@@ -69,6 +69,7 @@ import {
 import {
   deleteUser,
   fetchRoles,
+  fetchSessions,
   fetchSsoOverview,
   fetchSsoRoles,
   fetchUser,
@@ -112,6 +113,7 @@ export function PersonDetailPage() {
 
   const [modal, setModal] = useState<PersonModal>('none');
   const [draftName, setDraftName] = useState<string | null>(null);
+  const [draftEmail, setDraftEmail] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
 
   const userQuery = useQuery({
@@ -144,6 +146,12 @@ export function PersonDetailPage() {
     queryFn: signalled(fetchSsoRoles),
   });
 
+  const selfSessionsQuery = useQuery({
+    queryKey: SETTINGS_QUERY_KEYS.sessions,
+    enabled: userId !== '' && userId === selfId,
+    queryFn: signalled(fetchSessions),
+  });
+
   const updateMutation = useMutation({
     /**
      * Patches the user account (profile, role, directory sync, or sign-in status).
@@ -161,6 +169,7 @@ export function PersonDetailPage() {
       queryClient.setQueryData(SETTINGS_QUERY_KEYS.user(userId), updated);
       await invalidatePeopleQueries(queryClient, userId);
       setDraftName(null);
+      setDraftEmail(null);
       setPageError(null);
       toast.success({
         title: t('people.detail.savedToast', 'Account updated'),
@@ -298,7 +307,13 @@ export function PersonDetailPage() {
   const roleLocked = !canManage || isSelf || isTargetOwner || isRoleDrivenBySso;
 
   const effectiveDraftName = draftName ?? user.displayName;
-  const nameChanged = effectiveDraftName.trim() !== '' && effectiveDraftName !== user.displayName;
+  const effectiveDraftEmail = draftEmail ?? user.email ?? '';
+  const trimmedDraftName = effectiveDraftName.trim();
+  const trimmedDraftEmail = effectiveDraftEmail.trim();
+  const profileChanged =
+    (trimmedDraftName !== '' && trimmedDraftName !== user.displayName) ||
+    trimmedDraftEmail !== (user.email ?? '');
+  const selfSessions = selfSessionsQuery.data ?? [];
 
   /** Confirms and removes a hybrid SSO user's local backup password. */
   const handleRemoveHybridPassword = (): void => {
@@ -438,6 +453,39 @@ export function PersonDetailPage() {
 
       {pageError === null ? null : <FormMessage>{pageError}</FormMessage>}
 
+      {pausedCount > 0 ? (
+        <HeroCard
+          tone="warning"
+          leading={
+            <IconWell size={40} tone="warning">
+              <AppIcon id="pause" size={19} />
+            </IconWell>
+          }
+          title={t('people.detail.pausedCardTitle', {
+            count: pausedCount,
+            defaultValue_one: '{{count}} paused automation',
+            defaultValue_other: '{{count}} paused automations',
+          })}
+          subtitle={t(
+            'people.detail.pausedCardSubtitle',
+            'Paused when this account was turned off. Transfer ownership or keep them paused until reviewed.',
+          )}
+          actions={
+            canManage ? (
+              <Button
+                variant="soft"
+                tone="warning"
+                onClick={() => {
+                  setModal('transfer-paused');
+                }}
+              >
+                {t('people.detail.transferAction', 'Transfer automations…')}
+              </Button>
+            ) : undefined
+          }
+        />
+      ) : null}
+
       <SettingsSection label={t('people.detail.signInSection', 'Sign-in')}>
         {isSso ? (
           <SettingsRow
@@ -505,9 +553,9 @@ export function PersonDetailPage() {
             )}
             control={
               <>
-                <Pill size="small" tone="neutral">
+                <Chip size="small" tone="quiet">
                   {t('people.detail.notLinkedPill', 'Not linked')}
-                </Pill>
+                </Chip>
                 <Button
                   variant="soft"
                   tone="primary"
@@ -570,34 +618,31 @@ export function PersonDetailPage() {
           }
           control={
             <>
-              <Pill
-                size="small"
-                tone={
-                  source === 'sso'
-                    ? 'neutral'
-                    : isOffDir
-                      ? 'warning'
-                      : !user.isActive
-                        ? 'neutral'
-                        : 'success'
-                }
-              >
-                {source === 'sso'
-                  ? hybridEnabled
+              {source === 'sso' ? (
+                <Chip size="small" tone="quiet">
+                  {hybridEnabled
                     ? t('people.detail.notSetPill', 'Not set')
-                    : t('settings.people.disabled', 'Disabled')
-                  : isOffDir
-                    ? t('people.detail.blockedPill', 'Blocked')
-                    : !user.isActive
-                      ? t('people.detail.suspendedPill', 'Suspended')
-                      : t('settings.people.active', 'Active')}
-              </Pill>
+                    : t('settings.people.disabled', 'Disabled')}
+                </Chip>
+              ) : isOffDir ? (
+                <Pill size="small" tone="warning">
+                  {t('people.detail.blockedPill', 'Blocked')}
+                </Pill>
+              ) : !user.isActive ? (
+                <Chip size="small" tone="quiet">
+                  {t('people.detail.suspendedPill', 'Suspended')}
+                </Chip>
+              ) : (
+                <Pill size="small" tone="success">
+                  {t('settings.people.active', 'Active')}
+                </Pill>
+              )}
               {isSelf ? (
                 <Link
-                  to="/settings/account"
+                  to="/settings/account?highlight=password"
                   className={buttonFace({ variant: 'ghost', size: 'compact' })}
                 >
-                  {t('people.detail.manageSelf', 'Manage…')}
+                  {t('people.detail.changeSelfPassword', 'Change…')}
                 </Link>
               ) : isOwner && !isService && source === 'both' ? (
                 <Button
@@ -657,31 +702,30 @@ export function PersonDetailPage() {
           }
           control={
             <>
-              <Pill
-                size="small"
-                tone={
-                  tfaViaSso
-                    ? user.isActive
-                      ? 'accent'
-                      : 'neutral'
-                    : user.isTwoFactorEnabled
-                      ? 'success'
-                      : 'neutral'
-                }
-              >
-                {tfaViaSso
-                  ? user.isActive
-                    ? t('people.detail.viaProviderPill', 'Via {{provider}}', {
-                        provider: providerLabel,
-                      })
-                    : t('people.detail.pausedPill', 'Paused')
-                  : user.isTwoFactorEnabled
-                    ? t('people.detail.enabledPill', 'Enabled')
-                    : t('people.detail.notSetPill', 'Not set')}
-              </Pill>
+              {tfaViaSso ? (
+                user.isActive ? (
+                  <Chip size="small" tone="primary" icon={<AppIcon id="shield-check" size={11} />}>
+                    {t('people.detail.viaProviderPill', 'Via {{provider}}', {
+                      provider: providerLabel,
+                    })}
+                  </Chip>
+                ) : (
+                  <Chip size="small" tone="quiet">
+                    {t('people.detail.pausedPill', 'Paused')}
+                  </Chip>
+                )
+              ) : user.isTwoFactorEnabled ? (
+                <Pill size="small" tone="success">
+                  {t('people.detail.enabledPill', 'Enabled')}
+                </Pill>
+              ) : (
+                <Chip size="small" tone="quiet">
+                  {t('common.off', 'Off')}
+                </Chip>
+              )}
               {isSelf ? (
                 <Link
-                  to="/settings/account"
+                  to="/settings/account?highlight=two-factor"
                   className={buttonFace({ variant: 'ghost', size: 'compact' })}
                 >
                   {t('people.detail.manageSelf', 'Manage…')}
@@ -702,7 +746,7 @@ export function PersonDetailPage() {
         />
 
         {isTargetOwner ? (
-          <SettingsNote icon={<AppIcon id="lock" size={14} />}>
+          <SettingsNote isBleed icon={<AppIcon id="lock" size={14} />}>
             {t(
               'people.detail.ownerSafetyNote',
               'Owner accounts always keep a local password so you can never be locked out by an identity provider outage.',
@@ -711,40 +755,7 @@ export function PersonDetailPage() {
         ) : null}
       </SettingsSection>
 
-      {pausedCount > 0 ? (
-        <HeroCard
-          tone="warning"
-          leading={
-            <IconWell size={40} tone="warning">
-              <AppIcon id="pause" size={19} />
-            </IconWell>
-          }
-          title={t('people.detail.pausedCardTitle', {
-            count: pausedCount,
-            defaultValue_one: '{{count}} paused automation',
-            defaultValue_other: '{{count}} paused automations',
-          })}
-          subtitle={t(
-            'people.detail.pausedCardSubtitle',
-            'Paused when this account was turned off. Transfer ownership or keep them paused until reviewed.',
-          )}
-          actions={
-            canManage ? (
-              <Button
-                variant="soft"
-                tone="warning"
-                onClick={() => {
-                  setModal('transfer-paused');
-                }}
-              >
-                {t('people.detail.transferAction', 'Transfer automations…')}
-              </Button>
-            ) : undefined
-          }
-        />
-      ) : null}
-
-      <SettingsSection label={t('people.detail.accessProfileSection', 'Access & profile')}>
+      <SettingsSection label={t('people.detail.accessSection', 'Access')}>
         <SettingsRow
           title={t('settings.people.role', 'Role')}
           note={
@@ -774,10 +785,9 @@ export function PersonDetailPage() {
           }
           control={
             roleLocked ? (
-              <Pill size="small" tone="neutral">
-                <AppIcon id="lock" size={11} />
+              <Chip size="small" tone="quiet" icon={<AppIcon id="lock" size={11} />}>
                 {roleLabel}
-              </Pill>
+              </Chip>
             ) : (
               <SelectField
                 label={t('settings.people.role', 'Role')}
@@ -807,7 +817,7 @@ export function PersonDetailPage() {
                 )
               : t(
                   'people.detail.canSignInNote',
-                  'Turning sign-in off revokes sessions and tokens immediately and pauses automations while keeping history.',
+                  'Refusing sign-in immediately revokes sessions and pauses automations while keeping history.',
                 )
           }
           control={
@@ -820,7 +830,7 @@ export function PersonDetailPage() {
               value={user.isActive ? 'allowed' : 'off'}
               options={[
                 { value: 'allowed', label: t('settings.people.allowed', 'Allowed') },
-                { value: 'off', label: t('people.detail.turnedOff', 'Turned off') },
+                { value: 'off', label: t('people.detail.refused', 'Refused') },
               ]}
               onChange={(next) => {
                 updateMutation.mutate({ isActive: next === 'allowed' });
@@ -831,7 +841,9 @@ export function PersonDetailPage() {
 
         {isSso ? (
           <SettingsRow
-            title={t('people.detail.syncFromDirectory', 'Sync from directory')}
+            title={t('people.detail.syncProfileFrom', 'Sync name & email from {{provider}}', {
+              provider: providerLabel,
+            })}
             note={
               profileSynced
                 ? t(
@@ -846,7 +858,9 @@ export function PersonDetailPage() {
             }
             control={
               <Switch
-                label={t('people.detail.syncFromDirectory', 'Sync from directory')}
+                label={t('people.detail.syncProfileFrom', 'Sync name & email from {{provider}}', {
+                  provider: providerLabel,
+                })}
                 isOn={profileSynced}
                 disabled={!canManage || updateMutation.isPending}
                 onChange={(checked) => {
@@ -854,70 +868,141 @@ export function PersonDetailPage() {
                 }}
               />
             }
+          >
+            <Collapse isOpen={canManage && !profileSynced}>
+              <div className="flex flex-col gap-3 pt-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <TextField
+                    label={t('settings.profile.displayName', 'Display name')}
+                    value={effectiveDraftName}
+                    onChange={(event) => {
+                      setDraftName(event.target.value);
+                    }}
+                  />
+                  <TextField
+                    label={t('settings.profile.email', 'Email')}
+                    type="email"
+                    value={effectiveDraftEmail}
+                    onChange={(event) => {
+                      setDraftEmail(event.target.value);
+                    }}
+                  />
+                </div>
+                <div className="flex justify-end">
+                  <Button
+                    size="compact"
+                    isBusy={updateMutation.isPending}
+                    disabled={!profileChanged}
+                    onClick={() => {
+                      const patch: Parameters<typeof updateUser>[1] = {};
+
+                      if (trimmedDraftName !== '' && trimmedDraftName !== user.displayName) {
+                        patch.displayName = trimmedDraftName;
+                      }
+
+                      if (trimmedDraftEmail !== (user.email ?? '')) {
+                        patch.email = trimmedDraftEmail === '' ? null : trimmedDraftEmail;
+                      }
+
+                      updateMutation.mutate(patch);
+                    }}
+                  >
+                    <AppIcon id="check" size={14} />
+                    {t('people.detail.saveProfile', 'Save profile')}
+                  </Button>
+                </div>
+              </div>
+            </Collapse>
+          </SettingsRow>
+        ) : null}
+      </SettingsSection>
+
+      {isOffDir ? null : (
+        <SettingsSection label={t('people.detail.sessionsItemsSection', 'Sessions & items')}>
+          <SettingsRow
+            leading={
+              <IconWell size={36} tone="neutral">
+                <AppIcon id="laptop" size={17} />
+              </IconWell>
+            }
+            title={
+              isSelf
+                ? t('people.detail.devicesSignedIn', {
+                    count: selfSessions.length,
+                    defaultValue_one: '{{count}} device signed in',
+                    defaultValue_other: '{{count}} devices signed in',
+                  })
+                : t('people.detail.activeSessionsTitle', 'Active sessions')
+            }
+            note={
+              isSelf
+                ? t(
+                    'people.detail.manageOwnSessionsNote',
+                    'Review or sign out individual browsers and devices from Account & security.',
+                  )
+                : t(
+                    'people.detail.signOutNote',
+                    'Immediately ends every active browser session and socket connection for this account.',
+                  )
+            }
+            control={
+              isSelf ? (
+                <Link
+                  to="/settings/account"
+                  className={buttonFace({ variant: 'ghost', size: 'compact' })}
+                >
+                  {t('people.detail.manageSelf', 'Manage…')}
+                </Link>
+              ) : canManage && !isTargetOwner ? (
+                <Button
+                  variant="danger"
+                  size="compact"
+                  isBusy={signOutMutation.isPending}
+                  onClick={() => {
+                    signOutMutation.mutate();
+                  }}
+                >
+                  {t('people.detail.signOutAction', 'Sign out everywhere')}
+                </Button>
+              ) : undefined
+            }
           />
-        ) : null}
 
-        {canManage && !profileSynced ? (
-          <div className="flex flex-col gap-4 border-t border-border py-4">
-            <AvatarPicker
-              userId={user.id}
-              displayName={user.displayName}
-              avatarUrl={user.avatarUrl}
-              onChanged={async () => invalidatePeopleQueries(queryClient, user.id)}
-            />
-            <div className="flex flex-wrap items-end gap-3">
-              <TextField
-                label={t('settings.profile.displayName', 'Display name')}
-                value={effectiveDraftName}
-                onChange={(event) => {
-                  setDraftName(event.target.value);
-                }}
-                className="min-w-60 flex-1"
-              />
-              <Button
-                isBusy={updateMutation.isPending}
-                disabled={!nameChanged}
-                onClick={() => {
-                  updateMutation.mutate({ displayName: effectiveDraftName.trim() });
-                }}
-              >
-                <AppIcon id="check" size={14} />
-                {t('people.detail.saveProfile', 'Save profile')}
-              </Button>
-            </div>
-          </div>
-        ) : null}
-
-        {activeAutomationCount > 0 && canManage ? (
           <SettingsRow
             leading={
               <IconWell size={36} tone="neutral">
                 <AppIcon id="zap" size={17} />
               </IconWell>
             }
-            title={t('people.detail.activeAutosTitle', {
-              count: activeAutomationCount,
-              defaultValue_one: '{{count}} active automation',
-              defaultValue_other: '{{count}} active automations',
-            })}
+            title={
+              activeAutomationCount === 0
+                ? t('people.detail.noAutomationsTitle', 'No active automations')
+                : t('people.detail.activeAutosTitle', {
+                    count: activeAutomationCount,
+                    defaultValue_one: '{{count}} automation',
+                    defaultValue_other: '{{count}} automations',
+                  })
+            }
             note={t(
               'people.detail.activeAutosNote',
-              'If this account is turned off, active automations pause automatically.',
+              'If this account is turned off, all data stays and automations pause automatically.',
             )}
             control={
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={() => {
-                  setModal('transfer-all');
-                }}
-              >
-                {t('people.detail.transferAction', 'Transfer automations…')}
-              </Button>
+              activeAutomationCount > 0 && canManage ? (
+                <Button
+                  variant="ghost"
+                  size="compact"
+                  onClick={() => {
+                    setModal('transfer-all');
+                  }}
+                >
+                  {t('people.detail.transferAction', 'Transfer automations…')}
+                </Button>
+              ) : undefined
             }
           />
-        ) : null}
-      </SettingsSection>
+        </SettingsSection>
+      )}
 
       {isOwner && !isSelf && !isTargetOwner && !isService ? (
         <SettingsSection label={t('people.detail.accountActionsSection', 'Danger zone')}>
@@ -937,26 +1022,6 @@ export function PersonDetailPage() {
               >
                 <AppIcon id="git-merge" size={14} />
                 {t('people.detail.mergeAction', 'Merge account…')}
-              </Button>
-            }
-          />
-
-          <SettingsRow
-            title={t('people.detail.signOutTitle', 'Sign out everywhere')}
-            note={t(
-              'people.detail.signOutNote',
-              'Immediately ends every active browser session and socket connection for this account.',
-            )}
-            control={
-              <Button
-                variant="danger"
-                size="compact"
-                isBusy={signOutMutation.isPending}
-                onClick={() => {
-                  signOutMutation.mutate();
-                }}
-              >
-                {t('people.detail.signOutAction', 'Sign out everywhere')}
               </Button>
             }
           />

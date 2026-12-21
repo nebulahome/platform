@@ -417,14 +417,14 @@ export function ProfileRows(props: ProfileRowsProps) {
           control={
             <div className="flex shrink-0 flex-wrap items-center gap-2.5">
               {hybridDisabled ? (
-                <Pill size="small" tone="neutral">
+                <Chip size="small" tone="quiet">
                   {t('settings.password.managedBySso', 'Managed by SSO')}
-                </Pill>
+                </Chip>
               ) : (
                 <>
-                  <Pill size="small" tone="neutral">
+                  <Chip size="small" tone="quiet">
                     {t('settings.password.notSet', 'Not set')}
-                  </Pill>
+                  </Chip>
                   <Button
                     variant="ghost"
                     onClick={() => {

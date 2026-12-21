@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import {
   AppIcon,
   Button,
+  Chip,
   copyText,
   FormMessage,
   IconWell,
@@ -86,11 +87,11 @@ export function TwoFactorRow() {
           { provider: sso.providerLabel },
         )}
         control={
-          <Pill size="small" tone="accent">
+          <Chip size="small" tone="primary" icon={<AppIcon id="shield-check" size={11} />}>
             {t('settings.twoFactor.viaProvider', 'Via {{provider}}', {
               provider: sso.providerLabel,
             })}
-          </Pill>
+          </Chip>
         }
       />
     );
@@ -208,9 +209,9 @@ export function TwoFactorRow() {
                 {t('settings.twoFactor.enabled', 'Enabled')}
               </Pill>
             ) : (
-              <Pill size="small" tone="warning">
+              <Chip size="small" tone="quiet">
                 {t('common.off', 'Off')}
-              </Pill>
+              </Chip>
             )}
 
             {isEnabled ? (

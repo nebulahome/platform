@@ -15,6 +15,7 @@ import {
   Badge,
   Button,
   Card,
+  Chip,
   ChoiceCard,
   ChoiceCards,
   FormMessage,
@@ -23,7 +24,6 @@ import {
   Modal,
   ModalActions,
   ModalMark,
-  Pill,
   TextField,
   toast,
 } from '@nebulahome/ui';
@@ -564,17 +564,16 @@ function ReviewDialogBody(props: ReviewDialogBodyProps) {
                   ) : (
                     <>
                       <span>{t('people.approvals.fromGroup', 'From group')}</span>
-                      <span className="inline-flex h-5.5 items-center rounded-chip border border-border bg-surface-raised px-2 font-mono text-caption text-foreground">
-                        {firstGroup}
-                      </span>
+                      <Chip size="small" tone="quiet">
+                        <span className="font-mono text-foreground">{firstGroup}</span>
+                      </Chip>
                     </>
                   )}
                 </span>
               </div>
-              <Pill tone="neutral" size="small">
-                <AppIcon id="lock" size={11} />
+              <Chip size="small" tone="quiet" icon={<AppIcon id="lock" size={11} />}>
                 {assignedRoleLabel}
-              </Pill>
+              </Chip>
             </Card>
           </>
         )}

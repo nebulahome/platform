@@ -20,6 +20,7 @@ import {
   buttonFace,
   Card,
   CheckMark,
+  Chip,
   cn,
   FormMessage,
   IconWell,
@@ -531,10 +532,16 @@ export function ApprovalsQueuePage() {
 
                       <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                         {firstGroup === undefined ? null : (
-                          <span className="inline-flex h-5.5 items-center gap-1 rounded-chip border border-border bg-surface-raised px-2 font-mono text-caption text-foreground">
-                            <span className="max-w-24 truncate">{firstGroup}</span>
-                            {extraGroupCount > 0 ? `+${String(extraGroupCount)}` : null}
-                          </span>
+                          <Chip size="medium" tone="quiet">
+                            <span className="max-w-24 truncate font-mono text-foreground">
+                              {firstGroup}
+                            </span>
+                            {extraGroupCount > 0 ? (
+                              <span className="font-mono text-foreground-subtle">
+                                +{String(extraGroupCount)}
+                              </span>
+                            ) : null}
+                          </Chip>
                         )}
                         <Badge size="small" tone="neutral">
                           {assignedRoleLabel}

@@ -18,6 +18,7 @@ import {
   Button,
   buttonFace,
   Card,
+  Chip,
   cn,
   CopyButton,
   CountTag,
@@ -467,9 +468,9 @@ export function PeoplePanel() {
                           >
                             <span className="truncate">{person.displayName}</span>
                             {person.id === selfId ? (
-                              <Pill size="small" tone="accent">
+                              <Chip size="small" tone="primary">
                                 {t('people.badge.you', 'You')}
-                              </Pill>
+                              </Chip>
                             ) : null}
                             {needsRelink ? (
                               <Pill size="small" tone="warning">
@@ -503,20 +504,18 @@ export function PeoplePanel() {
                       </span>
 
                       <span className="flex shrink-0 items-center gap-2.5">
-                        <span
-                          className={cn(
-                            'inline-flex items-center gap-1.5 rounded-chip border px-2.5 py-1 text-caption whitespace-nowrap',
-                            isSso
-                              ? 'border-primary/30 bg-primary-soft text-foreground'
-                              : 'border-border bg-surface-raised/70 text-foreground-muted',
-                          )}
+                        <Chip
+                          size="medium"
+                          tone={isSso ? 'primary' : 'quiet'}
+                          icon={
+                            <AppIcon
+                              id={isSso || person.isTwoFactorEnabled ? 'shield-check' : 'key-round'}
+                              size={12}
+                            />
+                          }
                         >
-                          <AppIcon
-                            id={isSso || person.isTwoFactorEnabled ? 'shield-check' : 'key-round'}
-                            size={13}
-                          />
                           {sourceLabel}
-                        </span>
+                        </Chip>
                         <Badge size="small" tone={ROLE_TONES[person.role] ?? 'neutral'}>
                           {roleName(person.role, roleNames.get(person.role))}
                         </Badge>

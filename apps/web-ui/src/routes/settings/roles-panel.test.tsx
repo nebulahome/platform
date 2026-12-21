@@ -326,9 +326,9 @@ describe('RolesPanel', () => {
     expect(screen.getByRole('button', { name: 'Duplicate' })).toBeTruthy();
     expect(screen.getByText(`Permissions · 2 of ${String(PERMISSION_COUNT)}`)).toBeTruthy();
 
-    const editAnna = screen.getByRole('link', { name: 'Edit Anna Rossi' });
+    const annaChip = screen.getByRole('link', { name: 'Anna Rossi' });
 
-    expect(editAnna.getAttribute('href')).toBe(`/settings/people/users/${ANNA_ID}`);
+    expect(annaChip.getAttribute('href')).toBe(`/settings/people/users/${ANNA_ID}`);
 
     const kidsBtn = screen.getByRole('button', { name: /Kids/i });
 
