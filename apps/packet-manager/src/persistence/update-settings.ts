@@ -1,5 +1,5 @@
 /**
- * What a round of updates reads (docs/releases-and-updates.md 4): the update settings, the parts
+ * What a round of updates reads (ARCHITECTURE.md 14): the update settings, the parts
  * a backup takes, and the house's zone.
  */
 import { inArray } from 'drizzle-orm';

@@ -241,6 +241,21 @@ export const inspectedVolumeSchema = z.looseObject({
 /** One volume, inspected. */
 export type InspectedVolume = z.output<typeof inspectedVolumeSchema>;
 
+/** `GET /system/df?type=volume`, the fields read. */
+export const volumeUsageSchema = z.looseObject({
+  Volumes: z
+    .array(
+      z.looseObject({
+        Name: z.string(),
+
+        /** Its size in bytes, `-1` where the driver does not say. */
+        UsageData: z.looseObject({ Size: z.number() }).nullish(),
+      }),
+    )
+    .nullish()
+    .transform((value) => value ?? []),
+});
+
 /** `POST /containers/{id}/wait`. */
 export const waitedContainerSchema = z.looseObject({ StatusCode: z.number() });
 

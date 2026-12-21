@@ -15,6 +15,7 @@ import semver from 'semver';
 import { z } from 'zod';
 
 import {
+  errorMessage,
   UpstreamError,
   type ImageDescription,
   type ImageSearchResult,
@@ -420,7 +421,7 @@ export class RegistryClient {
       });
     } catch (error: unknown) {
       throw new UpstreamError('Docker Hub cannot be reached', {
-        details: { reason: error instanceof Error ? error.message : String(error) },
+        details: { reason: errorMessage(error) },
       });
     }
 

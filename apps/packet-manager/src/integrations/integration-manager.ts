@@ -10,8 +10,8 @@
  * An install unpacks a build beside the one running - `hub/integrations/<vendor>/<build>/` - and
  * asks `hub` to load it (`svc.hub.vendor_load`). Only once `hub` says the build loaded is the
  * marker written that makes it current, and the builds before it deleted; a build that does not
- * load is deleted, and the copy that ran before runs on. Removing deletes the vendor's folder and
- * asks `hub` to let go of it. What the vendor's devices, accounts and settings were is `api`'s to
+ * load is deleted, and the copy that ran before runs on. Removing deletes the vendor's folder, asks
+ * `hub` to let go of it and the supervisor to remove the containers it ran. What the vendor's devices, accounts and settings were is `api`'s to
  * remove first: this service holds none of them.
  */
 import { rm } from 'node:fs/promises';
@@ -57,10 +57,12 @@ import {
   messageOf,
   sourceOf,
 } from '../domain/listing.js';
+import type { ArchiveStore } from '../services/archives.js';
 import type { CommunityHubClient, HubItem } from '../services/hub-client.js';
 import type { InstallReporter } from '../services/hub-reporter.js';
 import type { IntegrationIndexClient, IntegrationIndexRead } from '../services/index-client.js';
-import { installIntegrationRelease } from '../services/installer.js';
+import { installIntegrationRelease, readContainerIds } from '../services/installer.js';
+import { removeManaged } from '../services/remove-managed.js';
 
 import { readMarker, readMarkers, removeOtherBuilds, writeMarker } from './markers.js';
 
@@ -84,14 +86,11 @@ export type IntegrationManagerOptions = {
   /** The integration contract this platform's `hub` implements: the integration SDK's version. */
   readonly runtimeVersion: string;
 
-  readonly downloadTimeoutMs: number;
-
-  /** Reads release assets of private GitHub repositories (`GITHUB_TOKEN`). */
-  readonly githubToken?: string | undefined;
+  /** The releases' archives, downloaded and not installed yet. */
+  readonly archives: ArchiveStore;
 
   /** Where an install from the index is reported to the Hub; none in a test. */
   readonly reporter?: InstallReporter;
-  readonly fetch?: typeof fetch;
   readonly now?: () => Date;
 
   /** How long `hub` has to load a build; a minute when not said. */
@@ -286,9 +285,20 @@ export class IntegrationManager {
     requestedBy?: string,
     isIndexReadAgain = true,
   ): Promise<IntegrationInstallReply> {
+    const { integrationsDir, archives, logger } = this.#options;
+    // Before its turn: a slow download holds up no other integration.
+    const offered = await this.#options.index.read(isIndexReadAgain);
+    const planned = this.#releaseToInstall(
+      entryIn(offered, vendorId),
+      offered,
+      await readMarker(integrationsDir, vendorId),
+      version,
+    );
+
+    await archives.fetch(planned.artifact);
+
     return this.#serially(async () => {
-      const { integrationsDir, logger } = this.#options;
-      const read = await this.#options.index.read(isIndexReadAgain);
+      const read = await this.#options.index.read();
       const entry = entryIn(read, vendorId);
       const previous = await readMarker(integrationsDir, vendorId);
       const release = this.#releaseToInstall(entry, read, previous, version);
@@ -297,11 +307,7 @@ export class IntegrationManager {
         { id: vendorId, version: release.version, artifact: release.artifact },
         integrationsDir,
         this.#options.cacheDir,
-        {
-          timeoutMs: this.#options.downloadTimeoutMs,
-          githubToken: this.#options.githubToken,
-          ...(this.#options.fetch === undefined ? {} : { fetch: this.#options.fetch }),
-        },
+        archives,
       );
       const install: IntegrationInstall = {
         build,
@@ -404,25 +410,42 @@ export class IntegrationManager {
   }
 
   /**
-   * Removes an installed integration's bundle, and has `hub` let go of it.
+   * Removes an installed integration's bundle, has `hub` let go of it, and the supervisor remove
+   * the containers it ran.
    *
    * @param vendorId - The vendor.
+   * @param isDataRemoved - Whether what its containers kept goes too.
    * @returns Whether a copy under development comes back only once `hub` restarts.
    * @throws {NotFoundError} When the platform did not install it.
    */
-  public async remove(vendorId: string): Promise<IntegrationRemoveReply> {
+  public async remove(vendorId: string, isDataRemoved = false): Promise<IntegrationRemoveReply> {
     return this.#serially(async () => {
       const { integrationsDir, logger } = this.#options;
+      const marker = await readMarker(integrationsDir, vendorId);
 
-      if ((await readMarker(integrationsDir, vendorId)) === undefined) {
+      if (marker === undefined) {
         throw new NotFoundError(`${vendorId} was not installed by the platform`);
       }
+
+      const dependencyIds = await readContainerIds(
+        path.join(integrationsDir, vendorId, marker.build),
+      );
 
       await rm(path.join(integrationsDir, vendorId), { recursive: true, force: true });
 
       const reply = await this.#load({ vendorId });
 
-      logger.info({ vendorId }, 'Removed an integration');
+      // After `hub` let go of it, or it would declare them again.
+      if (dependencyIds.length > 0) {
+        await removeManaged(this.#options, {
+          ownerKind: 'vendor',
+          vendorId,
+          dependencyIds,
+          isDataRemoved,
+        });
+      }
+
+      logger.info({ vendorId, isDataRemoved }, 'Removed an integration');
 
       return { isRestartNeeded: reply.isRestartNeeded };
     });

@@ -177,11 +177,11 @@ function RemoveDialog(props: RemoveDialogProps) {
           {isDataRemoved
             ? t(
                 'packages.package.itsDataFolderIs',
-                'Its data folder is deleted: installing it again starts from nothing.',
+                'Its data and its containers’ data are deleted: installing it again starts from nothing.',
               )
             : t(
                 'packages.package.itsDataFolderIs2',
-                'Its data folder is kept: installing it again picks up where it left off.',
+                'Its data and its containers’ data are kept: installing it again picks up where it left off.',
               )}
         </p>
         <RemovalBody removal={removal} asked={deviceIds} />

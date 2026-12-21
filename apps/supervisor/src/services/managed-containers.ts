@@ -4,14 +4,17 @@
  * `hub` says, whole, which containers the loaded vendors declare (`reconcile`), and again for one
  * vendor when its settings change (`ensure`). Each declared container is then made to exist and to
  * run: pulled at the newest release the vendor accepts when it is missing or too old, made again
- * when what it was made from changed, started when it stopped. The work is done one container at
- * a time, after the reply - a pull can take minutes - and where each stands is kept for the
- * vendor's page to show.
+ * when what it was made from changed, started when it stopped. The work is done after the reply - a
+ * pull can take minutes - one container at a time for each owner, whose containers may wait for
+ * each other, and side by side for different ones: a slow pull holds up nobody else's. Where each
+ * stands is kept for the vendor's page to show.
  *
  * A managed container is locked: the owner cannot start, stop or update it, because the vendor
  * does. One no vendor declares any more - its bundle is gone - is **released** once `hub` has said
  * so, and is the owner's again. Until `hub` has spoken after a start, every managed container
- * stays locked: not having heard is not the same as having been told.
+ * stays locked: not having heard is not the same as having been told. An integration or a package
+ * uninstalled takes its containers with it ({@link ManagedContainers.remove}), and what they kept
+ * when the owner says so.
  *
  * A container that speaks MQTT is not made while the house's broker has not answered - at boot,
  * before the hub runs it, or while it cannot listen. Made then, it would be given an empty
@@ -20,29 +23,34 @@
  * is made from changed. It waits instead, as it is, and the broker is asked again every 15 seconds
  * until it answers.
  */
-import { writeFile, mkdir } from 'node:fs/promises';
+import { mkdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 
+import { CACHE_DIRECTORY } from '@nebulahome/config';
 import {
-  isNebulaError,
+  errorMessage,
   NotFoundError,
   type ContainerManager,
   type ContainerOwnerKind,
   type IngressReply,
   type ManagedContainerSpec,
+  type ManagedOwner,
   type ManagedReply,
   type ManagedStatus,
+  type JsonObject,
   type ReconcileRequest,
+  type RemoveManagedRequest,
   type VendorContainers,
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
 
-import type { InspectedContainer } from '../docker/engine-schemas.js';
+import type { InspectedContainer, ListedContainer } from '../docker/engine-schemas.js';
 import type { DockerEngine } from '../docker/engine.js';
+import { containerNameOf } from '../domain/container-name.js';
 import { parseImageReference } from '../domain/image-ref.js';
 import {
   containerContext,
+  containerFolder,
   fillPlaceholders,
   ingressUrlOf,
   MANAGED_LABELS,
@@ -56,12 +64,18 @@ import {
   volumeFolder,
   type PlatformContext,
 } from '../domain/managed.js';
-import { PullProgressTracker } from '../domain/pull-progress.js';
+import { withCarriedVolumes } from '../domain/recreate.js';
 import { newestSatisfying, satisfiesMinimum, versionOf } from '../domain/versions.js';
+import { isAnonymousVolume } from '../domain/volumes.js';
 import type { RegistryClient } from '../registry/registry-client.js';
 
 import { speaksMqtt } from './broker-credentials.js';
-import { replaceContainer } from './replace.js';
+import { pullImage } from './pull-image.js';
+import { removeUnusedImage } from './remove-unused-image.js';
+import { removeWithVolumes } from './remove-with-volumes.js';
+import { replaceContainer } from './replace-container.js';
+import { stopAll } from './stop-all.js';
+import { waitUntilUp } from './wait-until-up.js';
 
 /** What the managed containers need. */
 export type ManagedContainersOptions = {
@@ -95,11 +109,8 @@ export type ManagedContainersOptions = {
   /** How long a container that speaks MQTT waits before the broker is asked again; 15 s. */
   readonly brokerRetryMs?: number;
 
-  /**
-   * How long a container another waits for as healthy is given to become so, and how often it
-   * is looked at; two minutes, every two seconds, when not said.
-   */
-  readonly healthWait?: { readonly timeoutMs: number; readonly intervalMs: number };
+  /** How long a container another waits for as healthy is given; two minutes when not said. */
+  readonly healthTimeoutMs?: number;
 
   /**
    * Whether something besides a declaration declares a container: a package's compose project,
@@ -117,8 +128,8 @@ export type ManagedContainersOptions = {
   ) => boolean;
 };
 
-/** How long a container waited for as healthy is given, and how often it is looked at. */
-const DEFAULT_HEALTH_WAIT = { timeoutMs: 120_000, intervalMs: 2000 };
+/** How long a container waited for as healthy is given. */
+const HEALTH_TIMEOUT_MS = 120_000;
 
 /** How long a container that speaks MQTT waits, when no broker answered, before it asks again. */
 const BROKER_RETRY_MS = 15_000;
@@ -166,7 +177,13 @@ export class ManagedContainers {
   readonly #reconciled = new Set<ContainerOwnerKind>();
   #isSuspended = false;
   #suspended: string[] = [];
-  #queue: Promise<void> = Promise.resolve();
+
+  /** The work queued for each owner, and what cuts its pull short once it is uninstalled. */
+  readonly #queues = new Map<OwnerKey, Promise<void>>();
+  readonly #pulls = new Map<OwnerKey, AbortController>();
+
+  /** Making the network the containers share, one owner's work after another's. */
+  #networkWork: Promise<void> = Promise.resolve();
 
   /** The owners with a container that waits for the broker, and the timer that asks again. */
   readonly #awaitingBroker = new Set<OwnerKey>();
@@ -235,6 +252,63 @@ export class ManagedContainers {
     this.#schedule(key);
 
     return { containers: this.statusesOf(request.vendorId, ownerKind) };
+  }
+
+  /**
+   * Stops and removes everything an owner runs, once it is uninstalled: its containers, their
+   * images when nothing else uses them, the volumes nobody named - and, when asked, what they kept.
+   * A container still being pulled is given up on first.
+   *
+   * @param request - Whose, and whether their data goes too.
+   * @returns Once they are gone.
+   * @throws {ConflictError} When Docker refuses to remove one.
+   */
+  public async remove(request: RemoveManagedRequest): Promise<void> {
+    const { ownerKind, vendorId, isDataRemoved } = request;
+    const { engine, logger, installationId } = this.#options;
+    const key = ownerKeyOf(ownerKind, vendorId);
+    const declared = this.#desired.get(key) ?? [];
+
+    this.#desired.delete(key);
+    this.#awaitingBroker.delete(key);
+    this.#pulls.get(key)?.abort(new Error(`${vendorId} was uninstalled`));
+    await this.#queues.get(key);
+
+    const containers = (await engine.listContainers()).filter(
+      ({ Labels: labels }) =>
+        labels[MANAGED_LABELS.managed] === 'true' &&
+        labels[MANAGED_LABELS.vendor] === vendorId &&
+        ownerKindOf(labels) === ownerKind &&
+        !isAnotherInstallations(labels, installationId),
+    );
+
+    await Promise.all(
+      containers.map(async (container) => {
+        const name = containerNameOf(container.Names);
+
+        await this.#removeContainer(container, isDataRemoved);
+        logger.info(
+          { container: name, isDataRemoved },
+          'Removed the container of something uninstalled',
+        );
+        this.#options.onChange(name);
+      }),
+    );
+
+    const dependencyIds = new Set([
+      ...request.dependencyIds,
+      ...declared.map((spec) => spec.dependencyId),
+      ...containers.flatMap((container) => container.Labels[MANAGED_LABELS.dependency] ?? []),
+    ]);
+
+    for (const dependencyId of dependencyIds) {
+      this.#status.delete(keyOf(ownerKind, vendorId, dependencyId));
+
+      if (isDataRemoved) {
+        // eslint-disable-next-line no-await-in-loop -- a handful of folders, one after another
+        await this.#removeFolders({ ownerKind, vendorId, dependencyId });
+      }
+    }
   }
 
   /**
@@ -404,6 +478,8 @@ export class ManagedContainers {
    * are in. Nothing is started again until {@link resume}.
    *
    * @param running - Every container's name, labels and whether it runs.
+   * @throws {Error} When one does not stop, once every other was asked to: the folders must not be
+   *   swapped under it.
    */
   public async suspend(
     running: readonly {
@@ -417,10 +493,9 @@ export class ManagedContainers {
       .filter((container) => container.isRunning && this.managerOf(container.labels) !== null)
       .map((container) => container.name);
 
-    // One at a time, so the log says which one failed.
+    await stopAll(this.#options.engine, this.#suspended, this.#options.logger);
+
     for (const name of this.#suspended) {
-      // eslint-disable-next-line no-await-in-loop -- see above
-      await this.#options.engine.control(name, 'stop');
       this.#options.onChange(name);
     }
 
@@ -448,19 +523,77 @@ export class ManagedContainers {
   }
 
   /**
-   * Queues the work for one owner behind whatever is already queued.
+   * Removes one container with the volumes nobody named: stopped first, as `docker stop` would,
+   * when what it keeps is kept.
+   *
+   * @param container - The container.
+   * @param isDataRemoved - Whether its own named volumes go too.
+   */
+  async #removeContainer(container: ListedContainer, isDataRemoved: boolean): Promise<void> {
+    const { engine, logger } = this.#options;
+    const mount = this.#options.context()?.dataMount;
+    const dataVolume = mount?.kind === 'volume' ? mount.volume : null;
+    // Where the data directory cannot be mounted in part, each volume is one of its own.
+    const ownVolumes = isDataRemoved
+      ? (await engine.inspectContainer(container.Id)).Mounts.flatMap(
+          ({ Type: type, Name: name }) =>
+            type === 'volume' && name !== undefined && name !== dataVolume ? [name] : [],
+        )
+      : [];
+
+    if (!isDataRemoved) {
+      await engine.control(container.Id, 'stop');
+    }
+
+    await removeWithVolumes(engine, container.Id, logger);
+    await removeUnusedImage(engine, container.ImageID, logger);
+
+    for (const volume of ownVolumes) {
+      // eslint-disable-next-line no-await-in-loop -- a handful of volumes, one after another
+      await engine.removeVolume(volume).catch((error: unknown) => {
+        logger.warn({ err: error, volume }, 'Could not remove a volume of a removed container');
+      });
+    }
+  }
+
+  /**
+   * Deletes the folders a removed container kept in the data directory, and in its cache.
+   *
+   * @param owner - The container.
+   */
+  async #removeFolders(owner: ManagedOwner): Promise<void> {
+    const folder = containerFolder(owner);
+    // A vendor's folder is named after the container alone: another vendor may declare the same.
+    const isShared = [...this.#desired.values()]
+      .flat()
+      .some((spec) => containerFolder(spec) === folder);
+
+    if (isShared) {
+      return;
+    }
+
+    await Promise.all(
+      [folder, path.join(CACHE_DIRECTORY, folder)].map(async (each) =>
+        rm(path.join(this.#options.dataRoot, each), { recursive: true, force: true }),
+      ),
+    );
+  }
+
+  /**
+   * Queues the work for one owner behind what is already queued for it.
    *
    * @param key - The owner.
    */
   #schedule(key: OwnerKey): void {
-    this.#queue = this.#queue.then(async () => {
-      if (this.#isSuspended) {
-        return;
-      }
-
+    const previous = this.#queues.get(key) ?? Promise.resolve();
+    const next = previous.then(async () => {
       const specs = startOrder(this.#desired.get(key) ?? []);
 
       for (const spec of specs) {
+        if (!this.#isWanted(spec)) {
+          continue;
+        }
+
         // eslint-disable-next-line no-await-in-loop -- one container at a time, one pull at a time
         await this.#ensureOne(spec);
 
@@ -470,6 +603,24 @@ export class ManagedContainers {
         }
       }
     });
+
+    this.#queues.set(key, next);
+  }
+
+  /**
+   * Whether a container is still to be run: its owner may have been uninstalled, or a restore have
+   * begun, while an image was being pulled.
+   *
+   * @param spec - The declaration the work was begun with.
+   * @returns True while it is declared and nothing is suspended.
+   */
+  #isWanted(spec: ManagedContainerSpec): boolean {
+    return (
+      !this.#isSuspended &&
+      (this.#desired.get(ownerKeyOf(spec.ownerKind, spec.vendorId)) ?? []).some(
+        (each) => each.dependencyId === spec.dependencyId,
+      )
+    );
   }
 
   /**
@@ -480,26 +631,20 @@ export class ManagedContainers {
    * @returns Once healthy, or once its time is up.
    */
   async #waitHealthy(spec: ManagedContainerSpec): Promise<void> {
-    const name = managedName(spec);
-    const { timeoutMs, intervalMs } = this.#options.healthWait ?? DEFAULT_HEALTH_WAIT;
-    const deadline = Date.now() + timeoutMs;
+    const container = managedName(spec);
+    const failure = await waitUntilUp(this.#options.engine, container, {
+      settleMs: 0,
+      healthTimeoutMs: this.#options.healthTimeoutMs ?? HEALTH_TIMEOUT_MS,
+      // It may have run, and been restarted, long before this.
+      allowedRestarts: Number.POSITIVE_INFINITY,
+    }).catch((error: unknown) => errorMessage(error));
 
-    while (Date.now() < deadline) {
-      // eslint-disable-next-line no-await-in-loop -- one look at a time, until it is healthy
-      const container = await this.#inspect(name).catch(() => undefined);
-
-      if (container?.State.Health?.Status === 'healthy') {
-        return;
-      }
-
-      // eslint-disable-next-line no-await-in-loop -- see above
-      await sleep(intervalMs);
+    if (failure !== null) {
+      this.#options.logger.warn(
+        { container, failure },
+        'A container others wait for did not become healthy; starting them regardless',
+      );
     }
-
-    this.#options.logger.warn(
-      { container: name, timeoutMs },
-      'A container others wait for did not become healthy in time; starting them regardless',
-    );
   }
 
   /**
@@ -626,13 +771,16 @@ export class ManagedContainers {
         return;
       }
 
-      record({ state: 'pulling', error: null });
+      // Only what is not on the machine: a setting changed must reach the container without the
+      // internet too.
+      if ((await this.#options.engine.inspectImage(`${spec.image}:${tag}`)) === undefined) {
+        record({ state: 'pulling', error: null });
+        await this.#pull(spec, tag);
+      }
 
-      const tracker = new PullProgressTracker();
-
-      await this.#options.engine.pull(spec.image, tag, (progress) => {
-        tracker.add(progress);
-      });
+      if (!this.#isWanted(spec)) {
+        return;
+      }
 
       await this.#prepareVolumes(spec, containerContext(spec, context));
 
@@ -647,7 +795,15 @@ export class ManagedContainers {
           id: existing.Id,
           name,
           wasRunning: true,
-          body,
+          body: {
+            ...body,
+            // What the image keeps where the declaration names no volume follows too; only that:
+            // the data directory's own volume is never mounted whole.
+            HostConfig: withCarriedVolumes(
+              existing.Mounts.filter((mount) => isAnonymousVolume(mount.Name ?? '')),
+              body['HostConfig'] as JsonObject,
+            ),
+          },
         });
       }
 
@@ -658,14 +814,42 @@ export class ManagedContainers {
       record({ state: 'running', version: tag, error: null });
       this.#options.onChange(name);
     } catch (error: unknown) {
-      const message =
-        isNebulaError(error) || error instanceof Error ? error.message : String(error);
+      if (!this.#isWanted(spec)) {
+        // Cut short: its owner was uninstalled, or a restore began.
+        return;
+      }
+
+      const message = errorMessage(error);
 
       this.#options.logger.error(
         { err: error, container: name, vendor: spec.vendorId },
         'Could not run a container an integration needs',
       );
       record({ state: 'missing', error: message.slice(0, 1000) });
+    }
+  }
+
+  /**
+   * Pulls one release of a container's image, until its owner is uninstalled.
+   *
+   * @param spec - The declaration.
+   * @param tag - The release.
+   */
+  async #pull(spec: ManagedContainerSpec, tag: string): Promise<void> {
+    const key = ownerKeyOf(spec.ownerKind, spec.vendorId);
+    const abort = new AbortController();
+
+    this.#pulls.set(key, abort);
+
+    try {
+      await pullImage({
+        engine: this.#options.engine,
+        image: spec.image,
+        tag,
+        signal: abort.signal,
+      });
+    } finally {
+      this.#pulls.delete(key);
     }
   }
 
@@ -719,8 +903,23 @@ export class ManagedContainers {
    * answers nothing, or answers wrong.
    *
    * @param context - The platform.
+   * @returns Once the platform is on it.
    */
   public async ensureNetwork(context: PlatformContext): Promise<void> {
+    // One at a time: two owners' work side by side would both find it missing, and both make it.
+    const work = this.#networkWork.then(async () => this.#ensureNetwork(context));
+
+    this.#networkWork = work.catch(() => undefined);
+
+    return work;
+  }
+
+  /**
+   * See {@link ensureNetwork}.
+   *
+   * @param context - The platform.
+   */
+  async #ensureNetwork(context: PlatformContext): Promise<void> {
     const { engine, logger } = this.#options;
     const network = await engine.inspectNetwork(context.networkName);
 

@@ -83,6 +83,9 @@ export const SUPERVISOR_METHODS = {
   /** Where the containers one vendor declares stand, for its page. */
   managed: 'managed',
 
+  /** Stops and removes everything one vendor, or one package, runs, once it is uninstalled. */
+  removeManaged: 'remove_managed',
+
   /** Where `api` sends a request for a managed container's page, by the container's name. */
   ingress: 'ingress',
 
@@ -1225,6 +1228,24 @@ export const managedRequestSchema = z.strictObject({
   vendorId: z.string().min(1).max(64),
   ownerKind: z.enum(CONTAINER_OWNER_KINDS).default('vendor'),
 });
+
+/**
+ * `svc.supervisor.remove_managed`: whose containers go, answered with
+ * {@link supervisorAcknowledgementSchema} once they are gone.
+ */
+export const removeManagedRequestSchema = z.strictObject({
+  vendorId: z.string().min(1).max(64),
+  ownerKind: z.enum(CONTAINER_OWNER_KINDS).default('vendor'),
+
+  /** The ids of the containers it declared: a folder one kept is found although it was never made. */
+  dependencyIds: z.array(z.string().regex(DEPENDENCY_ID_PATTERN)).max(8).default([]),
+
+  /** Whether what they kept - their folders, their volumes - is deleted as well. */
+  isDataRemoved: z.boolean().default(false),
+});
+
+/** Whose containers go. */
+export type RemoveManagedRequest = z.output<typeof removeManagedRequestSchema>;
 
 /**
  * The reply to `reconcile`, `ensure` and `managed`. The work - a pull can take minutes - goes on after the

@@ -30,7 +30,6 @@
  * Operations are queued one after another: two installs racing over one row are not a case to
  * handle, only to rule out.
  */
-import { randomUUID } from 'node:crypto';
 import { mkdir, readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -44,29 +43,31 @@ import {
   busSubjects,
   catalogueReplySchema,
   compareVersions,
-  ConflictError,
-  CORE_SERVICE,
-  CORE_REMOVE_PACKAGE_METHOD,
   composeVariableOf,
+  ConflictError,
+  CORE_REMOVE_PACKAGE_METHOD,
+  CORE_SERVICE,
   dependentsOf,
   describeDependencyProblem,
+  errorMessage,
   HUB_CATALOGUE_METHOD,
+  HUB_SEARCH_PAGE_SIZE,
   HUB_SERVICE,
   managedReplySchema,
   NotFoundError,
   PACKAGE_CATEGORIES,
-  HUB_SEARCH_PAGE_SIZE,
   PACKAGE_SETTINGS_METHOD,
   packageIdSchema,
   packageManifestSchema,
   packageTrustFactsOf,
   planInstall,
+  removePackageReplySchema,
   semverSchema,
   startOrder,
   SUPERVISOR_METHODS,
   SUPERVISOR_SERVICE,
-  removePackageReplySchema,
   unmetRequirements,
+  ValidationError,
   type AvailablePackage,
   type Candidate,
   type HubDetail,
@@ -91,7 +92,6 @@ import {
   type PackageState,
   type PackageManifest,
   type ReleaseFacts,
-  ValidationError,
 } from '@nebulahome/contracts';
 import { maskSealed, openSecrets } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
@@ -108,12 +108,14 @@ import {
 } from '../domain/listing.js';
 import { LogRing } from '../domain/log-ring.js';
 import type { PackageRow, PackageStore } from '../persistence/packages.js';
+import type { ArchiveStore } from '../services/archives.js';
 import type { CommunityHubClient, HubItem } from '../services/hub-client.js';
 import type { InstallReporter } from '../services/hub-reporter.js';
 import type { PackageIndexRead, PackageIndexClient } from '../services/index-client.js';
-import { downloadArtifact, installPackageRelease } from '../services/installer.js';
+import { installPackageRelease } from '../services/installer.js';
 import { manifestIn } from '../services/local-releases.js';
 import { MANIFEST_FILE, readPackageFiles, type PackageFiles } from '../services/package-files.js';
+import { removeManaged } from '../services/remove-managed.js';
 
 import { PackageProcess, type ProcessState } from './package-process.js';
 
@@ -146,7 +148,8 @@ export type PackageManagerOptions = {
   readonly packagesDir: string;
   readonly cacheDir: string;
 
-  readonly fetch?: typeof fetch;
+  /** The releases' archives, downloaded and not installed yet. */
+  readonly archives: ArchiveStore;
 };
 
 /** One installed package, as the service holds it. */
@@ -669,8 +672,23 @@ export class PackageManager {
     version?: string,
     requestedBy?: string,
   ): Promise<InstalledPackage[]> {
+    // Before its turn: a slow download holds up no package that is stopped, started or announced.
+    const { index } = await this.#options.index.read(true);
+
+    await Promise.all(
+      this.#installablePlan(index, packageId, version).install.map(async (candidate) => {
+        const existing = this.#entries.get(candidate.id);
+
+        if (existing?.row.version !== candidate.version || !isUp(existing)) {
+          await this.#options.archives.fetch(
+            this.#releaseIn(index, candidate.id, candidate.version).artifact,
+          );
+        }
+      }),
+    );
+
     return this.#serially(async () => {
-      const read = await this.#options.index.read(true);
+      const read = await this.#options.index.read();
       const plan = this.#installablePlan(read.index, packageId, version);
       const installed: Entry[] = [];
 
@@ -711,9 +729,15 @@ export class PackageManager {
    * @throws {ConflictError} When there is no newer release, or a dependent's range excludes it.
    */
   public async update(packageId: string, isIndexReadAgain = true): Promise<InstalledPackage> {
+    // Before its turn, as an install does.
+    const { index } = await this.#options.index.read(isIndexReadAgain);
+    const offered = this.#updateRelease(this.#require(packageId), index, await this.#dependents());
+
+    await this.#options.archives.fetch(offered.release.artifact);
+
     return this.#serially(async () => {
       const entry = this.#require(packageId);
-      const read = await this.#options.index.read(isIndexReadAgain);
+      const read = await this.#options.index.read();
       const { release, isRebuild } = this.#updateRelease(
         entry,
         read.index,
@@ -729,10 +753,7 @@ export class PackageManager {
       const files = await installPackageRelease(
         { id: packageId, version: release.version, artifact: release.artifact },
         this.#options.packagesDir,
-        {
-          timeoutMs: this.#options.config.PACKET_MANAGER_DOWNLOAD_TIMEOUT_MS,
-          ...this.#fetchOption(),
-        },
+        this.#options.archives,
       );
       const previous = entry.row.version;
 
@@ -874,7 +895,7 @@ export class PackageManager {
    * asked.
    *
    * @param packageId - The package.
-   * @param isDataRemoved - Whether its data folder goes too.
+   * @param isDataRemoved - Whether what it and its containers kept goes too.
    * @returns Once it is gone.
    * @throws {ConflictError} For a package something needs, or whose entities an alias reads.
    */
@@ -922,8 +943,19 @@ export class PackageManager {
       // Gone, it will not run again: the commands core held for it fail now.
       this.#announceUpdate(entry, false);
       this.#entries.delete(packageId);
+
+      // Before the others are handed over again: left out of them, its compose project would be
+      // taken down with its data kept, whatever was asked.
+      if (entry.files.manifest.containers.length > 0 || entry.files.compose !== null) {
+        await removeManaged(this.#options, {
+          ownerKind: 'package',
+          vendorId: packageId,
+          dependencyIds: entry.files.manifest.containers.map((container) => container.id),
+          isDataRemoved,
+        });
+      }
+
       await this.#reconcileContainers();
-      await this.#removeContainers(packageId, entry);
 
       const folder = path.join(this.#options.packagesDir, packageId);
 
@@ -1253,7 +1285,7 @@ export class PackageManager {
       await this.#setState(
         entry,
         'failed',
-        `${manifest.name}'s folders could not be made: ${error instanceof Error ? error.message : String(error)}`,
+        `${manifest.name}'s folders could not be made: ${errorMessage(error)}`,
       );
 
       return;
@@ -1447,6 +1479,8 @@ export class PackageManager {
       };
       entry.files = files;
       entry.process = undefined;
+      // Its containers go back with it: they were made as the release that failed declares them.
+      await this.#reconcileContainers();
       await this.#startOne(entry);
     });
   }
@@ -1605,7 +1639,7 @@ export class PackageManager {
             },
           ];
         } catch (error: unknown) {
-          entry.notes.push('stderr', error instanceof Error ? error.message : String(error));
+          entry.notes.push('stderr', errorMessage(error));
 
           return [];
         }
@@ -1635,37 +1669,6 @@ export class PackageManager {
     } catch (error: unknown) {
       // No supervisor - development without Docker - is no container, not a failure of the rest.
       this.#options.logger.debug({ err: error }, 'Could not hand the packages’ containers over');
-    }
-  }
-
-  /**
-   * Removes the containers a removed package ran.
-   *
-   * @param packageId - The package.
-   * @param entry - What it was.
-   * @returns Once asked.
-   */
-  async #removeContainers(packageId: string, entry: Entry): Promise<void> {
-    for (const dependency of entry.files.manifest.containers) {
-      const name =
-        dependency.id === packageId
-          ? `nebulahome-pkg-${packageId}`
-          : `nebulahome-pkg-${packageId}-${dependency.id}`;
-
-      // eslint-disable-next-line no-await-in-loop -- one container after another
-      await this.#options.client
-        .request(
-          busSubjects.service(SUPERVISOR_SERVICE, SUPERVISOR_METHODS.remove),
-          { name, removeVolumes: false },
-          z.unknown(),
-          { timeoutMs: CALL_TIMEOUT_MS },
-        )
-        .catch((error: unknown) => {
-          this.#options.logger.warn(
-            { err: error, container: name },
-            'Could not remove a package’s container',
-          );
-        });
     }
   }
 
@@ -1759,7 +1762,8 @@ export class PackageManager {
   }
 
   /**
-   * The manifest of a release not installed, read out of its archive.
+   * The manifest of a release not installed, read out of its archive - which is kept, for the
+   * install that follows.
    *
    * @param packageId - The package.
    * @param release - The release.
@@ -1768,33 +1772,18 @@ export class PackageManager {
    *   that holds together.
    */
   async #manifestOf(packageId: string, release: PackageRelease): Promise<PackageManifest> {
-    // shortcut: the package index names neither code nor cards, so the archive is downloaded here
-    // and again by the install; drop once the index carries them as the integrations index does.
-    const file = path.join(
-      this.#options.cacheDir,
-      `${packageId}-${release.version}-${randomUUID()}.tgz`,
-    );
+    // shortcut: the package index names neither code nor cards, so the archive is downloaded to
+    // answer; drop once the index carries them as the integrations index does.
+    const file = await this.#options.archives.fetch(release.artifact);
+    const parsed = packageManifestSchema.safeParse(await manifestIn(file, MANIFEST_FILE));
 
-    await mkdir(this.#options.cacheDir, { recursive: true });
-
-    try {
-      await downloadArtifact(release.artifact, file, {
-        timeoutMs: this.#options.config.PACKET_MANAGER_DOWNLOAD_TIMEOUT_MS,
-        ...this.#fetchOption(),
-      });
-
-      const parsed = packageManifestSchema.safeParse(await manifestIn(file, MANIFEST_FILE));
-
-      if (!parsed.success) {
-        throw new ValidationError(
-          `${packageId} ${release.version} has no ${MANIFEST_FILE} that holds together`,
-        );
-      }
-
-      return parsed.data;
-    } finally {
-      await rm(file, { force: true });
+    if (!parsed.success) {
+      throw new ValidationError(
+        `${packageId} ${release.version} has no ${MANIFEST_FILE} that holds together`,
+      );
     }
+
+    return parsed.data;
   }
 
   /**
@@ -1870,10 +1859,7 @@ export class PackageManager {
     const files = await installPackageRelease(
       { id: candidate.id, version: candidate.version, artifact: release.artifact },
       this.#options.packagesDir,
-      {
-        timeoutMs: this.#options.config.PACKET_MANAGER_DOWNLOAD_TIMEOUT_MS,
-        ...this.#fetchOption(),
-      },
+      this.#options.archives,
     );
     const existing = this.#entries.get(candidate.id);
 
@@ -2003,10 +1989,7 @@ export class PackageManager {
     const files = await installPackageRelease(
       { id: entry.row.id, version: release.version, artifact: release.artifact },
       this.#options.packagesDir,
-      {
-        timeoutMs: this.#options.config.PACKET_MANAGER_DOWNLOAD_TIMEOUT_MS,
-        ...this.#fetchOption(),
-      },
+      this.#options.archives,
     );
 
     await this.#options.store.update(entry.row.id, {
@@ -2058,20 +2041,6 @@ export class PackageManager {
         .filter((name) => name !== 'data' && !keep.includes(name))
         .map(async (name) => rm(path.join(folder, name), { recursive: true, force: true })),
     );
-  }
-
-  /**
-   * The HTTP client to download with, when one was handed in.
-   *
-   * @returns The option.
-   */
-  #fetchOption(): { readonly fetch?: typeof fetch; readonly githubToken?: string } {
-    return {
-      ...(this.#options.fetch === undefined ? {} : { fetch: this.#options.fetch }),
-      ...(this.#options.config.GITHUB_TOKEN === undefined
-        ? {}
-        : { githubToken: this.#options.config.GITHUB_TOKEN }),
-    };
   }
 
   // --- dependencies and views ---------------------------------------------------------------

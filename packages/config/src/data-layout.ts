@@ -19,6 +19,7 @@
  * ├── secrets/                     the instance keys, when not in the environment
  * ├── firewall/geoip/              the location data, which `api` downloads and `netwatch` reads
  * ├── netwatch/                    the firewall's last rules that worked, `netwatch`'s alone
+ * ├── updates/                     the platform's last update: how far it got, how it ended
  * ├── cache/                       anything that can be fetched or computed again
  * │   ├── maps/                    map tiles
  * │   └── containers/<id>/<volume>/ the volumes of those containers that can be made again
@@ -102,6 +103,9 @@ export const MAPS_DIRECTORY = 'maps';
 
 /** What the backups write. */
 export const BACKUPS_DIRECTORY = 'backups';
+
+/** What an update of the platform itself writes: how far it has got, and how the last one ended. */
+export const UPDATES_DIRECTORY = 'updates';
 
 /**
  * The firewall's files, root's own. Under it the location data, which `api` downloads and every service may read:

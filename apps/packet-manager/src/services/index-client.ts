@@ -15,6 +15,7 @@
  */
 import {
   compareVersions,
+  errorMessage,
   integrationIndexDocumentSchema,
   integrationIndexEntrySchema,
   packageIndexSchema,
@@ -265,7 +266,7 @@ class IndexClient<TIndex, TEntry extends Versioned> {
           throw new Error(`${capitalised(label)} answered HTTP ${String(response.status)}`);
         }
       } catch (error: unknown) {
-        const message = error instanceof Error ? error.message : String(error);
+        const message = errorMessage(error);
 
         logger.warn({ err: error, url }, `Could not read ${label}`);
         read = { index: this.#last.index, checkedAt: at, error: message };

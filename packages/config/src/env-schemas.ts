@@ -81,7 +81,7 @@ export const runtimeEnvSchema = z.object({
 
   /**
    * The release this build is, CalVer `2026.11.0` or `2026.11.0-beta.1`: the image's
-   * {@link VERSION_FILE} (`--build-arg NEBULA_VERSION`, docs/releases-and-updates.md), which wins
+   * {@link VERSION_FILE} (`--build-arg NEBULA_VERSION`, ARCHITECTURE.md 11), which wins
    * over the variable. The variable is read only outside the image; absent, a build from source.
    */
   NEBULA_VERSION: z.preprocess(

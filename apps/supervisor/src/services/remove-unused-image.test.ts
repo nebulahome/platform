@@ -9,7 +9,7 @@ import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { DockerEngine } from '../docker/engine.js';
 
-import { removeUnusedImage } from './unused-image.js';
+import { removeUnusedImage } from './remove-unused-image.js';
 
 /**
  * An engine with some containers and one image, recording each removal.

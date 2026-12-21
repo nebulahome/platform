@@ -1,5 +1,5 @@
 /**
- * Nebula Home's releases on GitHub (docs/releases-and-updates.md 4): the newest stable one and
+ * Nebula Home's releases on GitHub (ARCHITECTURE.md 11): the newest stable one and
  * the newest of all, betas included, asked of the public API without a token - sixty calls an
  * hour per address, and the supervisor asks every six hours and on Check now: the hundred newest,
  * and GitHub's latest release as well when none of them is stable.
@@ -10,7 +10,12 @@
  */
 import { z } from 'zod';
 
-import { compareVersions, UpstreamError, type PlatformRelease } from '@nebulahome/contracts';
+import {
+  compareVersions,
+  errorMessage,
+  UpstreamError,
+  type PlatformRelease,
+} from '@nebulahome/contracts';
 
 /** Where the releases are. */
 const RELEASES_URL = 'https://api.github.com/repos/nebulahome/platform/releases?per_page=100';
@@ -150,7 +155,7 @@ async function ask(
     });
   } catch (error: unknown) {
     throw new UpstreamError('GitHub cannot be reached', {
-      details: { reason: error instanceof Error ? error.message : String(error) },
+      details: { reason: errorMessage(error) },
     });
   }
 

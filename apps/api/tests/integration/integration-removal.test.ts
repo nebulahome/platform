@@ -10,7 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { like } from 'drizzle-orm';
+import { eq, like } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { BusClient } from '@nebulahome/bus';
@@ -25,6 +25,7 @@ import {
   HUB_FORGET_METHOD,
   HUB_SERVICE,
   integrationRemoveRequestSchema,
+  NotFoundError,
   PACKET_MANAGER_METHODS,
   PACKET_MANAGER_SERVICE,
   unregisterDeviceRequestSchema,
@@ -49,6 +50,9 @@ const wayId = `${vendorId}-matter`;
 
 /** What the fake hub was asked to forget, in order. */
 const forgotten: string[] = [];
+
+/** Whether the packet-manager has already removed the vendor's bundle. */
+let isBundleGone = false;
 
 let database: ReturnType<typeof createDatabase>;
 let context: DevicesContext;
@@ -114,7 +118,13 @@ beforeAll(async () => {
   peer('packet-manager').serve(
     busSubjects.service(PACKET_MANAGER_SERVICE, PACKET_MANAGER_METHODS.integrationRemove),
     integrationRemoveRequestSchema,
-    () => ({ isRestartNeeded: false }),
+    ({ vendorId: asked }) => {
+      if (isBundleGone) {
+        throw new NotFoundError(`${asked} was not installed by the platform`);
+      }
+
+      return { isRestartNeeded: false };
+    },
   );
 
   context = {
@@ -149,5 +159,22 @@ describe('removing an integration with a linked device', () => {
       .where(like(schema.registry.devices.kind, `${vendorId}/%`));
 
     expect(left).toEqual([]);
+  });
+
+  it('finishes a removal cut short after the bundle went, and then finds nothing', async () => {
+    isBundleGone = true;
+    await database.db
+      .insert(schema.registry.integrationVendors)
+      .values({ id: vendorId, version: '1.0.0' })
+      .onConflictDoNothing();
+
+    await expect(removeIntegration(context, vendorId)).resolves.toMatchObject({ devices: 0 });
+    await expect(
+      database.db
+        .select()
+        .from(schema.registry.integrationVendors)
+        .where(eq(schema.registry.integrationVendors.id, vendorId)),
+    ).resolves.toEqual([]);
+    await expect(removeIntegration(context, vendorId)).rejects.toThrow(NotFoundError);
   });
 });

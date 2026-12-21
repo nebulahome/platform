@@ -35,6 +35,7 @@ import {
   inspectedNetworkSchema,
   inspectedVolumeSchema,
   pullProgressSchema,
+  volumeUsageSchema,
   waitedContainerSchema,
   type ContainerStats,
   type EngineEvent,
@@ -59,6 +60,16 @@ const MAXIMUM_BODY_BYTES = 32 * 1024 * 1024;
 
 /** How long a container is given to stop before it is killed, in seconds. */
 const STOP_GRACE_SECONDS = 20;
+
+/**
+ * How long making or removing a container may take at least: a slow disk unpacks an image's layers
+ * for the first, and deletes the container's for the second. Given up on too early, the platform's
+ * own update would take a container Docker is still removing for one it cannot remove.
+ */
+const DISK_WORK_TIMEOUT_MS = 120_000;
+
+/** How long measuring every volume may take: Docker walks their files. */
+const VOLUME_USAGE_TIMEOUT_MS = 5 * 60_000;
 
 /** What calling the engine takes. */
 export type EngineOptions = {
@@ -416,7 +427,7 @@ export class DockerEngine {
       'POST',
       '/containers/create',
       `create ${name}`,
-      { query: { name }, body },
+      { query: { name }, body, timeoutMs: this.#diskWorkTimeoutMs },
     );
 
     return created.Id;
@@ -435,14 +446,17 @@ export class DockerEngine {
   }
 
   /**
-   * Removes a container, running or not. Its named volumes stay whatever is asked.
+   * Removes a container, running or not. Its named volumes stay whatever is asked, and so does an
+   * anonymous one it was given by name (`remove-with-volumes.ts`).
    *
    * @param id - Its id.
-   * @param removeVolumes - Whether the volumes Docker made for it alone go with it.
+   * @param removeVolumes - Whether the volumes Docker made for it alone go with it: always for a
+   *   container of the platform's own image, which declares three.
    */
   public async removeContainer(id: string, removeVolumes = false): Promise<void> {
     await this.#empty('DELETE', `/containers/${encodeURIComponent(id)}`, 'remove it', {
       query: { force: true, v: removeVolumes },
+      timeoutMs: this.#diskWorkTimeoutMs,
     });
   }
 
@@ -552,6 +566,26 @@ export class DockerEngine {
   }
 
   /**
+   * How large every volume is, measured now.
+   *
+   * @returns The bytes of each by name; one whose driver does not say is left out.
+   */
+  public async volumeSizes(): Promise<Map<string, number>> {
+    const usage = await this.#json(volumeUsageSchema, 'GET', '/system/df', 'measure the volumes', {
+      query: { type: 'volume' },
+      timeoutMs: VOLUME_USAGE_TIMEOUT_MS,
+    });
+
+    return new Map(
+      usage.Volumes.flatMap((volume) =>
+        volume.UsageData === undefined || volume.UsageData === null || volume.UsageData.Size < 0
+          ? []
+          : [[volume.Name, volume.UsageData.Size] as const],
+      ),
+    );
+  }
+
+  /**
    * Waits until a container stops.
    *
    * @param id - Its id.
@@ -629,6 +663,15 @@ export class DockerEngine {
         yield parsed.data;
       }
     }
+  }
+
+  /**
+   * How long making or removing a container may take.
+   *
+   * @returns The usual timeout, when that is longer.
+   */
+  get #diskWorkTimeoutMs(): number {
+    return Math.max(this.#options.timeoutMs, DISK_WORK_TIMEOUT_MS);
   }
 
   /**

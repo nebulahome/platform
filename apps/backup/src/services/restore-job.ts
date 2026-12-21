@@ -92,10 +92,10 @@ export type RestoreJobContext = {
   /**
    * The containers that keep their data in the folders a restore swaps - the integrations', the
    * compose projects', the owner's installs: stopped before the swap and started after it, the
-   * ones the archive has and Docker does not made again. Best effort - a machine without Docker
-   * has none, and the restore does not wait on one that does not answer.
+   * ones the archive has and Docker does not made again. A machine without Docker has none.
    */
   readonly managedContainers: {
+    /** Stops them; throws when one may still be running, and the restore stops there. */
     readonly suspend: () => Promise<void>;
     readonly resume: () => Promise<void>;
 
@@ -669,7 +669,7 @@ export async function restoreArchive(
         );
       } catch (error: unknown) {
         context.logger.error({ err: error }, 'The named volumes were not written back');
-        volumeMessage = `The named volumes of the containers were not all written back: ${errorMessage(error)}`;
+        volumeMessage = `The named volumes of the containers were not all written back: ${errorMessage(error)}. Restore the same backup again to write them back`;
       }
     }
 

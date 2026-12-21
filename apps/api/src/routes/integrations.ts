@@ -59,6 +59,9 @@ const vendorParamsSchema = z.object({ vendorId: z.string().min(1).max(64) });
 /** Which integration of the Hub a request is about: a vendor's id, as the Hub's paths take it. */
 const catalogueParamsSchema = z.object({ vendorId: z.string().regex(VENDOR_ID_PATTERN) });
 
+/** `DELETE /integrations/vendors/:vendorId`: whether what its containers kept goes too. */
+const removeQuerySchema = z.object({ data: z.stringbool().default(false) });
+
 /** Which account of which vendor a request is about. */
 const accountParamsSchema = vendorParamsSchema.extend({
   accountId: z.string().min(1).max(128),
@@ -233,11 +236,13 @@ export function registerIntegrationRoutes(
     {
       method: 'DELETE',
       url: '/integrations/vendors/:vendorId',
-      summary: 'Remove an integration: its devices, accounts and settings, then its bundle',
+      summary:
+        'Remove an integration: its devices, accounts, settings, bundle and containers - and what its containers kept with `data=true`',
       tag: 'Integrations',
       permission: 'integration:install',
       successStatus: 200,
       params: catalogueParamsSchema,
+      query: removeQuerySchema,
       response: integrationRemovedSchema,
     },
 
@@ -259,7 +264,11 @@ export function registerIntegrationRoutes(
           resourceId: route.params.vendorId,
         },
         async () =>
-          removeIntegration(forRequest(context, route.request.traceId), route.params.vendorId),
+          removeIntegration(
+            forRequest(context, route.request.traceId),
+            route.params.vendorId,
+            route.query.data,
+          ),
         (removed) => ({ devices: removed.devices, accounts: removed.accounts }),
       );
     },

@@ -12,7 +12,7 @@
  * `DEVICE_UNAVAILABLE` while it is away, which is the truth.
  */
 import { BusClient, connectBus, type BusConnection } from '@nebulahome/bus';
-import { loadConfigOrExit, resolveDataLayout } from '@nebulahome/config';
+import { loadConfigOrExit, notifyReady, resolveDataLayout } from '@nebulahome/config';
 import {
   busSubjects,
   ERROR_CODES,
@@ -433,6 +433,7 @@ async function start(): Promise<void> {
     { host: config.API_HOST, port: config.API_PORT, bus: client !== undefined },
     'Listening',
   );
+  notifyReady();
 
   let isStopping = false;
 

@@ -536,7 +536,39 @@ describe('a vendor page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Bambu Lab' }));
 
     await waitFor(() => {
-      expect(removeIntegration).toHaveBeenCalledWith('bambu-lab');
+      expect(removeIntegration).toHaveBeenCalledWith('bambu-lab', false);
+    });
+    // It runs no container: there is nothing more to keep or delete.
+    expect(screen.queryByRole('switch', { name: /its containers kept/u })).toBeNull();
+  });
+
+  it('asks whether what the containers kept goes too, and keeps it unless told', async () => {
+    vi.mocked(fetchVendor).mockResolvedValue({
+      ...BAMBU,
+      origin: 'installed',
+      containers: [{ id: 'bridge', name: 'Bridge', image: 'example/bridge', minVersion: '1.0.0' }],
+    } as unknown as IntegrationVendorView);
+    vi.mocked(fetchDevices).mockResolvedValue([]);
+    vi.mocked(removeIntegration).mockResolvedValue({
+      devices: 0,
+      accounts: 0,
+      isRestartNeeded: false,
+    });
+    renderPage('bambu-lab', ['integration:install']);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }));
+
+    const confirm = await screen.findByRole('dialog', { name: 'Remove Bambu Lab?' });
+
+    expect(confirm.textContent).toContain('The container it runs');
+    expect(confirm.textContent).toContain('Their data is kept');
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Delete what its containers kept, too' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Bambu Lab' }));
+
+    await waitFor(() => {
+      expect(removeIntegration).toHaveBeenLastCalledWith('bambu-lab', true);
     });
   });
 });

@@ -10,7 +10,7 @@
  * until it appears (ARCHITECTURE.md 7.4).
  */
 import { connectBus } from '@nebulahome/bus';
-import { loadConfigOrExit } from '@nebulahome/config';
+import { loadConfigOrExit, notifyReady } from '@nebulahome/config';
 import { EXIT_CODES, isNebulaError, ERROR_CODES } from '@nebulahome/contracts';
 import { assertSchemaVersion, createDatabase } from '@nebulahome/db';
 import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logging';
@@ -86,6 +86,7 @@ async function start(): Promise<void> {
   const service = new CoreService({ config, db: database.db, bus, logger });
 
   await service.start();
+  notifyReady();
 
   let isStopping = false;
 

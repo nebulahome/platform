@@ -1,5 +1,5 @@
 /**
- * System › Software (board N-Settings-System, docs/releases-and-updates.md 4): every update -
+ * System › Software (board N-Settings-System, ARCHITECTURE.md 14): every update -
  * Nebula Home, packages, integrations - in a card per component, each with its own settings:
  * automatic updates and when (packages and integrations only), the release channel, Back up
  * first. Then Restart and developer mode, which for now offers the Dev channel and nothing else.

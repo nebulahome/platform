@@ -106,14 +106,18 @@ export async function installIntegration(
 }
 
 /**
- * Removes an integration: its devices, accounts and settings, then its bundle.
+ * Removes an integration: its devices, accounts and settings, its bundle and its containers.
  *
  * @param vendorId - The vendor.
+ * @param isDataRemoved - Whether what its containers kept goes too.
  * @returns How many devices and accounts went with it.
  */
-export async function removeIntegration(vendorId: string): Promise<IntegrationRemoved> {
+export async function removeIntegration(
+  vendorId: string,
+  isDataRemoved: boolean,
+): Promise<IntegrationRemoved> {
   return apiRequest(
-    `/integrations/vendors/${encodeURIComponent(vendorId)}`,
+    `/integrations/vendors/${encodeURIComponent(vendorId)}?data=${String(isDataRemoved)}`,
     integrationRemovedSchema,
     { method: 'DELETE' },
   );

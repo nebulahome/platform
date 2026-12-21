@@ -38,7 +38,7 @@ export const coreEnvSchema = runtimeEnvSchema
 
     /**
      * How long a command waits for its package or integration to finish updating before it fails
-     * as an unreachable device would (docs/releases-and-updates.md 4).
+     * as an unreachable device would (ARCHITECTURE.md 14).
      */
     CORE_UPDATE_WAIT_MS: z.coerce.number().int().min(0).max(600_000).default(120_000),
 

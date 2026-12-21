@@ -1,5 +1,5 @@
 /**
- * Settings › Maintenance's list of updates (docs/releases-and-updates.md 4): Nebula Home from the
+ * Settings › Software's list of updates (ARCHITECTURE.md 14): Nebula Home from the
  * supervisor's GitHub check, the packages and the integrations from the packet-manager's indexes,
  * gathered into one list; and the round of updates the packet-manager runs, backup first.
  *

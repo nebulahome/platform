@@ -3,6 +3,7 @@
 # other services and writes every folder of the data directory. Two connections: its own role's,
 # and the superuser's for the dump and the restore (DATABASE.md 15).
 . /etc/s6-overlay/scripts/nebula-env
+nebula_ready_file backup
 
 DATABASE_URL="$(nebula_database_url nebula_backup)"
 NEBULA_BACKUP_DATABASE_URL="$(nebula_database_url nebula)"

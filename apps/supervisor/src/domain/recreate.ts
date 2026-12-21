@@ -75,37 +75,43 @@ function ownAliases(aliases: readonly string[], container: InspectedContainer): 
 }
 
 /**
- * The host's side of the container, with its anonymous volumes named.
+ * The new container's side of the host, with the volumes of the old one it does not mount itself.
  *
  * A volume the image declares and nobody named - PostgreSQL's data - is mounted by Docker under a
  * random name that only the old container knows. Left out, the new container would get an empty
  * one, and the data would stay behind with the container being removed. So every volume the old
- * container has is mounted into the new one by name, unless the owner's own binds already mount
- * something there.
+ * container has is mounted into the new one by name, unless its own binds already mount something
+ * there.
  *
- * @param container - The old container.
- * @returns Its host configuration, with those volumes added.
+ * @param mounts - The old container's mounts to carry over.
+ * @param hostConfig - The new container's host configuration.
+ * @returns It, with those volumes added.
  */
-function withAnonymousVolumes(container: InspectedContainer): JsonObject {
-  const host = { ...(container.HostConfig as JsonObject) };
+export function withCarriedVolumes(
+  mounts: InspectedContainer['Mounts'],
+  hostConfig: JsonObject,
+): JsonObject {
+  const host = { ...hostConfig };
   const binds = Array.isArray(host['Binds']) ? (host['Binds'] as string[]) : [];
-  const mounts = Array.isArray(host['Mounts']) ? (host['Mounts'] as JsonObject[]) : [];
+  const declared = Array.isArray(host['Mounts']) ? (host['Mounts'] as JsonObject[]) : [];
   const covered = new Set([
     ...binds.map((bind) => bind.split(':')[1] ?? ''),
-    ...mounts.map((mount) => (typeof mount['Target'] === 'string' ? mount['Target'] : '')),
+    ...declared.map((mount) => (typeof mount['Target'] === 'string' ? mount['Target'] : '')),
   ]);
-  const kept = container.Mounts.filter(
-    (mount) =>
-      mount.Type === 'volume' && mount.Name !== undefined && !covered.has(mount.Destination),
-  ).map((mount) => ({
-    Type: 'volume',
-    Source: mount.Name ?? '',
-    Target: mount.Destination,
-    ReadOnly: mount.RW === false,
-  }));
+  const carried = mounts
+    .filter(
+      (mount) =>
+        mount.Type === 'volume' && mount.Name !== undefined && !covered.has(mount.Destination),
+    )
+    .map((mount) => ({
+      Type: 'volume',
+      Source: mount.Name ?? '',
+      Target: mount.Destination,
+      ReadOnly: mount.RW === false,
+    }));
 
-  if (kept.length > 0) {
-    host['Mounts'] = [...mounts, ...kept];
+  if (carried.length > 0) {
+    host['Mounts'] = [...declared, ...carried];
   }
 
   return host;
@@ -172,7 +178,10 @@ export function planRecreate(
     body['Healthcheck'] = healthcheck;
   }
 
-  body['HostConfig'] = withAnonymousVolumes(container);
+  body['HostConfig'] = withCarriedVolumes(
+    container.Mounts,
+    container.HostConfig as unknown as JsonObject,
+  );
 
   const mode = container.HostConfig.NetworkMode ?? 'default';
   const attached = Object.entries(container.NetworkSettings.Networks);

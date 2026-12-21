@@ -3,6 +3,7 @@
 # its child, as `nebula`, with the package's own folder and the bus; a package's containers are
 # the supervisor's to run.
 . /etc/s6-overlay/scripts/nebula-env
+nebula_ready_file packet-manager
 
 DATABASE_URL="$(nebula_database_url nebula_packet_manager)"
 export DATABASE_URL NEBULA_SECRETS_KEY

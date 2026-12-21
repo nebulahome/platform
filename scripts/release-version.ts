@@ -1,5 +1,5 @@
 /**
- * The next release's version, from the tags already made (docs/releases-and-updates.md 3).
+ * The next release's version, from the tags already made (ARCHITECTURE.md 11).
  *
  * CalVer `YYYY.M.N`, the month without a leading zero, `N` from 0 each month; a dev build is
  * `YYYY.M.N-alpha.K`, a beta `YYYY.M.N-beta.K` (SemVer orders alpha < beta < release). A version is

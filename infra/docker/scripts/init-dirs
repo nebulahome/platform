@@ -55,6 +55,11 @@ done
 chown nebula:nebula /var/cache/nebula-node/nebula
 chown nebula-api:nebula-api /var/cache/nebula-node/api
 
+# Where each service says that it serves (nebula-env): of several users, so writable by all, and
+# sticky, so none removes another's.
+mkdir -p /run/nebula-ready
+chmod 1777 /run/nebula-ready
+
 # Inside those, by `nebula`. `hub/thread` holds the border router's otbr.conf, which the hub writes
 # and the `otbr` service reads.
 s6-setuidgid nebula mkdir -p "$data/hub/integrations" "$data/hub/thread" "$data/proxy/tls"

@@ -1,7 +1,7 @@
 /**
  * Startup-time loading and validation of environment configuration.
  *
- * This is the only module in the platform allowed to read `process.env`; everywhere else
+ * With `readiness.ts`, the only module in the platform allowed to read `process.env`; everywhere else
  * configuration arrives as an already-validated typed value (RULES.md 11). A service that
  * cannot be configured correctly must not start at all, so both entry points here fail loudly
  * rather than returning a partial object.

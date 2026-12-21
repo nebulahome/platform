@@ -10,7 +10,7 @@
  * a loud failure now beats writing to a column that does not exist.
  */
 import { connectBus } from '@nebulahome/bus';
-import { loadConfigOrExit } from '@nebulahome/config';
+import { loadConfigOrExit, notifyReady } from '@nebulahome/config';
 import { ERROR_CODES, EXIT_CODES, isNebulaError } from '@nebulahome/contracts';
 import { assertSchemaVersion, createDatabase } from '@nebulahome/db';
 import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logging';
@@ -98,7 +98,8 @@ async function start(): Promise<void> {
     matter: openMatterFabric,
   });
 
-  await service.start();
+  // Told before its instances have started: one waits on a device, which may not answer.
+  await service.start(notifyReady);
 
   let isStopping = false;
 

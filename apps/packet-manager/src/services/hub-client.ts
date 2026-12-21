@@ -15,8 +15,9 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 
 import {
-  NotFoundError,
+  errorMessage,
   HUB_LOGO_MAXIMUM_BYTES,
+  NotFoundError,
   UpstreamError,
   type HubItemKind,
   type HubLogoReply,
@@ -644,7 +645,7 @@ export class CommunityHubClient {
         signal: AbortSignal.timeout(HUB_TIMEOUT_MS),
       });
     } catch (error: unknown) {
-      const why = error instanceof Error ? error.message : String(error);
+      const why = errorMessage(error);
 
       throw new UpstreamError(
         `The Community Hub could not be reached at ${url}: ${clip(why, 200)}`,

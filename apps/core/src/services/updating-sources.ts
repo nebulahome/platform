@@ -1,5 +1,5 @@
 /**
- * The packages and integrations being updated now (docs/releases-and-updates.md 4), as the
+ * The packages and integrations being updated now (ARCHITECTURE.md 14), as the
  * packet-manager and `hub` announce them on `nebula.v1.event.update`.
  *
  * While a source updates, its entities say so and a command to one of them waits for the update

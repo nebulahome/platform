@@ -2,7 +2,8 @@
  * The ⋮ of an integration's page: updating its bundle to what the integrations index has,
  * reinstalling a rebuild from the local folder, and removing the integration - with everything
  * that came in through it, after the owner sees what that is: what stops working with its devices
- * gone, and the aliases reading one of them, which hold it back.
+ * gone, and the aliases reading one of them, which hold it back. One that runs containers takes them
+ * with it, and what they kept - a Zigbee network's pairings - only when the owner says so.
  *
  * Only for a vendor the platform installed, and only for who may install: a copy under
  * development - read from the hub's development folder - has nothing to update or take away
@@ -13,7 +14,15 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { IntegrationVendorView } from '@nebulahome/contracts';
-import { Button, FormMessage, Modal, OverflowMenu, toast, type MenuItem } from '@nebulahome/ui';
+import {
+  Button,
+  FormMessage,
+  Modal,
+  OverflowMenu,
+  Switch,
+  toast,
+  type MenuItem,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -42,6 +51,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
   const canInstall = useSession((state) => state.can('integration:install'));
   const navigate = useNavigate();
   const [isConfirming, setConfirming] = useState(false);
+  const [isDataRemoved, setDataRemoved] = useState(false);
   const preview = useRemovalPreview(isConfirming ? deviceIds : null);
   const removal = preview.data;
   const isBlocked = (removal?.blockedBy.aliases.length ?? 0) > 0;
@@ -60,6 +70,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
 
   const update = vendor.update;
   const accounts = vendor.accounts.length;
+  const containers = vendor.containers.length;
   const items: MenuItem[] = [
     ...(update?.hasUpdate === true && update.latestVersion !== null
       ? [
@@ -105,6 +116,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
       /** Asks first: removing takes the devices with it. */
       onSelect: () => {
         remove.reset();
+        setDataRemoved(false);
         setConfirming(true);
       },
     },
@@ -146,7 +158,7 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
               isBusy={remove.isPending}
               disabled={isBlocked || preview.isLoading}
               onClick={() => {
-                remove.mutate(vendor.id);
+                remove.mutate({ vendorId: vendor.id, isDataRemoved });
               }}
             >
               {t('library.vendorInstallActions.removeName2', 'Remove {{name}}', {
@@ -188,7 +200,47 @@ export function VendorInstallMenu(props: VendorInstallMenuProps) {
           <li>
             {t('library.vendorInstallActions.itsSettingsAndIts', 'Its settings, and its bundle')}
           </li>
+          {containers === 0 ? null : (
+            <li>
+              {t('library.vendorInstallActions.containersItRuns', {
+                count: containers,
+                defaultValue_one: 'The container it runs',
+                defaultValue_other: 'The {{count}} containers it runs',
+              })}
+            </li>
+          )}
         </ul>
+        {containers === 0 ? null : (
+          <div className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-3 text-ui">
+              <span aria-hidden="true">
+                {t(
+                  'library.vendorInstallActions.deleteWhatContainersKept',
+                  'Delete what its containers kept, too',
+                )}
+              </span>
+              <Switch
+                label={t(
+                  'library.vendorInstallActions.deleteWhatContainersKept',
+                  'Delete what its containers kept, too',
+                )}
+                isOn={isDataRemoved}
+                onChange={setDataRemoved}
+              />
+            </div>
+            <p className="text-caption text-foreground-subtle">
+              {isDataRemoved
+                ? t(
+                    'library.vendorInstallActions.containerDataIsDeleted',
+                    'Their data is deleted: installing it again starts from nothing.',
+                  )
+                : t(
+                    'library.vendorInstallActions.containerDataIsKept',
+                    'Their data is kept: installing it again picks up where it left off.',
+                  )}
+            </p>
+          </div>
+        )}
         <RemovalBody removal={removal} asked={deviceIds} />
         {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
       </Modal>

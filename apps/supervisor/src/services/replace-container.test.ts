@@ -8,7 +8,7 @@ import { createLogger } from '@nebulahome/logging';
 
 import type { DockerEngine } from '../docker/engine.js';
 
-import { replaceContainer } from './replace.js';
+import { replaceContainer } from './replace-container.js';
 
 /**
  * An engine whose new containers end up as said, recording each call.

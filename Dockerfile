@@ -5,14 +5,23 @@
 #
 #   docker compose -f infra/docker-compose.yml up -d --build     (pnpm docker:up)
 #
-# Four stages: `otbr` compiles the OpenThread Border Router; `build` compiles the workspace and
-# prunes it to what runs; `test` is `build` with the PostgreSQL client, for the integration tests
-# that need pg_dump; `runtime` is the TimescaleDB image with Node, NATS, the border router and s6
-# added, and the pruned workspace in /app.
+# The stages: `otbr` compiles the OpenThread Border Router; `build` compiles the workspace;
+# `dependencies` installs what it runs with; `test` is `build` with the PostgreSQL client, for the
+# integration tests that need pg_dump; `timescale` is the TimescaleDB image without the versions no
+# house is on; `runtime` is that, with Node, NATS, the border router and s6 added, and the workspace
+# in /app.
+#
+# What a house downloads is as much a concern here as what runs: a layer changes only when what is
+# in it does, so an update is the platform's own code and little else.
 
 ARG NODE_IMAGE=node:22-alpine3.23
 ARG TIMESCALE_IMAGE=timescale/timescaledb:2.29.2-pg16
 ARG NATS_IMAGE=nats:2.14.6-alpine
+# The TimescaleDB versions the image ships, of the dozens in the image it is made from (400 MB of the
+# download): the one a new house is made with, and those of earlier releases of Nebula Home, which
+# a house updating from them is on until `init-db` brings it up. When TIMESCALE_IMAGE moves, add the
+# new version and keep the old ones.
+ARG TIMESCALE_VERSIONS="2.29.2"
 # The Alpine release the TimescaleDB image is built on (its /etc/alpine-release): what is compiled
 # here links against the same musl and libstdc++ the runtime has.
 ARG ALPINE_IMAGE=alpine:3.23.5
@@ -61,9 +70,9 @@ RUN cmake -S . -B build -G Ninja \
     DESTDIR=/out cmake --install build --strip
 
 # ---------------------------------------------------------------------------------------------
-# build: install, compile, prune
+# build: install, compile, and sort what runs from what it runs with
 # ---------------------------------------------------------------------------------------------
-FROM ${NODE_IMAGE} AS build
+FROM ${NODE_IMAGE} AS toolchain
 
 ENV HUSKY=0 \
     CI=true \
@@ -71,6 +80,8 @@ ENV HUSKY=0 \
     PATH=/pnpm:$PATH
 
 RUN corepack enable && corepack prepare pnpm@11.20.0 --activate
+
+FROM toolchain AS build
 
 WORKDIR /src
 
@@ -87,30 +98,49 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prefer-offline && \
     pnpm build
 
-# The tree that runs: the same layout, installed afresh with production dependencies only - the
-# web-ui's are left out, it is served as built files, and so are the integration SDK's: the hub
-# reads only its package.json, the contract's version, and its builder is an author's tool - and
-# each package's built output with the files it reads at runtime: the migrations and the icon
-# catalogue. No package and no integration ships in the image: packet-manager installs them, the
-# house's MQTT broker among them.
-RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
-    mkdir -p /app && \
-    cp package.json pnpm-lock.yaml pnpm-workspace.yaml /app/ && \
+# /out/app: the tree that runs, without its dependencies - each workspace's built output with the
+# files it reads at runtime, the migrations and the icon catalogue. No package and no integration
+# ships in the image: packet-manager installs them.
+#
+# /out/manifests: what the dependencies are installed from, every package.json without its version.
+# A release changes the version of them all and seldom a dependency: left in, each release would
+# make the dependencies' layer anew, and every house download it again.
+RUN mkdir -p /out/app /out/manifests && \
+    cp package.json pnpm-workspace.yaml /out/app/ && \
+    cp pnpm-lock.yaml pnpm-workspace.yaml /out/manifests/ && \
     for dir in apps/* packages/*; do \
       [ -f "$dir/package.json" ] || continue; \
-      mkdir -p "/app/$dir" && cp "$dir/package.json" "/app/$dir/"; \
+      mkdir -p "/out/app/$dir" && cp "$dir/package.json" "/out/app/$dir/"; \
+      if [ -d "$dir/dist" ]; then cp -a "$dir/dist" "/out/app/$dir/"; fi; \
     done && \
-    cd /app && \
+    cp -a packages/db/migrations /out/app/packages/db/ && \
+    cp packages/icons/catalogue.json /out/app/packages/icons/ && \
+    (cd /out/app/packages && rm -rf ui eslint-config prettier-config tsconfig) && \
+    node -e ' \
+      const { mkdirSync, readFileSync, writeFileSync } = require("node:fs"); \
+      const { dirname } = require("node:path"); \
+      for (const file of process.argv.slice(1)) { \
+        const { version, ...manifest } = JSON.parse(readFileSync(file, "utf8")); \
+        mkdirSync(dirname(`/out/manifests/${file}`), { recursive: true }); \
+        writeFileSync(`/out/manifests/${file}`, JSON.stringify(manifest)); \
+      }' package.json apps/*/package.json packages/*/package.json
+
+# ---------------------------------------------------------------------------------------------
+# dependencies: what the platform runs with
+# ---------------------------------------------------------------------------------------------
+# Production dependencies only, in the workspace's own layout. Left out: the web-ui's, served as
+# built files; the integration SDK's - the hub reads only its package.json, the contract's version,
+# and its builder is an author's tool; and the lint rules', which are the workspace's own
+# `dependencies` and would bring ESLint and TypeScript along.
+FROM toolchain AS dependencies
+
+WORKDIR /app
+COPY --from=build /out/manifests ./
+RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prefer-offline --prod --ignore-scripts \
       --filter '!@nebulahome/web-ui' --filter '!@nebulahome/ui' \
-      --filter '!@nebulahome/integration-sdk' && \
-    cd /src && \
-    for dir in apps/* packages/*; do \
-      if [ -d "$dir/dist" ]; then cp -a "$dir/dist" "/app/$dir/"; fi; \
-    done && \
-    cp -a packages/db/migrations /app/packages/db/ && \
-    cp packages/icons/catalogue.json /app/packages/icons/ && \
-    rm -rf /app/packages/ui /app/pnpm-lock.yaml
+      --filter '!@nebulahome/integration-sdk' --filter '!@nebulahome/eslint-config' && \
+    (cd packages && rm -rf ui eslint-config prettier-config tsconfig) && rm pnpm-lock.yaml
 
 # ---------------------------------------------------------------------------------------------
 # test: the build with the PostgreSQL client, for the backup's integration tests
@@ -122,9 +152,42 @@ RUN --mount=type=cache,id=pnpm-store,target=/pnpm/store \
     pnpm install --frozen-lockfile --prefer-offline
 
 # ---------------------------------------------------------------------------------------------
+# timescale: the database's image, with the TimescaleDB versions a house may be on
+# ---------------------------------------------------------------------------------------------
+FROM ${TIMESCALE_IMAGE} AS timescale
+
+ARG TIMESCALE_VERSIONS
+
+# `timescaledb-<version>.so`, `timescaledb-tsl-<version>.so`; `timescaledb--<version>.sql`, and
+# `timescaledb--<from>--<to>.sql` between two. The last line refuses a list without the version a new
+# house is made with.
+RUN set -eu; \
+    ships() { case " $TIMESCALE_VERSIONS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }; \
+    cd "$(pg_config --pkglibdir)"; \
+    for file in timescaledb-*.so; do \
+      version="${file#timescaledb-}"; version="${version#tsl-}"; \
+      ships "${version%.so}" || rm "$file"; \
+    done; \
+    cd "$(pg_config --sharedir)/extension"; \
+    for file in timescaledb--*.sql; do \
+      versions="${file#timescaledb--}"; versions="${versions%.sql}"; \
+      { ships "${versions%%--*}" && ships "${versions##*--}"; } || rm "$file"; \
+    done; \
+    test -f "timescaledb--$(sed -n "s/^default_version = '\(.*\)'$/\1/p" timescaledb.control).sql"
+
+# ---------------------------------------------------------------------------------------------
 # runtime
 # ---------------------------------------------------------------------------------------------
-FROM ${TIMESCALE_IMAGE} AS runtime
+# On nothing, with the database's files copied in: made on its image, the versions removed above
+# would still be downloaded, in the layers below. What the image said besides its files is said here.
+FROM scratch AS runtime
+
+COPY --from=timescale / /
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    LANG=en_US.utf8 \
+    PG_MAJOR=16
+STOPSIGNAL SIGINT
+WORKDIR /
 
 ARG S6_OVERLAY_VERSION=3.2.1.0
 ARG TARGETARCH
@@ -138,8 +201,7 @@ COPY --from=otbr /out/usr/local/sbin/otbr-agent /out/usr/local/sbin/ot-ctl /usr/
 
 # libstdc++ for Node; cifs-utils and nfs-utils for the backup's network locations; openssl for
 # the generated keys and certificate; tzdata so a TZ is honoured; the Docker command line and its
-# compose plugin, which the supervisor runs the owner's compose projects with. The house's MQTT
-# broker is not here: it is a package, `mqtt`, which packet-manager installs and runs. nftables and
+# compose plugin, which the supervisor runs the owner's compose projects with. nftables and
 # conntrack-tools are netwatch's: the firewall reads connections and sets its rules with them.
 RUN apk add --no-cache libstdc++ libgcc cifs-utils nfs-utils openssl tzdata xz \
     docker-cli docker-cli-compose nftables conntrack-tools
@@ -171,7 +233,9 @@ RUN addgroup -S -g 1000 nebula && adduser -S -D -H -u 1000 -G nebula nebula && \
 RUN addgroup -S -g 1001 nebula-api && adduser -S -D -H -u 1001 -G nebula-api nebula-api && \
     addgroup nebula-api nebula
 
-COPY --from=build /app /app
+# The dependencies first: a release leaves this layer as it was, and the next holds its own code.
+COPY --from=dependencies /app /app
+COPY --from=build /out/app /app
 COPY infra/docker/s6-rc.d /etc/s6-overlay/s6-rc.d
 COPY infra/docker/scripts /etc/s6-overlay/scripts
 COPY infra/docker/bin /usr/local/bin
@@ -185,7 +249,7 @@ RUN chmod +x /etc/s6-overlay/scripts/* /usr/local/bin/nebula-* \
              /etc/s6-overlay/s6-rc.d/*/run /etc/s6-overlay/s6-rc.d/*/finish 2>/dev/null || true; \
     node --version
 
-# The release, given by `pnpm release:*` (docs/releases-and-updates.md). Last, so a new version
+# The release, given by `pnpm release:*` (scripts/release.ts). Last, so a new version
 # rebuilds nothing above it. The label is how the supervisor reads a pulled image's version, the
 # file how every service reads its own: a file of the image, never a variable, which a container
 # keeps from whoever made it (packages/config, imageVersion).
@@ -195,8 +259,8 @@ LABEL org.opencontainers.image.version=$NEBULA_VERSION \
 RUN printf '%s\n' "$NEBULA_VERSION" > /app/VERSION
 
 # S6_KILL_GRACETIME is waited out in full on every stop, after s6 has already stopped every
-# service in order: it is only for a stray process, and three seconds (s6-overlay's default) keep
-# a restart from sitting idle. S6_SERVICES_GRACETIME is how long each service has to stop.
+# service in order: it is only for a stray process, and one second keeps a restart from sitting
+# idle. S6_SERVICES_GRACETIME is how long each service has to stop.
 ENV PATH=/command:$PATH \
     NODE_ENV=production \
     LOG_LEVEL=info \
@@ -213,7 +277,7 @@ ENV PATH=/command:$PATH \
     PROXY_HTTPS_PORT=8443 \
     PROXY_TLS_MODE=self-signed \
     S6_BEHAVIOUR_IF_STAGE2_FAILS=2 \
-    S6_KILL_GRACETIME=3000 \
+    S6_KILL_GRACETIME=1000 \
     S6_SERVICES_GRACETIME=15000 \
     S6_CMD_WAIT_FOR_SERVICES_MAXTIME=0
 
@@ -222,8 +286,9 @@ VOLUME ["/data", "/var/lib/postgresql/data", "/var/lib/nats"]
 EXPOSE 8080 8443 1883
 
 # Every service, not just the proxy (infra/docker/bin/nebula-healthcheck); ten minutes on a first
-# start, for a long migration - a check that passes ends them early.
-HEALTHCHECK --interval=30s --timeout=10s --start-period=600s --retries=3 \
+# start, for a long migration - a check that passes ends them early, and until one does it is asked
+# every two seconds (Docker 25 or newer): an update waits on it.
+HEALTHCHECK --interval=30s --timeout=10s --start-period=600s --start-interval=2s --retries=3 \
   CMD ["/usr/local/bin/nebula-healthcheck"]
 
 ENTRYPOINT ["/init"]

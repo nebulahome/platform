@@ -187,7 +187,7 @@ export function servePacketManager(
     client.serve(
       subject(PACKET_MANAGER_METHODS.integrationRemove),
       integrationRemoveRequestSchema,
-      async (request) => integrations.remove(request.vendorId),
+      async (request) => integrations.remove(request.vendorId, request.isDataRemoved),
     ),
     client.serve(
       subject(PACKET_MANAGER_METHODS.integrationUpdates),

@@ -107,6 +107,7 @@ describe('PlatformUpdates', () => {
     const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'nebula-'));
     const told: PlatformEvent[] = [];
     let exit: (code: number) => void = () => undefined;
+    const removeContainer = vi.fn(async () => Promise.resolve());
     const engine = {
       pull: vi.fn(async () => Promise.resolve()),
       inspectImage: vi.fn(async () =>
@@ -115,6 +116,7 @@ describe('PlatformUpdates', () => {
         }),
       ),
       createContainer: vi.fn(async () => Promise.resolve('updater-id')),
+      removeContainer,
       control: vi.fn(async () => Promise.resolve()),
       wait: vi.fn(
         async () =>
@@ -157,6 +159,8 @@ describe('PlatformUpdates', () => {
     await vi.waitFor(() => {
       expect(told.at(-1)).toEqual({ operation: null });
     });
+    // Docker would start it again, and it would stop this version for an update given up.
+    expect(removeContainer).toHaveBeenCalledWith('updater-id', true);
     await expect(platform.releases(false)).resolves.toMatchObject({
       refusal: null,
       lastUpdate: { status: 'failed', toVersion: '2026.11.0' },

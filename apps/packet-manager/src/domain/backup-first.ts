@@ -1,5 +1,5 @@
 /**
- * Whether a round of updates may skip its backup (docs/releases-and-updates.md 4): the last one
+ * Whether a round of updates may skip its backup (ARCHITECTURE.md 14): the last one
  * made its archive, finished less than five minutes ago and took every part a backup takes now.
  */
 import type { BackupSection } from '@nebulahome/contracts';

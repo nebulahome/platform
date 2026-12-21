@@ -6,7 +6,7 @@
  * or mount a share; elsewhere it still backs up to a folder, and says what it cannot do.
  */
 import { BusClient, connectBus } from '@nebulahome/bus';
-import { loadConfigOrExit } from '@nebulahome/config';
+import { loadConfigOrExit, notifyReady } from '@nebulahome/config';
 import { ERROR_CODES, EXIT_CODES, isNebulaError } from '@nebulahome/contracts';
 import { assertSchemaVersion, createDatabase } from '@nebulahome/db';
 import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logging';
@@ -80,6 +80,7 @@ async function start(): Promise<void> {
 
   await service.start(() => serveBackup(client, service));
   logger.info('Backup is serving');
+  notifyReady();
 
   let isStopping = false;
 

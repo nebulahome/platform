@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -31,6 +32,7 @@ import { sealSecret } from '@nebulahome/db';
 import { createLogger } from '@nebulahome/logging';
 
 import { packetManagerEnvSchema } from '../config.js';
+import { ArchiveStore } from '../services/archives.js';
 import { CommunityHubClient } from '../services/hub-client.js';
 import { PackageIndexClient } from '../services/index-client.js';
 import { LocalPackageReleases } from '../services/local-releases.js';
@@ -101,6 +103,9 @@ type SetUpOptions = {
 
   /** The entities an alias reads: `core` refuses to release the package they are of. */
   readonly readByAliases?: readonly string[];
+
+  /** What a release's archive answers, in place of its bytes. */
+  readonly archive?: () => Promise<Response>;
 };
 
 /** A logo the Hub serves, as a PNG's first bytes are enough for. */
@@ -174,7 +179,9 @@ async function setUp(options: SetUpOptions = {}): Promise<{
   work: string;
   again: () => PackageManager;
   reconciled: unknown[];
+  removed: unknown[];
   hubAsked: string[];
+  archivesAsked: string[];
 }> {
   const work = await scratch();
 
@@ -270,6 +277,7 @@ async function setUp(options: SetUpOptions = {}): Promise<{
     );
   };
   const hubAsked: string[] = [];
+  const archivesAsked: string[] = [];
   const transport = new FakeTransport();
   const platform = new BusClient({ transport, source: 'core', logger });
   const store = memoryStore();
@@ -299,6 +307,18 @@ async function setUp(options: SetUpOptions = {}): Promise<{
       reconciled.push(request);
 
       return { containers: [] };
+    },
+  );
+
+  const removed: unknown[] = [];
+
+  platform.serve(
+    busSubjects.service(SUPERVISOR_SERVICE, SUPERVISOR_METHODS.removeManaged),
+    z.unknown(),
+    (request) => {
+      removed.push(request);
+
+      return { ok: true };
     },
   );
   platform.serve(busSubjects.service(HUB_SERVICE, HUB_CATALOGUE_METHOD), z.unknown(), () => ({
@@ -347,7 +367,14 @@ async function setUp(options: SetUpOptions = {}): Promise<{
       runner,
       packagesDir: path.join(work, 'data', 'packages'),
       cacheDir: path.join(work, 'data', 'cache', 'packages'),
-      fetch,
+      archives: new ArchiveStore(path.join(work, 'data', 'cache', 'packages', '.archives'), {
+        timeoutMs: 5000,
+        fetch: (input, init) => {
+          archivesAsked.push(String(input instanceof Request ? input.url : input));
+
+          return options.archive?.() ?? fetch(input, init);
+        },
+      }),
     });
 
     managers.push(made);
@@ -355,7 +382,18 @@ async function setUp(options: SetUpOptions = {}): Promise<{
     return made;
   };
 
-  return { manager: again(), store, transport, released, work, again, reconciled, hubAsked };
+  return {
+    manager: again(),
+    store,
+    transport,
+    released,
+    work,
+    again,
+    reconciled,
+    removed,
+    hubAsked,
+    archivesAsked,
+  };
 }
 
 /**
@@ -762,6 +800,116 @@ describe('the packet-manager', () => {
     // Its devices first: the database keeps the row while one of them names it.
     expect(released).toEqual([{ packageId: 'zigbee-tools', hadRow: true }]);
     expect(await states(manager)).toEqual({});
+  });
+
+  it('takes a package’s containers with it, and what they kept when asked', async () => {
+    const { manager, work, removed } = await setUp();
+
+    await putLocal(
+      work,
+      manifest({
+        id: 'recorder',
+        runtime: 'container',
+        containers: [
+          {
+            id: 'frigate',
+            name: 'Frigate',
+            image: 'example/frigate',
+            minVersion: '1.0.0',
+            volumes: [],
+            env: [],
+            devices: [],
+            ports: [],
+            seed: [],
+          },
+        ],
+      }),
+    );
+    await manager.start();
+    await manager.install('recorder');
+    await manager.remove('recorder', true);
+
+    expect(removed).toEqual([
+      {
+        ownerKind: 'package',
+        vendorId: 'recorder',
+        dependencyIds: ['frigate'],
+        isDataRemoved: true,
+      },
+    ]);
+  });
+
+  it('takes the containers back with it when an updated package fails to run', async () => {
+    const { manager, work, reconciled, store } = await setUp();
+    const frigate = { id: 'frigate', name: 'Frigate', image: 'example/frigate' };
+    const recorder = { ...CLOCK, id: 'recorder' };
+
+    await putLocal(work, { ...recorder, containers: [{ ...frigate, minVersion: '1.0.0' }] });
+    await manager.start();
+    await manager.install('recorder');
+    await manager.announce({ packageId: 'recorder', version: '1.0.0', rpcMethods: [] });
+    await putLocal(work, {
+      ...recorder,
+      version: '1.1.0',
+      containers: [{ ...frigate, minVersion: '2.0.0' }],
+    });
+    // What is started from now on exits at once.
+    await writeFile(path.join(work, 'runner.mjs'), 'process.exit(1);\n');
+    await manager.update('recorder');
+
+    const containersOf = (request: unknown): string[] =>
+      z
+        .object({
+          vendors: z.array(z.object({ containers: z.array(z.object({ minVersion: z.string() })) })),
+        })
+        .parse(request)
+        .vendors.flatMap((vendor) => vendor.containers.map((each) => each.minVersion));
+
+    expect(containersOf(reconciled.at(-1))).toEqual(['2.0.0']);
+
+    // The pauses between two starts, skipped; the processes and their exits are real.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      for (let tries = 0; store.rows.get('recorder')?.version !== '1.0.0'; tries += 1) {
+        expect(tries).toBeLessThan(200);
+        await delay(25);
+        await vi.advanceTimersByTimeAsync(10_000);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await vi.waitFor(() => {
+      expect(containersOf(reconciled.at(-1))).toEqual(['1.0.0']);
+    });
+  });
+
+  it('holds up nothing else while an archive downloads', async () => {
+    let arrive = (): void => undefined;
+    const { manager, archivesAsked } = await setUp({
+      archive: async () =>
+        new Promise((resolve) => {
+          arrive = () => {
+            resolve(new Response('not found', { status: 404 }));
+          };
+        }),
+    });
+
+    await manager.start();
+    await manager.install('clock');
+
+    const installing = manager.install('zigbee-tools');
+
+    await vi.waitFor(() => {
+      expect(archivesAsked).toHaveLength(1);
+    });
+    // The clock runs, stops and starts though the download has not ended.
+    await manager.announce({ packageId: 'clock', version: '1.0.0', rpcMethods: [] });
+    expect(await manager.stopPackage('clock')).toMatchObject({ state: 'stopped' });
+
+    arrive();
+    await expect(installing).rejects.toThrow(/HTTP 404/u);
   });
 
   it('keeps a package whose devices cannot go, running as it was', async () => {

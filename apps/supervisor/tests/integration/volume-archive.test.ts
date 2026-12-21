@@ -67,6 +67,7 @@ function options(): VolumeCopyOptions {
       }),
     ),
     image: IMAGE,
+    installationId: 'test',
     directory,
   };
 }

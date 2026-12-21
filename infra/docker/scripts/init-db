@@ -26,6 +26,12 @@ done
 psql -q -v ON_ERROR_STOP=1 -h "$socket" -p "$port" -U nebula -d nebula \
   -c "ALTER ROLE nebula PASSWORD '$NEBULA_PG_SUPERUSER_PASSWORD'"
 
+# A house made on an older TimescaleDB is brought to the image's: the image ships only the library
+# of the versions a house may be on (Dockerfile). The first and only command of its session, as
+# TimescaleDB asks; it does nothing where the house is on that version already.
+PGOPTIONS='-c client_min_messages=warning' psql -X -q -v ON_ERROR_STOP=1 -h "$socket" -p "$port" \
+  -U nebula -d nebula -c "ALTER EXTENSION timescaledb UPDATE"
+
 DATABASE_URL="$(nebula_database_url nebula)" node /app/packages/db/dist/bin/migrate.js
 
 for role in nebula_core nebula_api nebula_hub nebula_backup nebula_packet_manager nebula_netwatch; do

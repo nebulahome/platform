@@ -1,5 +1,5 @@
 /**
- * Settings › Software (docs/releases-and-updates.md 4): the list of updates, a check, a round
+ * Settings › Software (ARCHITECTURE.md 14): the list of updates, a check, a round
  * of updates, and restarting Nebula Home.
  *
  * `system:read` sees the list; `system:update` checks and updates; `system:power` restarts. Every action is in the audit log, refused or not. What Nebula Home itself is doing -

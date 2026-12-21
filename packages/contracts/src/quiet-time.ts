@@ -1,5 +1,5 @@
 /**
- * The quietest time of day, as an entity of the system device (docs/releases-and-updates.md 4).
+ * The quietest time of day, as an entity of the system device (ARCHITECTURE.md 4.1).
  *
  * `core` learns it from the processor's load once a day and reports it as `sensor_text`, the
  * time `HH:MM` in the house's zone, with how it was learned as attributes. Whatever runs at the

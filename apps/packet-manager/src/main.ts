@@ -10,7 +10,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 import { BusClient, connectBus } from '@nebulahome/bus';
-import { loadConfigOrExit, resolveDataLayout } from '@nebulahome/config';
+import { loadConfigOrExit, notifyReady, resolveDataLayout } from '@nebulahome/config';
 import { ERROR_CODES, EXIT_CODES, isNebulaError } from '@nebulahome/contracts';
 import { assertSchemaVersion, createDatabase, secretsKeyFrom } from '@nebulahome/db';
 import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logging';
@@ -30,6 +30,7 @@ import { PackageManager } from './packages/package-manager.js';
 import { databaseHubInstallationStore } from './persistence/hub-installations.js';
 import { databasePackageStore } from './persistence/packages.js';
 import { readChannel } from './persistence/update-settings.js';
+import { ArchiveStore } from './services/archives.js';
 import { CommunityHubClient } from './services/hub-client.js';
 import { HubReporter } from './services/hub-reporter.js';
 import { IntegrationIndexClient, PackageIndexClient } from './services/index-client.js';
@@ -125,6 +126,10 @@ async function start(): Promise<void> {
     logger,
     isEnabled: config.COMMUNITY_HUB_REPORT_INSTALLS,
   });
+  const archives = new ArchiveStore(`${layout.cache}/packages/.archives`, {
+    timeoutMs: config.PACKET_MANAGER_DOWNLOAD_TIMEOUT_MS,
+    githubToken: config.GITHUB_TOKEN,
+  });
   const packages = new PackageManager({
     config,
     store: databasePackageStore(database.db),
@@ -155,6 +160,7 @@ async function start(): Promise<void> {
       fileURLToPath(import.meta.resolve('@nebulahome/package-host/run')),
     packagesDir: layout.packages,
     cacheDir: `${layout.cache}/packages`,
+    archives,
   });
 
   const integrations = new IntegrationManager({
@@ -182,8 +188,7 @@ async function start(): Promise<void> {
     integrationsDir: layout.integrations,
     cacheDir: `${layout.cache}/integrations`,
     runtimeVersion: INTEGRATION_RUNTIME_VERSION,
-    downloadTimeoutMs: config.PACKET_MANAGER_DOWNLOAD_TIMEOUT_MS,
-    githubToken: config.GITHUB_TOKEN,
+    archives,
     reporter,
   });
 
@@ -197,11 +202,12 @@ async function start(): Promise<void> {
   });
 
   // Before anything is served, so nothing is installing: what a crash cut short goes.
-  await removeInstallLeftovers(layout.packages, `${layout.cache}/integrations`).catch(
-    (error: unknown) => {
-      logger.warn({ err: error }, 'Could not remove what an install cut short left');
-    },
-  );
+  await Promise.all([
+    archives.clear(),
+    removeInstallLeftovers(layout.packages, `${layout.cache}/integrations`),
+  ]).catch((error: unknown) => {
+    logger.warn({ err: error }, 'Could not remove what an install cut short left');
+  });
 
   // Served before the packages start: each announces itself to the service as it comes up.
   const subscriptions = servePacketManager(client, packages, integrations, updates);
@@ -222,6 +228,7 @@ async function start(): Promise<void> {
     },
     'The packet-manager is serving',
   );
+  notifyReady();
 
   let isStopping = false;
 

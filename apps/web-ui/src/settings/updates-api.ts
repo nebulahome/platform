@@ -1,5 +1,5 @@
 /**
- * Settings › Software's calls (docs/releases-and-updates.md 4): the list of updates, a check,
+ * Settings › Software's calls (ARCHITECTURE.md 14): the list of updates, a check,
  * a round of updates, and restarting Nebula Home.
  */
 import { z } from 'zod';

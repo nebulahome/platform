@@ -19,7 +19,7 @@ import path from 'node:path';
 import { CONTAINERS_DIRECTORY, INSTALLED_CONTAINERS_DIRECTORY } from '@nebulahome/config';
 import {
   containerInstallRequestSchema,
-  isNebulaError,
+  errorMessage,
   type ContainerInstall,
   type ContainerInstallRequest,
 } from '@nebulahome/contracts';
@@ -28,7 +28,10 @@ import type { PlatformLogger } from '@nebulahome/logging';
 import type { DockerEngine } from '../docker/engine.js';
 import { installCreateBody, installedFolder } from '../domain/install.js';
 import type { PlatformContext } from '../domain/managed.js';
-import { PullProgressTracker } from '../domain/pull-progress.js';
+
+import { pullImage } from './pull-image.js';
+import { removeWithVolumes } from './remove-with-volumes.js';
+import { stopAll } from './stop-all.js';
 
 /** How far the pull must move before the page is told again, in percent. */
 const PROGRESS_STEP = 5;
@@ -133,16 +136,11 @@ export class Installs {
    * Stops the installed containers that run, before a restore swaps the folders they keep.
    *
    * @param running - The names of the installed containers that run.
+   * @throws {Error} When one does not stop.
    */
   public async suspend(running: readonly string[]): Promise<void> {
     this.#suspended = [...running];
-
-    for (const name of this.#suspended) {
-      // eslint-disable-next-line no-await-in-loop -- one at a time, so the log says which failed
-      await this.#options.engine.control(name, 'stop').catch((error: unknown) => {
-        this.#options.logger.warn({ err: error, container: name }, 'Could not stop it');
-      });
-    }
+    await stopAll(this.#options.engine, this.#suspended, this.#options.logger);
   }
 
   /**
@@ -252,20 +250,23 @@ export class Installs {
    */
   async #run(request: ContainerInstallRequest, context: PlatformContext): Promise<void> {
     const { engine, logger } = this.#options;
-    const tracker = new PullProgressTracker();
-    let lastPercent: number | null = null;
     let id: string | null = null;
 
     try {
-      await engine.pull(request.image, request.tag, (progress) => {
-        tracker.add(progress);
+      await pullImage({
+        engine,
+        image: request.image,
+        tag: request.tag,
+        stepPercent: PROGRESS_STEP,
 
-        const percent = tracker.percent();
-
-        if (percent !== null && (lastPercent === null || percent - lastPercent >= PROGRESS_STEP)) {
-          lastPercent = percent;
-          this.#record(request.name, { progress: percent });
-        }
+        /**
+         * Shows how far the pull has got.
+         *
+         * @param standing - How far.
+         */
+        onProgress: (standing) => {
+          this.#record(request.name, { progress: standing.percent });
+        },
       });
 
       this.#record(request.name, { phase: 'creating', progress: null });
@@ -289,14 +290,13 @@ export class Installs {
       this.#installs.delete(request.name);
       this.#options.onChange(request.name);
     } catch (error: unknown) {
-      const message =
-        isNebulaError(error) || error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
 
       logger.error({ err: error, container: request.name }, 'Could not install a container');
 
       if (id !== null) {
         // Made but not started: nothing half-done stays behind under the name.
-        await engine.removeContainer(id, true).catch((removal: unknown) => {
+        await removeWithVolumes(engine, id, logger).catch((removal: unknown) => {
           logger.warn({ err: removal, container: request.name }, 'Could not remove it again');
         });
       }

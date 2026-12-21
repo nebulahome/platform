@@ -17,7 +17,7 @@
  * Every operation - deploy, start, stop, pull, remove - answers at once and runs after, one at a
  * time per project, keeping the last lines the plugin wrote for the project's page. Once an `up` or
  * a `down` succeeded, the images the project's containers ran before are removed when nothing
- * uses them any more (`unused-image.ts`): an update would otherwise leave every old one on disk.
+ * uses them any more (`remove-unused-image.ts`): an update would otherwise leave every old one on disk.
  */
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -28,9 +28,10 @@ import { COMPOSE_PROJECTS_DIRECTORY, CONTAINERS_DIRECTORY } from '@nebulahome/co
 import {
   COMPOSE_LOG_LINES,
   ConflictError,
-  isNebulaError,
+  errorMessage,
   NotFoundError,
   PLATFORM_COMPOSE_PROJECT,
+  UpstreamError,
   ValidationError,
   type ComposeAction,
   type ComposeDefinition,
@@ -53,7 +54,7 @@ import {
 import type { PlatformContext } from '../domain/managed.js';
 import { COMPOSE_LABELS } from '../domain/system.js';
 
-import { removeUnusedImage } from './unused-image.js';
+import { removeUnusedImage } from './remove-unused-image.js';
 
 /** The file a project is kept in. */
 const COMPOSE_FILE = 'compose.yaml';
@@ -427,8 +428,12 @@ export class ComposeProjects {
 
   /**
    * Stops every project deployed from here, before a restore swaps the folders they keep.
+   *
+   * @throws {Error} When one does not stop, once every other was asked to.
    */
   public async suspend(): Promise<void> {
+    const failed: string[] = [];
+
     this.#suspended = [...this.#known];
 
     for (const project of this.#suspended) {
@@ -436,8 +441,18 @@ export class ComposeProjects {
       const run = await this.#runPlugin(project, ['stop'], () => undefined);
 
       if (run.code !== 0) {
-        this.#options.logger.warn({ project, output: run.stderr.slice(-500) }, 'Could not stop it');
+        this.#options.logger.error(
+          { project, output: run.stderr.slice(-500) },
+          'Could not stop a compose project',
+        );
+        failed.push(project);
       }
+    }
+
+    if (failed.length > 0) {
+      throw new UpstreamError(`Could not stop ${failed.join(', ')}`, {
+        details: { projects: failed },
+      });
     }
 
     this.#options.logger.info({ projects: this.#suspended }, 'Stopped the compose projects');
@@ -778,8 +793,7 @@ export class ComposeProjects {
           this.#operations.delete(project);
         }
       } catch (error: unknown) {
-        const message =
-          isNebulaError(error) || error instanceof Error ? error.message : String(error);
+        const message = errorMessage(error);
 
         this.#options.logger.error({ err: error, project, action }, 'A compose project failed');
         this.#record(project, {
