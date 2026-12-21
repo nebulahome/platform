@@ -2,8 +2,10 @@
  * How large each part of a backup will be, before one is taken.
  *
  * What is on disk now is the start: the database's parts, table by table without indexes, and the
- * folders byte for byte - not the containers' named volumes, which only a backup measures. A database dump is compressed and carries no index, so it is a fraction
- * of what the tables take; the folders go in as they are. Once a backup has been taken, its own
+ * folders byte for byte - not the containers' named volumes, which only a backup measures. A
+ * database dump is compressed and carries no index, so it is a fraction of what the tables take;
+ * the folders are compressed too, but how far only a backup tells, so until then they count whole.
+ * Once a backup has been taken, its own
  * measured parts are the better guide, scaled by how much has grown since. Either way it is an
  * estimate, and the interface says so.
  */

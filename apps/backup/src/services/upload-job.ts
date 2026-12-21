@@ -33,6 +33,7 @@ import {
   type StoredLocation,
 } from '../persistence/backup-store.js';
 import { openLocation, targetOf, type OpenDependencies } from '../transports/open-location.js';
+import { COPY_PIECE_BYTES } from '../transports/session.js';
 
 import { unpluggedProblem, type CatalogContext } from './catalog.js';
 
@@ -117,7 +118,7 @@ async function readUploaded(file: string): Promise<HeaderFacts> {
 async function verifyUploaded(context: UploadContext, file: string): Promise<void> {
   try {
     await verifyArchive({
-      source: createReadStream(file),
+      source: createReadStream(file, { highWaterMark: COPY_PIECE_BYTES }),
       /**
        * The one key it is read with: whose archive it is was asked before.
        *
@@ -203,7 +204,11 @@ export async function ingestArchive(
 
     context.progress('uploading', 0, bytes);
 
-    const written = await session.write(name, createReadStream(file), context.signal);
+    const written = await session.write(
+      name,
+      createReadStream(file, { highWaterMark: COPY_PIECE_BYTES }),
+      context.signal,
+    );
 
     // It is only kept on the word of a copy that arrived whole.
     if (written !== bytes) {

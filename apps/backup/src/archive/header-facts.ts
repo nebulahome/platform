@@ -28,6 +28,9 @@ export type HeaderFacts = {
   readonly schemaVersion: number | null;
   readonly schemaHash: string | null;
   readonly timescaledbVersion: string | null;
+
+  /** What it takes on disk once opened; null when it does not say. */
+  readonly unpackedBytes: number | null;
 };
 
 /** How an archive can be restored here: the answer a location's list shows. */
@@ -118,6 +121,7 @@ export function headerFactsOf(bytes: Buffer): HeaderFacts {
     platformVersion?: unknown;
     schema?: { version?: unknown; latestHash?: unknown } | null;
     timescaledbVersion?: unknown;
+    unpackedBytes?: unknown;
   };
   const madeAt = new Date(typeof publicData.createdAt === 'string' ? publicData.createdAt : NaN);
 
@@ -139,6 +143,7 @@ export function headerFactsOf(bytes: Buffer): HeaderFacts {
       typeof publicData.schema?.latestHash === 'string' ? publicData.schema.latestHash : null,
     timescaledbVersion:
       typeof publicData.timescaledbVersion === 'string' ? publicData.timescaledbVersion : null,
+    unpackedBytes: typeof publicData.unpackedBytes === 'number' ? publicData.unpackedBytes : null,
   };
 }
 

@@ -16,7 +16,7 @@
  * as they are.
  */
 import { createReadStream, existsSync } from 'node:fs';
-import { mkdir, rename, rm, stat } from 'node:fs/promises';
+import { mkdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import { roomIn } from '@nebulahome/config';
@@ -33,13 +33,14 @@ import type { Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import {
+  DATABASE_ENTRY,
   FILE_SECTIONS,
   VOLUMES_ENTRY,
   writeArchive,
   type ArchiveManifest,
 } from '../archive/archive.js';
 import { connectAdmin, databaseFacts, historyExclusions } from '../database/admin.js';
-import { dumpDatabase } from '../database/pg-tools.js';
+import { dumpDatabase, dumpJobs } from '../database/pg-tools.js';
 import { archiveNameFor } from '../domain/archive-name.js';
 import { archivesToRemove } from '../domain/retention.js';
 import type { BackupKey } from '../key/backup-key.js';
@@ -57,7 +58,7 @@ import {
 } from '../persistence/backup-store.js';
 import { directorySize } from '../persistence/directory-size.js';
 import { openLocation, targetOf, type OpenDependencies } from '../transports/open-location.js';
-import type { LocationSession } from '../transports/session.js';
+import { COPY_PIECE_BYTES, type LocationSession } from '../transports/session.js';
 
 import { unpluggedProblem } from './catalog.js';
 import type { OnDisk } from './estimates.js';
@@ -286,7 +287,11 @@ async function deliver(
         // The archive is already on this volume.
         await rename(archive.path, path.join(context.backupsDir, archive.name));
       } else {
-        bytes = await session.write(archive.name, createReadStream(archive.path), context.signal);
+        bytes = await session.write(
+          archive.name,
+          createReadStream(archive.path, { highWaterMark: COPY_PIECE_BYTES }),
+          context.signal,
+        );
       }
 
       // Retention removes older archives next: never on the word of one that did not arrive whole.
@@ -429,19 +434,28 @@ export async function takeBackup(
 
     context.progress('dumping');
 
-    const dumpPath = path.join(staging, 'database.pgdump');
+    const dumpPath = path.join(staging, DATABASE_ENTRY);
 
     await dumpDatabase(
       { binDir: context.pgBinDir },
       {
         url: context.adminUrl,
         output: dumpPath,
+        jobs: dumpJobs(),
         excludeTableData: exclusions,
         signal: context.signal,
+        /**
+         * Notes that the dump is taken again, one table at a time.
+         *
+         * @param error - Why.
+         */
+        onRetry: (error: unknown): void => {
+          context.logger.warn({ err: error }, 'The dump is taken again, one table at a time');
+        },
       },
     );
 
-    const dumpBytes = (await stat(dumpPath)).size;
+    const dumpBytes = await directorySize(dumpPath);
 
     context.progress('packing');
 
@@ -479,9 +493,9 @@ export async function takeBackup(
       files.filter((each) => each.section === section).reduce((sum, each) => sum + each.bytes, 0);
 
     // The dump holds both database parts: each is given its share of it, by what it takes on disk.
-    sectionBytes['configuration'] = Math.round(
-      (dumpBytes * onDisk.database.configuration) / databaseTotal + filesOf('configuration'),
-    );
+    const dumpShare = (dumpBytes * onDisk.database.configuration) / databaseTotal;
+
+    sectionBytes['configuration'] = Math.round(dumpShare + filesOf('configuration'));
     sectionBytes['history'] = hasHistory
       ? Math.round((dumpBytes * onDisk.database.history) / databaseTotal)
       : 0;
@@ -497,7 +511,7 @@ export async function takeBackup(
 
     const manifest: ArchiveManifest = {
       format: 'nebulahome-backup',
-      formatVersion: 1,
+      formatVersion: 2,
       runId: run.runId,
       createdAt: createdAt.toISOString(),
       platformVersion: context.platformVersion,
@@ -509,6 +523,7 @@ export async function takeBackup(
         historyIncluded: hasHistory,
         roles: facts.roles,
         bytes: dumpBytes,
+        tableBytes: onDisk.database.configuration + (hasHistory ? onDisk.database.history : 0),
       },
       files: files.map((each) => ({ path: each.path, bytes: each.bytes })),
       volumes,
@@ -538,9 +553,19 @@ export async function takeBackup(
       })
     ).bytes;
 
-    await rm(dumpPath, { force: true });
+    await rm(dumpPath, { recursive: true, force: true });
     await rm(volumesDir, { recursive: true, force: true });
     context.progress('uploading', 0, archiveBytes);
+
+    // The dump went in as it was, compressed already; each folder and volume at what they all came
+    // to, so the parts add up to the archive and the next estimate is of what it will be.
+    const plainBytes = files.reduce((sum, each) => sum + each.bytes, 0) + volumeBytes;
+    const ratio =
+      plainBytes === 0 ? 1 : Math.min(1, Math.max(0, archiveBytes - dumpBytes) / plainBytes);
+
+    sectionBytes['configuration'] = Math.round(dumpShare + filesOf('configuration') * ratio);
+    sectionBytes['packages'] = Math.round(filesOf('packages') * ratio);
+    sectionBytes['containers'] = Math.round((filesOf('containers') + volumeBytes) * ratio);
 
     // What the archive's own header says, which the catalog keeps.
     const written = {

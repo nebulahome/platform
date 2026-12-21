@@ -36,6 +36,7 @@ import path from 'node:path';
 
 import type postgres from 'postgres';
 
+import { roomIn } from '@nebulahome/config';
 import {
   errorMessage,
   type BackupKeyFile,
@@ -55,6 +56,8 @@ import {
   readManifest,
   VOLUMES_ENTRY,
 } from '../archive/archive.js';
+import { headerFactsOf, readHead } from '../archive/header-facts.js';
+import { MAX_HEADER_LENGTH } from '../archive/stream-cipher.js';
 import {
   canInstallTimescale,
   connectAdmin,
@@ -267,6 +270,34 @@ async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promis
 }
 
 /**
+ * Refuses a restore the database's own disk has no room for: the restored one is made beside the
+ * live one, which stays until the services are back.
+ *
+ * @param context - The job's context.
+ * @param tableBytes - What the archive's tables took on disk: the least the restored one takes.
+ * @throws {Error} When there is less; not when the disk cannot be asked, being another machine's.
+ */
+async function assertDatabaseRoom(context: RestoreJobContext, tableBytes: number): Promise<void> {
+  const sql = connectAdmin(context.adminUrl);
+  let directory: string | undefined;
+
+  try {
+    const [row] = await sql<{ directory: string }[]>`
+      SELECT current_setting('data_directory') AS directory`;
+
+    directory = row?.directory;
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+
+  const room = directory === undefined ? null : await roomIn(directory);
+
+  if (room !== null && room < tableBytes) {
+    throw new Error('Not enough room for the restored database beside the one that is here');
+  }
+}
+
+/**
  * Reads a key file of the container's, when it is there.
  *
  * @param file - The file.
@@ -396,7 +427,21 @@ export async function restoreArchive(
       context.open,
     );
 
+    let archiveKeyId: string;
+
     try {
+      const facts = headerFactsOf(
+        await readHead(await session.read(request.archiveName, MAX_HEADER_LENGTH)),
+      );
+      const room = await roomIn(context.dataDir);
+
+      archiveKeyId = facts.keyId;
+
+      // Before gigabytes are written beside a database that stops when it cannot write.
+      if (room !== null && facts.unpackedBytes !== null && room < facts.unpackedBytes) {
+        throw new Error('Not enough room on the data volume to open the backup');
+      }
+
       const source = await session.read(request.archiveName);
 
       context.progress('verifying', 15);
@@ -446,7 +491,7 @@ export async function restoreArchive(
       await checker.end({ timeout: 5 });
     }
 
-    if (!existsSync(dump)) {
+    if (!existsSync(path.join(dump, 'toc.dat'))) {
       throw new Error('The archive holds no database');
     }
 
@@ -462,6 +507,8 @@ export async function restoreArchive(
         );
       }
     }
+
+    await assertDatabaseRoom(context, manifest.database.tableBytes);
 
     // 3. From here the database is about to change under api.
     context.progress('restoring_database', 35);
@@ -630,7 +677,13 @@ export async function restoreArchive(
       await writeFile(file, `${value}\n`, { mode: 0o600 });
     }
 
-    if (request.uploadedKey !== null && request.uploadedKey.keyId !== context.key.keyId) {
+    // Only the key this archive was made with: another one chosen by mistake would take the place of
+    // the installation's own.
+    if (
+      request.uploadedKey !== null &&
+      request.uploadedKey.keyId === archiveKeyId &&
+      archiveKeyId !== context.key.keyId
+    ) {
       const file = path.join(context.secretsDir, BACKUP_KEY_FILE);
 
       replacedKeys.push({ file, before: await readKey(file) });

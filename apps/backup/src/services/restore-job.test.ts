@@ -17,6 +17,7 @@ import type { BackupKeyFile } from '@nebulahome/contracts';
 import type { Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
+import { createEncryptStream } from '../archive/stream-cipher.js';
 import { keyFileOf, keyIdOf, type BackupKey } from '../key/backup-key.js';
 import type { StoredLocation } from '../persistence/backup-store.js';
 import type { OpenDependencies } from '../transports/open-location.js';
@@ -36,6 +37,25 @@ const database = vi.hoisted(() => {
 
   return state;
 });
+
+/** What the archive says: its key, and what it takes once opened and restored. */
+const archive = vi.hoisted(() => ({ keyId: '', unpackedBytes: 1, tableBytes: 1 }));
+
+/**
+ * The archive's first bytes, as its location gives them.
+ *
+ * @returns Its header.
+ */
+function archiveHead(): Buffer {
+  const encryptor = createEncryptStream(Buffer.alloc(32), archive.keyId, {
+    createdAt: '2026-11-01T03:00:00.000Z',
+    unpackedBytes: archive.unpackedBytes,
+  });
+
+  encryptor.end();
+
+  return encryptor.read() as Buffer;
+}
 
 /**
  * A connection that writes down every query, with identifiers and values in place.
@@ -110,7 +130,7 @@ vi.mock('../transports/open-location.js', () => ({
   targetOf: (): unknown => ({}),
   openLocation: async (): Promise<unknown> =>
     Promise.resolve({
-      read: async (): Promise<Readable> => Promise.resolve(Readable.from([])),
+      read: async (): Promise<Readable> => Promise.resolve(Readable.from([archiveHead()])),
       close: async (): Promise<void> => Promise.resolve(),
     }),
 }));
@@ -126,14 +146,15 @@ vi.mock('../archive/archive.js', async (importOriginal) => {
         paths.join(destination, 'manifest.json'),
         JSON.stringify({
           format: 'nebulahome-backup',
-          formatVersion: 1,
+          formatVersion: 2,
           createdAt: '2026-11-01T03:00:00.000Z',
           schema: { version: 1, latestHash: 'abc' },
-          database: { timescaledbVersion: null, roles: [] },
+          database: { timescaledbVersion: null, roles: [], tableBytes: archive.tableBytes },
           instanceKeys: { secretsKey: 'aa', totpKey: null },
         }),
       );
-      fs.writeFileSync(paths.join(destination, 'database.pgdump'), 'PGDMP');
+      fs.mkdirSync(paths.join(destination, 'database'), { recursive: true });
+      fs.writeFileSync(paths.join(destination, 'database/toc.dat'), 'PGDMP');
       fs.mkdirSync(paths.join(destination, 'files/hub/integrations'), { recursive: true });
       fs.writeFileSync(paths.join(destination, 'files/hub/integrations/restored.json'), '{}');
 
@@ -167,6 +188,9 @@ beforeEach(() => {
       ? [{ datname: 'nebula' }, { datname: PREVIOUS }]
       : [];
   database.isApiReady = true;
+  archive.keyId = keyIdOf(OWN_KEY);
+  archive.unpackedBytes = 1;
+  archive.tableBytes = 1;
 });
 
 afterEach(() => {
@@ -301,6 +325,7 @@ describe('restoreArchive', () => {
     const uploaded = keyFileOf(randomBytes(32), new Date('2025-01-01T00:00:00.000Z'));
 
     database.isApiReady = false;
+    archive.keyId = uploaded.keyId;
 
     const result = await restoreArchive(context, { ...REQUEST, uploadedKey: uploaded });
 
@@ -310,6 +335,49 @@ describe('restoreArchive', () => {
     );
     expect(adoptKey).toHaveBeenLastCalledWith(OWN_FILE);
     expect(readFileSync(path.join(root, 'hub/integrations/before.json'), 'utf8')).toBe('{}');
+  });
+
+  it("makes no key the installation's own but the one the archive was made with", async () => {
+    const { context, adoptKey } = fakes();
+    const other = keyFileOf(randomBytes(32), new Date('2025-01-01T00:00:00.000Z'));
+
+    const result = await restoreArchive(context, { ...REQUEST, uploadedKey: other });
+
+    expect(result.outcome).toBe('restored');
+    expect(adoptKey).not.toHaveBeenCalled();
+    expect(readFileSync(path.join(root, 'secrets/backup-key.json'), 'utf8')).toBe(
+      'the own key file',
+    );
+  });
+
+  it('opens nothing the data volume has no room for', async () => {
+    const { context, stop } = fakes();
+
+    archive.unpackedBytes = Number.MAX_SAFE_INTEGER;
+
+    const result = await restoreArchive(context, REQUEST);
+
+    expect(result).toMatchObject({
+      outcome: 'failed',
+      message: 'Not enough room on the data volume to open the backup',
+    });
+    expect(stop).not.toHaveBeenCalled();
+  });
+
+  it('makes no second database where there is no room for it', async () => {
+    const { context } = fakes();
+
+    archive.tableBytes = Number.MAX_SAFE_INTEGER;
+    database.answer = (query): unknown[] =>
+      query.includes('data_directory') ? [{ directory: root }] : [];
+
+    const result = await restoreArchive(context, REQUEST);
+
+    expect(result).toMatchObject({
+      outcome: 'failed',
+      message: 'Not enough room for the restored database beside the one that is here',
+    });
+    expect(database.asked.some((query) => query.startsWith('CREATE DATABASE'))).toBe(false);
   });
 
   it("carries this machine's backup catalog and the locations' space into the restored database", async () => {

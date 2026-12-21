@@ -13,7 +13,7 @@ import { chmod, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
-import type { LocationSession } from '../transports/session.js';
+import { COPY_PIECE_BYTES, type LocationSession } from '../transports/session.js';
 
 /** How old a staged download may get before it is swept. */
 export const DOWNLOAD_MAX_AGE_MS = 30 * 60 * 1000;
@@ -88,7 +88,7 @@ export async function stageDownload(
     await chmod(folder, FOLDER_MODE);
     await pipeline(
       await archive.session.read(archive.name),
-      createWriteStream(target, { mode: FILE_MODE }),
+      createWriteStream(target, { mode: FILE_MODE, highWaterMark: COPY_PIECE_BYTES }),
     );
     await chmod(target, FILE_MODE);
 

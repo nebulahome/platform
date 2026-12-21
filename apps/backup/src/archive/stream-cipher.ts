@@ -14,7 +14,7 @@
  * cannot be changed either.
  *
  * ```
- * "NHBACKUP" | version 1 | suite 1 | key id (16) | salt (32) | nonce prefix (7) | chunk size (u32)
+ * "NHBACKUP" | version 2 | suite 1 | key id (16) | salt (32) | nonce prefix (7) | chunk size (u32)
  *   | public JSON length (u32) | public JSON | chunk 0 ‖ tag | chunk 1 ‖ tag | … | last ‖ tag
  * ```
  */
@@ -23,11 +23,16 @@ import { Transform, type TransformCallback } from 'node:stream';
 
 import { BACKUP_ARCHIVE_MAGIC } from '@nebulahome/contracts';
 
+import { Pieces } from './pieces.js';
+
 /** What every archive starts with. */
 const MAGIC = Buffer.from(BACKUP_ARCHIVE_MAGIC, 'ascii');
 
-/** The header's layout version, and the cipher suite: AES-256-GCM, HKDF-SHA256. */
-const VERSION = 1;
+/**
+ * The archive's version - 2 since what is inside is compressed and the dump is a folder - and the
+ * cipher suite: AES-256-GCM, HKDF-SHA256.
+ */
+const VERSION = 2;
 const SUITE = 1;
 
 /** How much plain text each chunk seals. */
@@ -229,7 +234,7 @@ export function createEncryptStream(
 ): Transform {
   const header = writeHeader(keyId, publicData);
   const key = fileKeyOf(backupKey, header.salt);
-  let pending = Buffer.alloc(0);
+  const pending = new Pieces();
   let index = 0;
   let isHeaderWritten = false;
 
@@ -263,12 +268,18 @@ export function createEncryptStream(
         isHeaderWritten = true;
       }
 
-      pending = Buffer.concat([pending, data]);
+      pending.push(data);
 
       // Strictly more than a chunk: the one held back may be the last, and is sealed as such.
-      while (pending.length > CHUNK_SIZE) {
-        this.push(seal(pending.subarray(0, CHUNK_SIZE), false));
-        pending = pending.subarray(CHUNK_SIZE);
+      if (pending.length > CHUNK_SIZE) {
+        let rest = pending.take();
+
+        while (rest.length > CHUNK_SIZE) {
+          this.push(seal(rest.subarray(0, CHUNK_SIZE), false));
+          rest = rest.subarray(CHUNK_SIZE);
+        }
+
+        pending.push(rest);
       }
 
       callback();
@@ -285,7 +296,7 @@ export function createEncryptStream(
         isHeaderWritten = true;
       }
 
-      this.push(seal(pending, true));
+      this.push(seal(pending.take(), true));
       callback();
     },
   });
@@ -299,7 +310,7 @@ export function createEncryptStream(
  * open, and at the end when the archive was cut short.
  */
 export function createDecryptStream(keyFor: (keyId: string) => Buffer | null): Transform {
-  let pending = Buffer.alloc(0);
+  const pending = new Pieces();
   let header: ParsedHeader | null = null;
   let key: Buffer | null = null;
   let index = 0;
@@ -351,12 +362,15 @@ export function createDecryptStream(keyFor: (keyId: string) => Buffer | null): T
      */
     transform(data: Buffer, encoding: BufferEncoding, callback: TransformCallback): void {
       try {
-        pending = Buffer.concat([pending, data]);
+        pending.push(data);
 
         if (header === null) {
-          header = parseHeader(pending);
+          const start = pending.take();
+
+          header = parseHeader(start);
 
           if (header === null) {
+            pending.push(start);
             callback();
 
             return;
@@ -369,14 +383,20 @@ export function createDecryptStream(keyFor: (keyId: string) => Buffer | null): T
           }
 
           key = fileKeyOf(found, header.salt);
-          pending = pending.subarray(header.bytes.length);
+          pending.push(start.subarray(header.bytes.length));
         }
 
         const sealedSize = header.chunkSize + TAG_LENGTH;
 
-        while (pending.length > sealedSize) {
-          this.push(open(pending.subarray(0, sealedSize), false));
-          pending = pending.subarray(sealedSize);
+        if (pending.length > sealedSize) {
+          let rest = pending.take();
+
+          while (rest.length > sealedSize) {
+            this.push(open(rest.subarray(0, sealedSize), false));
+            rest = rest.subarray(sealedSize);
+          }
+
+          pending.push(rest);
         }
 
         callback();
@@ -396,7 +416,7 @@ export function createDecryptStream(keyFor: (keyId: string) => Buffer | null): T
           throw new Error('The backup is cut short before its header ends');
         }
 
-        this.push(open(pending, true));
+        this.push(open(pending.take(), true));
         callback();
       } catch (error: unknown) {
         callback(error instanceof Error ? error : new Error(String(error)));

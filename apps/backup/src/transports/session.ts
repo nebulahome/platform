@@ -8,6 +8,12 @@
  */
 import type { Readable } from 'node:stream';
 
+/**
+ * How much is read or written at once when an archive is copied: with Node's own 64 KiB a fast disk
+ * spends most of the time asking.
+ */
+export const COPY_PIECE_BYTES = 1024 * 1024;
+
 /** One archive in a location. */
 export type ArchiveFile = {
   readonly name: string;

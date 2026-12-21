@@ -46,6 +46,7 @@ describe('headerFactsOf', () => {
         platformVersion: '2026.12.0',
         schema: { version: 28, latestHash: 'abc' },
         timescaledbVersion: '2.17.2',
+        unpackedBytes: 5000,
       }),
     );
 
@@ -57,6 +58,7 @@ describe('headerFactsOf', () => {
       schemaVersion: 28,
       schemaHash: 'abc',
       timescaledbVersion: '2.17.2',
+      unpackedBytes: 5000,
     });
   });
 

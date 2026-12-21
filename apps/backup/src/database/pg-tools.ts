@@ -7,6 +7,8 @@
  * warnings TimescaleDB's catalogue always causes, which say nothing wrong.
  */
 import { spawn } from 'node:child_process';
+import { rm } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import path from 'node:path';
 
 /** Where the tools are, and how to reach the database. */
@@ -125,15 +127,34 @@ async function run(
   });
 }
 
+/** The most tables dumped at once: more ask more of the disk than they save. */
+const MOST_JOBS = 4;
+
 /**
- * Dumps a whole database into a file, in pg_dump's custom format.
+ * How many tables to dump at once here: half the processors, so the house goes on on the others.
+ *
+ * @returns One to four.
+ */
+export function dumpJobs(): number {
+  return Math.max(1, Math.min(MOST_JOBS, Math.floor(availableParallelism() / 2)));
+}
+
+/**
+ * Dumps a whole database into a folder, in pg_dump's directory format: one compressed file for
+ * each table, several tables at once, all as they were at the same moment.
+ *
+ * Several at once has one weakness: when something asks to change a table in the middle -
+ * TimescaleDB compressing or dropping an old day of its history - pg_dump gives up rather than
+ * wait. It is then taken again one table at a time, which waits.
  *
  * @param options - Where the tools are.
  * @param dump - What to dump and where.
  * @param dump.url - The superuser's connection URL.
- * @param dump.output - The file.
+ * @param dump.output - The folder, which must not exist.
+ * @param dump.jobs - How many tables at once.
  * @param dump.excludeTableData - Tables whose rows are left out - their definitions stay.
  * @param dump.signal - Stops it.
+ * @param dump.onRetry - Told why it is taken again, one table at a time.
  * @returns A promise that settles when the dump is complete.
  */
 export async function dumpDatabase(
@@ -141,26 +162,49 @@ export async function dumpDatabase(
   dump: {
     readonly url: string;
     readonly output: string;
+    readonly jobs: number;
     readonly excludeTableData: readonly string[];
     readonly signal?: AbortSignal;
+    readonly onRetry?: (error: unknown) => void;
   },
 ): Promise<void> {
   const connection = connectionOf(dump.url);
+  /**
+   * Takes the dump.
+   *
+   * @param jobs - How many tables at once.
+   * @returns Once it is complete.
+   */
+  const take = async (jobs: number): Promise<void> =>
+    run(
+      options,
+      'pg_dump',
+      [
+        '--format=directory',
+        `--jobs=${String(jobs)}`,
+        '--compress=zstd:3',
+        // Packed into the archive next, which is what has to survive a power cut.
+        '--no-sync',
+        '--no-password',
+        `--file=${dump.output}`,
+        `--dbname=${connection.url}`,
+        ...dump.excludeTableData.map((pattern) => `--exclude-table-data=${pattern}`),
+      ],
+      connection.password,
+      dump.signal,
+    );
 
-  await run(
-    options,
-    'pg_dump',
-    [
-      '--format=custom',
-      '--compress=6',
-      '--no-password',
-      `--file=${dump.output}`,
-      `--dbname=${connection.url}`,
-      ...dump.excludeTableData.map((pattern) => `--exclude-table-data=${pattern}`),
-    ],
-    connection.password,
-    dump.signal,
-  );
+  try {
+    await take(dump.jobs);
+  } catch (error: unknown) {
+    if (dump.jobs === 1 || dump.signal?.aborted === true) {
+      throw error;
+    }
+
+    dump.onRetry?.(error);
+    await rm(dump.output, { recursive: true, force: true });
+    await take(1);
+  }
 }
 
 /**
@@ -170,7 +214,8 @@ export async function dumpDatabase(
  * @param restore - What to restore where.
  * @param restore.url - The superuser's connection URL.
  * @param restore.database - The database to restore into.
- * @param restore.input - The dump.
+ * @param restore.input - The dump's folder. Restored one table at a time: TimescaleDB's catalogue
+ * does not come back right otherwise.
  * @param restore.signal - Stops it.
  * @param restore.onLine - Each line it reports, for progress.
  * @returns A promise that settles when the restore is complete.

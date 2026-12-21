@@ -107,11 +107,13 @@ vi.mock('../database/admin.js', () => ({
 }));
 
 vi.mock('../database/pg-tools.js', async () => {
-  const { writeFile } = await import('node:fs/promises');
+  const { mkdir } = await import('node:fs/promises');
 
   return {
-    dumpDatabase: async (...[, options]: [unknown, { output: string }]): Promise<void> =>
-      writeFile(options.output, 'PGDMP'),
+    dumpJobs: (): number => 2,
+    dumpDatabase: async (...[, options]: [unknown, { output: string }]): Promise<void> => {
+      await mkdir(options.output);
+    },
   };
 });
 

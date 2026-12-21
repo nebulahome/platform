@@ -1,8 +1,8 @@
 /**
- * How much a folder's files take, counted one folder at a time.
+ * How much a folder's files take, counted one folder at a time, the files of each together.
  *
- * The same walk as `core`'s disk count (apps/core/src/persistence/disk-usage.ts): links are not
- * followed, and a folder that is not there - or may not be read - counts as empty.
+ * What it counts is what `core`'s disk count does (apps/core/src/persistence/disk-usage.ts): links
+ * are not followed, and a folder that is not there - or may not be read - counts as empty.
  */
 import type { Dirent } from 'node:fs';
 import { lstat, readdir } from 'node:fs/promises';
@@ -39,6 +39,8 @@ export async function directorySize(path: string): Promise<number> {
       break;
     }
 
+    const files: string[] = [];
+
     // eslint-disable-next-line no-await-in-loop -- one folder at a time, as core counts.
     for (const entry of await entriesOf(current)) {
       const child = join(current, entry.name);
@@ -46,10 +48,16 @@ export async function directorySize(path: string): Promise<number> {
       if (entry.isDirectory()) {
         pending.push(child);
       } else if (entry.isFile()) {
-        // eslint-disable-next-line no-await-in-loop -- one stat at a time, for the same reason.
-        total += (await lstat(child).catch(() => ({ size: 0 }))).size;
+        files.push(child);
       }
     }
+
+    // eslint-disable-next-line no-await-in-loop -- as above.
+    const sizes = await Promise.all(
+      files.map(async (file) => (await lstat(file).catch(() => ({ size: 0 }))).size),
+    );
+
+    total += sizes.reduce((sum, size) => sum + size, 0);
   }
 
   return total;
