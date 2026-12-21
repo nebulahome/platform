@@ -27,6 +27,7 @@ import {
   backupStatusSchema,
   backupTargetViewSchema,
   canReusePassword,
+  isSameBackupTarget,
   localPathProblem,
   type BackupLocationCreate,
   type BackupLocationUpdate,
@@ -52,8 +53,25 @@ const SLOW_TIMEOUT_MS = 60_000;
 /** How long listing a location's archives may take: the first listing reads every header there. */
 const SCAN_TIMEOUT_MS = 300_000;
 
-/** How long staging a download, or taking an upload in, may take: archives can be gigabytes. */
-const TRANSFER_TIMEOUT_MS = 1_800_000;
+/** How long staging a download may take: gigabytes, from an FTP server far away at worst. */
+const DOWNLOAD_TIMEOUT_MS = 3 * 60 * 60 * 1000;
+
+/** How long taking in any upload may take, besides the time its size needs. */
+const UPLOAD_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** The slowest location an upload is waited for, in bytes a millisecond: 1 MB/s. */
+const SLOWEST_BYTES_PER_MS = 1000;
+
+/**
+ * How long the backup service may take to check an upload and write it to its location. By its
+ * size: given up on too soon, it would be said to have failed while it goes on and succeeds.
+ *
+ * @param bytes - Its size.
+ * @returns The milliseconds.
+ */
+export function uploadTimeoutMs(bytes: number): number {
+  return UPLOAD_TIMEOUT_MS + Math.ceil(bytes / SLOWEST_BYTES_PER_MS);
+}
 
 /** What asking the backup service needs. */
 export type BackupBusContext = {
@@ -96,7 +114,7 @@ export const BACKUP_REPLIES = {
   key: backupKeyReplySchema,
 } as const;
 
-export { QUICK_TIMEOUT_MS, SCAN_TIMEOUT_MS, SLOW_TIMEOUT_MS, TRANSFER_TIMEOUT_MS };
+export { DOWNLOAD_TIMEOUT_MS, QUICK_TIMEOUT_MS, SCAN_TIMEOUT_MS, SLOW_TIMEOUT_MS };
 
 /**
  * A stored target as it is shown: the password replaced by whether there is one.
@@ -187,7 +205,8 @@ function locationView(
     freeBytes: row.freeBytes,
     totalBytes: row.totalBytes,
     spaceCheckedAt: row.spaceCheckedAt,
-    ...sums,
+    // What the catalog has of a location not read yet where it is now is of where it was.
+    ...(row.scannedAt === null ? NO_ARCHIVES : sums),
     scannedAt: row.scannedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -292,6 +311,10 @@ export async function createBackupLocation(
 /**
  * Changes a location. The system location takes only whether it is on and what it keeps.
  *
+ * One that moves is read again where it is now before anything is listed of it: its archives, its
+ * room and its last failure were the old place's. The catalog's rows stay until then, so an
+ * address corrected for the same server keeps which archives are kept.
+ *
  * @param db - The database.
  * @param id - The location.
  * @param change - What changes.
@@ -328,6 +351,14 @@ export async function updateBackupLocation(
         : {
             kind: change.target.kind,
             config: storedConfig(change.target, options.dataDir, options.secretsKey, kept),
+            lastResult: null,
+            lastError: null,
+            ...(isSameBackupTarget(
+              { kind: stored.kind, config: stored.config as JsonObject },
+              change.target,
+            )
+              ? {}
+              : { scannedAt: null, freeBytes: null, totalBytes: null, spaceCheckedAt: null }),
           }),
       ...(change.isEnabled === undefined ? {} : { isEnabled: change.isEnabled }),
       ...(change.retention === undefined

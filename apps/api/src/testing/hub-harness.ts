@@ -79,6 +79,7 @@ import {
   backupArchiveRequestSchema,
   backupReleaseDownloadRequestSchema,
   backupRunRequestSchema,
+  backupScanRequestSchema,
   type BackupArchive,
   BUS_PATTERNS,
   busSubjects,
@@ -1160,7 +1161,16 @@ export async function buildTestServer(
       (request: unknown) => {
         backupRequests.push({ method: 'location_archives', payload: request });
 
-        return { items: [BACKUP_ARCHIVE], scannedAt: null, problem: null };
+        return { items: [BACKUP_ARCHIVE], scannedAt: null, problem: null, isDisconnected: false };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.scanLocation),
+      backupScanRequestSchema,
+      (request: unknown) => {
+        backupRequests.push({ method: 'scan_location', payload: request });
+
+        return { items: [], scannedAt: new Date(), problem: null, isDisconnected: false };
       },
     ),
     backup.serve(

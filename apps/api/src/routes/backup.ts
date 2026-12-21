@@ -11,16 +11,17 @@
  */
 import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, rename, rm } from 'node:fs/promises';
+import { mkdir, readdir, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { Transform, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import { z } from 'zod';
 
-import { resolveDataLayout } from '@nebulahome/config';
+import { resolveDataLayout, roomIn } from '@nebulahome/config';
 import {
   BACKUP_METHODS,
+  ConflictError,
   NotFoundError,
   ValidationError,
   backupArchiveKeepSchema,
@@ -62,17 +63,21 @@ import {
   backupLocationExists,
   createBackupLocation,
   deleteBackupLocation,
+  DOWNLOAD_TIMEOUT_MS,
   keyDownloadedAt,
   listBackupLocations,
   listBackupRuns,
   SCAN_TIMEOUT_MS,
   SLOW_TIMEOUT_MS,
-  TRANSFER_TIMEOUT_MS,
   updateBackupLocation,
+  uploadTimeoutMs,
 } from '../services/backup.js';
 
 /** Which location a request is about. */
 const locationParamsSchema = z.object({ locationId: z.uuid() });
+
+/** How to read a location again: with the owner's word that an empty folder is empty, or not. */
+const scanQuerySchema = z.object({ emptied: z.stringbool().default(false) });
 
 /** Which run a request is about. */
 const runParamsSchema = z.object({ runId: z.uuid() });
@@ -172,7 +177,26 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
   };
   const downloads = new BackupDownloads(release);
 
+  /**
+   * How large a backup may be uploaded now: what the configuration allows, and what this machine's
+   * disk has room for - it is received here whole before it goes to its location.
+   *
+   * @returns The bytes.
+   */
+  const maxUploadBytes = async (): Promise<number> =>
+    Math.min(
+      context.config.BACKUP_UPLOAD_MAX_BYTES,
+      (await roomIn(dataDir)) ?? Number.POSITIVE_INFINITY,
+    );
+
   downloads.start();
+  environment.server.addHook('onReady', async () => {
+    // Uploads an earlier start was receiving: whoever sent them was told they stopped.
+    for (const left of await readdir(layout.transfersIn).catch(() => [])) {
+      // eslint-disable-next-line no-await-in-loop -- a handful of files, mostly none.
+      await rm(path.join(layout.transfersIn, left), { force: true });
+    }
+  });
   environment.server.addHook('onClose', async () => {
     downloads.stop();
 
@@ -191,7 +215,8 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
     },
 
     /**
-     * Asks the backup service how things stand, and adds when its key was downloaded.
+     * Asks the backup service how things stand, and adds when its key was downloaded and how large
+     * a backup may be uploaded.
      *
      * @param route - Who is asking.
      * @returns The state.
@@ -209,6 +234,7 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
       return {
         ...status,
         key: { ...status.key, downloadedAt: await keyDownloadedAt(context.db, status.key.keyId) },
+        maxUploadBytes: await maxUploadBytes(),
       };
     },
   );
@@ -461,23 +487,29 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
       tag: 'Backup',
       permission: 'settings:read',
       params: locationParamsSchema,
+      query: scanQuerySchema,
       response: backupArchiveListSchema,
       successStatus: 200,
     },
 
     /**
-     * Asks the backup service to list a location again.
+     * Asks the backup service to list a location again. Saying that its empty folder is empty,
+     * not unplugged, forgets its archives and which are kept: as much as deleting them.
      *
-     * @param route - Which location, and who asks.
+     * @param route - Which location, how, and who asks.
      * @returns The archives, newest first.
      */
     async (route) => {
       requirePermission(route.identity, 'settings:read');
 
+      if (route.query.emptied) {
+        requirePermission(route.identity, 'backup:restore');
+      }
+
       return askBackup(
         { bus: context.bus, traceId: route.request.traceId },
         BACKUP_METHODS.scanLocation,
-        { locationId: route.params.locationId },
+        { locationId: route.params.locationId, isEmptied: route.query.emptied },
         BACKUP_REPLIES.archiveList,
         SCAN_TIMEOUT_MS,
       );
@@ -512,7 +544,7 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
         BACKUP_METHODS.prepareDownload,
         { locationId: route.params.locationId, archiveName: route.params.archiveName },
         BACKUP_REPLIES.preparedDownload,
-        TRANSFER_TIMEOUT_MS,
+        DOWNLOAD_TIMEOUT_MS,
       );
 
       await context.audit.record({
@@ -624,6 +656,12 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
           throw httpError(413, 'The file is larger than a backup upload may be');
         }
 
+        if (declared > (await maxUploadBytes())) {
+          throw new ConflictError('This machine has not enough room to receive that file', {
+            details: { reason: 'no-room-here' },
+          });
+        }
+
         const id = randomUUID();
         const partial = path.join(layout.transfersIn, `${id}.part`);
         const whole = path.join(layout.transfersIn, `${id}.nhbk`);
@@ -647,7 +685,7 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
               requestedBy: { id: route.identity.userId, username: route.identity.username },
             },
             BACKUP_REPLIES.archive,
-            TRANSFER_TIMEOUT_MS,
+            uploadTimeoutMs(declared),
           );
 
           await context.audit.record({

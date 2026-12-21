@@ -4,13 +4,15 @@
  *
  * The backup service is a fake on an in-memory bus; the data directory is a folder of the test's.
  */
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 
 import type { FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import type * as Config from '@nebulahome/config';
 
 import {
   BACKUP_ARCHIVE,
@@ -21,12 +23,28 @@ import {
   stopHub,
 } from '../testing/hub-harness.js';
 
+/** What the disk is said to have room for; the true room when null. */
+const disk = vi.hoisted(() => ({ room: null as number | null }));
+
+vi.mock('@nebulahome/config', async (importOriginal) => {
+  const real = await importOriginal<typeof Config>();
+
+  return {
+    ...real,
+    roomIn: async (directory: string): Promise<number | null> =>
+      disk.room === null ? real.roomIn(directory) : Promise.resolve(disk.room),
+  };
+});
+
 const LOCATION = BACKUP_ARCHIVE.locationId;
 const ARCHIVE = BACKUP_ARCHIVE.name;
 const dataDir = mkdtempSync(path.join(tmpdir(), 'nebula-api-backup-'));
 let server: FastifyInstance;
 
 beforeAll(async () => {
+  // What an earlier start was receiving when it stopped.
+  mkdirSync(path.join(dataDir, 'cache/transfers/in'), { recursive: true });
+  writeFileSync(path.join(dataDir, 'cache/transfers/in/left-over.part'), 'half a backup');
   server = await buildTestServer(true, undefined, {
     NEBULA_DATA_DIR: dataDir,
     BACKUP_UPLOAD_MAX_BYTES: '2048',
@@ -66,6 +84,32 @@ describe("a location's backups", () => {
       method: 'location_archives',
       payload: { locationId: LOCATION },
     });
+  });
+
+  it('reads a location again, and forgets an emptied one only at the word of who may delete', async () => {
+    const scan = `/api/v1/backup/locations/${LOCATION}/scan`;
+    const reader = { authorization: await bearer('settings:read') };
+    const owner = { authorization: await bearer('settings:read', 'backup:restore') };
+
+    expect((await server.inject({ method: 'POST', url: scan, headers: reader })).statusCode).toBe(
+      200,
+    );
+    expect(backupRequests.at(-1)?.payload).toEqual({ locationId: LOCATION, isEmptied: false });
+
+    const refused = await server.inject({
+      method: 'POST',
+      url: `${scan}?emptied=true`,
+      headers: reader,
+    });
+    const said = await server.inject({
+      method: 'POST',
+      url: `${scan}?emptied=true`,
+      headers: owner,
+    });
+
+    expect(refused.statusCode).toBe(403);
+    expect(said.statusCode).toBe(200);
+    expect(backupRequests.at(-1)?.payload).toEqual({ locationId: LOCATION, isEmptied: true });
   });
 
   it('keeps every archive action from somebody without backup:restore', async () => {
@@ -187,6 +231,33 @@ describe('an upload', () => {
     });
 
     expect(response.statusCode).toBe(413);
+  });
+
+  it('receives nothing the disk has no room for: the database writes there too', async () => {
+    const before = backupRequests.length;
+
+    disk.room = 3;
+
+    const response = await server.inject({
+      method: 'PUT',
+      url,
+      headers: {
+        authorization: await bearer('backup:restore'),
+        'content-type': 'application/octet-stream',
+      },
+      payload: Buffer.from('ARCHIVE'),
+    });
+
+    disk.room = null;
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: { details: { reason: 'no-room-here' } } });
+    expect(backupRequests.slice(before)).toEqual([]);
+    expect(leftInTransfers()).toEqual([]);
+  });
+
+  it('clears at its start what an earlier one was receiving', () => {
+    expect(existsSync(path.join(dataDir, 'cache/transfers/in/left-over.part'))).toBe(false);
   });
 
   it('stops a body longer than it declared, and removes what it wrote', async () => {
