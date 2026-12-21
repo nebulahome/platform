@@ -326,7 +326,7 @@ export function StepConnect(props: StepConnectProps) {
                   }
                   className="font-mono"
                 />
-                <div className="flex flex-col gap-3 rounded-inner border border-border bg-well px-3.5 py-3">
+                <div className="flex flex-col rounded-inner border border-border bg-well px-3.5 py-3">
                   <div className="flex items-center justify-between gap-4">
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <span className="text-ui-sm font-medium text-foreground">
@@ -347,14 +347,14 @@ export function StepConnect(props: StepConnectProps) {
                       }}
                     />
                   </div>
-                  {state.allowInsecureHttp ? (
-                    <Note tone="warning">
+                  <Collapse isOpen={state.allowInsecureHttp} className="pt-3">
+                    <Note tone="warning" size="compact">
                       {t(
                         'settings.sso.connection.allowHttpWarning',
                         'Tokens and credentials will travel unencrypted between NebulaHome and your provider. Use HTTPS if traffic crosses untrusted networks.',
                       )}
                     </Note>
-                  ) : null}
+                  </Collapse>
                 </div>
                 <TextField
                   size="large"

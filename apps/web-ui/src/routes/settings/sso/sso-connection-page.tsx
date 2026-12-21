@@ -475,14 +475,14 @@ export function SsoConnectionPage() {
                     />
                   }
                 >
-                  {current.allowInsecureHttp ? (
-                    <Note tone="warning" className="mt-2.5">
+                  <Collapse isOpen={current.allowInsecureHttp} className="pt-2.5">
+                    <Note tone="warning" size="compact">
                       {t(
                         'settings.sso.connection.allowHttpWarning',
                         'Tokens and credentials will travel unencrypted between NebulaHome and your provider. Use HTTPS if traffic crosses untrusted networks.',
                       )}
                     </Note>
-                  ) : null}
+                  </Collapse>
                 </SettingsRow>
                 <TextField
                   label={t('settings.sso.connection.clientId', 'Client ID')}

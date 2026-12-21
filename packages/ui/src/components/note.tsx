@@ -61,6 +61,9 @@ export type NoteProps = {
   /** The one action it asks for. */
   readonly action?: ReactNode;
 
+  /** `compact` for a banner nested inside a settings row or card. Defaults to `default`. */
+  readonly size?: 'default' | 'compact';
+
   /** Anything extra for the outer element. */
   readonly className?: string;
 };
@@ -72,21 +75,29 @@ export type NoteProps = {
  * @returns The banner.
  */
 export function Note(props: NoteProps) {
-  const { tone, children, action, className } = props;
+  const { tone, children, action, size = 'default', className } = props;
+  const isCompact = size === 'compact';
   const look = TONES[tone];
 
   return (
     <div
       role={tone === 'accent' || tone === 'neutral' ? 'note' : 'status'}
       className={cn(
-        'flex flex-wrap items-center gap-x-3 gap-y-2 rounded-inner border px-4 py-3',
+        'flex flex-wrap items-center gap-y-2 rounded-inner border',
+        isCompact ? 'gap-x-2.5 px-3 py-2.5' : 'gap-x-3 px-4 py-3',
         look.box,
         className,
       )}
     >
-      <AppIcon id={look.icon} size={16} className={cn('shrink-0', look.glyph)} />
+      <AppIcon id={look.icon} size={isCompact ? 14 : 16} className={cn('shrink-0', look.glyph)} />
       {/* A fixed basis keeps a long sentence beside its icon; only the action drops a line. */}
-      <p className={cn('min-w-0 grow basis-48 text-ui', look.text ?? 'text-foreground')}>
+      <p
+        className={cn(
+          'min-w-0 grow basis-48',
+          isCompact ? 'text-ui-sm' : 'text-ui',
+          look.text ?? 'text-foreground',
+        )}
+      >
         {children}
       </p>
       {action}
