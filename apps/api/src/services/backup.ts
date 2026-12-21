@@ -6,7 +6,7 @@
  * whether there is one, and a change that leaves it out keeps the stored one - the pattern of
  * every stored credential (DATABASE.md 11).
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql, sum } from 'drizzle-orm';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
@@ -17,9 +17,12 @@ import {
   ValidationError,
   backupAcknowledgementSchema,
   backupArchiveListSchema,
+  backupArchiveSchema,
   backupBrowseResultSchema,
+  backupDeletedArchiveSchema,
   backupKeyReplySchema,
   backupLocationTestResultSchema,
+  backupPreparedDownloadSchema,
   backupRunStartedSchema,
   backupStatusSchema,
   backupTargetViewSchema,
@@ -37,14 +40,20 @@ import { isSealed, schema, sealSecrets, type Database } from '@nebulahome/db';
 
 import { askService } from './ask-service.js';
 
-const { backupLocations, backupRuns, auditLog } = schema.system;
+const { backupArchives, backupLocations, backupRuns, auditLog } = schema.system;
 const { users } = schema.auth;
 
 /** How long a request that only reads or starts something may take. */
 const QUICK_TIMEOUT_MS = 10_000;
 
-/** How long trying a location, or listing every location's archives, may take. */
+/** How long trying a location may take. */
 const SLOW_TIMEOUT_MS = 60_000;
+
+/** How long listing a location's archives may take: the first listing reads every header there. */
+const SCAN_TIMEOUT_MS = 300_000;
+
+/** How long staging a download, or taking an upload in, may take: archives can be gigabytes. */
+const TRANSFER_TIMEOUT_MS = 1_800_000;
 
 /** What asking the backup service needs. */
 export type BackupBusContext = {
@@ -80,11 +89,14 @@ export const BACKUP_REPLIES = {
   started: backupRunStartedSchema,
   test: backupLocationTestResultSchema,
   browse: backupBrowseResultSchema,
-  archives: backupArchiveListSchema,
+  archiveList: backupArchiveListSchema,
+  archive: backupArchiveSchema,
+  preparedDownload: backupPreparedDownloadSchema,
+  deletedArchive: backupDeletedArchiveSchema,
   key: backupKeyReplySchema,
 } as const;
 
-export { QUICK_TIMEOUT_MS, SLOW_TIMEOUT_MS };
+export { QUICK_TIMEOUT_MS, SCAN_TIMEOUT_MS, SLOW_TIMEOUT_MS, TRANSFER_TIMEOUT_MS };
 
 /**
  * A stored target as it is shown: the password replaced by whether there is one.
@@ -106,13 +118,60 @@ function targetView(kind: string, config: JsonObject): BackupTargetView {
   );
 }
 
+/** What a location's archives add up to, in the catalog. */
+type ArchiveSums = {
+  readonly archiveCount: number;
+  readonly archiveBytes: number;
+  readonly keptBytes: number;
+};
+
+/** The sums of a location without archives. */
+const NO_ARCHIVES: ArchiveSums = { archiveCount: 0, archiveBytes: 0, keptBytes: 0 };
+
+/**
+ * What each location's archives add up to, in one grouped query.
+ *
+ * @param db - The database.
+ * @param ids - The locations; every one when absent.
+ * @returns The sums by location id; a location without archives is missing.
+ */
+async function archiveSums(
+  db: Database,
+  ids?: readonly string[],
+): Promise<Map<string, ArchiveSums>> {
+  const rows = await db
+    .select({
+      locationId: backupArchives.locationId,
+      archiveCount: count(),
+      archiveBytes: sum(backupArchives.bytes).mapWith(Number),
+      keptBytes:
+        sql<number>`coalesce(sum(${backupArchives.bytes}) filter (where ${backupArchives.isKept}), 0)`.mapWith(
+          Number,
+        ),
+    })
+    .from(backupArchives)
+    .where(ids === undefined ? undefined : inArray(backupArchives.locationId, [...ids]))
+    .groupBy(backupArchives.locationId);
+
+  return new Map(
+    rows.map((row) => [
+      row.locationId,
+      { archiveCount: row.archiveCount, archiveBytes: row.archiveBytes, keptBytes: row.keptBytes },
+    ]),
+  );
+}
+
 /**
  * A location row as the interface sees it.
  *
  * @param row - The row.
+ * @param sums - What its archives add up to.
  * @returns The view.
  */
-function locationView(row: typeof backupLocations.$inferSelect): BackupLocationView {
+function locationView(
+  row: typeof backupLocations.$inferSelect,
+  sums: ArchiveSums = NO_ARCHIVES,
+): BackupLocationView {
   return {
     id: row.id,
     name: row.name,
@@ -125,6 +184,11 @@ function locationView(row: typeof backupLocations.$inferSelect): BackupLocationV
     lastResult: row.lastResult as 'success' | 'failure' | null,
     lastError: row.lastError,
     lastSuccessAt: row.lastSuccessAt,
+    freeBytes: row.freeBytes,
+    totalBytes: row.totalBytes,
+    spaceCheckedAt: row.spaceCheckedAt,
+    ...sums,
+    scannedAt: row.scannedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -141,8 +205,9 @@ export async function listBackupLocations(db: Database): Promise<BackupLocationV
     .select()
     .from(backupLocations)
     .orderBy(sql`${backupLocations.kind} <> 'system'`, backupLocations.createdAt);
+  const sums = await archiveSums(db);
 
-  return rows.map(locationView);
+  return rows.map((row) => locationView(row, sums.get(row.id)));
 }
 
 /**
@@ -276,7 +341,7 @@ export async function updateBackupLocation(
     throw new NotFoundError('No such backup location');
   }
 
-  return locationView(row);
+  return locationView(row, (await archiveSums(db, [id])).get(id));
 }
 
 /**

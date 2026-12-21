@@ -35,11 +35,14 @@ const HOOK_ID = new RegExp(`^(${HOOK_PATH_PREFIX})[^/?]+`, 'u');
 /** A calendar feed's address, whose file name is its credential. */
 const FEED_TOKEN = new RegExp(`^(${CALENDAR_FEED_PATH_PREFIX})[^/?]+?(\\.ics)?$`, 'u');
 
+/** A backup download's address, whose last segment is its one-use ticket. */
+const DOWNLOAD_TICKET = /^(\/api\/v\d+\/backup\/downloads\/)[^/?]+/u;
+
 /**
  * A request's path as it may be written to a log - and to the firewall's record of the calls
  * (HANDOFF_FIREWALL.md §6.4) - without the query, which may carry a token, and with the
- * credentials paths carry hidden: a webhook's id and a calendar feed's token, since knowing either
- * is all using it takes.
+ * credentials paths carry hidden: a webhook's id, a calendar feed's token and a backup download's
+ * ticket, since knowing one is all using it takes.
  *
  * @param url - The request URL.
  * @returns The path, at most 300 characters.
@@ -48,6 +51,7 @@ export function loggedPath(url: string): string {
   return (url.split('?')[0] ?? '')
     .replace(HOOK_ID, '$1***')
     .replace(FEED_TOKEN, '$1***$2')
+    .replace(DOWNLOAD_TICKET, '$1***')
     .slice(0, 300);
 }
 

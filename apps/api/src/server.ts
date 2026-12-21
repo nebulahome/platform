@@ -163,6 +163,15 @@ const HOOK_PATH = new RegExp(`^${HOOK_PATH_PREFIX}[^/]+$`, 'u');
 const CALENDAR_FEED_PATH = new RegExp(`^${CALENDAR_FEED_PATH_PREFIX}[^/]+$`, 'u');
 
 /**
+ * A prepared backup's download: its one-use ticket is its credential, which the route checks
+ * (`routes/backup.ts`). A browser follows a link with no way to add a header.
+ */
+const BACKUP_DOWNLOAD_PATH = new RegExp(
+  `^/api/${CURRENT_API_VERSION}/backup/downloads/[A-Za-z0-9_-]{43}$`,
+  'u',
+);
+
+/**
  * The public paths that learn who is calling after the door: a refresh by its token, a socket by its first
  * message, a container's page by its cookie. The firewall's country rule is checked there, once the session is
  * known to be trusted or not.
@@ -192,6 +201,7 @@ function isPublicPath(url: string): boolean {
     PUBLIC_FILE_PATHS.some((file) => file.test(path)) ||
     HOOK_PATH.test(path) ||
     CALENDAR_FEED_PATH.test(path) ||
+    BACKUP_DOWNLOAD_PATH.test(path) ||
     // A container's page: its cookie is checked by the route (`routes/ingress.ts`).
     path.startsWith(INGRESS_PREFIX)
   );
