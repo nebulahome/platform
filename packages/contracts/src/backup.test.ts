@@ -16,6 +16,7 @@ import {
   isSameBackupTarget,
   localPathProblem,
   timeOfDaySchema,
+  type BackupTargetInput,
 } from './backup.js';
 import { SETTINGS } from './settings.js';
 
@@ -155,9 +156,18 @@ describe('canReusePassword', () => {
       },
     };
 
-    expect(isSameBackupTarget(stored, { ...SMB, password: 'typed again' })).toBe(true);
-    expect(isSameBackupTarget(stored, { ...SMB, host: '192.168.1.20' })).toBe(false);
-    expect(isSameBackupTarget(stored, { ...SMB, path: 'casa' })).toBe(false);
+    /**
+     * The target as typed again.
+     *
+     * @param change - What differs from the stored one.
+     * @returns The target.
+     */
+    const typed = (change: Record<string, string>): BackupTargetInput =>
+      backupTargetInputSchema.parse({ ...SMB, ...change });
+
+    expect(isSameBackupTarget(stored, typed({ password: 'typed again' }))).toBe(true);
+    expect(isSameBackupTarget(stored, typed({ host: '192.168.1.20' }))).toBe(false);
+    expect(isSameBackupTarget(stored, typed({ path: 'casa' }))).toBe(false);
     expect(isSameBackupTarget({ kind: 'local', config: { path: '/mnt/usb' } }, SMB)).toBe(false);
   });
 
