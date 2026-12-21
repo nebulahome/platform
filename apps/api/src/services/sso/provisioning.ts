@@ -768,6 +768,10 @@ export async function provisionOrQueueIdentity(
       ? sealSecret(input.refreshToken, context.secretsKey)
       : undefined;
 
+  // A person who asked to come in for the first time, announced once the row is committed.
+  const queue: { queued: { readonly identityId: string; readonly isConflict: boolean } | null } = {
+    queued: null,
+  };
   const txResult = await context.db.transaction(async (tx) => {
     // Two first sign-ins of one identity (two tabs) take turns, so the second finds the first's row.
     await tx.execute(
@@ -973,6 +977,8 @@ export async function provisionOrQueueIdentity(
         throw new ConflictError('Could not queue conflicted SSO identity');
       }
 
+      queue.queued = { identityId: inserted.id, isConflict: true };
+
       return { outcome: 'pending_approval' as const, identityId: inserted.id, isConflict: true };
     }
 
@@ -1002,6 +1008,8 @@ export async function provisionOrQueueIdentity(
       if (inserted === undefined) {
         throw new ConflictError('Could not queue pending SSO identity');
       }
+
+      queue.queued = { identityId: inserted.id, isConflict: false };
 
       return { outcome: 'pending_approval' as const, identityId: inserted.id, isConflict: false };
     }
@@ -1075,6 +1083,26 @@ export async function provisionOrQueueIdentity(
       roleKey: roleSummary?.key ?? null,
     };
   });
+
+  const { queued } = queue;
+
+  if (queued !== null) {
+    await context.audit.record({
+      action: 'sso.identity_queue',
+      resourceType: 'sso_identity',
+      resourceId: queued.identityId,
+      result: 'success',
+      isSystem: true,
+      ipAddress: input.ipAddress ?? null,
+      traceId: input.traceId ?? newTraceId(),
+      details: {
+        providerId: input.provider.id,
+        kind: input.provider.kind,
+        username: input.profile.externalUsername ?? input.profile.email,
+        isConflict: queued.isConflict,
+      },
+    });
+  }
 
   if (txResult.outcome === 'authenticated' && txResult.created) {
     await context.audit.record({

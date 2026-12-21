@@ -730,6 +730,18 @@ export class SsoHealthMonitor {
           .update(schema.auth.ssoProviders)
           .set({ unreachableSince: null, updatedAt: now })
           .where(eq(schema.auth.ssoProviders.id, provider.id));
+        await this.#options.audit.record({
+          action: 'sso.provider_up',
+          resourceType: 'sso_provider',
+          resourceId: provider.id,
+          result: 'success',
+          isSystem: true,
+          traceId: newTraceId(),
+          details: {
+            kind: provider.kind,
+            downSeconds: Math.round((now.getTime() - provider.unreachableSince.getTime()) / 1_000),
+          },
+        });
       }
 
       this.#enforcedOutageAtMs = null;
@@ -744,6 +756,15 @@ export class SsoHealthMonitor {
         .update(schema.auth.ssoProviders)
         .set({ unreachableSince: now, updatedAt: now })
         .where(eq(schema.auth.ssoProviders.id, provider.id));
+      await this.#options.audit.record({
+        action: 'sso.provider_down',
+        resourceType: 'sso_provider',
+        resourceId: provider.id,
+        result: 'failure',
+        isSystem: true,
+        traceId: newTraceId(),
+        details: { kind: provider.kind, error: errorText },
+      });
     }
 
     const inOutage = isProviderInOutage({ isEnabled: true, unreachableSince }, now);

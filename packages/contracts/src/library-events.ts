@@ -43,6 +43,9 @@ export const LIBRARY_KINDS = [
 
   /** The calendars, their models, events, editors and share links, and the holidays. */
   'calendar',
+
+  /** Single sign-on: who is waiting, the provider's settings and whether it answers. */
+  'sso',
 ] as const;
 
 /** What part of the library changed. */

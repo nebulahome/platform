@@ -3,7 +3,7 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { libraryKindOf } from './library-events.js';
+import { libraryKindOf, libraryKindOfEntry } from './library-events.js';
 
 describe('libraryKindOf', () => {
   it('names the part an edit changed', () => {
@@ -28,8 +28,18 @@ describe('libraryKindOf', () => {
     expect(libraryKindOf('package.install')).toBeNull();
     expect(libraryKindOf('calendar.ics_file.upload')).toBeNull();
     expect(libraryKindOf('sso.login')).toBeNull();
-    expect(libraryKindOf('sso.sync')).toBeNull();
-    expect(libraryKindOf('sso.provider_update')).toBeNull();
-    expect(libraryKindOf('sso.unreachable')).toBeNull();
+  });
+
+  it('announces single sign-on, and as people what changes accounts', () => {
+    expect(libraryKindOf('sso.identity_queue')).toBe('sso');
+    expect(libraryKindOf('sso.sync')).toBe('sso');
+    expect(libraryKindOf('sso.provider_update')).toBe('sso');
+    expect(libraryKindOf('sso.user_create')).toBe('people');
+    expect(libraryKindOf('sso.identity_approve')).toBe('people');
+    expect(libraryKindOf('sso.roles_update')).toBe('people');
+    expect(libraryKindOfEntry({ action: 'sso.provider_down', result: 'failure' })).toBe('sso');
+    expect(libraryKindOfEntry({ action: 'sso.unreachable', result: 'failure' })).toBe('sso');
+    expect(libraryKindOfEntry({ action: 'sso.login_failure', result: 'failure' })).toBeNull();
+    expect(libraryKindOfEntry({ action: 'user.update', result: 'denied' })).toBeNull();
   });
 });

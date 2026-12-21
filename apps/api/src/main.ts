@@ -48,7 +48,7 @@ import { FirewallRequestLog } from './services/firewall-requests.js';
 import { AsnIndex } from './services/firewall-rules.js';
 import { GeoipUpdater } from './services/geoip-updater.js';
 import { createIconStore, IconService } from './services/icons.js';
-import { libraryKindOf } from './services/library-events.js';
+import { libraryKindOfEntry } from './services/library-events.js';
 import { MaintenanceMonitor } from './services/maintenance.js';
 import { createMapTileService } from './services/map-tiles.js';
 import { createSsoContext } from './services/sso/runtime.js';
@@ -326,7 +326,7 @@ async function start(): Promise<void> {
   const reauth = new ReauthStore();
   const wsRegistry = new WsRegistry();
   const audit = new AuditLog(database.db, logger, (entry) => {
-    const kind = entry.result === 'success' ? libraryKindOf(entry.action) : null;
+    const kind = libraryKindOfEntry(entry);
 
     // Every open page listing that part reads it again, in whichever browser it is open.
     if (kind !== null && client !== undefined) {

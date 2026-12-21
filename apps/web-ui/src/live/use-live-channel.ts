@@ -143,6 +143,8 @@ const LIBRARY_LISTS: Readonly<Record<LibraryKind, readonly Stale[]>> = {
     SETTINGS_QUERY_KEYS.ssoRelink,
     DASHBOARD_QUERY_KEYS.assignees,
   ],
+  // Someone waiting, the provider's settings or health: its pages and the badge on Users.
+  sso: [SETTINGS_QUERY_KEYS.sso, SETTINGS_QUERY_KEYS.users],
   // The holidays' place, the weekend and the hidden holidays are settings.
   settings: [SETTINGS_QUERY_KEYS.server, CALENDAR_QUERY_KEYS.all],
   icons: [LIBRARY_QUERY_KEYS.icons],

@@ -544,13 +544,13 @@ describe('SsoHealthMonitor (D8)', () => {
     expect(rejectUserTokensIssuedBefore).toHaveBeenCalledWith('u-sso-1', new Date(nowMs));
     expect(clearMany).toHaveBeenCalledWith(['sess-hybrid-1']);
     expect(closeSpy).toHaveBeenCalledOnce();
-    expect(audits).toHaveLength(1);
-    expect(audits[0]?.action).toBe('sso.unreachable');
+    // The first failed probe said the provider stopped answering; this one cut people out.
+    expect(audits.map((entry) => entry.action)).toEqual(['sso.provider_down', 'sso.unreachable']);
 
     // Probe 3: still down -> does not re-audit.
     nowMs += 60_000;
     expect(await monitor.probeNow()).toEqual({ ok: false, outageEnforced: false });
-    expect(audits).toHaveLength(1);
+    expect(audits).toHaveLength(2);
 
     // Probe 4: recovers -> clears unreachableSince.
     nowMs += 60_000;
@@ -563,6 +563,7 @@ describe('SsoHealthMonitor (D8)', () => {
           w.values?.['unreachableSince'] === null,
       ),
     ).toBe(true);
+    expect(audits.at(-1)?.action).toBe('sso.provider_up');
   });
 });
 

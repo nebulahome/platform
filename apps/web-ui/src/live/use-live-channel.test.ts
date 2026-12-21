@@ -24,6 +24,7 @@ import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
 import { INFRARED_QUERY_KEYS } from '@/library/infrared-api';
 import { LINK_QUERY_KEYS } from '@/library/links-api';
 import { useLive } from '@/live/live-store';
+import { SETTINGS_QUERY_KEYS } from '@/settings/api';
 
 import { KEPT_FRESH, reconnectsNow, staleAfter, useLiveChannel } from './use-live-channel';
 
@@ -139,6 +140,12 @@ describe('staleAfter', () => {
 
   it('reads the archives again when a backup moves on', () => {
     expect(staleAfter(BACKUP)).toContainEqual(BACKUP_QUERY_KEYS.archives);
+  });
+
+  it('reads the single sign-on pages and the people list again when someone waits', () => {
+    expect(staleAfter(wsServerMessageSchema.parse({ type: 'library_event', kind: 'sso' }))).toEqual(
+      [SETTINGS_QUERY_KEYS.sso, SETTINGS_QUERY_KEYS.users],
+    );
   });
 
   it('reads a list edited in another browser again', () => {
