@@ -2,32 +2,36 @@
  * Reachability history strip for SSO health buckets.
  *
  * Displays either the 18-bar rolled-up mini strip on the SSO Overview (`size="mini"`) or the
- * 72-bar 24-hour strip on SSO Activity (`size="full"`). Each bar uses NebulaHome status tokens
- * (`bg-success`, `bg-warning`, `bg-danger`) and exposes bucket time, status, and latency via
- * `Tooltip`.
+ * 72-bar 24-hour strip on SSO Activity (`size="full"`). Each sample sits in the slot of the clock
+ * window it covers, the last slot being now's, so a gap in the samples (Nebula was off) stays a
+ * gap at its time. The strip is one picture with one label; a bar's hover title gives its detail.
  */
 import { useTranslation } from 'react-i18next';
 
 import {
   SSO_HEALTH_ACTIVITY_BARS,
+  SSO_HEALTH_BUCKET_SECONDS,
   SSO_HEALTH_OVERVIEW_BARS,
   type SsoHealthSample,
   type SsoHealthStatus,
 } from '@nebulahome/contracts';
-import { cn, Tooltip } from '@nebulahome/ui';
+import { cn } from '@nebulahome/ui';
 
 import { formatShortTime } from '@/routes/settings/sso/sso-helpers';
 
 /** Props accepted by {@link UptimeStrip}. */
 export type UptimeStripProps = {
-  /** Ordered reachability buckets (oldest to newest). */
+  /** Reachability buckets, in any order. */
   readonly buckets: readonly SsoHealthSample[];
 
   /** Compact 18-bar overview strip or full 72-bar 24-hour strip. */
   readonly size: 'mini' | 'full';
 
-  /** Accessible label announcing what the strip measures. */
+  /** What the strip says, read out in its place. */
   readonly label?: string;
+
+  /** The moment the last slot holds; now when not given. */
+  readonly now?: Date;
 
   /** Extra layout classes. */
   readonly className?: string;
@@ -40,27 +44,40 @@ const BAR_TONES: Readonly<Record<SsoHealthStatus, string>> = {
   down: 'bg-danger',
 };
 
+/** How long one full-strip slot covers: one health bucket. */
+export const FULL_SLOT_MS = SSO_HEALTH_BUCKET_SECONDS * 1_000;
+
+/** How long one mini-strip slot covers: the 24 hours over its bars. */
+export const MINI_SLOT_MS = (SSO_HEALTH_ACTIVITY_BARS * FULL_SLOT_MS) / SSO_HEALTH_OVERVIEW_BARS;
+
 /**
- * Pads or slices buckets to match the strip's target bar count so the chart always spans cleanly.
+ * Puts each sample in the slot of the clock window it covers; the last slot is now's.
  *
- * @param buckets - Server-provided samples (oldest to newest).
- * @param target - Desired bar count (18 or 72).
- * @returns Fixed-length list where missing historical slots are `null`.
+ * @param samples - Server-provided samples.
+ * @param now - The moment the last slot holds.
+ * @param slotMs - How long one slot covers.
+ * @param count - How many slots.
+ * @returns The slots, oldest first, null where no sample was taken.
  */
-function normalizeBuckets(
-  buckets: readonly SsoHealthSample[],
-  target: number,
+export function placeBySlot(
+  samples: readonly SsoHealthSample[],
+  now: Date,
+  slotMs: number,
+  count: number,
 ): (SsoHealthSample | null)[] {
-  if (buckets.length >= target) {
-    return buckets.slice(buckets.length - target);
+  const slots: (SsoHealthSample | null)[] = Array.from({ length: count }, () => null);
+  const lastStart = Math.floor(now.getTime() / slotMs) * slotMs;
+
+  for (const sample of samples) {
+    const start = Math.floor(new Date(sample.bucketAt).getTime() / slotMs) * slotMs;
+    const index = count - 1 - (lastStart - start) / slotMs;
+
+    if (index >= 0 && index < count) {
+      slots[index] = sample;
+    }
   }
 
-  const padding: (SsoHealthSample | null)[] = Array.from(
-    { length: target - buckets.length },
-    () => null,
-  );
-
-  return [...padding, ...buckets];
+  return slots;
 }
 
 /**
@@ -72,17 +89,21 @@ function normalizeBuckets(
 export function UptimeStrip(props: UptimeStripProps) {
   const { t, i18n } = useTranslation();
   const { buckets, size, className } = props;
-  const target = size === 'mini' ? SSO_HEALTH_OVERVIEW_BARS : SSO_HEALTH_ACTIVITY_BARS;
-  const slots = normalizeBuckets(buckets, target);
-  const defaultLabel =
-    size === 'mini'
-      ? t('settings.sso.health.miniLabel', 'Recent SSO reachability')
-      : t('settings.sso.health.fullLabel', 'SSO reachability over the last 24 hours');
+  const isMini = size === 'mini';
+  const slots = placeBySlot(
+    buckets,
+    props.now ?? new Date(),
+    isMini ? MINI_SLOT_MS : FULL_SLOT_MS,
+    isMini ? SSO_HEALTH_OVERVIEW_BARS : SSO_HEALTH_ACTIVITY_BARS,
+  );
+  const defaultLabel = isMini
+    ? t('settings.sso.health.miniLabel', 'Recent SSO reachability')
+    : t('settings.sso.health.fullLabel', 'SSO reachability over the last 24 hours');
 
   /**
-   * Builds the tooltip copy for one reachability bucket.
+   * Builds the hover copy for one reachability bucket.
    *
-   * @param sample - Bucket data, or null when no probe ran yet.
+   * @param sample - Bucket data, or null when no probe ran.
    * @returns Localized summary sentence.
    */
   const describe = (sample: SsoHealthSample | null): string => {
@@ -98,18 +119,13 @@ export function UptimeStrip(props: UptimeStripProps) {
           ? t('settings.sso.health.statusDegraded', 'Slow or intermittent')
           : t('settings.sso.health.statusDown', 'Unreachable');
 
-    if (sample.latencyMs !== null) {
-      return t('settings.sso.health.tooltipLatency', '{{time}} · {{status}} ({{latency}} ms)', {
-        time,
-        status: statusLabel,
-        latency: sample.latencyMs,
-      });
-    }
-
-    return t('settings.sso.health.tooltip', '{{time}} · {{status}}', {
-      time,
-      status: statusLabel,
-    });
+    return sample.latencyMs === null
+      ? t('settings.sso.health.tooltip', '{{time}} · {{status}}', { time, status: statusLabel })
+      : t('settings.sso.health.tooltipLatency', '{{time}} · {{status}} ({{latency}} ms)', {
+          time,
+          status: statusLabel,
+          latency: sample.latencyMs,
+        });
   };
 
   return (
@@ -118,35 +134,22 @@ export function UptimeStrip(props: UptimeStripProps) {
       aria-label={props.label ?? defaultLabel}
       className={cn(
         'flex items-end',
-        size === 'mini' ? 'h-3.5 gap-[1.5px]' : 'h-7 w-full gap-0.75',
+        isMini ? 'h-3.5 gap-[1.5px]' : 'h-7 w-full gap-px sm:gap-0.5',
         className,
       )}
     >
-      {slots.map((sample, index) => {
-        const key =
-          sample === null
-            ? `empty-${String(index)}`
-            : sample.bucketAt instanceof Date
-              ? sample.bucketAt.toISOString()
-              : sample.bucketAt;
-        const barClass = cn(
-          'block border-0 p-0 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-          size === 'mini' ? 'h-3.5 w-[3px] rounded-[1px]' : 'h-7 flex-1 rounded-[2px]',
-          sample === null ? 'bg-border-strong/60' : BAR_TONES[sample.status],
-        );
-
-        if (size === 'mini') {
-          return <span key={key} aria-hidden="true" className={barClass} />;
-        }
-
-        const label = describe(sample);
-
-        return (
-          <Tooltip key={key} text={label} className="text-center">
-            <button type="button" aria-label={label} className={barClass} />
-          </Tooltip>
-        );
-      })}
+      {slots.map((sample, index) => (
+        <span
+          // eslint-disable-next-line react/no-array-index-key -- slots are fixed positions in time
+          key={index}
+          title={isMini ? undefined : describe(sample)}
+          className={cn(
+            'block',
+            isMini ? 'h-3.5 w-[3px] rounded-[1px]' : 'h-7 min-w-0 flex-1 rounded-[2px]',
+            sample === null ? 'bg-border-strong/60' : BAR_TONES[sample.status],
+          )}
+        />
+      ))}
     </div>
   );
 }
