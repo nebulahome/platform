@@ -1409,6 +1409,46 @@ describe('Guards on roles, owners, local passwords and reactivation', () => {
     expect(lifted.status).toBe(200);
   });
 
+  it('refuses to activate over a live provider and relinks people when the directory changes', async () => {
+    const activateAgain = await harness.request({
+      method: 'POST',
+      path: '/sso/activate',
+      bearer: ownerToken,
+      payload: {
+        label: 'Second LDAP',
+        publicUrl: null,
+        config: baseLdapConfig,
+        defaultAccessPolicy: 'blocked',
+        groups: [{ groupName: 'family', policy: 'auto' }],
+        defaultRoleId: memberRoleId,
+        allowLocalCredentials: false,
+        confirmPassword: OWNER_PASS,
+      },
+    });
+    expect(activateAgain.status).toBe(409);
+    expect(errorPayloadSchema.parse(activateAgain.body).error.details?.['reason']).toBe(
+      'already_active',
+    );
+
+    const userId = await linkedSsoOnlyUser('realm');
+    const moved = await harness.request({
+      method: 'PUT',
+      path: '/sso/connection',
+      bearer: ownerToken,
+      payload: {
+        config: { ...baseLdapConfig, baseDn: 'dc=moved,dc=test' },
+        confirmPassword: OWNER_PASS,
+      },
+    });
+    expect(moved.status).toBe(200);
+
+    const [identity] = await harness.db
+      .select({ status: schema.auth.ssoIdentities.status })
+      .from(schema.auth.ssoIdentities)
+      .where(eq(schema.auth.ssoIdentities.userId, userId));
+    expect(identity?.status).toBe('relink');
+  });
+
   it('refuses a password reset that could not sign in while local passwords are off', async () => {
     const userId = await linkedSsoOnlyUser('reset');
 

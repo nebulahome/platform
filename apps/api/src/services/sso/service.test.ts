@@ -431,6 +431,48 @@ describe('switchSsoProvider (D6)', () => {
               updatedAt: NOW,
             },
           ],
+          [
+            {
+              id: PROV_ID,
+              kind: 'ldap',
+              realm: 'dc=example,dc=com',
+              label: 'New LDAP',
+              isEnabled: true,
+              config: {
+                kind: 'ldap',
+                preset: 'openldap',
+                serverUrl: 'ldaps://ldap.example.com:636',
+                security: 'ldaps',
+                bindDn: 'cn=ro,dc=example,dc=com',
+                bindPassword: sealSecret('pw', SECRETS_KEY),
+                baseDn: 'dc=example,dc=com',
+                userSearchBase: null,
+                groupSearchBase: null,
+                userFilter: '(objectClass=inetOrgPerson)',
+                groupFilter: '(objectClass=groupOfNames)',
+                nestedGroups: false,
+                attributes: {
+                  externalId: 'entryUUID',
+                  username: 'uid',
+                  email: 'mail',
+                  displayName: 'cn',
+                  groups: 'memberOf',
+                  avatar: null,
+                },
+                customCaPem: null,
+                customCaInfo: null,
+                hint: null,
+              },
+              publicUrl: null,
+              defaultAccessPolicy: 'blocked',
+              defaultRoleId: ROLE_MEMBER.id,
+              allowLocalCredentials: false,
+              lastSyncAt: null,
+              lastSyncResult: null,
+              unreachableSince: null,
+              updatedAt: NOW,
+            },
+          ],
         ],
         roles: [[ROLE_OWNER, ROLE_MEMBER]],
         sso_identities: [
@@ -485,6 +527,8 @@ describe('switchSsoProvider (D6)', () => {
     });
 
     expect(result.provider?.kind).toBe('ldap');
+    // Hybrid was on and the switch turns it off, so local passwords are cleared as with the toggle.
+    expect(audits.some((a) => a.action === 'sso.hybrid_update')).toBe(true);
     expect(rejectUserTokensIssuedBefore).toHaveBeenCalledWith('u-member', NOW);
     expect(rejectUserTokensIssuedBefore).not.toHaveBeenCalledWith('u-owner', expect.anything());
     expect(ownerOidcClose).toHaveBeenCalledOnce();
@@ -630,10 +674,12 @@ describe('hybrid toggle, turn-off conversion, and unlink (D4, D11)', () => {
         automations: [[]],
       },
     });
-    const { context, audits } = makeContext(execDb.db);
+    const { context, audits, rejectSession } = makeContext(execDb.db);
     const result = await executeTurnOff(context, { convertUserIds: ['u-dir', 'u-otp'] });
 
     expect(result.keptUserCount).toBe(2);
+    // The revoked SSO sessions' access tokens stop working now, not when they expire.
+    expect(rejectSession).toHaveBeenCalledWith('sess-sso-1', NOW);
     expect(result.deactivatedUserCount).toBe(1);
     expect(result.oneTimePasswords).toHaveLength(1);
     const generated = result.oneTimePasswords[0]?.password ?? '';

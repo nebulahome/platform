@@ -63,6 +63,7 @@ import {
   finalizeReactivation,
   reactivateUserInTx,
   type DeactivationResult,
+  type LifecycleTransaction,
   type ReactivationResult,
   type UserLifecycleContext,
 } from '../user-lifecycle.js';
@@ -670,11 +671,20 @@ export async function updateSsoConnection(
       throw new NotFoundError('No SSO provider is configured');
     }
 
+    // Another issuer or directory answers for other people: a matching id is not the same person.
+    const relinked =
+      nextRealm === provider.realm ? null : await moveLinkedToRelink(tx, provider.id, now);
+
     return {
       ...row,
       kind: provider.kind,
+      relinked,
     };
   });
+
+  if (updated.relinked !== null) {
+    cutRelinkedSessions(context, updated.relinked, now);
+  }
 
   await context.audit.record({
     action: 'sso.provider_update',
@@ -687,6 +697,7 @@ export async function updateSsoConnection(
     details: {
       kind: updated.kind,
       label: updated.label,
+      movedToRelink: updated.relinked?.movedToRelink ?? 0,
       secretRotated:
         input.config === undefined
           ? false
@@ -1066,6 +1077,13 @@ export async function activateSso(
 
   const txOutcome = await context.db.transaction(async (tx) => {
     const [existing, rolesById] = await Promise.all([loadSsoProvider(tx), loadRolesById(tx)]);
+
+    if (existing?.isEnabled === true) {
+      throw new ConflictError('Single sign-on is already on. Use Switch provider instead.', {
+        details: { reason: 'already_active' },
+      });
+    }
+
     const defaultRoleId = resolveDefaultRoleId(input.defaultRoleId, rolesById);
     const roleMappings = input.roleMappings ?? [];
 
@@ -1173,6 +1191,19 @@ export async function activateSso(
 
     const reactivated: ReactivationResult[] = [];
 
+    // Turned back on against another issuer or directory: the old links name other people.
+    if (existing !== null && (existing.kind !== input.config.kind || existing.realm !== realm)) {
+      await moveLinkedToRelink(tx, providerId, now);
+      await tx
+        .delete(schema.auth.ssoIdentities)
+        .where(
+          and(
+            eq(schema.auth.ssoIdentities.providerId, providerId),
+            inArray(schema.auth.ssoIdentities.status, ['pending', 'conflict', 'excluded']),
+          ),
+        );
+    }
+
     if (existing !== null && existing.kind === input.config.kind && existing.realm === realm) {
       const ssoOffUsers = await tx
         .select({
@@ -1245,6 +1276,150 @@ export async function activateSso(
   });
 
   return getSsoOverview(context.db, now);
+}
+
+/** What moving a provider's linked people to relink revoked, for the cuts after commit. */
+type RelinkOutcome = {
+  readonly movedToRelink: number;
+  readonly nonOwnerUserIds: readonly string[];
+  readonly revokedOwnerSsoSessionIds: readonly string[];
+  readonly allRevokedSessionIds: readonly string[];
+};
+
+/**
+ * Moves a provider's linked identities to relink and revokes their sessions: everyone but the owner
+ * loses every session, the owner only the ones single sign-on opened.
+ *
+ * @param tx - Active transaction.
+ * @param providerId - The provider whose people now answer to another identity source.
+ * @param now - Timestamp written on the rows.
+ * @returns What was moved and revoked.
+ */
+async function moveLinkedToRelink(
+  tx: LifecycleTransaction,
+  providerId: string,
+  now: Date,
+): Promise<RelinkOutcome> {
+  const priorLinked = await tx
+    .select({
+      id: schema.auth.ssoIdentities.id,
+      userId: schema.auth.ssoIdentities.userId,
+      roleKey: schema.auth.roles.key,
+    })
+    .from(schema.auth.ssoIdentities)
+    .leftJoin(schema.auth.users, eq(schema.auth.users.id, schema.auth.ssoIdentities.userId))
+    .leftJoin(schema.auth.roles, eq(schema.auth.roles.id, schema.auth.users.roleId))
+    .where(
+      and(
+        eq(schema.auth.ssoIdentities.providerId, providerId),
+        inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify']),
+      ),
+    );
+
+  const movedToRelink = priorLinked.length;
+  const nonOwnerUserIds: string[] = [];
+  const ownerUserIds: string[] = [];
+
+  for (const row of priorLinked) {
+    if (row.userId === null) {
+      continue;
+    }
+
+    if (row.roleKey === 'owner') {
+      ownerUserIds.push(row.userId);
+    } else {
+      nonOwnerUserIds.push(row.userId);
+    }
+  }
+
+  const revokedNonOwnerSessionIds: string[] = [];
+  const revokedOwnerSsoSessionIds: string[] = [];
+
+  if (nonOwnerUserIds.length > 0) {
+    const revoked = await tx
+      .update(schema.auth.sessions)
+      .set({ revokedAt: now, revokedReason: 'sso_relink' })
+      .where(
+        and(
+          inArray(schema.auth.sessions.userId, nonOwnerUserIds),
+          isNull(schema.auth.sessions.revokedAt),
+        ),
+      )
+      .returning({ id: schema.auth.sessions.id });
+
+    revokedNonOwnerSessionIds.push(...revoked.map((row) => row.id));
+  }
+
+  if (ownerUserIds.length > 0) {
+    const revoked = await tx
+      .update(schema.auth.sessions)
+      .set({ revokedAt: now, revokedReason: 'sso_relink' })
+      .where(
+        and(
+          inArray(schema.auth.sessions.userId, ownerUserIds),
+          inArray(schema.auth.sessions.authMethod, ['oidc', 'ldap']),
+          isNull(schema.auth.sessions.revokedAt),
+        ),
+      )
+      .returning({ id: schema.auth.sessions.id });
+
+    revokedOwnerSsoSessionIds.push(...revoked.map((row) => row.id));
+  }
+
+  const allRevokedSessionIds = [...revokedNonOwnerSessionIds, ...revokedOwnerSsoSessionIds];
+
+  if (allRevokedSessionIds.length > 0) {
+    await tx
+      .update(schema.auth.refreshTokens)
+      .set({ revokedAt: now })
+      .where(
+        and(
+          inArray(schema.auth.refreshTokens.sessionId, allRevokedSessionIds),
+          isNull(schema.auth.refreshTokens.revokedAt),
+        ),
+      );
+  }
+
+  if (movedToRelink > 0) {
+    await tx
+      .update(schema.auth.ssoIdentities)
+      .set({
+        status: 'relink',
+        providerRefreshToken: null,
+        directoryPasswordHash: null,
+        conflictUserId: null,
+        updatedAt: now,
+      })
+      .where(
+        and(
+          eq(schema.auth.ssoIdentities.providerId, providerId),
+          inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify']),
+        ),
+      );
+  }
+
+  return { movedToRelink, nonOwnerUserIds, revokedOwnerSsoSessionIds, allRevokedSessionIds };
+}
+
+/**
+ * Cuts the tokens and sockets of sessions {@link moveLinkedToRelink} revoked, once committed.
+ *
+ * @param context - SSO service collaborators.
+ * @param outcome - What was revoked.
+ * @param now - The revocation moment.
+ */
+function cutRelinkedSessions(context: SsoServiceContext, outcome: RelinkOutcome, now: Date): void {
+  for (const userId of outcome.nonOwnerUserIds) {
+    context.authenticator.rejectUserTokensIssuedBefore(userId, now);
+    context.wsRegistry.closeUser(userId);
+  }
+
+  for (const sessionId of outcome.revokedOwnerSsoSessionIds) {
+    context.authenticator.rejectSession(sessionId, now);
+    context.wsRegistry.closeSession(sessionId);
+  }
+
+  context.reauth.clearMany(outcome.allRevokedSessionIds);
 }
 
 /**
@@ -1378,124 +1553,27 @@ export async function switchSsoProvider(
       );
     }
 
-    const priorLinked = await tx
-      .select({
-        id: schema.auth.ssoIdentities.id,
-        userId: schema.auth.ssoIdentities.userId,
-        roleKey: schema.auth.roles.key,
-      })
-      .from(schema.auth.ssoIdentities)
-      .leftJoin(schema.auth.users, eq(schema.auth.users.id, schema.auth.ssoIdentities.userId))
-      .leftJoin(schema.auth.roles, eq(schema.auth.roles.id, schema.auth.users.roleId))
+    const relinked = await moveLinkedToRelink(tx, providerId, now);
+
+    // Requests and refusals of the old provider name people it can no longer bring back.
+    await tx
+      .delete(schema.auth.ssoIdentities)
       .where(
         and(
           eq(schema.auth.ssoIdentities.providerId, providerId),
-          inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify']),
+          inArray(schema.auth.ssoIdentities.status, ['pending', 'conflict', 'excluded']),
         ),
       );
-
-    const movedToRelink = priorLinked.length;
-    const nonOwnerUserIds: string[] = [];
-    const ownerUserIds: string[] = [];
-
-    for (const row of priorLinked) {
-      if (row.userId === null) {
-        continue;
-      }
-
-      if (row.roleKey === 'owner') {
-        ownerUserIds.push(row.userId);
-      } else {
-        nonOwnerUserIds.push(row.userId);
-      }
-    }
-
-    const revokedNonOwnerSessionIds: string[] = [];
-    const revokedOwnerSsoSessionIds: string[] = [];
-
-    if (nonOwnerUserIds.length > 0) {
-      const revoked = await tx
-        .update(schema.auth.sessions)
-        .set({ revokedAt: now, revokedReason: 'sso_relink' })
-        .where(
-          and(
-            inArray(schema.auth.sessions.userId, nonOwnerUserIds),
-            isNull(schema.auth.sessions.revokedAt),
-          ),
-        )
-        .returning({ id: schema.auth.sessions.id });
-
-      revokedNonOwnerSessionIds.push(...revoked.map((row) => row.id));
-    }
-
-    if (ownerUserIds.length > 0) {
-      const revoked = await tx
-        .update(schema.auth.sessions)
-        .set({ revokedAt: now, revokedReason: 'sso_relink' })
-        .where(
-          and(
-            inArray(schema.auth.sessions.userId, ownerUserIds),
-            inArray(schema.auth.sessions.authMethod, ['oidc', 'ldap']),
-            isNull(schema.auth.sessions.revokedAt),
-          ),
-        )
-        .returning({ id: schema.auth.sessions.id });
-
-      revokedOwnerSsoSessionIds.push(...revoked.map((row) => row.id));
-    }
-
-    const allRevokedSessionIds = [...revokedNonOwnerSessionIds, ...revokedOwnerSsoSessionIds];
-
-    if (allRevokedSessionIds.length > 0) {
-      await tx
-        .update(schema.auth.refreshTokens)
-        .set({ revokedAt: now })
-        .where(
-          and(
-            inArray(schema.auth.refreshTokens.sessionId, allRevokedSessionIds),
-            isNull(schema.auth.refreshTokens.revokedAt),
-          ),
-        );
-    }
-
-    if (movedToRelink > 0) {
-      await tx
-        .update(schema.auth.ssoIdentities)
-        .set({
-          status: 'relink',
-          providerRefreshToken: null,
-          directoryPasswordHash: null,
-          conflictUserId: null,
-          updatedAt: now,
-        })
-        .where(
-          and(
-            eq(schema.auth.ssoIdentities.providerId, providerId),
-            inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify']),
-          ),
-        );
-    }
 
     return {
       providerId,
       previousKind,
-      movedToRelink,
-      nonOwnerUserIds,
-      revokedOwnerSsoSessionIds,
-      allRevokedSessionIds,
+      hadLocalCredentials: existing?.allowLocalCredentials === true,
+      ...relinked,
     };
   });
 
-  for (const userId of txOutcome.nonOwnerUserIds) {
-    context.authenticator.rejectUserTokensIssuedBefore(userId, now);
-    context.wsRegistry.closeUser(userId);
-  }
-
-  for (const sessionId of txOutcome.revokedOwnerSsoSessionIds) {
-    context.wsRegistry.closeSession(sessionId);
-  }
-
-  context.reauth.clearMany(txOutcome.allRevokedSessionIds);
+  cutRelinkedSessions(context, txOutcome, now);
 
   await context.audit.record({
     action: 'sso.provider_update',
@@ -1513,6 +1591,10 @@ export async function switchSsoProvider(
       revokedSessions: txOutcome.allRevokedSessionIds.length,
     },
   });
+
+  if (txOutcome.hadLocalCredentials && !input.allowLocalCredentials) {
+    await setHybridCredentials(context, false, actor);
+  }
 
   return getSsoOverview(context.db, now);
 }
@@ -1677,7 +1759,7 @@ export async function previewTurnOff(
     .where(
       and(
         eq(schema.auth.ssoIdentities.providerId, provider.id),
-        inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify']),
+        inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify', 'relink']),
         isNull(schema.auth.users.deletedAt),
         eq(schema.auth.users.isActive, true),
         ne(schema.auth.roles.key, 'owner'),
@@ -1772,7 +1854,7 @@ export async function executeTurnOff(
     .where(
       and(
         eq(schema.auth.ssoIdentities.providerId, previewProvider.id),
-        inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify']),
+        inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify', 'relink']),
         isNull(schema.auth.users.deletedAt),
       ),
     );
@@ -1817,7 +1899,7 @@ export async function executeTurnOff(
       .where(
         and(
           eq(schema.auth.ssoIdentities.providerId, provider.id),
-          inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify']),
+          inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify', 'relink']),
           isNull(schema.auth.users.deletedAt),
         ),
       );
@@ -1959,6 +2041,7 @@ export async function executeTurnOff(
   context.reauth.clearMany(txOutcome.revokedSsoSessionIds);
 
   for (const sessionId of txOutcome.revokedSsoSessionIds) {
+    context.authenticator.rejectSession(sessionId, now);
     context.wsRegistry.closeSession(sessionId);
   }
 
