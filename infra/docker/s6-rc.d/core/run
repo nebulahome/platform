@@ -1,5 +1,6 @@
 #!/command/with-contenv sh
 . /etc/s6-overlay/scripts/nebula-env
+nebula_ready_file core
 
 DATABASE_URL="$(nebula_database_url nebula_core)"
 export DATABASE_URL NEBULA_SECRETS_KEY

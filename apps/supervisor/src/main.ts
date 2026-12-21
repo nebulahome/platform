@@ -6,7 +6,7 @@
  * Docker's socket, which is root on the host; nothing else in the platform may reach Docker.
  */
 import { BusClient, connectBus } from '@nebulahome/bus';
-import { loadConfigOrExit } from '@nebulahome/config';
+import { loadConfigOrExit, notifyReady } from '@nebulahome/config';
 import { EXIT_CODES } from '@nebulahome/contracts';
 import { armShutdownTimeout, createLogger, guardProcess } from '@nebulahome/logging';
 
@@ -56,6 +56,7 @@ async function start(): Promise<void> {
 
   await service.start();
   logger.info('Supervisor is serving');
+  notifyReady();
 
   let isStopping = false;
 

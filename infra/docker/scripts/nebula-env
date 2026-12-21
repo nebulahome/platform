@@ -62,3 +62,11 @@ nebula_database_url() {
 
   echo "postgres://$role:$password@127.0.0.1:${NEBULA_PG_PORT:-5433}/nebula"
 }
+
+# Names the file a service makes once it serves (packages/config, notifyReady), which the health
+# check looks for, and removes the one its last run left.
+nebula_ready_file() {
+  NEBULA_READY_FILE="/run/nebula-ready/$1"
+  rm -f "$NEBULA_READY_FILE"
+  export NEBULA_READY_FILE
+}

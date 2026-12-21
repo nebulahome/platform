@@ -10,7 +10,7 @@ import path from 'node:path';
 
 import type { FastifyInstance } from 'fastify';
 
-import { loadConfigOrExit, resolveDataLayout } from '@nebulahome/config';
+import { loadConfigOrExit, notifyReady, resolveDataLayout } from '@nebulahome/config';
 import { EXIT_CODES } from '@nebulahome/contracts';
 import { armShutdownTimeout, createLogger, type PlatformLogger } from '@nebulahome/logging';
 
@@ -107,6 +107,7 @@ async function start(): Promise<void> {
     },
     'Listening',
   );
+  notifyReady();
 
   let isStopping = false;
 

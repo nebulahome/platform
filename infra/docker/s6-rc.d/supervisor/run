@@ -3,6 +3,7 @@
 # root and nothing else here reaches Docker (ARCHITECTURE.md 4.10). Without the socket it runs
 # all the same, and says Docker cannot be seen.
 . /etc/s6-overlay/scripts/nebula-env
+nebula_ready_file supervisor
 
 cd /app/apps/supervisor
 exec node dist/main.js
