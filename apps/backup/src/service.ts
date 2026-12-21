@@ -16,6 +16,7 @@ import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import { resolveDataLayout } from '@nebulahome/config';
 import {
   ConflictError,
+  DeviceUnavailableError,
   errorMessage,
   NotFoundError,
   SUPERVISOR_METHODS,
@@ -973,26 +974,56 @@ export class BackupService {
   }
 
   /**
-   * Asks the supervisor to stop or start the containers that keep their data in the data
-   * directory, without letting a supervisor that is away hold the restore up.
+   * Has the supervisor stop the containers that keep their data in the data directory.
    *
-   * @param method - Which.
+   * One that is away - it answers nothing, at once - does not hold the restore up: nothing can be
+   * stopped then. One that answers it could not stop a container does, and so does one still at it
+   * when its time is up: the folders would be swapped, and the volumes emptied, under containers
+   * that write to them.
+   *
+   * @throws {Error} When a container may still be running.
    */
-  async #askSupervisor(
-    method: typeof SUPERVISOR_METHODS.suspendManaged | typeof SUPERVISOR_METHODS.resumeManaged,
-  ): Promise<void> {
+  async #suspendContainers(): Promise<void> {
+    const startedAt = Date.now();
+
     try {
       await this.#client.request(
-        busSubjects.service(SUPERVISOR_SERVICE, method),
+        busSubjects.service(SUPERVISOR_SERVICE, SUPERVISOR_METHODS.suspendManaged),
         {},
         supervisorAcknowledgementSchema,
         { timeoutMs: SUPERVISOR_TIMEOUT_MS },
       );
     } catch (error: unknown) {
-      this.#logger.warn(
-        { err: error, method },
-        'The supervisor did not answer; the containers were left as they were',
+      const isAway =
+        error instanceof DeviceUnavailableError &&
+        error.details['timeoutMs'] !== undefined &&
+        Date.now() - startedAt < SUPERVISOR_TIMEOUT_MS;
+
+      if (!isAway) {
+        throw new Error(
+          `Nothing was restored: the containers could not be stopped first (${errorMessage(error)})`,
+          { cause: error },
+        );
+      }
+
+      this.#logger.warn({ err: error }, 'No supervisor answers: no container was stopped');
+    }
+  }
+
+  /**
+   * Has the supervisor start them again. One that does not answer is said in the log: the restore
+   * is over, and a supervisor that starts again looks at them itself.
+   */
+  async #resumeContainers(): Promise<void> {
+    try {
+      await this.#client.request(
+        busSubjects.service(SUPERVISOR_SERVICE, SUPERVISOR_METHODS.resumeManaged),
+        {},
+        supervisorAcknowledgementSchema,
+        { timeoutMs: SUPERVISOR_TIMEOUT_MS },
       );
+    } catch (error: unknown) {
+      this.#logger.warn({ err: error }, 'The supervisor did not start the containers again');
     }
   }
 
@@ -1030,16 +1061,16 @@ export class BackupService {
           /**
            * Stops the containers that keep their data in the data directory.
            *
-           * @returns Once the supervisor answered, or was given up on.
+           * @returns Once they are stopped, or no supervisor is there to stop them.
            */
-          suspend: async () => this.#askSupervisor(SUPERVISOR_METHODS.suspendManaged),
+          suspend: async () => this.#suspendContainers(),
 
           /**
            * Starts them again.
            *
            * @returns Once the supervisor answered, or was given up on.
            */
-          resume: async () => this.#askSupervisor(SUPERVISOR_METHODS.resumeManaged),
+          resume: async () => this.#resumeContainers(),
 
           /**
            * Writes the named volumes back.

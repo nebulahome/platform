@@ -248,6 +248,24 @@ describe('restoreArchive', () => {
     expect(resume).toHaveBeenCalled();
   });
 
+  it('changes nothing while a container could not be stopped, and starts everything again', async () => {
+    const { context, stop, start, resume } = fakes();
+
+    vi.mocked(context.managedContainers.suspend).mockRejectedValueOnce(
+      new Error('Could not stop nebulahome-zigbee2mqtt'),
+    );
+
+    const result = await restoreArchive(context, REQUEST);
+
+    expect(result.outcome).toBe('failed');
+    expect(result.message).toContain('Could not stop nebulahome-zigbee2mqtt');
+    expect(stop).not.toHaveBeenCalled();
+    expect(database.asked.filter((query) => query.includes('RENAME'))).toEqual([]);
+    expect(existsSync(path.join(root, 'hub/integrations/before.json'))).toBe(true);
+    expect(start).toHaveBeenCalledWith(['core', 'hub', 'api']);
+    expect(resume).toHaveBeenCalled();
+  });
+
   it('leaves the databases alone when the switch renamed nothing', async () => {
     const { context } = fakes();
 
