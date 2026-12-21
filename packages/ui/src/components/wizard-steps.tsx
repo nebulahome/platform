@@ -140,7 +140,8 @@ export function WizardSteps(props: WizardStepsProps) {
             <li
               key={step}
               aria-current={isCurrent ? 'step' : undefined}
-              className="-mx-3 flex shrink-0 flex-col items-center gap-2 px-0"
+              // Room for the circle, the rules' reach and a gap, however short the name.
+              className="-mx-3 flex min-w-16 shrink-0 flex-col items-center gap-2"
             >
               <StepCircle
                 index={index}
