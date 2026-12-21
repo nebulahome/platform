@@ -207,9 +207,13 @@ async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promis
    * @returns It, or null.
    */
   const keepUser = (id: unknown): unknown => (typeof id === 'string' && users.has(id) ? id : null);
+  // `to_jsonb` of the whole row carries the locations' space and scan time along with the rest.
   const locations = await live<
     JsonObject[]
   >`SELECT to_jsonb(l) AS row FROM system.backup_locations l`;
+  const archives = await live<
+    JsonObject[]
+  >`SELECT to_jsonb(a) AS row FROM system.backup_archives a`;
   const runs = await live<JsonObject[]>`SELECT to_jsonb(r) AS row FROM system.backup_runs r`;
   const settings = await live<{ key: string; value: JsonObject; updated_by: string | null }[]>`
     SELECT key, value, updated_by::text FROM system.settings WHERE key LIKE 'backup.%'`;
@@ -226,6 +230,8 @@ async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promis
 
   await fresh.begin(async (transaction) => {
     await transaction`DELETE FROM system.backup_runs`;
+    // The catalog describes this machine's locations, not the archive's: replaced with them.
+    await transaction`DELETE FROM system.backup_archives`;
     await transaction`DELETE FROM system.backup_locations`;
     await insertRows(
       transaction,
@@ -235,6 +241,7 @@ async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promis
         created_by: keepUser(row['created_by']) as string | null,
       })),
     );
+    await insertRows(transaction, 'system.backup_archives', rowsOf(archives));
     await insertRows(
       transaction,
       'system.backup_runs',

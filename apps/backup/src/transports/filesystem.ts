@@ -123,5 +123,20 @@ export async function openFolder(
     }
   };
 
-  return { list, write, read, remove, probe, freeBytes, close: onClose };
+  /**
+   * The size of the folder's file system.
+   *
+   * @returns The bytes, or null when it cannot say.
+   */
+  const totalBytes = async (): Promise<number | null> => {
+    try {
+      const info = await statfs(directory);
+
+      return info.blocks * info.bsize;
+    } catch {
+      return null;
+    }
+  };
+
+  return { list, write, read, remove, probe, freeBytes, totalBytes, close: onClose };
 }

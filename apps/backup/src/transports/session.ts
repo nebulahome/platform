@@ -47,6 +47,9 @@ export type LocationSession = {
   /** The room left, when the location can say. */
   readonly freeBytes: () => Promise<number | null>;
 
+  /** The size of the disk the location is on, when it can say. */
+  readonly totalBytes: () => Promise<number | null>;
+
   /** Lets go of the location: unmounts, disconnects. */
   readonly close: () => Promise<void>;
 };

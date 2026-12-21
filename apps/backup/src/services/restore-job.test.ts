@@ -28,9 +28,11 @@ import type { S6Services } from './s6-services.js';
 const database = vi.hoisted(() => {
   const state: {
     asked: string[];
+    /** The rows handed to `sql.json`, in order: what an insert is given. */
+    json: unknown[];
     answer: (query: string) => unknown[] | Error;
     isApiReady: boolean;
-  } = { asked: [], answer: () => [], isApiReady: true };
+  } = { asked: [], json: [], answer: () => [], isApiReady: true };
 
   return state;
 });
@@ -72,7 +74,11 @@ function fakeSql(): unknown {
 
         return Promise.resolve([]);
       },
-      json: (value: unknown): unknown => value,
+      json: (value: unknown): unknown => {
+        database.json.push(value);
+
+        return value;
+      },
       begin: async (body: (transaction: unknown) => Promise<unknown>): Promise<unknown> =>
         body(sql),
       end: async (): Promise<void> => Promise.resolve(),
@@ -155,6 +161,7 @@ beforeEach(() => {
   mkdirSync(path.join(root, 'hub/integrations'), { recursive: true });
   writeFileSync(path.join(root, 'hub/integrations/before.json'), '{}');
   database.asked = [];
+  database.json = [];
   database.answer = (query): unknown[] =>
     query.includes('FROM pg_database WHERE datname IN')
       ? [{ datname: 'nebula' }, { datname: PREVIOUS }]
@@ -303,5 +310,48 @@ describe('restoreArchive', () => {
     );
     expect(adoptKey).toHaveBeenLastCalledWith(OWN_FILE);
     expect(readFileSync(path.join(root, 'hub/integrations/before.json'), 'utf8')).toBe('{}');
+  });
+
+  it("carries this machine's backup catalog and the locations' space into the restored database", async () => {
+    const { context } = fakes();
+    const location = {
+      id: '0b9c3f52-5d0a-4f43-9d0e-5a4f7a3c1e01',
+      name: 'NAS',
+      created_by: null,
+      free_bytes: 500,
+      total_bytes: 1000,
+      space_checked_at: '2026-12-21T10:00:00Z',
+      scanned_at: '2026-12-21T10:00:00Z',
+    };
+    const archive = {
+      location_id: location.id,
+      name: 'nebulahome-20261201T030000Z-aaaaaaaa.nhbk',
+      is_kept: true,
+    };
+
+    database.answer = (query): unknown[] =>
+      query.includes('FROM system.backup_archives a')
+        ? [{ row: archive }]
+        : query.includes('FROM system.backup_locations l')
+          ? [{ row: location }]
+          : query.includes('FROM pg_database WHERE datname IN')
+            ? [{ datname: 'nebula' }, { datname: PREVIOUS }]
+            : [];
+
+    await restoreArchive(context, REQUEST);
+
+    const at = (start: string): number => database.asked.findIndex((q) => q.startsWith(start));
+
+    // The restored database's own catalog goes first, with the locations it belongs to...
+    expect(at('DELETE FROM system.backup_archives')).toBeGreaterThan(-1);
+    expect(at('DELETE FROM system.backup_archives')).toBeLessThan(
+      at('DELETE FROM system.backup_locations'),
+    );
+    // ...and this machine's come after the locations they point to.
+    expect(at('INSERT INTO system.backup_archives')).toBeGreaterThan(
+      at('INSERT INTO system.backup_locations'),
+    );
+    expect(database.json).toContainEqual([location]);
+    expect(database.json).toContainEqual([archive]);
   });
 });

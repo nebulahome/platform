@@ -21,7 +21,6 @@ import {
   errorMessage,
   type BackupDestination,
   type BackupPhase,
-  type BackupRetention,
   type BackupRunStatus,
   type BackupSection,
   type JsonObject,
@@ -42,8 +41,13 @@ import { archiveNameFor } from '../domain/archive-name.js';
 import { archivesToRemove } from '../domain/retention.js';
 import type { BackupKey } from '../key/backup-key.js';
 import {
+  deleteArchives,
+  readKeptNames,
   readLocations,
   recordLocationResult,
+  upsertArchive,
+  writeLocationSpace,
+  type StoredArchive,
   type StoredLocation,
 } from '../persistence/backup-store.js';
 import { directorySize } from '../persistence/directory-size.js';
@@ -92,30 +96,119 @@ export type BackupJobOutcome = {
   readonly error: string | null;
 };
 
+/** The archive a backup wrote: where it is staged, and what its header says. */
+type WrittenArchive = Omit<StoredArchive, 'locationId' | 'isReadable' | 'isKept'> & {
+  readonly path: string;
+};
+
 /**
  * Removes what a location's retention no longer keeps.
  *
+ * Never without knowing which archives the owner keeps: when that cannot be read, nothing is
+ * removed.
+ *
+ * @param context - The job's context.
  * @param session - The location, open.
- * @param retention - What it keeps.
+ * @param location - The location.
  * @param justWritten - The archive this run wrote.
- * @param now - When.
  * @returns How many were removed.
  */
 async function prune(
+  context: BackupJobContext,
   session: LocationSession,
-  retention: BackupRetention,
+  location: StoredLocation,
   justWritten: string,
-  now: Date,
 ): Promise<number> {
-  const names = (await session.list()).map((file) => file.name);
-  const doomed = archivesToRemove(names, retention, now, justWritten);
+  let kept: Set<string>;
 
-  for (const name of doomed) {
-    // eslint-disable-next-line no-await-in-loop -- one at a time, on one connection.
-    await session.remove(name);
+  try {
+    kept = await readKeptNames(context.db, location.id);
+  } catch (error: unknown) {
+    context.logger.warn(
+      { location: location.name, err: error },
+      'Could not read which backups are kept: nothing was removed',
+    );
+
+    return 0;
   }
 
-  return doomed.length;
+  const names = (await session.list()).map((file) => file.name);
+  const doomed = archivesToRemove(names, location.retention, context.now(), justWritten, kept);
+  const removed: string[] = [];
+
+  try {
+    for (const name of doomed) {
+      // eslint-disable-next-line no-await-in-loop -- one at a time, on one connection.
+      await session.remove(name);
+      removed.push(name);
+    }
+  } finally {
+    // What went from the location goes from the catalog, also when a later one failed.
+    await deleteArchives(context.db, location.id, removed).catch((error: unknown) => {
+      context.logger.warn(
+        { location: location.name, err: error },
+        'The catalog still lists backups that were removed: a scan corrects it',
+      );
+    });
+  }
+
+  return removed.length;
+}
+
+/**
+ * Notes a written archive in the catalog, and the room its location has left.
+ *
+ * The archive is there either way: when the catalog cannot be written the page lists it after
+ * the next scan, and the failure is only logged.
+ *
+ * @param context - The job's context.
+ * @param location - The location.
+ * @param session - The location, open.
+ * @param archive - What was written.
+ */
+async function recordArchive(
+  context: BackupJobContext,
+  location: StoredLocation,
+  session: LocationSession,
+  archive: WrittenArchive,
+): Promise<void> {
+  try {
+    await upsertArchive(context.db, {
+      ...archive,
+      locationId: location.id,
+      isReadable: true,
+      isKept: false,
+    });
+  } catch (error: unknown) {
+    context.logger.warn(
+      { location: location.name, err: error },
+      'The new backup could not be noted in the catalog: a scan adds it',
+    );
+  }
+}
+
+/**
+ * Keeps the room a location has left, once a backup was written and the old ones removed.
+ *
+ * @param context - The job's context.
+ * @param location - The location.
+ * @param session - The location, open.
+ */
+async function recordSpace(
+  context: BackupJobContext,
+  location: StoredLocation,
+  session: LocationSession,
+): Promise<void> {
+  try {
+    await writeLocationSpace(
+      context.db,
+      location.id,
+      { freeBytes: await session.freeBytes(), totalBytes: await session.totalBytes() },
+      context.now(),
+    );
+  } catch (error: unknown) {
+    context.logger.warn({ location: location.name, err: error }, 'Could not note the room left');
+  }
 }
 
 /**
@@ -124,16 +217,13 @@ async function prune(
  * @param context - The job's context.
  * @param location - The location.
  * @param archive - The archive, staged.
- * @param archive.path - Where it is.
- * @param archive.name - Its name.
- * @param archive.bytes - Its size.
  * @param prunes - Whether to trim the location by its retention.
  * @returns How it went.
  */
 async function deliver(
   context: BackupJobContext,
   location: StoredLocation,
-  archive: { readonly path: string; readonly name: string; readonly bytes: number },
+  archive: WrittenArchive,
   prunes: boolean,
 ): Promise<BackupDestination> {
   const startedAt = Date.now();
@@ -155,13 +245,15 @@ async function deliver(
         );
       }
 
+      await recordArchive(context, location, session, archive);
+
       let pruned = 0;
       let pruneError: string | null = null;
 
       // The archive is there: a clean-up that fails does not undo that.
       if (prunes) {
         try {
-          pruned = await prune(session, location.retention, archive.name, context.now());
+          pruned = await prune(context, session, location, archive.name);
         } catch (error: unknown) {
           pruneError = `Older backups could not be removed: ${errorMessage(error)}`;
           context.logger.warn(
@@ -171,6 +263,7 @@ async function deliver(
         }
       }
 
+      await recordSpace(context, location, session);
       await recordLocationResult(context.db, location.id, { error: null }, context.now());
 
       return {
@@ -385,16 +478,24 @@ export async function takeBackup(
     const destinations: BackupDestination[] = [];
     const remote = locations.filter((location) => location.kind !== 'system');
     const system = locations.find((location) => location.kind === 'system');
+    // What the archive's own header says, which the catalog keeps.
+    const written: WrittenArchive = {
+      path: archivePath,
+      name: archiveName,
+      bytes: archiveBytes,
+      madeAt: createdAt,
+      sections: run.sections,
+      keyId: context.key.keyId,
+      platformVersion: context.platformVersion,
+      schemaVersion: manifest.schema.version,
+      schemaHash: manifest.schema.latestHash,
+      timescaledbVersion: manifest.database.timescaledbVersion,
+    };
 
     for (const [index, location] of remote.entries()) {
       destinations.push(
         // eslint-disable-next-line no-await-in-loop -- one location at a time: one upload's bandwidth.
-        await deliver(
-          context,
-          location,
-          { path: archivePath, name: archiveName, bytes: archiveBytes },
-          run.prunes,
-        ),
+        await deliver(context, location, written, run.prunes),
       );
       context.progress('uploading', (index + 1) * archiveBytes, archiveBytes * locations.length);
     }
@@ -407,10 +508,12 @@ export async function takeBackup(
         await rename(archivePath, path.join(context.backupsDir, archiveName));
 
         const session = await openFolder(context.backupsDir);
-        const pruned = run.prunes
-          ? await prune(session, system.retention, archiveName, context.now())
-          : 0;
 
+        await recordArchive(context, system, session, written);
+
+        const pruned = run.prunes ? await prune(context, session, system, archiveName) : 0;
+
+        await recordSpace(context, system, session);
         await recordLocationResult(context.db, system.id, { error: null }, context.now());
         destinations.push({
           locationId: system.id,

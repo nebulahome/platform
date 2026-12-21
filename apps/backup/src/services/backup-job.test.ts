@@ -1,6 +1,7 @@
 /**
- * After writing an archive to a location, older ones are removed by its retention - but only when
- * the new one arrived whole, and never by the backup taken before a restore.
+ * After writing an archive to a location, it is noted in the catalog and older ones are removed
+ * by its retention - but only when the new one arrived whole, never one the owner keeps, and
+ * never by the backup taken before a restore.
  *
  * The database, the dump, the archive and the location are fakes.
  */
@@ -20,9 +21,10 @@ import { takeBackup, type BackupJobContext } from './backup-job.js';
 
 /** The location, as the fakes see it. */
 const location = vi.hoisted(() => {
-  const state: { writtenBytes: number; remove: (name: string) => void } = {
+  const state: { writtenBytes: number; remove: (name: string) => void; names: string[] } = {
     writtenBytes: 10,
     remove: () => undefined,
+    names: [],
   };
 
   return state;
@@ -30,6 +32,16 @@ const location = vi.hoisted(() => {
 
 /** What the archive is: ten bytes. */
 const ARCHIVE_TEXT = '0123456789';
+
+/** The catalog, as the fakes see it. */
+const store = vi.hoisted(() => ({
+  kept: new Set<string>(),
+  keptFails: false,
+  upsertFails: false,
+  upserted: [] as unknown[],
+  deleted: [] as unknown[],
+  spaces: [] as unknown[],
+}));
 
 vi.mock('../persistence/backup-store.js', () => ({
   readLocations: async (): Promise<unknown[]> =>
@@ -41,9 +53,35 @@ vi.mock('../persistence/backup-store.js', () => ({
         config: {},
         isEnabled: true,
         retention: { mode: 'count', value: 1 },
+        scannedAt: null,
       },
     ]),
   recordLocationResult: async (): Promise<void> => Promise.resolve(),
+  readKeptNames: async (): Promise<Set<string>> =>
+    store.keptFails
+      ? Promise.reject(new Error('the database went away'))
+      : Promise.resolve(store.kept),
+  upsertArchive: async (...[, row]: [unknown, unknown]): Promise<void> => {
+    if (store.upsertFails) {
+      throw new Error('the database went away');
+    }
+
+    store.upserted.push(row);
+
+    return Promise.resolve();
+  },
+  deleteArchives: async (...[, locationId, names]: [unknown, string, string[]]): Promise<void> => {
+    store.deleted.push({ locationId, names });
+
+    return Promise.resolve();
+  },
+  writeLocationSpace: async (
+    ...[, locationId, space]: [unknown, string, unknown]
+  ): Promise<void> => {
+    store.spaces.push({ locationId, space });
+
+    return Promise.resolve();
+  },
 }));
 
 vi.mock('../database/admin.js', () => ({
@@ -90,15 +128,14 @@ vi.mock('../transports/open-location.js', () => ({
     Promise.resolve({
       write: async (): Promise<number> => Promise.resolve(location.writtenBytes),
       list: async (): Promise<unknown[]> =>
-        Promise.resolve([
-          { name: 'nebulahome-20260101T030000Z-aaaaaaaa.nhbk', bytes: 10 },
-          { name: 'nebulahome-20260102T030000Z-bbbbbbbb.nhbk', bytes: 10 },
-        ]),
+        Promise.resolve(location.names.map((name) => ({ name, bytes: 10 }))),
       remove: async (name: string): Promise<void> => {
         location.remove(name);
 
         return Promise.resolve();
       },
+      freeBytes: async (): Promise<number> => Promise.resolve(500),
+      totalBytes: async (): Promise<number> => Promise.resolve(1000),
       close: async (): Promise<void> => Promise.resolve(),
     }),
 }));
@@ -109,6 +146,16 @@ beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'nebula-backup-'));
   location.writtenBytes = ARCHIVE_TEXT.length;
   location.remove = vi.fn();
+  location.names = [
+    'nebulahome-20260101T030000Z-aaaaaaaa.nhbk',
+    'nebulahome-20260102T030000Z-bbbbbbbb.nhbk',
+  ];
+  store.kept = new Set();
+  store.keptFails = false;
+  store.upsertFails = false;
+  store.upserted = [];
+  store.deleted = [];
+  store.spaces = [];
 });
 
 afterEach(() => {
@@ -184,5 +231,75 @@ describe('takeBackup', () => {
 
     expect(outcome.status).toBe('success');
     expect(location.remove).not.toHaveBeenCalled();
+  });
+
+  it('notes the archive in the catalog, and the room the location has left', async () => {
+    await takeBackup(contextOf(), { ...RUN, prunes: true });
+
+    expect(store.upserted).toEqual([
+      expect.objectContaining({
+        locationId: 'location-1',
+        name: 'nebulahome-20261111T030000Z-1a2b3c4d.nhbk',
+        bytes: 10,
+        madeAt: new Date('2026-11-11T03:00:00.000Z'),
+        sections: ['configuration'],
+        keyId: '12'.repeat(16),
+        platformVersion: '0.0.0',
+        schemaVersion: 1,
+        schemaHash: 'abc',
+        timescaledbVersion: null,
+        isReadable: true,
+        isKept: false,
+      }),
+    ]);
+    expect(store.spaces).toEqual([
+      { locationId: 'location-1', space: { freeBytes: 500, totalBytes: 1000 } },
+    ]);
+  });
+
+  it('notes nothing when the archive did not arrive whole', async () => {
+    location.writtenBytes = 3;
+
+    await takeBackup(contextOf(), { ...RUN, prunes: true });
+
+    expect(store.upserted).toEqual([]);
+  });
+
+  it('forgets in the catalog the archives it removes', async () => {
+    await takeBackup(contextOf(), { ...RUN, prunes: true });
+
+    expect(store.deleted).toEqual([
+      { locationId: 'location-1', names: ['nebulahome-20260101T030000Z-aaaaaaaa.nhbk'] },
+    ]);
+  });
+
+  it('leaves an archive the owner keeps, and does not count it', async () => {
+    location.names.push('nebulahome-20260103T030000Z-cccccccc.nhbk');
+    store.kept = new Set(['nebulahome-20260103T030000Z-cccccccc.nhbk']);
+
+    await takeBackup(contextOf(), { ...RUN, prunes: true });
+
+    // Keeping the last one counts the others only: the newest of them stays, the older one goes.
+    expect(location.remove).toHaveBeenCalledTimes(1);
+    expect(location.remove).toHaveBeenCalledWith('nebulahome-20260101T030000Z-aaaaaaaa.nhbk');
+  });
+
+  it('removes nothing when it cannot tell which archives are kept', async () => {
+    store.keptFails = true;
+
+    const outcome = await takeBackup(contextOf(), { ...RUN, prunes: true });
+
+    expect(outcome.status).toBe('success');
+    expect(outcome.destinations[0]?.pruned).toBe(0);
+    expect(location.remove).not.toHaveBeenCalled();
+  });
+
+  it('keeps the location a success when only the catalog could not be written', async () => {
+    store.upsertFails = true;
+
+    const outcome = await takeBackup(contextOf(), { ...RUN, prunes: true });
+
+    expect(outcome.status).toBe('success');
+    expect(outcome.destinations[0]?.error).toBeNull();
   });
 });

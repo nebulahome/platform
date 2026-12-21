@@ -2,15 +2,22 @@
  * What `backup` answers on the bus: `nebula.v1.svc.backup.<method>`, asked by `api`.
  *
  * Run and restore answer at once with the run's id - the work goes on after - so no request
- * waits longer than trying a location or listing the archives takes.
+ * waits longer than trying a location, scanning one or staging a download takes. An upload is
+ * the exception: its request is answered when the archive is in the location.
  */
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import {
   BACKUP_METHODS,
   BACKUP_SERVICE,
+  backupArchiveRequestSchema,
   backupBrowseRequestSchema,
   backupCancelRequestSchema,
+  backupDeleteArchiveRequestSchema,
   backupEmptyRequestSchema,
+  backupIngestUploadRequestSchema,
+  backupKeepArchiveRequestSchema,
+  backupLocationRequestSchema,
+  backupReleaseDownloadRequestSchema,
   backupRestoreBusRequestSchema,
   backupRunRequestSchema,
   backupTestRequestSchema,
@@ -60,8 +67,44 @@ export function serveBackup(client: BusClient, service: BackupService): BusSubsc
     client.serve(subject(BACKUP_METHODS.browse), backupBrowseRequestSchema, async (request) =>
       service.browse(request.path),
     ),
-    client.serve(subject(BACKUP_METHODS.archives), backupEmptyRequestSchema, async () =>
-      service.archives(),
+    client.serve(
+      subject(BACKUP_METHODS.locationArchives),
+      backupLocationRequestSchema,
+      async (request) => service.locationArchives(request.locationId),
+    ),
+    client.serve(
+      subject(BACKUP_METHODS.scanLocation),
+      backupLocationRequestSchema,
+      async (request) => service.scanLocation(request.locationId),
+    ),
+    client.serve(
+      subject(BACKUP_METHODS.prepareDownload),
+      backupArchiveRequestSchema,
+      async (request) => service.prepareDownload(request),
+    ),
+    client.serve(
+      subject(BACKUP_METHODS.releaseDownload),
+      backupReleaseDownloadRequestSchema,
+      async (request) => {
+        await service.releaseDownload(request.token);
+
+        return { ok: true as const };
+      },
+    ),
+    client.serve(
+      subject(BACKUP_METHODS.ingestUpload),
+      backupIngestUploadRequestSchema,
+      async (request) => service.ingestUpload(request),
+    ),
+    client.serve(
+      subject(BACKUP_METHODS.deleteArchive),
+      backupDeleteArchiveRequestSchema,
+      async (request) => service.deleteArchive(request),
+    ),
+    client.serve(
+      subject(BACKUP_METHODS.keepArchive),
+      backupKeepArchiveRequestSchema,
+      async (request) => service.keepArchive(request),
     ),
     client.serve(
       subject(BACKUP_METHODS.restore),
