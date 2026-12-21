@@ -23,6 +23,7 @@ import {
   backupRunStartedSchema,
   backupStatusSchema,
   backupTargetViewSchema,
+  canReusePassword,
   localPathProblem,
   type BackupLocationCreate,
   type BackupLocationUpdate,
@@ -177,8 +178,8 @@ function storedConfig(
     if (target.password === undefined || target.password === '') {
       delete config['password'];
 
-      // Left out on a change: the stored one stays, as it is.
-      if (kept?.['password'] !== undefined) {
+      // Left out on a change: the stored one stays, but only for the same server and user.
+      if (kept?.['password'] !== undefined && canReusePassword(kept, target)) {
         config['password'] = kept['password'];
       }
     }
