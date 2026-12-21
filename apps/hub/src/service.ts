@@ -28,6 +28,7 @@
  * already added; it is told again whenever an instance is added, removed or identified.
  */
 import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 
 import type { BusConnection } from '@nebulahome/bus';
 import { BusClient } from '@nebulahome/bus';
@@ -197,6 +198,9 @@ import { createInfraredTransport } from './transports/infrared.js';
 import { createMatterTransport } from './transports/matter.js';
 import { createModbusTransport } from './transports/modbus.js';
 import { createMqttHouseTransport } from './transports/mqtt-house.js';
+
+/** How long the Matter fabric has to close before the rest of the hub does. */
+const MATTER_STOP_TIMEOUT_MS = 3000;
 
 /** What the service needs. */
 export type HubServiceOptions = {
@@ -1052,10 +1056,11 @@ export class HubService {
   /**
    * Loads everything and starts every enabled instance.
    *
+   * @param onServing - Told once every method is answered and the instances are about to start.
    * @returns A promise that settles once every instance has either started or been recorded as
    * failed. It does not reject for an instance that failed: that is a state, not an exception.
    */
-  public async start(): Promise<void> {
+  public async start(onServing?: () => void): Promise<void> {
     const { config, db, logger } = this.#options;
     let discovering: Promise<void> = Promise.resolve();
 
@@ -1207,6 +1212,8 @@ export class HubService {
     });
 
     const instances = await loadInstances(db);
+
+    onServing?.();
 
     // Started in parallel: one instance waiting on a broker that is not answering must not hold
     // up the others, and there is no ordering between them to preserve. Discovery starts beside
@@ -1907,7 +1914,12 @@ export class HubService {
     this.#management = [];
     this.#running.clear();
     await this.#pool.closeAll();
-    await this.#matter.stop();
+    // Bounded: on a first start matter.js is still downloading the vendors' certificates, and waits
+    // for them; what comes after - the MQTT broker's store - must close whatever it does.
+    await Promise.race([
+      this.#matter.stop(),
+      delay(MATTER_STOP_TIMEOUT_MS, undefined, { ref: false }),
+    ]);
     await this.#mqtt.stop();
     this.#modbus.stop();
     this.#modbusPool.closeAll();
