@@ -18,12 +18,19 @@ import type { Server, Socket } from 'node:net';
 
 import compress from '@fastify/compress';
 import helmet from '@fastify/helmet';
-import httpProxy from '@fastify/http-proxy';
+import httpProxy, { type FastifyHttpProxyOptions } from '@fastify/http-proxy';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 
 /** Where the API is reached, on the proxy and on `api` alike. */
 const API_PREFIX = '/api';
+
+/**
+ * The backups' routes: a download or an upload of gigabytes, and the minutes `api` may take to
+ * stage one or to write it to a share before it answers, would trip any timeout here. `api` bounds
+ * each call itself.
+ */
+const BACKUP_PREFIX = `${API_PREFIX}/v1/backup`;
 
 /** Where the build puts the files named by their content. */
 const ASSETS_PREFIX = '/assets/';
@@ -133,6 +140,12 @@ export type ProxyServerOptions = {
 
   /** The certificate and key, when this is the HTTPS server. */
   readonly https?: { readonly cert: Buffer; readonly key: Buffer };
+
+  /**
+   * How long `api` may take to start answering, or to send the next piece of an answer: undici's
+   * own 300 s by default. The backups' routes have no such limit (see {@link BACKUP_PREFIX}).
+   */
+  readonly apiTimeoutMs?: number;
 };
 
 /**
@@ -156,7 +169,7 @@ export function forwardedFor(request: Pick<FastifyRequest, 'headers' | 'socket'>
  * @returns The instance, configured but not listening.
  */
 export async function buildProxyServer(options: ProxyServerOptions): Promise<FastifyInstance> {
-  const { webRoot, upstream, https } = options;
+  const { webRoot, upstream, https, apiTimeoutMs = 300_000 } = options;
   // The HTTPS server is the same server over TLS, in HTTP/2 to a browser that offers it and HTTP/1.1
   // to anything else; its instance type differs only in the socket. HTTP/2 carries the whole page
   // on one connection. Over HTTP/1.1 a browser opens several, and on a certificate it does not trust
@@ -216,28 +229,40 @@ export async function buildProxyServer(options: ProxyServerOptions): Promise<Fas
     }),
   };
 
+  const replyOptions: FastifyHttpProxyOptions['replyOptions'] = {
+    /**
+     * Tells `api` who called: the address on this socket, after any the caller wrote. `api`
+     * reads the list from the end and believes only the hops it trusts - this proxy, and the
+     * proxies and tunnels the owner added - so a caller from the internet cannot claim to be
+     * at home, while one behind a trusted tunnel is seen as who it really is.
+     *
+     * @param request - The call.
+     * @param headers - Its headers, as they go on.
+     * @returns The headers with `x-forwarded-for` set.
+     */
+    rewriteRequestHeaders: (request, headers) => ({
+      ...headers,
+      'x-forwarded-for': forwardedFor(request),
+    }),
+  };
+
   await server.register(httpProxy, {
     upstream,
     prefix: API_PREFIX,
     rewritePrefix: API_PREFIX,
     websocket: true,
     wsClientOptions,
-    replyOptions: {
-      /**
-       * Tells `api` who called: the address on this socket, after any the caller wrote. `api`
-       * reads the list from the end and believes only the hops it trusts - this proxy, and the
-       * proxies and tunnels the owner added - so a caller from the internet cannot claim to be
-       * at home, while one behind a trusted tunnel is seen as who it really is.
-       *
-       * @param request - The call.
-       * @param headers - Its headers, as they go on.
-       * @returns The headers with `x-forwarded-for` set.
-       */
-      rewriteRequestHeaders: (request, headers) => ({
-        ...headers,
-        'x-forwarded-for': forwardedFor(request),
-      }),
-    },
+    undici: { headersTimeout: apiTimeoutMs, bodyTimeout: apiTimeoutMs },
+    replyOptions,
+  });
+
+  // The backups' routes, on a connection pool of their own without the timeouts.
+  await server.register(httpProxy, {
+    upstream,
+    prefix: BACKUP_PREFIX,
+    rewritePrefix: BACKUP_PREFIX,
+    undici: { headersTimeout: 0, bodyTimeout: 0 },
+    replyOptions,
   });
 
   await server.register(fastifyStatic, {

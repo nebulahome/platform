@@ -212,6 +212,63 @@ describe('buildProxyServer', () => {
   });
 });
 
+describe('buildProxyServer with a slow api', () => {
+  let webRoot = '';
+  let upstream: FastifyInstance;
+  let proxy: FastifyInstance;
+
+  beforeAll(async () => {
+    webRoot = mkdtempSync(path.join(tmpdir(), 'nebula-proxy-'));
+    writeFileSync(path.join(webRoot, 'index.html'), '<!doctype html><title>Nebula Home</title>');
+
+    /**
+     * Answers after a while, as api does while it stages a backup or writes one to a share.
+     *
+     * @returns The answer.
+     */
+    const slowly = async (): Promise<{ ok: boolean }> =>
+      new Promise((resolve) => {
+        // undici checks its timeouts on a coarse clock: well past the 200 ms the proxy allows.
+        setTimeout(() => {
+          resolve({ ok: true });
+        }, 2500);
+      });
+
+    upstream = Fastify();
+    upstream.get('/api/v1/meta', slowly);
+    upstream.get('/api/v1/backup/downloads/ticket', slowly);
+    await upstream.listen({ host: '127.0.0.1', port: 0 });
+
+    const address = upstream.server.address();
+    const port = typeof address === 'object' && address !== null ? address.port : 0;
+
+    proxy = await buildProxyServer({
+      webRoot,
+      upstream: `http://127.0.0.1:${String(port)}`,
+      apiTimeoutMs: 200,
+    });
+  });
+
+  afterAll(async () => {
+    await proxy.close();
+    await upstream.close();
+    rmSync(webRoot, { recursive: true, force: true });
+  });
+
+  it('gives up on api past its timeout', async () => {
+    const response = await proxy.inject({ method: 'GET', url: '/api/v1/meta' });
+
+    expect(response.statusCode).toBeGreaterThanOrEqual(500);
+  });
+
+  it('waits for the backups, however long they take', async () => {
+    const response = await proxy.inject({ method: 'GET', url: '/api/v1/backup/downloads/ticket' });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({ ok: true });
+  });
+});
+
 describe('buildProxyServer with a WebSocket upgrade', () => {
   let webRoot = '';
   let upstream: http.Server;
