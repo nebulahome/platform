@@ -117,7 +117,7 @@ describe('the installs around a restore', () => {
       expect(installs.list()).toEqual([]);
     });
     expect(engine.control).toHaveBeenCalledWith('new-id', 'start');
-    expect(engine.pull).toHaveBeenCalledWith('traefik/whoami', 'v1.10', expect.any(Function));
+    expect(engine.pull.mock.calls[0]?.slice(0, 2)).toEqual(['traefik/whoami', 'v1.10']);
     expect(engine.createContainer).toHaveBeenCalledWith('whoami', expect.any(Object));
   });
 
@@ -173,6 +173,6 @@ describe('the installs around a restore', () => {
     await vi.waitFor(() => {
       expect(restored.list()).toEqual([]);
     });
-    expect(engine.pull).toHaveBeenCalledWith('traefik/whoami', 'v1.11', expect.any(Function));
+    expect(engine.pull.mock.calls[0]?.slice(0, 2)).toEqual(['traefik/whoami', 'v1.11']);
   });
 });

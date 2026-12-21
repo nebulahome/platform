@@ -2,29 +2,27 @@
  * Replacing a container with one made the same way on another image.
  *
  * The old container is renamed, not removed, until the new one runs: a new container that cannot
- * be made or started, or does not stay up - it stops or restarts in its first seconds, or its
- * health check says unhealthy - gives its name back, and the old one is started again, as it was.
- * Only once the new one is up is the old removed - its volumes stay, since the new container
- * mounts them - and then its image, when nothing else uses it (`unused-image.ts`).
+ * be made or started, or does not stay up (`wait-until-up.ts`), gives its name back, and the old
+ * one is started again, as it was. Only once the new one is up is the old removed - its volumes
+ * stay, since the new container mounts them - and then its image, when nothing else uses it
+ * (`remove-unused-image.ts`). A supervisor that dies in between finds the one set aside by its name
+ * when it starts again (`leftovers.ts`).
  */
-import { setTimeout as delay } from 'node:timers/promises';
-
 import { UpstreamError, type JsonObject } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { DockerEngine } from '../docker/engine.js';
+import { asideNameOf } from '../domain/container-name.js';
 import type { ExtraNetwork } from '../domain/recreate.js';
 
-import { removeUnusedImage } from './unused-image.js';
+import { removeUnusedImage } from './remove-unused-image.js';
+import { waitUntilUp } from './wait-until-up.js';
 
-/** How long a new container must keep running before the old one is removed. */
+/** How long a new container without a health check must keep running before the old one goes. */
 const SETTLE_MS = 10_000;
 
-/** How long past that a health check still starting is waited for. */
-const HEALTH_WAIT_MS = 2 * 60_000;
-
-/** How often the new container is looked at meanwhile. */
-const LOOK_EVERY_MS = 1000;
+/** How long its health check is waited for: one that needs longer is taken as up. */
+const HEALTH_TIMEOUT_MS = 2 * 60_000;
 
 /** What a replacement needs. */
 export type ReplaceOptions = {
@@ -49,48 +47,6 @@ export type ReplaceOptions = {
 };
 
 /**
- * Waits for a container just started to show it stays up: running, never restarted, for the
- * settle time - or healthy, when it has a health check, which is waited for a while longer.
- *
- * @param engine - The engine.
- * @param id - The container.
- * @param settleMs - How long it must keep running.
- * @returns Why it did not stay up; null when it did.
- */
-async function whyNotUp(
-  engine: DockerEngine,
-  id: string,
-  settleMs: number,
-): Promise<string | null> {
-  const settledAt = Date.now() + settleMs;
-
-  for (;;) {
-    // eslint-disable-next-line no-await-in-loop -- one look after another, until it is clear
-    const { State: state, RestartCount: restarts = 0 } = await engine.inspectContainer(id);
-    const health = state.Health?.Status;
-
-    if (state.Status !== 'running' || restarts > 0) {
-      return `it did not stay running (${state.Status}, restarted ${String(restarts)} times)`;
-    }
-
-    if (health === 'unhealthy') {
-      return 'its health check says it is unhealthy';
-    }
-
-    if (
-      health === 'healthy' ||
-      (Date.now() >= settledAt &&
-        (health !== 'starting' || Date.now() >= settledAt + HEALTH_WAIT_MS))
-    ) {
-      return null;
-    }
-
-    // eslint-disable-next-line no-await-in-loop -- see above
-    await delay(LOOK_EVERY_MS);
-  }
-}
-
-/**
  * Replaces a container.
  *
  * @param options - The engine, the old container, and how the new one is made.
@@ -99,7 +55,7 @@ async function whyNotUp(
  */
 export async function replaceContainer(options: ReplaceOptions): Promise<string> {
   const { engine, logger, name } = options;
-  const aside = `${name}-nebula-old-${Date.now().toString(36)}`;
+  const aside = asideNameOf(name);
   const { Image: oldImage } = await engine.inspectContainer(options.id);
 
   await engine.renameContainer(options.id, aside);
@@ -125,10 +81,14 @@ export async function replaceContainer(options: ReplaceOptions): Promise<string>
       await engine.control(created, 'start');
 
       // A new image that crashes would otherwise leave nothing to go back to.
-      const why = await whyNotUp(engine, created, options.settleMs ?? SETTLE_MS);
+      const failure = await waitUntilUp(engine, created, {
+        settleMs: options.settleMs ?? SETTLE_MS,
+        healthTimeoutMs: HEALTH_TIMEOUT_MS,
+        isSlowStartAccepted: true,
+      });
 
-      if (why !== null) {
-        throw new UpstreamError(`${name} on its new image did not start: ${why}`, {
+      if (failure !== null) {
+        throw new UpstreamError(`${name} on its new image did not start: ${failure}`, {
           details: { container: name },
         });
       }
@@ -140,12 +100,20 @@ export async function replaceContainer(options: ReplaceOptions): Promise<string>
     );
 
     if (created !== null) {
-      await engine.removeContainer(created).catch((cleanup: unknown) => {
+      // With the volumes its image asked for and the old container did not have.
+      await engine.removeContainer(created, true).catch((cleanup: unknown) => {
         logger.error({ err: cleanup, container: name }, 'Could not remove the failed replacement');
       });
     }
 
-    await engine.renameContainer(options.id, name);
+    // Started under the name it was set aside with when its own is still taken: running matters more,
+    // and the next start gives it back (`leftovers.ts`).
+    await engine.renameContainer(options.id, name).catch((renaming: unknown) => {
+      logger.error(
+        { err: renaming, container: name },
+        'Could not give the container its name back',
+      );
+    });
 
     if (options.wasRunning) {
       await engine.control(options.id, 'start');

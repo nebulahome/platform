@@ -30,6 +30,7 @@ import {
   platformReleasesRequestSchema,
   platformServiceRequestSchema,
   reconcileRequestSchema,
+  removeManagedRequestSchema,
   resyncRequestSchema,
   SUPERVISOR_METHODS,
   SUPERVISOR_SERVICE,
@@ -167,6 +168,15 @@ export function serveSupervisor(client: BusClient, service: SupervisorService): 
       managedRequestSchema,
       (request) => service.managedStatuses(request.vendorId, request.ownerKind),
       reads,
+    ),
+    client.serve(
+      subject(SUPERVISOR_METHODS.removeManaged),
+      removeManagedRequestSchema,
+      async (request) => {
+        await service.removeManaged(request);
+
+        return ok;
+      },
     ),
     client.serve(
       subject(SUPERVISOR_METHODS.ingress),

@@ -28,13 +28,14 @@ import { PACKAGE_COMPOSE_DIRECTORY, resolveDataLayout } from '@nebulahome/config
 import {
   busSubjects,
   COMPOSE_LABEL,
+  ConflictError,
   CONTAINER_HEALTH,
   CONTAINER_SAMPLE_WINDOW,
   CONTAINER_STATES,
-  ConflictError,
   containerDeviceId,
   CORE_SERVICE,
   CORE_SYNC_CONTAINERS_METHOD,
+  errorMessage,
   INSTALLED_LABEL,
   isNebulaError,
   isSecretName,
@@ -63,6 +64,7 @@ import {
   type IngressReply,
   type ManagedReply,
   type ReconcileRequest,
+  type RemoveManagedRequest,
   type ResyncReply,
   type StateReport,
   type VendorContainers,
@@ -75,6 +77,7 @@ import type { SupervisorConfig } from './config.js';
 import type { InspectedContainer, ListedContainer } from './docker/engine-schemas.js';
 import { compareApiVersions, DockerEngine, SUBPATH_API_VERSION } from './docker/engine.js';
 import type { ComposeNeighbours } from './domain/compose-paths.js';
+import { containerNameOf } from './domain/container-name.js';
 import { displayNameOf } from './domain/display-name.js';
 import { registrationOf, reportsOf, type ContainerFacts } from './domain/entities.js';
 import { imageName, parseImageReference, registryPageOf } from './domain/image-ref.js';
@@ -82,7 +85,6 @@ import { takenPorts } from './domain/install.js';
 import { logsReplyOf, parseLogEntries } from './domain/log-frames.js';
 import { MANAGED_LABELS, type DataMount, type PlatformContext } from './domain/managed.js';
 import { shapePackageCompose } from './domain/package-compose.js';
-import { PullProgressTracker } from './domain/pull-progress.js';
 import { planRecreate } from './domain/recreate.js';
 import { containerIdFromCgroup, containerIdFromMountinfo, findSelf } from './domain/self.js';
 import {
@@ -93,17 +95,20 @@ import {
   memoryUsedOf,
   type CpuCounters,
 } from './domain/stats.js';
-import { COMPOSE_LABELS, composeOf, isSystemContainer } from './domain/system.js';
+import { COMPOSE_LABELS, composeOf, isSystemContainer, UPDATER_LABEL } from './domain/system.js';
 import { versionOf } from './domain/versions.js';
 import { registryArchitecture, RegistryClient } from './registry/registry-client.js';
 import { brokerFor } from './services/broker-credentials.js';
 import { commandRunner, ComposeProjects, dockerHostOf } from './services/compose-projects.js';
 import { Installs } from './services/installs.js';
+import { sweepLeftovers } from './services/leftovers.js';
 import { ManagedContainers } from './services/managed-containers.js';
 import { PackageCompose } from './services/package-compose.js';
 import { PlatformUpdates } from './services/platform-updates.js';
-import { replaceContainer } from './services/replace.js';
-import { removeUnusedImage } from './services/unused-image.js';
+import { pullImage } from './services/pull-image.js';
+import { removeUnusedImage } from './services/remove-unused-image.js';
+import { removeWithVolumes } from './services/remove-with-volumes.js';
+import { replaceContainer } from './services/replace-container.js';
 import { checkImage } from './services/update-check.js';
 import { exportVolumes, importVolumes, type VolumeCopyOptions } from './services/volume-archive.js';
 
@@ -121,6 +126,9 @@ const FIRST_UPDATE_CHECK_MS = 60_000;
 
 /** How long `core` has to take the list of containers. */
 const CORE_TIMEOUT_MS = 10_000;
+
+/** How far a container's update must have been pulled before it is told again, in percent. */
+const UPDATE_PROGRESS_STEP = 5;
 
 /** The events that change something a page shows; health checks run `exec_*` every few seconds. */
 const NOTABLE_ACTIONS = new Set([
@@ -166,16 +174,6 @@ const NO_UPDATE: ContainerUpdate = {
   isInstalling: false,
   progress: null,
 };
-
-/**
- * A container's name without the slash Docker's API puts in front.
- *
- * @param names - What the list says.
- * @returns The first name.
- */
-function nameOf(names: readonly string[]): string {
-  return (names[0] ?? '').replace(/^\//, '');
-}
 
 /**
  * A container's state, as the contract names them.
@@ -743,7 +741,12 @@ export class SupervisorService {
   public async remove(name: string, removeVolumes: boolean): Promise<void> {
     const tracked = this.#requireControllable(name);
 
-    await this.#engine.removeContainer(tracked.id, removeVolumes);
+    if (removeVolumes) {
+      await removeWithVolumes(this.#engine, tracked.id, this.#logger);
+    } else {
+      await this.#engine.removeContainer(tracked.id);
+    }
+
     await removeUnusedImage(this.#engine, tracked.listed.ImageID, this.#logger);
 
     if (tracked.listed.Labels[INSTALLED_LABEL] === 'true') {
@@ -841,10 +844,41 @@ export class SupervisorService {
   }
 
   /**
+   * Stops and removes everything an uninstalled integration or package ran, and what it kept when
+   * asked.
+   *
+   * @param request - Whose, and whether their data goes too.
+   * @throws {ConflictError} When Docker cannot be reached: nothing is removed, and nothing here
+   *   would remove it later.
+   */
+  public async removeManaged(request: RemoveManagedRequest): Promise<void> {
+    if (!this.#status.isAvailable) {
+      throw new ConflictError('Docker cannot be reached', { details: { reason: 'unreachable' } });
+    }
+
+    await this.#managed.remove(request);
+
+    if (request.ownerKind === 'package') {
+      await this.#packageCompose.remove(request.vendorId, request.isDataRemoved);
+    }
+
+    this.#resyncWithCore();
+  }
+
+  /**
    * Stops every container that keeps its data in the data directory - the integrations', the
    * compose projects', the owner's installs - for a restore that swaps it.
+   *
+   * @throws {Error} When one does not stop. With Docker out of reach nothing can be stopped, and
+   *   nothing is refused: the house may have no Docker at all.
    */
   public async suspendManaged(): Promise<void> {
+    if (!this.#status.isAvailable) {
+      this.#logger.warn('Docker cannot be reached: no container was stopped');
+
+      return;
+    }
+
     const tracked = [...this.#containers.values()];
 
     await this.#managed.suspend(
@@ -881,7 +915,7 @@ export class SupervisorService {
       : null;
 
     await this.#installs.resume(
-      new Set((listed ?? []).map((each) => nameOf(each.Names))),
+      new Set((listed ?? []).map((each) => containerNameOf(each.Names))),
       listed === null ? null : this.#context,
     );
   }
@@ -1013,6 +1047,7 @@ export class SupervisorService {
       };
 
       await this.#refresh();
+      await this.#sweepLeftovers();
       void this.#followEvents();
       await this.#rejoinNetwork();
       this.#managed.retry();
@@ -1029,6 +1064,25 @@ export class SupervisorService {
       );
     } catch (error: unknown) {
       this.#unreachable(error);
+    }
+  }
+
+  /**
+   * Takes away what a supervisor or an updater that died half-way left behind, before the
+   * integrations' containers are looked at: one set aside gets its name back first.
+   */
+  async #sweepLeftovers(): Promise<void> {
+    try {
+      await sweepLeftovers({
+        engine: this.#engine,
+        logger: this.#logger,
+        installationId: this.#config.NEBULA_INSTALLATION_ID,
+        selfId: this.#selfId,
+        dataRoot: this.#dataRoot,
+      });
+      await this.#refresh();
+    } catch (error: unknown) {
+      this.#logger.warn({ err: error }, 'Could not clear what was left behind');
     }
   }
 
@@ -1063,7 +1117,7 @@ export class SupervisorService {
    * @param error - Why.
    */
   #unreachable(error: unknown): void {
-    const reason = isNebulaError(error) || error instanceof Error ? error.message : String(error);
+    const reason = errorMessage(error);
 
     if (this.#status.isAvailable || this.#status.reason !== reason) {
       this.#logger.warn({ reason }, 'Docker cannot be reached; asking again in a while');
@@ -1111,6 +1165,12 @@ export class SupervisorService {
         }
 
         this.#scheduleRefresh();
+
+        if (action === 'destroy' && event.Actor.Attributes[UPDATER_LABEL] === 'true') {
+          // It held this up while it worked: what the update left can go now, the image of a
+          // version not kept among it.
+          void this.#sweepLeftovers();
+        }
 
         const name = event.Actor.Attributes['name'];
 
@@ -1178,7 +1238,7 @@ export class SupervisorService {
         if (known === undefined) {
           const tracked: Tracked = {
             id: entry.Id,
-            name: nameOf(entry.Names),
+            name: containerNameOf(entry.Names),
             listed: entry,
             inspected: null,
             image: null,
@@ -1199,7 +1259,7 @@ export class SupervisorService {
         const stateMoved = known.listed.State !== entry.State;
 
         known.listed = entry;
-        known.name = nameOf(entry.Names);
+        known.name = containerNameOf(entry.Names);
 
         if (stateMoved || known.inspected === null) {
           // eslint-disable-next-line no-await-in-loop -- one at a time, not a burst at the daemon
@@ -1564,25 +1624,28 @@ export class SupervisorService {
   async #install(tracked: Tracked, tag: string): Promise<void> {
     const reference = parseImageReference(tracked.inspected?.Config.Image ?? tracked.listed.Image);
     const image = imageName(reference);
-    const tracker = new PullProgressTracker();
-    let lastPercent: number | null = null;
 
     tracked.update = { ...tracked.update, isInstalling: true, progress: null, error: null };
     this.#publishImage(tracked);
     this.#changed(tracked.name, 'changed');
 
     try {
-      await this.#engine.pull(image, tag, (progress) => {
-        tracker.add(progress);
+      await pullImage({
+        engine: this.#engine,
+        image,
+        tag,
+        stepPercent: UPDATE_PROGRESS_STEP,
 
-        const percent = tracker.percent();
-
-        if (percent !== null && (lastPercent === null || percent - lastPercent >= 5)) {
-          lastPercent = percent;
-          tracked.update = { ...tracked.update, progress: percent };
+        /**
+         * Shows how far the pull has got.
+         *
+         * @param standing - How far.
+         */
+        onProgress: (standing) => {
+          tracked.update = { ...tracked.update, progress: standing.percent };
           this.#publishImage(tracked);
           this.#changed(tracked.name, 'changed');
-        }
+        },
       });
 
       const inspected = await this.#engine.inspectContainer(tracked.id);
@@ -1608,8 +1671,7 @@ export class SupervisorService {
         await this.#installs.retag(tracked.name, tag);
       }
     } catch (error: unknown) {
-      const message =
-        isNebulaError(error) || error instanceof Error ? error.message : String(error);
+      const message = errorMessage(error);
 
       this.#logger.error({ err: error, container: tracked.name }, 'Could not update a container');
       tracked.update = {
@@ -1793,6 +1855,7 @@ export class SupervisorService {
       engine: this.#engine,
       logger: this.#logger,
       image,
+      installationId: this.#config.NEBULA_INSTALLATION_ID,
       directory: path.join(this.#dataRoot, folder),
     };
   }

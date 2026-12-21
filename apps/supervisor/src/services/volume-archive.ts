@@ -13,16 +13,16 @@
  * Beside the tars, `volumes.json` keeps each volume's labels: a restore makes a missing one with
  * them, so a compose project takes it as its own again.
  */
-import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { readFile, stat, writeFile } from 'node:fs/promises';
+import { readFile, stat, statfs, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
 import { z } from 'zod';
 
 import {
-  PLATFORM_LABEL,
+  ConflictError,
+  errorMessage,
   UpstreamError,
   volumeNameSchema,
   type VolumesExportReply,
@@ -31,6 +31,9 @@ import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { InspectedVolume } from '../docker/engine-schemas.js';
 import type { DockerEngine } from '../docker/engine.js';
+import { isAnonymousVolume } from '../domain/volumes.js';
+
+import { runHelper, withHelper } from './helper-container.js';
 
 /** Where the copying container mounts the volume. */
 const MOUNT = '/volume';
@@ -56,13 +59,18 @@ export type VolumeCopyOptions = {
     | 'createContainer'
     | 'createVolume'
     | 'inspectVolume'
+    | 'logs'
     | 'removeContainer'
+    | 'volumeSizes'
     | 'wait'
   >;
   readonly logger: PlatformLogger;
 
   /** The image the copying container is made of: the platform's own, which has a shell. */
   readonly image: string;
+
+  /** Which installation copies, for its helpers' label. */
+  readonly installationId: string;
 
   /** The folder the tars are written to, or read from. */
   readonly directory: string;
@@ -75,7 +83,7 @@ export type VolumeCopyOptions = {
  * @returns The reason, or null for one that is copied.
  */
 export function skipReason(volume: InspectedVolume): string | null {
-  if (volume.Labels[ANONYMOUS_LABEL] !== undefined || /^[0-9a-f]{64}$/.test(volume.Name)) {
+  if (volume.Labels[ANONYMOUS_LABEL] !== undefined || isAnonymousVolume(volume.Name)) {
     return 'An anonymous volume: no container names it, so none would find it again';
   }
 
@@ -87,7 +95,8 @@ export function skipReason(volume: InspectedVolume): string | null {
 }
 
 /**
- * Runs something against a container that mounts a volume, and removes the container after.
+ * Uses a container that mounts a volume. The archive API reads and writes it stopped; started, it
+ * empties the volume.
  *
  * @param options - The engine, the logger and the image.
  * @param volume - The volume.
@@ -101,26 +110,49 @@ async function withCopier<TResult>(
   isReadOnly: boolean,
   use: (id: string) => Promise<TResult>,
 ): Promise<TResult> {
-  const id = await options.engine.createContainer(`nebulahome-volume-${randomUUID().slice(0, 8)}`, {
-    Image: options.image,
-    // Started only to empty the volume; the archive API reads and writes it stopped.
-    Entrypoint: ['sh', '-c'],
-    Cmd: [`find ${MOUNT} -mindepth 1 -delete`],
-    // The platform's own: listed as a system container, never a device.
-    Labels: { [PLATFORM_LABEL]: 'true' },
-    NetworkDisabled: true,
-    HostConfig: {
-      NetworkMode: 'none',
-      Mounts: [{ Type: 'volume', Source: volume, Target: MOUNT, ReadOnly: isReadOnly }],
+  return withHelper(
+    options,
+    {
+      image: options.image,
+      owner: options.installationId,
+      script: `find ${MOUNT} -mindepth 1 -delete`,
+      hostConfig: {
+        Mounts: [{ Type: 'volume', Source: volume, Target: MOUNT, ReadOnly: isReadOnly }],
+      },
     },
-  });
+    use,
+  );
+}
+
+/**
+ * Refuses a copy the disk has no room for, before it begins: the folder is on the disk the
+ * database writes to, and filling it would stop the house.
+ *
+ * @param options - The engine and the folder.
+ * @param names - The volumes to copy.
+ * @throws {ConflictError} When there is not twice their size: the tars, then the archive of them.
+ */
+async function assertRoomFor(options: VolumeCopyOptions, names: readonly string[]): Promise<void> {
+  let sizes: ReadonlyMap<string, number>;
 
   try {
-    return await use(id);
-  } finally {
-    await options.engine.removeContainer(id).catch((error: unknown) => {
-      options.logger.warn({ err: error, volume }, 'Could not remove the container that copied it');
-    });
+    sizes = await options.engine.volumeSizes();
+  } catch (error: unknown) {
+    // The check is a guard: a Docker that cannot measure is no reason to go without a backup.
+    options.logger.warn({ err: error }, 'Could not measure the volumes before copying them');
+
+    return;
+  }
+
+  const neededBytes = 2 * names.reduce((sum, name) => sum + (sizes.get(name) ?? 0), 0);
+  const { bavail, bsize } = await statfs(options.directory);
+  const freeBytes = bavail * bsize;
+
+  if (neededBytes > freeBytes) {
+    throw new ConflictError(
+      `Not enough room to copy the containers' volumes: ${String(Math.ceil(neededBytes / 1024 ** 2))} MB are needed, ${String(Math.floor(freeBytes / 1024 ** 2))} MB are free`,
+      { details: { reason: 'no-room', neededBytes, freeBytes } },
+    );
   }
 }
 
@@ -130,6 +162,7 @@ async function withCopier<TResult>(
  * @param options - The engine, the logger, the image and the folder.
  * @param names - The volumes the platform's containers mount.
  * @returns What was copied, and what was left out and why.
+ * @throws {ConflictError} When the disk has no room for them.
  */
 export async function exportVolumes(
   options: VolumeCopyOptions,
@@ -140,24 +173,27 @@ export async function exportVolumes(
   const records: z.output<typeof recordSchema> = [];
 
   for (const name of names) {
-    // eslint-disable-next-line no-await-in-loop -- one volume at a time: one copy's disk and I/O
+    // eslint-disable-next-line no-await-in-loop -- one at a time, not a burst at the daemon
     const volume = await options.engine.inspectVolume(name);
-
-    if (volume === undefined) {
-      // Removed since its container was listed.
-      continue;
-    }
-
-    const reason = skipReason(volume);
+    // Undefined: removed since its container was listed.
+    const reason = volume === undefined ? null : skipReason(volume);
 
     if (reason !== null) {
       skipped.push({ name, reason });
-      continue;
+    } else if (volume !== undefined) {
+      records.push({ name, labels: volume.Labels });
     }
+  }
 
-    const file = path.join(options.directory, `${name}.tar`);
+  await assertRoomFor(
+    options,
+    records.map((record) => record.name),
+  );
 
-    // eslint-disable-next-line no-await-in-loop -- as above
+  for (const { name } of records) {
+    const file = tarOf(options, name);
+
+    // eslint-disable-next-line no-await-in-loop -- one volume at a time: one copy's disk and I/O
     await withCopier(options, name, true, async (id) =>
       pipeline(
         await options.engine.archiveOut(id, MOUNT),
@@ -166,7 +202,6 @@ export async function exportVolumes(
     );
     // eslint-disable-next-line no-await-in-loop -- as above
     volumes.push({ name, bytes: (await stat(file)).size });
-    records.push({ name, labels: volume.Labels });
   }
 
   await writeFile(path.join(options.directory, RECORD_FILE), JSON.stringify(records, null, 2), {
@@ -177,12 +212,27 @@ export async function exportVolumes(
 }
 
 /**
+ * Where a volume's tar is.
+ *
+ * @param options - The folder.
+ * @param name - The volume.
+ * @returns The path.
+ */
+function tarOf(options: VolumeCopyOptions, name: string): string {
+  return path.join(options.directory, `${name}.tar`);
+}
+
+/**
  * Writes back every volume the folder holds: made when missing, emptied, then filled from its
  * tar with the owners the tar has.
  *
+ * Every tar is looked for before any volume is emptied, and one volume that fails leaves the
+ * others written: each is a container's data of its own.
+ *
  * @param options - The engine, the logger, the image and the folder.
  * @returns The volumes written back; none for a folder without a record.
- * @throws {UpstreamError} When a volume could not be emptied.
+ * @throws {UpstreamError} When a tar is missing, before anything is changed; or, once every other
+ *   volume is written back, naming those that could not be.
  */
 export async function importVolumes(options: VolumeCopyOptions): Promise<string[]> {
   let text: string;
@@ -196,37 +246,56 @@ export async function importVolumes(options: VolumeCopyOptions): Promise<string[
 
   const records = recordSchema.parse(JSON.parse(text));
 
+  await Promise.all(
+    records.map(async ({ name }) =>
+      stat(tarOf(options, name)).catch((error: unknown) => {
+        throw new UpstreamError(`The archive lacks the volume ${name}; none was changed`, {
+          details: { volume: name },
+          cause: error,
+        });
+      }),
+    ),
+  );
+
+  const failures: string[] = [];
+
   for (const record of records) {
-    // eslint-disable-next-line no-await-in-loop -- one volume at a time, as they were copied
-    if ((await options.engine.inspectVolume(record.name)) === undefined) {
-      // eslint-disable-next-line no-await-in-loop -- as above
-      await options.engine.createVolume(record.name, record.labels);
+    try {
+      // eslint-disable-next-line no-await-in-loop -- one volume at a time, as they were copied
+      await importVolume(options, record);
+      options.logger.info({ volume: record.name }, 'Wrote a volume back from the archive');
+    } catch (error: unknown) {
+      options.logger.error({ err: error, volume: record.name }, 'Could not write a volume back');
+      failures.push(`${record.name} (${errorMessage(error)})`.slice(0, 500));
     }
+  }
 
-    // eslint-disable-next-line no-await-in-loop -- as above
-    await withCopier(options, record.name, false, async (id) => {
-      await options.engine.control(id, 'start');
-
-      const code = await options.engine.wait(id);
-
-      if (code !== 0) {
-        throw new UpstreamError(
-          `Could not empty the volume ${record.name} (exit ${String(code)})`,
-          {
-            details: { volume: record.name, code },
-          },
-        );
-      }
-
-      // The tar's top entry is the mount's own name: unpacked at the root, it fills the volume.
-      await options.engine.archiveIn(
-        id,
-        '/',
-        createReadStream(path.join(options.directory, `${record.name}.tar`)),
-      );
+  if (failures.length > 0) {
+    throw new UpstreamError(`Could not write back ${failures.join(', ')}`, {
+      details: { failed: failures.length, of: records.length },
     });
-    options.logger.info({ volume: record.name }, 'Wrote a volume back from the archive');
   }
 
   return records.map((record) => record.name);
+}
+
+/**
+ * Writes one volume back.
+ *
+ * @param options - The engine, the logger, the image and the folder.
+ * @param record - The volume and its labels.
+ */
+async function importVolume(
+  options: VolumeCopyOptions,
+  record: z.output<typeof recordSchema>[number],
+): Promise<void> {
+  if ((await options.engine.inspectVolume(record.name)) === undefined) {
+    await options.engine.createVolume(record.name, record.labels);
+  }
+
+  await withCopier(options, record.name, false, async (id) => {
+    await runHelper(options, id, `Emptying the volume ${record.name}`);
+    // The tar's top entry is the mount's own name: unpacked at the root, it fills the volume.
+    await options.engine.archiveIn(id, '/', createReadStream(tarOf(options, record.name)));
+  });
 }

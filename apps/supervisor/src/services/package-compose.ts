@@ -49,7 +49,8 @@ export type PackageComposeOptions = {
 /** The packages' compose projects. */
 export class PackageCompose {
   readonly #options: PackageComposeOptions;
-  #desired: readonly PackageComposeProject[] = [];
+  /** What the packages declare; null until the packet-manager has said it after a start. */
+  #desired: readonly PackageComposeProject[] | null = null;
 
   /** The projects a change waits on, until the operation they were busy with ends. */
   readonly #waiting = new Set<string>();
@@ -70,7 +71,7 @@ export class PackageCompose {
    * @returns True when one is declared.
    */
   public runs(packageId: string): boolean {
-    return this.#desired.some((project) => project.packageId === packageId);
+    return (this.#desired ?? []).some((project) => project.packageId === packageId);
   }
 
   /**
@@ -105,12 +106,39 @@ export class PackageCompose {
   }
 
   /**
-   * Hands every project to the plugin again: after Docker came back.
+   * Hands every project to the plugin again: after Docker came back. Nothing before the
+   * packet-manager has said what the packages run: a supervisor that starts first would take every
+   * project down as no longer declared.
    *
    * @returns Once handed.
    */
   public async retry(): Promise<void> {
-    await this.reconcile(this.#desired);
+    if (this.#desired !== null) {
+      await this.reconcile(this.#desired);
+    }
+  }
+
+  /**
+   * Takes a package's project down, once the package is uninstalled.
+   *
+   * @param packageId - The package.
+   * @param isDataRemoved - Whether its volumes and its folder go too.
+   * @returns Once it is down, or could not be: its operation says why.
+   */
+  public async remove(packageId: string, isDataRemoved: boolean): Promise<void> {
+    const { projects } = this.#options;
+    const project = packageProjectOf(packageId);
+
+    this.#desired = this.#desired?.filter((each) => each.packageId !== packageId) ?? null;
+
+    if (!projects.isEditable(project)) {
+      return;
+    }
+
+    // A deploy still under way first: the project refuses a second operation meanwhile.
+    await projects.idle(project);
+    projects.remove(project, isDataRemoved, isDataRemoved);
+    await projects.idle(project);
   }
 
   /**
@@ -180,7 +208,7 @@ export class PackageCompose {
       .then(async () => {
         this.#waiting.delete(project);
 
-        const declared = this.#desired.find((each) => each.packageId === packageId);
+        const declared = this.#desired?.find((each) => each.packageId === packageId);
 
         if (declared !== undefined) {
           await this.#bringUp(declared);

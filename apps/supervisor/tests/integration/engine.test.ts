@@ -25,7 +25,7 @@ import { planRecreate } from '@/domain/recreate.js';
 import { cpuCountersOf, memoryUsedOf } from '@/domain/stats.js';
 import { RegistryClient } from '@/registry/registry-client.js';
 import { ManagedContainers } from '@/services/managed-containers.js';
-import { replaceContainer } from '@/services/replace.js';
+import { replaceContainer } from '@/services/replace-container.js';
 
 const engine = new DockerEngine({
   socketPath: loadConfig(

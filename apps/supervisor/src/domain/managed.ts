@@ -245,6 +245,21 @@ export function fillPlaceholders(value: string, values: Readonly<Record<string, 
 }
 
 /**
+ * The folder of the data directory a container's volumes live in, relative to the directory; the
+ * ones that can be made again are under the cache, in a folder of the same path.
+ *
+ * @param spec - The container.
+ * @returns `containers/<id>`.
+ */
+export function containerFolder(spec: ManagedOwner): string {
+  // A vendor's container keeps the folder it always had, named after its own id.
+  return path.posix.join(
+    CONTAINERS_DIRECTORY,
+    spec.ownerKind === 'package' ? managedOwnedName(spec) : spec.dependencyId,
+  );
+}
+
+/**
  * The folder of the data directory one volume lives in, relative to the directory.
  *
  * @param spec - Its container.
@@ -252,12 +267,7 @@ export function fillPlaceholders(value: string, values: Readonly<Record<string, 
  * @returns `containers/<id>/<name>`, or `cache/containers/<id>/<name>`.
  */
 export function volumeFolder(spec: ManagedOwner, volume: ManagedVolume): string {
-  // A vendor's container keeps the folder it always had, named after its own id.
-  const folder = path.posix.join(
-    CONTAINERS_DIRECTORY,
-    spec.ownerKind === 'package' ? managedOwnedName(spec) : spec.dependencyId,
-    volume.name,
-  );
+  const folder = path.posix.join(containerFolder(spec), volume.name);
 
   return volume.isCache ? path.posix.join(CACHE_DIRECTORY, folder) : folder;
 }

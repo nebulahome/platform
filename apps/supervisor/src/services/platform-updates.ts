@@ -1,25 +1,21 @@
 /**
- * Nebula Home's own updates, restart and shutdown, from the supervisor's side
- * (docs/releases-and-updates.md 4).
+ * Nebula Home's own updates and restart, from the supervisor's side (ARCHITECTURE.md 14).
  *
  * It asks GitHub for the releases every six hours and on Check now; an update pulls the release's
  * image and starts the throwaway updater container from it (`updater.ts`), which replaces the
- * platform's container while this one stops. Restart and shutdown are the Docker daemon's
- * `restart` and `stop` of the platform's own container, so they complete although the supervisor
- * stops with it; without the socket a restart is s6's `halt`, which the `unless-stopped` policy
- * follows with a start, and a shutdown cannot be done.
+ * platform's container while this one stops. A restart is the Docker daemon's `restart` of the
+ * platform's own container, so it completes although the supervisor stops with it; without the
+ * socket it is s6's `halt`, which the `unless-stopped` policy follows with a start.
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import path from 'node:path';
 
 import {
   compareVersions,
   ConflictError,
+  errorMessage,
   NotFoundError,
-  platformUpdateMarkerSchema,
-  platformUpdateOutcomeSchema,
+  PLATFORM_LABEL,
   ValidationError,
   type PlatformEvent,
   type PlatformOperation,
@@ -31,10 +27,19 @@ import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { InspectedContainer } from '../docker/engine-schemas.js';
 import type { DockerEngine } from '../docker/engine.js';
-import { PullProgressTracker } from '../domain/pull-progress.js';
+import { isUpdaterAtWork, UPDATER_LABEL } from '../domain/system.js';
+import { VERSION_LABEL } from '../domain/versions.js';
 import { fetchPlatformReleases, type PlatformReleases } from '../registry/github-releases.js';
 
 import { PLATFORM_STOP_GRACE_SECONDS } from './platform-updater.js';
+import { pullImage } from './pull-image.js';
+import {
+  readUpdateMarker,
+  readUpdateOutcome,
+  removeUpdateMarker,
+  removeUpdateOutcome,
+  writeUpdateOutcome,
+} from './update-records.js';
 
 /** What it needs. */
 export type PlatformUpdatesOptions = {
@@ -75,10 +80,7 @@ const PROCESS_STARTED_AT = new Date(Date.now() - process.uptime() * 1000);
 /** s6's way of ending the container. */
 const HALT = '/run/s6/basedir/bin/halt';
 
-/** How often the download's progress is told at most: often enough for a bar, not a flood. */
-const PROGRESS_EVERY_MS = 1000;
-
-/** Nebula Home's own updates, restart and shutdown. */
+/** Nebula Home's own updates and restart. */
 export class PlatformUpdates {
   readonly #options: PlatformUpdatesOptions;
   #releases: PlatformReleases = { stable: null, beta: null, dev: null };
@@ -106,7 +108,7 @@ export class PlatformUpdates {
       });
       this.#error = null;
     } catch (error: unknown) {
-      this.#error = error instanceof Error ? error.message : String(error);
+      this.#error = errorMessage(error);
       this.#options.logger.warn({ err: error }, "Could not read Nebula Home's releases");
     } finally {
       this.#checkedAt = new Date();
@@ -229,9 +231,7 @@ export class PlatformUpdates {
     const repository = repositoryOf(self.Config.Image);
     const image = `${repository}:${version}`;
 
-    const tracker = new PullProgressTracker();
     const announced = this.#operation;
-    let toldAt = 0;
 
     this.#isUpdating = true;
     this.#announce({
@@ -251,23 +251,28 @@ export class PlatformUpdates {
 
     try {
       logger.info({ image }, 'Pulling the new version of Nebula Home');
-      await engine.pull(repository, version, (progress) => {
-        tracker.add(progress);
 
-        const percent = tracker.percent();
+      const downloadBytes = await pullImage({
+        engine,
+        image: repository,
+        tag: version,
 
-        if (
-          this.#operation !== null &&
-          percent !== this.#operation.percent &&
-          Date.now() - toldAt >= PROGRESS_EVERY_MS
-        ) {
-          toldAt = Date.now();
-          this.#announce({ ...this.#operation, percent, downloadBytes: tracker.bytes() });
-        }
+        /**
+         * Tells every page how far the download has got.
+         *
+         * @param standing - How far.
+         */
+        onProgress: (standing) => {
+          if (this.#operation !== null) {
+            this.#announce({
+              ...this.#operation,
+              percent: standing.percent,
+              downloadBytes: standing.bytes,
+            });
+          }
+        },
       });
-
-      const pulled = await engine.inspectImage(image);
-      const label = pulled?.Config?.Labels['org.opencontainers.image.version'];
+      const label = (await engine.inspectImage(image))?.Config?.Labels[VERSION_LABEL];
 
       if (label !== version) {
         throw new ConflictError(`${image} says it is ${label ?? 'no version'}, not ${version}`, {
@@ -287,9 +292,10 @@ export class PlatformUpdates {
           'NEBULA_UPDATER_DATA=/data',
           'SUPERVISOR_DOCKER_SOCKET=/var/run/docker.sock',
         ],
-        Labels: { 'io.nebulahome.platform': 'true', 'io.nebulahome.updater': 'true' },
+        Labels: { [PLATFORM_LABEL]: 'true', [UPDATER_LABEL]: 'true' },
         HostConfig: {
-          AutoRemove: true,
+          // Until it removes itself: one cut short by a power cut goes on when Docker is back.
+          RestartPolicy: { Name: 'unless-stopped' },
           Binds: [
             `${this.#hostSourceOf(self, this.#options.socketPath)}:/var/run/docker.sock`,
             `${this.#hostSourceOf(self, this.#options.dataRoot)}:/data`,
@@ -302,13 +308,12 @@ export class PlatformUpdates {
           ...this.#operation,
           phase: 'installing',
           percent: null,
-          downloadBytes: tracker.bytes() ?? this.#operation.downloadBytes,
+          downloadBytes: downloadBytes ?? this.#operation.downloadBytes,
         });
       }
 
       await engine.control(id, 'start').catch(async (error: unknown) => {
-        // Never started, so Docker does not remove it by itself.
-        await engine.removeContainer(id).catch(() => undefined);
+        await this.#removeUpdater(id);
         throw error;
       });
       logger.info({ version }, 'The updater runs: Nebula Home stops for the update');
@@ -331,6 +336,8 @@ export class PlatformUpdates {
           }
 
           logger.error({ version, code }, 'The updater ended without replacing Nebula Home');
+          // Docker would start it again, and it would stop this version for an update given up.
+          await this.#removeUpdater(id);
           await this.#recordGivenUp(version, code, begun);
           this.#isUpdating = false;
           this.#announce(null);
@@ -419,7 +426,7 @@ export class PlatformUpdates {
    * @param startedAt - When the update began.
    */
   async #recordGivenUp(version: string, code: number, startedAt: Date): Promise<void> {
-    const last = await this.#lastUpdate();
+    const last = await readUpdateOutcome(this.#options.dataRoot);
 
     if (last !== null && last.toVersion === version && last.finishedAt >= startedAt) {
       return;
@@ -442,14 +449,22 @@ export class PlatformUpdates {
    * @param outcome - How it ended.
    */
   async #writeOutcome(outcome: PlatformUpdateOutcome): Promise<void> {
-    const folder = path.join(this.#options.dataRoot, 'updates');
-
-    try {
-      await mkdir(folder, { recursive: true });
-      await writeFile(path.join(folder, 'last.json'), `${JSON.stringify(outcome, null, 2)}\n`);
-    } catch (error: unknown) {
+    await writeUpdateOutcome(this.#options.dataRoot, outcome).catch((error: unknown) => {
       this.#options.logger.error({ err: error }, 'Could not write how the update ended');
-    }
+    });
+  }
+
+  /**
+   * Removes an updater that did not take over; one gone already is as good.
+   *
+   * @param id - The updater.
+   */
+  async #removeUpdater(id: string): Promise<void> {
+    await this.#options.engine.removeContainer(id, true).catch((error: unknown) => {
+      if (!(error instanceof NotFoundError)) {
+        this.#options.logger.warn({ err: error }, 'Could not remove the updater');
+      }
+    });
   }
 
   /**
@@ -462,17 +477,14 @@ export class PlatformUpdates {
    * @returns It, or null when no update is being checked.
    */
   async #checking(): Promise<PlatformOperation | null> {
-    const markerPath = path.join(this.#options.dataRoot, 'updates', 'current.json');
-    let marker: ReturnType<typeof platformUpdateMarkerSchema.parse>;
+    const marker = await readUpdateMarker(this.#options.dataRoot);
 
-    try {
-      marker = platformUpdateMarkerSchema.parse(JSON.parse(await readFile(markerPath, 'utf8')));
-    } catch {
+    if (marker === null) {
       return null;
     }
 
     if (await this.#isUpdaterGone()) {
-      const last = await this.#readOutcome();
+      const last = await readUpdateOutcome(this.#options.dataRoot);
 
       if (last === null || last.finishedAt < marker.startedAt) {
         await this.#writeOutcome({
@@ -486,7 +498,7 @@ export class PlatformUpdates {
         });
       }
 
-      await rm(markerPath, { force: true }).catch((error: unknown) => {
+      await removeUpdateMarker(this.#options.dataRoot).catch((error: unknown) => {
         this.#options.logger.error({ err: error }, "Could not take the updater's marker away");
       });
 
@@ -506,10 +518,10 @@ export class PlatformUpdates {
   }
 
   /**
-   * Whether no updater container runs. Not known - Docker not reached yet, or not answering - is
-   * not gone: a marker is taken away only on Docker's word.
+   * Whether no updater container is at work. Not known - Docker not reached yet, or not answering -
+   * is not gone: a marker is taken away only on Docker's word.
    *
-   * @returns True when Docker lists no running updater.
+   * @returns True when Docker lists none.
    */
   async #isUpdaterGone(): Promise<boolean> {
     if (!this.#options.isDockerAvailable()) {
@@ -519,10 +531,7 @@ export class PlatformUpdates {
     try {
       const listed = await this.#options.engine.listContainers();
 
-      return !listed.some(
-        (container) =>
-          container.Labels['io.nebulahome.updater'] === 'true' && container.State === 'running',
-      );
+      return !listed.some((container) => isUpdaterAtWork(container.Labels, container.State));
     } catch {
       return false;
     }
@@ -532,7 +541,7 @@ export class PlatformUpdates {
    * Forgets how the last update ended: the page shows it until then.
    */
   public async dismissLastUpdate(): Promise<void> {
-    await rm(path.join(this.#options.dataRoot, 'updates', 'last.json'), { force: true });
+    await removeUpdateOutcome(this.#options.dataRoot);
   }
 
   /**
@@ -544,31 +553,13 @@ export class PlatformUpdates {
    * @returns It, or null when there was none.
    */
   async #lastUpdate(): Promise<PlatformUpdateOutcome | null> {
-    const outcome = await this.#readOutcome();
+    const outcome = await readUpdateOutcome(this.#options.dataRoot);
 
     return outcome !== null &&
       outcome.status !== 'success' &&
       compareVersions(this.#options.version, outcome.toVersion) >= 0
       ? null
       : outcome;
-  }
-
-  /**
-   * How the last update ended, as written, whatever runs now.
-   *
-   * @returns It, or null when there was none or it cannot be read.
-   */
-  async #readOutcome(): Promise<PlatformUpdateOutcome | null> {
-    try {
-      const text = await readFile(
-        path.join(this.#options.dataRoot, 'updates', 'last.json'),
-        'utf8',
-      );
-
-      return platformUpdateOutcomeSchema.parse(JSON.parse(text));
-    } catch {
-      return null;
-    }
   }
 
   /**

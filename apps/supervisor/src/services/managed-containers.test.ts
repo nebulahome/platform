@@ -1,13 +1,19 @@
 /**
  * The managed containers' bookkeeping: which owner declares what, and which kind's reconciling
- * releases which containers; and a container that speaks MQTT waiting for the broker, against an
- * engine the test holds.
+ * releases which containers; and, against an engine the test holds, a container that speaks MQTT
+ * waiting for the broker, one made again without the internet, and those of something uninstalled.
  */
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
 import { describe, expect, it, vi } from 'vitest';
 
 import { NotFoundError, type ManagedContainerSpec } from '@nebulahome/contracts';
 import { createLogger } from '@nebulahome/logging';
 
+import type { DockerEngine } from '../docker/engine.js';
 import { MANAGED_LABELS, type PlatformContext } from '../domain/managed.js';
 
 import {
@@ -141,21 +147,27 @@ function speaking(): ManagedContainerSpec {
  * The set over an engine the test holds, with a broker that answers what the test says.
  *
  * @param existing - The container already there, if one is.
+ * @param dataRoot - The data directory.
  * @returns The set, the engine, and the broker to set.
  */
-function withEngine(existing?: unknown) {
+function withEngine(existing?: unknown, dataRoot = '/nowhere') {
   const engine = {
     inspectContainer: vi.fn(() =>
       existing === undefined
         ? Promise.reject(new NotFoundError('No such container'))
         : Promise.resolve(existing),
     ),
-    inspectImage: vi.fn(() => Promise.resolve(undefined)),
-    pull: vi.fn(() => Promise.resolve()),
+    inspectImage: vi.fn<() => Promise<unknown>>(() => Promise.resolve(undefined)),
+    pull: vi.fn<DockerEngine['pull']>(() => Promise.resolve()),
+    listContainers: vi.fn<() => Promise<unknown[]>>(() => Promise.resolve([])),
+    renameContainer: vi.fn(() => Promise.resolve()),
+    removeContainer: vi.fn(() => Promise.resolve()),
+    removeVolume: vi.fn(() => Promise.resolve()),
+    removeImage: vi.fn(() => Promise.resolve()),
     createContainer: vi.fn<(name: string, body: unknown) => Promise<string>>(() =>
       Promise.resolve('made'),
     ),
-    control: vi.fn(() => Promise.resolve()),
+    control: vi.fn<DockerEngine['control']>(() => Promise.resolve()),
     inspectNetwork: vi.fn(() => Promise.resolve(undefined)),
     createNetwork: vi.fn(() => Promise.resolve()),
   };
@@ -164,7 +176,7 @@ function withEngine(existing?: unknown) {
     engine,
     registry: { tags: () => Promise.resolve(['2.1.0']) },
     logger: createLogger({ service: 'supervisor', version: '0.0.0', level: 'fatal' }),
-    dataRoot: '/nowhere',
+    dataRoot,
     context: () => HOST,
     installationId: 'test',
     selfId: () => null,
@@ -265,5 +277,183 @@ describe('a container whose page the platform serves', () => {
     });
     await expect(set.ingressOf('nebulahome-tasmota')).resolves.toBeNull();
     set.stop();
+  });
+});
+
+describe('a container whose settings changed', () => {
+  const ANONYMOUS = 'a'.repeat(64);
+  const IMAGE = { Id: 'sha256:old', RepoTags: [] };
+  const existing = {
+    Id: 'old',
+    Image: 'sha256:old',
+    Config: { Image: 'example/bridge:2.1.0', Labels: { [MANAGED_LABELS.spec]: 'before' } },
+    HostConfig: {},
+    State: { Running: true, Status: 'running', Health: { Status: 'healthy' } },
+    Mounts: [
+      { Type: 'volume', Name: ANONYMOUS, Destination: '/var/lib/bridge', RW: true },
+      // A folder of the data directory's own volume, which the declaration no longer names.
+      { Type: 'volume', Name: 'nebula-data', Destination: '/old', RW: true },
+    ],
+  };
+
+  it('is made again without the internet when its image is on the machine', async () => {
+    const { set, engine } = withEngine(existing);
+
+    engine.inspectImage.mockResolvedValue(IMAGE);
+    engine.pull.mockRejectedValue(new Error('no such host'));
+    set.ensure({ vendorId: 'tasmota', containers: [spec('tasmota', 'bridge')] });
+
+    await vi.waitFor(() => {
+      expect(set.statusesOf('tasmota')[0]).toMatchObject({ state: 'running', error: null });
+    });
+    expect(engine.pull).not.toHaveBeenCalled();
+    set.stop();
+  });
+
+  it('keeps the volume nobody named, and never mounts the data directory whole', async () => {
+    const { set, engine } = withEngine(existing);
+
+    engine.inspectImage.mockResolvedValue(IMAGE);
+    set.ensure({ vendorId: 'tasmota', containers: [spec('tasmota', 'bridge')] });
+
+    await vi.waitFor(() => {
+      expect(engine.createContainer).toHaveBeenCalledTimes(1);
+    });
+    expect(engine.createContainer.mock.calls[0]?.[1]).toMatchObject({
+      HostConfig: {
+        Mounts: [{ Type: 'volume', Source: ANONYMOUS, Target: '/var/lib/bridge' }],
+      },
+    });
+    set.stop();
+  });
+});
+
+describe('the containers of several owners', () => {
+  it('are not held up by one another’s pulls', async () => {
+    const { set, engine } = withEngine();
+
+    // The first owner's image never arrives.
+    engine.pull.mockImplementation((image) =>
+      image === 'example/slow' ? new Promise(() => undefined) : Promise.resolve(),
+    );
+    set.reconcile({
+      ownerKind: 'vendor',
+      vendors: [
+        { vendorId: 'first', containers: [spec('first', 'slow')] },
+        { vendorId: 'second', containers: [spec('second', 'quick')] },
+      ],
+    });
+
+    await vi.waitFor(() => {
+      expect(set.statusesOf('second')[0]).toMatchObject({ state: 'running' });
+    });
+    expect(set.statusesOf('first')[0]).toMatchObject({ state: 'pulling' });
+    set.stop();
+  });
+});
+
+describe('the containers of something uninstalled', () => {
+  /** zigbee2mqtt's container as Docker lists it. */
+  const listed = {
+    Id: 'z2m-id',
+    Names: ['/nebulahome-zigbee2mqtt'],
+    ImageID: 'sha256:z2m',
+    Labels: {
+      ...labels('vendor', 'zigbee2mqtt', 'zigbee2mqtt'),
+      [MANAGED_LABELS.installation]: 'test',
+    },
+    State: 'running',
+  };
+
+  it('are stopped and removed, and what they kept is kept', async () => {
+    const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'nebula-managed-'));
+    const folder = path.join(dataRoot, 'containers', 'zigbee2mqtt', 'data');
+    const { set, engine } = withEngine({ Mounts: [] }, dataRoot);
+
+    await mkdir(folder, { recursive: true });
+    engine.listContainers.mockResolvedValue([
+      listed,
+      // Another installation's, and another owner's.
+      { ...listed, Id: 'other', Labels: { ...listed.Labels, [MANAGED_LABELS.installation]: 'x' } },
+      { ...listed, Id: 'nvr', Labels: labels('package', 'zigbee2mqtt', 'zigbee2mqtt') },
+    ]);
+
+    await set.remove({
+      ownerKind: 'vendor',
+      vendorId: 'zigbee2mqtt',
+      dependencyIds: ['zigbee2mqtt'],
+      isDataRemoved: false,
+    });
+
+    expect(engine.control.mock.calls).toEqual([['z2m-id', 'stop']]);
+    expect(engine.removeContainer.mock.calls).toEqual([['z2m-id', true]]);
+    expect(existsSync(folder)).toBe(true);
+  });
+
+  it('take what they kept with them when asked, the cache and volumes nobody else has', async () => {
+    const dataRoot = await mkdtemp(path.join(os.tmpdir(), 'nebula-managed-'));
+    const kept = path.join(dataRoot, 'containers', 'zigbee2mqtt');
+    const cached = path.join(dataRoot, 'cache', 'containers', 'zigbee2mqtt');
+    const beside = path.join(dataRoot, 'containers', 'installed', 'influx');
+    const { set, engine } = withEngine(
+      { Mounts: [{ Type: 'volume', Name: 'nebulahome-zigbee2mqtt-data', Destination: '/data' }] },
+      dataRoot,
+    );
+
+    await Promise.all([kept, cached, beside].map(async (each) => mkdir(each, { recursive: true })));
+    engine.listContainers.mockResolvedValueOnce([listed]);
+
+    await set.remove({
+      ownerKind: 'vendor',
+      vendorId: 'zigbee2mqtt',
+      dependencyIds: ['zigbee2mqtt'],
+      isDataRemoved: true,
+    });
+
+    expect(engine.removeVolume).toHaveBeenCalledWith('nebulahome-zigbee2mqtt-data');
+    expect([kept, cached, beside].map((each) => existsSync(each))).toEqual([false, false, true]);
+  });
+
+  it('are not made after all when their image was still being pulled', async () => {
+    const { set, engine } = withEngine();
+
+    engine.pull.mockImplementation(
+      (image, tag, onProgress, signal) =>
+        new Promise((resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            reject(signal.reason as Error);
+          });
+        }),
+    );
+    set.ensure({ vendorId: 'tasmota', containers: [spec('tasmota', 'bridge')] });
+    await vi.waitFor(() => {
+      expect(engine.pull).toHaveBeenCalledTimes(1);
+    });
+
+    await set.remove({
+      ownerKind: 'vendor',
+      vendorId: 'tasmota',
+      dependencyIds: ['bridge'],
+      isDataRemoved: false,
+    });
+
+    expect(engine.createContainer).not.toHaveBeenCalled();
+    expect(set.statusesOf('tasmota')).toEqual([]);
+  });
+});
+
+describe('stopping the managed containers for a restore', () => {
+  it('says which one did not stop, having asked every other', async () => {
+    const { set, engine } = withEngine();
+    const running = ['one', 'two'].map((name) => ({
+      name,
+      labels: labels('vendor', name, name),
+      isRunning: true,
+    }));
+
+    engine.control.mockRejectedValueOnce(new Error('timed out'));
+
+    await expect(set.suspend(running)).rejects.toThrow('Could not stop one');
+    expect(engine.control).toHaveBeenCalledWith('two', 'stop');
   });
 });

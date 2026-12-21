@@ -138,4 +138,41 @@ describe("the packages' compose projects", () => {
       ]);
     });
   });
+
+  it('leaves every project up when Docker is reached before the packages are known', async () => {
+    const stand = standIn(new Map([['nebulahome-pkg-nvr', { file: 'services: {}\n', env: '' }]]));
+    const compose = new PackageCompose({
+      projects: stand.projects,
+      client: new BusClient({ transport: new FakeTransport(), source: 'supervisor', logger }),
+      logger,
+      context: () => CONTEXT,
+      neighbours: () => ({ names: new Set(), ports: new Set() }),
+    });
+
+    await compose.retry();
+
+    expect(stand.removed).toEqual([]);
+
+    // Once the packet-manager says none runs one, it goes.
+    await compose.reconcile([]);
+
+    expect(stand.removed).toEqual(['nebulahome-pkg-nvr']);
+  });
+
+  it('takes an uninstalled package’s project down, with its data when asked', async () => {
+    const stand = standIn(new Map([['nebulahome-pkg-nvr', { file: 'services: {}\n', env: '' }]]));
+    const remove = vi.spyOn(stand.projects, 'remove');
+    const compose = new PackageCompose({
+      projects: stand.projects,
+      client: new BusClient({ transport: new FakeTransport(), source: 'supervisor', logger }),
+      logger,
+      context: () => CONTEXT,
+      neighbours: () => ({ names: new Set(), ports: new Set() }),
+    });
+
+    await compose.remove('nvr', true);
+    await compose.remove('never-ran-one', true);
+
+    expect(remove.mock.calls).toEqual([['nebulahome-pkg-nvr', true, true]]);
+  });
 });

@@ -26,6 +26,29 @@ export const COMPOSE_LABELS = {
   version: 'com.docker.compose.version',
 } as const;
 
+/**
+ * The label of a container made for one job - copying a volume - and removed after it. Its value is
+ * the installation it works for, so that one sharing the Docker leaves it alone.
+ */
+export const HELPER_LABEL = 'io.nebulahome.helper';
+
+/** The label of the container that replaces the platform's own during an update. */
+export const UPDATER_LABEL = 'io.nebulahome.updater';
+
+/** The states of an updater at work: Docker starts it again until it removes itself. */
+const UPDATER_WORK_STATES = new Set(['running', 'restarting']);
+
+/**
+ * Whether a container is an updater replacing a platform's container now.
+ *
+ * @param labels - The container's labels.
+ * @param state - Its state, as Docker lists it.
+ * @returns True while it is at work; false for one never started, or left behind.
+ */
+export function isUpdaterAtWork(labels: Readonly<Record<string, string>>, state: string): boolean {
+  return labels[UPDATER_LABEL] === 'true' && UPDATER_WORK_STATES.has(state);
+}
+
 /** What deciding needs about a container: its id and its labels. */
 export type LabelledContainer = {
   readonly id: string;
