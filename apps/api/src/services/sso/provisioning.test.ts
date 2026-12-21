@@ -135,7 +135,8 @@ function makeProvisionDb(options: ProvisionDbOptions): {
       leftJoin: () => chain,
       where: () => chain,
       orderBy: () => chain,
-      limit: () => Promise.resolve(nextSelect(tableName)),
+      limit: () => chain,
+      for: () => chain,
       then: (
         resolve: (value: readonly Record<string, unknown>[]) => unknown,
         reject?: (error: unknown) => unknown,
@@ -146,6 +147,7 @@ function makeProvisionDb(options: ProvisionDbOptions): {
   };
 
   const tx = {
+    execute: () => Promise.resolve([]),
     select: () => makeSelectChain(),
     insert: (table: Table) => {
       const tableName = getTableName(table);
@@ -489,6 +491,56 @@ describe('provisionOrQueueIdentity', () => {
         typeof sealed.$sealed === 'string' &&
         sealed.$sealed.startsWith('v1:'),
     ).toBe(true);
+  });
+
+  it('keeps the role the owner gave when no group mappings exist', async () => {
+    const mock = makeProvisionDb({
+      selectResults: {
+        sso_identities: [
+          [{ id: 'id-admin', userId: 'u-admin', status: 'linked', profileFromDirectory: false }],
+        ],
+        users: [
+          [
+            {
+              id: 'u-admin',
+              username: 'anna',
+              displayName: 'Anna',
+              email: 'anna@example.com',
+              roleId: ROLE_ADMIN.id,
+              roleKey: 'admin',
+              isActive: true,
+            },
+          ],
+        ],
+      },
+    });
+    const { context } = makeContext(mock.db);
+
+    const outcome = await provisionOrQueueIdentity(context, {
+      provider: BASE_PROVIDER,
+      profile: {
+        externalId: 'sub-anna',
+        externalUsername: 'anna',
+        email: 'anna@example.com',
+        emailVerified: true,
+        displayName: 'Anna',
+        groups: ['family'],
+      },
+      accessGroups: [{ groupName: 'family', policy: 'auto' }],
+      roleMappings: [],
+      rolesById: ROLES_BY_ID,
+    });
+
+    expect(outcome).toEqual({ outcome: 'authenticated', userId: 'u-admin', created: false });
+    const roleWrite = mock.writes.find(
+      (w) =>
+        w.op === 'update' &&
+        w.table === 'users' &&
+        typeof w.values === 'object' &&
+        w.values !== null &&
+        'roleId' in w.values,
+    );
+    expect(roleWrite).toBeUndefined();
   });
 });
 

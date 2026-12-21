@@ -704,7 +704,8 @@ export async function syncLinkedUserProfile(
     updatedAt?: Date;
   } = {};
 
-  if (input.user.roleKey !== 'owner') {
+  // With no group mappings the role is the owner's to set: the default only seeds new accounts.
+  if (input.user.roleKey !== 'owner' && input.roleMappings.length > 0) {
     const resolved = resolveMappedRole({
       mappings: input.roleMappings,
       userGroups: input.profile.groups,
@@ -768,6 +769,10 @@ export async function provisionOrQueueIdentity(
       : undefined;
 
   const txResult = await context.db.transaction(async (tx) => {
+    // Two first sign-ins of one identity (two tabs) take turns, so the second finds the first's row.
+    await tx.execute(
+      sql`SELECT pg_advisory_xact_lock(hashtext(${`${input.provider.id}:${input.profile.externalId}`}))`,
+    );
     await recordSeenGroupNames(tx, input.provider.id, input.profile.groups, now);
 
     const existingRows = await tx
@@ -1486,7 +1491,9 @@ export async function approveIdentity(
       })
       .from(schema.auth.ssoIdentities)
       .where(eq(schema.auth.ssoIdentities.id, identityId))
-      .limit(1);
+      .limit(1)
+      // A second approval (double click, bulk racing single) waits here and then reads 'linked'.
+      .for('update');
 
     const identity = rows[0];
 

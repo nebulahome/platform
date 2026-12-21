@@ -410,7 +410,7 @@ export async function updateRole(
  * @param moveTo - The key of the role its people move to; needed when it has any.
  * @returns The deleted role, for the audit.
  * @throws {NotFoundError} When no role has that id.
- * @throws {ConflictError} When the role is built in.
+ * @throws {ConflictError} When the role is built in, or single sign-on gives it to people.
  * @throws {ValidationError} When people would be left without a role.
  * @throws {PermissionError} When the role they move to grants something the caller does not hold.
  */
@@ -423,6 +423,26 @@ export async function deleteRole(
   const role = await readRole(db, id);
 
   refuseBuiltin(role);
+
+  const [ssoDefault, ssoMapping] = await Promise.all([
+    db
+      .select({ id: schema.auth.ssoProviders.id })
+      .from(schema.auth.ssoProviders)
+      .where(eq(schema.auth.ssoProviders.defaultRoleId, id))
+      .limit(1),
+    db
+      .select({ id: schema.auth.ssoRoleMappings.id })
+      .from(schema.auth.ssoRoleMappings)
+      .where(eq(schema.auth.ssoRoleMappings.roleId, id))
+      .limit(1),
+  ]);
+
+  if (ssoDefault.length > 0 || ssoMapping.length > 0) {
+    throw new ConflictError(
+      'Single sign-on gives this role to people. Pick another role there first.',
+      { details: { reason: 'role_used_by_sso' } },
+    );
+  }
 
   const target = moveTo === undefined ? undefined : await roleIdByKey(db, moveTo, 'moveTo');
 

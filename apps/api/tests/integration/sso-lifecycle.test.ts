@@ -1280,3 +1280,159 @@ describe('Transactional Merge and owner management actions', () => {
     expect(afterTransfer?.createdBy).toBe(recipientId);
   });
 });
+
+describe('Guards on roles, owners, local passwords and reactivation', () => {
+  /**
+   * Creates an SSO-only member linked to the test provider.
+   *
+   * @param label - Distinguishes the account.
+   * @returns The user id.
+   */
+  async function linkedSsoOnlyUser(label: string): Promise<string> {
+    const userId = await createTestUser(harness.db, {
+      username: `guard-${label}-${slug}`,
+      displayName: `Guard ${label}`,
+      password: '',
+      roleKey: 'member',
+    });
+    trackedUserIds.push(userId);
+    await harness.db.insert(schema.auth.ssoIdentities).values({
+      providerId,
+      userId,
+      externalId: `guard-${label}-${slug}`,
+      status: 'linked',
+    });
+
+    return userId;
+  }
+
+  it('refuses an owner without a local password and keeps local accounts their password', async () => {
+    const ssoOnlyId = await linkedSsoOnlyUser('owner');
+
+    const promote = await harness.request({
+      method: 'PATCH',
+      path: `/users/${ssoOnlyId}`,
+      bearer: ownerToken,
+      payload: { role: 'owner' },
+    });
+    expect(promote.status).toBe(409);
+    expect(errorPayloadSchema.parse(promote.body).error.details?.['reason']).toBe(
+      'owner_needs_local_password',
+    );
+
+    const dropLocal = await harness.request({
+      method: 'DELETE',
+      path: `/users/${memberId}/local-password`,
+      bearer: ownerToken,
+      payload: { confirmPassword: OWNER_PASS },
+    });
+    expect(dropLocal.status).toBe(409);
+    expect(errorPayloadSchema.parse(dropLocal.body).error.details?.['reason']).toBe(
+      'not_sso_linked',
+    );
+    expect((await harness.login(MEMBER_USER, MEMBER_PASS)).user.id).toBe(memberId);
+  });
+
+  it('refuses to delete a role single sign-on gives out', async () => {
+    const created = await harness.request({
+      method: 'POST',
+      path: '/roles',
+      bearer: ownerToken,
+      payload: { name: `Guard role ${slug}`, from: 'member' },
+    });
+    expect(created.status).toBe(201);
+    const roleId = z.object({ id: z.uuid() }).parse(created.body).id;
+
+    await harness.db
+      .insert(schema.auth.ssoRoleMappings)
+      .values({ providerId, groupName: `guard-${slug}`, roleId, sortOrder: 99 });
+
+    const refused = await harness.request({
+      method: 'DELETE',
+      path: `/roles/${roleId}`,
+      bearer: ownerToken,
+    });
+    expect(refused.status).toBe(409);
+    expect(errorPayloadSchema.parse(refused.body).error.details?.['reason']).toBe(
+      'role_used_by_sso',
+    );
+
+    await harness.db
+      .delete(schema.auth.ssoRoleMappings)
+      .where(eq(schema.auth.ssoRoleMappings.roleId, roleId));
+    const deleted = await harness.request({
+      method: 'DELETE',
+      path: `/roles/${roleId}`,
+      bearer: ownerToken,
+    });
+    expect(deleted.status).toBe(204);
+  });
+
+  it('keeps a directory block through off-then-on and lifts it once the account is unlinked', async () => {
+    const userId = await linkedSsoOnlyUser('reactivate');
+
+    await harness.db
+      .update(schema.auth.users)
+      .set({ isActive: false, deactivatedBy: 'directory' })
+      .where(eq(schema.auth.users.id, userId));
+
+    const turnOff = await harness.request({
+      method: 'PATCH',
+      path: `/users/${userId}`,
+      bearer: ownerToken,
+      payload: { isActive: false },
+    });
+    expect(turnOff.status).toBe(200);
+
+    const blocked = await harness.request({
+      method: 'PATCH',
+      path: `/users/${userId}`,
+      bearer: ownerToken,
+      payload: { isActive: true },
+    });
+    expect(blocked.status).toBe(409);
+    expect(errorPayloadSchema.parse(blocked.body).error.details?.['reason']).toBe(
+      'directory_disabled',
+    );
+
+    await harness.db
+      .update(schema.auth.ssoIdentities)
+      .set({ status: 'excluded', userId: null })
+      .where(eq(schema.auth.ssoIdentities.userId, userId));
+
+    const lifted = await harness.request({
+      method: 'PATCH',
+      path: `/users/${userId}`,
+      bearer: ownerToken,
+      payload: { isActive: true },
+    });
+    expect(lifted.status).toBe(200);
+  });
+
+  it('refuses a password reset that could not sign in while local passwords are off', async () => {
+    const userId = await linkedSsoOnlyUser('reset');
+
+    await harness.db
+      .update(schema.auth.ssoProviders)
+      .set({ allowLocalCredentials: false })
+      .where(eq(schema.auth.ssoProviders.id, providerId));
+
+    try {
+      const reset = await harness.request({
+        method: 'POST',
+        path: `/users/${userId}/reset-password`,
+        bearer: ownerToken,
+        payload: { confirmPassword: OWNER_PASS },
+      });
+      expect(reset.status).toBe(409);
+      expect(errorPayloadSchema.parse(reset.body).error.details?.['reason']).toBe(
+        'local_credentials_disabled',
+      );
+    } finally {
+      await harness.db
+        .update(schema.auth.ssoProviders)
+        .set({ allowLocalCredentials: true })
+        .where(eq(schema.auth.ssoProviders.id, providerId));
+    }
+  });
+});

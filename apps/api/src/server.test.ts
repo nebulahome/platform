@@ -757,7 +757,7 @@ describe('session revocation and user deactivation wiring', () => {
       });
 
       expect(response.statusCode).toBe(200);
-      expect(updates[0]).toMatchObject({ isActive: false, deactivatedBy: 'admin' });
+      expect(updates[0]).toMatchObject({ isActive: false });
       expect(updates[1]).toMatchObject({ revokedReason: 'admin' });
       expect(updates[4]).toMatchObject({ isEnabled: false, pausedReason: 'creator_deactivated' });
       expect(context.reauth.isValid(targetSession)).toBe(false);

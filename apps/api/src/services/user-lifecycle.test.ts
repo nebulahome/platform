@@ -62,6 +62,7 @@ function mockLifecycleDb(answers: readonly (readonly unknown[])[]): {
   const makeChain = (): Record<string, unknown> => {
     const chain: Record<string, unknown> = {
       from: () => chain,
+      innerJoin: () => chain,
       where: () => chain,
       limit: () => Promise.resolve(next()),
       set: (values: Record<string, unknown>) => {
@@ -192,7 +193,9 @@ describe('deactivateUser', () => {
     expect(result.pausedAutomationIds).toEqual([AUTO_1, AUTO_2]);
 
     // Verify user update, session revocation, PAT revocation and automation pause payloads.
-    expect(updates[0]).toMatchObject({ isActive: false, deactivatedBy: 'admin' });
+    // Who turned it off is a CASE that keeps the first reason (checked against Postgres).
+    expect(updates[0]).toMatchObject({ isActive: false });
+    expect(updates[0]).toHaveProperty('deactivatedBy');
     expect(updates[1]).toMatchObject({ revokedReason: 'admin' });
     expect(updates[3]).toHaveProperty('revokedAt');
     expect(updates[4]).toMatchObject({ isEnabled: false, pausedReason: 'creator_deactivated' });
@@ -271,7 +274,7 @@ describe('deactivateUser', () => {
 });
 
 describe('reactivateUser', () => {
-  it('refuses admin reactivation of a directory-disabled user while SSO is enabled', async () => {
+  it('refuses admin reactivation of a directory-disabled user the provider still holds', async () => {
     const nowMs = Date.now();
     const { db, updates } = mockLifecycleDb([
       [{ id: USER_ID, username: 'alice', deactivatedBy: 'directory' }],
@@ -293,7 +296,7 @@ describe('reactivateUser', () => {
     expect(audits).toHaveLength(0);
   });
 
-  it('allows admin reactivation once SSO is disabled and never re-enables automations', async () => {
+  it('allows admin reactivation once no provider holds them and never re-enables automations', async () => {
     const nowMs = Date.now();
     const { db, updates } = mockLifecycleDb([
       [{ id: USER_ID, username: 'alice', deactivatedBy: 'directory' }],

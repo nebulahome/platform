@@ -118,7 +118,38 @@ const idParamsSchema = z.object({ id: z.uuid() });
 const TOTP_ISSUER = 'Nebula Home';
 
 /** Active SSO link statuses shown on `user.signIn`. */
-const ACTIVE_SSO_LINK_STATUSES = ['linked', 'reverify', 'disabled'] as const;
+const ACTIVE_SSO_LINK_STATUSES = ['linked', 'reverify', 'disabled', 'relink'] as const;
+
+/**
+ * Reads whether a user is tied to single sign-on, and whether the house lets such accounts keep a
+ * local password.
+ *
+ * @param context - The service context.
+ * @param userId - Whose link to read.
+ * @returns The house's hybrid switch, or `undefined` for an account no provider holds.
+ */
+async function readSsoLink(
+  context: ApiContext,
+  userId: string,
+): Promise<{ allowLocalCredentials: boolean } | undefined> {
+  const rows = await context.db
+    .select({ allowLocalCredentials: schema.auth.ssoProviders.allowLocalCredentials })
+    .from(schema.auth.ssoIdentities)
+    .innerJoin(
+      schema.auth.ssoProviders,
+      eq(schema.auth.ssoProviders.id, schema.auth.ssoIdentities.providerId),
+    )
+    .where(
+      and(
+        eq(schema.auth.ssoIdentities.userId, userId),
+        eq(schema.auth.ssoProviders.isEnabled, true),
+        inArray(schema.auth.ssoIdentities.status, [...ACTIVE_SSO_LINK_STATUSES]),
+      ),
+    )
+    .limit(1);
+
+  return rows[0];
+}
 
 /** Defensive email validator for projecting nullable email columns into contract views. */
 const validEmailSchema = z.email();
@@ -722,6 +753,18 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       if (route.body.role !== undefined) {
         const nextRoleId = await requireAssignableRoleId(context, route.identity, route.body.role);
         values['roleId'] = nextRoleId;
+
+        // An owner confirms sensitive changes with a local password and keeps it through outages.
+        if (route.body.role === 'owner') {
+          const target = await findUserById(context.db, route.params.userId);
+
+          if (target?.passwordHash === '') {
+            throw new ConflictError(
+              'An owner needs a local password. Reset this account’s password first.',
+              { details: { reason: 'owner_needs_local_password' } },
+            );
+          }
+        }
 
         const ssoLinkRows = await context.db
           .select({
@@ -2059,6 +2102,13 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
         throw new ConflictError('Owner accounts must keep a local password');
       }
 
+      // A local account without its password could never sign in again.
+      if ((await readSsoLink(context, target.id)) === undefined) {
+        throw new ConflictError('Only single sign-on accounts can do without a local password', {
+          details: { reason: 'not_sso_linked' },
+        });
+      }
+
       const now = context.now();
       const revokedSessionIds = await context.db.transaction(async (tx) => {
         await tx
@@ -2168,6 +2218,17 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
 
       if (target.roleKey === 'service') {
         throw new ConflictError('Service accounts do not use passwords');
+      }
+
+      // With local passwords off the new one could not sign in, yet it would demand to be changed.
+      if (
+        target.roleKey !== 'owner' &&
+        (await readSsoLink(context, target.id))?.allowLocalCredentials === false
+      ) {
+        throw new ConflictError(
+          'Local passwords are turned off for single sign-on accounts. Turn them on first.',
+          { details: { reason: 'local_credentials_disabled' } },
+        );
       }
 
       const now = context.now();

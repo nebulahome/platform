@@ -123,6 +123,8 @@ describe('deleteRole', () => {
     const db = databaseAnswering(
       [roleRow(ROLE_ID, 'cook', 2), roleRow(OWNER_ID, 'owner')],
       [{ roleId: OWNER_ID, key: 'system:admin', scope: '*' }],
+      [],
+      [],
       [{ id: OWNER_ID }],
       [roleRow(ROLE_ID, 'cook', 2), roleRow(OWNER_ID, 'owner')],
       [{ roleId: OWNER_ID, key: 'system:admin', scope: '*' }],
@@ -131,5 +133,13 @@ describe('deleteRole', () => {
     await expect(deleteRole(db, holding('role:manage'), ROLE_ID, 'owner')).rejects.toBeInstanceOf(
       PermissionError,
     );
+  });
+
+  it('refuses a role single sign-on still gives to people', async () => {
+    const db = databaseAnswering([roleRow(ROLE_ID, 'cook', 0)], [], [{ id: 'provider' }], []);
+
+    await expect(deleteRole(db, holding('role:manage'), ROLE_ID, undefined)).rejects.toMatchObject({
+      details: { reason: 'role_used_by_sso' },
+    });
   });
 });

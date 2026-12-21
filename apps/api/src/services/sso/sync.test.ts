@@ -790,9 +790,9 @@ describe('SsoDirectorySync', () => {
     expect(summary?.outcome).toBe('ok');
     expect(summary?.usersDeactivated).toBe(1);
     expect(summary?.usersUpdated).toBe(1);
-    expect(
-      mock.writes.some((w) => w.table === 'users' && w.values?.['deactivatedBy'] === 'directory'),
-    ).toBe(true);
+    expect(mock.writes.some((w) => w.table === 'users' && w.values?.['isActive'] === false)).toBe(
+      true,
+    );
     expect(mock.writes.some((w) => w.table === 'users' && w.values?.['isActive'] === true)).toBe(
       true,
     );

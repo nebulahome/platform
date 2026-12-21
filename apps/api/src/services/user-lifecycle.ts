@@ -10,7 +10,7 @@
  * Reactivation never re-enables paused automations and refuses admin reactivation of a user whose
  * account was disabled by the directory while SSO remains enabled.
  */
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { newTraceId } from '@nebulahome/bus';
 import {
@@ -134,7 +134,12 @@ export async function deactivateUserInTx(
 ): Promise<DeactivationResult> {
   const [updated] = await tx
     .update(schema.auth.users)
-    .set({ isActive: false, deactivatedBy: by, updatedAt: now })
+    .set({
+      isActive: false,
+      // Already off: who turned it off first stays, so off-then-on cannot launder a directory block.
+      deactivatedBy: sql`CASE WHEN ${schema.auth.users.isActive} THEN ${by} ELSE COALESCE(${schema.auth.users.deactivatedBy}, ${by}) END`,
+      updatedAt: now,
+    })
     .where(and(eq(schema.auth.users.id, targetUserId), isNull(schema.auth.users.deletedAt)))
     .returning({ id: schema.auth.users.id, username: schema.auth.users.username });
 
@@ -290,13 +295,24 @@ export async function reactivateUserInTx(
   }
 
   if (by === 'admin' && current.deactivatedBy === 'directory') {
-    const activeProvider = await tx
-      .select({ id: schema.auth.ssoProviders.id })
-      .from(schema.auth.ssoProviders)
-      .where(eq(schema.auth.ssoProviders.isEnabled, true))
+    // Only while the directory still holds them: once unlinked, the directory has no say.
+    const heldByDirectory = await tx
+      .select({ id: schema.auth.ssoIdentities.id })
+      .from(schema.auth.ssoIdentities)
+      .innerJoin(
+        schema.auth.ssoProviders,
+        eq(schema.auth.ssoProviders.id, schema.auth.ssoIdentities.providerId),
+      )
+      .where(
+        and(
+          eq(schema.auth.ssoIdentities.userId, targetUserId),
+          eq(schema.auth.ssoProviders.isEnabled, true),
+          inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify', 'disabled', 'relink']),
+        ),
+      )
       .limit(1);
 
-    if (activeProvider.length > 0) {
+    if (heldByDirectory.length > 0) {
       throw new ConflictError(
         'Cannot reactivate an account disabled by the directory while SSO is enabled',
         { details: { reason: 'directory_disabled', userId: targetUserId } },
