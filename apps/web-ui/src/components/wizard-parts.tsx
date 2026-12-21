@@ -68,11 +68,13 @@ export function StepHead(props: StepHeadProps) {
                   key={step}
                   className={cn(
                     'h-1 grow rounded-full',
-                    index < current
-                      ? 'bg-success/55'
-                      : index === current
-                        ? 'bg-primary'
-                        : 'bg-border-strong',
+                    index === props.failedIndex
+                      ? 'bg-danger'
+                      : index < current
+                        ? 'bg-success/55'
+                        : index === current
+                          ? 'bg-primary'
+                          : 'bg-border-strong',
                   )}
                 />
               ))}

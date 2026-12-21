@@ -65,6 +65,16 @@ describe('spaceOf', () => {
     });
   });
 
+  it('has nothing to suggest when the least is what it keeps', () => {
+    const space = spaceOf(
+      location({ freeBytes: 0, retention: { mode: 'count', value: 1 } }),
+      90 * GB,
+      DAILY,
+    );
+
+    expect(space).toMatchObject({ isShort: true, suggestion: null });
+  });
+
   it('has no bar for a location that cannot say its size', () => {
     expect(spaceOf(location({ freeBytes: null, totalBytes: null }), 4 * GB, DAILY)).toBeNull();
   });

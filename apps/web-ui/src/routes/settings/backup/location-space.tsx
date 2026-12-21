@@ -189,11 +189,11 @@ export function LocationSpace(props: LocationSpaceProps) {
           </span>
         </div>
       </div>
-      {!space.isShort || space.suggestion === null ? null : (
+      {!space.isShort ? null : (
         <SettingsNote
           tone="warning"
           action={
-            canFix ? (
+            canFix && space.suggestion !== null ? (
               <Button
                 variant="ghost"
                 size="compact"

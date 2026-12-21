@@ -202,12 +202,11 @@ export function ConnectionCheck(props: ConnectionCheckProps) {
   ): CheckListItem => {
     const status = statusOf(id, index);
     const step = result?.steps.find((each) => each.id === id);
+    // Why one failed is a sentence, not a fact: it goes under the list, where it has room.
     const detail =
       step?.status === 'skipped'
         ? t('ui.checkList.pending', 'not tried')
-        : step?.status === 'failed'
-          ? (step.message ?? step.detail ?? undefined)
-          : (step?.detail ?? undefined);
+        : (step?.detail ?? undefined);
 
     return {
       id,
@@ -262,6 +261,7 @@ export function ConnectionCheck(props: ConnectionCheckProps) {
           }),
         ];
   const isFailed = check.failure !== null || (result !== null && !result.isReachable);
+  const why = check.failure ?? result?.message ?? null;
   // Room for fewer than two more backups is worth a word.
   const roomFor =
     result?.freeBytes != null && each !== null && each > 0 && result.freeBytes < 2 * each
@@ -317,9 +317,9 @@ export function ConnectionCheck(props: ConnectionCheckProps) {
               </span>
             ),
           }
-        : check.failure === null
+        : why === null
           ? {}
-          : { footer: <span className="text-danger">{check.failure}</span> })}
+          : { footer: <span className="break-words text-danger">{why}</span> })}
     />
   );
 }

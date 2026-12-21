@@ -70,7 +70,8 @@ export function RestoreDialog(props: RestoreDialogProps) {
         archiveName: archive.name,
         password,
         takeSafetyBackup,
-        ...(keyFile === null ? {} : { keyFile: keyFile.text }),
+        // Only for the archive that asks for it: a key sent along would become this machine's.
+        ...(isKeyNeeded && keyFile !== null ? { keyFile: keyFile.text } : {}),
       });
     },
     /**

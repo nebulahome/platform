@@ -174,10 +174,11 @@ export function LocationWizard(props: LocationWizardProps) {
     t('backup.wizard.stepKeep', 'Keep'),
   ];
   const result = check.result;
+  // The room its backups take already is theirs to use again, as they are removed.
   const slots =
     result?.freeBytes == null || each === null || each <= 0
       ? null
-      : Math.floor(result.freeBytes / each);
+      : Math.floor(result.freeBytes / each) + (result.archiveCount ?? 0);
 
   return (
     <Modal
@@ -274,7 +275,10 @@ export function LocationWizard(props: LocationWizardProps) {
                     isChosen={form.kind === each.kind}
                     isDisabled={problem !== null}
                     onSelect={() => {
-                      setForm(formOf(null, each.kind));
+                      // The same one again keeps what was typed for it.
+                      if (each.kind !== form.kind) {
+                        setForm(formOf(null, each.kind));
+                      }
                     }}
                   >
                     <span className="flex min-w-0 items-center gap-3">

@@ -2,9 +2,10 @@
  * Uploading a backup file from the computer to a location: File · Upload · Ready.
  *
  * The file is looked at first, here: a Nebula backup starts with its magic bytes, one already on
- * the location is not uploaded twice, and one that does not fit is not sent. Then it is sent, and
- * the backup service reads it and writes it to the location; the upload goes on if the dialog is
- * closed. Ready says what it is and whether this machine can restore it.
+ * the location is not uploaded twice, and one that does not fit there, or on this machine's disk on
+ * its way, is not sent. Then it is sent, and the backup service reads it to its end and writes it
+ * to the location; the upload goes on if the dialog is closed. Ready says what it is, whether it
+ * could be checked - only its own key opens a backup - and whether this machine can restore it.
  */
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -44,6 +45,7 @@ export type FileCheck =
   | { readonly kind: 'not-a-backup' }
   | { readonly kind: 'already'; readonly archive: BackupArchive }
   | { readonly kind: 'too-big' }
+  | { readonly kind: 'too-big-here' }
   | { readonly kind: 'fits' };
 
 /**
@@ -54,11 +56,16 @@ export type FileCheck =
  * @param location - What is known of the location.
  * @param location.archives - Its backups.
  * @param location.freeBytes - Its free room, when known.
+ * @param location.maxUploadBytes - The largest file this machine can receive on its way there.
  * @returns What was found.
  */
 export async function checkUploadFile(
   file: Blob & { readonly name: string },
-  location: { readonly archives: readonly BackupArchive[]; readonly freeBytes: number | null },
+  location: {
+    readonly archives: readonly BackupArchive[];
+    readonly freeBytes: number | null;
+    readonly maxUploadBytes: number;
+  },
 ): Promise<FileCheck> {
   const start = await file.slice(0, BACKUP_ARCHIVE_MAGIC.length).text();
 
@@ -74,8 +81,22 @@ export async function checkUploadFile(
 
   return location.freeBytes !== null && file.size > location.freeBytes
     ? { kind: 'too-big' }
-    : { kind: 'fits' };
+    : file.size > location.maxUploadBytes
+      ? { kind: 'too-big-here' }
+      : { kind: 'fits' };
 }
+
+/** Why the backup service refuses an upload it would take once something else changes. */
+const REFUSED_FOR_NOW: readonly (string | null)[] = [
+  'exists',
+  'no-room',
+  'no-room-here',
+  'busy',
+  'disconnected',
+];
+
+/** The backups of a location that could not be listed: the server refuses one it has already. */
+const NONE_KNOWN: readonly BackupArchive[] = [];
 
 /** What the wizard needs. */
 export type UploadWizardProps = {
@@ -93,7 +114,7 @@ export type UploadWizardProps = {
 
 /**
  * The reason an upload stopped, from the backup service: a damaged file, one already there, no
- * room, another run.
+ * room, another run, a disk that is unplugged.
  *
  * @param job - The upload.
  * @returns The reason, or null for another failure.
@@ -122,7 +143,7 @@ export function UploadWizard(props: UploadWizardProps) {
   const clearUpload = useUpload((state) => state.clear);
   const setDialogOpen = useUpload((state) => state.setDialogOpen);
   // The page mounts the wizard afresh for each opening, so a file dropped on the card is here.
-  const [file, setFile] = useState<File | null>(initialFile);
+  const [chosen, setChosen] = useState<File | null>(initialFile);
   const [checked, setChecked] = useState<{ readonly file: File; readonly found: FileCheck } | null>(
     null,
   );
@@ -144,9 +165,11 @@ export function UploadWizard(props: UploadWizardProps) {
   const mine = job !== null && job.locationId === location?.id ? job : null;
   const refusal = refusalOf(mine);
   const isDamaged = refusal === 'not-a-backup' || refusal === 'unreadable';
-  const isStopped = mine?.phase === 'failed' && refusal === null;
   // Refused for the file or the room, or another run: back to the file, saying why.
-  const isRefusedHere = refusal === 'exists' || refusal === 'no-room' || refusal === 'busy';
+  const isRefusedHere = refusal !== null && REFUSED_FOR_NOW.includes(refusal);
+  const isStopped = mine?.phase === 'failed' && !isDamaged && !isRefusedHere;
+  // The dialog opened again on one that was refused has its file still.
+  const file = chosen ?? (isRefusedHere ? (mine?.file ?? null) : null);
   const step = mine === null || isRefusedHere ? 0 : mine.phase === 'done' ? 2 : 1;
   const there =
     refusal === 'exists' && mine !== null
@@ -160,25 +183,28 @@ export function UploadWizard(props: UploadWizardProps) {
           ? checked.found
           : null
         : { kind: 'already', archive: there };
-  const refusedText =
-    refusal === 'busy'
-      ? t('backup.card.busy', 'Waits for the backup that is running')
-      : refusal === 'exists' && there === undefined
-        ? toMessage(mine?.error)
-        : null;
-  const archiveList = archives.data?.items;
+  // A run that is on now, whatever this upload was told before.
+  const isBusy = status.active !== null;
+  const refusedText = isBusy
+    ? t('backup.card.busy', 'Waits for the backup that is running')
+    : (refusal === 'exists' && there === undefined) ||
+        refusal === 'disconnected' ||
+        refusal === 'no-room-here'
+      ? toMessage(mine?.error)
+      : null;
+  const archiveList = archives.data?.items ?? (archives.isError ? NONE_KNOWN : undefined);
 
   /**
    * Keeps a file to look at, forgetting an upload refused before.
    *
-   * @param chosen - The file.
+   * @param next - The file.
    */
-  const choose = (chosen: File): void => {
+  const choose = (next: File): void => {
     if (mine?.phase === 'failed') {
       clearUpload();
     }
 
-    setFile(chosen);
+    setChosen(next);
   };
 
   // A file is looked at once the list of what is there already is in.
@@ -189,18 +215,20 @@ export function UploadWizard(props: UploadWizardProps) {
 
     let isCurrent = true;
 
-    void checkUploadFile(file, { archives: archiveList, freeBytes: location.freeBytes }).then(
-      (found) => {
-        if (isCurrent) {
-          setChecked({ file, found });
-        }
-      },
-    );
+    void checkUploadFile(file, {
+      archives: archiveList,
+      freeBytes: location.freeBytes,
+      maxUploadBytes: status.maxUploadBytes,
+    }).then((found) => {
+      if (isCurrent) {
+        setChecked({ file, found });
+      }
+    });
 
     return () => {
       isCurrent = false;
     };
-  }, [file, archiveList, location]);
+  }, [file, archiveList, location, status.maxUploadBytes]);
 
   // The dialog is open while it is shown; a file dropped on the card is looked at at once.
   useEffect(() => {
@@ -249,21 +277,25 @@ export function UploadWizard(props: UploadWizardProps) {
       clearUpload();
     }
 
-    setFile(null);
+    setChosen(null);
     onClose();
   };
 
-  /** Sends the file chosen. */
-  const upload = (): void => {
-    if (file !== null) {
-      startUpload({ id: location.id, name: location.name }, file);
+  /**
+   * Sends a file.
+   *
+   * @param sent - The file: the one chosen, or the one that stopped.
+   */
+  const upload = (sent: File | null): void => {
+    if (sent !== null) {
+      startUpload({ id: location.id, name: location.name }, sent);
     }
   };
 
   /** Goes back to choosing a file. */
   const another = (): void => {
     clearUpload();
-    setFile(null);
+    setChosen(null);
   };
 
   const archive = mine?.archive ?? null;
@@ -306,7 +338,9 @@ export function UploadWizard(props: UploadWizardProps) {
         step === 2
           ? isVersionBlocked
             ? t('backup.upload.keptNotRestorable', 'Kept, but not restorable here')
-            : t('backup.upload.ready', 'Read and checked, ready to restore')
+            : archive?.restorable === 'needs-key'
+              ? t('backup.upload.uncheckable', 'Kept; only its own key can check it whole')
+              : t('backup.upload.ready', 'Read and checked, ready to restore')
           : t('backup.upload.to', 'To {{name}}', { name: location.name })
       }
       footer={
@@ -320,7 +354,12 @@ export function UploadWizard(props: UploadWizardProps) {
               </Button>
             }
           >
-            <Button disabled={file === null || check?.kind !== 'fits'} onClick={upload}>
+            <Button
+              disabled={file === null || check?.kind !== 'fits' || isBusy}
+              onClick={() => {
+                upload(file);
+              }}
+            >
               <AppIcon id="upload" size={15} />
               {t('backup.upload.upload', 'Upload')}
             </Button>
@@ -336,7 +375,14 @@ export function UploadWizard(props: UploadWizardProps) {
             {isDamaged ? (
               <Button onClick={another}>{t('backup.upload.another', 'Choose another file')}</Button>
             ) : isStopped ? (
-              <Button onClick={upload}>{t('backup.upload.startAgain', 'Start again')}</Button>
+              <Button
+                disabled={isBusy}
+                onClick={() => {
+                  upload(mine.file);
+                }}
+              >
+                {t('backup.upload.startAgain', 'Start again')}
+              </Button>
             ) : null}
           </ModalActions>
         ) : (
@@ -344,7 +390,7 @@ export function UploadWizard(props: UploadWizardProps) {
             start={
               <Button
                 variant="ghost"
-                disabled={isVersionBlocked || archive === null}
+                disabled={isVersionBlocked || archive === null || !status.canRestore}
                 onClick={() => {
                   if (archive !== null) {
                     onRestore(archive);
@@ -389,7 +435,7 @@ export function UploadWizard(props: UploadWizardProps) {
               onFile={choose}
             />
             {refusedText !== null ? (
-              <FormMessage>{refusedText}</FormMessage>
+              <FormMessage tone={isBusy ? 'muted' : 'danger'}>{refusedText}</FormMessage>
             ) : check === null ? null : check.kind === 'not-a-backup' ? (
               <FormMessage>
                 {t(
@@ -413,6 +459,17 @@ export function UploadWizard(props: UploadWizardProps) {
                   {
                     free: free ?? '',
                     name: location.name,
+                    size: formatBytes(file?.size ?? 0),
+                  },
+                )}
+              </FormMessage>
+            ) : check.kind === 'too-big-here' ? (
+              <FormMessage tone="warning">
+                {t(
+                  'backup.upload.tooBigHere',
+                  'Nebula cannot receive it: every upload passes through its own disk, which has room for {{free}}, and the file is {{size}}.',
+                  {
+                    free: formatBytes(status.maxUploadBytes),
                     size: formatBytes(file?.size ?? 0),
                   },
                 )}

@@ -49,7 +49,7 @@ type UploadStore = {
   readonly highlight: UploadHighlight | null;
 
   /**
-   * Starts uploading a file to a location.
+   * Starts uploading a file to a location; nothing while another upload goes on.
    *
    * @param location - The location.
    * @param location.id - Its id.
@@ -70,8 +70,37 @@ type UploadStore = {
   readonly setHighlight: (highlight: UploadHighlight | null) => void;
 };
 
+/**
+ * Whether an upload is going on: one at a time, whichever location it goes to.
+ *
+ * @param job - The upload in the store.
+ * @returns True until it is done or stopped.
+ */
+export function isUploading(job: UploadJob | null): job is UploadJob {
+  return job?.phase === 'sending' || job?.phase === 'checking';
+}
+
+/**
+ * Asks before the tab is closed or reloaded: the bytes are sent by this page alone.
+ *
+ * @param event - The tab's leaving.
+ */
+function askBeforeLeaving(event: BeforeUnloadEvent): void {
+  event.preventDefault();
+}
+
 /** How long a backup just uploaded stays lit. */
 const HIGHLIGHT_MS = 4000;
+
+/**
+ * A location's card on the Backup page.
+ *
+ * @param locationId - The location.
+ * @returns The card, or null on any other page.
+ */
+function cardOf(locationId: string): HTMLElement | null {
+  return globalThis.document.getElementById(`backup-location-${locationId}`);
+}
 
 /**
  * Scrolls to a location's card and lights the backup up.
@@ -80,9 +109,7 @@ const HIGHLIGHT_MS = 4000;
  */
 export function showUploaded(highlight: UploadHighlight): void {
   useUpload.getState().setHighlight(highlight);
-  globalThis.document
-    .getElementById(`backup-location-${highlight.locationId}`)
-    ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  cardOf(highlight.locationId)?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   globalThis.setTimeout(() => {
     useUpload.getState().setHighlight(null);
   }, HIGHLIGHT_MS);
@@ -94,12 +121,16 @@ export const useUpload = create<UploadStore>((set, get) => ({
   isDialogOpen: false,
   highlight: null,
   /**
-   * Starts uploading a file to a location.
+   * Starts uploading a file to a location; nothing while another upload goes on.
    *
    * @param location - The location.
    * @param file - The file.
    */
   start: (location, file) => {
+    if (isUploading(get().job)) {
+      return;
+    }
+
     const startedAt = Date.now();
 
     set({
@@ -129,6 +160,8 @@ export const useUpload = create<UploadStore>((set, get) => ({
       }
     };
 
+    globalThis.addEventListener('beforeunload', askBeforeLeaving);
+
     void uploadArchive(location.id, file, {
       /**
        * Follows the bytes as they leave.
@@ -139,46 +172,57 @@ export const useUpload = create<UploadStore>((set, get) => ({
       onProgress: (loaded, total) => {
         update({ loaded, total, phase: loaded >= total ? 'checking' : 'sending' });
       },
-    }).then(
-      async (archive) => {
-        update({ phase: 'done', archive, loaded: file.size });
-        await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.archives });
-        await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
-        await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.runs });
+    })
+      .finally(() => {
+        globalThis.removeEventListener('beforeunload', askBeforeLeaving);
+      })
+      .then(
+        async (archive) => {
+          update({ phase: 'done', archive, loaded: file.size });
+          await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.archives });
+          await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
+          await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.runs });
 
-        if (!get().isDialogOpen) {
-          toast.success({
-            title: translate('backup.upload.done', 'Uploaded to {{name}}', { name: location.name }),
-            message: translate(
-              'backup.upload.doneLine',
-              '{{when}} · {{size}}, kept until you delete it.',
-              { when: absoluteTime(archive.madeAt), size: formatBytes(archive.bytes) },
-            ),
-            action: {
-              label: translate('backup.upload.showIt', 'Show it'),
-              /** Scrolls to the backup and lights it up. */
-              onSelect: () => {
-                showUploaded({ locationId: location.id, name: archive.name });
-              },
-            },
-          });
-          get().clear();
-        }
-      },
-      (error: unknown) => {
-        update({ phase: 'failed', error });
+          if (!get().isDialogOpen) {
+            toast.success({
+              title: translate('backup.upload.done', 'Uploaded to {{name}}', {
+                name: location.name,
+              }),
+              message: translate(
+                'backup.upload.doneLine',
+                '{{when}} · {{size}}, kept until you delete it.',
+                { when: absoluteTime(archive.madeAt), size: formatBytes(archive.bytes) },
+              ),
+              // Only where there is something to show it in: the Backup page.
+              ...(cardOf(location.id) === null
+                ? {}
+                : {
+                    action: {
+                      label: translate('backup.upload.showIt', 'Show it'),
+                      /** Scrolls to the backup and lights it up. */
+                      onSelect: () => {
+                        showUploaded({ locationId: location.id, name: archive.name });
+                      },
+                    },
+                  }),
+            });
+            get().clear();
+          }
+        },
+        (error: unknown) => {
+          update({ phase: 'failed', error });
 
-        if (!get().isDialogOpen) {
-          toast.error({
-            title: translate('backup.upload.failed', 'The upload to {{name}} stopped', {
-              name: location.name,
-            }),
-            message: toMessage(error),
-          });
-          get().clear();
-        }
-      },
-    );
+          if (!get().isDialogOpen) {
+            toast.error({
+              title: translate('backup.upload.failed', 'The upload to {{name}} stopped', {
+                name: location.name,
+              }),
+              message: toMessage(error),
+            });
+            get().clear();
+          }
+        },
+      );
   },
   /**
    * Says whether the dialog is open.

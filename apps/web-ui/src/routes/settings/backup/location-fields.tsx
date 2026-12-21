@@ -3,7 +3,7 @@
  * export, an FTP server, the rarely changed settings (SMB domain and version, NFS version) folded
  * away, the address they make under them - and what it keeps, which Add and Edit share.
  */
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -352,13 +352,17 @@ export type KeepFieldsProps = {
   /** When the next backup is written, for the switch's line; null when none is planned. */
   readonly nextRunAt: Date | null;
 
-  /** How many backups are there already, to say they join the list. */
+  /** How many backups are there already, to say they join the list, and which of them go. */
   readonly archiveCount: number;
 };
 
+/** The most a location may keep, backups or days, as the server takes it. */
+const MOST_KEPT = 3650;
+
 /**
  * Renders what a location keeps, and whether backups are written there: the kind of retention
- * and how many, at most what fits, with what that comes to.
+ * and how many, with what that comes to. More than fits is said, and never lowered here: keeping
+ * fewer removes backups that are there, which is the owner's to choose.
  *
  * @param props - See {@link KeepFieldsProps}.
  * @returns The fields.
@@ -367,17 +371,13 @@ export function KeepFields(props: KeepFieldsProps) {
   const { t } = useTranslation();
   const { form, onChange, frequency, each, slots, nextRunAt, archiveCount } = props;
   const mode = form.retentionMode;
+  const value = form.retentionValue;
   const most =
-    slots === null ? 3650 : retentionThatFits({ mode, value: 3650 }, slots, frequency).value;
-  const isLowered = most < 3650;
-  const value = Math.min(form.retentionValue, most);
-
-  // More than fits is lowered to what does, so what is saved is what is shown.
-  useEffect(() => {
-    if (form.retentionValue > most) {
-      onChange({ retentionValue: most });
-    }
-  }, [form.retentionValue, most, onChange]);
+    slots === null
+      ? MOST_KEPT
+      : retentionThatFits({ mode, value: MOST_KEPT }, slots, frequency).value;
+  // With the one being written, what is over the number goes; by days, only the clean-up knows.
+  const removed = mode === 'count' ? Math.max(0, archiveCount + 1 - value) : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -404,7 +404,7 @@ export function KeepFields(props: KeepFieldsProps) {
             isLabelHidden
             value={value}
             min={1}
-            max={most}
+            max={MOST_KEPT}
             step={1}
             format={(count) =>
               mode === 'count'
@@ -429,13 +429,35 @@ export function KeepFields(props: KeepFieldsProps) {
             summary: retentionSummary({ mode, value }, frequency, each),
           })}
         </span>
-        {isLowered && form.retentionValue >= most ? (
+        {value > most ? (
           <span className="text-caption text-warning">
             {t(
               'backup.keep.mostThatFits',
               '{{count}} is the most that fits: with room for the one being written, more would not.',
               { count: most },
             )}
+          </span>
+        ) : null}
+        {removed > 0 && form.isEnabled ? (
+          <span className="text-caption text-warning">
+            {t('backup.keep.removes', {
+              count: removed,
+              there: archiveCount,
+              defaultValue_one:
+                'There are {{there}} backups there already: the next one removes the oldest.',
+              defaultValue_other:
+                'There are {{there}} backups there already: the next one removes the {{count}} oldest.',
+            })}
+          </span>
+        ) : archiveCount > 0 && mode === 'days' && form.isEnabled ? (
+          <span className="text-caption text-warning">
+            {t('backup.keep.removesOlder', {
+              count: value,
+              defaultValue_one:
+                'Those there already that are older than {{count}} day go with the next backup.',
+              defaultValue_other:
+                'Those there already that are older than {{count}} days go with the next backup.',
+            })}
           </span>
         ) : null}
       </div>

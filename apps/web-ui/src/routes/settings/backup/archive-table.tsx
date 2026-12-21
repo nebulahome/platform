@@ -16,9 +16,11 @@ import {
   Badge,
   Button,
   cn,
+  ConfirmDialog,
   DataTable,
   EmptyNote,
   IconButton,
+  ModalMark,
   OverflowMenu,
   ProgressBar,
   toast,
@@ -111,6 +113,7 @@ export function ArchiveTable(props: ArchiveTableProps) {
   const { location, status, canAct, highlighted, onRestore, onDelete, onDownloadKey } = props;
   const queryClient = useQueryClient();
   const [isAllShown, setAllShown] = useState(false);
+  const [isForgetting, setForgetting] = useState(false);
   const archives = useQuery({
     queryKey: archivesOf(location.id),
 
@@ -136,9 +139,10 @@ export function ArchiveTable(props: ArchiveTableProps) {
     /**
      * Reads the location again.
      *
+     * @param isEmptied - The owner's word that its empty folder was emptied, not unplugged.
      * @returns Its backups.
      */
-    mutationFn: async () => scanLocation(location.id),
+    mutationFn: async (isEmptied: boolean) => scanLocation(location.id, isEmptied),
     /**
      * Shows what was found.
      *
@@ -147,6 +151,17 @@ export function ArchiveTable(props: ArchiveTableProps) {
      */
     onSuccess: async (list) => {
       queryClient.setQueryData(archivesOf(location.id), list);
+      // What is here is a copy to the others, or no longer is.
+      void queryClient.invalidateQueries({
+        queryKey: BACKUP_QUERY_KEYS.archives,
+        /**
+         * The other locations' lists: this one's was just read.
+         *
+         * @param query - A cached list.
+         * @returns Whether to read it again.
+         */
+        predicate: (query) => query.queryKey[2] !== location.id,
+      });
       await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
     },
     onError: toastFailure(
@@ -222,19 +237,47 @@ export function ArchiveTable(props: ArchiveTableProps) {
     );
   }
 
-  if (archives.isError) {
-    return <SettingsNote tone="danger">{toMessage(archives.error)}</SettingsNote>;
+  const lookAgain = (
+    <Button
+      variant="bare"
+      size="compact"
+      isBusy={scan.isPending}
+      onClick={() => {
+        scan.mutate(false);
+      }}
+    >
+      {t('backup.lookAgain', 'Look again')}
+    </Button>
+  );
+
+  // Backups read before stay on the page when only the last read failed.
+  if (archives.data === undefined) {
+    return (
+      <SettingsNote tone="danger" action={lookAgain}>
+        {toMessage(archives.error)}
+      </SettingsNote>
+    );
   }
 
-  const { items, scannedAt, problem } = archives.data;
+  const { items, scannedAt, problem, isDisconnected } = archives.data;
   const isSystem = location.target.kind === 'system';
   const shown = isSystem || isAllShown ? items : items.slice(0, FIRST_ROWS);
+  // One just uploaded may be older than the first few: it is shown, not only lit.
+  if (
+    !isAllShown &&
+    highlighted != null &&
+    items.slice(FIRST_ROWS).some((archive) => archive.name === highlighted)
+  ) {
+    setAllShown(true);
+  }
+
   const writing = status.active?.kind === 'backup' && location.isEnabled ? status.active : null;
   const nextRun = status.schedule.nextRunAt;
 
   return (
     <>
-      {items.length === 0 && writing === null ? (
+      {items.length === 0 && writing === null && scannedAt === null ? null : items.length === 0 &&
+        writing === null ? (
         <div className="border-t border-border py-3.5">
           <EmptyNote>
             {location.isEnabled && nextRun !== null
@@ -393,7 +436,32 @@ export function ArchiveTable(props: ArchiveTableProps) {
           )}
         </div>
       )}
-      {problem === null ? null : (
+      {isDisconnected ? (
+        <SettingsNote
+          tone="warning"
+          action={
+            canAct ? (
+              <Button
+                variant="ghost"
+                size="compact"
+                onClick={() => {
+                  setForgetting(true);
+                }}
+              >
+                {t('backup.archives.emptied', 'I emptied it')}
+              </Button>
+            ) : undefined
+          }
+        >
+          {t('backup.archives.disconnected', {
+            count: items.length,
+            defaultValue_one:
+              'The folder is empty, but there was {{count}} backup in it. Connect the disk and look again: nothing is written here until then.',
+            defaultValue_other:
+              'The folder is empty, but there were {{count}} backups in it. Connect the disk and look again: nothing is written here until then.',
+          })}
+        </SettingsNote>
+      ) : problem === null ? null : (
         <SettingsNote tone="danger">
           {t('backup.locationUnreadable', '{{name}} could not be read: {{message}}', {
             name: location.name,
@@ -401,24 +469,40 @@ export function ArchiveTable(props: ArchiveTableProps) {
           })}
         </SettingsNote>
       )}
-      <SettingsNote
-        action={
-          <Button
-            variant="bare"
-            size="compact"
-            isBusy={scan.isPending}
-            onClick={() => {
-              scan.mutate();
-            }}
-          >
-            {t('backup.lookAgain', 'Look again')}
-          </Button>
-        }
-      >
+      <SettingsNote action={lookAgain}>
         {scannedAt === null
           ? null
           : t('backup.archives.listed', 'Listed {{when}}', { when: relativeTime(scannedAt) })}
       </SettingsNote>
+      <ConfirmDialog
+        isOpen={isForgetting}
+        layout="card"
+        tone="danger"
+        size="small"
+        lead={
+          <ModalMark tone="danger">
+            <AppIcon id="trash-2" size={20} />
+          </ModalMark>
+        }
+        title={t('backup.archives.emptiedTitle', 'Forget the backups of {{name}}?', {
+          name: location.name,
+        })}
+        confirmLabel={t('backup.archives.emptiedConfirm', 'Forget them')}
+        onConfirm={() => {
+          setForgetting(false);
+          scan.mutate(true);
+        }}
+        onClose={() => {
+          setForgetting(false);
+        }}
+      >
+        <p className="text-ui text-foreground-muted">
+          {t(
+            'backup.archives.emptiedNote',
+            'Only if you deleted them yourself. If the disk is just unplugged, connect it instead: forgotten backups are no longer kept from the clean-up when it comes back.',
+          )}
+        </p>
+      </ConfirmDialog>
     </>
   );
 }

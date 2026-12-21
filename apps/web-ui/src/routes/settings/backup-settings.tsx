@@ -989,6 +989,8 @@ export function BackupSettings() {
         }}
       />
       <KeyDialog
+        // Afresh for each opening, as the next one: a password typed and cancelled is forgotten.
+        key={isKeyOpen ? 'key-open' : 'key-closed'}
         isOpen={isKeyOpen}
         onClose={() => {
           setKeyOpen(false);
@@ -998,6 +1000,7 @@ export function BackupSettings() {
         }}
       />
       <RestoreDialog
+        key={restoring === null ? 'closed' : `${restoring.locationId}/${restoring.name}`}
         archive={restoring}
         onClose={() => {
           setRestoring(null);

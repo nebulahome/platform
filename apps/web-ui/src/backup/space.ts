@@ -30,7 +30,7 @@ export type LocationSpace = {
   /** Whether its retention cannot be kept: too little room for the backups it keeps. */
   readonly isShort: boolean;
 
-  /** The largest retention that fits, when it cannot be kept; null otherwise. */
+  /** The largest retention that fits, when it cannot be kept; null when none is any smaller. */
   readonly suggestion: BackupRetention | null;
 };
 
@@ -99,6 +99,7 @@ export function spaceOf(
   const keep = archivesKept(location.retention, frequency);
   const room = total - other - location.keptBytes;
   const isShort = room < (keep + 1) * each;
+  const fitting = retentionThatFits(location.retention, Math.floor(room / each), frequency);
 
   return {
     total,
@@ -107,8 +108,6 @@ export function spaceOf(
     other,
     fits: Math.floor(free / each),
     isShort,
-    suggestion: isShort
-      ? retentionThatFits(location.retention, Math.floor(room / each), frequency)
-      : null,
+    suggestion: isShort && fitting.value < location.retention.value ? fitting : null,
   };
 }

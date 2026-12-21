@@ -175,12 +175,18 @@ export async function fetchLocationArchives(
  * Reads a location's backups again from the location itself.
  *
  * @param locationId - The location.
+ * @param isEmptied - The owner's word that an empty folder was emptied, not unplugged.
  * @returns Its backups, newest first.
  */
-export async function scanLocation(locationId: string): Promise<BackupArchiveList> {
-  return apiRequest(`/backup/locations/${locationId}/scan`, backupArchiveListSchema, {
-    method: 'POST',
-  });
+export async function scanLocation(
+  locationId: string,
+  isEmptied = false,
+): Promise<BackupArchiveList> {
+  return apiRequest(
+    `/backup/locations/${locationId}/scan${isEmptied ? '?emptied=true' : ''}`,
+    backupArchiveListSchema,
+    { method: 'POST' },
+  );
 }
 
 /**

@@ -1,8 +1,8 @@
 /**
  * The Backup page's new parts over samples, state by state as the backup-redesign boards draw
- * them: the page (as the owner, while a backup runs, with a role that may only look), the upload
- * wizard at each step and failure, deleting, adding and changing a location, and the kit's new
- * pieces.
+ * them: the page (as the owner, while a backup runs, with a role that may only look, with a disk
+ * unplugged), the upload wizard at each step and failure, deleting, adding and changing a location,
+ * the kept dialogs, how a backup ended, and the kit's new pieces.
  */
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -12,7 +12,7 @@ import type { BackupArchive, BackupLocationView } from '@nebulahome/contracts';
 import { Button, CheckList, Disclosure, FileDrop, Segmented, WizardSteps } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { BACKUP_QUERY_KEYS } from '@/backup/api';
+import { archivesOf, BACKUP_QUERY_KEYS } from '@/backup/api';
 import { ApiError } from '@/lib/api-error';
 import { DeleteArchiveDialog } from '@/routes/settings/backup/delete-archive-dialog';
 import { LocationEditDialog } from '@/routes/settings/backup/location-edit-dialog';
@@ -20,7 +20,10 @@ import { LocationWizard } from '@/routes/settings/backup/location-wizard';
 import { RemoveLocationDialog } from '@/routes/settings/backup/remove-location-dialog';
 import { useUpload, type UploadJob } from '@/routes/settings/backup/upload-store';
 import { UploadWizard } from '@/routes/settings/backup/upload-wizard';
+import { BackupProgressCard } from '@/routes/settings/backup-progress-card';
 import { BackupSettings } from '@/routes/settings/backup-settings';
+import { FolderBrowserDialog } from '@/routes/settings/folder-browser-dialog';
+import { RestoreDialog } from '@/routes/settings/restore-dialog';
 import {
   backupSampleCache,
   SAMPLE_ARCHIVES,
@@ -99,9 +102,25 @@ const UPLOADS: Readonly<Record<string, UploadJob | null>> = {
       details: { reason: 'unreadable' },
     }),
   }),
+  Unplugged: jobOf({
+    phase: 'failed',
+    error: new ApiError({
+      code: 'CONFLICT',
+      status: 409,
+      message: 'The folder is empty, but there were backups in it: is the disk connected?',
+      details: { reason: 'disconnected' },
+    }),
+  }),
   Ready: jobOf({ phase: 'done', loaded: 1_290_000_000, archive: archiveOf(SYNOLOGY, 1) }),
+  'Another key': jobOf({ phase: 'done', archive: archiveOf(SYNOLOGY, 2) }),
   'Another version': jobOf({ phase: 'done', archive: archiveOf(SYNOLOGY, 3) }),
 };
+
+/** When the ended backups of the specimens began. */
+const STARTED = new Date(Date.now() - 240_000);
+
+/** What the page is seen as. */
+type Seen = 'owner' | 'running' | 'reader' | 'unplugged';
 
 /**
  * A row of buttons that open specimens.
@@ -120,7 +139,7 @@ function Row(props: { readonly children: ReactNode }) {
  * @returns The gallery's backup specimens.
  */
 export function BackupGallery() {
-  const [page, setPage] = useState<'owner' | 'running' | 'reader'>('owner');
+  const [page, setPage] = useState<Seen>('owner');
   const [cache] = useState(backupSampleCache);
   const [dialog, setDialog] = useState<string | null>(null);
 
@@ -129,8 +148,14 @@ export function BackupGallery() {
    *
    * @param next - Which.
    */
-  const showPage = (next: 'owner' | 'running' | 'reader'): void => {
+  const showPage = (next: Seen): void => {
     setPage(next);
+    cache.setQueryData(archivesOf(USB.id), {
+      items: SAMPLE_ARCHIVES[USB.id],
+      scannedAt: USB.scannedAt,
+      problem: next === 'unplugged' ? 'The folder is empty' : null,
+      isDisconnected: next === 'unplugged',
+    });
     cache.setQueryData(
       BACKUP_QUERY_KEYS.status,
       next === 'running' ? SAMPLE_STATUS_RUNNING : SAMPLE_STATUS,
@@ -178,6 +203,7 @@ export function BackupGallery() {
               { value: 'owner', label: 'By the owner' },
               { value: 'running', label: 'While a backup runs' },
               { value: 'reader', label: 'By a role that may only look' },
+              { value: 'unplugged', label: 'With the USB stick unplugged' },
             ]}
             onChange={showPage}
           />
@@ -263,7 +289,55 @@ export function BackupGallery() {
             >
               Remove
             </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                open('add:cannot-mount');
+              }}
+            >
+              Add location · no shares here
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                open('restore');
+              }}
+            >
+              Restore · another key
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                open('browse');
+              }}
+            >
+              Choose a folder
+            </Button>
           </Row>
+
+          <div className="flex w-full flex-col gap-4">
+            {([['success'], ['failure', 'pg_dump failed (exit 1)']] as const).map(
+              ([status, error]) => (
+                <BackupProgressCard
+                  key={status}
+                  run={{
+                    runId: `00000000-0000-4000-8000-00000000aa1${status === 'success' ? '1' : '2'}`,
+                    phase: status === 'success' ? 'uploading' : 'dumping',
+                    startedAt: STARTED,
+                    bytesDone: 1,
+                    bytesTotal: 2,
+                    ending: { status, error: error ?? null },
+                    isLeaving: false,
+                  }}
+                  hasHistory
+                  hasPackages={false}
+                  hasContainers
+                  locationCount={3}
+                  onDismiss={() => undefined}
+                />
+              ),
+            )}
+          </div>
 
           <div className="grid w-full gap-4 md:grid-cols-2">
             <CheckList
@@ -356,8 +430,19 @@ export function BackupGallery() {
             onClose={close}
           />
           <LocationWizard
-            isOpen={dialog === 'add'}
-            status={SAMPLE_STATUS}
+            isOpen={dialog?.startsWith('add') === true}
+            status={
+              dialog === 'add:cannot-mount'
+                ? {
+                    ...SAMPLE_STATUS,
+                    capabilities: {
+                      canMount: false,
+                      mountProblem: 'Mounting a share needs the backup service to run as root',
+                      nfsProblem: 'Mounting a share needs the backup service to run as root',
+                    },
+                  }
+                : SAMPLE_STATUS
+            }
             frequency={{ mode: 'daily' }}
             each={1_290_000_000}
             onClose={close}
@@ -383,6 +468,16 @@ export function BackupGallery() {
             location={dialog === 'remove' ? SYNOLOGY : null}
             onClose={close}
             onRemoved={close}
+          />
+          <RestoreDialog
+            archive={dialog === 'restore' ? archiveOf(SYNOLOGY, 2) : null}
+            onClose={close}
+          />
+          <FolderBrowserDialog
+            isOpen={dialog === 'browse'}
+            start="/mnt"
+            onClose={close}
+            onChoose={close}
           />
         </div>
       </MemoryRouter>

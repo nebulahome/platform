@@ -6,7 +6,7 @@
  * The system location takes only what it keeps and whether it is on.
  */
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { BackupFrequency, BackupLocationView, BackupStatusView } from '@nebulahome/contracts';
@@ -108,16 +108,27 @@ function EditDialog(props: LocationEditDialogProps & { readonly location: Backup
       );
     },
     /**
-     * Closes, and reads the locations again.
+     * Closes, and reads the locations again, with the backups: those of one that moved are read
+     * where it is now, and the others' "also on" with them.
      *
      * @returns Once read.
      */
     onSuccess: async () => {
       onClose();
       await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
+      await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.archives });
       await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.status });
     },
   });
+
+  // A check that passed cleared the failure on the server: the card behind says so too.
+  const isRecovered = isFailing && !isTargetChanged && check.isPassed;
+
+  useEffect(() => {
+    if (isRecovered) {
+      void queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
+    }
+  }, [isRecovered, queryClient]);
 
   const space = spaceOf(location, each, frequency);
   const slots =
@@ -214,6 +225,8 @@ function EditDialog(props: LocationEditDialogProps & { readonly location: Backup
                 <Button
                   variant="bare"
                   size="compact"
+                  // Folded away, a check that did not pass would leave Save off without a word.
+                  disabled={isTargetChanged && !check.isPassed}
                   onClick={() => {
                     setChanging(false);
                   }}

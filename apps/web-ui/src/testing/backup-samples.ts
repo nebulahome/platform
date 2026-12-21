@@ -99,6 +99,7 @@ export const SAMPLE_STATUS: BackupStatusView = {
     tokensInvalidBefore: null,
   },
   canRestore: true,
+  maxUploadBytes: 68_719_476_736,
 };
 
 /** What every sample location's catalog and room default to. */
@@ -384,6 +385,7 @@ export function backupSampleCache(): QueryClient {
       items,
       scannedAt: new Date(Date.now() - 2 * 3600_000),
       problem: null,
+      isDisconnected: false,
     });
   }
 

@@ -70,6 +70,42 @@ describe('RestoreDialog', () => {
   });
 });
 
+describe('RestoreDialog, for a backup made with this key', () => {
+  it('sends no key file, whatever was chosen for another backup: it would become the key here', async () => {
+    const all = Object.values(SAMPLE_ARCHIVES).flat();
+    const theirs = all.find((each) => each.restorable === 'needs-key');
+    const ours = all.find((each) => each.restorable === 'ok');
+
+    if (theirs === undefined || ours === undefined) {
+      throw new Error('The samples hold no such backups');
+    }
+
+    const cache = new QueryClient();
+    const { rerender } = render(
+      <QueryClientProvider client={cache}>
+        <RestoreDialog archive={theirs} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.drop(screen.getByText(/another installation/u), {
+      dataTransfer: { files: [new File(['{"a":"key"}'], 'key.json')] },
+    });
+    await screen.findByText('key.json');
+    rerender(
+      <QueryClientProvider client={cache}>
+        <RestoreDialog archive={ours} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    fireEvent.change(screen.getByLabelText('Your password'), { target: { value: 'secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
+
+    await waitFor(() => {
+      expect(startRestore).toHaveBeenCalled();
+    });
+    expect(vi.mocked(startRestore).mock.calls[0]?.[0]).not.toHaveProperty('keyFile');
+  });
+});
+
 describe('FolderBrowserDialog', () => {
   it('walks into a folder and hands it back', async () => {
     vi.mocked(browseFolders).mockImplementation(async (path?: string) =>

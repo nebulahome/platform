@@ -33,6 +33,7 @@ import { formatBytes } from '@/lib/format-bytes';
 import { relativeTime } from '@/lib/format-time';
 import { ArchiveTable } from '@/routes/settings/backup/archive-table';
 import { LocationSpace } from '@/routes/settings/backup/location-space';
+import { isUploading, useUpload } from '@/routes/settings/backup/upload-store';
 import { kindName, targetText } from '@/routes/settings/backup-text';
 import { RowIcon, SettingsCard, SettingsNote, SettingsRow } from '@/routes/settings/settings-ui';
 
@@ -102,12 +103,21 @@ export function LocationCard(props: LocationCardProps) {
     location.target.kind === 'smb' ||
     location.target.kind === 'nfs' ||
     location.target.kind === 'ftp';
-  const uploadRefusal = isRunActive
-    ? t('backup.card.busy', 'Waits for the backup that is running')
-    : isFailing && isRemote
-      ? t('backup.card.notReachable', 'Not reachable now')
-      : null;
-  const canDrop = canAct && uploadRefusal === null;
+  const uploading = useUpload((state) => (isUploading(state.job) ? state.job : null));
+  // This card's own upload is opened again from here, whatever it is doing.
+  const uploadRefusal =
+    uploading !== null
+      ? uploading.locationId === location.id
+        ? null
+        : t('backup.card.uploading', 'Waits for the upload to {{name}}', {
+            name: uploading.locationName,
+          })
+      : isRunActive
+        ? t('backup.card.busy', 'Waits for the backup that is running')
+        : isFailing && isRemote
+          ? t('backup.card.notReachable', 'Not reachable now')
+          : null;
+  const canDrop = canAct && uploadRefusal === null && uploading === null;
 
   const toggle = useMutation({
     /**
@@ -295,7 +305,8 @@ export function LocationCard(props: LocationCardProps) {
             <Note
               tone="danger"
               action={
-                canWrite ? (
+                // This machine's own folder has no connection to try: the next backup does.
+                canWrite && location.target.kind !== 'system' ? (
                   <Button
                     variant="ghost"
                     size="compact"
