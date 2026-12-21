@@ -20,6 +20,8 @@ import {
   HUB_SERVICE,
   HUB_VENDOR_LOAD_METHOD,
   INTEGRATION_INDEX_FORMAT_VERSION,
+  SUPERVISOR_METHODS,
+  SUPERVISOR_SERVICE,
   vendorLoadRequestSchema,
   type VendorLoadReply,
   type VendorLoadRequest,
@@ -27,6 +29,7 @@ import {
 import { createLogger } from '@nebulahome/logging';
 import { INSTALL_MARKER_FILE } from '@nebulahome/package-runtime';
 
+import { ArchiveStore } from '../services/archives.js';
 import type { HubInstallEvent } from '../services/hub-client.js';
 import { CommunityHubClient } from '../services/hub-client.js';
 import { IntegrationIndexClient } from '../services/index-client.js';
@@ -52,6 +55,7 @@ afterEach(async () => {
  * @param manifest - What its manifest says.
  * @param manifest.id - The vendor.
  * @param manifest.version - The release.
+ * @param manifest.containers - The containers it declares.
  * @param note - Something that makes two archives of one version differ.
  * @param files - More files of the bundle, by their path in it: `cards/duo/card.json`.
  * @returns Its bytes, size and SHA-256.
@@ -59,7 +63,7 @@ afterEach(async () => {
 async function packVendor(
   work: string,
   file: string,
-  manifest: { id: string; version: string },
+  manifest: { id: string; version: string; containers?: unknown[] },
   note = 'first',
   files: Record<string, unknown> = {},
 ): Promise<{ bytes: Buffer; size: number; sha256: string }> {
@@ -113,6 +117,7 @@ async function setUp(
   localDir: string;
   loads: VendorLoadRequest[];
   reported: HubInstallEvent[];
+  removed: unknown[];
 }> {
   const work = await scratch();
 
@@ -146,6 +151,20 @@ async function setUp(
     vendors: [],
   }));
 
+  const removed: unknown[] = [];
+
+  hub.serve(
+    busSubjects.service(SUPERVISOR_SERVICE, SUPERVISOR_METHODS.removeManaged),
+    z.unknown(),
+    (request) => {
+      // After `hub` let go of the vendor, or it would declare them again.
+      expect(loads.at(-1)?.install).toBeUndefined();
+      removed.push(request);
+
+      return { ok: true };
+    },
+  );
+
   const local = new LocalIntegrationReleases(localDir, logger);
   const hubUrl = options.hubFetch === undefined ? undefined : 'https://hub.example';
   const manager = new IntegrationManager({
@@ -172,13 +191,15 @@ async function setUp(
     integrationsDir,
     cacheDir: path.join(work, 'data', 'cache', 'integrations'),
     runtimeVersion: '1.6.0',
-    downloadTimeoutMs: 10_000,
+    archives: new ArchiveStore(path.join(work, 'data', 'cache', 'packages', '.archives'), {
+      timeoutMs: 10_000,
+      ...(options.hubFetch === undefined ? {} : { fetch: options.hubFetch }),
+    }),
     reporter: { report: (event) => reported.push(event) },
-    ...(options.hubFetch === undefined ? {} : { fetch: options.hubFetch }),
     loadTimeoutMs: 500,
   });
 
-  return { manager, work, integrationsDir, localDir, loads, reported };
+  return { manager, work, integrationsDir, localDir, loads, reported, removed };
 }
 
 /**
@@ -432,6 +453,31 @@ describe('installing integrations', { timeout: 30_000 }, () => {
     expect(loads.at(-1)).toEqual({ vendorId: 'acme' });
     await expect(stat(path.join(integrationsDir, 'acme'))).rejects.toThrow();
     await expect(manager.remove('acme')).rejects.toThrow('acme was not installed by the platform');
+  });
+
+  it('has the containers of a removed integration removed, and their data only when asked', async () => {
+    const { manager, work, localDir, removed } = await setUp();
+    const containers = [
+      { id: 'bridge', name: 'Bridge', image: 'example/bridge', minVersion: '1.0.0' },
+    ];
+
+    await packVendor(work, path.join(localDir, 'acme-1.0.0.tgz'), {
+      id: 'acme',
+      version: '1.0.0',
+      containers,
+    });
+
+    const request = { ownerKind: 'vendor', vendorId: 'acme', dependencyIds: ['bridge'] };
+
+    await manager.install('acme');
+    await manager.remove('acme');
+    await manager.install('acme');
+    await manager.remove('acme', true);
+
+    expect(removed).toEqual([
+      { ...request, isDataRemoved: false },
+      { ...request, isDataRemoved: true },
+    ]);
   });
 
   it('installs a release of the index, checked against its digest, and reports it', async () => {

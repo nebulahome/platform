@@ -5,7 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -20,6 +20,7 @@ import { RestartPolicy } from '../domain/restart-policy.js';
 import { PackageProcess, type ProcessState } from '../packages/package-process.js';
 import { archiveOf, fakeRunner, manifest, scratch, writePackage } from '../testing/fixtures.js';
 
+import { ArchiveStore, type DownloadOptions } from './archives.js';
 import { CommunityHubClient } from './hub-client.js';
 import { PackageIndexClient } from './index-client.js';
 import { installPackageRelease, removeInstallLeftovers } from './installer.js';
@@ -62,6 +63,17 @@ function serving(url: string, bytes: Buffer): typeof fetch {
     );
 }
 
+/**
+ * The archives of a test, kept in its folder.
+ *
+ * @param work - The folder.
+ * @param options - The HTTP client, and a token.
+ * @returns The store.
+ */
+function archivesIn(work: string, options: Partial<DownloadOptions> = {}): ArchiveStore {
+  return new ArchiveStore(path.join(work, 'archives'), { timeoutMs: 5000, ...options });
+}
+
 describe('installing a release', () => {
   it('unpacks an archive whose size and digest are the index’s into its folder', async () => {
     const work = await folder();
@@ -80,13 +92,14 @@ describe('installing a release', () => {
         artifact: { url, size: archive.size, sha256: archive.sha256 },
       },
       packages,
-      { timeoutMs: 5000, fetch: serving(url, archive.bytes) },
+      archivesIn(work, { fetch: serving(url, archive.bytes) }),
     );
 
     expect(files.root).toBe(path.join(packages, 'nvr', '1.4.0'));
     expect(files.manifest.name).toBe('NVR');
     expect(existsSync(path.join(files.root, 'ui', 'index.js'))).toBe(true);
-    expect(existsSync(path.join(packages, 'nvr', 'nvr-1.4.0.tgz'))).toBe(false);
+    // Installed, its archive is of no more use.
+    await expect(readdir(path.join(work, 'archives'))).resolves.toEqual([]);
   });
 
   it('reads a private release asset through GitHub’s API with the token, not past its redirect', async () => {
@@ -125,7 +138,7 @@ describe('installing a release', () => {
         artifact: { url, size: archive.size, sha256: archive.sha256 },
       },
       path.join(work, 'packages'),
-      { timeoutMs: 5000, fetch, githubToken: 'secret' },
+      archivesIn(work, { fetch, githubToken: 'secret' }),
     );
 
     expect(files.manifest.id).toBe('nvr');
@@ -149,7 +162,7 @@ describe('installing a release', () => {
           artifact: { url, size: archive.size, sha256: 'a'.repeat(64) },
         },
         packages,
-        { timeoutMs: 5000, fetch },
+        archivesIn(work, { fetch }),
       ),
     ).rejects.toThrow(/not the one the index names/u);
     await expect(
@@ -160,7 +173,7 @@ describe('installing a release', () => {
           artifact: { url, size: archive.size, sha256: archive.sha256 },
         },
         packages,
-        { timeoutMs: 5000, fetch },
+        archivesIn(work, { fetch }),
       ),
     ).rejects.toThrow(/is nvr 1\.0\.0, not mqtt 1\.0\.0/u);
     expect(existsSync(path.join(packages, 'nvr', '1.0.0'))).toBe(false);
@@ -182,7 +195,7 @@ describe('installing a release', () => {
         artifact: { url, size: archive.size, sha256: archive.sha256 },
       },
       packages,
-      { timeoutMs: 5000 },
+      archivesIn(work),
     );
 
     expect(files.manifest.id).toBe('nvr');
@@ -200,7 +213,7 @@ describe('installing a release', () => {
           artifact: { url, size: archive.size, sha256: archive.sha256 },
         },
         packages,
-        { timeoutMs: 5000 },
+        archivesIn(work),
       ),
     ).rejects.toThrow(/not the one the index names/u);
   });
@@ -227,10 +240,33 @@ describe('installing a release', () => {
           },
         },
         path.join(work, 'packages'),
-        { timeoutMs: 5000 },
+        archivesIn(work),
       ),
     ).rejects.toThrow(/unpacks to more than 8 GB/u);
     expect(await readdir(path.join(work, 'packages', 'nvr'))).toEqual([]);
+  });
+
+  it('downloads an archive once, however many ask, and again when its file is not it', async () => {
+    const work = await folder();
+    const source = await writePackage(path.join(work, 'source'), manifest({ id: 'nvr' }));
+    const { bytes, size, sha256 } = await archiveOf(source, path.join(work, 'nvr.tgz'));
+    const url = 'https://example.com/nvr.tgz';
+    const fetch = vi.fn(serving(url, bytes));
+    const archives = archivesIn(work, { fetch });
+    const artifact = { url, size, sha256 };
+
+    // The owner is told what the release holds, and installs it.
+    const [file] = await Promise.all([archives.fetch(artifact), archives.fetch(artifact)]);
+
+    await archives.fetch(artifact);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+
+    await writeFile(file, 'something a package wrote over it');
+    await archives.fetch(artifact);
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    await expect(readFile(file)).resolves.toEqual(bytes);
   });
 
   it('removes what a crash left of an install at start, and nothing else', async () => {

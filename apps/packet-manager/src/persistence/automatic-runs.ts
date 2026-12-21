@@ -1,5 +1,5 @@
 /**
- * The day each kind last updated by itself (docs/releases-and-updates.md 4), kept in a file of the
+ * The day each kind last updated by itself (ARCHITECTURE.md 14), kept in a file of the
  * cache: what tells a packet-manager that starts after a window whether that day's run was
  * missed. A file lost costs one run not made up, nothing more.
  */

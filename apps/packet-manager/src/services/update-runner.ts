@@ -1,5 +1,5 @@
 /**
- * Rounds of updates, and the automatic ones (docs/releases-and-updates.md 4).
+ * Rounds of updates, and the automatic ones (ARCHITECTURE.md 14).
  *
  * One round at a time, whether the owner started it (Update, Update all) or the schedule did:
  * a backup first when the settings say - skipped when one finished minutes ago - then the
