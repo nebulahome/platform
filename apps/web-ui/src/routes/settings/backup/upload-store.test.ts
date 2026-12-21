@@ -8,7 +8,8 @@ import type { BackupArchive } from '@nebulahome/contracts';
 import { toast } from '@nebulahome/ui';
 
 import { uploadArchive } from '@/backup/api';
-import { useUpload } from '@/routes/settings/backup/upload-store';
+import { ApiError } from '@/lib/api-error';
+import { stoppedText, useUpload } from '@/routes/settings/backup/upload-store';
 import { SAMPLE_ARCHIVES } from '@/testing/backup-samples';
 
 vi.mock('@/backup/api', async (importOriginal) => ({
@@ -44,6 +45,23 @@ afterEach(async () => {
   // Until the store has let each go.
   await new Promise((resolve) => {
     setTimeout(resolve, 0);
+  });
+});
+
+describe('stoppedText', () => {
+  const job = { loaded: 10, total: 10, locationName: 'NAS' };
+  const dropped = new ApiError({ code: 'NETWORK', status: 0, message: 'unreachable' });
+
+  it('says nothing was kept only when that is known', () => {
+    expect(stoppedText({ ...job, loaded: 4, error: dropped })).toContain('Nothing was kept on NAS');
+    // Arrived whole, and never answered: the backup service goes on with it.
+    expect(stoppedText({ ...job, error: dropped })).toContain('may still be kept on NAS');
+    expect(
+      stoppedText({
+        ...job,
+        error: new ApiError({ code: 'INTERNAL', status: 500, message: 'The share is full' }),
+      }),
+    ).toContain('Nothing was kept on NAS');
   });
 });
 

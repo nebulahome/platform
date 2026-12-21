@@ -174,11 +174,12 @@ export function LocationWizard(props: LocationWizardProps) {
     t('backup.wizard.stepKeep', 'Keep'),
   ];
   const result = check.result;
+  const there = result?.archiveCount ?? 0;
   // The room its backups take already is theirs to use again, as they are removed.
   const slots =
     result?.freeBytes == null || each === null || each <= 0
       ? null
-      : Math.floor(result.freeBytes / each) + (result.archiveCount ?? 0);
+      : Math.floor(result.freeBytes / each) + there;
 
   return (
     <Modal
@@ -343,7 +344,14 @@ export function LocationWizard(props: LocationWizardProps) {
               each={each}
               slots={slots}
               nextRunAt={status.schedule.nextRunAt}
-              archiveCount={result?.archiveCount ?? 0}
+              archiveCount={there}
+              removed={
+                form.retentionMode === 'count'
+                  ? Math.max(0, there + 1 - form.retentionValue)
+                  : there === 0
+                    ? 0
+                    : 'older'
+              }
             />
             {add.isError ? <FormMessage>{toMessage(add.error)}</FormMessage> : null}
           </div>

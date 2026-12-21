@@ -30,7 +30,9 @@ import {
   type MaintenanceState,
 } from '@nebulahome/contracts';
 
+import { translate } from '@/i18n/messages';
 import { apiRequest, apiUpload, type UploadOptions } from '@/lib/api-client';
+import { ApiError } from '@/lib/api-error';
 
 /** The keys the Backup page caches under. */
 export const BACKUP_QUERY_KEYS = {
@@ -237,6 +239,9 @@ export async function setArchiveKept(
 /**
  * Uploads a backup file to a location.
  *
+ * The state is asked for first. It is a few bytes: a session that ran out is renewed by them, and a
+ * run that is on is known, before gigabytes are sent to be refused.
+ *
  * @param locationId - The location.
  * @param file - The file.
  * @param options - Progress and cancellation.
@@ -247,6 +252,15 @@ export async function uploadArchive(
   file: File,
   options: UploadOptions = {},
 ): Promise<BackupArchive> {
+  if ((await fetchBackupStatus(options.signal)).active !== null) {
+    throw new ApiError({
+      code: 'CONFLICT',
+      status: 409,
+      message: translate('backup.card.busy', 'Waits for the backup that is running'),
+      details: { reason: 'busy' },
+    });
+  }
+
   return apiUpload(
     `${archivePath(locationId)}?name=${encodeURIComponent(file.name)}`,
     file,

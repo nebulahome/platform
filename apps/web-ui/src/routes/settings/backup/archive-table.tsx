@@ -7,7 +7,7 @@
  * the backups…"), and "Look again" reads it again from the location itself.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { BackupArchive, BackupLocationView, BackupStatusView } from '@nebulahome/contracts';
@@ -128,6 +128,17 @@ export function ArchiveTable(props: ArchiveTableProps) {
       fetchLocationArchives(location.id, signal),
   });
   const isRunActive = status.active !== null;
+  const readAt = archives.data?.scannedAt?.getTime() ?? null;
+  const knownAt = location.scannedAt?.getTime() ?? null;
+
+  // Reading a location the first time notes its room and its backups: its card shows them too.
+  useEffect(() => {
+    if (readAt !== null && readAt !== knownAt) {
+      void queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
+    }
+    // Once for each reading, whatever the card still says after.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
+  }, [readAt, queryClient]);
 
   /** Reads the backups and the room again, after a change. */
   const refresh = async (): Promise<void> => {

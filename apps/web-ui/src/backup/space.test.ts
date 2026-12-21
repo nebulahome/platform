@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { spaceOf } from '@/backup/space';
+import { removedBy, spaceOf } from '@/backup/space';
 
 const GB = 1_000_000_000;
 const DAILY = { mode: 'daily' } as const;
@@ -23,6 +23,22 @@ function location(
     ...change,
   };
 }
+
+describe('removedBy', () => {
+  const now = new Date('2026-12-21T12:00:00Z').getTime();
+  const madeAt = [1, 5, 20, 40].map((days) => new Date(now - days * 86_400_000));
+
+  it('counts what is over the number, the next one included', () => {
+    expect(removedBy({ mode: 'count', value: 7 }, madeAt, now)).toBe(0);
+    expect(removedBy({ mode: 'count', value: 4 }, madeAt, now)).toBe(1);
+    expect(removedBy({ mode: 'count', value: 1 }, madeAt, now)).toBe(4);
+  });
+
+  it('counts those older than the days', () => {
+    expect(removedBy({ mode: 'days', value: 30 }, madeAt, now)).toBe(1);
+    expect(removedBy({ mode: 'days', value: 7 }, madeAt, now)).toBe(2);
+  });
+});
 
 describe('spaceOf', () => {
   it('splits the disk into backups, other files and free, and counts what fits', () => {

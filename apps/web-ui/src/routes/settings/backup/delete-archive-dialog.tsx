@@ -74,6 +74,10 @@ export function DeleteArchiveDialog(props: DeleteArchiveDialogProps) {
       await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.archives });
       await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
     },
+    /** Reads the backups again: one that was gone already is not listed any more. */
+    onError: () => {
+      void queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.archives });
+    },
   });
 
   if (target === null) {

@@ -14,6 +14,7 @@ import { archivesOf, fetchLocationArchives, scanLocation } from '@/backup/api';
 import { formOf } from '@/backup/location-form';
 import { ArchiveTable } from '@/routes/settings/backup/archive-table';
 import { LocationCard } from '@/routes/settings/backup/location-card';
+import { LocationEditDialog } from '@/routes/settings/backup/location-edit-dialog';
 import { KeepFields } from '@/routes/settings/backup/location-fields';
 import { SAMPLE_ARCHIVES, SAMPLE_LOCATIONS, SAMPLE_STATUS } from '@/testing/backup-samples';
 
@@ -58,9 +59,10 @@ describe('KeepFields', () => {
    * The fields, for a disk with room for three.
    *
    * @param archiveCount - The backups there already.
+   * @param removed - How many of them the next one removes.
    * @returns What changed the form.
    */
-  function keepSeven(archiveCount: number): ReturnType<typeof vi.fn> {
+  function keepSeven(archiveCount: number, removed: number): ReturnType<typeof vi.fn> {
     const onChange = vi.fn();
 
     render(
@@ -72,6 +74,7 @@ describe('KeepFields', () => {
         slots={3}
         nextRunAt={null}
         archiveCount={archiveCount}
+        removed={removed}
       />,
     );
 
@@ -79,7 +82,7 @@ describe('KeepFields', () => {
   }
 
   it('says that fewer fit, and leaves the number as it is', () => {
-    const onChange = keepSeven(0);
+    const onChange = keepSeven(0, 0);
 
     expect(screen.getByText(/2 is the most that fits/u)).toBeDefined();
     expect(screen.getByText('7 backups')).toBeDefined();
@@ -87,11 +90,37 @@ describe('KeepFields', () => {
   });
 
   it('says how many of the backups there already the next one removes', () => {
-    keepSeven(9);
+    keepSeven(9, 3);
 
-    expect(
-      screen.getByText('There are 9 backups there already: the next one removes the 3 oldest.'),
-    ).toBeDefined();
+    expect(screen.getByText('The next backup removes the 3 oldest there.')).toBeDefined();
+  });
+});
+
+describe('LocationEditDialog', () => {
+  it('says how many backups go when fewer are kept, and nothing while it is as it was', async () => {
+    const cache = new QueryClient();
+    const kept = { ...LISTED.items[0], isKept: true };
+
+    cache.setQueryData(archivesOf(NAS.id), {
+      ...LISTED,
+      items: [kept, ...LISTED.items.slice(1).map((archive) => ({ ...archive, isKept: false }))],
+    });
+    renderWithCache(
+      <LocationEditDialog
+        location={{ ...NAS, retention: { mode: 'count', value: 3 } }}
+        status={SAMPLE_STATUS}
+        frequency={{ mode: 'daily' }}
+        each={null}
+        onClose={vi.fn()}
+      />,
+      cache,
+    );
+
+    // Five that are not kept, and room for three: that they go is no news.
+    expect(screen.queryByText(/The next backup removes/u)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Lower Keep' }));
+
+    expect(await screen.findByText('The next backup removes the 4 oldest there.')).toBeDefined();
   });
 });
 

@@ -34,6 +34,27 @@ export type LocationSpace = {
   readonly suggestion: BackupRetention | null;
 };
 
+/** One day, in milliseconds. */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * How many of a location's backups the clean-up after the next one removes.
+ *
+ * @param retention - What the location keeps.
+ * @param madeAt - When each backup there was made, the kept ones left out: they always stay.
+ * @param now - The moment.
+ * @returns How many go.
+ */
+export function removedBy(
+  retention: BackupRetention,
+  madeAt: readonly Date[],
+  now: number,
+): number {
+  return retention.mode === 'count'
+    ? Math.max(0, madeAt.length + 1 - retention.value)
+    : madeAt.filter((each) => each.getTime() < now - retention.value * DAY_MS).length;
+}
+
 /**
  * The largest retention of the same kind that leaves room for one more backup being written.
  *

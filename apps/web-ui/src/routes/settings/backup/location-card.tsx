@@ -115,7 +115,7 @@ export function LocationCard(props: LocationCardProps) {
       : isRunActive
         ? t('backup.card.busy', 'Waits for the backup that is running')
         : isFailing && isRemote
-          ? t('backup.card.notReachable', 'Not reachable now')
+          ? t('backup.location.lastFailed', 'The last backup here failed')
           : null;
   const canDrop = canAct && uploadRefusal === null && uploading === null;
 

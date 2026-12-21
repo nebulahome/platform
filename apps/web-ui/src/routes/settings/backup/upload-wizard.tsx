@@ -38,7 +38,7 @@ import { isApiError } from '@/lib/api-error';
 import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
 import { absoluteTime, durationText } from '@/lib/format-time';
-import { useUpload, type UploadJob } from '@/routes/settings/backup/upload-store';
+import { stoppedText, useUpload, type UploadJob } from '@/routes/settings/backup/upload-store';
 
 /** What looking at a file found. */
 export type FileCheck =
@@ -307,7 +307,11 @@ export function UploadWizard(props: UploadWizardProps) {
     t('backup.upload.stepUpload', 'Upload'),
     t('backup.upload.stepReady', 'Ready'),
   ];
-  const free = location.freeBytes === null ? null : formatBytes(location.freeBytes);
+  // What the server said it found, when it refused it for that: it has just looked.
+  const saidFree =
+    refusal === 'no-room' && isApiError(mine?.error) ? mine.error.details['freeBytes'] : null;
+  const freeBytes = typeof saidFree === 'number' ? saidFree : location.freeBytes;
+  const free = freeBytes === null ? null : formatBytes(freeBytes);
   const activePhase = status.active?.kind === 'upload' ? status.active.phase : null;
   const elapsed = mine === null ? 0 : Math.max(1, now - mine.startedAt);
   const left =
@@ -548,19 +552,7 @@ export function UploadWizard(props: UploadWizardProps) {
                 )}
               </Note>
             ) : isStopped ? (
-              <Note tone="danger">
-                {t(
-                  'backup.upload.stopped',
-                  'The upload stopped: {{reason}}. Nothing was kept on {{name}}.',
-                  {
-                    reason:
-                      isApiError(mine.error) && mine.error.code === 'NETWORK'
-                        ? t('backup.upload.connectionLost', 'the connection to Nebula dropped')
-                        : toMessage(mine.error),
-                    name: location.name,
-                  },
-                )}
-              </Note>
+              <Note tone="danger">{stoppedText(mine)}</Note>
             ) : null}
           </div>
         ) : null}

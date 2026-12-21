@@ -9,7 +9,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { BackupFrequency, BackupLocationView, BackupStatusView } from '@nebulahome/contracts';
+import type {
+  BackupArchiveList,
+  BackupFrequency,
+  BackupLocationView,
+  BackupStatusView,
+} from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
@@ -23,9 +28,9 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
-import { BACKUP_QUERY_KEYS, updateBackupLocation } from '@/backup/api';
+import { archivesOf, BACKUP_QUERY_KEYS, updateBackupLocation } from '@/backup/api';
 import { formOf, targetOf, type LocationForm } from '@/backup/location-form';
-import { spaceOf } from '@/backup/space';
+import { removedBy, spaceOf } from '@/backup/space';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { ConnectionCheck, useConnectionCheck } from '@/routes/settings/backup/connection-check';
@@ -73,6 +78,7 @@ function EditDialog(props: LocationEditDialogProps & { readonly location: Backup
   const [form, setForm] = useState<LocationForm>(() => formOf(location));
   const [isChanging, setChanging] = useState(isFailing && !isSystem);
   const [isRemoving, setRemoving] = useState(false);
+  const [openedAt] = useState(() => Date.now());
   const check = useConnectionCheck(form, location.id, isChanging);
   const saved = JSON.stringify(targetOf(formOf(location)));
   const isTargetChanged = !isSystem && JSON.stringify(targetOf(form)) !== saved;
@@ -135,6 +141,15 @@ function EditDialog(props: LocationEditDialogProps & { readonly location: Backup
     space === null || each === null || each <= 0
       ? null
       : Math.floor((space.total - space.other - location.keptBytes) / each);
+  // Those the change removes, and only then: with what it keeps now, one goes as each comes.
+  const madeAt = (queryClient.getQueryData<BackupArchiveList>(archivesOf(location.id))?.items ?? [])
+    .filter((archive) => !archive.isKept)
+    .map((archive) => archive.madeAt);
+  const removed = removedBy(
+    { mode: form.retentionMode, value: form.retentionValue },
+    madeAt,
+    openedAt,
+  );
   const { target } = location;
   const checkedAt = location.spaceCheckedAt ?? location.lastSuccessAt;
   const signedIn =
@@ -166,7 +181,7 @@ function EditDialog(props: LocationEditDialogProps & { readonly location: Backup
         title={location.name}
         description={
           isFailing
-            ? `${kindName(target.kind)} · ${t('backup.card.notReachable', 'Not reachable now')}`
+            ? `${kindName(target.kind)} · ${t('backup.location.lastFailed', 'The last backup here failed')}`
             : kindName(target.kind)
         }
         footer={
@@ -279,6 +294,7 @@ function EditDialog(props: LocationEditDialogProps & { readonly location: Backup
             slots={slots}
             nextRunAt={status.schedule.nextRunAt}
             archiveCount={0}
+            removed={removed > removedBy(location.retention, madeAt, openedAt) ? removed : 0}
           />
 
           {isSystem ? null : (

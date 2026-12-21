@@ -11,6 +11,7 @@ import { toast } from '@nebulahome/ui';
 
 import { BACKUP_QUERY_KEYS, uploadArchive } from '@/backup/api';
 import { translate } from '@/i18n/messages';
+import { isApiError } from '@/lib/api-error';
 import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
 import { absoluteTime } from '@/lib/format-time';
@@ -81,6 +82,40 @@ export function isUploading(job: UploadJob | null): job is UploadJob {
 }
 
 /**
+ * Why an upload stopped, in words.
+ *
+ * Once the file has arrived whole, an answer that never came says nothing of how it ended: the
+ * backup service goes on checking it and writing it.
+ *
+ * @param job - The upload.
+ * @returns The words.
+ */
+export function stoppedText(
+  job: Pick<UploadJob, 'error' | 'loaded' | 'total' | 'locationName'>,
+): string {
+  const { error } = job;
+  const isUnanswered = isApiError(error) && (error.status === 0 || error.status >= 502);
+
+  return isUnanswered && job.loaded >= job.total
+    ? translate(
+        'backup.upload.unanswered',
+        'The file arrived, but Nebula stopped answering while checking it. It may still be kept on {{name}}: look at the list in a few minutes.',
+        { name: job.locationName },
+      )
+    : translate(
+        'backup.upload.stopped',
+        'The upload stopped: {{reason}}. Nothing was kept on {{name}}.',
+        {
+          reason:
+            isApiError(error) && error.code === 'NETWORK'
+              ? translate('backup.upload.connectionLost', 'the connection to Nebula dropped')
+              : toMessage(error),
+          name: job.locationName,
+        },
+      );
+}
+
+/**
  * Asks before the tab is closed or reloaded: the bytes are sent by this page alone.
  *
  * @param event - The tab's leaving.
@@ -132,6 +167,7 @@ export const useUpload = create<UploadStore>((set, get) => ({
     }
 
     const startedAt = Date.now();
+    let loaded = 0;
 
     set({
       job: {
@@ -160,16 +196,24 @@ export const useUpload = create<UploadStore>((set, get) => ({
       }
     };
 
+    /** Forgets this upload; not one started since. */
+    const leave = (): void => {
+      if (get().job?.startedAt === startedAt) {
+        get().clear();
+      }
+    };
+
     globalThis.addEventListener('beforeunload', askBeforeLeaving);
 
     void uploadArchive(location.id, file, {
       /**
        * Follows the bytes as they leave.
        *
-       * @param loaded - Sent so far.
+       * @param sent - Sent so far.
        * @param total - Of how many.
        */
-      onProgress: (loaded, total) => {
+      onProgress: (sent, total) => {
+        loaded = sent;
         update({ loaded, total, phase: loaded >= total ? 'checking' : 'sending' });
       },
     })
@@ -206,10 +250,10 @@ export const useUpload = create<UploadStore>((set, get) => ({
                     },
                   }),
             });
-            get().clear();
+            leave();
           }
         },
-        (error: unknown) => {
+        async (error: unknown) => {
           update({ phase: 'failed', error });
 
           if (!get().isDialogOpen) {
@@ -217,10 +261,19 @@ export const useUpload = create<UploadStore>((set, get) => ({
               title: translate('backup.upload.failed', 'The upload to {{name}} stopped', {
                 name: location.name,
               }),
-              message: toMessage(error),
+              message: stoppedText({
+                error,
+                loaded,
+                total: file.size,
+                locationName: location.name,
+              }),
             });
-            get().clear();
+            leave();
           }
+
+          // It may have been kept all the same.
+          await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.archives });
+          await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
         },
       );
   },

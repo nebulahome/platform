@@ -352,8 +352,14 @@ export type KeepFieldsProps = {
   /** When the next backup is written, for the switch's line; null when none is planned. */
   readonly nextRunAt: Date | null;
 
-  /** How many backups are there already, to say they join the list, and which of them go. */
+  /** How many backups are there already, to say they join the list; zero when they are in it. */
   readonly archiveCount: number;
+
+  /**
+   * How many of those there the next backup removes, worth saying: `older` when only that those too
+   * old go is known, their dates not being.
+   */
+  readonly removed: number | 'older';
 };
 
 /** The most a location may keep, backups or days, as the server takes it. */
@@ -369,15 +375,13 @@ const MOST_KEPT = 3650;
  */
 export function KeepFields(props: KeepFieldsProps) {
   const { t } = useTranslation();
-  const { form, onChange, frequency, each, slots, nextRunAt, archiveCount } = props;
+  const { form, onChange, frequency, each, slots, nextRunAt, archiveCount, removed } = props;
   const mode = form.retentionMode;
   const value = form.retentionValue;
   const most =
     slots === null
       ? MOST_KEPT
       : retentionThatFits({ mode, value: MOST_KEPT }, slots, frequency).value;
-  // With the one being written, what is over the number goes; by days, only the clean-up knows.
-  const removed = mode === 'count' ? Math.max(0, archiveCount + 1 - value) : 0;
 
   return (
     <div className="flex flex-col gap-4">
@@ -438,28 +442,23 @@ export function KeepFields(props: KeepFieldsProps) {
             )}
           </span>
         ) : null}
-        {removed > 0 && form.isEnabled ? (
+        {removed === 0 || !form.isEnabled ? null : (
           <span className="text-caption text-warning">
-            {t('backup.keep.removes', {
-              count: removed,
-              there: archiveCount,
-              defaultValue_one:
-                'There are {{there}} backups there already: the next one removes the oldest.',
-              defaultValue_other:
-                'There are {{there}} backups there already: the next one removes the {{count}} oldest.',
-            })}
+            {removed === 'older'
+              ? t('backup.keep.removesOlder', {
+                  count: value,
+                  defaultValue_one:
+                    'Those there already that are older than {{count}} day go with the next backup.',
+                  defaultValue_other:
+                    'Those there already that are older than {{count}} days go with the next backup.',
+                })
+              : t('backup.keep.removes', {
+                  count: removed,
+                  defaultValue_one: 'The next backup removes the oldest one there.',
+                  defaultValue_other: 'The next backup removes the {{count}} oldest there.',
+                })}
           </span>
-        ) : archiveCount > 0 && mode === 'days' && form.isEnabled ? (
-          <span className="text-caption text-warning">
-            {t('backup.keep.removesOlder', {
-              count: value,
-              defaultValue_one:
-                'Those there already that are older than {{count}} day go with the next backup.',
-              defaultValue_other:
-                'Those there already that are older than {{count}} days go with the next backup.',
-            })}
-          </span>
-        ) : null}
+        )}
       </div>
       <div className="flex items-center justify-between gap-4">
         <span className="flex flex-col gap-0.5">
