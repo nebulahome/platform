@@ -131,6 +131,14 @@ export function useVendorUpdate(name: string) {
   return { update, isPending: install.isPending, trustPrompt: trust.prompt };
 }
 
+/** An integration to remove. */
+export type IntegrationRemoval = {
+  readonly vendorId: string;
+
+  /** Whether what its containers kept goes too. */
+  readonly isDataRemoved: boolean;
+};
+
 /**
  * Removes an integration, and everything that came in through it.
  *
@@ -144,10 +152,11 @@ export function useIntegrationRemove(onRemoved: (removed: IntegrationRemoved) =>
     /**
      * Removes it.
      *
-     * @param vendorId - The vendor.
+     * @param request - Which, and whether its containers' data goes too.
      * @returns What went with it.
      */
-    mutationFn: async (vendorId: string) => removeIntegration(vendorId),
+    mutationFn: async (request: IntegrationRemoval) =>
+      removeIntegration(request.vendorId, request.isDataRemoved),
 
     /**
      * Reads what it took with it again, and hands the reply on.
