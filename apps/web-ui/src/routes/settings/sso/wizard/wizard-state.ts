@@ -38,6 +38,7 @@ export type WizardState = {
 
   // OIDC settings
   readonly issuer: string;
+  readonly allowInsecureHttp: boolean;
   readonly clientId: string;
   readonly clientSecret: string;
   readonly scopes: string;
@@ -84,6 +85,7 @@ export function createInitialWizardState(kind: SsoProviderKind): WizardState {
     label: kind === 'oidc' ? '' : '',
     customCaPem: null,
     issuer: '',
+    allowInsecureHttp: false,
     clientId: '',
     clientSecret: '',
     scopes: DEFAULT_OIDC_SCOPES,
@@ -129,6 +131,7 @@ export function toWizardConfigInput(state: WizardState): SsoProviderConfigInput 
       scopes: parsed.length > 0 ? parsed : defaultScopes,
       groupsClaim: state.groupsClaim.trim() || 'groups',
       customCaPem: state.customCaPem,
+      allowInsecureHttp: state.allowInsecureHttp,
       isGoogleProvider: isGoogle,
     };
   }

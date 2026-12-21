@@ -176,6 +176,7 @@ function renderQueue(page: SsoApprovalsPage = SAMPLE_PAGE): void {
         displayNameClaim: 'name',
         customCaPem: null,
         customCaInfo: null,
+        allowInsecureHttp: false,
         isGoogleProvider: false,
         pkceMethod: 'S256',
       },

@@ -474,6 +474,7 @@ export function toProviderConfigInput(config: SsoProviderConfig): SsoProviderCon
       emailClaim: config.emailClaim,
       displayNameClaim: config.displayNameClaim,
       customCaPem: config.customCaPem,
+      allowInsecureHttp: config.allowInsecureHttp,
       isGoogleProvider: config.isGoogleProvider,
     };
   }

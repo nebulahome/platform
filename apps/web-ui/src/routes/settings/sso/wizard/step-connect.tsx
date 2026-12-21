@@ -20,6 +20,7 @@ import {
   IconWell,
   Note,
   Segmented,
+  Switch,
   TextField,
   toast,
 } from '@nebulahome/ui';
@@ -98,6 +99,7 @@ export function StepConnect(props: StepConnectProps) {
   });
 
   const isLdap = state.kind === 'ldap';
+  const isOidcPlainHttp = !isLdap && state.issuer.trim().toLowerCase().startsWith('http://');
   const defaultPort = isLdap ? getLdapPreset(state.ldapPreset).defaultPort : 443;
   const activePort = state.security === 'ldaps' ? defaultPort : 389;
   const testResult = state.connectionTest;
@@ -314,8 +316,46 @@ export function StepConnect(props: StepConnectProps) {
                     'settings.sso.wizard.issuerPlaceholder',
                     'https://sso.home.lan/realms/home',
                   )}
+                  hint={
+                    isOidcPlainHttp && !state.allowInsecureHttp
+                      ? t(
+                          'settings.sso.connection.httpHintEnable',
+                          'Enable Allow HTTP below to connect to an http:// issuer on your LAN.',
+                        )
+                      : undefined
+                  }
                   className="font-mono"
                 />
+                <div className="flex flex-col gap-3 rounded-inner border border-border bg-well px-3.5 py-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="flex min-w-0 flex-col gap-0.5">
+                      <span className="text-ui-sm font-medium text-foreground">
+                        {t('settings.sso.connection.allowHttpTitle', 'Allow HTTP (LAN only)')}
+                      </span>
+                      <span className="text-caption text-foreground-subtle">
+                        {t(
+                          'settings.sso.connection.allowHttpNote',
+                          'Allow unencrypted http:// issuer URLs for local-network providers without TLS.',
+                        )}
+                      </span>
+                    </div>
+                    <Switch
+                      label={t('settings.sso.connection.allowHttpTitle', 'Allow HTTP (LAN only)')}
+                      isOn={state.allowInsecureHttp}
+                      onChange={(allowInsecureHttp) => {
+                        onChange({ allowInsecureHttp, connectionTest: null });
+                      }}
+                    />
+                  </div>
+                  {state.allowInsecureHttp ? (
+                    <Note tone="warning">
+                      {t(
+                        'settings.sso.connection.allowHttpWarning',
+                        'Tokens and credentials will travel unencrypted between NebulaHome and your provider. Use HTTPS if traffic crosses untrusted networks.',
+                      )}
+                    </Note>
+                  ) : null}
+                </div>
                 <TextField
                   size="large"
                   label={t('settings.sso.connection.clientId', 'Client ID')}
@@ -367,16 +407,18 @@ export function StepConnect(props: StepConnectProps) {
             tone="danger"
             action={
               <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  variant="ghost"
-                  size="compact"
-                  onClick={() => {
-                    setCaOpen(true);
-                  }}
-                >
-                  <AppIcon id="file-text" size={14} />
-                  {t('settings.sso.ca.uploadRootPem', 'Upload Root CA (.pem)')}
-                </Button>
+                {isOidcPlainHttp ? null : (
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    onClick={() => {
+                      setCaOpen(true);
+                    }}
+                  >
+                    <AppIcon id="file-text" size={14} />
+                    {t('settings.sso.ca.uploadRootPem', 'Upload Root CA (.pem)')}
+                  </Button>
+                )}
                 <Button
                   variant="bare"
                   size="compact"
@@ -401,18 +443,30 @@ export function StepConnect(props: StepConnectProps) {
           <Card radius="card" padding="medium" className="bg-well">
             <ul className="flex flex-col gap-2 text-ui-sm text-foreground">
               <li className="flex items-center gap-2.5">
-                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
-                  <AppIcon id="check" size={12} />
+                <span
+                  className={cn(
+                    'flex size-5 shrink-0 items-center justify-center rounded-full',
+                    isOidcPlainHttp
+                      ? 'bg-warning-soft text-warning'
+                      : 'bg-success-soft text-success',
+                  )}
+                >
+                  <AppIcon id={isOidcPlainHttp ? 'triangle-alert' : 'check'} size={12} />
                 </span>
                 <span>
-                  {t(
-                    'settings.sso.wizard.checkTls',
-                    'Reached {{host}} over verified TLS ({{ms}} ms)',
-                    {
-                      host: targetHost || '-',
-                      ms: testResult.latencyMs,
-                    },
-                  )}
+                  {isOidcPlainHttp
+                    ? t('settings.sso.wizard.checkHttp', 'Reached {{host}} over HTTP ({{ms}} ms)', {
+                        host: targetHost || '-',
+                        ms: testResult.latencyMs,
+                      })
+                    : t(
+                        'settings.sso.wizard.checkTls',
+                        'Reached {{host}} over verified TLS ({{ms}} ms)',
+                        {
+                          host: targetHost || '-',
+                          ms: testResult.latencyMs,
+                        },
+                      )}
                   {certInfo === null || certInfo === undefined
                     ? null
                     : ` · ${t('settings.sso.wizard.certValidUntil', 'Valid until {{date}}', {

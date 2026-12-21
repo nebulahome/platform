@@ -207,6 +207,42 @@ function hasUniqueGroupNames(items: readonly { readonly groupName: string }[]): 
   return true;
 }
 
+/** Minimal shape checked by {@link refineOidcTransport}. */
+type OidcTransportCandidate = {
+  readonly kind: 'oidc' | 'ldap';
+  readonly issuer?: string;
+  readonly allowInsecureHttp?: boolean | undefined;
+};
+
+/**
+ * Validates that an OIDC issuer uses `https://` unless the owner explicitly opted into
+ * `allowInsecureHttp` for a LAN-only provider.
+ *
+ * @param config - Provider configuration candidate.
+ * @param context - Zod refinement context.
+ */
+function refineOidcTransport(config: OidcTransportCandidate, context: z.RefinementCtx): void {
+  if (config.kind !== 'oidc' || config.issuer === undefined) {
+    return;
+  }
+
+  let actualProtocol: string;
+
+  try {
+    actualProtocol = new URL(config.issuer).protocol;
+  } catch {
+    return;
+  }
+
+  if (actualProtocol === 'http:' && config.allowInsecureHttp !== true) {
+    context.addIssue({
+      code: 'custom',
+      path: ['issuer'],
+      message: 'OIDC issuer URL must use https:// unless allowInsecureHttp is enabled',
+    });
+  }
+}
+
 /** Minimal shape checked by {@link refineLdapTransport}. */
 type LdapTransportCandidate = {
   readonly kind: 'oidc' | 'ldap';
@@ -287,13 +323,16 @@ function refineAccessPolicyForKind(payload: AccessPolicyCandidate, context: z.Re
 /** Optional owner password confirmation field (omitted when session grace is still active). */
 const confirmPasswordField = z.string().min(1).max(1_024).optional();
 
-/** HTTPS-only URL without embedded credentials, used for OIDC discovery endpoints and issuers. */
-const httpsUrlSchema = z
+/** HTTP or HTTPS URL without embedded credentials, used for OIDC issuers (refined by `allowInsecureHttp`). */
+const oidcIssuerUrlSchema = z
   .string()
   .trim()
   .min(1)
   .max(2_048)
-  .refine((value) => isSafeUrl(value, ['https:']), 'Must be a valid https:// URL');
+  .refine(
+    (value) => isSafeUrl(value, ['https:', 'http:']),
+    'Must be a valid https:// or http:// URL',
+  );
 
 /** LDAP/LDAPS server URL without embedded credentials. */
 const ldapUrlSchema = z
@@ -360,7 +399,7 @@ export type CaCertificateInfo = z.output<typeof caCertificateInfoSchema>;
 /** Base object schema for a masked OIDC provider configuration returned by the API. */
 const oidcProviderConfigObjectSchema = z.strictObject({
   kind: z.literal('oidc'),
-  issuer: httpsUrlSchema,
+  issuer: oidcIssuerUrlSchema,
   clientId: z.string().min(1).max(512),
   clientSecret: sealedSecretMaskSchema.nullable(),
   scopes: z.array(z.string().min(1).max(128)).min(1).max(32),
@@ -370,12 +409,14 @@ const oidcProviderConfigObjectSchema = z.strictObject({
   displayNameClaim: z.string().min(1).max(128).default('name'),
   customCaPem: z.string().max(SSO_CUSTOM_CA_MAX_BYTES).nullable().default(null),
   customCaInfo: caCertificateInfoSchema.nullable().default(null),
+  allowInsecureHttp: z.boolean().default(false),
   isGoogleProvider: z.boolean().default(false),
   pkceMethod: z.literal('S256').default('S256'),
 });
 
 /** Masked OIDC provider configuration returned by the API. */
-export const oidcProviderConfigSchema = oidcProviderConfigObjectSchema;
+export const oidcProviderConfigSchema =
+  oidcProviderConfigObjectSchema.superRefine(refineOidcTransport);
 
 /** Masked OIDC provider configuration returned by the API. */
 export type OidcProviderConfig = z.output<typeof oidcProviderConfigSchema>;
@@ -383,7 +424,7 @@ export type OidcProviderConfig = z.output<typeof oidcProviderConfigSchema>;
 /** Base object schema for creating or updating an OIDC provider configuration. */
 const oidcProviderConfigInputObjectSchema = z.strictObject({
   kind: z.literal('oidc'),
-  issuer: httpsUrlSchema,
+  issuer: oidcIssuerUrlSchema,
   clientId: z.string().trim().min(1).max(512),
   /** Omitted keeps the stored secret; never sent back masked. */
   clientSecret: z.string().min(1).max(SSO_SECRET_MAX_LENGTH).optional(),
@@ -394,11 +435,14 @@ const oidcProviderConfigInputObjectSchema = z.strictObject({
   displayNameClaim: z.string().trim().min(1).max(128).optional(),
   /** Omitted keeps the stored CA bundle; null removes it. */
   customCaPem: z.string().max(SSO_CUSTOM_CA_MAX_BYTES).nullable().optional(),
+  /** Explicit owner opt-in allowing unencrypted `http://` OIDC endpoints on a trusted LAN. */
+  allowInsecureHttp: z.boolean().optional(),
   isGoogleProvider: z.boolean().optional(),
 });
 
 /** OIDC provider configuration accepted on save, test, activate, or switch. */
-export const oidcProviderConfigInputSchema = oidcProviderConfigInputObjectSchema;
+export const oidcProviderConfigInputSchema =
+  oidcProviderConfigInputObjectSchema.superRefine(refineOidcTransport);
 
 /** OIDC provider configuration accepted on save, test, activate, or switch. */
 export type OidcProviderConfigInput = z.output<typeof oidcProviderConfigInputSchema>;
@@ -474,6 +518,7 @@ export type LdapProviderConfigInput = z.output<typeof ldapProviderConfigInputSch
 /** Discriminated union of masked SSO provider configurations returned by the API. */
 export const ssoProviderConfigSchema = z
   .discriminatedUnion('kind', [oidcProviderConfigObjectSchema, ldapProviderConfigObjectSchema])
+  .superRefine(refineOidcTransport)
   .superRefine(refineLdapTransport);
 
 /** Discriminated union of masked SSO provider configurations returned by the API. */
@@ -485,6 +530,7 @@ export const ssoProviderConfigInputSchema = z
     oidcProviderConfigInputObjectSchema,
     ldapProviderConfigInputObjectSchema,
   ])
+  .superRefine(refineOidcTransport)
   .superRefine(refineLdapTransport);
 
 /** Discriminated union of SSO provider configurations accepted by write endpoints. */

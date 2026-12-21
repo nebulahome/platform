@@ -67,6 +67,7 @@ type ConnectionDraft = {
   readonly publicUrl: string;
   readonly customCaPem: string | null;
   readonly issuer: string;
+  readonly allowInsecureHttp: boolean;
   readonly clientId: string;
   readonly clientSecret: string;
   readonly scopes: string;
@@ -93,6 +94,7 @@ function draftFromView(view: SsoConnectionView): ConnectionDraft {
       publicUrl: view.publicUrl ?? '',
       customCaPem: view.config.customCaPem,
       issuer: view.config.issuer,
+      allowInsecureHttp: view.config.allowInsecureHttp,
       clientId: view.config.clientId,
       clientSecret: '',
       scopes: view.config.scopes.join(' '),
@@ -112,6 +114,7 @@ function draftFromView(view: SsoConnectionView): ConnectionDraft {
     publicUrl: view.publicUrl ?? '',
     customCaPem: view.config.customCaPem,
     issuer: '',
+    allowInsecureHttp: false,
     clientId: '',
     clientSecret: '',
     scopes: '',
@@ -148,6 +151,7 @@ function buildConfigInput(view: SsoConnectionView, draft: ConnectionDraft): SsoP
       emailClaim: view.config.emailClaim,
       displayNameClaim: view.config.displayNameClaim,
       customCaPem: draft.customCaPem,
+      allowInsecureHttp: draft.allowInsecureHttp,
       isGoogleProvider: view.config.isGoogleProvider,
     };
   }
@@ -455,6 +459,31 @@ export function SsoConnectionPage() {
                   }}
                   className="font-mono"
                 />
+                <SettingsRow
+                  title={t('settings.sso.connection.allowHttpTitle', 'Allow HTTP (LAN only)')}
+                  note={t(
+                    'settings.sso.connection.allowHttpNote',
+                    'Allow unencrypted http:// issuer URLs for local-network providers without TLS.',
+                  )}
+                  control={
+                    <Switch
+                      label={t('settings.sso.connection.allowHttpTitle', 'Allow HTTP (LAN only)')}
+                      isOn={current.allowInsecureHttp}
+                      onChange={(allowInsecureHttp) => {
+                        updateDraft({ allowInsecureHttp });
+                      }}
+                    />
+                  }
+                >
+                  {current.allowInsecureHttp ? (
+                    <Note tone="warning" className="mt-2.5">
+                      {t(
+                        'settings.sso.connection.allowHttpWarning',
+                        'Tokens and credentials will travel unencrypted between NebulaHome and your provider. Use HTTPS if traffic crosses untrusted networks.',
+                      )}
+                    </Note>
+                  ) : null}
+                </SettingsRow>
                 <TextField
                   label={t('settings.sso.connection.clientId', 'Client ID')}
                   value={current.clientId}
@@ -742,8 +771,19 @@ export function SsoConnectionPage() {
               <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                 {t('settings.sso.connection.issuer', 'Issuer URL')}
               </span>
-              <span className="min-w-0 truncate font-mono text-mono-caption text-foreground">
-                {view.config.issuer}
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="truncate font-mono text-mono-caption text-foreground">
+                  {view.config.issuer}
+                </span>
+                {view.config.allowInsecureHttp && view.config.issuer.startsWith('http://') ? (
+                  <Chip
+                    size="small"
+                    tone="warning"
+                    icon={<AppIcon id="triangle-alert" size={11} />}
+                  >
+                    {t('settings.sso.connection.httpLanBadge', 'HTTP (LAN)')}
+                  </Chip>
+                ) : null}
               </span>
               <span className="flex shrink-0 items-center justify-end">
                 <CopyButton value={view.config.issuer} />
@@ -854,14 +894,35 @@ export function SsoConnectionPage() {
         <Card radius="card" padding="medium" className="bg-well">
           <ul className="flex flex-col gap-2 text-ui-sm text-foreground">
             <li className="flex items-center gap-2.5">
-              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
-                <AppIcon id="check" size={12} />
-              </span>
-              <span>
-                {t('settings.sso.connection.checkTls', 'Reached {{host}} over verified TLS', {
-                  host,
-                })}
-              </span>
+              {view.config.kind === 'oidc' &&
+              view.config.allowInsecureHttp &&
+              view.config.issuer.startsWith('http://') ? (
+                <>
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-warning-soft text-warning">
+                    <AppIcon id="triangle-alert" size={12} />
+                  </span>
+                  <span>
+                    {t(
+                      'settings.sso.connection.checkHttp',
+                      'Reached {{host}} over HTTP (LAN only)',
+                      {
+                        host,
+                      },
+                    )}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                    <AppIcon id="check" size={12} />
+                  </span>
+                  <span>
+                    {t('settings.sso.connection.checkTls', 'Reached {{host}} over verified TLS', {
+                      host,
+                    })}
+                  </span>
+                </>
+              )}
             </li>
             <li className="flex items-center gap-2.5">
               <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">

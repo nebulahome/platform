@@ -8,7 +8,7 @@
  * UserInfo subject matching, mandatory refresh tokens, and zero fetching of OIDC `picture` URLs.
  */
 import type { X509Certificate } from 'node:crypto';
-import type { ClientRequest, IncomingMessage } from 'node:http';
+import { request as httpRequest, type ClientRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { TLSSocket } from 'node:tls';
 
@@ -105,6 +105,9 @@ export type OidcRuntimeConfig = {
 
   /** Optional custom Root CA PEM bundle for self-signed homelab providers. */
   readonly customCaPem?: string | null;
+
+  /** Explicit opt-in allowing unencrypted `http://` endpoints on a trusted LAN. */
+  readonly allowInsecureHttp?: boolean;
 
   /** Explicit Google mode toggle; also auto-detected when issuer origin is Google's. */
   readonly isGoogleProvider?: boolean;
@@ -606,14 +609,16 @@ export class OidcFlowStore {
 }
 
 /**
- * Validates that a URL uses HTTPS with no embedded userinfo credentials.
+ * Validates that an OIDC endpoint URL uses HTTPS (or HTTP when explicitly permitted) with no
+ * embedded userinfo credentials.
  *
  * @param rawUrl - Candidate issuer or endpoint URL.
  * @param label - Human-readable endpoint label for error details.
- * @returns The parsed HTTPS URL instance.
- * @throws {ValidationError} When the URL is invalid, contains credentials, or is not HTTPS.
+ * @param allowInsecureHttp - Whether unencrypted `http://` URLs are explicitly allowed.
+ * @returns The parsed URL instance.
+ * @throws {ValidationError} When the URL is invalid, contains credentials, or violates transport rules.
  */
-function assertHttpsEndpointUrl(rawUrl: string, label: string): URL {
+function assertEndpointUrl(rawUrl: string, label: string, allowInsecureHttp = false): URL {
   let parsed: URL;
 
   try {
@@ -631,13 +636,17 @@ function assertHttpsEndpointUrl(rawUrl: string, label: string): URL {
     });
   }
 
-  if (parsed.protocol !== 'https:') {
-    throw new ValidationError(`OIDC ${label} URL must use HTTPS`, {
-      details: { reason: 'https_required', endpoint: label },
-    });
+  if (parsed.protocol === 'https:') {
+    return parsed;
   }
 
-  return parsed;
+  if (parsed.protocol === 'http:' && allowInsecureHttp) {
+    return parsed;
+  }
+
+  throw new ValidationError(`OIDC ${label} URL must use HTTPS`, {
+    details: { reason: 'https_required', endpoint: label },
+  });
 }
 
 /**
@@ -956,24 +965,27 @@ function sanitizeProtocolError(error: unknown): string {
 }
 
 /**
- * Builds an `openid-client` `customFetch` implementation backed by Node's `node:https`.
+ * Builds an `openid-client` `customFetch` implementation backed by Node's `node:https` (and
+ * `node:http` only when `allowInsecureHttp` is explicitly enabled).
  *
- * Enforces HTTPS-only targets, applies the hardened TLS agent with optional custom Root CA, never
- * follows redirects, enforces timeouts and response body size limits, and optionally reports the
- * peer leaf certificate.
+ * Applies the hardened TLS agent with optional custom Root CA for HTTPS, never follows redirects,
+ * enforces timeouts and response body size limits, and optionally reports the peer leaf
+ * certificate.
  *
  * @param tlsAgent - Hardened TLS options and agent from {@link buildTlsAgent}.
  * @param timeoutMs - Per-request timeout in milliseconds.
+ * @param allowInsecureHttp - Whether unencrypted `http://` requests are permitted.
  * @param onPeerCertificate - Optional observer invoked with the peer X.509 certificate.
  * @returns Fetch-compatible callback suitable for `openid-client`'s `customFetch` symbol.
  */
 function createTlsCustomFetch(
   tlsAgent: ReturnType<typeof buildTlsAgent>,
   timeoutMs: number,
+  allowInsecureHttp = false,
   onPeerCertificate?: (cert: X509Certificate) => void,
 ): client.CustomFetch {
   return async (url: string, options: client.CustomFetchOptions): Promise<Response> => {
-    const parsedUrl = assertHttpsEndpointUrl(url, 'request');
+    const parsedUrl = assertEndpointUrl(url, 'request', allowInsecureHttp);
     const { payload, defaultContentType } = serializeFetchBody(options.body);
     const outgoingHeaders: Record<string, string> = { ...options.headers };
 
@@ -1004,64 +1016,82 @@ function createTlsCustomFetch(
         }
       };
 
-      const req: ClientRequest = httpsRequest(
-        parsedUrl,
-        {
-          method: options.method,
-          headers: outgoingHeaders,
-          agent: tlsAgent.httpsAgent,
-          timeout: timeoutMs,
-        },
-        (res: IncomingMessage) => {
-          if (onPeerCertificate !== undefined && res.socket instanceof TLSSocket) {
-            const peerCert = res.socket.getPeerX509Certificate();
+      /**
+       * Streams and validates an incoming HTTP(S) response into a Fetch `Response`.
+       *
+       * @param res - Node incoming HTTP message.
+       */
+      const onResponse = (res: IncomingMessage): void => {
+        if (onPeerCertificate !== undefined && res.socket instanceof TLSSocket) {
+          const peerCert = res.socket.getPeerX509Certificate();
 
-            if (peerCert !== undefined) {
-              onPeerCertificate(peerCert);
-            }
+          if (peerCert !== undefined) {
+            onPeerCertificate(peerCert);
+          }
+        }
+
+        const chunks: Buffer[] = [];
+        let totalBytes = 0;
+
+        res.on('data', (chunk: Buffer) => {
+          totalBytes += chunk.byteLength;
+
+          if (totalBytes > MAX_OIDC_RESPONSE_BYTES) {
+            req.destroy();
+            finish(() => {
+              reject(
+                new ValidationError('OIDC endpoint response exceeded the size limit', {
+                  details: { reason: 'response_too_large' },
+                }),
+              );
+            });
+
+            return;
           }
 
-          const chunks: Buffer[] = [];
-          let totalBytes = 0;
+          chunks.push(chunk);
+        });
 
-          res.on('data', (chunk: Buffer) => {
-            totalBytes += chunk.byteLength;
+        res.on('end', () => {
+          const status = res.statusCode ?? 502;
+          const statusText = res.statusMessage ?? '';
+          const headers = toFetchHeaders(res.headers);
+          const hasNullBody = status < 200 || status === 204 || status === 205 || status === 304;
+          const body = hasNullBody ? null : new Uint8Array(Buffer.concat(chunks));
 
-            if (totalBytes > MAX_OIDC_RESPONSE_BYTES) {
-              req.destroy();
-              finish(() => {
-                reject(
-                  new ValidationError('OIDC endpoint response exceeded the size limit', {
-                    details: { reason: 'response_too_large' },
-                  }),
-                );
-              });
-
-              return;
-            }
-
-            chunks.push(chunk);
+          finish(() => {
+            resolve(new Response(body, { status, statusText, headers }));
           });
+        });
 
-          res.on('end', () => {
-            const status = res.statusCode ?? 502;
-            const statusText = res.statusMessage ?? '';
-            const headers = toFetchHeaders(res.headers);
-            const hasNullBody = status < 200 || status === 204 || status === 205 || status === 304;
-            const body = hasNullBody ? null : new Uint8Array(Buffer.concat(chunks));
-
-            finish(() => {
-              resolve(new Response(body, { status, statusText, headers }));
-            });
+        res.on('error', (error: Error) => {
+          finish(() => {
+            reject(error);
           });
+        });
+      };
 
-          res.on('error', (error: Error) => {
-            finish(() => {
-              reject(error);
-            });
-          });
-        },
-      );
+      const req: ClientRequest =
+        parsedUrl.protocol === 'http:'
+          ? httpRequest(
+              parsedUrl,
+              {
+                method: options.method,
+                headers: outgoingHeaders,
+                timeout: timeoutMs,
+              },
+              onResponse,
+            )
+          : httpsRequest(
+              parsedUrl,
+              {
+                method: options.method,
+                headers: outgoingHeaders,
+                agent: tlsAgent.httpsAgent,
+                timeout: timeoutMs,
+              },
+              onResponse,
+            );
 
       /** Aborts the active HTTPS request when the caller's AbortSignal fires. */
       const onAbort = (): void => {
@@ -1144,12 +1174,17 @@ function buildClientAuth(config: OidcRuntimeConfig): {
 }
 
 /**
- * Checks that every endpoint advertised in OIDC discovery uses HTTPS.
+ * Checks that every endpoint advertised in OIDC discovery uses HTTPS (or HTTP when explicitly
+ * enabled for a LAN provider).
  *
  * @param serverMetadata - Discovered authorization server metadata.
- * @throws {ValidationError} When a required endpoint is missing or violates HTTPS-only rules.
+ * @param allowInsecureHttp - Whether unencrypted `http://` endpoints are permitted.
+ * @throws {ValidationError} When a required endpoint is missing or violates transport rules.
  */
-function assertDiscoveredEndpoints(serverMetadata: Readonly<client.ServerMetadata>): void {
+function assertDiscoveredEndpoints(
+  serverMetadata: Readonly<client.ServerMetadata>,
+  allowInsecureHttp: boolean,
+): void {
   if (serverMetadata.authorization_endpoint === undefined) {
     throw new ValidationError('OIDC discovery document is missing authorization_endpoint', {
       details: { reason: 'invalid_discovery' },
@@ -1168,12 +1203,16 @@ function assertDiscoveredEndpoints(serverMetadata: Readonly<client.ServerMetadat
     });
   }
 
-  assertHttpsEndpointUrl(serverMetadata.authorization_endpoint, 'authorization_endpoint');
-  assertHttpsEndpointUrl(serverMetadata.token_endpoint, 'token_endpoint');
-  assertHttpsEndpointUrl(serverMetadata.jwks_uri, 'jwks_uri');
+  assertEndpointUrl(
+    serverMetadata.authorization_endpoint,
+    'authorization_endpoint',
+    allowInsecureHttp,
+  );
+  assertEndpointUrl(serverMetadata.token_endpoint, 'token_endpoint', allowInsecureHttp);
+  assertEndpointUrl(serverMetadata.jwks_uri, 'jwks_uri', allowInsecureHttp);
 
   if (serverMetadata.userinfo_endpoint !== undefined) {
-    assertHttpsEndpointUrl(serverMetadata.userinfo_endpoint, 'userinfo_endpoint');
+    assertEndpointUrl(serverMetadata.userinfo_endpoint, 'userinfo_endpoint', allowInsecureHttp);
   }
 }
 
@@ -1577,7 +1616,11 @@ export class OidcClientService {
       }
 
       const tlsAgent = buildTlsAgent(config.customCaPem);
-      const customFetch = createTlsCustomFetch(tlsAgent, this.#timeoutSeconds * 1_000);
+      const customFetch = createTlsCustomFetch(
+        tlsAgent,
+        this.#timeoutSeconds * 1_000,
+        config.allowInsecureHttp === true,
+      );
       const jwksResponse = await customFetch(jwksUri, {
         method: 'GET',
         headers: { accept: 'application/jwk-set+json, application/json' },
@@ -1708,9 +1751,11 @@ export class OidcClientService {
     readonly configuration: client.Configuration;
     readonly certificate: CaCertificateInfo | null;
   }> {
-    const issuerUrl = assertHttpsEndpointUrl(config.issuer, 'issuer');
+    const allowHttp = config.allowInsecureHttp === true;
+    const issuerUrl = assertEndpointUrl(config.issuer, 'issuer', allowHttp);
     const cacheKey = [
       issuerUrl.href,
+      allowHttp ? 'http' : 'https',
       caCacheKey(config.customCaPem),
       config.clientId,
       sha256Hex(config.clientSecret ?? ''),
@@ -1726,12 +1771,22 @@ export class OidcClientService {
 
     const tlsAgent = buildTlsAgent(config.customCaPem);
     let peerCertificate: CaCertificateInfo | null = null;
-    const customFetch = createTlsCustomFetch(tlsAgent, this.#timeoutSeconds * 1_000, (cert) => {
-      peerCertificate ??= certificateInfoFromX509(cert);
-    });
+    const customFetch = createTlsCustomFetch(
+      tlsAgent,
+      this.#timeoutSeconds * 1_000,
+      allowHttp,
+      (cert) => {
+        peerCertificate ??= certificateInfoFromX509(cert);
+      },
+    );
 
     const { metadata, auth } = buildClientAuth(config);
     const execute: ((cfg: client.Configuration) => void)[] = [client.enableNonRepudiationChecks];
+
+    if (allowHttp) {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- owner opt-in for LAN-only HTTP providers
+      execute.push(client.allowInsecureRequests);
+    }
 
     const configuration = await client.discovery(issuerUrl, config.clientId, metadata, auth, {
       [client.customFetch]: customFetch,
@@ -1740,7 +1795,7 @@ export class OidcClientService {
     });
 
     const serverMetadata = configuration.serverMetadata();
-    assertDiscoveredEndpoints(serverMetadata);
+    assertDiscoveredEndpoints(serverMetadata, allowHttp);
 
     if (new URL(serverMetadata.issuer).href !== issuerUrl.href) {
       throw new ValidationError('Discovered OIDC issuer does not match configured issuer', {

@@ -5,6 +5,7 @@
  * Root CA and `jose`-signed JWTs to exercise every attack vector from HANDOFF_SSO.md section 6.1.
  */
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer as createHttpsServer, type Server } from 'node:https';
 import type { AddressInfo } from 'node:net';
 
@@ -564,6 +565,59 @@ describe('sso/oidc', () => {
     ).rejects.toThrow(ValidationError);
     behavior = {};
     service.invalidateDiscoveryCache();
+  });
+
+  it('allows a plain HTTP issuer only when allowInsecureHttp is enabled', async () => {
+    const httpServer = createHttpServer((req, res) => {
+      const { port } = httpServer.address() as AddressInfo;
+      const httpIssuer = `http://127.0.0.1:${String(port)}`;
+
+      if (req.url === '/.well-known/openid-configuration') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            issuer: httpIssuer,
+            authorization_endpoint: `${httpIssuer}/authorize`,
+            token_endpoint: `${httpIssuer}/token`,
+            jwks_uri: `${httpIssuer}/jwks`,
+            response_types_supported: ['code'],
+            id_token_signing_alg_values_supported: ['RS256'],
+          }),
+        );
+        return;
+      }
+
+      res.writeHead(404);
+      res.end();
+    });
+    await new Promise<void>((resolve) => httpServer.listen(0, '127.0.0.1', resolve));
+
+    try {
+      const { port } = httpServer.address() as AddressInfo;
+      const httpConfig = makeConfig({
+        issuer: `http://127.0.0.1:${String(port)}`,
+        customCaPem: null,
+      });
+      const service = new OidcClientService();
+      const options = { redirectUri, browserTokenHash: sha256Hex(randomToken(32)) };
+
+      await expect(service.createAuthorizationUrl(httpConfig, options)).rejects.toThrow(
+        ValidationError,
+      );
+
+      const start = await service.createAuthorizationUrl(
+        { ...httpConfig, allowInsecureHttp: true },
+        options,
+      );
+
+      expect(start.authorizationUrl.startsWith(`${httpConfig.issuer}/authorize?`)).toBe(true);
+    } finally {
+      await new Promise<void>((resolve) => {
+        httpServer.close(() => {
+          resolve();
+        });
+      });
+    }
   });
 
   it('rejects untrusted TLS certificates when custom CA is omitted', async () => {

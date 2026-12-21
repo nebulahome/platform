@@ -103,6 +103,7 @@ function renderRoles(view: SsoRolesView = SAMPLE_VIEW): void {
         displayNameClaim: 'name',
         customCaPem: null,
         customCaInfo: null,
+        allowInsecureHttp: false,
         isGoogleProvider: false,
         pkceMethod: 'S256',
       },

@@ -76,6 +76,7 @@ export const storedOidcConfigSchema = z.strictObject({
   displayNameClaim: z.string().min(1).default('name'),
   customCaPem: z.string().max(SSO_CUSTOM_CA_MAX_BYTES).nullable().default(null),
   customCaInfo: caCertificateInfoSchema.nullable().default(null),
+  allowInsecureHttp: z.boolean().default(false),
   isGoogleProvider: z.boolean().default(false),
   pkceMethod: z.literal('S256').default('S256'),
 });
@@ -264,6 +265,7 @@ export function openOidcRuntimeConfig(rawConfig: unknown, secretsKey: Buffer): O
     emailClaim: stored.emailClaim,
     displayNameClaim: stored.displayNameClaim,
     customCaPem: stored.customCaPem,
+    allowInsecureHttp: stored.allowInsecureHttp,
     isGoogleProvider: stored.isGoogleProvider,
   };
 }
@@ -443,6 +445,7 @@ export function sealProviderConfigInput(
       displayNameClaim: input.displayNameClaim ?? 'name',
       customCaPem,
       customCaInfo,
+      allowInsecureHttp: input.allowInsecureHttp ?? false,
       isGoogleProvider: input.isGoogleProvider ?? false,
       pkceMethod: 'S256',
     };

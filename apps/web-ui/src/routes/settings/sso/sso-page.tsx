@@ -258,6 +258,11 @@ export function SsoPage() {
           percent: provider.health.uptimePercent24h.toFixed(1),
         });
 
+  const isOidcPlainHttp =
+    provider.config.kind === 'oidc' &&
+    provider.config.allowInsecureHttp &&
+    provider.config.issuer.startsWith('http://');
+
   const connectionSummary =
     provider.config.kind === 'ldap'
       ? provider.config.customCaPem !== null
@@ -269,23 +274,32 @@ export function SsoPage() {
             url: provider.config.serverUrl,
             branch: ldapBranch ?? provider.config.baseDn,
           })
-      : provider.config.customCaPem !== null
+      : isOidcPlainHttp
         ? t(
-            'settings.sso.nav.connectionOidcCa',
-            '{{issuer}} · Client ID {{clientId}} · custom Root CA trusted',
+            'settings.sso.nav.connectionOidcHttp',
+            '{{issuer}} · Client ID {{clientId}} · HTTP (LAN only)',
             {
               issuer: provider.config.issuer,
               clientId: provider.config.clientId,
             },
           )
-        : t(
-            'settings.sso.nav.connectionOidcHttps',
-            '{{issuer}} · Client ID {{clientId}} · HTTPS verified',
-            {
-              issuer: provider.config.issuer,
-              clientId: provider.config.clientId,
-            },
-          );
+        : provider.config.customCaPem !== null
+          ? t(
+              'settings.sso.nav.connectionOidcCa',
+              '{{issuer}} · Client ID {{clientId}} · custom Root CA trusted',
+              {
+                issuer: provider.config.issuer,
+                clientId: provider.config.clientId,
+              },
+            )
+          : t(
+              'settings.sso.nav.connectionOidcHttps',
+              '{{issuer}} · Client ID {{clientId}} · HTTPS verified',
+              {
+                issuer: provider.config.issuer,
+                clientId: provider.config.clientId,
+              },
+            );
 
   const accessSummary = (() => {
     const access = accessQuery.data;
@@ -447,12 +461,17 @@ export function SsoPage() {
                 {t('settings.sso.status.connected', 'Connected')}
               </Pill>
             )}
-            <Badge tone={isInOutage ? 'neutral' : 'accent'} size="small">
+            <Badge
+              tone={isInOutage ? 'neutral' : isOidcPlainHttp ? 'warning' : 'accent'}
+              size="small"
+            >
               {isLdap
                 ? provider.config.kind === 'ldap' && provider.config.security === 'starttls'
                   ? t('settings.sso.protocols.starttls', 'LDAP · StartTLS')
                   : t('settings.sso.protocols.ldaps', 'LDAPS · TLS')
-                : t('settings.sso.protocols.oidcHttps', 'OIDC · HTTPS')}
+                : isOidcPlainHttp
+                  ? t('settings.sso.protocols.oidcHttp', 'OIDC · HTTP')
+                  : t('settings.sso.protocols.oidcHttps', 'OIDC · HTTPS')}
             </Badge>
           </>
         }

@@ -203,6 +203,13 @@ describe('secret mask, certificates, and provider configs', () => {
     expect(
       oidcProviderConfigInputSchema.safeParse({
         ...validOidcInput,
+        issuer: 'http://id.home.internal/',
+        allowInsecureHttp: true,
+      }).success,
+    ).toBe(true);
+    expect(
+      oidcProviderConfigInputSchema.safeParse({
+        ...validOidcInput,
         issuer: 'https://user:pass@id.home.internal/',
       }).success,
     ).toBe(false);

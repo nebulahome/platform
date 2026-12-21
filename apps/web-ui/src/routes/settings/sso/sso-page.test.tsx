@@ -69,6 +69,7 @@ function oidcProvider(overrides: Partial<SsoProviderOverview> = {}): SsoProvider
       displayNameClaim: 'name',
       customCaPem: null,
       customCaInfo: null,
+      allowInsecureHttp: false,
       isGoogleProvider: false,
       pkceMethod: 'S256',
     },
