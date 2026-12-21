@@ -395,6 +395,19 @@ export const backupLocationViewSchema = z.object({
   lastResult: z.enum(BACKUP_LOCATION_RESULTS).nullable(),
   lastError: z.string().nullable(),
   lastSuccessAt: timestampSchema.nullable(),
+
+  /** The room on it when last read (by a backup, a test, a scan, an upload, a delete). */
+  freeBytes: z.number().nullable(),
+  totalBytes: z.number().nullable(),
+  spaceCheckedAt: timestampSchema.nullable(),
+
+  /** Its archives as the catalog knows them: how many, their size, and the kept ones' size. */
+  archiveCount: z.int(),
+  archiveBytes: z.number(),
+  keptBytes: z.number(),
+
+  /** When its archives were last listed from the location itself; null before the first time. */
+  scannedAt: timestampSchema.nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
@@ -447,6 +460,12 @@ export const backupLocationTestSchema = z.strictObject({
 /** Trying a location. */
 export type BackupLocationTest = z.output<typeof backupLocationTestSchema>;
 
+/** The steps of trying a location, in order. */
+export const BACKUP_TEST_STEPS = ['reach', 'authenticate', 'write'] as const;
+
+/** How one step of trying a location went; `skipped` when one before it failed, or n/a. */
+export const BACKUP_TEST_STEP_STATUSES = ['ok', 'failed', 'skipped'] as const;
+
 /** What trying a location found. */
 export const backupLocationTestResultSchema = z.object({
   isReachable: z.boolean(),
@@ -459,6 +478,23 @@ export const backupLocationTestResultSchema = z.object({
 
   /** How many of our archives are there already. */
   archiveCount: z.int().nullable(),
+
+  /** Each step: reach the server, sign in (or mount), write a small file. */
+  steps: z.array(
+    z.object({
+      id: z.enum(BACKUP_TEST_STEPS),
+      status: z.enum(BACKUP_TEST_STEP_STATUSES),
+
+      /** A short fact, shown beside it: "4 ms", "SMB 3.1.1", the folder. */
+      detail: z.string().nullable(),
+
+      /** Why it failed, in words; null unless it did. */
+      message: z.string().nullable(),
+    }),
+  ),
+
+  /** The location's size, when it can say. */
+  totalBytes: z.number().nullable(),
 });
 
 /** What trying a location found. */
@@ -494,8 +530,8 @@ export type BackupBrowseResult = z.output<typeof backupBrowseResultSchema>;
 // Runs
 // ---------------------------------------------------------------------------------------------
 
-/** What a run did: take a backup, or restore one. */
-export const BACKUP_RUN_KINDS = ['backup', 'restore'] as const;
+/** What a run did: take a backup, restore one, or take one uploaded from a computer. */
+export const BACKUP_RUN_KINDS = ['backup', 'restore', 'upload'] as const;
 
 /** Why it ran. */
 export const BACKUP_RUN_TRIGGERS = ['schedule', 'catch_up', 'manual', 'pre_restore'] as const;
@@ -530,6 +566,9 @@ export const backupDestinationSchema = z.object({
 /** How one location took an archive. */
 export type BackupDestination = z.output<typeof backupDestinationSchema>;
 
+/** Who asked for a run, as the interface sees it. */
+export const backupRequesterViewSchema = z.object({ id: z.uuid(), username: z.string() });
+
 /** One run, as the interface sees it. */
 export const backupRunViewSchema = z.object({
   id: z.uuid(),
@@ -543,7 +582,7 @@ export const backupRunViewSchema = z.object({
   error: z.string().nullable(),
   startedAt: timestampSchema,
   finishedAt: timestampSchema.nullable(),
-  requestedBy: z.object({ id: z.uuid(), username: z.string() }).nullable(),
+  requestedBy: backupRequesterViewSchema.nullable(),
 });
 
 /** One run. */
@@ -665,9 +704,12 @@ export const backupKeyInfoSchema = z.object({
 
 /** What the service can do on this machine. */
 export const backupCapabilitiesSchema = z.object({
-  /** Whether SMB and NFS shares can be mounted, and why not when they cannot. */
+  /** Whether SMB shares can be mounted, and why not when they cannot. */
   canMount: z.boolean(),
   mountProblem: z.string().nullable(),
+
+  /** Why NFS exports cannot be mounted; null when they can. */
+  nfsProblem: z.string().nullable(),
 });
 
 /** The backup service's state, as `svc.backup.status` answers it. */
@@ -754,26 +796,70 @@ export const ARCHIVE_RESTORABILITY = [
   'unreadable',
 ] as const;
 
-/** What an archive's plain header says, without opening it. */
+/** The first bytes of every archive: a file that does not start with them is not one. */
+export const BACKUP_ARCHIVE_MAGIC = 'NHBACKUP';
+
+/** Where an archive came from: a backup of this machine, an upload, or somewhere else. */
+export const backupArchiveOriginSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('backup'),
+    trigger: z.enum(BACKUP_RUN_TRIGGERS),
+    requestedBy: backupRequesterViewSchema.nullable(),
+  }),
+  z.object({ kind: z.literal('upload'), requestedBy: backupRequesterViewSchema.nullable() }),
+  z.object({ kind: z.literal('elsewhere') }),
+]);
+
+/** One archive in a location, as the catalog knows it. */
 export const backupArchiveSchema = z.object({
   locationId: z.uuid(),
-  locationName: z.string(),
-  name: z.string(),
-  createdAt: timestampSchema,
+
+  /** Its file name. */
+  name: z.string().min(1).max(255),
+
+  /** When it was made, from its header. */
+  madeAt: timestampSchema,
   bytes: z.number(),
   sections: z.array(z.enum(BACKUP_SECTIONS)),
   keyId: z.string().nullable(),
   platformVersion: z.string().nullable(),
   restorable: z.enum(ARCHIVE_RESTORABILITY),
+
+  /** Never removed by retention, and not counted by it. */
+  isKept: z.boolean(),
+  origin: backupArchiveOriginSchema,
+
+  /** The other locations that hold the same archive. */
+  copies: z.array(z.object({ locationId: z.uuid(), locationName: z.string() })),
 });
 
 /** One archive. */
 export type BackupArchive = z.output<typeof backupArchiveSchema>;
 
-/** The archives in every enabled location, and the locations that could not be read. */
+/** A location's archives, newest first. */
 export const backupArchiveListSchema = z.object({
   items: z.array(backupArchiveSchema),
-  problems: z.array(z.object({ locationId: z.uuid(), name: z.string(), message: z.string() })),
+
+  /** When they were last listed from the location itself; null before the first time. */
+  scannedAt: timestampSchema.nullable(),
+
+  /** Why the last listing failed, in English; null when it worked. */
+  problem: z.string().nullable(),
+});
+
+/** A location's archives. */
+export type BackupArchiveList = z.output<typeof backupArchiveListSchema>;
+
+/** An archive's file name, as a path parameter or a field. */
+export const backupArchiveNameSchema = z.string().min(1).max(255);
+
+/** Keeping an archive, or not. */
+export const backupArchiveKeepSchema = z.strictObject({ isKept: z.boolean() });
+
+/** A download, prepared: the one-use ticket its file is fetched with, and its size. */
+export const backupDownloadTicketSchema = z.object({
+  ticket: z.string(),
+  bytes: z.number(),
 });
 
 /** Restoring an archive. */
@@ -840,7 +926,13 @@ export const BACKUP_METHODS = {
   cancel: 'cancel',
   testLocation: 'test_location',
   browse: 'browse',
-  archives: 'archives',
+  locationArchives: 'location_archives',
+  scanLocation: 'scan_location',
+  prepareDownload: 'prepare_download',
+  releaseDownload: 'release_download',
+  ingestUpload: 'ingest_upload',
+  deleteArchive: 'delete_archive',
+  keepArchive: 'keep_archive',
   restore: 'restore',
   key: 'key',
 } as const;
@@ -848,7 +940,7 @@ export const BACKUP_METHODS = {
 /** Who asked, for the run's record. */
 const requesterSchema = z.object({ id: z.uuid(), username: z.string() }).nullable().default(null);
 
-/** `svc.backup.status`, `svc.backup.reload`, `svc.backup.archives`, `svc.backup.key`. */
+/** `svc.backup.status`, `svc.backup.reload`, `svc.backup.key`. */
 export const backupEmptyRequestSchema = z.strictObject({});
 
 /** `svc.backup.run`. */
@@ -857,8 +949,59 @@ export const backupRunRequestSchema = z.strictObject({ requestedBy: requesterSch
 /** `svc.backup.cancel`. */
 export const backupCancelRequestSchema = z.strictObject({ runId: z.uuid() });
 
-/** The reply to `svc.backup.reload` and `svc.backup.cancel`. */
+/** The reply to `svc.backup.reload`, `svc.backup.cancel` and `svc.backup.release_download`. */
 export const backupAcknowledgementSchema = z.object({ ok: z.literal(true) });
+
+/** `svc.backup.location_archives`, `svc.backup.scan_location`. */
+export const backupLocationRequestSchema = z.strictObject({ locationId: z.uuid() });
+
+/** `svc.backup.prepare_download`. */
+export const backupArchiveRequestSchema = z.strictObject({
+  locationId: z.uuid(),
+  archiveName: backupArchiveNameSchema,
+});
+
+/** The reply to `svc.backup.prepare_download`: the file, staged where `api` streams it from. */
+export const backupPreparedDownloadSchema = z.object({
+  /** The staging folder's name, under the data directory's `cache/transfers/out/`. */
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+  fileName: backupArchiveNameSchema,
+  bytes: z.number(),
+});
+
+/** `svc.backup.release_download`. */
+export const backupReleaseDownloadRequestSchema = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+});
+
+/** `svc.backup.ingest_upload`: a file `api` received, under `cache/transfers/in/`. */
+export const backupIngestUploadRequestSchema = z.strictObject({
+  locationId: z.uuid(),
+
+  /** The name it had on the owner's computer. */
+  fileName: z.string().max(255),
+
+  /** Its name in the transfers folder: never a path. */
+  tempName: z.string().regex(/^[0-9a-f-]{36}\.nhbk$/u),
+  requestedBy: requesterSchema,
+});
+
+/** `svc.backup.delete_archive`. */
+export const backupDeleteArchiveRequestSchema = z.strictObject({
+  locationId: z.uuid(),
+  archiveName: backupArchiveNameSchema,
+  requestedBy: requesterSchema,
+});
+
+/** The reply to `svc.backup.delete_archive`. */
+export const backupDeletedArchiveSchema = z.object({ freedBytes: z.number() });
+
+/** `svc.backup.keep_archive`. */
+export const backupKeepArchiveRequestSchema = z.strictObject({
+  locationId: z.uuid(),
+  archiveName: backupArchiveNameSchema,
+  isKept: z.boolean(),
+});
 
 /**
  * `svc.backup.test_location`: the target as typed, its password in clear on the internal bus,

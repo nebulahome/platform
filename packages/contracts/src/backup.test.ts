@@ -5,7 +5,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  backupArchiveListSchema,
   backupFrequencySchema,
+  backupIngestUploadRequestSchema,
+  backupLocationTestResultSchema,
   backupLocationCreateSchema,
   backupScheduleSchema,
   backupTargetInputSchema,
@@ -141,5 +144,73 @@ describe('canReusePassword', () => {
     const ftp = backupTargetInputSchema.parse({ kind: 'ftp', host: 'nas', username: 'robin' });
 
     expect(canReusePassword({ host: 'nas', username: 'robin' }, ftp)).toBe(true);
+  });
+});
+
+describe('an archive list', () => {
+  const ARCHIVE = {
+    locationId: '0b9c3f52-5d0a-4f43-9d0e-5a4f7a3c1e01',
+    name: 'nebulahome-20261221T030000Z-aaaaaaaa.nhbk',
+    madeAt: '2026-12-21T03:00:00.000Z',
+    bytes: 1024,
+    sections: ['configuration', 'history'],
+    keyId: null,
+    platformVersion: '2026.12.0',
+    restorable: 'ok',
+    isKept: false,
+    origin: { kind: 'upload', requestedBy: null },
+    copies: [{ locationId: '0b9c3f52-5d0a-4f43-9d0e-5a4f7a3c1e02', locationName: 'NAS' }],
+  };
+
+  it('carries each archive with where it came from and its copies', () => {
+    const list = backupArchiveListSchema.parse({
+      items: [ARCHIVE],
+      scannedAt: null,
+      problem: null,
+    });
+
+    expect(list.items[0]?.madeAt).toBeInstanceOf(Date);
+    expect(list.items[0]?.origin).toEqual({ kind: 'upload', requestedBy: null });
+  });
+
+  it('refuses an origin it does not know', () => {
+    expect(
+      backupArchiveListSchema.safeParse({
+        items: [{ ...ARCHIVE, origin: { kind: 'stolen' } }],
+        scannedAt: null,
+        problem: null,
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe('a test result', () => {
+  it('lists its steps', () => {
+    expect(
+      backupLocationTestResultSchema.safeParse({
+        isReachable: false,
+        message: 'The server turned down the user, password or domain.',
+        freeBytes: null,
+        archiveCount: null,
+        totalBytes: null,
+        steps: [
+          { id: 'reach', status: 'ok', detail: '4 ms', message: null },
+          { id: 'authenticate', status: 'failed', detail: null, message: 'Refused' },
+          { id: 'write', status: 'skipped', detail: null, message: null },
+        ],
+      }).success,
+    ).toBe(true);
+  });
+});
+
+describe('an upload handed to the backup service', () => {
+  it.each(['../../etc/passwd', 'a/b.nhbk', 'x.nhbk'])('never names a path: %s', (tempName) => {
+    expect(
+      backupIngestUploadRequestSchema.safeParse({
+        locationId: '0b9c3f52-5d0a-4f43-9d0e-5a4f7a3c1e01',
+        fileName: 'mine.nhbk',
+        tempName,
+      }).success,
+    ).toBe(false);
   });
 });

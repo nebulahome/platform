@@ -21,8 +21,10 @@
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
 import { Transform, type TransformCallback } from 'node:stream';
 
+import { BACKUP_ARCHIVE_MAGIC } from '@nebulahome/contracts';
+
 /** What every archive starts with. */
-const MAGIC = Buffer.from('NHBACKUP', 'ascii');
+const MAGIC = Buffer.from(BACKUP_ARCHIVE_MAGIC, 'ascii');
 
 /** The header's layout version, and the cipher suite: AES-256-GCM, HKDF-SHA256. */
 const VERSION = 1;
