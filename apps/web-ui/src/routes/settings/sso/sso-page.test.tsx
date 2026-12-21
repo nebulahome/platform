@@ -464,7 +464,7 @@ describe('SsoPage', () => {
     });
 
     expect(await screen.findByText('Waiting for approval: 3')).toBeTruthy();
-    expect(await screen.findByText('Have one: Marco Rossi.')).toBeTruthy();
+    expect(await screen.findByText(/Have one: Marco Rossi\./u)).toBeTruthy();
     expect(
       await screen.findByText('sara signed in for the first time and is waiting for approval.'),
     ).toBeTruthy();
