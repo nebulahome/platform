@@ -169,13 +169,30 @@ export const backupRemotePathSchema = z
   .regex(/^[^\\,\p{Cc}]*$/u, 'Must not contain a backslash, a comma or a control character')
   .refine((value) => !value.split('/').includes('..'), 'Must not climb out of the folder with ..');
 
-/** An absolute path on the machine the platform runs on. */
+/**
+ * An absolute path without its empty and `.` parts: `//etc/./x/` is `/etc/x`.
+ *
+ * `..` is not resolved: the schemas refuse it.
+ *
+ * @param value - An absolute path.
+ * @returns The path, `/` for the root.
+ */
+function normalizeAbsolute(value: string): string {
+  return `/${value
+    .split('/')
+    .filter((part) => part !== '' && part !== '.')
+    .join('/')}`;
+}
+
+/** An absolute path on the machine the platform runs on, stored normalised. */
 export const backupLocalPathSchema = z
   .string()
   .min(1)
   .max(1024)
   .regex(/^\/\P{Cc}*$/u, 'Must be an absolute path, starting with /')
-  .refine((value) => !value.split('/').includes('..'), 'Must not contain ..');
+  .refine((value) => !value.split('/').includes('..'), 'Must not contain ..')
+  .refine((value) => !value.endsWith('/.'), 'Must not end with /.')
+  .transform(normalizeAbsolute);
 
 /** Where on the machine a local location may not be: the system's own trees. */
 const FORBIDDEN_LOCAL_ROOTS = [
@@ -201,15 +218,9 @@ const FORBIDDEN_LOCAL_ROOTS = [
  * @returns Why not, in English, or null when it can.
  */
 export function localPathProblem(folder: string, dataDir: string): string | null {
-  /**
-   * A path without its trailing slashes.
-   *
-   * @param value - The path.
-   * @returns It, or `/` for the root.
-   */
-  const clean = (value: string): string => value.replace(/\/+$/u, '') || '/';
-  const target = clean(folder);
-  const data = clean(dataDir);
+  // Normalised first, so `//etc` or `/data/./backups` cannot slip past the checks below.
+  const target = normalizeAbsolute(folder);
+  const data = normalizeAbsolute(dataDir);
   /**
    * Says whether the folder is a root or inside it.
    *
@@ -304,6 +315,36 @@ export const backupTargetInputSchema = z.discriminatedUnion('kind', [
 
 /** Where a location writes, as the owner gives it. */
 export type BackupTargetInput = z.output<typeof backupTargetInputSchema>;
+
+/**
+ * Says whether a stored SMB or FTP password may stand in for one left empty.
+ *
+ * Only while the server, the user (and the SMB domain) are the stored ones: a password follows
+ * the account it was typed for, never a changed host or user. An empty user is a guest, who has
+ * none.
+ *
+ * @param stored - The stored settings (`host`, `username`, `domain`).
+ * @param next - The target as now typed.
+ * @returns True when the stored password may be used.
+ */
+export function canReusePassword(
+  stored: Readonly<Record<string, unknown>>,
+  next: BackupTargetInput,
+): boolean {
+  if (next.kind !== 'smb' && next.kind !== 'ftp') {
+    return false;
+  }
+
+  if (
+    next.username === '' ||
+    stored['host'] !== next.host ||
+    stored['username'] !== next.username
+  ) {
+    return false;
+  }
+
+  return next.kind === 'ftp' || (stored['domain'] ?? '') === next.domain;
+}
 
 /** Where a location writes, as it is shown: the password replaced by whether there is one. */
 export const backupTargetViewSchema = z.discriminatedUnion('kind', [

@@ -9,6 +9,7 @@ import {
   backupLocationCreateSchema,
   backupScheduleSchema,
   backupTargetInputSchema,
+  canReusePassword,
   localPathProblem,
   timeOfDaySchema,
 } from './backup.js';
@@ -84,6 +85,9 @@ describe('localPathProblem', () => {
     ['/proc/self', 'A system folder'],
     ['/etc', 'A system folder'],
     ['/', 'Choose a folder'],
+    ['//etc', 'A system folder'],
+    ['/./etc/x', 'A system folder'],
+    ['/data/./backups', 'The data directory'],
   ])('%s', (folder, expected) => {
     const problem = localPathProblem(folder, '/data');
 
@@ -92,5 +96,50 @@ describe('localPathProblem', () => {
     } else {
       expect(problem).toContain(expected);
     }
+  });
+});
+
+describe('a local folder', () => {
+  it('is stored normalised', () => {
+    expect(backupTargetInputSchema.parse({ kind: 'local', path: '//mnt/./usb//' })).toEqual({
+      kind: 'local',
+      path: '/mnt/usb',
+    });
+  });
+
+  it('refuses a trailing /.', () => {
+    expect(backupTargetInputSchema.safeParse({ kind: 'local', path: '/mnt/usb/.' }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe('canReusePassword', () => {
+  const STORED = { host: 'nas', username: 'robin', domain: 'HOME', password: 'sealed' };
+  const SMB = backupTargetInputSchema.parse({
+    kind: 'smb',
+    host: 'nas',
+    share: 'b',
+    username: 'robin',
+    domain: 'HOME',
+  });
+
+  it('reuses it for the same server, user and domain', () => {
+    expect(canReusePassword(STORED, SMB)).toBe(true);
+  });
+
+  it.each([
+    ['another host', { host: 'evil' }],
+    ['another user', { username: 'mallory' }],
+    ['another domain', { domain: 'WORK' }],
+    ['the user emptied', { username: '' }],
+  ])('forgets it for %s', (nothing, change) => {
+    expect(canReusePassword(STORED, { ...SMB, ...change })).toBe(false);
+  });
+
+  it('ignores the domain for FTP', () => {
+    const ftp = backupTargetInputSchema.parse({ kind: 'ftp', host: 'nas', username: 'robin' });
+
+    expect(canReusePassword({ host: 'nas', username: 'robin' }, ftp)).toBe(true);
   });
 });
