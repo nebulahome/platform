@@ -99,6 +99,9 @@ export const sessionUserSsoSchema = z.object({
   kind: ssoProviderKindSchema,
   status: ssoIdentityStatusSchema,
   profileFromDirectory: z.boolean(),
+
+  /** Whether the house lets SSO accounts keep a local password too (hybrid). */
+  allowLocalCredentials: z.boolean(),
 });
 
 /** Summary of the signed-in user's linked SSO identity. */

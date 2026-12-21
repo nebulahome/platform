@@ -146,6 +146,7 @@ export async function readSessionUserSso(
       kind: schema.auth.ssoProviders.kind,
       status: schema.auth.ssoIdentities.status,
       profileFromDirectory: schema.auth.ssoIdentities.profileFromDirectory,
+      allowLocalCredentials: schema.auth.ssoProviders.allowLocalCredentials,
     })
     .from(schema.auth.ssoIdentities)
     .innerJoin(
@@ -171,6 +172,7 @@ export async function readSessionUserSso(
     kind: narrowProviderKind(row.kind),
     status: narrowIdentityStatus(row.status),
     profileFromDirectory: row.profileFromDirectory,
+    allowLocalCredentials: row.allowLocalCredentials,
   };
 }
 
@@ -236,22 +238,25 @@ export async function issueSession(
   const refresh = generateOpaqueToken();
   const authMethod = request.authMethod ?? 'password';
 
-  const [permissions, isTwoFactorEnabled, avatarUrl, houseLocale, session] = await Promise.all([
-    readIdentityGrants(context.db, user, (roleGrants, userGrants) =>
-      resolveGrants(roleGrants, userGrants, now),
-    ),
-    hasConfirmedTotp(context.db, user.id),
-    readAvatarUrl(context.db, user.id),
-    readHouseLocale(context.db),
-    openSession(context.db, {
-      userId: user.id,
-      ipAddress: request.ipAddress,
-      userAgent: request.userAgent,
-      refreshDigest: refresh.digest,
-      now,
-      authMethod,
-    }),
-  ]);
+  const [permissions, isTwoFactorEnabled, avatarUrl, houseLocale, sso, session] = await Promise.all(
+    [
+      readIdentityGrants(context.db, user, (roleGrants, userGrants) =>
+        resolveGrants(roleGrants, userGrants, now),
+      ),
+      hasConfirmedTotp(context.db, user.id),
+      readAvatarUrl(context.db, user.id),
+      readHouseLocale(context.db),
+      readSessionUserSso(context.db, user.id),
+      openSession(context.db, {
+        userId: user.id,
+        ipAddress: request.ipAddress,
+        userAgent: request.userAgent,
+        refreshDigest: refresh.digest,
+        now,
+        authMethod,
+      }),
+    ],
+  );
 
   const accessToken = await signAccessToken(
     {
@@ -281,6 +286,8 @@ export async function issueSession(
     },
     user: toSessionUser(user, permissions, isTwoFactorEnabled, avatarUrl, houseLocale, {
       authMethod,
+      sso,
+      reauthValidUntil: context.reauth.validUntil(session.sessionId),
     }),
   });
 }
@@ -1341,11 +1348,12 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
         });
       }
 
-      const [permissions, isTwoFactorEnabled] = await Promise.all([
+      const [permissions, isTwoFactorEnabled, sso] = await Promise.all([
         readIdentityGrants(context.db, user, (roleGrants, userGrants) =>
           resolveGrants(roleGrants, userGrants, now),
         ),
         hasConfirmedTotp(context.db, user.id),
+        readSessionUserSso(context.db, user.id),
       ]);
       const avatarUrl = await readAvatarUrl(context.db, user.id);
       const houseLocale = await readHouseLocale(context.db);
@@ -1372,6 +1380,8 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
         },
         user: toSessionUser(user, permissions, isTwoFactorEnabled, avatarUrl, houseLocale, {
           authMethod: narrowAuthMethod(record.authMethod),
+          sso,
+          reauthValidUntil: context.reauth.validUntil(record.sessionId),
         }),
       });
     },

@@ -15,6 +15,7 @@ import {
   SSO_FRESH_LOGIN_SECONDS,
   SSO_UNREACHABLE_GRACE_SECONDS,
   authMethodsResponseSchema,
+  authenticatedResponseSchema,
   ssoActivityResponseSchema,
   ssoCompleteResponseSchema,
   ssoStartResponseSchema,
@@ -358,8 +359,22 @@ describe('OIDC end-to-end flows', () => {
     expect(completed.user.role).toBe('admin');
     expect(completed.user.authMethod).toBe('oidc');
     expect(completed.user.hasLocalPassword).toBe(false);
+    // The answer the interface keeps right after signing in says the account is SSO-only.
+    expect(completed.user.sso).toMatchObject({ kind: 'oidc', status: 'linked' });
+    expect(completed.user.sso?.allowLocalCredentials).toBe(false);
     expect(completed.returnTo).toBe('/dashboards');
     createdUserIds.push(completed.user.id);
+
+    const refreshed = await harness.request({
+      method: 'POST',
+      path: '/auth/refresh',
+      payload: { refreshToken: completed.tokens.refreshToken },
+    });
+    expect(refreshed.status).toBe(200);
+    expect(authenticatedResponseSchema.parse(refreshed.body).user.sso).toMatchObject({
+      kind: 'oidc',
+      status: 'linked',
+    });
 
     // Personal calendar was created on provisioning.
     const calendars = await harness.db
