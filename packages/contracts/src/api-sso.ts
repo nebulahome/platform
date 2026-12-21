@@ -621,7 +621,7 @@ export type UpdateSsoConnection = z.output<typeof updateSsoConnectionSchema>;
 export const ssoTestConnectionRequestSchema = z.strictObject({
   config: ssoProviderConfigInputSchema,
   publicUrl: ssoPublicUrlSchema.nullable().optional(),
-  useStoredSecrets: z.boolean().default(true),
+  useStoredSecrets: z.boolean().default(false),
 });
 
 /** What `POST /api/v1/sso/test-connection` accepts. */
@@ -705,7 +705,7 @@ export type SsoTestSignInResult = z.output<typeof ssoTestSignInResultSchema>;
 /** What `POST /api/v1/sso/ldap/preview` accepts. */
 export const ssoLdapPreviewRequestSchema = z.strictObject({
   config: ldapProviderConfigInputSchema,
-  useStoredSecrets: z.boolean().default(true),
+  useStoredSecrets: z.boolean().default(false),
   limit: z.int().min(1).max(50).default(10),
 });
 

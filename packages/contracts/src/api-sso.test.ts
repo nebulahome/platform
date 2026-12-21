@@ -19,7 +19,9 @@ import {
   ssoDeclinedListResponseSchema,
   ssoHealthSampleSchema,
   ssoHybridUpdateSchema,
+  ssoLdapPreviewRequestSchema,
   ssoLinkUserRequestSchema,
+  ssoMatchPreviewRequestSchema,
   ssoMergePreviewRequestSchema,
   ssoMergeRequestSchema,
   ssoOverviewResponseSchema,
@@ -29,6 +31,7 @@ import {
   ssoRelinkApplyRequestSchema,
   ssoStartRequestSchema,
   ssoSwitchRequestSchema,
+  ssoTestConnectionRequestSchema,
   ssoTestConnectionResponseSchema,
   ssoTestSignInResultSchema,
   ssoTurnOffPreviewResponseSchema,
@@ -441,6 +444,25 @@ describe('overview, connection, diagnostics, and policy rules', () => {
     expect(ssoHybridUpdateSchema.parse({ allowLocalCredentials: true })).toEqual({
       allowLocalCredentials: true,
     });
+  });
+
+  it('defaults useStoredSecrets to false across test and preview schemas', () => {
+    expect(ssoTestConnectionRequestSchema.parse({ config: validOidcInput }).useStoredSecrets).toBe(
+      false,
+    );
+    expect(ssoTestConnectionRequestSchema.parse({ config: validLdapInput }).useStoredSecrets).toBe(
+      false,
+    );
+    expect(ssoLdapPreviewRequestSchema.parse({ config: validLdapInput }).useStoredSecrets).toBe(
+      false,
+    );
+    expect(ssoMatchPreviewRequestSchema.parse({ config: validLdapInput }).useStoredSecrets).toBe(
+      false,
+    );
+    expect(
+      ssoTestConnectionRequestSchema.parse({ config: validLdapInput, useStoredSecrets: true })
+        .useStoredSecrets,
+    ).toBe(true);
   });
 });
 
