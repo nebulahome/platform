@@ -356,6 +356,8 @@ describe('buildProxyServer with an upload', () => {
           response.resume();
           response.once('end', () => {
             resolve(response.statusCode ?? 0);
+            // Node's client sends no more once it was answered, and would hold the connection open.
+            sent.destroy();
           });
         },
       );
