@@ -168,7 +168,12 @@ async function archiveSums(
         ),
     })
     .from(backupArchives)
-    .where(ids === undefined ? undefined : inArray(backupArchives.locationId, [...ids]))
+    .where(
+      and(
+        eq(backupArchives.isMissing, false),
+        ids === undefined ? undefined : inArray(backupArchives.locationId, [...ids]),
+      ),
+    )
     .groupBy(backupArchives.locationId);
 
   return new Map(
@@ -312,8 +317,8 @@ export async function createBackupLocation(
  * Changes a location. The system location takes only whether it is on and what it keeps.
  *
  * One that moves is read again where it is now before anything is listed of it: its archives, its
- * room and its last failure were the old place's. The catalog's rows stay until then, so an
- * address corrected for the same server keeps which archives are kept.
+ * room and its last failure were the old place's. The catalog keeps which archives are kept, found
+ * there or not, so an address corrected for the same server - or a mistyped one - loses none.
  *
  * @param db - The database.
  * @param id - The location.

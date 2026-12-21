@@ -256,6 +256,27 @@ describe('an upload', () => {
     expect(leftInTransfers()).toEqual([]);
   });
 
+  it('receives one at a time, and says so to the second before it is sent', async () => {
+    const headers = {
+      authorization: await bearer('backup:restore'),
+      'content-type': 'application/octet-stream',
+    };
+    const [first, second] = await Promise.all([
+      server.inject({ method: 'PUT', url, headers, payload: Buffer.from('ARCHIVE') }),
+      server.inject({ method: 'PUT', url, headers, payload: Buffer.from('ARCHIVE') }),
+    ]);
+    const refused = [first, second].find((response) => response.statusCode !== 200);
+
+    expect([first.statusCode, second.statusCode].sort()).toEqual([200, 409]);
+    expect(refused?.json()).toMatchObject({ error: { details: { reason: 'busy' } } });
+
+    // And the next one after it.
+    expect(
+      (await server.inject({ method: 'PUT', url, headers, payload: Buffer.from('ARCHIVE') }))
+        .statusCode,
+    ).toBe(200);
+  });
+
   it('clears at its start what an earlier one was receiving', () => {
     expect(existsSync(path.join(dataDir, 'cache/transfers/in/left-over.part'))).toBe(false);
   });

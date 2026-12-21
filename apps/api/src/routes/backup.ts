@@ -178,6 +178,12 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
   const downloads = new BackupDownloads(release);
 
   /**
+   * Whether an upload is being received: the backup service takes one at a time, and two side by
+   * side would each be let in by a disk with room for one.
+   */
+  let isReceiving = false;
+
+  /**
    * How large a backup may be uploaded now: what the configuration allows, and what this machine's
    * disk has room for - it is received here whole before it goes to its location.
    *
@@ -662,6 +668,14 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
           });
         }
 
+        if (isReceiving) {
+          throw new ConflictError('Another backup is being uploaded', {
+            details: { reason: 'busy' },
+          });
+        }
+
+        isReceiving = true;
+
         const id = randomUUID();
         const partial = path.join(layout.transfersIn, `${id}.part`);
         const whole = path.join(layout.transfersIn, `${id}.nhbk`);
@@ -699,6 +713,7 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
 
           return archive;
         } finally {
+          isReceiving = false;
           await rm(partial, { force: true });
           await rm(whole, { force: true });
         }
