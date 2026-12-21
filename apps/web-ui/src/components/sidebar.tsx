@@ -904,7 +904,12 @@ function UserChip() {
             : 'border-transparent hover:bg-surface-raised/60',
         )}
       >
-        <Avatar displayName={user?.displayName ?? ''} avatarUrl={user?.avatarUrl} isAccented />
+        <Avatar
+          displayName={user?.displayName ?? ''}
+          avatarUrl={user?.avatarUrl}
+          tone={user?.role === 'owner' ? 'owner' : 'auto'}
+          {...(user?.id === undefined ? {} : { toneSeed: user.id })}
+        />
         <Fading className="flex min-w-0 grow items-baseline gap-1 text-ui">
           <span className="truncate font-medium text-foreground">{name}</span>
           {role === '' ? null : (

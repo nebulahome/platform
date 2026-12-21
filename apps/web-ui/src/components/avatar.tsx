@@ -38,28 +38,24 @@ const SIZES: Readonly<Record<AvatarSize, string>> = {
   large: 'size-22 text-2xl',
 };
 
-/** Deterministic muted tonal palette spelled out statically for Tailwind. */
-const AUTO_TONES = [
-  'border border-primary/45 bg-primary/15 text-foreground',
-  'border border-cyan/45 bg-cyan/15 text-foreground',
-  'border border-violet/45 bg-violet/15 text-foreground',
-  'border border-border-strong bg-surface-raised text-foreground-muted',
-] as const;
+/** Deterministic muted tonal classes defined in `styles/globals.css`. */
+const AUTO_TONES = ['avatar-indigo', 'avatar-cyan', 'avatar-violet', 'avatar-slate'] as const;
 
 /**
- * Picks a deterministic tonal ring and fill from a string seed.
+ * Picks a deterministic tonal surface, border, and initial colour from a string seed.
  *
- * @param seed - Usually the person's display name or stable entity id.
- * @returns Tailwind classes for the circle.
+ * @param seed - Usually the person's stable id or display name.
+ * @returns CSS component class name for the circle.
  */
 function autoToneFor(seed: string): string {
-  let sum = 0;
+  const source = seed === '' ? 'a' : seed;
+  let hash = 0;
 
-  for (let index = 0; index < seed.length; index += 1) {
-    sum += seed.charCodeAt(index);
+  for (let index = 0; index < source.length; index += 1) {
+    hash = (hash * 31 + source.charCodeAt(index)) >>> 0;
   }
 
-  return AUTO_TONES[sum % AUTO_TONES.length] ?? AUTO_TONES[0];
+  return AUTO_TONES[hash % AUTO_TONES.length] ?? AUTO_TONES[0];
 }
 
 /** What an avatar needs. */
@@ -111,22 +107,22 @@ export function Avatar(props: AvatarProps) {
     className,
   } = props;
 
-  const resolvedTone: AvatarTone = tone ?? (isAccented ? 'owner' : 'neutral');
-  const toneClass =
-    resolvedTone === 'owner'
-      ? 'border border-primary text-foreground'
+  const resolvedTone: AvatarTone = tone ?? (isAccented ? 'owner' : 'auto');
+  const toneClass = isDim
+    ? 'avatar-dim'
+    : resolvedTone === 'owner'
+      ? 'avatar-owner'
       : resolvedTone === 'auto'
         ? autoToneFor(toneSeed ?? displayName)
-        : 'bg-surface-raised text-foreground-muted';
+        : 'avatar-slate';
 
   return (
     <span
       aria-hidden={isDecorative ? true : undefined}
       className={cn(
-        'flex shrink-0 items-center justify-center overflow-hidden rounded-full font-medium',
+        'flex shrink-0 items-center justify-center overflow-hidden rounded-full font-medium tracking-[-0.02em] select-none',
         SIZES[size],
         toneClass,
-        isDim && 'opacity-55',
         className,
       )}
     >
@@ -183,19 +179,16 @@ export function AvatarStack(props: AvatarStackProps) {
   return (
     <div className={cn('flex shrink-0 items-center -space-x-1.5', className)}>
       {shown.map((person, index) => (
-        <span
+        <Avatar
           key={person.id ?? `${person.displayName}-${String(index)}`}
-          className="inline-flex rounded-full bg-surface ring-2 ring-surface"
-        >
-          <Avatar
-            displayName={person.displayName}
-            avatarUrl={person.avatarUrl}
-            size={size}
-            tone={tone}
-            isDecorative
-            {...(person.id === undefined ? {} : { toneSeed: person.id })}
-          />
-        </span>
+          displayName={person.displayName}
+          avatarUrl={person.avatarUrl}
+          size={size}
+          tone={tone}
+          isDecorative
+          className="ring-2 ring-surface"
+          {...(person.id === undefined ? {} : { toneSeed: person.id })}
+        />
       ))}
       {overflow > 0 ? (
         <span

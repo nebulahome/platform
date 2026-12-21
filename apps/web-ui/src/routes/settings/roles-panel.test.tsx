@@ -282,7 +282,7 @@ describe('RolesPanel', () => {
 
     expect(screen.getByRole('button', { name: 'New role' })).toBeTruthy();
 
-    expect(within(ownerBtn).getByText('MC').className).toContain('border-primary');
+    expect(within(ownerBtn).getByText('MC').className).toContain('avatar-owner');
     expect(within(memberBtn).getByText('household')).toBeTruthy();
     expect(within(memberBtn).getByText('adults')).toBeTruthy();
     expect(within(memberBtn).getByText('Default')).toBeTruthy();

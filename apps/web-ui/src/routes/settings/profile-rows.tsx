@@ -222,7 +222,8 @@ export function ProfileRows(props: ProfileRowsProps) {
               displayName={user.displayName}
               avatarUrl={user.avatarUrl}
               size="medium"
-              isAccented
+              tone={user.role === 'owner' ? 'owner' : 'auto'}
+              toneSeed={user.id}
             />
           }
           title={
