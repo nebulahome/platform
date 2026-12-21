@@ -652,6 +652,7 @@ describe('activity, health cap, and public OIDC flow schemas', () => {
     expect(
       ssoActivityResponseSchema.safeParse({
         buckets: Array.from({ length: 72 }, () => sample),
+        signIns: [{ day: '2026-12-21', succeeded: 3, failed: 1 }],
         uptimePercent24h: 100,
         unreachableSince: null,
         items: [],
@@ -660,6 +661,7 @@ describe('activity, health cap, and public OIDC flow schemas', () => {
     expect(
       ssoActivityResponseSchema.safeParse({
         buckets: Array.from({ length: 73 }, () => sample),
+        signIns: [],
         uptimePercent24h: 100,
         unreachableSince: null,
         items: [],
@@ -733,6 +735,7 @@ describe('backward-compatible extensions to existing auth, user, and registry sc
           kind: 'oidc',
           status: 'linked',
           profileFromDirectory: true,
+          allowLocalCredentials: false,
         },
         reauthValidUntil: ISO_NOW,
       }).authMethod,
