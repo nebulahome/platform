@@ -20,6 +20,7 @@ import type {
 } from '@nebulahome/contracts';
 import { FormMessage, toast } from '@nebulahome/ui';
 
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import {
@@ -51,14 +52,7 @@ import {
 import type { KindProps } from '@/routes/library/add-device/kinds/kind';
 import { OptionRows, optionsPlacement } from '@/routes/library/add-device/option-rows';
 import { AlreadyAdded, NoAnswer, TwinChoice } from '@/routes/library/add-device/outcomes';
-import {
-  AddedDevices,
-  ContinueButton,
-  DeviceSummary,
-  StepFooter,
-  StepHead,
-  WaitingRow,
-} from '@/routes/library/add-device/wizard-parts';
+import { AddedDevices, DeviceSummary, WaitingRow } from '@/routes/library/add-device/wizard-parts';
 import { DEVICE_GLYPH, DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { PairingSteps } from '@/routes/library/pairing/pairing-steps';
 import { usePairing } from '@/routes/library/pairing/use-pairing';

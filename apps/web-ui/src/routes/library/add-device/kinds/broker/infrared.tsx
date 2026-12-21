@@ -28,6 +28,7 @@ import {
   type UiIconId,
 } from '@nebulahome/ui';
 
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { signalled } from '@/lib/signalled';
 import { updateDevice } from '@/library/api';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
@@ -45,7 +46,6 @@ import {
   type DetailsInput,
 } from '@/routes/library/add-device/kinds/broker/broker-details';
 import type { BrokerFlowProps } from '@/routes/library/add-device/kinds/broker/props';
-import { ContinueButton, StepFooter, StepHead } from '@/routes/library/add-device/wizard-parts';
 import {
   INFRARED_TEXT,
   KIND_ICONS,

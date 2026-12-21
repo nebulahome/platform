@@ -32,6 +32,7 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { updateDevice } from '@/library/api';
@@ -51,7 +52,6 @@ import {
   type DetailsInput,
 } from '@/routes/library/add-device/kinds/broker/broker-details';
 import type { BrokerFlowProps } from '@/routes/library/add-device/kinds/broker/props';
-import { ContinueButton, StepFooter, StepHead } from '@/routes/library/add-device/wizard-parts';
 
 /** How the device is read: a template there is, or one to start. */
 type Way = 'template' | 'new';

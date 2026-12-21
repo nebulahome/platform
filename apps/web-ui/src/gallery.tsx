@@ -110,6 +110,7 @@ import { AddDeviceGallery, TrustPromptSample } from '@/gallery-add-device';
 import { AppWindowsSample } from '@/gallery-app-windows';
 import * as Areas from '@/gallery-areas';
 import * as AutomationKit from '@/gallery-automation-kit';
+import { BackupGallery } from '@/gallery-backup';
 import { BrokerGallery } from '@/gallery-brokers';
 import { FirewallSample, FirewallTilesSample } from '@/gallery-firewall';
 import { FloatingSample } from '@/gallery-floating';
@@ -145,9 +146,8 @@ import { EntityField } from '@/routes/library/entity-field';
 import { WaysTag } from '@/routes/library/transport-marks';
 import { ListenerCallout, PassedOverPanel } from '@/routes/library/vendor-hearing';
 import { PairingButton, PairingPanel, type PairingState } from '@/routes/library/vendor-pairing';
-import { BackupSettings } from '@/routes/settings/backup-settings';
 import { SoftwareSettings } from '@/routes/settings/software-settings';
-import { backupSampleCache, SAMPLE_OWNER } from '@/testing/backup-samples';
+import { SAMPLE_OWNER } from '@/testing/backup-samples';
 import { energySample, energySampleCache } from '@/testing/energy-samples';
 import { aDevice, anArea, anEntity, aTag } from '@/testing/fixtures';
 import {
@@ -481,7 +481,6 @@ const GALLERY_WAYS = [
 ];
 
 /** The cache the Backup page reads from. */
-const BACKUP_CACHE = backupSampleCache();
 
 /** The cache the Software page reads from. */
 const SOFTWARE_CACHE = softwareSampleCache();
@@ -2004,15 +2003,9 @@ function Gallery() {
 
         <Section
           title="Backup settings"
-          note="The real page over a cache already holding its answers, seen by the owner: a schedule learned from the load, three locations - one failing - and the last run."
+          note="The real page over a cache holding its answers: four locations as the boards draw them (This machine, a NAS share, a USB stick short of room, an FTP server that does not answer), every kind of backup row, seen by the owner, during a backup or by a role that may only look. The buttons open the upload wizard at each step, deleting, adding, changing and removing a location; the kit's new pieces under them."
         >
-          <QueryClientProvider client={BACKUP_CACHE}>
-            <MemoryRouter initialEntries={['/settings/system/backup']}>
-              <div className="flex w-full flex-col gap-4">
-                <BackupSettings />
-              </div>
-            </MemoryRouter>
-          </QueryClientProvider>
+          <BackupGallery />
         </Section>
 
         <Section

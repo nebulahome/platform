@@ -27,6 +27,16 @@ import { ApiError, isApiUnreachable, toApiError } from '@/lib/api-error';
 const BASE_PATH = '/api/v1';
 
 /**
+ * An address on the API, for what the browser fetches itself: a download's link.
+ *
+ * @param path - The path below `/api/v1`.
+ * @returns The address.
+ */
+export function apiPath(path: string): string {
+  return `${BASE_PATH}${path}`;
+}
+
+/**
  * A collection response.
  *
  * @param item - What one entry looks like.
@@ -343,6 +353,149 @@ export async function apiRequest<TSchema extends z.ZodType>(
         })),
       },
       traceId: response.headers.get('x-trace-id') ?? '',
+    });
+  }
+
+  return parsed.data;
+}
+
+/** What an upload reports while it goes, and how it is stopped. */
+export type UploadOptions = {
+  /** Called as the bytes leave: how many, of how many. */
+  readonly onProgress?: (loaded: number, total: number) => void;
+
+  /** Stops the upload. */
+  readonly signal?: AbortSignal;
+};
+
+/**
+ * Sends one upload, without any refresh handling.
+ *
+ * Through `XMLHttpRequest` rather than `fetch`, which says nothing about a body as it leaves.
+ *
+ * @param path - The path below `/api/v1`.
+ * @param body - The file.
+ * @param options - Progress and cancellation.
+ * @param accessToken - The token to present, when there is one.
+ * @returns The status and the parsed body.
+ * @throws {ApiError} When the upload never reached the server, or stopped on the way.
+ * @throws {DOMException} When it was aborted.
+ */
+async function sendUpload(
+  path: string,
+  body: Blob,
+  options: UploadOptions,
+  accessToken: string | null,
+): Promise<{ readonly status: number; readonly body: unknown }> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+
+    /** Stops the upload. */
+    const abort = (): void => {
+      request.abort();
+    };
+
+    request.open('PUT', `${BASE_PATH}${path}`);
+    request.setRequestHeader('accept', 'application/json');
+    request.setRequestHeader('content-type', 'application/octet-stream');
+
+    if (accessToken !== null) {
+      request.setRequestHeader('authorization', `Bearer ${accessToken}`);
+    }
+
+    /**
+     * Reports the bytes sent.
+     *
+     * @param event - How far it is.
+     */
+    request.upload.onprogress = (event) => {
+      options.onProgress?.(event.loaded, event.lengthComputable ? event.total : body.size);
+    };
+    /** Hands back the answer, whatever its status. */
+    request.onload = () => {
+      options.signal?.removeEventListener('abort', abort);
+
+      let parsed: unknown;
+
+      try {
+        parsed = request.responseText === '' ? undefined : JSON.parse(request.responseText);
+      } catch {
+        parsed = undefined;
+      }
+
+      resolve({ status: request.status, body: parsed });
+    };
+    /** Says the server could not be reached. */
+    request.onerror = () => {
+      options.signal?.removeEventListener('abort', abort);
+      reject(
+        new ApiError({
+          code: 'NETWORK',
+          status: 0,
+          message: translate('errors.unreachable', 'The server could not be reached'),
+        }),
+      );
+    };
+    /** Says the upload was stopped. */
+    request.onabort = () => {
+      options.signal?.removeEventListener('abort', abort);
+      reject(new DOMException('The upload was stopped', 'AbortError'));
+    };
+
+    if (options.signal?.aborted === true) {
+      reject(new DOMException('The upload was stopped', 'AbortError'));
+
+      return;
+    }
+
+    options.signal?.addEventListener('abort', abort, { once: true });
+    request.send(body);
+  });
+}
+
+/**
+ * Uploads a file as the request's body, and validates what comes back.
+ *
+ * @param path - The path below `/api/v1`.
+ * @param body - The file.
+ * @param schema - What a successful answer must satisfy.
+ * @param options - Progress and cancellation.
+ * @returns The parsed answer.
+ * @throws {ApiError} When the server refuses, cannot be reached, or the answer has another shape.
+ */
+export async function apiUpload<TSchema extends z.ZodType>(
+  path: string,
+  body: Blob,
+  schema: TSchema,
+  options: UploadOptions = {},
+): Promise<z.output<TSchema>> {
+  let answer = await sendUpload(path, body, options, session?.readAccessToken() ?? null);
+
+  if (answer.status === 401) {
+    const accessToken = await refreshAccessToken();
+
+    if (accessToken === null) {
+      throw toApiError(new Response(null, { status: answer.status }), answer.body);
+    }
+
+    answer = await sendUpload(path, body, options, accessToken);
+  }
+
+  if (answer.status < 200 || answer.status >= 300) {
+    throw failureOf(new Response(null, { status: answer.status }), answer.body);
+  }
+
+  const parsed = schema.safeParse(answer.body);
+
+  if (!parsed.success) {
+    throw new ApiError({
+      code: 'VALIDATION',
+      status: answer.status,
+      message: translate(
+        'errors.shape',
+        'The answer from {{path}} is not the shape this client expects',
+        { path },
+      ),
     });
   }
 

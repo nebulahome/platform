@@ -18,6 +18,7 @@ import {
 } from '@nebulahome/contracts';
 import { AppIcon, Button, IconButton, ModalActions } from '@nebulahome/ui';
 
+import { ContinueButton, StepHead } from '@/components/wizard-parts';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AccountStep } from '@/routes/library/add-device/account-step';
 import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
@@ -31,7 +32,7 @@ import {
 import { EditConnectionDialog } from '@/routes/library/add-device/edit-connection-dialog';
 import { OptionRows } from '@/routes/library/add-device/option-rows';
 import { AlreadyAdded, NoAnswer, TwinChoice } from '@/routes/library/add-device/outcomes';
-import { ContinueButton, DeviceSummary, StepHead } from '@/routes/library/add-device/wizard-parts';
+import { DeviceSummary } from '@/routes/library/add-device/wizard-parts';
 import { DeviceDialog, type DeviceDialogTarget } from '@/routes/library/device-dialog';
 import { DeviceIcon } from '@/routes/library/device-icon';
 import { PairingSteps } from '@/routes/library/pairing/pairing-steps';

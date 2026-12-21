@@ -83,7 +83,7 @@ export function phaseName(phase: BackupPhase): string {
  * @param location - The location.
  * @returns "//nas.local/backups/nebula", "ftp://server/backups", "/mnt/usb"…
  */
-export function targetText(location: BackupLocationView): string {
+export function targetText(location: Pick<BackupLocationView, 'target'>): string {
   const { target } = location;
   /**
    * A path inside a share or a server, with its slashes tidied.

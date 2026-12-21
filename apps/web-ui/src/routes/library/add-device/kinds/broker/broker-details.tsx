@@ -20,6 +20,7 @@ import type {
 } from '@nebulahome/contracts';
 import { AppIcon, FormMessage, toast } from '@nebulahome/ui';
 
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -36,12 +37,7 @@ import {
   type DetailsErrors,
 } from '@/routes/library/add-device/details-step';
 import { OptionRows, optionsPlacement } from '@/routes/library/add-device/option-rows';
-import {
-  ContinueButton,
-  DeviceSummary,
-  StepFooter,
-  StepHead,
-} from '@/routes/library/add-device/wizard-parts';
+import { DeviceSummary } from '@/routes/library/add-device/wizard-parts';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 
 /** How often a device just added is looked for, and how many times. */

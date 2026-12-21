@@ -1,0 +1,203 @@
+/**
+ * The backup being uploaded, kept outside its dialog: closing the dialog does not stop it, and
+ * when it ends with the dialog closed a toast says how it went.
+ *
+ * One at a time - the backup service takes one upload, like one backup, at a time.
+ */
+import { create } from 'zustand';
+
+import type { BackupArchive } from '@nebulahome/contracts';
+import { toast } from '@nebulahome/ui';
+
+import { BACKUP_QUERY_KEYS, uploadArchive } from '@/backup/api';
+import { translate } from '@/i18n/messages';
+import { toMessage } from '@/lib/error-message';
+import { formatBytes } from '@/lib/format-bytes';
+import { absoluteTime } from '@/lib/format-time';
+import { queryClient } from '@/lib/query-client';
+
+/** An upload, from its first byte to its answer. */
+export type UploadJob = {
+  readonly locationId: string;
+  readonly locationName: string;
+  readonly file: File;
+
+  /** The bytes sent so far, and of how many. */
+  readonly loaded: number;
+  readonly total: number;
+  readonly startedAt: number;
+
+  /** Sending the bytes, the backup service checking and writing them, done or stopped. */
+  readonly phase: 'sending' | 'checking' | 'done' | 'failed';
+
+  /** The backup, once written. */
+  readonly archive: BackupArchive | null;
+
+  /** Why it stopped. */
+  readonly error: unknown;
+};
+
+/** The backup to light up in its location's table, for a few seconds. */
+export type UploadHighlight = { readonly locationId: string; readonly name: string };
+
+/** What the store holds and does. */
+type UploadStore = {
+  readonly job: UploadJob | null;
+
+  /** Whether the upload's dialog is open: a toast says how it ended only when it is not. */
+  readonly isDialogOpen: boolean;
+  readonly highlight: UploadHighlight | null;
+
+  /**
+   * Starts uploading a file to a location.
+   *
+   * @param location - The location.
+   * @param location.id - Its id.
+   * @param location.name - Its name.
+   * @param file - The file.
+   */
+  readonly start: (location: { id: string; name: string }, file: File) => void;
+  readonly setDialogOpen: (isOpen: boolean) => void;
+
+  /** Forgets an upload that ended. */
+  readonly clear: () => void;
+
+  /**
+   * Lights a backup up in its location's table.
+   *
+   * @param highlight - Which, or null to put the light out.
+   */
+  readonly setHighlight: (highlight: UploadHighlight | null) => void;
+};
+
+/** How long a backup just uploaded stays lit. */
+const HIGHLIGHT_MS = 4000;
+
+/**
+ * Scrolls to a location's card and lights the backup up.
+ *
+ * @param highlight - Which.
+ */
+export function showUploaded(highlight: UploadHighlight): void {
+  useUpload.getState().setHighlight(highlight);
+  globalThis.document
+    .getElementById(`backup-location-${highlight.locationId}`)
+    ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  globalThis.setTimeout(() => {
+    useUpload.getState().setHighlight(null);
+  }, HIGHLIGHT_MS);
+}
+
+/** The upload in flight. */
+export const useUpload = create<UploadStore>((set, get) => ({
+  job: null,
+  isDialogOpen: false,
+  highlight: null,
+  /**
+   * Starts uploading a file to a location.
+   *
+   * @param location - The location.
+   * @param file - The file.
+   */
+  start: (location, file) => {
+    const startedAt = Date.now();
+
+    set({
+      job: {
+        locationId: location.id,
+        locationName: location.name,
+        file,
+        loaded: 0,
+        total: file.size,
+        startedAt,
+        phase: 'sending',
+        archive: null,
+        error: null,
+      },
+    });
+
+    /**
+     * Changes the job, if it is still this one.
+     *
+     * @param change - What changes.
+     */
+    const update = (change: Partial<UploadJob>): void => {
+      const { job } = get();
+
+      if (job?.startedAt === startedAt) {
+        set({ job: { ...job, ...change } });
+      }
+    };
+
+    void uploadArchive(location.id, file, {
+      /**
+       * Follows the bytes as they leave.
+       *
+       * @param loaded - Sent so far.
+       * @param total - Of how many.
+       */
+      onProgress: (loaded, total) => {
+        update({ loaded, total, phase: loaded >= total ? 'checking' : 'sending' });
+      },
+    }).then(
+      async (archive) => {
+        update({ phase: 'done', archive, loaded: file.size });
+        await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.archives });
+        await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
+        await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.runs });
+
+        if (!get().isDialogOpen) {
+          toast.success({
+            title: translate('backup.upload.done', 'Uploaded to {{name}}', { name: location.name }),
+            message: translate(
+              'backup.upload.doneLine',
+              '{{when}} · {{size}}, kept until you delete it.',
+              { when: absoluteTime(archive.madeAt), size: formatBytes(archive.bytes) },
+            ),
+            action: {
+              label: translate('backup.upload.showIt', 'Show it'),
+              /** Scrolls to the backup and lights it up. */
+              onSelect: () => {
+                showUploaded({ locationId: location.id, name: archive.name });
+              },
+            },
+          });
+          get().clear();
+        }
+      },
+      (error: unknown) => {
+        update({ phase: 'failed', error });
+
+        if (!get().isDialogOpen) {
+          toast.error({
+            title: translate('backup.upload.failed', 'The upload to {{name}} stopped', {
+              name: location.name,
+            }),
+            message: toMessage(error),
+          });
+          get().clear();
+        }
+      },
+    );
+  },
+  /**
+   * Says whether the dialog is open.
+   *
+   * @param isOpen - Whether it is.
+   */
+  setDialogOpen: (isOpen) => {
+    set({ isDialogOpen: isOpen });
+  },
+  /** Forgets an upload that ended. */
+  clear: () => {
+    set({ job: null });
+  },
+  /**
+   * Lights a backup up, or puts the light out.
+   *
+   * @param highlight - Which, or null.
+   */
+  setHighlight: (highlight) => {
+    set({ highlight });
+  },
+}));

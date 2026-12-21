@@ -17,6 +17,7 @@ import type {
 } from '@nebulahome/contracts';
 import { AppIcon, ChoiceCard, ChoiceCards, IconWell, Modal } from '@nebulahome/ui';
 
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import {
   addableConnections,
   connectionIcon,
@@ -26,7 +27,6 @@ import {
 import { KINDS } from '@/routes/library/add-device/kinds';
 import { BrokerFlow } from '@/routes/library/add-device/kinds/broker/flow';
 import type { BrokerOpening } from '@/routes/library/add-device/kinds/broker/props';
-import { ContinueButton, StepFooter, StepHead } from '@/routes/library/add-device/wizard-parts';
 import { BrokerMark } from '@/routes/library/brokers-page';
 import { VendorLogo } from '@/routes/library/vendor-card';
 

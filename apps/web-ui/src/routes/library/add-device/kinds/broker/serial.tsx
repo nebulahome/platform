@@ -23,6 +23,7 @@ import type {
 import { ChoiceCard, ChoiceCards, GroupLabel, IconWell, Note } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { signalled } from '@/lib/signalled';
 import { createDevice, fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
@@ -33,7 +34,6 @@ import {
   type DetailsInput,
 } from '@/routes/library/add-device/kinds/broker/broker-details';
 import type { BrokerFlowProps } from '@/routes/library/add-device/kinds/broker/props';
-import { ContinueButton, StepFooter, StepHead } from '@/routes/library/add-device/wizard-parts';
 import { EmptyLine } from '@/routes/library/broker-parts';
 import { DEFAULT_LINE, LineFields } from '@/routes/library/broker-serial/serial-dialogs';
 import { isRecognisedBy, SerialPortFields } from '@/routes/library/serial-port-fields';
