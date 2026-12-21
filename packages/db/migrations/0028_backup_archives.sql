@@ -2,7 +2,8 @@
 --
 -- The backup catalog: every archive in every location, read from its plain header, so the Backup
 -- page lists a location's backups at once and knows which other locations hold a copy. Kept
--- archives are never removed by retention. Each location keeps its space as last read, and when
+-- archives are never removed by retention, and one that is not found stays noted as missing, so it
+-- is still kept when its disk or its folder comes back. Each location keeps its space as last read, and when
 -- its archives were last listed from the location itself. Runs gain the kind `upload`: a backup
 -- uploaded from a computer.
 --
@@ -23,6 +24,7 @@ CREATE TABLE system.backup_archives (
   timescaledb_version text,
   is_readable         boolean     NOT NULL,
   is_kept             boolean     NOT NULL DEFAULT false,
+  is_missing          boolean     NOT NULL DEFAULT false,
   created_at          timestamptz NOT NULL DEFAULT now(),
   updated_at          timestamptz NOT NULL DEFAULT now(),
 

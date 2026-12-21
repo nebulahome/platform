@@ -203,7 +203,8 @@ export const backupLocations = systemSchema.table(
  * The backup catalog: every archive in every location, from its plain header.
  *
  * Written by the `backup` service only (by backups, uploads, deletes, retention and scans);
- * `api` reads it. A kept archive is never removed by retention, nor counted by it.
+ * `api` reads it. A kept archive is never removed by retention, nor counted by it; one that was
+ * not where it was is missing - listed nowhere, and kept still when it is found again.
  */
 export const backupArchives = systemSchema.table(
   'backup_archives',
@@ -222,6 +223,7 @@ export const backupArchives = systemSchema.table(
     timescaledbVersion: text('timescaledb_version'),
     isReadable: boolean('is_readable').notNull(),
     isKept: boolean('is_kept').notNull().default(false),
+    isMissing: boolean('is_missing').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
