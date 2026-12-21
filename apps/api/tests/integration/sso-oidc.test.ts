@@ -847,5 +847,8 @@ describe('OIDC end-to-end flows', () => {
     expect(activity.buckets.length).toBeGreaterThanOrEqual(1);
     expect(activity.uptimePercent24h).not.toBeNull();
     expect(activity.items.some((entry) => entry.action === 'sso.unreachable')).toBe(true);
+    // This suite signed people in through the provider: they count on one of the last 7 days.
+    expect(activity.signIns).toHaveLength(7);
+    expect(activity.signIns.reduce((sum, day) => sum + day.succeeded, 0)).toBeGreaterThan(0);
   });
 });

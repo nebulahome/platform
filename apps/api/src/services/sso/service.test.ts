@@ -129,6 +129,7 @@ function makeServiceDb(options: ServiceDbOptions): {
       leftJoin: () => chain,
       where: () => chain,
       orderBy: () => chain,
+      groupBy: () => chain,
       limit: () => Promise.resolve(nextSelect(tableName)),
       then: (
         resolve: (v: readonly Record<string, unknown>[]) => unknown,
@@ -769,7 +770,13 @@ describe('previewLocalMatches & getSsoActivity', () => {
     const mock = makeServiceDb({
       selectResults: {
         sso_providers: [[]],
+        settings: [[{ value: 'Europe/Rome' }]],
         audit_log: [
+          // Sign-ins per day: two yesterday, one refused today.
+          [
+            { day: '2026-12-19', succeeded: 2, failed: 0 },
+            { day: '2026-12-20', succeeded: 0, failed: 1 },
+          ],
           [
             {
               id: '00000000-0000-4000-8000-000000000801',
@@ -794,5 +801,13 @@ describe('previewLocalMatches & getSsoActivity', () => {
     const activity = await getSsoActivity(mock.db, { limit: 20, filter: 'all' }, NOW);
     expect(activity.items).toHaveLength(1);
     expect(activity.items[0]?.details).toEqual({ label: 'Acme' });
+    expect(activity.signIns).toHaveLength(7);
+    expect(activity.signIns.at(-1)?.day).toBe(
+      new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome' }).format(NOW),
+    );
+    expect(activity.signIns.find((day) => day.day === '2026-12-19')?.succeeded).toBe(2);
+    expect(
+      activity.signIns.filter((day) => day.succeeded + day.failed === 0).length,
+    ).toBeGreaterThanOrEqual(4);
   });
 });

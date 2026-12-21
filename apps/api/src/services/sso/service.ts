@@ -18,6 +18,7 @@ import {
   SSO_HEALTH_ACTIVITY_BARS,
   SSO_HEALTH_BUCKET_SECONDS,
   SSO_HEALTH_OVERVIEW_BARS,
+  SSO_SIGN_IN_DAYS,
   ValidationError,
   type Identity,
   type SsoAccessGroup,
@@ -32,6 +33,7 @@ import {
   type SsoCounts,
   type SsoEligibleRole,
   type SsoHealthSample,
+  type SsoSignInDay,
   type SsoHealthStatus,
   type SsoKnownGroup,
   type SsoLastSyncResult,
@@ -138,10 +140,15 @@ const EXTRA_ACTIVITY_ACTIONS = [
 ] as const;
 
 /** Audit actions classified as `'problems'` inside the SSO activity feed. */
-const PROBLEM_ACTIVITY_ACTIONS = new Set(['sso.unreachable', 'sso.user_reverify']);
+const PROBLEM_ACTIVITY_ACTIONS = new Set([
+  'sso.unreachable',
+  'sso.provider_down',
+  'sso.user_reverify',
+]);
 
 /** Audit actions classified as `'accounts'` inside the SSO activity feed. */
 const ACCOUNT_ACTIVITY_ACTIONS = new Set([
+  'sso.identity_queue',
   'sso.user_create',
   'sso.user_deactivate',
   'sso.user_reactivate',
@@ -429,28 +436,27 @@ async function readHealthBuckets24h(
   return { buckets, uptimePercent24h };
 }
 
+/** How long one overview bar covers: the 24 hours of buckets spread over its bars. */
+const OVERVIEW_BAR_MS =
+  ((SSO_HEALTH_ACTIVITY_BARS * SSO_HEALTH_BUCKET_SECONDS) / SSO_HEALTH_OVERVIEW_BARS) * 1_000;
+
 /**
- * Rolls up 20-minute buckets into at most 18 bars (4 buckets per bar) for the overview card.
+ * Rolls up 20-minute buckets into bars of {@link OVERVIEW_BAR_MS} for the overview card, grouped
+ * by the clock rather than by count, so a gap in the samples stays a gap in time.
  *
  * @param buckets - Ascending 20-minute buckets.
- * @returns Rolled-up bars capped at `SSO_HEALTH_OVERVIEW_BARS`.
+ * @returns One bar per window holding any sample, each dated at its window's start.
  */
 function rollupOverviewBars(buckets: readonly SsoHealthSample[]): SsoHealthSample[] {
-  if (buckets.length <= SSO_HEALTH_OVERVIEW_BARS) {
-    return [...buckets];
+  const windows = new Map<number, SsoHealthSample[]>();
+
+  for (const bucket of buckets) {
+    const start =
+      Math.floor(new Date(bucket.bucketAt).getTime() / OVERVIEW_BAR_MS) * OVERVIEW_BAR_MS;
+    windows.set(start, [...(windows.get(start) ?? []), bucket]);
   }
 
-  const bars: SsoHealthSample[] = [];
-  const groupSize = Math.ceil(buckets.length / SSO_HEALTH_OVERVIEW_BARS);
-
-  for (let index = 0; index < buckets.length; index += groupSize) {
-    const slice = buckets.slice(index, index + groupSize);
-    const first = slice[0];
-
-    if (first === undefined) {
-      continue;
-    }
-
+  const bars = [...windows.entries()].map(([start, slice]): SsoHealthSample => {
     let okCount = 0;
     let failCount = 0;
     let latencySum = 0;
@@ -471,15 +477,15 @@ function rollupOverviewBars(buckets: readonly SsoHealthSample[]): SsoHealthSampl
       }
     }
 
-    bars.push({
-      bucketAt: first.bucketAt,
+    return {
+      bucketAt: new Date(start),
       status: computeBucketStatus(okCount, failCount),
       okCount,
       failCount,
       latencyMs: latencyCount === 0 ? null : Math.round(latencySum / latencyCount),
       lastError,
-    });
-  }
+    };
+  });
 
   return bars.slice(-SSO_HEALTH_OVERVIEW_BARS);
 }
@@ -2439,6 +2445,73 @@ function classifyActivityRow(
 }
 
 /**
+ * Reads the day, `YYYY-MM-DD`, a moment falls on in a time zone.
+ *
+ * @param moment - The moment.
+ * @param zone - An IANA time zone.
+ * @returns The calendar day there.
+ */
+function dayIn(moment: Date, zone: string): string {
+  // en-CA writes dates as YYYY-MM-DD.
+  return new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(moment);
+}
+
+/**
+ * Counts the sign-ins through the provider on each of the last {@link SSO_SIGN_IN_DAYS} days of
+ * the house's calendar, days without any included. People asking to come in are not failures.
+ *
+ * @param db - Database handle.
+ * @param now - The current moment.
+ * @returns The days, oldest first.
+ */
+async function readSignInDays(db: Pick<Database, 'select'>, now: Date): Promise<SsoSignInDay[]> {
+  const [zoneRow] = await db
+    .select({ value: schema.system.settings.value })
+    .from(schema.system.settings)
+    .where(eq(schema.system.settings.key, 'house.timezone'))
+    .limit(1);
+  let zone = typeof zoneRow?.value === 'string' ? zoneRow.value : 'UTC';
+
+  try {
+    dayIn(now, zone);
+  } catch {
+    zone = 'UTC';
+  }
+
+  const today = dayIn(now, zone);
+  const todayUtc = Date.parse(`${today}T00:00:00Z`);
+  const days = [...Array.from({ length: SSO_SIGN_IN_DAYS }).keys()].map((index) =>
+    new Date(todayUtc - (SSO_SIGN_IN_DAYS - 1 - index) * 86_400_000).toISOString().slice(0, 10),
+  );
+  // A day more than the window, so the first day is whole in any zone.
+  const since = new Date(now.getTime() - (SSO_SIGN_IN_DAYS + 1) * 86_400_000);
+  const day = sql<string>`to_char(${schema.system.auditLog.time} AT TIME ZONE ${zone}, 'YYYY-MM-DD')`;
+  const rows = await db
+    .select({
+      day,
+      succeeded: sql<number>`(count(*) FILTER (WHERE ${schema.system.auditLog.action} = 'sso.login' AND ${schema.system.auditLog.result} = 'success'))::int`,
+      failed: sql<number>`(count(*) FILTER (WHERE ${schema.system.auditLog.action} = 'sso.login_failure' AND coalesce(${schema.system.auditLog.details}->>'reason', '') <> 'pending_approval'))::int`,
+    })
+    .from(schema.system.auditLog)
+    .where(
+      and(
+        inArray(schema.system.auditLog.action, ['sso.login', 'sso.login_failure']),
+        gte(schema.system.auditLog.time, since),
+      ),
+    )
+    // By position: the day's expression carries the zone as a parameter, which Postgres would not
+    // match against a second copy of it.
+    .groupBy(sql`1`);
+  const byDay = new Map(rows.map((row) => [row.day, row]));
+
+  return days.map((key) => ({
+    day: key,
+    succeeded: byDay.get(key)?.succeeded ?? 0,
+    failed: byDay.get(key)?.failed ?? 0,
+  }));
+}
+
+/**
  * Reads the 72-bucket 24-hour health strip and cursor-paginated SSO/lifecycle audit activity feed.
  *
  * @param db - Database handle.
@@ -2456,13 +2529,18 @@ export async function getSsoActivity(
     provider !== null
       ? await readHealthBuckets24h(db, provider.id, now)
       : { buckets: [] as SsoHealthSample[], uptimePercent24h: null };
+  const signIns = await readSignInDays(db, now);
 
   const baseActionFilter = or(
     sql`${schema.system.auditLog.action} LIKE 'sso.%'`,
     inArray(schema.system.auditLog.action, [...EXTRA_ACTIVITY_ACTIONS]),
   );
 
-  const conditions = [baseActionFilter];
+  const conditions = [
+    baseActionFilter,
+    // Someone waiting who tries again is not news: sso.identity_queue said it once.
+    sql`NOT (${schema.system.auditLog.action} = 'sso.login_failure' AND coalesce(${schema.system.auditLog.details}->>'reason', '') = 'pending_approval')`,
+  ];
 
   if (query.filter === 'problems') {
     conditions.push(
@@ -2539,6 +2617,7 @@ export async function getSsoActivity(
 
   return {
     buckets: health.buckets,
+    signIns,
     uptimePercent24h: health.uptimePercent24h,
     unreachableSince: provider?.unreachableSince ?? null,
     items,

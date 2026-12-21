@@ -39,6 +39,9 @@ export const SSO_HEALTH_OVERVIEW_BARS = 18;
 /** Number of 20-minute buckets returned in the 24-hour activity health strip. */
 export const SSO_HEALTH_ACTIVITY_BARS = 72;
 
+/** Days of sign-ins counted for the activity chart, today included. */
+export const SSO_SIGN_IN_DAYS = 7;
+
 /** Username pattern matching the `auth.users` database constraint for SSO provisioning. */
 export const SSO_USERNAME_PATTERN = /^[a-z0-9][a-z0-9._-]{1,31}$/u;
 
@@ -1433,9 +1436,27 @@ export const ssoActivityQuerySchema = pageQuerySchema.extend({
 /** Query parameters accepted by `GET /api/v1/sso/activity`. */
 export type SsoActivityQuery = z.output<typeof ssoActivityQuerySchema>;
 
+/** Sign-ins through the provider on one day of the house's calendar. */
+export const ssoSignInDaySchema = z.object({
+  /** The day, `YYYY-MM-DD`, in the house's time zone. */
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+
+  /** Sign-ins that opened a session. */
+  succeeded: z.int().min(0),
+
+  /** Sign-ins refused (a wrong password, someone not let in, the provider down); not those waiting. */
+  failed: z.int().min(0),
+});
+
+/** Sign-ins through the provider on one day of the house's calendar. */
+export type SsoSignInDay = z.output<typeof ssoSignInDaySchema>;
+
 /** What `GET /api/v1/sso/activity` answers. */
 export const ssoActivityResponseSchema = z.object({
   buckets: z.array(ssoHealthSampleSchema).max(SSO_HEALTH_ACTIVITY_BARS),
+
+  /** The last {@link SSO_SIGN_IN_DAYS} days, oldest first, days without sign-ins included. */
+  signIns: z.array(ssoSignInDaySchema).max(SSO_SIGN_IN_DAYS),
   uptimePercent24h: z.number().min(0).max(100).nullable(),
   unreachableSince: timestampSchema.nullable(),
   items: z.array(ssoActivityEntrySchema),
