@@ -15,6 +15,7 @@ import {
   integer,
   jsonb,
   pgSchema,
+  primaryKey,
   smallint,
   text,
   timestamp,
@@ -182,6 +183,10 @@ export const backupLocations = systemSchema.table(
     lastResult: text('last_result'),
     lastError: text('last_error'),
     lastSuccessAt: timestamp('last_success_at', { withTimezone: true }),
+    freeBytes: bigint('free_bytes', { mode: 'number' }),
+    totalBytes: bigint('total_bytes', { mode: 'number' }),
+    spaceCheckedAt: timestamp('space_checked_at', { withTimezone: true }),
+    scannedAt: timestamp('scanned_at', { withTimezone: true }),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -191,6 +196,38 @@ export const backupLocations = systemSchema.table(
       .on(table.kind)
       .where(sql`kind = 'system'`),
     index('backup_locations_created_by_idx').on(table.createdBy),
+  ],
+);
+
+/**
+ * The backup catalog: every archive in every location, from its plain header.
+ *
+ * Written by the `backup` service only (by backups, uploads, deletes, retention and scans);
+ * `api` reads it. A kept archive is never removed by retention, nor counted by it.
+ */
+export const backupArchives = systemSchema.table(
+  'backup_archives',
+  {
+    locationId: uuid('location_id')
+      .notNull()
+      .references(() => backupLocations.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    bytes: bigint('bytes', { mode: 'number' }).notNull(),
+    madeAt: timestamp('made_at', { withTimezone: true }).notNull(),
+    sections: text('sections').array().notNull(),
+    keyId: text('key_id'),
+    platformVersion: text('platform_version'),
+    schemaVersion: integer('schema_version'),
+    schemaHash: text('schema_hash'),
+    timescaledbVersion: text('timescaledb_version'),
+    isReadable: boolean('is_readable').notNull(),
+    isKept: boolean('is_kept').notNull().default(false),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.locationId, table.name] }),
+    index('backup_archives_name_idx').on(table.name),
   ],
 );
 
