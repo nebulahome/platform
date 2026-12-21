@@ -47,41 +47,36 @@ const SSO_COMPLETE_PAGE = '/sign-in/sso';
 const SSO_TEST_RESULT_PAGE = '/settings/people/sso';
 
 /**
- * Resolves the canonical OIDC callback URI from `provider.publicUrl` or, when unset, from request
- * forwarding headers.
+ * Resolves the canonical OIDC callback URI from `provider.publicUrl` or, when unset, from
+ * Fastify's proxy-validated `request.protocol` and `request.host` (governed by `TrustedProxies`).
+ *
+ * Raw `X-Forwarded-Proto` and `X-Forwarded-Host` headers are never trusted directly so spoofed
+ * forwarding headers from untrusted peers cannot redirect authorization codes elsewhere.
  *
  * @param publicUrl - Configured canonical base URL on `auth.sso_providers`, or `null`.
  * @param request - Incoming Fastify request metadata.
- * @param request.headers - Request headers map.
- * @param request.protocol - Transport protocol reported by Fastify.
+ * @param request.protocol - Transport protocol validated by Fastify (`http` or `https`).
+ * @param request.host - Host (including optional port) validated by Fastify.
  * @returns Validated callback URI ending in `/api/v1/auth/sso/callback`.
- * @throws {ValidationError} When neither a public URL nor a safe host header is available.
+ * @throws {ValidationError} When neither a public URL nor a valid host is available.
  */
 export function resolveOidcRedirectUri(
   publicUrl: string | null,
-  request: { readonly headers: Readonly<Record<string, unknown>>; readonly protocol?: string },
+  request: { readonly protocol: string; readonly host: string },
 ): string {
   if (publicUrl !== null && publicUrl.trim().length > 0) {
     return `${publicUrl.trim().replace(/\/+$/u, '')}/api/v1/auth/sso/callback`;
   }
 
-  const forwardedProto = request.headers['x-forwarded-proto'];
-  const protoCandidate =
-    typeof forwardedProto === 'string' ? forwardedProto.split(',')[0]?.trim() : undefined;
-  const proto =
-    protoCandidate === 'https' || protoCandidate === 'http'
-      ? protoCandidate
-      : (request.protocol ?? 'http');
-
-  const rawHost = request.headers['x-forwarded-host'] ?? request.headers['host'];
-  const host = typeof rawHost === 'string' ? rawHost.split(',')[0]?.trim() : undefined;
+  const proto = request.protocol === 'https' ? 'https' : 'http';
+  const host = request.host.trim();
 
   if (
-    host === undefined ||
     host.length === 0 ||
     host.includes('/') ||
     host.includes('@') ||
-    host.includes(' ')
+    host.includes(' ') ||
+    host.includes(',')
   ) {
     throw new ValidationError('Set the public URL before starting single sign-on', {
       details: { reason: 'missing_public_url' },

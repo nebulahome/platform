@@ -8,7 +8,7 @@
  * `system.audit_log` is never rewritten, and the losing account is soft-deleted with
  * `merged_into = winnerUserId` and all credentials/sessions revoked.
  */
-import { and, count, eq, isNull, ne } from 'drizzle-orm';
+import { and, count, eq, isNull, ne, or } from 'drizzle-orm';
 
 import { newTraceId } from '@nebulahome/bus';
 import {
@@ -638,7 +638,10 @@ async function mergeSsoIdentities(
     .where(
       and(
         eq(schema.auth.ssoIdentities.conflictUserId, loserUserId),
-        ne(schema.auth.ssoIdentities.userId, winnerUserId),
+        or(
+          isNull(schema.auth.ssoIdentities.userId),
+          ne(schema.auth.ssoIdentities.userId, winnerUserId),
+        ),
       ),
     );
   await tx

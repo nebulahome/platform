@@ -10,8 +10,10 @@ import { createLogger } from '@nebulahome/logging';
 
 import { Authenticator } from '../auth/authenticator.js';
 import { ChallengeStore } from '../auth/challenges.js';
+import { hashPassword } from '../auth/password.js';
 import type * as PasswordModule from '../auth/password.js';
 import { ReauthStore } from '../auth/reauth.js';
+import { signAccessToken } from '../auth/tokens.js';
 import { apiEnvSchema } from '../config.js';
 import type { ApiContext } from '../context.js';
 import { loggedPath } from '../http/errors.js';
@@ -483,5 +485,252 @@ describe('public SSO routes', () => {
 
     expect(statuses.slice(0, 10).every((status) => status === 200)).toBe(true);
     expect(statuses[10]).toBe(429);
+  });
+
+  it('POST /auth/sso/start ignores spoofed X-Forwarded-Host and X-Forwarded-Proto from untrusted peers', async () => {
+    const db = sequentialDb([[oidcProviderRow({ publicUrl: null })]]);
+    const { server, context } = await createTestApp(db);
+    const authUrlSpy = vi.spyOn(context.sso.oidc, 'createAuthorizationUrl').mockResolvedValue({
+      authorizationUrl: 'https://idp.example.test/authorize',
+      flowId: 'flow-test-1',
+      expiresAt: new Date('2026-12-20T12:10:00Z'),
+    });
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/auth/sso/start',
+      remoteAddress: '203.0.113.10',
+      headers: {
+        host: 'home.local:8080',
+        'x-forwarded-host': 'evil.example.test',
+        'x-forwarded-proto': 'https',
+      },
+      payload: {
+        browserTokenHash: sha256Hex('d'.repeat(40)),
+        returnTo: '/settings',
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(authUrlSpy).toHaveBeenCalledOnce();
+    expect(authUrlSpy.mock.calls[0]?.[1].redirectUri).toBe(
+      'http://home.local:8080/api/v1/auth/sso/callback',
+    );
+  });
+
+  it('POST /auth/login blocks non-owner relink hybrid users normally and during outage', async () => {
+    const now = new Date('2026-12-20T12:10:00Z');
+    const outageSince = new Date('2026-12-20T12:00:00Z');
+    const hybridUserRow = {
+      id: USER_ID,
+      username: 'carol',
+      email: 'carol@example.test',
+      displayName: 'Carol',
+      passwordHash: await hashPassword('valid-hybrid-password'),
+      roleId: ROLE_MEMBER_ID,
+      roleKey: 'member',
+      locale: null,
+      timezone: 'UTC',
+      isActive: true,
+      deactivatedBy: null,
+      mustChangePassword: false,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+    };
+    const relinkIdentity = {
+      id: '00000000-0000-4000-8000-000000000197',
+      externalId: 'sub-carol',
+      status: 'relink',
+      providerRefreshToken: null,
+    };
+
+    const normalDb = sequentialDb([
+      [hybridUserRow],
+      [oidcProviderRow({ allowLocalCredentials: true })],
+      [relinkIdentity],
+      [{ failedLoginCount: 1, lockedUntil: null }],
+      [],
+    ]);
+    const normalApp = await createTestApp(normalDb, now);
+    const normalRes = await normalApp.server.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username: 'carol', password: 'valid-hybrid-password' },
+    });
+    expect(normalRes.statusCode).toBe(401);
+    expect(normalRes.json()).toMatchObject({
+      error: {
+        code: 'AUTHENTICATION',
+        message: 'Username or password is not correct',
+      },
+    });
+    await normalApp.server.close();
+    activeServer = undefined;
+
+    const outageDb = sequentialDb([
+      [hybridUserRow],
+      [oidcProviderRow({ allowLocalCredentials: true, unreachableSince: outageSince })],
+      [relinkIdentity],
+      [],
+    ]);
+    const outageApp = await createTestApp(outageDb, now);
+    const outageRes = await outageApp.server.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username: 'carol', password: 'valid-hybrid-password' },
+    });
+    expect(outageRes.statusCode).toBe(401);
+    expect(outageRes.json()).toMatchObject({
+      error: {
+        code: 'AUTHENTICATION',
+        details: { reason: 'provider_unreachable' },
+      },
+    });
+  });
+
+  it('POST /auth/login hybrid LDAP fallback uses targeted lookup and returns 401 provider_unreachable on failure', async () => {
+    const now = new Date('2026-12-20T12:10:00Z');
+    const hybridPassword = 'valid-ldap-hybrid-password';
+    const userRow = {
+      id: USER_ID,
+      username: 'dave',
+      email: 'dave@example.test',
+      displayName: 'Dave',
+      passwordHash: await hashPassword(hybridPassword),
+      roleId: ROLE_MEMBER_ID,
+      roleKey: 'member',
+      locale: null,
+      timezone: 'UTC',
+      isActive: true,
+      deactivatedBy: null,
+      mustChangePassword: false,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+    };
+    const identityRow = {
+      id: '00000000-0000-4000-8000-000000000196',
+      externalId: 'ext-dave',
+      status: 'linked',
+      providerRefreshToken: null,
+    };
+    const db = sequentialDb([
+      [userRow],
+      [ldapProviderRow({ allowLocalCredentials: true })],
+      [identityRow],
+      [], // access groups
+      [], // audit
+    ]);
+    const { server, context } = await createTestApp(db, now);
+    vi.spyOn(context.sso.ldap, 'verifyUserCredentials').mockResolvedValue({
+      ok: false,
+      reason: 'invalid_credentials',
+    });
+    const listSpy = vi.spyOn(context.sso.ldap, 'listDirectoryUsers');
+    const lookupSpy = vi
+      .spyOn(context.sso.ldap, 'lookupDirectoryUserByExternalId')
+      .mockRejectedValue(new Error('LDAP timeout'));
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username: 'dave', password: hybridPassword },
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({
+      error: {
+        code: 'AUTHENTICATION',
+        details: { reason: 'provider_unreachable' },
+      },
+    });
+    expect(lookupSpy).toHaveBeenCalledOnce();
+    expect(listSpy).not.toHaveBeenCalled();
+  });
+
+  it('POST /auth/refresh revokes non-owner SSO session during outage and rejects its access token immediately', async () => {
+    const now = new Date('2026-12-20T12:10:00Z');
+    const outageSince = new Date('2026-12-20T12:00:00Z');
+    const sessionId = '00000000-0000-4000-8000-000000000188';
+    const refreshRow = {
+      id: '00000000-0000-4000-8000-000000000189',
+      sessionId,
+      userId: USER_ID,
+      issuedAt: new Date('2026-12-20T11:50:00Z'),
+      expiresAt: new Date('2026-12-21T12:00:00Z'),
+      usedAt: null,
+      revokedAt: null,
+      sessionRevokedAt: null,
+      sessionExpiresAt: new Date('2026-12-21T12:00:00Z'),
+      authMethod: 'oidc',
+    };
+    const userRow = {
+      id: USER_ID,
+      username: 'eve',
+      email: 'eve@example.test',
+      displayName: 'Eve',
+      passwordHash: '',
+      roleId: ROLE_MEMBER_ID,
+      roleKey: 'member',
+      locale: null,
+      timezone: 'UTC',
+      isActive: true,
+      deactivatedBy: null,
+      mustChangePassword: false,
+      failedLoginCount: 0,
+      lockedUntil: null,
+      lastLoginAt: null,
+      createdAt: new Date('2026-12-01T00:00:00Z'),
+    };
+    const identityRow = {
+      id: '00000000-0000-4000-8000-000000000195',
+      externalId: 'sub-eve',
+      status: 'linked',
+      providerRefreshToken: null,
+    };
+    const db = sequentialDb([
+      [refreshRow], // findRefreshToken
+      [userRow], // findUserById
+      [oidcProviderRow({ unreachableSince: outageSince })], // loadSsoProvider
+      [identityRow], // findUserSsoIdentityForProvider
+      [], // revokeSession update sessions
+      [], // revokeSession update refresh_tokens
+    ]);
+    const { server, context } = await createTestApp(db, now);
+    const closeSpy = vi.fn();
+    context.wsRegistry.register(USER_ID, { close: closeSpy }, sessionId);
+    context.reauth.markConfirmed(sessionId);
+
+    const token = await signAccessToken(
+      {
+        userId: USER_ID,
+        sessionId,
+        username: 'eve',
+        role: 'member',
+        permissions: [],
+      },
+      context.jwtSecret,
+      () => now,
+    );
+
+    const response = await server.inject({
+      method: 'POST',
+      url: '/api/v1/auth/refresh',
+      payload: { refreshToken: 'r'.repeat(40) },
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(response.json()).toMatchObject({
+      error: {
+        code: 'AUTHENTICATION',
+        details: { reason: 'provider_unreachable' },
+      },
+    });
+    expect(context.reauth.isValid(sessionId)).toBe(false);
+    expect(closeSpy).toHaveBeenCalledOnce();
+    await expect(context.authenticator.authenticate(token)).rejects.toThrow();
   });
 });

@@ -307,7 +307,81 @@ export function openLdapRuntimeConfig(rawConfig: unknown, secretsKey: Buffer): L
 }
 
 /**
- * Validates and seals a provider configuration input while preserving omitted stored secrets.
+ * Computes a normalized `scheme://host:port` key for non-special `ldap:`/`ldaps:` URLs.
+ *
+ * Node's WHATWG `URL.origin` evaluates to the literal string `"null"` for non-special schemes,
+ * so comparing protocol, lowercase hostname, and effective port is required to distinguish hosts.
+ *
+ * @param rawUrl - Candidate LDAP or LDAPS server URL.
+ * @returns Canonical origin key, or `null` when parsing fails.
+ */
+function ldapOriginKey(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+
+    if (parsed.protocol !== 'ldaps:' && parsed.protocol !== 'ldap:') {
+      return null;
+    }
+
+    const effectivePort =
+      parsed.port.length > 0 ? parsed.port : parsed.protocol === 'ldaps:' ? '636' : '389';
+
+    return `${parsed.protocol}//${parsed.hostname.toLowerCase()}:${effectivePort}`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Checks whether two OIDC configs target the exact same issuer URL and client identifier.
+ *
+ * @param nextIssuer - Candidate issuer URL.
+ * @param nextClientId - Candidate client id.
+ * @param previous - Stored OIDC config to compare against.
+ * @returns True only when normalized issuer href and client id both match.
+ */
+function isSameOidcTarget(
+  nextIssuer: string,
+  nextClientId: string,
+  previous: StoredOidcConfig,
+): boolean {
+  try {
+    return (
+      new URL(nextIssuer).href === new URL(previous.issuer).href &&
+      nextClientId === previous.clientId
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Checks whether two LDAP configs target the exact same server origin and service bind DN.
+ *
+ * @param nextServerUrl - Candidate LDAP/LDAPS server URL.
+ * @param nextBindDn - Candidate service bind DN.
+ * @param previous - Stored LDAP config to compare against.
+ * @returns True only when canonical server origin and bind DN both match.
+ */
+function isSameLdapTarget(
+  nextServerUrl: string,
+  nextBindDn: string,
+  previous: StoredLdapConfig,
+): boolean {
+  const nextOrigin = ldapOriginKey(nextServerUrl);
+  const previousOrigin = ldapOriginKey(previous.serverUrl);
+
+  return (
+    nextOrigin !== null &&
+    previousOrigin !== null &&
+    nextOrigin === previousOrigin &&
+    nextBindDn === previous.bindDn
+  );
+}
+
+/**
+ * Validates and seals a provider configuration input while preserving omitted stored secrets only
+ * when the destination host/issuer and principal match the existing stored provider.
  *
  * @param input - Validated write payload from connection save, activate, or switch.
  * @param existingRawConfig - Existing stored config (or `null` when configuring for the first time).
@@ -345,10 +419,14 @@ export function sealProviderConfigInput(
 
   if (input.kind === 'oidc') {
     const previousOidc = previous?.kind === 'oidc' ? previous : null;
+    const preserveOidcSecret =
+      previousOidc !== null && isSameOidcTarget(input.issuer, input.clientId, previousOidc);
     const clientSecret =
       input.clientSecret !== undefined
         ? sealSecret(input.clientSecret, secretsKey)
-        : (previousOidc?.clientSecret ?? null);
+        : preserveOidcSecret
+          ? previousOidc.clientSecret
+          : null;
 
     return {
       kind: 'oidc',
@@ -371,10 +449,14 @@ export function sealProviderConfigInput(
   }
 
   const previousLdap = previous?.kind === 'ldap' ? previous : null;
+  const preserveLdapSecret =
+    previousLdap !== null && isSameLdapTarget(input.serverUrl, input.bindDn, previousLdap);
   const bindPassword =
     input.bindPassword !== undefined
       ? sealSecret(input.bindPassword, secretsKey)
-      : (previousLdap?.bindPassword ?? null);
+      : preserveLdapSecret
+        ? previousLdap.bindPassword
+        : null;
 
   if ((options.requireLdapBindPassword ?? true) && bindPassword === null) {
     throw new ValidationError('LDAP bind password is required', {
@@ -703,7 +785,7 @@ export class SsoHealthMonitor {
       .where(
         and(
           eq(schema.auth.ssoIdentities.providerId, providerId),
-          inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify']),
+          inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify', 'relink']),
           isNull(schema.auth.users.deletedAt),
           ne(schema.auth.roles.key, 'owner'),
         ),

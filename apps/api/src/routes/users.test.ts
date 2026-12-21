@@ -3,6 +3,7 @@
  * more than they hold, a second factor already on is not quietly replaced, and a personal access
  * token does not change how its own account signs in.
  */
+import { getTableName, type Table } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -293,5 +294,158 @@ describe('SSO and owner lifecycle user endpoints', () => {
     });
 
     expect(response.statusCode).toBe(401);
+  });
+
+  it('refuses changing role on an SSO-mapped non-owner user but allows keeping the current role', async () => {
+    const memberRoleId = '00000000-0000-4000-8000-0000000000bb';
+    const adminRoleId = '00000000-0000-4000-8000-0000000000bc';
+    const providerId = '00000000-0000-4000-8000-000000000301';
+
+    server = await buildTestServer(
+      true,
+      databaseAnswering(
+        [{ id: adminRoleId }], // requireAssignableRoleId
+        [{ key: 'entity:read', scope: '*' }], // role permissions
+        [{ providerId, roleId: memberRoleId, roleKey: 'member' }], // ssoLinkRows
+        [{ id: '00000000-0000-4000-8000-000000000305' }], // ssoRoleMappings
+      ),
+    );
+
+    const refused = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/users/${OTHER_USER}`,
+      headers: { authorization: await bearer('user:manage', 'entity:read') },
+      payload: { role: 'admin' },
+    });
+
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
+      error: {
+        code: 'CONFLICT',
+        details: { reason: 'role_managed_by_sso' },
+      },
+    });
+
+    await server.close();
+    server = await buildTestServer(
+      true,
+      databaseAnswering(
+        [{ id: memberRoleId }], // requireAssignableRoleId
+        [{ key: 'entity:read', scope: '*' }], // role permissions
+        [{ providerId, roleId: memberRoleId, roleKey: 'member' }], // ssoLinkRows (unchanged roleId)
+        [], // update users returning (none -> 404 past SSO conflict check)
+      ),
+    );
+
+    const unchanged = await server.inject({
+      method: 'PATCH',
+      url: `/api/v1/users/${OTHER_USER}`,
+      headers: { authorization: await bearer('user:manage', 'entity:read') },
+      payload: { displayName: 'Same Role', role: 'member' },
+    });
+
+    expect(unchanged.statusCode).toBe(404);
+  });
+
+  it('pauses enabled automations created by a deleted user with creator_deactivated', async () => {
+    const updates: { readonly table: string; readonly values: Record<string, unknown> }[] = [];
+    const autoId = '00000000-0000-4000-8000-000000000401';
+    const makeTx = () => ({
+      select: () => {
+        const chain: Record<string, unknown> = {
+          from: () => chain,
+          innerJoin: () => chain,
+          where: () => chain,
+          for: () => Promise.resolve([]),
+          limit: () => Promise.resolve([]),
+          then: (resolve: (value: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+        };
+
+        return chain;
+      },
+      update: (table: Table) => {
+        const tableName = getTableName(table);
+
+        return {
+          set: (values: Record<string, unknown>) => {
+            updates.push({ table: tableName, values });
+            const chain: Record<string, unknown> = {
+              where: () => chain,
+              returning: () => {
+                if (tableName === 'users') {
+                  return Promise.resolve([{ id: OTHER_USER, username: 'alice' }]);
+                }
+
+                if (tableName === 'automations') {
+                  return Promise.resolve([{ id: autoId }]);
+                }
+
+                return Promise.resolve([]);
+              },
+              then: (resolve: (value: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+            };
+
+            return chain;
+          },
+        };
+      },
+      insert: () => ({
+        values: () => ({
+          returning: () => Promise.resolve([]),
+          then: (resolve: (value: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+        }),
+      }),
+      delete: () => {
+        const chain: Record<string, unknown> = {
+          where: () => chain,
+          returning: () => Promise.resolve([]),
+          then: (resolve: (value: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+        };
+
+        return chain;
+      },
+    });
+    const tx = makeTx();
+    const db = {
+      ...tx,
+      transaction: async <T>(work: (handle: typeof tx) => Promise<T>): Promise<T> => work(tx),
+    };
+
+    server = await buildTestServer(true, db as unknown as Parameters<typeof buildTestServer>[1]);
+
+    const response = await server.inject({
+      method: 'DELETE',
+      url: `/api/v1/users/${OTHER_USER}`,
+      headers: { authorization: await bearer('user:manage') },
+    });
+
+    expect(response.statusCode).toBe(204);
+    expect(
+      updates.some(
+        (entry) =>
+          entry.table === 'automations' &&
+          entry.values['isEnabled'] === false &&
+          entry.values['pausedReason'] === 'creator_deactivated',
+      ),
+    ).toBe(true);
+  });
+
+  it('rate-limits confirmPassword-protected user routes', async () => {
+    server = await buildTestServer(true, databaseAnswering(Array.from({ length: 12 }, () => [])));
+    const authHeader = await bearer('user:manage');
+    const statuses: number[] = [];
+
+    for (let i = 0; i < 11; i += 1) {
+      const response = await server.inject({
+        method: 'DELETE',
+        url: `/api/v1/users/${OTHER_USER}/local-password`,
+        headers: { authorization: authHeader },
+        payload: {},
+      });
+      statuses.push(response.statusCode);
+    }
+
+    expect(statuses.slice(0, 10).every((status) => status === 403)).toBe(true);
+    expect(statuses[10]).toBe(429);
   });
 });

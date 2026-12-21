@@ -1563,7 +1563,7 @@ export async function setHybridCredentials(
       .where(
         and(
           eq(schema.auth.ssoIdentities.providerId, provider.id),
-          inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify']),
+          inArray(schema.auth.ssoIdentities.status, ['linked', 'reverify', 'relink']),
           isNull(schema.auth.users.deletedAt),
           ne(schema.auth.roles.key, 'owner'),
         ),
@@ -1624,6 +1624,7 @@ export async function setHybridCredentials(
   context.reauth.clearMany(txOutcome.revokedSessionIds);
 
   for (const sessionId of txOutcome.revokedSessionIds) {
+    context.authenticator.rejectSession(sessionId, now);
     context.wsRegistry.closeSession(sessionId);
   }
 
@@ -2125,6 +2126,7 @@ export async function unlinkSsoUser(
   context.reauth.clearMany(txOutcome.revokedSessionIds);
 
   for (const sessionId of txOutcome.revokedSessionIds) {
+    context.authenticator.rejectSession(sessionId, now);
     context.wsRegistry.closeSession(sessionId);
   }
 

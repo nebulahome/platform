@@ -48,6 +48,9 @@ type UserTokenCutoff = {
 /** Safety cap on remembered per-user revocation timestamps. */
 const MAX_USER_CUTOFFS = 10_000;
 
+/** Safety cap on remembered per-session revocation timestamps. */
+const MAX_REVOKED_SESSIONS = 10_000;
+
 /** What the authenticator needs to do its work. */
 export type AuthenticatorOptions = {
   /** The database, for personal access tokens. */
@@ -102,6 +105,12 @@ export class Authenticator {
    * {@link ACCESS_TOKEN_TTL_MS} are pruned because those tokens have already expired.
    */
   readonly #perUserCutoffs = new Map<string, UserTokenCutoff>();
+
+  /**
+   * Per-session revocations keyed by `sid` storing revocation time in epoch milliseconds.
+   * Entries older than {@link ACCESS_TOKEN_TTL_MS} are pruned because those tokens have expired.
+   */
+  readonly #revokedSessions = new Map<string, number>();
 
   /** Identities derived from tokens carrying the `mcp` claim for forced password change. */
   readonly #mustChangePasswordTokens = new WeakSet<Identity>();
@@ -206,12 +215,50 @@ export class Authenticator {
   }
 
   /**
+   * Immediately rejects every access token belonging to a single revoked session until TTL expiry.
+   *
+   * @param sessionId - Revoked session identifier (`sid` claim).
+   * @param moment - When the revocation happened; defaults to now.
+   */
+  public rejectSession(sessionId: string, moment: Date = this.#now()): void {
+    this.#pruneRevokedSessions();
+
+    const momentMs = moment.getTime();
+    const existing = this.#revokedSessions.get(sessionId);
+
+    if (existing !== undefined && momentMs < existing) {
+      return;
+    }
+
+    this.#revokedSessions.delete(sessionId);
+
+    if (this.#revokedSessions.size >= MAX_REVOKED_SESSIONS) {
+      const oldest = this.#revokedSessions.keys().next();
+
+      if (!oldest.done) {
+        this.#revokedSessions.delete(oldest.value);
+      }
+    }
+
+    this.#revokedSessions.set(sessionId, momentMs);
+  }
+
+  /**
    * Number of active per-user token cutoff entries currently held in memory.
    *
    * @returns Entry count before pruning.
    */
   public get userCutoffCount(): number {
     return this.#perUserCutoffs.size;
+  }
+
+  /**
+   * Number of active per-session revocation entries currently held in memory.
+   *
+   * @returns Entry count before pruning.
+   */
+  public get revokedSessionCount(): number {
+    return this.#revokedSessions.size;
   }
 
   /** Drops per-user cutoffs old enough that every token they rejected has already expired. */
@@ -221,6 +268,17 @@ export class Authenticator {
     for (const [userId, entry] of this.#perUserCutoffs) {
       if (entry.cutoffMs < expiryBoundary) {
         this.#perUserCutoffs.delete(userId);
+      }
+    }
+  }
+
+  /** Drops per-session revocations old enough that every token in the session has expired. */
+  #pruneRevokedSessions(): void {
+    const expiryBoundary = this.#now().getTime() - ACCESS_TOKEN_TTL_MS;
+
+    for (const [sessionId, revokedAtMs] of this.#revokedSessions) {
+      if (revokedAtMs < expiryBoundary) {
+        this.#revokedSessions.delete(sessionId);
       }
     }
   }
@@ -261,6 +319,16 @@ export class Authenticator {
     // Issued before the installation was restored: its user may not even exist any more.
     if (this.#tokensValidFrom !== null && issuedAtMs < this.#tokensValidFrom.getTime()) {
       throw new AuthenticationError('Access token is not valid');
+    }
+
+    const revokedSessionAtMs = this.#revokedSessions.get(claims.sid);
+
+    if (revokedSessionAtMs !== undefined) {
+      if (revokedSessionAtMs < this.#now().getTime() - ACCESS_TOKEN_TTL_MS) {
+        this.#revokedSessions.delete(claims.sid);
+      } else {
+        throw new AuthenticationError('Access token is not valid');
+      }
     }
 
     const userCutoff = this.#perUserCutoffs.get(claims.sub);

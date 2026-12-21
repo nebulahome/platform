@@ -207,6 +207,7 @@ function makeServiceDb(options: ServiceDbOptions): {
 function makeContext(db: SsoServiceContext['db']) {
   const audits: AuditEntry[] = [];
   const rejectUserTokensIssuedBefore = vi.fn();
+  const rejectSession = vi.fn();
   const clearMany = vi.fn();
   const wsRegistry = new WsRegistry();
 
@@ -218,6 +219,7 @@ function makeContext(db: SsoServiceContext['db']) {
       logger: createLogger({ service: 'api', version: '0.0.0', level: 'fatal' }),
       authenticator: {
         rejectUserTokensIssuedBefore,
+        rejectSession,
       } as unknown as SsoServiceContext['authenticator'],
       reauth: { clearMany } as unknown as SsoServiceContext['reauth'],
       wsRegistry,
@@ -233,6 +235,7 @@ function makeContext(db: SsoServiceContext['db']) {
     },
     audits,
     rejectUserTokensIssuedBefore,
+    rejectSession,
     clearMany,
     wsRegistry,
   };
@@ -531,11 +534,12 @@ describe('hybrid toggle, turn-off conversion, and unlink (D4, D11)', () => {
         sessions: [[{ id: 'sess-pw-1' }]],
       },
     });
-    const { context, clearMany, audits } = makeContext(mock.db);
+    const { context, clearMany, rejectSession, audits } = makeContext(mock.db);
 
     const res = await setHybridCredentials(context, false);
     expect(res).toEqual({ allowLocalCredentials: false, clearedUsers: 1, revokedSessions: 1 });
     expect(clearMany).toHaveBeenCalledWith(['sess-pw-1']);
+    expect(rejectSession).toHaveBeenCalledWith('sess-pw-1', NOW);
     expect(
       mock.writes.some(
         (w) => w.op === 'update' && w.table === 'users' && w.values?.['passwordHash'] === '',
@@ -656,11 +660,12 @@ describe('hybrid toggle, turn-off conversion, and unlink (D4, D11)', () => {
         sessions: [[{ id: 'sess-oidc-1' }]],
       },
     });
-    const { context, audits } = makeContext(mock.db);
+    const { context, rejectSession, audits } = makeContext(mock.db);
     const res = await unlinkSsoUser(context, 'u-1');
 
     expect(res.convertedWith).toBe('one_time_password');
     expect((res.oneTimePassword ?? '').length).toBeGreaterThanOrEqual(20);
+    expect(rejectSession).toHaveBeenCalledWith('sess-oidc-1', NOW);
     expect(mock.writes.some((w) => w.op === 'delete' && w.table === 'sso_identities')).toBe(true);
     expect(JSON.stringify(audits)).not.toContain(res.oneTimePassword ?? '___');
   });

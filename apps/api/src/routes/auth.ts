@@ -98,7 +98,7 @@ export const REJECTED = 'Username or password is not correct';
 const validEmailSchema = z.email();
 
 /** Active SSO identity statuses tied to an existing user account. */
-const ACTIVE_LINK_STATUSES = ['linked', 'reverify', 'disabled'] as const;
+const ACTIVE_LINK_STATUSES = ['linked', 'reverify', 'disabled', 'relink'] as const;
 
 /** Optional SSO and session metadata layered onto {@link SessionUser}. */
 export type SessionUserExtras = {
@@ -775,6 +775,30 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
           });
         }
 
+        if (ssoIdentity.status === 'relink') {
+          await verifyAgainstDecoy(route.body.password);
+          const { failedLoginCount: attempts } = await recordLoginFailure(
+            context.db,
+            user.id,
+            now,
+            { limit: FAILED_LOGIN_LIMIT, lockSeconds: ACCOUNT_LOCK_SECONDS },
+          );
+
+          await context.audit.record({
+            action: 'auth.login',
+            resourceType: 'user',
+            resourceId: user.id,
+            result: 'failure',
+            actorLabel: user.username,
+            ipAddress,
+            userAgent,
+            traceId: route.request.traceId,
+            details: { reason: 'sso_relink_required', attempts },
+          });
+
+          throw new AuthenticationError(REJECTED);
+        }
+
         if (provider.kind === 'oidc') {
           if (!provider.allowLocalCredentials || user.passwordHash === '') {
             await verifyAgainstDecoy(route.body.password);
@@ -940,13 +964,33 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
                 throw errorForProvisionOutcome('account_disabled');
               }
 
-              const [dirUsers, accessGroups] = await Promise.all([
-                context.sso.ldap.listDirectoryUsers(runtime),
-                loadAccessGroupRules(context.db, provider.id),
-              ]);
-              const dirUser = dirUsers.find((entry) => entry.externalId === ssoIdentity.externalId);
+              let dirUser: LdapDirectoryUser | null;
+              let accessGroups: Awaited<ReturnType<typeof loadAccessGroupRules>>;
 
-              if (dirUser === undefined || dirUser.isDisabled) {
+              try {
+                [dirUser, accessGroups] = await Promise.all([
+                  context.sso.ldap.lookupDirectoryUserByExternalId(runtime, ssoIdentity.externalId),
+                  loadAccessGroupRules(context.db, provider.id),
+                ]);
+              } catch {
+                await context.audit.record({
+                  action: 'sso.login_failure',
+                  resourceType: 'user',
+                  resourceId: user.id,
+                  result: 'failure',
+                  actorLabel: user.username,
+                  ipAddress,
+                  userAgent,
+                  traceId: route.request.traceId,
+                  details: { kind: 'ldap', reason: 'provider_unreachable' },
+                });
+
+                throw new AuthenticationError('The identity provider could not be reached', {
+                  details: { reason: 'provider_unreachable' },
+                });
+              }
+
+              if (dirUser === null || dirUser.isDisabled) {
                 throw errorForProvisionOutcome('account_disabled');
               }
 
@@ -1250,6 +1294,29 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
         context.reauth.clear(record.sessionId);
 
         throw new AuthenticationError('That refresh token is not valid');
+      }
+
+      if (user.roleKey !== 'owner') {
+        const provider = await loadSsoProvider(context.db);
+
+        if (provider?.isEnabled === true && isProviderInOutage(provider, now)) {
+          const ssoIdentity = await findUserSsoIdentityForProvider(
+            context.db,
+            provider.id,
+            user.id,
+          );
+
+          if (ssoIdentity !== undefined) {
+            await revokeSession(context.db, record.sessionId, 'sso_unreachable', now);
+            context.authenticator.rejectSession(record.sessionId, now);
+            context.reauth.clear(record.sessionId);
+            context.wsRegistry.closeSession(record.sessionId);
+
+            throw new AuthenticationError('The identity provider is currently unreachable', {
+              details: { reason: 'provider_unreachable' },
+            });
+          }
+        }
       }
 
       const next = generateOpaqueToken();

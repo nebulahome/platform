@@ -5,8 +5,12 @@
 import { getTableName, type Table } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
-import { SSO_HEALTH_BUCKET_SECONDS, SSO_UNREACHABLE_GRACE_SECONDS } from '@nebulahome/contracts';
-import { sealSecret } from '@nebulahome/db';
+import {
+  SSO_HEALTH_BUCKET_SECONDS,
+  SSO_UNREACHABLE_GRACE_SECONDS,
+  ValidationError,
+} from '@nebulahome/contracts';
+import { openSecret, sealSecret } from '@nebulahome/db';
 import { createLogger } from '@nebulahome/logging';
 
 import type { AuditEntry } from '../audit.js';
@@ -18,6 +22,7 @@ import {
   computeBucketStatus,
   isProviderInOutage,
   recordHealthSample,
+  sealProviderConfigInput,
   SsoDirectorySync,
   SsoHealthMonitor,
   SsoOidcCheck,
@@ -258,6 +263,129 @@ describe('health bucket helpers', () => {
     expect(mock.writes.some((w) => w.op === 'delete' && w.table === 'sso_health_samples')).toBe(
       true,
     );
+  });
+});
+
+describe('sealProviderConfigInput secret preservation', () => {
+  const baseOidcInput = {
+    kind: 'oidc' as const,
+    issuer: 'https://idp.example.com/',
+    clientId: 'nebula',
+    scopes: ['openid', 'profile', 'email', 'offline_access'],
+    groupsClaim: 'groups',
+    usernameClaim: 'preferred_username',
+    emailClaim: 'email',
+    displayNameClaim: 'name',
+    customCaPem: null,
+    pkceMethod: 'S256' as const,
+  };
+
+  const baseLdapInput = {
+    kind: 'ldap' as const,
+    preset: 'openldap' as const,
+    serverUrl: 'ldaps://ldap.example.com:636',
+    security: 'ldaps' as const,
+    bindDn: 'cn=readonly,dc=example,dc=com',
+    baseDn: 'dc=example,dc=com',
+    userSearchBase: null,
+    groupSearchBase: null,
+    userFilter: '(objectClass=inetOrgPerson)',
+    groupFilter: '(objectClass=groupOfNames)',
+    nestedGroups: false,
+    attributes: {
+      externalId: 'entryUUID',
+      username: 'uid',
+      email: 'mail',
+      displayName: 'cn',
+      groups: 'memberOf',
+      avatar: null,
+    },
+    customCaPem: null,
+    hint: null,
+  };
+
+  it('preserves OIDC clientSecret only when normalized issuer href and clientId match', () => {
+    const sameTarget = sealProviderConfigInput(baseOidcInput, OIDC_STORED_CONFIG, SECRETS_KEY);
+    expect(sameTarget.kind).toBe('oidc');
+    if (sameTarget.kind === 'oidc') {
+      expect(sameTarget.clientSecret).not.toBeNull();
+      expect(
+        sameTarget.clientSecret === null ? null : openSecret(sameTarget.clientSecret, SECRETS_KEY),
+      ).toBe('super-secret');
+    }
+
+    const differentIssuer = sealProviderConfigInput(
+      { ...baseOidcInput, issuer: 'https://attacker.example.com/' },
+      OIDC_STORED_CONFIG,
+      SECRETS_KEY,
+    );
+    expect(differentIssuer.kind === 'oidc' ? differentIssuer.clientSecret : undefined).toBeNull();
+
+    const differentClientId = sealProviderConfigInput(
+      { ...baseOidcInput, clientId: 'other-client' },
+      OIDC_STORED_CONFIG,
+      SECRETS_KEY,
+    );
+    expect(
+      differentClientId.kind === 'oidc' ? differentClientId.clientSecret : undefined,
+    ).toBeNull();
+  });
+
+  it('preserves LDAP bindPassword only when canonical origin and bindDn match', () => {
+    const sameTarget = sealProviderConfigInput(
+      { ...baseLdapInput, serverUrl: 'ldaps://LDAP.EXAMPLE.COM' },
+      LDAP_STORED_CONFIG,
+      SECRETS_KEY,
+    );
+    expect(sameTarget.kind).toBe('ldap');
+    if (sameTarget.kind === 'ldap') {
+      expect(sameTarget.bindPassword).not.toBeNull();
+      expect(
+        sameTarget.bindPassword === null ? null : openSecret(sameTarget.bindPassword, SECRETS_KEY),
+      ).toBe('bind-secret');
+    }
+
+    expect(() =>
+      sealProviderConfigInput(
+        { ...baseLdapInput, serverUrl: 'ldaps://evil.example.com:636' },
+        LDAP_STORED_CONFIG,
+        SECRETS_KEY,
+      ),
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      sealProviderConfigInput(
+        { ...baseLdapInput, serverUrl: 'ldaps://ldap.example.com:1636' },
+        LDAP_STORED_CONFIG,
+        SECRETS_KEY,
+      ),
+    ).toThrow(ValidationError);
+
+    expect(() =>
+      sealProviderConfigInput(
+        { ...baseLdapInput, bindDn: 'cn=other,dc=example,dc=com' },
+        LDAP_STORED_CONFIG,
+        SECRETS_KEY,
+      ),
+    ).toThrow(ValidationError);
+
+    const newHostWithPassword = sealProviderConfigInput(
+      {
+        ...baseLdapInput,
+        serverUrl: 'ldaps://new.example.com:636',
+        bindPassword: 'new-bind-password',
+      },
+      LDAP_STORED_CONFIG,
+      SECRETS_KEY,
+    );
+    expect(newHostWithPassword.kind).toBe('ldap');
+    if (newHostWithPassword.kind === 'ldap') {
+      expect(
+        newHostWithPassword.bindPassword === null
+          ? null
+          : openSecret(newHostWithPassword.bindPassword, SECRETS_KEY),
+      ).toBe('new-bind-password');
+    }
   });
 });
 

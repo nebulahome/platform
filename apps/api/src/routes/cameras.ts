@@ -42,6 +42,7 @@ import {
 } from '@nebulahome/contracts';
 
 import { isPermitted } from '../auth/permissions.js';
+import { findUserById } from '../auth/repository.js';
 import { verifyAccessToken } from '../auth/tokens.js';
 import type { ApiContext } from '../context.js';
 import { requireIdentity } from '../http/guard.js';
@@ -230,6 +231,21 @@ export function registerCameraRoutes(
             const claims = await verifyAccessToken(auth.data.token, context.jwtSecret);
             const identity = await context.authenticator.authenticate(auth.data.token);
             context.firewallGate.admit(request, identity);
+
+            if (context.authenticator.requiresPasswordChangeCheck(identity)) {
+              const user = await findUserById(context.db, identity.userId);
+
+              if (hasClosed()) {
+                return;
+              }
+
+              if (user?.mustChangePassword === true) {
+                socket.close(WS_CLOSE_UNAUTHENTICATED, 'Password change is required');
+
+                return;
+              }
+            }
+
             const mayRead = await mayReadCamera(context, identity, entityId);
 
             if (hasClosed()) {
@@ -244,6 +260,10 @@ export function registerCameraRoutes(
 
             isAuthenticated = true;
             clearTimeout(authTimer);
+            context.wsRegistry.register(identity.userId, socket, identity.sessionId);
+            onClose(() => {
+              context.wsRegistry.unregister(identity.userId, socket);
+            });
 
             const expiry = setTimeout(
               () => {

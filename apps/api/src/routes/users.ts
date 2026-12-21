@@ -83,6 +83,7 @@ import {
   totpUri,
   verifyTotp,
 } from '../auth/totp.js';
+import { loginRateLimit } from '../config.js';
 import type { ApiContext } from '../context.js';
 import { collectionSchema } from '../http/collection.js';
 import { requireSession } from '../http/guard.js';
@@ -719,7 +720,45 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       }
 
       if (route.body.role !== undefined) {
-        values['roleId'] = await requireAssignableRoleId(context, route.identity, route.body.role);
+        const nextRoleId = await requireAssignableRoleId(context, route.identity, route.body.role);
+        values['roleId'] = nextRoleId;
+
+        const ssoLinkRows = await context.db
+          .select({
+            providerId: schema.auth.ssoIdentities.providerId,
+            roleId: schema.auth.users.roleId,
+            roleKey: schema.auth.roles.key,
+          })
+          .from(schema.auth.ssoIdentities)
+          .innerJoin(
+            schema.auth.ssoProviders,
+            eq(schema.auth.ssoProviders.id, schema.auth.ssoIdentities.providerId),
+          )
+          .innerJoin(schema.auth.users, eq(schema.auth.users.id, schema.auth.ssoIdentities.userId))
+          .innerJoin(schema.auth.roles, eq(schema.auth.roles.id, schema.auth.users.roleId))
+          .where(
+            and(
+              eq(schema.auth.ssoIdentities.userId, route.params.userId),
+              eq(schema.auth.ssoProviders.isEnabled, true),
+              inArray(schema.auth.ssoIdentities.status, [...ACTIVE_SSO_LINK_STATUSES]),
+            ),
+          )
+          .limit(1);
+        const ssoLink = ssoLinkRows[0];
+
+        if (ssoLink !== undefined && ssoLink.roleKey !== 'owner' && nextRoleId !== ssoLink.roleId) {
+          const mappings = await context.db
+            .select({ id: schema.auth.ssoRoleMappings.id })
+            .from(schema.auth.ssoRoleMappings)
+            .where(eq(schema.auth.ssoRoleMappings.providerId, ssoLink.providerId))
+            .limit(1);
+
+          if (mappings.length > 0) {
+            throw new ConflictError('This role is managed by single sign-on', {
+              details: { reason: 'role_managed_by_sso' },
+            });
+          }
+        }
       }
 
       const hasOtherFields = Object.keys(values).length > 1;
@@ -938,6 +977,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
           .returning({ id: schema.auth.users.id, username: schema.auth.users.username });
 
         const target = rows[0];
+        let pausedAutomationIds: string[] = [];
 
         if (target !== undefined) {
           // Move linked SSO identities to Declined (`excluded_reason = 'deleted'`) so they are not auto-recreated.
@@ -969,12 +1009,25 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
                 eq(schema.auth.ssoIdentities.status, 'relink'),
               ),
             );
+
+          const paused = await tx
+            .update(schema.registry.automations)
+            .set({ isEnabled: false, pausedReason: 'creator_deactivated', updatedAt: now })
+            .where(
+              and(
+                eq(schema.registry.automations.createdBy, target.id),
+                eq(schema.registry.automations.isEnabled, true),
+              ),
+            )
+            .returning({ id: schema.registry.automations.id });
+
+          pausedAutomationIds = paused.map((entry) => entry.id);
         }
 
-        return rows;
+        return { rows, pausedAutomationIds };
       });
 
-      const row = deleted[0];
+      const row = deleted.rows[0];
 
       if (row === undefined) {
         throw new NotFoundError('No such user', { details: { userId: route.params.userId } });
@@ -984,6 +1037,18 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       context.reauth.clearMany(revokedIds);
       context.authenticator.rejectUserTokensIssuedBefore(row.id, now);
       context.wsRegistry.closeUser(row.id);
+
+      const automationLink = {
+        bus: context.bus,
+        traceId: route.request.traceId,
+        timeoutMs: context.config.API_BUS_TIMEOUT_MS,
+        logger: context.logger,
+      };
+      await Promise.all(
+        deleted.pausedAutomationIds.map((automationId) =>
+          syncAutomationOnCore(automationLink, automationId),
+        ),
+      );
 
       // The row stays, so its cascades never fire: the personal calendar and the editor rows
       // go here, its events, entity and share-link membership with it.
@@ -1070,6 +1135,12 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
         now,
       );
       context.reauth.clearMany(revokedIds);
+
+      for (const sessionId of revokedIds) {
+        if (sessionId !== route.identity.sessionId) {
+          context.authenticator.rejectSession(sessionId, now);
+        }
+      }
 
       await context.audit.record({
         action: 'user.password_change',
@@ -1801,6 +1872,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       body: ssoMergeRequestSchema,
       response: ssoMergeResponseSchema,
       successStatus: 200,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -1854,6 +1926,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       body: ssoLinkUserRequestSchema,
       response: userViewSchema,
       successStatus: 200,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -1908,6 +1981,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       body: ssoUnlinkUserRequestSchema,
       response: ssoUnlinkUserResponseSchema,
       successStatus: 200,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -1951,6 +2025,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       params: userParamsSchema,
       body: confirmPasswordBodySchema.optional(),
       successStatus: 204,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -2056,6 +2131,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       body: resetPasswordRequestSchema,
       response: resetPasswordResponseSchema,
       successStatus: 200,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -2168,6 +2244,7 @@ export function registerUserRoutes(environment: RouteEnvironment, context: ApiCo
       params: userParamsSchema,
       body: confirmPasswordBodySchema.optional(),
       successStatus: 204,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**

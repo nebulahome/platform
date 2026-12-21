@@ -530,11 +530,12 @@ describe('Approvals queue, Declined list, Switch provider, and Relink', () => {
   });
 
   it('atomically switches providers, revokes SSO sessions with sso_relink, and bulk-relinks staged identities', async () => {
+    const relinkHybridPass = 'Relink-Hybrid-Password-42!';
     const relinkUserId = await createTestUser(harness.db, {
       username: `relink-${slug}`,
       displayName: 'Relink User',
       email: `relink-${slug}@example.test`,
-      password: '',
+      password: relinkHybridPass,
       roleKey: 'member',
     });
     trackedUserIds.push(relinkUserId);
@@ -585,6 +586,38 @@ describe('Approvals queue, Declined list, Switch provider, and Relink', () => {
     expect(
       (await harness.request({ method: 'GET', path: '/sso', bearer: ownerToken })).status,
     ).toBe(200);
+
+    // Hybrid non-owner users staged in `relink` are blocked locally both normally and during outage.
+    const relinkNormalBlocked = await harness.request({
+      method: 'POST',
+      path: '/auth/login',
+      payload: { username: `relink-${slug}`, password: relinkHybridPass },
+    });
+    expect(relinkNormalBlocked.status).toBe(401);
+    expect(errorPayloadSchema.parse(relinkNormalBlocked.body).error.message).toBe(
+      'Username or password is not correct',
+    );
+
+    await harness.db
+      .update(schema.auth.ssoProviders)
+      .set({ unreachableSince: new Date(Date.now() - 600_000) })
+      .where(eq(schema.auth.ssoProviders.id, providerId));
+    try {
+      const relinkOutageBlocked = await harness.request({
+        method: 'POST',
+        path: '/auth/login',
+        payload: { username: `relink-${slug}`, password: relinkHybridPass },
+      });
+      expect(relinkOutageBlocked.status).toBe(401);
+      expect(errorPayloadSchema.parse(relinkOutageBlocked.body).error.details?.['reason']).toBe(
+        'provider_unreachable',
+      );
+    } finally {
+      await harness.db
+        .update(schema.auth.ssoProviders)
+        .set({ unreachableSince: null })
+        .where(eq(schema.auth.ssoProviders.id, providerId));
+    }
 
     const relinkPreview = ssoRelinkPreviewResponseSchema.parse(
       (await harness.request({ method: 'GET', path: '/sso/relink', bearer: ownerToken })).body,

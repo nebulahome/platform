@@ -729,8 +729,24 @@ describe('OIDC end-to-end flows', () => {
     });
     expect(stillAllowed.status).toBe(200);
 
-    // Advance past the 5-minute outage grace period and probe again.
+    // Advance past the 5-minute outage grace period: refresh refuses and revokes immediately even before probe2.
     harness.clock.advanceMs((SSO_UNREACHABLE_GRACE_SECONDS + 5) * 1_000);
+    const blockedRefresh = await harness.request({
+      method: 'POST',
+      path: '/auth/refresh',
+      payload: { refreshToken: ssoAuth.tokens.refreshToken },
+    });
+    expect(blockedRefresh.status).toBe(401);
+    expect(errorPayloadSchema.parse(blockedRefresh.body).error.details?.['reason']).toBe(
+      'provider_unreachable',
+    );
+    const cutByRefresh = await harness.request({
+      method: 'GET',
+      path: '/auth/session',
+      bearer: ssoAuth.tokens.accessToken,
+    });
+    expect(cutByRefresh.status).toBe(401);
+
     const probe2 = await harness.sso.health.probeNow();
     expect(probe2).toEqual({ ok: false, outageEnforced: true });
 

@@ -10,19 +10,24 @@
  * Grace entries are cleared on sign-out, session revocation and user deactivation so a revoked
  * session never retains step-up confirmation state.
  */
+import { eq } from 'drizzle-orm';
+
 import {
+  ACCOUNT_LOCK_SECONDS,
   AuthenticationError,
+  FAILED_LOGIN_LIMIT,
   PermissionError,
   SSO_REAUTH_GRACE_SECONDS,
   ValidationError,
   type Identity,
 } from '@nebulahome/contracts';
+import { schema } from '@nebulahome/db';
 
 import type { ApiContext } from '../context.js';
 import { requireSession } from '../http/guard.js';
 
 import { verifyPassword } from './password.js';
-import { findUserById } from './repository.js';
+import { findUserById, recordLoginFailure } from './repository.js';
 
 /** Maximum number of sessions remembered in the re-authentication grace cache. */
 const MAX_ENTRIES = 2_000;
@@ -58,6 +63,9 @@ export type ConfirmPasswordOptions = {
 export type ReauthContext = Pick<ApiContext, 'db' | 'reauth'> & {
   /** Audit writer used to record refused confirmations. */
   readonly audit: Pick<ApiContext['audit'], 'record'>;
+
+  /** Optional clock override returning the current time. */
+  readonly now?: () => Date;
 };
 
 /** Bounded in-memory cache of session password-confirmation timestamps. */
@@ -208,7 +216,7 @@ export function requireOwner(identity: Identity): void {
  * @param password - The supplied password, or undefined when relying on grace.
  * @param attempt - Action metadata attached to any failure audit entry.
  * @param options - Controls whether the 5-minute grace window may satisfy the check.
- * @throws {AuthenticationError} With a personal access token or session without a session id.
+ * @throws {AuthenticationError} With a personal access token, a session without a session id, or a locked account.
  * @throws {PermissionError} When password is omitted and grace is disabled, absent or expired.
  * @throws {ValidationError} When the supplied password does not match the caller's hash.
  */
@@ -238,12 +246,31 @@ export async function confirmPassword(
       });
     }
 
+    const now = context.now?.() ?? new Date();
     const user = await findUserById(context.db, identity.userId);
 
+    if (user !== undefined && (user.lockedUntil?.getTime() ?? 0) > now.getTime()) {
+      throw new AuthenticationError('This account is temporarily locked');
+    }
+
     if (user === undefined || !(await verifyPassword(user.passwordHash, password))) {
+      if (user !== undefined) {
+        await recordLoginFailure(context.db, user.id, now, {
+          limit: FAILED_LOGIN_LIMIT,
+          lockSeconds: ACCOUNT_LOCK_SECONDS,
+        });
+      }
+
       throw new ValidationError('The password is not correct', {
         details: { issues: [{ path: 'password', message: 'The password is not correct' }] },
       });
+    }
+
+    if (user.failedLoginCount > 0 || user.lockedUntil !== null) {
+      await context.db
+        .update(schema.auth.users)
+        .set({ failedLoginCount: 0, lockedUntil: null, updatedAt: now })
+        .where(eq(schema.auth.users.id, user.id));
     }
 
     context.reauth.markConfirmed(sessionId);

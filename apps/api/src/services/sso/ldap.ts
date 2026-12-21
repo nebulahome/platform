@@ -320,7 +320,7 @@ export function escapeLdapBinaryFilter(bytes: Buffer): string {
  */
 export function escapeLdapDnValue(value: string): string {
   const hasLeadingSpecial = value.startsWith('#') || value.startsWith(' ');
-  const hasTrailingSpace = value.endsWith(' ');
+  const hasTrailingSpace = value.endsWith(' ') && value.length > 1;
   const inner = escapeDnControlChars(
     value
       .replaceAll('\\', '\\\\')
@@ -1201,6 +1201,72 @@ export class LdapClientService {
       ok: true,
       user: this.#mapUserEntry(entry, config, preset, nestedGroups),
     };
+  }
+
+  /**
+   * Looks up a single directory user by immutable external id using an escaped targeted filter.
+   *
+   * Supports Active Directory binary `objectGUID` byte escaping via {@link parseAdObjectGuid} and
+   * {@link escapeLdapBinaryFilter} without scanning the entire directory.
+   *
+   * @param config - Runtime LDAP configuration.
+   * @param externalId - Stable external identifier (`objectGUID` UUID for AD or string ID).
+   * @returns Mapped directory user, or `null` when missing or ambiguous.
+   * @throws {ValidationError} When transport config, bind password, or AD GUID format is invalid.
+   * @throws {UpstreamError} When TLS, bind, or search fails.
+   */
+  public async lookupDirectoryUserByExternalId(
+    config: LdapRuntimeConfig,
+    externalId: string,
+  ): Promise<LdapDirectoryUser | null> {
+    assertNonEmptyPassword(config.bindPassword, 'service');
+    const parsedUrl = assertLdapTransport(config);
+    const preset = LDAP_PRESETS[config.preset];
+    const searchBase = config.userSearchBase ?? config.baseDn;
+    const { attributes, explicitBufferAttributes } = buildUserSearchAttributes(config, preset);
+    const filter = buildUserLookupFilter(config, preset, { by: 'externalId', value: externalId });
+    const client = await this.#openSecureClient(config, parsedUrl);
+
+    try {
+      await client.bind(config.bindDn, config.bindPassword);
+      const result = await client.search(searchBase, {
+        scope: 'sub',
+        filter,
+        attributes,
+        explicitBufferAttributes,
+        derefAliases: 'never',
+        sizeLimit: 2,
+        timeLimit: Math.max(1, Math.ceil(this.#timeoutMs / 1_000)),
+        paged: { pageSize: LDAP_PAGE_SIZE },
+      });
+
+      if (result.searchEntries.length !== 1) {
+        return null;
+      }
+
+      const entry = result.searchEntries[0];
+
+      if (entry === undefined) {
+        return null;
+      }
+
+      const nestedGroups = this.#shouldUseNestedGroups(config, preset)
+        ? await this.#searchNestedGroups(client, config, preset, entry.dn)
+        : null;
+
+      return this.#mapUserEntry(entry, config, preset, nestedGroups);
+    } catch (error: unknown) {
+      if (error instanceof ValidationError) {
+        throw error;
+      }
+
+      throw new UpstreamError('LDAP directory lookup failed', {
+        cause: error,
+        details: { reason: 'provider_unreachable' },
+      });
+    } finally {
+      await this.#safeUnbind(client);
+    }
   }
 
   /**

@@ -68,6 +68,7 @@ import {
 } from '@nebulahome/contracts';
 
 import { confirmPassword, requireOwner } from '../auth/reauth.js';
+import { loginRateLimit } from '../config.js';
 import type { ApiContext } from '../context.js';
 import { requireSession } from '../http/guard.js';
 import { defineRoute, type RouteEnvironment } from '../http/route.js';
@@ -222,6 +223,7 @@ export function registerSsoAdminRoutes(environment: RouteEnvironment, context: A
       permission: 'settings:write',
       body: updateSsoConnectionSchema,
       response: ssoConnectionViewSchema,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -509,6 +511,7 @@ export function registerSsoAdminRoutes(environment: RouteEnvironment, context: A
       body: ssoActivateRequestSchema,
       response: ssoProviderOverviewSchema,
       successStatus: 200,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -555,6 +558,7 @@ export function registerSsoAdminRoutes(environment: RouteEnvironment, context: A
       body: ssoSwitchRequestSchema,
       response: ssoProviderOverviewSchema,
       successStatus: 200,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -624,6 +628,7 @@ export function registerSsoAdminRoutes(environment: RouteEnvironment, context: A
       permission: 'settings:write',
       body: updateSsoAccessSchema,
       response: ssoAccessViewSchema,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -685,6 +690,7 @@ export function registerSsoAdminRoutes(environment: RouteEnvironment, context: A
       permission: 'settings:write',
       body: updateSsoRolesSchema,
       response: ssoRolesViewSchema,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -722,6 +728,7 @@ export function registerSsoAdminRoutes(environment: RouteEnvironment, context: A
       permission: 'settings:write',
       body: ssoHybridUpdateSchema,
       response: ssoProviderOverviewSchema,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -864,6 +871,7 @@ export function registerSsoAdminRoutes(environment: RouteEnvironment, context: A
       body: ssoTurnOffRequestSchema,
       response: ssoTurnOffResponseSchema,
       successStatus: 200,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -937,6 +945,7 @@ export function registerSsoAdminRoutes(environment: RouteEnvironment, context: A
       body: ssoApproveIdentityRequestSchema,
       response: userViewSchema,
       successStatus: 200,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**
@@ -1118,6 +1127,7 @@ export function registerSsoAdminRoutes(environment: RouteEnvironment, context: A
       permission: 'settings:write',
       body: ssoRelinkApplyRequestSchema,
       successStatus: 204,
+      rateLimit: loginRateLimit(context.config),
     },
 
     /**

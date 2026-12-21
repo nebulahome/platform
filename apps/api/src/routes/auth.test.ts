@@ -153,7 +153,7 @@ describe('a spent refresh token presented again', () => {
   it('a moment later gets a pair of its own in the same session', async () => {
     server = await buildTestServer(
       true,
-      databaseAnswering([spentToken(5000)], [USER], [{ id: 'next-token' }]),
+      databaseAnswering([spentToken(5000)], [USER], [], [{ id: 'next-token' }]),
     );
 
     const response = await server.inject({

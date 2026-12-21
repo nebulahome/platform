@@ -4,13 +4,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import {
+  ACCOUNT_LOCK_SECONDS,
   AuthenticationError,
+  FAILED_LOGIN_LIMIT,
   PermissionError,
   SSO_REAUTH_GRACE_SECONDS,
   ValidationError,
   type Identity,
 } from '@nebulahome/contracts';
 
+import type { ApiContext } from '../context.js';
 import type { AuditEntry } from '../services/audit.js';
 import { databaseAnswering } from '../testing/hub-harness.js';
 
@@ -248,5 +251,99 @@ describe('confirmPassword', () => {
 
     expect(reauth.isValid(SESSION_ID)).toBe(true);
     expect(entries).toHaveLength(0);
+  });
+
+  it('refuses a locked account, locks after repeated wrong passwords, and clears failures on success', async () => {
+    const passwordHash = await hashPassword('actual-owner-password');
+    let nowMs = Date.parse('2026-12-20T12:00:00Z');
+    const state: {
+      id: string;
+      passwordHash: string;
+      failedLoginCount: number;
+      lockedUntil: Date | null;
+    } = {
+      id: USER_ID,
+      passwordHash,
+      failedLoginCount: 0,
+      lockedUntil: null,
+    };
+    const updateCalls: Record<string, unknown>[] = [];
+    const makeSelectChain = (): Record<string, unknown> => {
+      const chain: Record<string, unknown> = {
+        from: () => chain,
+        innerJoin: () => chain,
+        where: () => chain,
+        limit: () => Promise.resolve([{ ...state }]),
+      };
+
+      return chain;
+    };
+    const db = {
+      select: () => makeSelectChain(),
+      update: () => ({
+        set: (values: Record<string, unknown>) => {
+          updateCalls.push(values);
+          const isReset = values['failedLoginCount'] === 0 && values['lockedUntil'] === null;
+
+          if (isReset) {
+            state.failedLoginCount = 0;
+            state.lockedUntil = null;
+          } else {
+            state.failedLoginCount += 1;
+
+            if (state.failedLoginCount >= FAILED_LOGIN_LIMIT) {
+              state.lockedUntil = new Date(nowMs + ACCOUNT_LOCK_SECONDS * 1_000);
+            }
+          }
+
+          const chain: Record<string, unknown> = {
+            where: () => chain,
+            returning: () =>
+              Promise.resolve([
+                { failedLoginCount: state.failedLoginCount, lockedUntil: state.lockedUntil },
+              ]),
+            then: (resolve: (value: unknown[]) => unknown) => Promise.resolve([]).then(resolve),
+          };
+
+          return chain;
+        },
+      }),
+    } as unknown as ApiContext['db'];
+
+    const reauth = new ReauthStore(() => nowMs);
+    const { audit, entries } = makeAudit();
+    const context = { db, audit, reauth, now: () => new Date(nowMs) };
+
+    for (let attempt = 0; attempt < FAILED_LOGIN_LIMIT; attempt += 1) {
+      await expect(
+        confirmPassword(context, makeIdentity(), 'wrong-password', ATTEMPT, { allowGrace: false }),
+      ).rejects.toBeInstanceOf(ValidationError);
+    }
+
+    expect(state.failedLoginCount).toBe(FAILED_LOGIN_LIMIT);
+    expect(state.lockedUntil).not.toBeNull();
+    expect(reauth.isValid(SESSION_ID)).toBe(false);
+
+    // Even the right password is refused while locked.
+    await expect(
+      confirmPassword(context, makeIdentity(), 'actual-owner-password', ATTEMPT, {
+        allowGrace: false,
+      }),
+    ).rejects.toBeInstanceOf(AuthenticationError);
+    expect(reauth.isValid(SESSION_ID)).toBe(false);
+
+    // Once the lock expires, the right password succeeds and clears failure counters.
+    nowMs += ACCOUNT_LOCK_SECONDS * 1_000 + 1;
+    await expect(
+      confirmPassword(context, makeIdentity(), 'actual-owner-password', ATTEMPT, {
+        allowGrace: false,
+      }),
+    ).resolves.toBeUndefined();
+
+    expect(state.failedLoginCount).toBe(0);
+    expect(state.lockedUntil).toBeNull();
+    expect(reauth.isValid(SESSION_ID)).toBe(true);
+    expect(updateCalls.at(-1)).toMatchObject({ failedLoginCount: 0, lockedUntil: null });
+    expect(entries).toHaveLength(FAILED_LOGIN_LIMIT + 1);
   });
 });

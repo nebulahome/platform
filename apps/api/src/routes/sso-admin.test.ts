@@ -3,7 +3,7 @@
  * routine approval exemption from password prompts, and OpenAPI publication.
  */
 import type { FastifyInstance } from 'fastify';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { secretsKeyFrom, sealSecret } from '@nebulahome/db';
 import { createLogger } from '@nebulahome/logging';
@@ -445,4 +445,142 @@ describe('SSO admin route guards and contracts', () => {
       expect(paths).toContain(expectedPath);
     }
   }, 30_000);
+
+  it('drops stored OIDC clientSecret and rejects stored LDAP bindPassword when host or issuer changes', async () => {
+    const ldapStoredProvider = providerRow({
+      kind: 'ldap',
+      realm: 'dc=example,dc=test',
+      config: {
+        kind: 'ldap',
+        preset: 'openldap',
+        serverUrl: 'ldaps://ldap.example.test:636',
+        security: 'ldaps',
+        bindDn: 'cn=readonly,dc=example,dc=test',
+        bindPassword: sealSecret('stored-bind-password', SECRETS_KEY),
+        baseDn: 'dc=example,dc=test',
+        userSearchBase: null,
+        groupSearchBase: null,
+        userFilter: '(objectClass=inetOrgPerson)',
+        groupFilter: '(objectClass=groupOfNames)',
+        nestedGroups: false,
+        attributes: {
+          externalId: 'entryUUID',
+          username: 'uid',
+          email: 'mail',
+          displayName: 'cn',
+          groups: 'memberOf',
+          avatar: null,
+        },
+        customCaPem: null,
+        customCaInfo: null,
+        hint: null,
+      },
+    });
+    const db = sequentialDb([
+      [providerRow()], // OIDC test-connection with useStoredSecrets: true and different issuer
+      [ldapStoredProvider], // LDAP test-connection with useStoredSecrets: true and different host
+      [ldapStoredProvider], // LDAP preview with useStoredSecrets: true and different host
+    ]);
+    const { server, context } = await createApp(db);
+    const authHeader = await roleBearer('owner', 'settings:read', 'settings:write');
+    const oidcSpy = vi.spyOn(context.sso.oidc, 'testConnection').mockResolvedValue({
+      ok: true,
+      kind: 'oidc',
+      latencyMs: 5,
+      discovery: null,
+      error: null,
+    });
+    const ldapBindSpy = vi.spyOn(context.sso.ldap, 'testBind');
+    const ldapPreviewSpy = vi.spyOn(context.sso.ldap, 'previewDirectory');
+
+    const ldapInput = {
+      kind: 'ldap' as const,
+      preset: 'openldap' as const,
+      serverUrl: 'ldaps://ldap.example.test:636',
+      security: 'ldaps' as const,
+      bindDn: 'cn=readonly,dc=example,dc=test',
+      baseDn: 'dc=example,dc=test',
+      userFilter: '(objectClass=inetOrgPerson)',
+      groupFilter: '(objectClass=groupOfNames)',
+      attributes: {
+        externalId: 'entryUUID',
+        username: 'uid',
+        email: 'mail',
+        displayName: 'cn',
+        groups: 'memberOf',
+        avatar: null,
+      },
+    };
+
+    const defaultFalse = await server.inject({
+      method: 'POST',
+      url: '/api/v1/sso/test-connection',
+      headers: { authorization: authHeader },
+      payload: { config: ldapInput },
+    });
+    expect(defaultFalse.statusCode).toBe(200);
+    expect(defaultFalse.json()).toMatchObject({ ok: false, kind: 'ldap' });
+    expect(ldapBindSpy).not.toHaveBeenCalled();
+
+    const differentIssuer = await server.inject({
+      method: 'POST',
+      url: '/api/v1/sso/test-connection',
+      headers: { authorization: authHeader },
+      payload: {
+        config: {
+          kind: 'oidc',
+          issuer: 'https://attacker.example.test/',
+          clientId: 'nebula-oidc',
+        },
+        useStoredSecrets: true,
+      },
+    });
+    expect(differentIssuer.statusCode).toBe(200);
+    expect(oidcSpy).toHaveBeenCalledOnce();
+    expect(oidcSpy.mock.calls[0]?.[0].clientSecret).toBeNull();
+
+    const differentHost = await server.inject({
+      method: 'POST',
+      url: '/api/v1/sso/test-connection',
+      headers: { authorization: authHeader },
+      payload: {
+        config: { ...ldapInput, serverUrl: 'ldaps://attacker.example.test:636' },
+        useStoredSecrets: true,
+      },
+    });
+    expect(differentHost.statusCode).toBe(200);
+    expect(differentHost.json()).toMatchObject({ ok: false, kind: 'ldap' });
+    expect(ldapBindSpy).not.toHaveBeenCalled();
+
+    const previewDifferentHost = await server.inject({
+      method: 'POST',
+      url: '/api/v1/sso/ldap/preview',
+      headers: { authorization: authHeader },
+      payload: {
+        config: { ...ldapInput, serverUrl: 'ldaps://attacker.example.test:636' },
+        useStoredSecrets: true,
+      },
+    });
+    expect(previewDifferentHost.statusCode).toBe(400);
+    expect(ldapPreviewSpy).not.toHaveBeenCalled();
+  });
+
+  it('rate-limits confirmPassword-protected SSO admin routes', async () => {
+    const { server } = await createApp(sequentialDb(Array.from({ length: 12 }, () => [])));
+    const authHeader = await roleBearer('owner', 'settings:read', 'settings:write');
+    const statuses: number[] = [];
+
+    for (let i = 0; i < 11; i += 1) {
+      const response = await server.inject({
+        method: 'PUT',
+        url: '/api/v1/sso/hybrid',
+        headers: { authorization: authHeader },
+        payload: { allowLocalCredentials: true },
+      });
+      statuses.push(response.statusCode);
+    }
+
+    expect(statuses.slice(0, 10).every((status) => status === 403)).toBe(true);
+    expect(statuses[10]).toBe(429);
+  });
 });

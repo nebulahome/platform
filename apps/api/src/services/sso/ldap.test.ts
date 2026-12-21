@@ -70,6 +70,7 @@ describe('sso/ldap', () => {
     expect(escapeLdapDnValue(' #Doe, Jane+Admin="1"<>;\\ ')).toBe(
       '\\ #Doe\\, Jane\\+Admin\\=\\"1\\"\\<\\>\\;\\\\\\ ',
     );
+    expect(escapeLdapDnValue(' ')).toBe('\\ ');
     expect(escapeLdapDnValue('#leading')).toBe('\\#leading');
     expect(escapeLdapDnValue('line1\r\nline2\0')).toBe('line1\\0d\\0aline2\\00');
 
@@ -437,5 +438,65 @@ describe('sso/ldap', () => {
 
     nowMs += 901_000;
     expect(limiter.isBlocked('u4')).toBe(false);
+  });
+
+  it('looks up a single AD user by escaped binary objectGUID without scanning the directory', async () => {
+    const uuid = '00112233-4455-6677-8899-aabbccddeeff';
+    const rawGuid = parseAdObjectGuid(uuid);
+    const seenOptions: (SearchOptions | undefined)[] = [];
+    const seenBaseDns: string[] = [];
+
+    const service = new LdapClientService({
+      clientFactory: (): LdapClientLike => ({
+        startTLS: () => Promise.resolve(),
+        bind: () => Promise.resolve(),
+        search: (baseDn, options?: SearchOptions): Promise<SearchResult> => {
+          seenBaseDns.push(baseDn);
+          seenOptions.push(options);
+          if (String(options?.filter ?? '').includes(AD_NESTED_GROUP_OID)) {
+            return Promise.resolve({
+              searchEntries: [{ dn: 'CN=Family,OU=Groups,DC=example,DC=internal', cn: 'Family' }],
+              searchReferences: [],
+            });
+          }
+          return Promise.resolve({
+            searchEntries: [
+              {
+                dn: 'CN=Alice,OU=People,DC=example,DC=internal',
+                objectGUID: rawGuid,
+                sAMAccountName: 'alice',
+                mail: 'alice@example.org',
+                displayName: 'Alice',
+                memberOf: [],
+                userAccountControl: '512',
+              },
+            ],
+            searchReferences: [],
+          });
+        },
+        unbind: () => Promise.resolve(),
+      }),
+    });
+
+    const user = await service.lookupDirectoryUserByExternalId(BASE_AD_CONFIG, uuid);
+    expect(user?.externalId).toBe(uuid);
+    expect(user?.username).toBe('alice');
+    expect(user?.groups).toEqual(['Family']);
+    expect(seenBaseDns[0]).toBe(BASE_AD_CONFIG.baseDn);
+    expect(seenOptions[0]?.sizeLimit).toBe(2);
+    expect(String(seenOptions[0]?.filter ?? '')).toContain(escapeLdapBinaryFilter(rawGuid));
+
+    const failing = new LdapClientService({
+      clientFactory: (): LdapClientLike => ({
+        startTLS: () => Promise.resolve(),
+        bind: () => Promise.reject(new Error(`boom ${BASE_AD_CONFIG.bindPassword}`)),
+        search: () => Promise.resolve({ searchEntries: [], searchReferences: [] }),
+        unbind: () => Promise.resolve(),
+      }),
+    });
+
+    await expect(failing.lookupDirectoryUserByExternalId(BASE_AD_CONFIG, uuid)).rejects.toThrow(
+      UpstreamError,
+    );
   });
 });

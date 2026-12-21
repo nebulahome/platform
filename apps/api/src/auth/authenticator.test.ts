@@ -148,4 +148,32 @@ describe('Authenticator per-user cutoff', () => {
       AuthenticationError,
     );
   });
+
+  it('rejects a single revoked session immediately without affecting sibling sessions and prunes expired entries', async () => {
+    let now = Date.now();
+    const authenticator = new Authenticator({
+      db: emptyDatabase(),
+      secret: SECRET,
+      now: () => new Date(now),
+    });
+
+    const revokedSessionToken = await mint(USER_A, SESSION_A, new Date(now));
+    const siblingSessionToken = await mint(USER_A, SESSION_B, new Date(now));
+
+    authenticator.rejectSession(SESSION_A, new Date(now));
+    authenticator.rejectSession(SESSION_A, new Date(now - 30_000));
+    expect(authenticator.revokedSessionCount).toBe(1);
+
+    await expect(authenticator.authenticate(revokedSessionToken)).rejects.toBeInstanceOf(
+      AuthenticationError,
+    );
+    await expect(authenticator.authenticate(siblingSessionToken)).resolves.toMatchObject({
+      userId: USER_A,
+      sessionId: SESSION_B,
+    });
+
+    now += ACCESS_TOKEN_TTL_SECONDS * 1_000 + 1;
+    authenticator.rejectSession(SESSION_B, new Date(now));
+    expect(authenticator.revokedSessionCount).toBe(1);
+  });
 });

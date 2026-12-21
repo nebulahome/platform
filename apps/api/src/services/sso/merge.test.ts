@@ -2,7 +2,8 @@
  * Unit tests for post-hoc account merge validation, resource preview, duplicate-name suffixing,
  * and full FK reassignment including `system.firewall_rules.created_by`.
  */
-import { getTableName, type Table } from 'drizzle-orm';
+import { getTableName, type SQL, type Table } from 'drizzle-orm';
+import { PgDialect } from 'drizzle-orm/pg-core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { ConflictError, NotFoundError, ValidationError } from '@nebulahome/contracts';
@@ -25,6 +26,7 @@ type RecordedOp = {
   readonly op: 'insert' | 'update' | 'delete';
   readonly table: string;
   readonly set?: Record<string, unknown>;
+  readonly where?: SQL | undefined;
 };
 
 /** Options controlling scripted responses in {@link makeMergeDb}. */
@@ -105,18 +107,27 @@ function makeMergeDb(options: MergeDbOptions): {
     },
     update: (table: Table) => {
       const tableName = getTableName(table);
-      let setValues: Record<string, unknown> | undefined;
+      let recorded: {
+        op: 'update';
+        table: string;
+        set?: Record<string, unknown>;
+        where?: SQL | undefined;
+      } = { op: 'update', table: tableName };
       const chain: Record<string, unknown> = {
         set: (values: Record<string, unknown>) => {
-          setValues = values;
-          ops.push({ op: 'update', table: tableName, set: values });
+          recorded = { op: 'update', table: tableName, set: values };
+          ops.push(recorded);
 
           return chain;
         },
-        where: () => chain,
+        where: (condition: SQL | undefined) => {
+          recorded.where = condition;
+
+          return chain;
+        },
         returning: () => Promise.resolve(nextReturning(tableName)),
         then: (resolve: (value: unknown[]) => unknown, reject?: (error: unknown) => unknown) =>
-          Promise.resolve(setValues === undefined ? [] : []).then(resolve, reject),
+          Promise.resolve([]).then(resolve, reject),
       };
 
       return chain;
@@ -417,6 +428,17 @@ describe('executeUserMerge (D12)', () => {
           op.set['profileFromDirectory'] === false,
       ),
     ).toBe(true);
+    const conflictRepoint = mock.ops.find(
+      (op) => op.table === 'sso_identities' && op.set?.['conflictUserId'] === WINNER_ID,
+    );
+    expect(conflictRepoint?.where).toBeDefined();
+    if (conflictRepoint?.where === undefined) {
+      throw new Error('Expected conflictUserId repoint update with WHERE clause');
+    }
+    const compiledWhere = new PgDialect().sqlToQuery(conflictRepoint.where);
+    expect(compiledWhere.sql).toContain('"user_id" is null or');
+    expect(compiledWhere.sql).toContain('"user_id" <>');
+    expect(compiledWhere.params).toEqual([LOSER_ID, WINNER_ID]);
     expect(mock.ops.some((op) => op.table === 'totp_secrets' && op.op === 'delete')).toBe(true);
     expect(mock.ops.some((op) => op.table === 'totp_recovery_codes' && op.op === 'delete')).toBe(
       true,
