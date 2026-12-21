@@ -15,6 +15,8 @@ import { Cron } from 'croner';
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
 import { resolveDataLayout } from '@nebulahome/config';
 import {
+  canReusePassword,
+  ConfigurationError,
   ConflictError,
   errorMessage,
   NotFoundError,
@@ -378,6 +380,7 @@ export class BackupService {
       dataDirectory: this.#layout.root,
       mountRoot: this.#config.BACKUP_MOUNT_ROOT,
       timeoutMs: this.#config.BACKUP_LOCATION_TIMEOUT_MS,
+      logger: this.#logger,
     };
   }
 
@@ -689,17 +692,35 @@ export class BackupService {
   public async testLocation(request: BackupLocationTest): Promise<BackupLocationTestResult> {
     let target: LocationTarget = request.target;
 
+    // A password left empty means the saved one - zod leaves the key out, so test the value.
     if (
       request.locationId !== undefined &&
-      'password' in request.target &&
-      (request.target.password === undefined || request.target.password === '')
+      (request.target.kind === 'smb' || request.target.kind === 'ftp') &&
+      (request.target.password ?? '') === ''
     ) {
       const stored = await readLocation(this.#db, request.locationId);
-      const password =
-        stored === null ? undefined : openSecrets(stored.config, this.#secretsKey)['password'];
 
-      if (typeof password === 'string') {
-        target = { ...request.target, password };
+      if (stored !== null && canReusePassword(stored.config, request.target)) {
+        let password: unknown;
+
+        try {
+          password = openSecrets(stored.config, this.#secretsKey)['password'];
+        } catch (error: unknown) {
+          if (!(error instanceof ConfigurationError)) {
+            throw error;
+          }
+
+          return {
+            isReachable: false,
+            message: 'The saved password can no longer be read; type it again.',
+            freeBytes: null,
+            archiveCount: null,
+          };
+        }
+
+        if (typeof password === 'string') {
+          target = { ...request.target, password };
+        }
       }
     }
 

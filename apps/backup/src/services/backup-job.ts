@@ -155,9 +155,21 @@ async function deliver(
         );
       }
 
-      const pruned = prunes
-        ? await prune(session, location.retention, archive.name, context.now())
-        : 0;
+      let pruned = 0;
+      let pruneError: string | null = null;
+
+      // The archive is there: a clean-up that fails does not undo that.
+      if (prunes) {
+        try {
+          pruned = await prune(session, location.retention, archive.name, context.now());
+        } catch (error: unknown) {
+          pruneError = `Older backups could not be removed: ${errorMessage(error)}`;
+          context.logger.warn(
+            { location: location.name, err: error },
+            'Older backups could not be removed',
+          );
+        }
+      }
 
       await recordLocationResult(context.db, location.id, { error: null }, context.now());
 
@@ -166,7 +178,7 @@ async function deliver(
         name: location.name,
         kind: location.kind,
         status: 'success',
-        error: null,
+        error: pruneError,
         bytes,
         durationMs: Date.now() - startedAt,
         pruned,

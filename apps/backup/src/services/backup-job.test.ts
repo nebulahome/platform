@@ -165,6 +165,20 @@ describe('takeBackup', () => {
     expect(location.remove).not.toHaveBeenCalled();
   });
 
+  it('keeps the location a success when only the clean-up after fails', async () => {
+    location.remove = vi.fn(() => {
+      throw new Error('550 Permission denied');
+    });
+
+    const outcome = await takeBackup(contextOf(), { ...RUN, prunes: true });
+
+    expect(outcome.status).toBe('success');
+    expect(outcome.destinations[0]).toMatchObject({
+      status: 'success',
+      error: 'Older backups could not be removed: 550 Permission denied',
+    });
+  });
+
   it('trims nothing for the backup taken before a restore', async () => {
     const outcome = await takeBackup(contextOf(), { ...RUN, prunes: false });
 

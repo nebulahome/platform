@@ -9,6 +9,7 @@ import {
   type JsonObject,
 } from '@nebulahome/contracts';
 import { openSecrets } from '@nebulahome/db';
+import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { StoredLocation } from '../persistence/backup-store.js';
 
@@ -33,6 +34,9 @@ export type OpenDependencies = {
 
   /** How long a connection or a mount may take. */
   readonly timeoutMs: number;
+
+  /** Told what could not be tidied up. */
+  readonly logger?: PlatformLogger;
 };
 
 /**
@@ -79,7 +83,16 @@ export async function openLocation(
     }
 
     case 'ftp':
-      return openFtp({ ...target, password: target.password ?? '' }, dependencies.timeoutMs);
+      return openFtp(
+        { ...target, password: target.password ?? '' },
+        dependencies.timeoutMs,
+        (file, error) => {
+          dependencies.logger?.warn(
+            { file, err: error },
+            'A failed upload left its partial file on the FTP server',
+          );
+        },
+      );
 
     case 'smb':
     case 'nfs': {

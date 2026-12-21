@@ -6,7 +6,8 @@
  * the transfer early leaves a control connection in no state to be used again.
  */
 import { randomUUID } from 'node:crypto';
-import { PassThrough, Readable, Writable } from 'node:stream';
+import { isIP } from 'node:net';
+import { PassThrough, pipeline, Readable, Transform, Writable } from 'node:stream';
 
 import { Client } from 'basic-ftp';
 
@@ -39,9 +40,14 @@ async function connect(target: FtpTarget, timeoutMs: number): Promise<Client> {
     host: target.host,
     port: target.port ?? (target.security === 'implicit' ? 990 : 21),
     user: target.username === '' ? 'anonymous' : target.username,
-    password: target.password === '' ? 'anonymous@' : target.password,
+    // Only a guest signs in as anonymous: a user with an empty password sends it empty.
+    password: target.username === '' ? 'anonymous@' : target.password,
     secure: target.security === 'none' ? false : target.security === 'implicit' ? 'implicit' : true,
-    secureOptions: { rejectUnauthorized: !target.allowSelfSigned, servername: target.host },
+    secureOptions: {
+      rejectUnauthorized: !target.allowSelfSigned,
+      // TLS names a server by its host name only, never by an address.
+      servername: isIP(target.host) === 0 ? target.host : undefined,
+    },
   });
 
   return client;
@@ -52,10 +58,16 @@ async function connect(target: FtpTarget, timeoutMs: number): Promise<Client> {
  *
  * @param target - Where and who.
  * @param timeoutMs - How long any step may take.
+ * @param onLeftover - Told when a failed upload's partial file could not be removed.
  * @returns The session.
  */
-export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<LocationSession> {
-  const client = await connect(target, timeoutMs);
+export async function openFtp(
+  target: FtpTarget,
+  timeoutMs: number,
+  onLeftover?: (file: string, error: unknown) => void,
+): Promise<LocationSession> {
+  // Replaced when an aborted upload closed it, so the session can tidy up and go on.
+  let client = await connect(target, timeoutMs);
   const folder = `/${joinRemote(target.path)}`;
 
   try {
@@ -102,11 +114,29 @@ export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<Loc
 
     signal?.addEventListener('abort', onAbort, { once: true });
 
+    let counted = 0;
+    const counting = new Transform({
+      /**
+       * Counts the bytes on their way.
+       *
+       * @param chunk - A piece of the archive.
+       * @param encoding - Unused: bytes.
+       * @param callback - Passes it on.
+       */
+      transform(chunk: Buffer, encoding, callback): void {
+        counted += chunk.length;
+        callback(null, chunk);
+      },
+    });
+
+    // An error on either side reaches the upload through the destroyed stream.
+    pipeline(source, counting, () => undefined);
+
     try {
-      await client.uploadFrom(source, partial);
+      await client.uploadFrom(counting, partial);
       await client.rename(partial, remote(name));
     } catch (error: unknown) {
-      await client.remove(partial, true).catch(() => undefined);
+      await removePartial(partial);
 
       throw error;
     } finally {
@@ -115,7 +145,30 @@ export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<Loc
 
     const found = (await client.list(folder)).find((entry) => entry.name === name);
 
-    return found?.size ?? 0;
+    if (found !== undefined && found.size > 0) {
+      return found.size;
+    }
+
+    // A server whose listing has no sizes: ask for this one, else trust what was sent.
+    return client.size(remote(name)).catch(() => counted);
+  };
+
+  /**
+   * Removes what an upload that failed left behind, on a new connection when the old one was
+   * closed to stop it.
+   *
+   * @param partial - The hidden name it was written under.
+   */
+  const removePartial = async (partial: string): Promise<void> => {
+    try {
+      if (client.closed) {
+        client = await connect(target, timeoutMs);
+      }
+
+      await client.remove(partial, true);
+    } catch (error: unknown) {
+      onLeftover?.(partial, error);
+    }
   };
 
   /**
