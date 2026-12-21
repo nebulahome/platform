@@ -158,7 +158,12 @@ export const integrationInstallReplySchema = z.object({
 export type IntegrationInstallReply = z.output<typeof integrationInstallReplySchema>;
 
 /** `svc.packet-manager.integration_remove`: which vendor. */
-export const integrationRemoveRequestSchema = z.strictObject({ vendorId: vendorIdSchema });
+export const integrationRemoveRequestSchema = z.strictObject({
+  vendorId: vendorIdSchema,
+
+  /** Whether what its containers kept is deleted as well. Kept when not said. */
+  isDataRemoved: z.boolean().default(false),
+});
 
 /** Which vendor. */
 export type IntegrationRemoveRequest = z.output<typeof integrationRemoveRequestSchema>;
