@@ -207,6 +207,64 @@ function SignInBars(props: SignInBarsProps) {
   );
 }
 
+/** What {@link ActivityLine} needs. */
+export type ActivityLineProps = {
+  /** The entry. */
+  readonly entry: SsoActivityEntry;
+
+  /** The provider's name as the house calls it. */
+  readonly provider: string;
+
+  /** Whether a rule separates it from the row above. */
+  readonly hasRule: boolean;
+};
+
+/**
+ * One row of the SSO log: its time, a dot for how it went, and what happened in words, with the
+ * provider's error under a failure and Review on someone waiting.
+ *
+ * @param props - See {@link ActivityLineProps}.
+ * @returns The row.
+ */
+export function ActivityLine(props: ActivityLineProps) {
+  const { entry, provider, hasRule } = props;
+  const { t, i18n } = useTranslation();
+  const said = describeActivity(entry, provider, t);
+  const dot = said.needsReview === true ? DOT.waiting : DOT[entry.severity];
+
+  return (
+    <div
+      className={cn('flex items-start gap-3.5 py-3.5', hasRule ? 'border-t border-border' : null)}
+    >
+      <span className="min-w-11 shrink-0 pt-0.5 font-mono text-caption whitespace-nowrap text-foreground-subtle tabular">
+        {formatShortTime(entry.occurredAt, i18n.language)}
+      </span>
+      <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', dot)} />
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
+        <span
+          className={cn(
+            'text-ui-sm leading-relaxed',
+            entry.severity === 'error' ? 'text-danger' : 'text-foreground',
+          )}
+        >
+          {said.text}
+        </span>
+        {said.meta === undefined ? null : (
+          <span className="text-caption text-foreground-muted">{said.meta}</span>
+        )}
+        {said.needsReview === true ? (
+          <Link
+            to="/settings/people/users/approvals"
+            className={buttonFace({ variant: 'soft', size: 'compact' })}
+          >
+            {t('settings.sso.activity.review', 'Review')}
+          </Link>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Renders the SSO Activity sub-page.
  *
@@ -311,12 +369,10 @@ export function SsoActivityPage() {
    * @returns The row.
    */
   const renderEntry = (entry: SsoActivityEntry, index: number) => {
-    const said = describeActivity(entry, provider, t);
     const previous = entries[index - 1];
     const day = dayLabel(entry.occurredAt, now, i18n.language, t);
     const isNewDay =
       previous === undefined || dayLabel(previous.occurredAt, now, i18n.language, t) !== day;
-    const dot = said.needsReview === true ? DOT.waiting : DOT[entry.severity];
 
     return (
       <div key={entry.id}>
@@ -325,38 +381,7 @@ export function SsoActivityPage() {
             {day}
           </div>
         ) : null}
-        <div
-          className={cn(
-            'flex items-start gap-3.5 py-3.5',
-            isNewDay ? null : 'border-t border-border',
-          )}
-        >
-          <span className="min-w-11 shrink-0 pt-0.5 font-mono text-caption whitespace-nowrap text-foreground-subtle tabular">
-            {formatShortTime(entry.occurredAt, i18n.language)}
-          </span>
-          <span aria-hidden="true" className={cn('mt-1.5 size-2 shrink-0 rounded-full', dot)} />
-          <div className="flex min-w-0 flex-1 flex-col items-start gap-1.5">
-            <span
-              className={cn(
-                'text-ui-sm leading-relaxed',
-                entry.severity === 'error' ? 'text-danger' : 'text-foreground',
-              )}
-            >
-              {said.text}
-            </span>
-            {said.meta === undefined ? null : (
-              <span className="text-caption text-foreground-muted">{said.meta}</span>
-            )}
-            {said.needsReview === true ? (
-              <Link
-                to="/settings/people/users/approvals"
-                className={buttonFace({ variant: 'soft', size: 'compact' })}
-              >
-                {t('settings.sso.activity.review', 'Review')}
-              </Link>
-            ) : null}
-          </div>
-        </div>
+        <ActivityLine entry={entry} provider={provider} hasRule={!isNewDay} />
       </div>
     );
   };

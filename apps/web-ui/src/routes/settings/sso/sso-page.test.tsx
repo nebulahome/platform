@@ -17,9 +17,11 @@ import type { SsoOverviewResponse, SsoProviderOverview } from '@nebulahome/contr
 import { useSession } from '@/auth/session-store';
 import {
   fetchSsoAccess,
+  fetchSsoActivity,
   fetchSsoOverview,
   fetchSsoRoles,
   fetchSsoTurnOffPreview,
+  fetchUsers,
   syncSso,
   turnOffSso,
   updateSsoHybrid,
@@ -37,6 +39,8 @@ vi.mock('@/settings/api', async (importOriginal) => ({
   activateSso: vi.fn(),
   fetchSsoAccess: vi.fn(),
   fetchSsoRoles: vi.fn(),
+  fetchUsers: vi.fn(),
+  fetchSsoActivity: vi.fn(),
 }));
 
 const BASE_COUNTS = { linked: 4, pending: 2, conflicts: 1, declined: 0, relink: 0 };
@@ -295,7 +299,9 @@ describe('SsoPage', () => {
 
     expect(await screen.findByText('Not answering')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Check now' })).toBeTruthy();
-    expect(screen.getByText(/All 4 SSO accounts are blocked until Casa SSO answers/i)).toBeTruthy();
+    expect(
+      screen.getByText(/People who sign in with Casa SSO can’t sign in until it answers/i),
+    ).toBeTruthy();
   });
 
   it('skips password prompt when 5-min re-auth grace is active', async () => {
@@ -411,5 +417,57 @@ describe('SsoPage', () => {
     // The page behind has moved to its "off" view; the passwords are still on screen.
     expect(await screen.findByText(/is currently turned off/u)).toBeTruthy();
     expect(screen.getByText('OneTime-CSPRNG-Password-2026!')).toBeTruthy();
+  });
+
+  it('links the people waiting, names who has a local password, and shows the latest activity', async () => {
+    vi.mocked(fetchUsers).mockResolvedValue([
+      {
+        id: '00000000-0000-4000-8000-000000000301',
+        username: 'marco',
+        email: null,
+        displayName: 'Marco Rossi',
+        role: 'member',
+        locale: null,
+        timezone: 'Europe/Rome',
+        isActive: true,
+        isTwoFactorEnabled: false,
+        mustChangePassword: false,
+        avatarUrl: null,
+        lastLoginAt: null,
+        lockedUntil: null,
+        signIn: { source: 'both', sso: null },
+      } as unknown as Awaited<ReturnType<typeof fetchUsers>>[number],
+    ]);
+    vi.mocked(fetchSsoActivity).mockResolvedValue({
+      buckets: [],
+      signIns: [],
+      uptimePercent24h: null,
+      unreachableSince: null,
+      items: [
+        {
+          id: 'a1',
+          occurredAt: new Date(),
+          action: 'sso.identity_queue',
+          category: 'accounts',
+          severity: 'info',
+          summary: 'sso.identity_queue (sara)',
+          actorUsername: null,
+          targetUsername: 'sara',
+          details: { username: 'sara' },
+        },
+      ],
+    });
+
+    renderOverview({
+      provider: oidcProvider({ allowLocalCredentials: true }),
+      counts: BASE_COUNTS,
+    });
+
+    expect(await screen.findByText('Waiting for approval: 3')).toBeTruthy();
+    expect(await screen.findByText('Have one: Marco Rossi.')).toBeTruthy();
+    expect(
+      await screen.findByText('sara signed in for the first time and is waiting for approval.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'All activity' })).toBeTruthy();
   });
 });

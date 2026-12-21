@@ -137,7 +137,7 @@ export function SettingsSearch(props: SettingsSearchProps) {
               line,
               isMono: false,
               icon: entry.icon,
-              to: `${entry.path}?highlight=${encodeURIComponent(entry.id)}`,
+              to: `${entry.to ?? entry.path}?highlight=${encodeURIComponent(entry.id)}`,
             },
           ];
     }),

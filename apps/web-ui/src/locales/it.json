@@ -96,7 +96,8 @@
       "unreachable": {
         "subtitle": "Il single sign-on non è temporaneamente disponibile. Se sei il proprietario della casa o hai un account solo locale, puoi comunque accedere con la tua password Nebula.",
         "title": "{{provider}} non risponde"
-      }
+      },
+      "checkAgain": "Controlla di nuovo"
     },
     "twoFactor": {
       "code": "Codice",
@@ -9065,7 +9066,10 @@
         "saved": "Password locali aggiornate",
         "section": "Password",
         "title": "Consenti password locali per gli account SSO",
-        "turnOffWarning": "Al salvataggio, gli account SSO non proprietari perderanno la password locale e le sessioni basate su password verranno revocate. La password del proprietario resta intatta."
+        "turnOffWarning": "Al salvataggio, gli account SSO non proprietari perderanno la password locale e le sessioni basate su password verranno revocate. La password del proprietario resta intatta.",
+        "nobody": "Nessuno ne ha ancora impostata una.",
+        "who": "Ce l'hanno: {{names}}.",
+        "turnOffWarningNamed": "Al salvataggio, {{names}} perdono la password impostata qui e vengono disconnessi dove l'hanno usata. La tua password da proprietario resta."
       },
       "label": "Single sign-on",
       "memberCount_many": "{{count}} persone",
@@ -9099,8 +9103,8 @@
       "navLabel": "SSO",
       "outage": {
         "checkNow": "Controlla ora",
-        "detail": "Tutti i {{count}} account SSO sono bloccati finché {{provider}} non risponde (incluse le password locali ibride). Tu (Proprietario) e gli account solo locali potete ancora accedere.",
-        "since": "irraggiungibile dalle {{time}}"
+        "since": "irraggiungibile dalle {{time}}",
+        "detailSince": "Chi accede con {{provider}} non può entrare finché non risponde, password locali comprese. Tu e gli account solo locali potete ancora entrare."
       },
       "overview": {
         "lastChecked": "ultimo controllo {{time}}",
@@ -9108,7 +9112,8 @@
         "linkedAccounts_one": "{{count}} account collegato",
         "linkedAccounts_other": "{{count}} account collegati",
         "syncNow": "Sincronizza ora",
-        "testSignIn": "Prova accesso"
+        "testSignIn": "Prova accesso",
+        "waiting": "In attesa di approvazione: {{count}}"
       },
       "presets": {
         "ad": {
@@ -9394,6 +9399,10 @@
         "connection": "Le modifiche alla connessione non sono ancora salvate.",
         "hybrid": "La modifica alle password locali non è ancora salvata.",
         "wizard": "La configurazione del provider non è ancora attivata."
+      },
+      "lately": {
+        "section": "Ultimamente",
+        "all": "Tutta l'attività"
       }
     },
     "groups": {

@@ -38,7 +38,7 @@ export function settingItems(tree: readonly SettingsGroup[], at: number): Palett
         fields: [note],
         icon: { kind: 'ui', id: entry.icon },
         primary: goTo(
-          `${entry.path}?highlight=${encodeURIComponent(entry.id)}&at=${String(at)}`,
+          `${entry.to ?? entry.path}?highlight=${encodeURIComponent(entry.id)}&at=${String(at)}`,
           HINTS.goTo,
         ),
       }),

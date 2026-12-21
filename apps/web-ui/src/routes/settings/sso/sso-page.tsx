@@ -18,6 +18,7 @@ import {
   AppIcon,
   Badge,
   Button,
+  Card,
   CountTag,
   FormMessage,
   IconWell,
@@ -30,6 +31,7 @@ import {
   toast,
 } from '@nebulahome/ui';
 
+import { listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { UnsavedGuard } from '@/lib/use-unsaved-guard';
@@ -45,6 +47,7 @@ import {
   PasswordConfirmModal,
   usePasswordConfirm,
 } from '@/routes/settings/sso/password-confirm-modal';
+import { ActivityLine } from '@/routes/settings/sso/sso-activity-page';
 import {
   formatShortTime,
   providerHostOf,
@@ -56,8 +59,10 @@ import { UptimeStrip } from '@/routes/settings/sso/uptime-strip';
 import {
   activateSso,
   fetchSsoAccess,
+  fetchSsoActivity,
   fetchSsoOverview,
   fetchSsoRoles,
+  fetchUsers,
   SETTINGS_QUERY_KEYS,
   syncSso,
   updateSsoHybrid,
@@ -99,6 +104,19 @@ export function SsoPage() {
     queryFn: signalled(fetchSsoRoles),
   });
 
+  // Who keeps a password here besides the provider, named under the switch that allows it.
+  const usersQuery = useQuery({
+    queryKey: SETTINGS_QUERY_KEYS.users,
+    enabled: isActive,
+    queryFn: signalled(fetchUsers),
+  });
+
+  const latelyQuery = useQuery({
+    queryKey: [...SETTINGS_QUERY_KEYS.ssoActivity, 'lately'],
+    enabled: isActive,
+    queryFn: signalled((signal) => fetchSsoActivity({ filter: 'all', limit: 3 }, signal)),
+  });
+
   const syncMutation = useMutation({
     mutationFn: syncSso,
     /** Refreshes SSO overview counts and health rollup after a manual check. */
@@ -129,6 +147,10 @@ export function SsoPage() {
     declined: 0,
     relink: 0,
   };
+  const waitingCount = counts.pending + counts.conflicts;
+  const localPasswordNames = (usersQuery.data ?? [])
+    .filter((user) => user.signIn?.source === 'both' && user.role !== 'owner')
+    .map((user) => user.displayName);
 
   // Kept across the page's switch to its "off" view, which turning off causes: the passwords it
   // makes are shown once, in this dialog, after the overview already reads SSO as off. Both views
@@ -534,16 +556,37 @@ export function SsoPage() {
               </Button>
             )
           }
-          {...(isInOutage
+          {...(isInOutage || waitingCount > 0
             ? {
                 children: (
-                  <div className="mt-3 border-t border-border pt-3 text-ui-sm text-foreground">
-                    {t(
-                      'settings.sso.outage.detail',
-                      'All {{count}} SSO accounts are blocked until {{provider}} answers (including hybrid local passwords). You (Owner) and local-only accounts can still sign in.',
-                      { count: counts.linked, provider: provider.label },
-                    )}
-                  </div>
+                  <>
+                    {isInOutage ? (
+                      <div className="mt-3 border-t border-border pt-3 text-ui-sm text-foreground">
+                        {t(
+                          'settings.sso.outage.detailSince',
+                          'People who sign in with {{provider}} can’t sign in until it answers, local passwords included. You and local-only accounts still can.',
+                          { provider: provider.label },
+                        )}
+                      </div>
+                    ) : null}
+                    {waitingCount > 0 ? (
+                      <Link
+                        to="/settings/people/users/approvals"
+                        className="mt-3 flex items-center gap-2.5 border-t border-border pt-3 text-ui-sm text-foreground hover:text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                      >
+                        <span aria-hidden="true" className="size-2 rounded-full bg-warning" />
+                        <span className="grow">
+                          {t('settings.sso.overview.waiting', 'Waiting for approval: {{count}}', {
+                            count: waitingCount,
+                          })}
+                        </span>
+                        <span className="text-primary">
+                          {t('settings.sso.activity.review', 'Review')}
+                        </span>
+                        <AppIcon id="chevron-right" size={15} className="text-primary" />
+                      </Link>
+                    ) : null}
+                  </>
                 ),
               }
             : {})}
@@ -624,11 +667,20 @@ export function SsoPage() {
               </IconWell>
             }
             title={t('settings.sso.hybrid.title', 'Allow local passwords for SSO accounts')}
-            note={t(
-              'settings.sso.hybrid.note',
-              'Lets SSO users add a local password after a fresh SSO sign-in. Blocked automatically if {{provider}} disables them or goes offline.',
-              { provider: provider.label },
-            )}
+            note={[
+              t(
+                'settings.sso.hybrid.note',
+                'Lets SSO users add a local password after a fresh SSO sign-in. Blocked automatically if {{provider}} disables them or goes offline.',
+                { provider: provider.label },
+              ),
+              provider.allowLocalCredentials && usersQuery.data !== undefined
+                ? localPasswordNames.length === 0
+                  ? t('settings.sso.hybrid.nobody', 'Nobody has set one yet.')
+                  : t('settings.sso.hybrid.who', 'Have one: {{names}}.', {
+                      names: listFormat({ type: 'conjunction' }).format(localPasswordNames),
+                    })
+                : '',
+            ].join(' ')}
             control={
               <Switch
                 label={t('settings.sso.hybrid.title', 'Allow local passwords for SSO accounts')}
@@ -646,10 +698,16 @@ export function SsoPage() {
           </SettingsRow>
           {turningHybridOff ? (
             <SettingsNote tone="warning" isBleed icon={<AppIcon id="triangle-alert" size={15} />}>
-              {t(
-                'settings.sso.hybrid.turnOffWarning',
-                'On save, non-owner SSO accounts will lose their local password and their password-based sessions will be revoked. Your owner password stays intact.',
-              )}
+              {localPasswordNames.length === 0
+                ? t(
+                    'settings.sso.hybrid.turnOffWarning',
+                    'On save, non-owner SSO accounts will lose their local password and their password-based sessions will be revoked. Your owner password stays intact.',
+                  )
+                : t(
+                    'settings.sso.hybrid.turnOffWarningNamed',
+                    'On save, {{names}} lose the password they set here and are signed out where they used it. Your owner password stays intact.',
+                    { names: listFormat({ type: 'conjunction' }).format(localPasswordNames) },
+                  )}
             </SettingsNote>
           ) : (
             <SettingsNote isBleed icon={<AppIcon id="info" size={14} />}>
@@ -661,6 +719,32 @@ export function SsoPage() {
             </SettingsNote>
           )}
         </SettingsSection>
+
+        {latelyQuery.data === undefined || latelyQuery.data.items.length === 0 ? null : (
+          <SettingsSection
+            label={t('settings.sso.lately.section', 'Lately')}
+            action={
+              <Link
+                to="/settings/people/sso/activity"
+                className="text-ui-sm text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+              >
+                {t('settings.sso.lately.all', 'All activity')}
+              </Link>
+            }
+            isBare
+          >
+            <Card edge="lit" padding="row">
+              {latelyQuery.data.items.map((entry, index) => (
+                <ActivityLine
+                  key={entry.id}
+                  entry={entry}
+                  provider={provider.label}
+                  hasRule={index > 0}
+                />
+              ))}
+            </Card>
+          </SettingsSection>
+        )}
 
         <SettingsSection label={t('settings.sso.danger.section', 'Danger zone')}>
           <SettingsRow

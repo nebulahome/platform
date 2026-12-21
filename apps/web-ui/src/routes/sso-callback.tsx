@@ -427,9 +427,21 @@ export function SsoCallback() {
             <span className="truncate">{trimmedProvider}</span>
           </div>
         )}
-        <Button variant="ghost" size="large" onClick={goToSignIn}>
-          {t('auth.sso.backToSignIn', 'Back to sign in')}
-        </Button>
+        {retryError === undefined ? null : (
+          <Note tone="danger" className="w-full text-left">
+            {retryError}
+          </Note>
+        )}
+        <div className="flex w-full flex-col gap-2">
+          {/* Once the owner lets them in, signing in again is all it takes. */}
+          <Button size="large" isBusy={isRetrying} onClick={retrySso}>
+            <AppIcon id="refresh-cw" size={16} className="shrink-0" />
+            {t('auth.sso.checkAgain', 'Check again')}
+          </Button>
+          <Button variant="ghost" size="large" disabled={isRetrying} onClick={goToSignIn}>
+            {t('auth.sso.backToSignIn', 'Back to sign in')}
+          </Button>
+        </div>
       </div>
     );
   }

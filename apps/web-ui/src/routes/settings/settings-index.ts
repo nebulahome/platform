@@ -15,6 +15,9 @@ export type SettingEntry = {
   /** The page it is on. */
   readonly path: string;
 
+  /** Where it opens when that is a sub-page of `path` rather than `path` itself. */
+  readonly to?: string;
+
   /** The section of the page. */
   readonly section: Message;
 
@@ -368,6 +371,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     id: 'sso.connection',
     path: '/settings/people/sso',
+    to: '/settings/people/sso/connection',
     section: SECTIONS.sso,
     title: defineMessage('settings.sso.nav.connection', 'Connection'),
     note: defineMessage(
@@ -379,6 +383,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     id: 'sso.access',
     path: '/settings/people/sso',
+    to: '/settings/people/sso/access',
     section: SECTIONS.sso,
     title: defineMessage('settings.sso.nav.access', 'Access'),
     note: defineMessage(
@@ -390,6 +395,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     id: 'sso.roles',
     path: '/settings/people/sso',
+    to: '/settings/people/sso/roles',
     section: SECTIONS.sso,
     title: defineMessage('settings.sso.nav.roles', 'Roles'),
     note: defineMessage(
@@ -401,6 +407,7 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
   {
     id: 'sso.activity',
     path: '/settings/people/sso',
+    to: '/settings/people/sso/activity',
     section: SECTIONS.sso,
     title: defineMessage('settings.sso.nav.activity', 'Activity'),
     note: defineMessage(
