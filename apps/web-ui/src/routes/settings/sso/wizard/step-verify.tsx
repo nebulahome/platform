@@ -16,7 +16,6 @@ import {
   AppIcon,
   Badge,
   Button,
-  Chip,
   cn,
   Collapse,
   GroupLabel,
@@ -38,6 +37,13 @@ import {
 } from '@/routes/settings/sso/wizard/wizard-state';
 import { previewSsoLdap } from '@/settings/api';
 
+/** Shared responsive 3-column key-value row layout. */
+const KV_ROW =
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-t border-border py-3.5 first:border-t-0 sm:grid-cols-[168px_minmax(0,1fr)_auto]';
+
+/** Number of directory users shown before expanding the preview card. */
+const INITIAL_USERS_SHOWN = 3;
+
 /** Props accepted by {@link StepVerify}. */
 export type StepVerifyProps = {
   readonly state: WizardState;
@@ -55,6 +61,7 @@ export function StepVerify(props: StepVerifyProps) {
   const { state, onChange } = props;
   const [isTestModalOpen, setTestModalOpen] = useState(false);
   const [isAttrOpen, setAttrOpen] = useState(false);
+  const [showAllUsers, setShowAllUsers] = useState(false);
 
   const ldapPreviewMutation = useMutation({
     /**
@@ -126,20 +133,20 @@ export function StepVerify(props: StepVerifyProps) {
         <section className="flex flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
             <GroupLabel as="h3">
-              {t('settings.sso.wizard.verifyOidcHeading', 'Verify with your own account')}
+              {t('settings.sso.wizard.verifyOidcHeading', '3 · Verify with your own account')}
             </GroupLabel>
-            <Button
-              variant="ghost"
-              size="compact"
-              onClick={() => {
-                setTestModalOpen(true);
-              }}
-            >
-              <AppIcon id="flask-conical" size={14} />
-              {result === null
-                ? t('settings.sso.overview.testSignIn', 'Test sign-in')
-                : t('settings.sso.test.runAgain', 'Run again')}
-            </Button>
+            {result === null ? null : (
+              <Button
+                variant="ghost"
+                size="compact"
+                onClick={() => {
+                  setTestModalOpen(true);
+                }}
+              >
+                <AppIcon id="rotate-ccw" size={14} />
+                {t('settings.sso.test.runAgain', 'Run again')}
+              </Button>
+            )}
           </div>
 
           {result === null ? (
@@ -170,22 +177,27 @@ export function StepVerify(props: StepVerifyProps) {
                 )}
               </Note>
               <SettingsCard>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-3 first:border-t-0">
-                  <span className="text-ui-sm text-foreground-subtle">
+                <div className={KV_ROW}>
+                  <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                     {t('settings.sso.test.subject', 'Subject (sub)')}
                   </span>
-                  <span className="font-mono text-mono-caption text-foreground">
+                  <span className="min-w-0 truncate font-mono text-mono-caption text-foreground">
                     {result.sub ?? '-'}
                   </span>
+                  <span className="flex shrink-0 items-center justify-end">
+                    <Badge tone="neutral" size="small">
+                      {t('settings.sso.test.immutable', 'Immutable')}
+                    </Badge>
+                  </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-3 first:border-t-0">
-                  <span className="text-ui-sm text-foreground-subtle">
+                <div className={KV_ROW}>
+                  <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                     {t('settings.sso.test.email', 'Email')}
                   </span>
-                  <span className="flex items-center gap-2">
-                    <span className="font-mono text-mono-caption text-foreground">
-                      {result.email ?? '-'}
-                    </span>
+                  <span className="min-w-0 truncate font-mono text-mono-caption text-foreground">
+                    {result.email ?? '-'}
+                  </span>
+                  <span className="flex shrink-0 items-center justify-end">
                     {result.emailVerified === true ? (
                       <Pill tone="success" size="small">
                         {t('settings.sso.test.verified', 'Verified')}
@@ -193,16 +205,19 @@ export function StepVerify(props: StepVerifyProps) {
                     ) : null}
                   </span>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-3 first:border-t-0">
-                  <span className="text-ui-sm text-foreground-subtle">
+                <div className={KV_ROW}>
+                  <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                     {t('settings.sso.test.groups', 'Groups claim')}
                   </span>
-                  <span className="flex flex-wrap gap-1.5">
+                  <span className="flex min-w-0 flex-wrap gap-1.5">
                     {result.groups.length > 0 ? (
                       result.groups.map((group) => (
-                        <Chip key={group} size="small" tone="neutral">
-                          <span className="font-mono">{group}</span>
-                        </Chip>
+                        <span
+                          key={group}
+                          className="inline-flex h-6 items-center rounded-chip border border-border bg-surface-raised px-2 font-mono text-caption text-foreground"
+                        >
+                          {group}
+                        </span>
                       ))
                     ) : (
                       <span className="text-ui-sm text-foreground-subtle">
@@ -210,16 +225,27 @@ export function StepVerify(props: StepVerifyProps) {
                       </span>
                     )}
                   </span>
+                  <span aria-hidden="true" />
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-3 first:border-t-0">
-                  <span className="text-ui-sm text-foreground-subtle">
+                <div className={KV_ROW}>
+                  <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                     {t('settings.sso.test.refreshToken', 'Refresh token')}
                   </span>
-                  <Pill tone={result.hasRefreshToken === true ? 'success' : 'danger'} size="small">
+                  <span className="min-w-0 text-ui-sm text-foreground">
                     {result.hasRefreshToken === true
-                      ? t('settings.sso.test.refreshActive', 'Granted')
-                      : t('settings.sso.test.refreshMissing', 'Required')}
-                  </Pill>
+                      ? t('settings.sso.test.refreshReceived', 'Received (offline_access)')
+                      : t('settings.sso.test.refreshNotReturned', 'Not returned')}
+                  </span>
+                  <span className="flex shrink-0 items-center justify-end">
+                    <Pill
+                      tone={result.hasRefreshToken === true ? 'success' : 'danger'}
+                      size="small"
+                    >
+                      {result.hasRefreshToken === true
+                        ? t('settings.sso.test.refreshActive', 'Granted')
+                        : t('settings.sso.test.refreshMissing', 'Required')}
+                    </Pill>
+                  </span>
                 </div>
               </SettingsCard>
             </>
@@ -248,6 +274,18 @@ export function StepVerify(props: StepVerifyProps) {
 
   const preset = getLdapPreset(state.ldapPreset);
   const preview = state.ldapPreview;
+  const activeBranch =
+    state.userSearchBase === ''
+      ? state.baseDn
+      : (state.userSearchBase.split(',')[0] ?? state.userSearchBase);
+  const visibleUsers =
+    preview === null
+      ? []
+      : showAllUsers
+        ? preview.users
+        : preview.users.slice(0, INITIAL_USERS_SHOWN);
+  const totalFound = preview?.totalUsersEstimate ?? preview?.users.length ?? 0;
+  const hiddenCount = Math.max(0, totalFound - visibleUsers.length);
 
   /**
    * Updates one LDAP attribute mapping field.
@@ -269,7 +307,7 @@ export function StepVerify(props: StepVerifyProps) {
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <GroupLabel as="h3">
-            {t('settings.sso.wizard.directoryHeading', 'Inspect directory branch')}
+            {t('settings.sso.wizard.directoryHeading', '3 · Choose directory branch')}
           </GroupLabel>
           {preview === null ? null : (
             <Button
@@ -311,7 +349,12 @@ export function StepVerify(props: StepVerifyProps) {
             <SettingsCard>
               <div className="flex items-center justify-between border-b border-border py-3 text-ui-sm text-foreground-muted">
                 <span className="flex items-center gap-2 font-mono">
-                  <AppIcon id="folder" size={15} />
+                  <AppIcon
+                    id="chevron-down"
+                    size={14}
+                    className="shrink-0 text-foreground-subtle"
+                  />
+                  <AppIcon id="folder" size={15} className="shrink-0" />
                   {state.baseDn}
                 </span>
                 <span className="font-mono text-caption text-foreground-subtle tabular">
@@ -331,6 +374,7 @@ export function StepVerify(props: StepVerifyProps) {
                     type="button"
                     onClick={() => {
                       onChange({ userSearchBase: isSelected ? '' : ou.dn });
+                      setShowAllUsers(false);
                     }}
                     className={cn(
                       'flex w-full items-center justify-between gap-3 border-t border-border py-3 pl-6 text-left transition-colors hover:bg-surface-raised/60',
@@ -338,6 +382,11 @@ export function StepVerify(props: StepVerifyProps) {
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2 font-mono text-ui-sm">
+                      <AppIcon
+                        id="chevron-right"
+                        size={14}
+                        className="shrink-0 text-foreground-subtle"
+                      />
                       <AppIcon id="folder" size={14} className="shrink-0" />
                       <span className="truncate">{ou.name}</span>
                     </span>
@@ -352,7 +401,7 @@ export function StepVerify(props: StepVerifyProps) {
                   </button>
                 );
               })}
-              <SettingsNote icon={<AppIcon id="info" size={14} />}>
+              <SettingsNote isBleed icon={<AppIcon id="info" size={14} />}>
                 {state.userSearchBase === ''
                   ? t(
                       'settings.sso.wizard.ouAllHint',
@@ -364,53 +413,83 @@ export function StepVerify(props: StepVerifyProps) {
               </SettingsNote>
             </SettingsCard>
 
-            <SettingsCard>
-              <div className="flex items-center justify-between py-3">
-                <GroupLabel>{t('settings.sso.wizard.sampleUsers', 'Sample users')}</GroupLabel>
-                <Badge tone="neutral" size="small">
-                  {preview.users.length}
-                </Badge>
-              </div>
-              {preview.users.length === 0 ? (
-                <p className="border-t border-border py-4 text-center text-ui-sm text-foreground-subtle">
-                  {t(
-                    'settings.sso.wizard.noSampleUsers',
-                    'No users returned for this search base.',
-                  )}
-                </p>
-              ) : (
-                preview.users.map((user) => (
-                  <div
-                    key={user.externalId}
-                    className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-3"
+            <section className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+                <GroupLabel as="h3">
+                  {t('settings.sso.wizard.usersInBranch', 'Users in {{branch}} · {{count}} found', {
+                    branch: activeBranch,
+                    count: totalFound,
+                  })}
+                </GroupLabel>
+                {preview.users.length > INITIAL_USERS_SHOWN ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowAllUsers(!showAllUsers);
+                    }}
+                    className="text-caption font-medium text-primary transition-colors hover:text-primary-hover"
                   >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <Avatar
-                        displayName={user.displayName ?? user.username ?? user.externalId}
-                        size="small"
-                        tone="auto"
-                        isDim={user.isDisabled}
-                      />
-                      <div className="flex min-w-0 flex-col">
-                        <span className="truncate text-ui font-medium text-foreground">
-                          {user.displayName ?? user.username ?? user.externalId}
-                        </span>
-                        <span className="truncate font-mono text-caption text-foreground-subtle">
-                          {user.username ?? user.email ?? user.dn}
-                        </span>
+                    {showAllUsers
+                      ? t('settings.sso.wizard.showFewer', 'Show fewer')
+                      : t('settings.sso.wizard.showMore', 'Show more')}
+                  </button>
+                ) : null}
+              </div>
+              <SettingsCard>
+                {preview.users.length === 0 ? (
+                  <p className="py-4 text-center text-ui-sm text-foreground-subtle">
+                    {t(
+                      'settings.sso.wizard.noSampleUsers',
+                      'No users returned for this search base.',
+                    )}
+                  </p>
+                ) : (
+                  visibleUsers.map((user) => (
+                    <div
+                      key={user.externalId}
+                      className="flex flex-wrap items-center justify-between gap-2 border-t border-border py-2.75 first:border-t-0"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <Avatar
+                          displayName={user.displayName ?? user.username ?? user.externalId}
+                          size="small"
+                          tone="auto"
+                          isDim={user.isDisabled}
+                        />
+                        <div className="flex min-w-0 flex-col">
+                          <span className="truncate text-ui font-medium text-foreground">
+                            {user.displayName ?? user.username ?? user.externalId}
+                          </span>
+                          <span className="truncate font-mono text-caption text-foreground-subtle">
+                            {user.username ?? user.email ?? user.dn}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {user.groups.slice(0, 3).map((group) => (
+                          <span
+                            key={group}
+                            className="inline-flex h-5.5 items-center rounded-chip border border-border bg-surface-raised px-2 font-mono text-micro text-foreground-muted"
+                          >
+                            {group}
+                          </span>
+                        ))}
                       </div>
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      {user.groups.slice(0, 3).map((group) => (
-                        <Chip key={group} size="small" tone="neutral">
-                          <span className="font-mono">{group}</span>
-                        </Chip>
-                      ))}
-                    </div>
-                  </div>
-                ))
-              )}
-            </SettingsCard>
+                  ))
+                )}
+                {hiddenCount > 0 ? (
+                  <SettingsNote isBleed>
+                    {t('settings.sso.wizard.moreAccounts', {
+                      count: hiddenCount,
+                      branch: activeBranch,
+                      defaultValue_one: 'and {{count}} more account in {{branch}}',
+                      defaultValue_other: 'and {{count}} more accounts in {{branch}}',
+                    })}
+                  </SettingsNote>
+                ) : null}
+              </SettingsCard>
+            </section>
           </>
         )}
 
@@ -425,7 +504,7 @@ export function StepVerify(props: StepVerifyProps) {
           >
             <span className="flex items-center gap-2 text-ui font-medium text-foreground">
               <AppIcon id={isAttrOpen ? 'chevron-down' : 'chevron-right'} size={15} />
-              {t('settings.sso.wizard.attrHeading', 'Attribute mapping - {{preset}}', {
+              {t('settings.sso.wizard.attrHeading', 'Attribute mapping · {{preset}}', {
                 preset: preset.label,
               })}
             </span>

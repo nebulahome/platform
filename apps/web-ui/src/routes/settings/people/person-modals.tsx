@@ -496,7 +496,7 @@ export function LinkSsoModal(props: LinkSsoModalProps) {
     >
       <div className="flex flex-col gap-4">
         {isLoading ? (
-          <p className="text-ui-sm text-foreground-subtle">{t('people.loading', 'Loading...')}</p>
+          <p className="text-ui-sm text-foreground-subtle">{t('people.loading', 'Loading…')}</p>
         ) : options.length === 0 ? (
           <Note tone="neutral">
             {t(

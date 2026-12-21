@@ -97,9 +97,9 @@ export function SsoAccessMatrix(props: SsoAccessMatrixProps) {
               group.policy === 'blocked' && 'opacity-75',
             )}
           >
-            <div className="flex min-w-0 flex-col gap-0.5">
-              <span className="flex items-center gap-1.5 font-mono text-ui font-medium text-foreground">
-                <AppIcon id="users" size={14} className="shrink-0 text-foreground-subtle" />
+            <div className="flex min-w-0 flex-col gap-1">
+              <span className="inline-flex h-6 w-fit max-w-full items-center gap-1.5 rounded-chip border border-border bg-surface-raised px-2 font-mono text-caption text-foreground">
+                <AppIcon id="users" size={12} className="shrink-0 text-foreground-subtle" />
                 <span className="truncate">{group.groupName}</span>
               </span>
               <span className="text-caption text-foreground-subtle">
@@ -145,7 +145,7 @@ export function SsoAccessMatrix(props: SsoAccessMatrixProps) {
       {isAdding ? (
         <form
           onSubmit={handleAddSubmit}
-          className="-mx-5 flex flex-wrap items-end justify-between gap-3 border-t border-border bg-surface-raised/60 px-5 py-3.5"
+          className="-mx-4 flex flex-wrap items-center justify-between gap-3 border-t border-border bg-well px-4 py-3.5"
         >
           <div className="min-w-48 grow basis-56">
             <TextField
@@ -173,6 +173,7 @@ export function SsoAccessMatrix(props: SsoAccessMatrixProps) {
       ) : null}
 
       <SettingsNote
+        isBleed
         {...(footTone === undefined ? {} : { tone: footTone })}
         icon={<AppIcon id={footTone === 'warning' ? 'triangle-alert' : 'info'} size={14} />}
       >

@@ -231,7 +231,7 @@ function Scope(props: ScopeProps) {
                     )
                   }
                 >
-                  <span className="grow truncate">{text(page.label)}</span>
+                  <span className="grow truncate">{text(page.navLabel ?? page.label)}</span>
                   <NavBadge badge={badges?.[page.path]} />
                 </NavLink>
               ))}

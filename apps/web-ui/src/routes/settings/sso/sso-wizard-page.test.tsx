@@ -118,12 +118,14 @@ describe('SsoWizardPage', () => {
     vi.clearAllMocks();
   });
 
-  it('walks through OIDC setup with Google auto-approval', async () => {
+  it('walks through OIDC setup with Google auto-approval and hides Change protocol', async () => {
     vi.mocked(activateSso).mockResolvedValue(MOCK_ACTIVE_PROVIDER);
     renderWizard('?kind=oidc');
 
+    expect(screen.queryByRole('button', { name: 'Change protocol' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Google' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.getByText('Offline handled automatically')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to connect' }));
 
     fireEvent.change(screen.getByLabelText('Issuer URL'), {
       target: { value: 'https://accounts.google.com' },
@@ -134,13 +136,13 @@ describe('SsoWizardPage', () => {
     fireEvent.change(screen.getByLabelText('Name on the sign-in button'), {
       target: { value: 'Google' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Test sign-in' }));
 
     // Step 3 (Test sign-in) -> Step 4 (Access)
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     expect(screen.getByText('You approve every first-time sign-in')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Activate SSO' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Turn on SSO' }));
     await waitFor(() => {
       expect(activateSso).toHaveBeenCalledTimes(1);
     });
@@ -170,20 +172,21 @@ describe('SsoWizardPage', () => {
 
     expect(
       await screen.findByText(
-        /Old SSO stays live and serving users until you click Activate and switch/i,
+        /Old SSO stays live and serving users until you click Activate & switch/i,
       ),
     ).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to connect' }));
     fireEvent.change(screen.getByLabelText('Issuer URL'), {
       target: { value: 'https://new.casa.lan/realms/home' },
     });
     fireEvent.change(screen.getByLabelText('Client ID'), {
       target: { value: 'nebula-new' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Test sign-in' }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Activate and switch' }));
+    expect(screen.getByRole('switch', { name: 'Restrict sign-in by group' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Activate & switch' }));
 
     await waitFor(() => {
       expect(switchSsoProvider).toHaveBeenCalledTimes(1);
@@ -197,7 +200,7 @@ describe('SsoWizardPage', () => {
     }
   });
 
-  it('supports LDAP preset selection, directory preview, and requires one allowed group', async () => {
+  it('supports LDAP preset selection, directory preview, and hides Change protocol', async () => {
     vi.mocked(previewSsoLdap).mockResolvedValue({
       ous: [{ dn: 'OU=Casa,DC=casa,DC=lan', name: 'OU=Casa', userCount: 4 }],
       users: [
@@ -218,9 +221,10 @@ describe('SsoWizardPage', () => {
 
     renderWizard('?kind=ldap');
 
-    fireEvent.click(screen.getByRole('radio', { name: /OpenLDAP/i }));
-    expect(screen.getByText('entryUUID')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(screen.queryByRole('button', { name: 'Change protocol' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'OpenLDAP' }));
+    expect(screen.getByText('uid')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to connect' }));
 
     fireEvent.change(screen.getByLabelText('Server URL'), {
       target: { value: 'ldaps://ldap.casa.lan:636' },
@@ -231,7 +235,7 @@ describe('SsoWizardPage', () => {
     fireEvent.change(screen.getByLabelText('Base DN'), {
       target: { value: 'dc=casa,dc=lan' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Choose directory' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Preview directory' }));
     expect(await screen.findByText('Anna Rossi')).toBeTruthy();
@@ -242,7 +246,7 @@ describe('SsoWizardPage', () => {
     const blockedRadio = screen.getByRole('radio', { name: 'Blocked' });
 
     fireEvent.click(blockedRadio);
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Activate SSO' }).disabled).toBe(
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Turn on LDAP' }).disabled).toBe(
       true,
     );
   });

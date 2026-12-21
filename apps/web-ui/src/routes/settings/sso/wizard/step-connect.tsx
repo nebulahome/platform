@@ -2,7 +2,8 @@
  * Setup Wizard Step 2 (`Connect`).
  *
  * Collects OIDC discovery/client credentials or LDAP encrypted bind details, offers the custom
- * Root CA upload modal (`CaCertModal`), and runs live `testSsoConnection` verification.
+ * Root CA upload modal (`CaCertModal`), renders a live sign-in preview well under the label field,
+ * and shows a quiet checklist card when `testSsoConnection` succeeds.
  */
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -12,11 +13,12 @@ import type { LdapSecurityMode } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
+  Card,
+  cn,
   Collapse,
   GroupLabel,
   IconWell,
   Note,
-  Pill,
   Segmented,
   TextField,
   toast,
@@ -35,6 +37,20 @@ export type StepConnectProps = {
   readonly state: WizardState;
   readonly onChange: (patch: Partial<WizardState>) => void;
 };
+
+/**
+ * Extracts a display host from a URL string without throwing on partial input.
+ *
+ * @param raw - Candidate issuer or server URL.
+ * @returns Host segment or trimmed raw string.
+ */
+function hostOf(raw: string): string {
+  try {
+    return new URL(raw).host;
+  } catch {
+    return raw.trim();
+  }
+}
 
 /**
  * Renders Step 2 of the Setup Wizard.
@@ -83,10 +99,20 @@ export function StepConnect(props: StepConnectProps) {
 
   const isLdap = state.kind === 'ldap';
   const defaultPort = isLdap ? getLdapPreset(state.ldapPreset).defaultPort : 443;
+  const activePort = state.security === 'ldaps' ? defaultPort : 389;
+  const testResult = state.connectionTest;
+  const isTestOk = testResult?.ok === true;
+  const isTestFailed = testResult !== null && !testResult.ok;
   const certInfo =
-    state.connectionTest?.kind === 'oidc'
-      ? state.connectionTest.discovery?.certificate
-      : state.connectionTest?.ldap?.certificate;
+    testResult?.kind === 'oidc' ? testResult.discovery?.certificate : testResult?.ldap?.certificate;
+  const targetHost = hostOf(isLdap ? state.serverUrl : state.issuer);
+
+  const caWellClass =
+    state.customCaPem !== null
+      ? 'border-success/40 bg-success-soft'
+      : isTestFailed
+        ? 'border-danger-line bg-danger-soft'
+        : 'border-border-strong bg-well';
 
   return (
     <div className="flex flex-col gap-6">
@@ -94,8 +120,8 @@ export function StepConnect(props: StepConnectProps) {
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
           <GroupLabel as="h3">
             {isLdap
-              ? t('settings.sso.wizard.connectLdapHeading', 'Connect LDAP directory')
-              : t('settings.sso.wizard.connectOidcHeading', 'Connect OpenID Connect')}
+              ? t('settings.sso.wizard.connectLdapHeading', '2 · Connect LDAP directory')
+              : t('settings.sso.wizard.connectOidcHeading', '2 · Connect OpenID Connect')}
           </GroupLabel>
           <Button
             variant="ghost"
@@ -117,6 +143,7 @@ export function StepConnect(props: StepConnectProps) {
             {isLdap ? (
               <>
                 <TextField
+                  size="large"
                   label={t('settings.sso.connection.serverUrl', 'Server URL')}
                   value={state.serverUrl}
                   onChange={(event) => {
@@ -125,7 +152,7 @@ export function StepConnect(props: StepConnectProps) {
                   placeholder={t(
                     'settings.sso.wizard.ldapUrlPlaceholder',
                     'ldaps://dc1.home.lan:{{port}}',
-                    { port: state.security === 'ldaps' ? defaultPort : 389 },
+                    { port: activePort },
                   )}
                   className="font-mono"
                 />
@@ -156,7 +183,71 @@ export function StepConnect(props: StepConnectProps) {
                     ]}
                   />
                 </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-caption font-medium text-foreground-muted">
+                    {t('settings.sso.ca.ldapTitle', 'Domain Root CA certificate')}
+                  </span>
+                  <div
+                    className={cn(
+                      'flex flex-wrap items-center justify-between gap-3 rounded-inner border border-dashed px-3.5 py-3',
+                      caWellClass,
+                    )}
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <IconWell
+                        size={32}
+                        tone={
+                          state.customCaPem !== null
+                            ? 'success'
+                            : isTestFailed
+                              ? 'danger'
+                              : 'neutral'
+                        }
+                      >
+                        <AppIcon id="file-text" size={16} />
+                      </IconWell>
+                      <div className="flex min-w-0 flex-col">
+                        <span className="text-ui-sm font-medium text-foreground">
+                          {state.customCaPem !== null
+                            ? t('settings.sso.ca.customLoadedTitle', 'Custom Root CA attached')
+                            : isTestFailed
+                              ? t('settings.sso.ca.requiredTitle', 'Internal Root CA required')
+                              : t('settings.sso.ca.usingSystemTitle', 'Using system CA store')}
+                        </span>
+                        <span className="text-caption text-foreground-subtle">
+                          {state.customCaPem !== null
+                            ? certInfo === null || certInfo === undefined
+                              ? t(
+                                  'settings.sso.ca.pinnedHint',
+                                  'Pinned exclusively for TLS verification of this provider.',
+                                )
+                              : t('settings.sso.wizard.certValidUntil', 'Valid until {{date}}', {
+                                  date: formatShortDate(certInfo.validTo, i18n.language),
+                                })
+                            : t(
+                                'settings.sso.ca.optionalHint',
+                                'Upload a Root CA (.pem) if your provider uses a private certificate.',
+                              )}
+                        </span>
+                      </div>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="compact"
+                      onClick={() => {
+                        setCaOpen(true);
+                      }}
+                    >
+                      {state.customCaPem === null
+                        ? t('settings.sso.ca.uploadButton', 'Upload .pem')
+                        : t('settings.sso.ca.manageButton', 'Manage')}
+                    </Button>
+                  </div>
+                </div>
+
                 <TextField
+                  size="large"
                   label={t('settings.sso.connection.bindDn', 'Service account DN')}
                   value={state.bindDn}
                   onChange={(event) => {
@@ -169,6 +260,7 @@ export function StepConnect(props: StepConnectProps) {
                   className="font-mono"
                 />
                 <PasswordField
+                  size="large"
                   label={t('settings.sso.connection.bindPassword', 'Service account password')}
                   value={state.bindPassword}
                   onChange={(bindPassword) => {
@@ -178,6 +270,7 @@ export function StepConnect(props: StepConnectProps) {
                   hasRules={false}
                 />
                 <TextField
+                  size="large"
                   label={t('settings.sso.connection.baseDn', 'Base DN')}
                   value={state.baseDn}
                   onChange={(event) => {
@@ -187,6 +280,7 @@ export function StepConnect(props: StepConnectProps) {
                   className="font-mono"
                 />
                 <TextField
+                  size="large"
                   label={t('settings.sso.connection.ldapLabel', 'Directory name shown on sign-in')}
                   value={state.label}
                   onChange={(event) => {
@@ -194,10 +288,23 @@ export function StepConnect(props: StepConnectProps) {
                   }}
                   placeholder={t('settings.sso.wizard.ldapLabelPlaceholder', 'Home domain')}
                 />
+                <div className="flex flex-col items-center gap-2.5 rounded-inner border border-border bg-well px-4 py-3.5 text-center">
+                  <GroupLabel>
+                    {t('settings.sso.wizard.liveHintPreview', 'Live sign-in hint preview')}
+                  </GroupLabel>
+                  <span className="inline-flex items-center gap-1.5 text-ui-sm text-primary">
+                    <AppIcon id="building-2" size={14} />
+                    {t('settings.sso.wizard.ldapPreviewHint', 'Your {{label}} account works here', {
+                      label:
+                        state.label.trim() || t('settings.sso.wizard.domainFallback', 'domain'),
+                    })}
+                  </span>
+                </div>
               </>
             ) : (
               <>
                 <TextField
+                  size="large"
                   label={t('settings.sso.connection.issuer', 'Issuer URL')}
                   value={state.issuer}
                   onChange={(event) => {
@@ -210,6 +317,7 @@ export function StepConnect(props: StepConnectProps) {
                   className="font-mono"
                 />
                 <TextField
+                  size="large"
                   label={t('settings.sso.connection.clientId', 'Client ID')}
                   value={state.clientId}
                   onChange={(event) => {
@@ -219,6 +327,7 @@ export function StepConnect(props: StepConnectProps) {
                   className="font-mono"
                 />
                 <PasswordField
+                  size="large"
                   label={t('settings.sso.connection.clientSecret', 'Client secret')}
                   value={state.clientSecret}
                   onChange={(clientSecret) => {
@@ -229,6 +338,7 @@ export function StepConnect(props: StepConnectProps) {
                   hint={t('settings.sso.wizard.secretSealedHint', 'Sealed at rest once activated.')}
                 />
                 <TextField
+                  size="large"
                   label={t('settings.sso.connection.oidcLabel', 'Name on the sign-in button')}
                   value={state.label}
                   onChange={(event) => {
@@ -236,128 +346,215 @@ export function StepConnect(props: StepConnectProps) {
                   }}
                   placeholder={t('settings.sso.wizard.oidcLabelPlaceholder', 'Home SSO')}
                 />
-              </>
-            )}
-
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-inner border border-dashed border-border-strong bg-surface-raised/50 px-4 py-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <IconWell size={32} tone={state.customCaPem === null ? 'neutral' : 'success'}>
-                  <AppIcon id="file-text" size={16} />
-                </IconWell>
-                <div className="flex min-w-0 flex-col">
-                  <span className="text-ui-sm font-medium text-foreground">
-                    {state.customCaPem === null
-                      ? t('settings.sso.ca.usingSystemTitle', 'Using system CA store')
-                      : t('settings.sso.ca.customLoadedTitle', 'Custom Root CA attached')}
-                  </span>
-                  <span className="text-caption text-foreground-subtle">
-                    {state.customCaPem === null
-                      ? t(
-                          'settings.sso.ca.optionalHint',
-                          'Upload a Root CA (.pem) if your provider uses a private certificate.',
-                        )
-                      : t(
-                          'settings.sso.ca.pinnedHint',
-                          'Pinned exclusively for TLS verification of this provider.',
-                        )}
+                <div className="flex flex-col items-center gap-2.5 rounded-inner border border-border bg-well px-4 py-3.5 text-center">
+                  <GroupLabel>
+                    {t('settings.sso.wizard.liveButtonPreview', 'Live sign-in button preview')}
+                  </GroupLabel>
+                  <span className="inline-flex min-h-10 min-w-56 items-center justify-center gap-2 rounded-pill border border-primary/55 bg-primary-soft px-4 text-ui-sm font-medium text-foreground">
+                    <AppIcon id="shield-check" size={16} className="text-primary" />
+                    {t('settings.sso.wizard.oidcPreviewButton', 'Continue with {{label}}', {
+                      label: state.label.trim() || t('settings.sso.wizard.ssoFallback', 'SSO'),
+                    })}
                   </span>
                 </div>
-              </div>
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={() => {
-                  setCaOpen(true);
-                }}
-              >
-                {state.customCaPem === null
-                  ? t('settings.sso.ca.uploadButton', 'Upload .pem')
-                  : t('settings.sso.ca.manageButton', 'Manage')}
-              </Button>
-            </div>
-
-            {isLdap ? null : (
-              <div>
-                <button
-                  type="button"
-                  aria-expanded={isAdvancedOpen}
-                  onClick={() => {
-                    setAdvancedOpen(!isAdvancedOpen);
-                  }}
-                  className="flex items-center gap-2 text-ui-sm font-medium text-foreground-muted transition-colors hover:text-foreground"
-                >
-                  <AppIcon id={isAdvancedOpen ? 'chevron-down' : 'chevron-right'} size={15} />
-                  {t('settings.sso.connection.advancedOptions', 'Advanced options')}
-                </button>
-                <Collapse isOpen={isAdvancedOpen} className="mt-3 flex flex-col gap-4">
-                  <TextField
-                    label={t('settings.sso.connection.scopes', 'Scopes')}
-                    value={state.scopes}
-                    onChange={(event) => {
-                      onChange({ scopes: event.target.value });
-                    }}
-                    className="font-mono"
-                  />
-                  <TextField
-                    label={t('settings.sso.connection.groupsClaim', 'Groups claim')}
-                    value={state.groupsClaim}
-                    onChange={(event) => {
-                      onChange({ groupsClaim: event.target.value });
-                    }}
-                    className="font-mono"
-                  />
-                </Collapse>
-              </div>
+              </>
             )}
-
-            <div className="flex flex-col items-center gap-2 rounded-inner border border-border bg-canvas px-4 py-4">
-              <span className="font-mono text-micro tracking-wider text-foreground-subtle uppercase">
-                {t('settings.sso.wizard.livePreview', 'Live preview')}
-              </span>
-              {isLdap ? (
-                <span className="inline-flex items-center gap-1.5 text-ui-sm text-primary">
-                  <AppIcon id="building-2" size={14} />
-                  {t('settings.sso.wizard.ldapPreviewHint', 'Your {{label}} account works here', {
-                    label: state.label.trim() || t('settings.sso.wizard.domainFallback', 'domain'),
-                  })}
-                </span>
-              ) : (
-                <span className="inline-flex h-10 min-w-56 items-center justify-center gap-2 rounded-pill border border-border-strong bg-surface px-4 text-ui font-medium text-foreground">
-                  <AppIcon id="shield-check" size={16} className="text-primary" />
-                  {t('settings.sso.wizard.oidcPreviewButton', 'Continue with {{label}}', {
-                    label: state.label.trim() || t('settings.sso.wizard.ssoFallback', 'SSO'),
-                  })}
-                </span>
-              )}
-            </div>
           </div>
         </SettingsCard>
 
-        {state.connectionTest === null ? null : state.connectionTest.ok ? (
-          <Note tone="success">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">
-                {t('settings.sso.wizard.testPassed', 'Verified over TLS in {{ms}} ms.', {
-                  ms: state.connectionTest.latencyMs,
-                })}
-              </span>
-              {certInfo === null || certInfo === undefined ? null : (
-                <Pill tone="success" size="small">
-                  {t('settings.sso.wizard.certValidUntil', 'Valid until {{date}}', {
-                    date: formatShortDate(certInfo.validTo, i18n.language),
-                  })}
-                </Pill>
-              )}
-            </div>
-          </Note>
-        ) : (
-          <Note tone="danger">
-            {state.connectionTest.error ??
+        {isTestFailed ? (
+          <Note
+            tone="danger"
+            action={
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  variant="ghost"
+                  size="compact"
+                  onClick={() => {
+                    setCaOpen(true);
+                  }}
+                >
+                  <AppIcon id="file-text" size={14} />
+                  {t('settings.sso.ca.uploadRootPem', 'Upload Root CA (.pem)')}
+                </Button>
+                <Button
+                  variant="bare"
+                  size="compact"
+                  isBusy={testMutation.isPending}
+                  onClick={() => {
+                    testMutation.mutate();
+                  }}
+                >
+                  <AppIcon id="refresh-cw" size={13} />
+                  {t('settings.sso.connection.retry', 'Retry')}
+                </Button>
+              </div>
+            }
+          >
+            {testResult.error ??
               t(
                 'settings.sso.connection.testError',
                 'Could not reach the identity provider. Check the URL and TLS certificate.',
               )}
           </Note>
+        ) : isTestOk ? (
+          <Card radius="card" padding="medium" className="bg-well">
+            <ul className="flex flex-col gap-2 text-ui-sm text-foreground">
+              <li className="flex items-center gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                  <AppIcon id="check" size={12} />
+                </span>
+                <span>
+                  {t(
+                    'settings.sso.wizard.checkTls',
+                    'Reached {{host}} over verified TLS ({{ms}} ms)',
+                    {
+                      host: targetHost || '-',
+                      ms: testResult.latencyMs,
+                    },
+                  )}
+                  {certInfo === null || certInfo === undefined
+                    ? null
+                    : ` · ${t('settings.sso.wizard.certValidUntil', 'Valid until {{date}}', {
+                        date: formatShortDate(certInfo.validTo, i18n.language),
+                      })}`}
+                </span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                  <AppIcon id="check" size={12} />
+                </span>
+                <span>
+                  {isLdap
+                    ? t(
+                        'settings.sso.wizard.checkLdapBind',
+                        'Service bind succeeded on port {{port}}',
+                        { port: activePort },
+                      )
+                    : t(
+                        'settings.sso.wizard.checkOidcIssuer',
+                        'Discovery issuer matches configured URL',
+                      )}
+                </span>
+              </li>
+              <li className="flex items-center gap-2.5">
+                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                  <AppIcon id="check" size={12} />
+                </span>
+                <span>
+                  {isLdap
+                    ? t(
+                        'settings.sso.wizard.checkLdapReadOnly',
+                        'Referrals disabled · read-only directory queries ready',
+                      )
+                    : t('settings.sso.wizard.checkOidcJwks', 'Asymmetric JWKS signing keys loaded')}
+                </span>
+              </li>
+              {isLdap ? null : (
+                <li className="flex items-center gap-2.5 text-foreground-subtle">
+                  <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-surface-raised text-foreground-subtle">
+                    <AppIcon id="minus" size={12} />
+                  </span>
+                  <span>
+                    {t(
+                      'settings.sso.wizard.checkOidcNext',
+                      'Client secret and refresh token are checked in the next step',
+                    )}
+                  </span>
+                </li>
+              )}
+            </ul>
+          </Card>
+        ) : null}
+
+        {isLdap ? null : (
+          <Card radius="card" className="overflow-hidden">
+            <button
+              type="button"
+              aria-expanded={isAdvancedOpen}
+              onClick={() => {
+                setAdvancedOpen(!isAdvancedOpen);
+              }}
+              className="flex w-full items-center gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-raised/60"
+            >
+              <AppIcon
+                id={isAdvancedOpen ? 'chevron-down' : 'chevron-right'}
+                size={16}
+                className="shrink-0 text-foreground-subtle"
+              />
+              <span className="flex min-w-0 flex-col">
+                <span className="text-ui font-medium text-foreground">
+                  {t('settings.sso.connection.advancedOptions', 'Advanced options')}
+                </span>
+                <span className="text-caption text-foreground-subtle">
+                  {t(
+                    'settings.sso.connection.advancedSub',
+                    'Custom scopes, groups claim name, custom Root CA certificate',
+                  )}
+                </span>
+              </span>
+            </button>
+            <Collapse isOpen={isAdvancedOpen}>
+              <div className="flex flex-col gap-4 border-t border-border bg-well px-4 py-4">
+                <TextField
+                  label={t('settings.sso.connection.scopes', 'Scopes')}
+                  value={state.scopes}
+                  onChange={(event) => {
+                    onChange({ scopes: event.target.value });
+                  }}
+                  className="font-mono"
+                />
+                <TextField
+                  label={t('settings.sso.connection.groupsClaim', 'Groups claim')}
+                  value={state.groupsClaim}
+                  onChange={(event) => {
+                    onChange({ groupsClaim: event.target.value });
+                  }}
+                  className="font-mono"
+                />
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-inner border border-dashed border-border-strong px-3.5 py-2.5">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <AppIcon
+                      id="file-text"
+                      size={16}
+                      className={
+                        state.customCaPem === null ? 'text-foreground-subtle' : 'text-success'
+                      }
+                    />
+                    <span className="text-ui-sm text-foreground">
+                      {state.customCaPem === null
+                        ? t('settings.sso.ca.noneUploaded', 'No custom Root CA uploaded')
+                        : t('settings.sso.ca.customLoadedTitle', 'Custom Root CA attached')}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    {state.customCaPem === null ? null : (
+                      <Button
+                        variant="bare"
+                        size="compact"
+                        onClick={() => {
+                          onChange({ customCaPem: null, connectionTest: null });
+                        }}
+                      >
+                        {t('common.remove', 'Remove')}
+                      </Button>
+                    )}
+                    <Button
+                      variant="ghost"
+                      size="compact"
+                      onClick={() => {
+                        setCaOpen(true);
+                      }}
+                    >
+                      {state.customCaPem === null
+                        ? t('settings.sso.ca.uploadButton', 'Upload .pem')
+                        : t('settings.sso.ca.replaceButton', 'Replace')}
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </Collapse>
+          </Card>
         )}
       </section>
 

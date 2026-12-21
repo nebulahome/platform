@@ -7,7 +7,7 @@
  * browser-binding secret, completes the flow once (guarded against React StrictMode double-mount),
  * and either hands the authenticated session to `useSession` or renders the matching outcome.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { z } from 'zod';
@@ -100,10 +100,10 @@ export function ssoCallbackHeading(
   switch (view) {
     case 'completing':
       return {
-        title: translate('auth.sso.completing.title', 'Signing you in...'),
+        title: translate('auth.sso.completing.title', 'Finishing sign-in'),
         subtitle: translate(
           'auth.sso.completing.subtitle',
-          'Verifying your identity with {{provider}}...',
+          'Verifying your identity with {{provider}}…',
           { provider },
         ),
       };
@@ -112,7 +112,7 @@ export function ssoCallbackHeading(
         title: translate('auth.sso.pending.title', 'Waiting for approval'),
         subtitle: translate(
           'auth.sso.pending.subtitle',
-          '{{provider}} signed you in. The house owner needs to approve your first-time access.',
+          '{{provider}} signed you in, and the house owner now sees your request in Users. Try again once approved.',
           { provider },
         ),
       };
@@ -121,7 +121,8 @@ export function ssoCallbackHeading(
         title: translate('auth.sso.disabled.title', 'Account turned off'),
         subtitle: translate(
           'auth.sso.disabled.subtitle',
-          'Your account is not currently allowed to sign in to this house.',
+          'Your account is not currently allowed to sign in to this house. Ask the house owner or check your status with {{provider}}.',
+          { provider },
         ),
       };
     case 'not-allowed':
@@ -129,28 +130,71 @@ export function ssoCallbackHeading(
         title: translate('auth.sso.notAllowed.title', 'Not authorized'),
         subtitle: translate(
           'auth.sso.notAllowed.subtitle',
-          'Your {{provider}} account is not in a group permitted to access this house.',
+          'Your {{provider}} account is not in a group permitted to access this house. Ask the house owner if you should have access.',
           { provider },
         ),
       };
     case 'unreachable':
       return {
-        title: translate('auth.sso.unreachable.title', '{{provider}} is not answering', {
+        title: translate('auth.sso.unreachable.title', "{{provider}} isn't answering", {
           provider,
         }),
         subtitle: translate(
           'auth.sso.unreachable.subtitle',
-          'Single sign-on is temporarily unavailable.',
+          'Single sign-on is temporarily unavailable. If you are the house owner or have a local-only account, you can still sign in with your Nebula password.',
         ),
       };
     case 'error':
       return {
-        title: translate('auth.sso.error.title', 'Sign-in could not finish'),
+        title: translate('auth.sso.error.title', "Sign-in couldn't finish"),
         subtitle: translate(
           'auth.sso.error.subtitle',
           'The sign-in session expired, was cancelled, or could not be verified. Start a fresh sign-in to continue.',
         ),
       };
+  }
+}
+
+/**
+ * Returns the centered header visual rendered via `AuthLayout`'s `lead` slot for `/sign-in/sso`.
+ *
+ * @param view - Current callback view state.
+ * @returns Animated brand mark while completing, or a toned icon well for outcome states.
+ */
+export function ssoCallbackLead(view: SsoCallbackView): ReactNode {
+  switch (view) {
+    case 'completing':
+      return <Logo size={46} isWorking />;
+    case 'pending':
+      return (
+        <IconWell size={44} tone="primary">
+          <AppIcon id="hourglass" size={21} />
+        </IconWell>
+      );
+    case 'disabled':
+      return (
+        <IconWell size={44} tone="warning">
+          <AppIcon id="circle-slash" size={21} />
+        </IconWell>
+      );
+    case 'not-allowed':
+      return (
+        <IconWell size={44} tone="danger">
+          <AppIcon id="shield-off" size={21} />
+        </IconWell>
+      );
+    case 'unreachable':
+      return (
+        <IconWell size={44} tone="danger">
+          <AppIcon id="shield-alert" size={21} />
+        </IconWell>
+      );
+    case 'error':
+      return (
+        <IconWell size={44} tone="danger">
+          <AppIcon id="triangle-alert" size={21} />
+        </IconWell>
+      );
   }
 }
 
@@ -255,11 +299,8 @@ export function SsoCallback() {
 
   const [isRetrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState<string | undefined>(undefined);
-
-  const provider =
-    providerLabel !== null && providerLabel.trim().length > 0
-      ? providerLabel
-      : t('auth.sso.defaultProvider', 'your identity provider');
+  const trimmedProvider =
+    providerLabel !== null && providerLabel.trim().length > 0 ? providerLabel.trim() : null;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -371,27 +412,21 @@ export function SsoCallback() {
 
   if (view === 'completing') {
     return (
-      <div className="flex flex-col items-center gap-4 py-3 text-center">
-        <Logo size={46} isWorking />
-        <p className="text-caption text-foreground-subtle">
-          {t('auth.sso.completing.hint', 'This usually takes a moment.')}
-        </p>
-      </div>
+      <p className="text-center text-caption text-foreground-subtle">
+        {t('auth.sso.completing.hint', 'This usually takes a moment.')}
+      </p>
     );
   }
 
   if (view === 'pending') {
     return (
-      <div className="flex flex-col items-center gap-4">
-        <IconWell size={44} tone="warning">
-          <AppIcon id="hourglass" size={21} />
-        </IconWell>
-        <Note tone="warning" className="w-full text-left">
-          {t(
-            'auth.sso.pending.note',
-            'Your request now appears in Users for the house owner. Try signing in again once it is approved.',
-          )}
-        </Note>
+      <div className="flex w-full flex-col items-center gap-4">
+        {trimmedProvider === null ? null : (
+          <div className="inline-flex max-w-full items-center gap-2 rounded-pill border border-border-strong bg-surface-raised px-3 py-1.5 text-caption text-foreground-muted">
+            <AppIcon id="shield-check" size={14} className="shrink-0 text-primary" />
+            <span className="truncate">{trimmedProvider}</span>
+          </div>
+        )}
         <Button variant="ghost" size="large" onClick={goToSignIn}>
           {t('auth.sso.backToSignIn', 'Back to sign in')}
         </Button>
@@ -399,38 +434,9 @@ export function SsoCallback() {
     );
   }
 
-  if (view === 'disabled') {
+  if (view === 'disabled' || view === 'not-allowed') {
     return (
-      <div className="flex flex-col items-center gap-4">
-        <IconWell size={44} tone="danger">
-          <AppIcon id="circle-slash" size={21} />
-        </IconWell>
-        <Note tone="danger" className="w-full text-left">
-          {t(
-            'auth.sso.disabled.note',
-            'Ask the house owner to review your account, or check your status with {{provider}}.',
-            { provider },
-          )}
-        </Note>
-        <Button variant="ghost" size="large" onClick={goToSignIn}>
-          {t('auth.sso.backToSignIn', 'Back to sign in')}
-        </Button>
-      </div>
-    );
-  }
-
-  if (view === 'not-allowed') {
-    return (
-      <div className="flex flex-col items-center gap-4">
-        <IconWell size={44} tone="warning">
-          <AppIcon id="shield-off" size={21} />
-        </IconWell>
-        <Note tone="warning" className="w-full text-left">
-          {t(
-            'auth.sso.notAllowed.note',
-            'Ask the house owner to add your group if you should have access to this house.',
-          )}
-        </Note>
+      <div className="flex w-full flex-col items-center gap-4">
         <Button variant="ghost" size="large" onClick={goToSignIn}>
           {t('auth.sso.backToSignIn', 'Back to sign in')}
         </Button>
@@ -440,16 +446,7 @@ export function SsoCallback() {
 
   if (view === 'unreachable') {
     return (
-      <div className="flex flex-col items-center gap-4">
-        <IconWell size={44} tone="danger">
-          <AppIcon id="shield-alert" size={21} />
-        </IconWell>
-        <Note tone="warning" className="w-full text-left">
-          {t(
-            'auth.sso.unreachable.note',
-            'If you are the house owner or have a local-only account, you can still sign in with your Nebula password.',
-          )}
-        </Note>
+      <div className="flex w-full flex-col items-center gap-4">
         {retryError === undefined ? null : (
           <Note tone="danger" className="w-full text-left">
             {retryError}
@@ -469,10 +466,7 @@ export function SsoCallback() {
   }
 
   return (
-    <div className="flex flex-col items-center gap-4">
-      <IconWell size={44} tone="danger">
-        <AppIcon id="triangle-alert" size={21} />
-      </IconWell>
+    <div className="flex w-full flex-col items-center gap-4">
       {retryError === undefined ? null : (
         <Note tone="danger" className="w-full text-left">
           {retryError}

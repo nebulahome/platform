@@ -220,14 +220,17 @@ describe('ApprovalsQueuePage', () => {
     });
     renderQueue();
 
-    expect(await screen.findByRole('button', { name: 'Resolve...' })).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Review...' })).toHaveLength(2);
+    expect(await screen.findByRole('button', { name: 'Resolve…' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Review…' })).toHaveLength(2);
     expect(screen.getByText('Same email as @giulia')).toBeTruthy();
     expect(
       screen.getByText('Conflicts are excluded from bulk approve and resolved individually.'),
     ).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Select all ready (2)' }));
+    const bulkBar = screen.getByText('2 selected').closest('div');
+
+    expect(bulkBar?.className).toContain('bg-primary/10');
     fireEvent.click(screen.getByRole('button', { name: 'Approve 2' }));
 
     await waitFor(() => {
@@ -242,7 +245,7 @@ describe('ApprovalsQueuePage', () => {
     vi.mocked(approveSsoIdentity).mockResolvedValue(APPROVED_USER);
     renderQueue();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Resolve...' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolve…' }));
     expect(await screen.findByText('1 / 3')).toBeTruthy();
     expect(screen.getByText('Resolve email match')).toBeTruthy();
 
@@ -263,7 +266,7 @@ describe('ApprovalsQueuePage', () => {
     vi.mocked(approveSsoIdentity).mockResolvedValue({ ...APPROVED_USER, username: 'giulia' });
     renderQueue();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Resolve...' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolve…' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Link accounts' }));
 
     const confirmDialog = await screen.findByRole('dialog', { name: 'Link existing account' });
@@ -285,7 +288,7 @@ describe('ApprovalsQueuePage', () => {
     vi.mocked(approveSsoIdentity).mockResolvedValue({ ...APPROVED_USER, username: 'giulia.sso' });
     renderQueue();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Resolve...' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Resolve…' }));
     fireEvent.click(await screen.findByRole('radio', { name: /Create as new separate account/i }));
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
@@ -302,7 +305,7 @@ describe('ApprovalsQueuePage', () => {
     vi.mocked(declineSsoIdentity).mockResolvedValue(undefined);
     renderQueue();
 
-    const reviewButtons = await screen.findAllByRole('button', { name: 'Review...' });
+    const reviewButtons = await screen.findAllByRole('button', { name: 'Review…' });
     const firstReview = reviewButtons[0];
 
     if (firstReview === undefined) {

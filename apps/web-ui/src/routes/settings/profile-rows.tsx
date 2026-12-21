@@ -395,6 +395,11 @@ export function ProfileRows(props: ProfileRowsProps) {
       <>
         <SettingsRow
           searchId="password"
+          leading={
+            <IconWell size={36} tone={open === 'local-password' ? 'primary' : 'neutral'}>
+              <AppIcon id="key-round" size={17} />
+            </IconWell>
+          }
           title={t('settings.password.title', 'Password')}
           note={
             hybridDisabled
@@ -411,22 +416,28 @@ export function ProfileRows(props: ProfileRowsProps) {
           }
           control={
             <div className="flex shrink-0 flex-wrap items-center gap-2.5">
-              <Pill size="small" tone="neutral">
-                {t('settings.password.notSet', 'Not set')}
-              </Pill>
-              {hybridDisabled ? null : (
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setError(undefined);
-                    setNeedsFreshSso(false);
-                    setNewPassword('');
-                    setConfirmPassword('');
-                    setOpen('local-password');
-                  }}
-                >
-                  {t('settings.password.setLocalBackup', 'Set local backup password')}
-                </Button>
+              {hybridDisabled ? (
+                <Pill size="small" tone="neutral">
+                  {t('settings.password.managedBySso', 'Managed by SSO')}
+                </Pill>
+              ) : (
+                <>
+                  <Pill size="small" tone="neutral">
+                    {t('settings.password.notSet', 'Not set')}
+                  </Pill>
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setError(undefined);
+                      setNeedsFreshSso(false);
+                      setNewPassword('');
+                      setConfirmPassword('');
+                      setOpen('local-password');
+                    }}
+                  >
+                    {t('settings.password.setLocalBackup', 'Set local password')}
+                  </Button>
+                </>
               )}
             </div>
           }
@@ -435,7 +446,7 @@ export function ProfileRows(props: ProfileRowsProps) {
         <Modal
           isOpen={open === 'local-password'}
           onClose={close}
-          title={t('settings.password.setLocalBackup', 'Set local backup password')}
+          title={t('settings.password.setLocalBackup', 'Set local password')}
           description={t(
             'settings.password.localBackupDesc',
             'Add a backup password so you can also sign in with the standard password form.',
@@ -505,6 +516,11 @@ export function ProfileRows(props: ProfileRowsProps) {
     <>
       <SettingsRow
         searchId="password"
+        leading={
+          <IconWell size={36} tone={sso === null ? 'primary' : 'success'}>
+            <AppIcon id="key-round" size={17} />
+          </IconWell>
+        }
         title={t('settings.password.title', 'Password')}
         // The row's own note stays whatever else has happened: it says what a password has to be,
         // which is still true after one was changed. A confirmation is an extra line, not a

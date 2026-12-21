@@ -1,11 +1,11 @@
 /**
- * Optional collapsible OIDC provider guides (8 providers) and LDAP directory preset selector
- * (6 presets with `FactGrid` schema preview) used in Wizard Step 1.
+ * Optional collapsible OIDC provider guides (8 providers) and unified LDAP directory preset
+ * selector (6 presets with integrated 4-column schema strip) used in Wizard Step 1.
  */
 import { useTranslation } from 'react-i18next';
 
 import type { LdapPresetId } from '@nebulahome/contracts';
-import { AppIcon, CheckMark, Chip, cn, Collapse, FactGrid, GroupLabel } from '@nebulahome/ui';
+import { AppIcon, CheckMark, cn, Collapse, GroupLabel, ToggleChip } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { SettingsCard } from '@/routes/settings/settings-ui';
@@ -39,43 +39,34 @@ export function OidcProviderGuide(props: OidcProviderGuideProps) {
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <GroupLabel as="h3">
-          {t('settings.sso.wizard.guideHeading', 'Provider guide - optional')}
+          {t('settings.sso.wizard.guideHeading', 'Provider guide · optional')}
         </GroupLabel>
         <span className="text-caption text-foreground-subtle">
           {t('settings.sso.wizard.anyProvider', 'Any standard OIDC provider works')}
         </span>
       </div>
 
-      <SettingsCard className="p-0">
-        <div className="flex flex-wrap gap-2 px-5 py-4">
+      <SettingsCard className="overflow-hidden">
+        <div className="flex flex-wrap gap-1.5 py-3.5">
           {OIDC_GUIDES.map((guide) => {
             const isSelected = guide.id === selectedGuide;
 
             return (
-              <button
+              <ToggleChip
                 key={guide.id}
-                type="button"
-                aria-pressed={isSelected}
-                onClick={() => {
+                isOn={isSelected}
+                label={guide.label}
+                onToggle={() => {
                   onSelectGuide(isSelected ? null : guide.id);
                 }}
-                className={cn(
-                  'inline-flex h-8 items-center gap-1.5 rounded-pill border px-3 text-ui-sm transition-colors',
-                  isSelected
-                    ? 'border-primary/50 bg-primary-soft font-medium text-primary'
-                    : 'border-border-strong bg-surface-raised text-foreground-muted hover:text-foreground',
-                )}
-              >
-                {isSelected ? <AppIcon id="check" size={13} /> : null}
-                {guide.label}
-              </button>
+              />
             );
           })}
         </div>
 
         <Collapse isOpen={activeGuide !== null}>
           {activeGuide === null ? null : (
-            <div className="divide-y divide-border border-t border-border">
+            <div className="-mx-4 divide-y divide-border border-t border-border">
               {activeGuide.steps.map((step) => {
                 const checkKey = `${activeGuide.id}:${step.id}`;
                 const isDone = checkedSteps[checkKey] === true;
@@ -90,8 +81,8 @@ export function OidcProviderGuide(props: OidcProviderGuideProps) {
                       onToggleCheck(checkKey);
                     }}
                     className={cn(
-                      'flex w-full items-start gap-3 px-5 py-3.5 text-left transition-colors hover:bg-surface-raised/60',
-                      isDone && 'opacity-70',
+                      'flex w-full items-start gap-3 px-4 py-3.5 text-left transition-colors hover:bg-surface-raised/60',
+                      isDone && 'opacity-60',
                     )}
                   >
                     <CheckMark state={isDone} className="mt-0.5" />
@@ -114,9 +105,9 @@ export function OidcProviderGuide(props: OidcProviderGuideProps) {
                                 className="text-foreground-subtle"
                               />
                             )}
-                            <Chip size="small" tone="quiet">
+                            <span className="inline-flex h-5.5 items-center rounded-chip border border-border bg-surface-raised px-2 font-mono text-[11.5px] whitespace-nowrap text-foreground-muted">
                               {segment}
-                            </Chip>
+                            </span>
                           </span>
                         ))}
                         {step.highlight === undefined ? null : (
@@ -126,9 +117,9 @@ export function OidcProviderGuide(props: OidcProviderGuideProps) {
                               size={11}
                               className="text-foreground-subtle"
                             />
-                            <Chip size="small" tone="primary">
+                            <span className="inline-flex h-5.5 items-center rounded-chip border border-primary/35 bg-primary-soft px-2 font-mono text-[11.5px] whitespace-nowrap text-primary">
                               {text(step.highlight)}
-                            </Chip>
+                            </span>
                           </>
                         )}
                       </span>
@@ -151,10 +142,11 @@ export type LdapPresetPickerProps = {
 };
 
 /**
- * Renders the 6 verified LDAP directory presets and a `FactGrid` preview of the chosen schema.
+ * Renders the 6 verified LDAP directory presets inside a single unified card with an integrated
+ * 4-column schema summary strip (`Login | Email | Groups | Default`).
  *
  * @param props - See {@link LdapPresetPickerProps}.
- * @returns Preset selector cards and schema preview grid.
+ * @returns Unified preset selector card.
  */
 export function LdapPresetPicker(props: LdapPresetPickerProps) {
   const { t } = useTranslation();
@@ -172,83 +164,60 @@ export function LdapPresetPicker(props: LdapPresetPickerProps) {
         </span>
       </div>
 
-      <div
-        role="radiogroup"
-        aria-label={t('settings.sso.wizard.ldapPresetHeading', 'Directory preset')}
-        className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3"
-      >
-        {LDAP_PRESETS.map((preset) => {
-          const isSelected = preset.id === value;
-
-          return (
-            <button
+      <SettingsCard className="overflow-hidden">
+        <div
+          aria-label={t('settings.sso.wizard.ldapPresetHeading', 'Directory preset')}
+          className="flex flex-wrap gap-1.5 py-3.5"
+        >
+          {LDAP_PRESETS.map((preset) => (
+            <ToggleChip
               key={preset.id}
-              type="button"
-              role="radio"
-              aria-checked={isSelected}
-              onClick={() => {
+              isOn={preset.id === value}
+              label={preset.label}
+              onToggle={() => {
                 onChange(preset.id);
               }}
-              className={cn(
-                'flex items-center justify-between gap-2 rounded-card border px-4 py-3 text-left transition-colors',
-                isSelected
-                  ? 'border-primary bg-primary-soft text-foreground'
-                  : 'border-border bg-surface text-foreground-muted hover:border-border-strong hover:text-foreground',
-              )}
-            >
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate text-ui font-medium text-foreground">{preset.label}</span>
-                <span className="font-mono text-micro text-foreground-subtle">
-                  {t('settings.sso.wizard.ldapsPort', 'LDAPS {{port}}', {
-                    port: preset.defaultPort,
-                  })}
-                </span>
-              </span>
-              {isSelected ? (
-                <AppIcon id="check" size={15} className="shrink-0 text-primary" />
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
+            />
+          ))}
+        </div>
 
-      <FactGrid
-        facts={[
-          {
-            label: t('settings.sso.wizard.attrLogin', 'Login'),
-            value: active.attributes.username,
-            isMono: true,
-          },
-          {
-            label: t('settings.sso.wizard.attrEmail', 'Email'),
-            value: active.attributes.email,
-            isMono: true,
-          },
-          {
-            label: t('settings.sso.wizard.attrGroups', 'Groups'),
-            value: active.attributes.groups,
-            isMono: true,
-          },
-          {
-            label: t('settings.sso.wizard.attrId', 'Immutable ID'),
-            value: active.attributes.externalId,
-            isMono: true,
-          },
-          {
-            label: t('settings.sso.wizard.attrTransport', 'Default'),
-            value: t('settings.sso.wizard.ldapsPort', 'LDAPS {{port}}', {
-              port: active.defaultPort,
-            }),
-            isMono: true,
-          },
-          {
-            label: t('settings.sso.wizard.attrNested', 'Nested groups'),
-            value: active.nestedGroups
-              ? t('settings.sso.wizard.nestedEnabled', 'Supported')
-              : t('settings.sso.wizard.nestedDirect', 'Direct only'),
-          },
-        ]}
-      />
+        <dl className="-mx-4 grid grid-cols-2 border-t border-border bg-well sm:grid-cols-4">
+          <div className="flex flex-col gap-0.75 px-4 py-2.75">
+            <dt className="font-mono text-micro tracking-wider text-foreground-subtle uppercase">
+              {t('settings.sso.wizard.attrLogin', 'Login')}
+            </dt>
+            <dd className="truncate font-mono text-mono-caption text-foreground">
+              {active.attributes.username}
+            </dd>
+          </div>
+          <div className="flex flex-col gap-0.75 border-l border-border px-4 py-2.75">
+            <dt className="font-mono text-micro tracking-wider text-foreground-subtle uppercase">
+              {t('settings.sso.wizard.attrEmail', 'Email')}
+            </dt>
+            <dd className="truncate font-mono text-mono-caption text-foreground">
+              {active.attributes.email}
+            </dd>
+          </div>
+          <div className="flex flex-col gap-0.75 border-t border-border px-4 py-2.75 sm:border-t-0 sm:border-l">
+            <dt className="font-mono text-micro tracking-wider text-foreground-subtle uppercase">
+              {t('settings.sso.wizard.attrGroups', 'Groups')}
+            </dt>
+            <dd className="truncate font-mono text-mono-caption text-foreground">
+              {active.attributes.groups}
+            </dd>
+          </div>
+          <div className="flex flex-col gap-0.75 border-t border-l border-border px-4 py-2.75 sm:border-t-0">
+            <dt className="font-mono text-micro tracking-wider text-foreground-subtle uppercase">
+              {t('settings.sso.wizard.attrTransport', 'Default')}
+            </dt>
+            <dd className="truncate font-mono text-mono-caption text-foreground">
+              {t('settings.sso.wizard.ldapsPort', 'LDAPS {{port}}', {
+                port: active.defaultPort,
+              })}
+            </dd>
+          </div>
+        </dl>
+      </SettingsCard>
     </section>
   );
 }

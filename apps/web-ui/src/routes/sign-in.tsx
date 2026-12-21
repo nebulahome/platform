@@ -335,14 +335,15 @@ export function SignInForm() {
           </div>
 
           <Button
-            variant="ghost"
+            variant="soft"
+            tone="primary"
             size="large"
             isBusy={isSsoBusy}
             disabled={isBusy || !activeSso.isReachable}
             onClick={onStartSso}
             className="max-w-full overflow-hidden"
           >
-            <AppIcon id="shield-check" size={18} className="shrink-0" />
+            <AppIcon id="shield-check" size={18} className="shrink-0 text-primary" />
             <span className="min-w-0 truncate">
               {t('auth.signIn.continueWith', 'Continue with {{provider}}', {
                 provider: activeSso.label,

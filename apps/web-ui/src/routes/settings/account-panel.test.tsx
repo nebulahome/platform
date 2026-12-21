@@ -145,6 +145,10 @@ describe('AccountPanel', () => {
     expect(screen.getByText('Via Authentik')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Set up' })).toBeNull();
 
+    const securitySection = screen.getByRole('heading', { name: 'Security' }).closest('section');
+
+    expect(securitySection?.querySelectorAll('.size-9')).toHaveLength(3);
+
     fireEvent.click(screen.getByRole('button', { name: 'Edit profile' }));
 
     expect(
@@ -202,7 +206,7 @@ describe('AccountPanel', () => {
 
     expect(screen.getByText('Not set')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Set local backup password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set local password' }));
     fireEvent.change(screen.getByLabelText('New password'), {
       target: { value: 'correct horse battery staple' },
     });
@@ -226,7 +230,8 @@ describe('AccountPanel', () => {
         ),
       ).toBeTruthy();
     });
-    expect(screen.queryByRole('button', { name: 'Set local backup password' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set local password' })).toBeNull();
+    expect(screen.getByText('Managed by SSO')).toBeTruthy();
   });
 
   it('saves a hybrid local backup password and refreshes the session user', async () => {
@@ -242,7 +247,7 @@ describe('AccountPanel', () => {
       },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Set local backup password' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Set local password' }));
     fireEvent.change(screen.getByLabelText('New password'), {
       target: { value: 'correct horse battery staple' },
     });
@@ -258,6 +263,15 @@ describe('AccountPanel', () => {
       });
       expect(refreshUser).toHaveBeenCalledTimes(1);
     });
+  });
+
+  it('shows Enabled pill when two-factor authentication is active', () => {
+    renderAccount({
+      ...BASE_USER,
+      isTwoFactorEnabled: true,
+    });
+
+    expect(screen.getByText('Enabled')).toBeTruthy();
   });
 
   it('keeps LDAP TOTP setup with non-required copy and renders a QR code during enrolment', async () => {

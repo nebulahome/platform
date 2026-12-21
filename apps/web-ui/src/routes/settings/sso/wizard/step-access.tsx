@@ -88,8 +88,8 @@ export function StepAccess(props: StepAccessProps) {
 
   const isLdap = state.kind === 'ldap';
   const isGoogle = !isLdap && state.oidcGuide === 'google';
-  const allowUnlisted = !isLdap && state.defaultAccessPolicy === 'approve';
-  const showMatrix = isLdap || (!isGoogle && !allowUnlisted);
+  const restrictByGroup = isLdap || state.defaultAccessPolicy === 'blocked';
+  const showMatrix = isLdap || (!isGoogle && restrictByGroup);
   const allowedCount = state.groups.filter((group) => group.policy !== 'blocked').length;
   const providerLabel =
     state.label.trim() ||
@@ -126,7 +126,7 @@ export function StepAccess(props: StepAccessProps) {
     <div className="flex flex-col gap-6">
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <GroupLabel as="h3">{t('settings.sso.wizard.accessHeading', 'Access policy')}</GroupLabel>
+          <GroupLabel as="h3">{t('settings.sso.wizard.accessHeading', '4 · Access')}</GroupLabel>
           {showMatrix && !isAddingGroup ? (
             <Button
               variant="ghost"
@@ -174,30 +174,24 @@ export function StepAccess(props: StepAccessProps) {
                       <AppIcon id="users" size={17} />
                     </IconWell>
                   }
-                  title={t(
-                    'settings.sso.wizard.allowAnyoneTitle',
-                    'Allow anyone in provider with approval',
-                  )}
+                  title={t('settings.sso.access.restrictTitle', 'Restrict sign-in by group')}
                   note={
-                    allowUnlisted
+                    restrictByGroup
                       ? t(
-                          'settings.sso.access.restrictOffNote',
-                          'Anyone allowed by your provider can sign in and waits in Users for your approval.',
-                        )
-                      : t(
                           'settings.sso.access.restrictOnNote',
                           'Only groups set to Approve or Auto-create below can sign in.',
+                        )
+                      : t(
+                          'settings.sso.access.restrictOffNote',
+                          'Anyone allowed by your provider can sign in and waits in Users for your approval.',
                         )
                   }
                   control={
                     <Switch
-                      label={t(
-                        'settings.sso.wizard.allowAnyoneTitle',
-                        'Allow anyone in provider with approval',
-                      )}
-                      isOn={allowUnlisted}
-                      onChange={(isOpen) => {
-                        onChange({ defaultAccessPolicy: isOpen ? 'approve' : 'blocked' });
+                      label={t('settings.sso.access.restrictTitle', 'Restrict sign-in by group')}
+                      isOn={restrictByGroup}
+                      onChange={(isRestricted) => {
+                        onChange({ defaultAccessPolicy: isRestricted ? 'blocked' : 'approve' });
                       }}
                     />
                   }
@@ -246,7 +240,7 @@ export function StepAccess(props: StepAccessProps) {
                 )
               : t(
                   'settings.sso.wizard.matchSummary',
-                  '{{matches}} matching local account(s) - {{newUsers}} new account(s) would be queued or created.',
+                  '{{matches}} matching local account(s) · {{newUsers}} new account(s) would be queued or created.',
                   {
                     matches: state.matchPreview.matches.length,
                     newUsers: state.matchPreview.newUsersCount,
@@ -281,23 +275,29 @@ export function StepAccess(props: StepAccessProps) {
                 )}
               </p>
             ) : (
-              <div className="divide-y divide-border overflow-hidden rounded-inner border border-border bg-surface-raised">
+              <div className="divide-y divide-border overflow-hidden rounded-inner border border-border bg-well">
                 {state.matchPreview.matches.map((match) => (
                   <div
                     key={`${match.externalId}-${match.matchedUserId}`}
-                    className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 text-ui-sm"
+                    className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.75 text-ui-sm sm:grid-cols-[168px_minmax(0,1fr)_auto]"
                   >
-                    <span className="font-medium text-foreground">{match.matchedDisplayName}</span>
-                    <span className="font-mono text-caption text-foreground-subtle">
-                      @{match.matchedUsername}
-                      {' <-> '}
-                      {match.externalUsername ?? match.email ?? match.externalId}
+                    <span className="col-span-2 truncate font-medium text-foreground sm:col-span-1">
+                      {match.matchedDisplayName}
                     </span>
-                    <Pill tone="success" size="small">
-                      {match.matchBy === 'email'
-                        ? t('settings.sso.wizard.matchEmail', 'Same email')
-                        : t('settings.sso.wizard.matchUsername', 'Same username')}
-                    </Pill>
+                    <span className="flex min-w-0 flex-wrap items-center gap-2 font-mono text-caption text-foreground-subtle">
+                      <span>@{match.matchedUsername}</span>
+                      <span aria-hidden="true">{'↔'}</span>
+                      <span className="inline-flex h-5.5 items-center rounded-chip border border-border bg-surface-raised px-2 text-foreground">
+                        {match.externalUsername ?? match.email ?? match.externalId}
+                      </span>
+                    </span>
+                    <span className="flex shrink-0 items-center justify-end">
+                      <Pill tone="success" size="small">
+                        {match.matchBy === 'email'
+                          ? t('settings.sso.wizard.matchEmail', 'Same email')
+                          : t('settings.sso.wizard.matchUsername', 'Same username')}
+                      </Pill>
+                    </span>
                   </div>
                 ))}
               </div>
@@ -308,13 +308,17 @@ export function StepAccess(props: StepAccessProps) {
 
       <Note tone="accent">
         <strong className="font-medium">
-          {isSwitchMode
-            ? t('settings.sso.wizard.switchReadyTitle', 'Ready to switch to {{provider}}.', {
-                provider: providerLabel,
-              })
-            : t('settings.sso.wizard.activateReadyTitle', 'Ready to activate {{provider}}.', {
-                provider: providerLabel,
-              })}
+          {isLdap
+            ? t(
+                'settings.sso.wizard.ldapSignInPreviewTitle',
+                '“Your {{provider}} account works here” appears on sign-in',
+                { provider: providerLabel },
+              )
+            : t(
+                'settings.sso.wizard.oidcSignInPreviewTitle',
+                '“Continue with {{provider}}” appears on the sign-in page',
+                { provider: providerLabel },
+              )}
         </strong>{' '}
         {isSwitchMode
           ? t(

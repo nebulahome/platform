@@ -20,7 +20,6 @@ import {
   buttonFace,
   Card,
   CheckMark,
-  Chip,
   cn,
   FormMessage,
   IconWell,
@@ -238,6 +237,7 @@ export function ApprovalsQueuePage() {
     <SettingsPage
       path="/settings/people/users"
       sub={{
+        icon: 'user-round-check',
         title: t('people.approvals.title', 'Approvals'),
         description: t(
           'people.approvals.subtitle',
@@ -257,7 +257,7 @@ export function ApprovalsQueuePage() {
     >
       {approvalsQuery.isPending ? (
         <p className="py-8 text-center text-ui-sm text-foreground-subtle">
-          {t('people.loading', 'Loading...')}
+          {t('people.loading', 'Loading…')}
         </p>
       ) : approvalsQuery.isError ? (
         <Note tone="danger">{toMessage(approvalsQuery.error)}</Note>
@@ -288,7 +288,7 @@ export function ApprovalsQueuePage() {
               label={t('people.approvals.searchLabel', 'Search requests')}
               placeholder={t(
                 'people.approvals.searchPlaceholder',
-                'Search requests by name, email or group...',
+                'Search requests by name, email or group…',
               )}
               value={search}
               onChange={(nextValue) => {
@@ -351,7 +351,7 @@ export function ApprovalsQueuePage() {
             <div
               className={cn(
                 'flex flex-wrap items-center justify-between gap-3 border-b border-border px-4.5 py-3',
-                validSelected.length > 0 && 'bg-primary/5',
+                validSelected.length > 0 && 'bg-primary/10',
               )}
             >
               <button
@@ -523,7 +523,7 @@ export function ApprovalsQueuePage() {
                           </span>
                           <span className="truncate text-caption text-foreground-subtle">
                             {item.email ?? item.externalUsername ?? item.externalId}
-                            {' - '}
+                            {' · '}
                             {relativeTime(item.createdAt)}
                           </span>
                         </span>
@@ -531,10 +531,10 @@ export function ApprovalsQueuePage() {
 
                       <div className="flex flex-wrap items-center gap-1.5 sm:justify-end">
                         {firstGroup === undefined ? null : (
-                          <Chip size="small" tone="neutral">
-                            <span className="max-w-24 truncate font-mono">{firstGroup}</span>
+                          <span className="inline-flex h-5.5 items-center gap-1 rounded-chip border border-border bg-surface-raised px-2 font-mono text-caption text-foreground">
+                            <span className="max-w-24 truncate">{firstGroup}</span>
                             {extraGroupCount > 0 ? `+${String(extraGroupCount)}` : null}
-                          </Chip>
+                          </span>
                         )}
                         <Badge size="small" tone="neutral">
                           {assignedRoleLabel}
@@ -552,8 +552,8 @@ export function ApprovalsQueuePage() {
                           }}
                         >
                           {isConflict
-                            ? t('people.approvals.resolve', 'Resolve...')
-                            : t('people.approvals.review', 'Review...')}
+                            ? t('people.approvals.resolve', 'Resolve…')
+                            : t('people.approvals.review', 'Review…')}
                         </Button>
                       </div>
                     </div>
@@ -567,7 +567,7 @@ export function ApprovalsQueuePage() {
                 <span>
                   {t(
                     'people.approvals.showingRange',
-                    'Showing {{from}}-{{to}} of {{total}} requests',
+                    'Showing {{from}}–{{to}} of {{total}} requests',
                     {
                       from: fromRow,
                       to: toRow,

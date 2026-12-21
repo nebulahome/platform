@@ -27,7 +27,8 @@ import {
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
-import { RoleKindTag } from '@/routes/settings/role-parts';
+import { useCatalogueIcons } from '@/routes/library/device-icon';
+import { RoleChip, RoleKindTag } from '@/routes/settings/role-parts';
 import {
   SettingsCard,
   SettingsNote,
@@ -41,6 +42,7 @@ import {
 } from '@/routes/settings/sso/password-confirm-modal';
 import { SsoGroupPicker } from '@/routes/settings/sso/sso-group-picker';
 import {
+  fetchRoles,
   fetchSsoOverview,
   fetchSsoRoles,
   SETTINGS_QUERY_KEYS,
@@ -150,6 +152,17 @@ export function SsoRolesPage() {
     queryFn: signalled(fetchSsoOverview),
   });
 
+  const directoryRolesQuery = useQuery({
+    queryKey: SETTINGS_QUERY_KEYS.roles,
+    queryFn: signalled(fetchRoles),
+  });
+
+  const roleIconIds = (directoryRolesQuery.data ?? []).map((role) => role.icon);
+  const catalogueIcons = useCatalogueIcons(roleIconIds);
+  const roleIconById = new Map(
+    (directoryRolesQuery.data ?? []).map((role) => [role.id, role.icon]),
+  );
+
   const view = rolesQuery.data;
   const providerLabel =
     overviewQuery.data?.provider?.label ?? t('settings.sso.defaultProvider', 'Identity provider');
@@ -165,6 +178,7 @@ export function SsoRolesPage() {
             'settings.sso.roles.pageDesc',
             'Match provider groups to Nebula roles automatically.',
           ),
+          icon: 'shield',
         }}
       >
         <p className="py-8 text-center text-ui-sm text-foreground-subtle">
@@ -184,6 +198,7 @@ export function SsoRolesPage() {
             'settings.sso.roles.pageDesc',
             'Match provider groups to Nebula roles automatically.',
           ),
+          icon: 'shield',
         }}
       >
         <Note tone="danger">{toMessage(rolesQuery.error)}</Note>
@@ -291,6 +306,7 @@ export function SsoRolesPage() {
         description: t('settings.sso.roles.sub', 'Match {{provider}} groups to Nebula roles.', {
           provider: providerLabel,
         }),
+        icon: 'shield',
       }}
     >
       <SettingsSection label={t('settings.sso.roles.defaultSection', 'Fallback')}>
@@ -331,20 +347,22 @@ export function SsoRolesPage() {
         isBare
       >
         <SettingsCard>
-          <div className="flex items-center justify-between gap-4 border-b border-border py-3">
+          <div className="-mx-4 hidden border-b border-border bg-canvas/25 px-4 py-2.5 sm:grid sm:grid-cols-[260px_minmax(0,1fr)_68px] sm:items-center sm:gap-3.5">
             <GroupLabel>{t('settings.sso.roles.colRole', 'Nebula role')}</GroupLabel>
-            <GroupLabel className="grow">
+            <GroupLabel>
               {t('settings.sso.roles.colGroups', '{{provider}} groups', {
                 provider: providerLabel,
               })}
             </GroupLabel>
-            {showOrderControls ? (
-              <GroupLabel>{t('settings.sso.roles.colOverlap', 'Overlap')}</GroupLabel>
-            ) : null}
+            <GroupLabel className="text-right">
+              {showOrderControls ? t('settings.sso.roles.colOverlap', 'Overlap') : ''}
+            </GroupLabel>
           </div>
 
           {current.rules.map((rule, index) => {
             const isDefault = rule.role.id === current.defaultRoleId;
+            const iconId = roleIconById.get(rule.role.id) ?? null;
+            const roleIcon = iconId === null ? undefined : catalogueIcons.get(iconId);
             const mappedElsewhere = current.rules
               .filter((other) => other.role.id !== rule.role.id)
               .flatMap((other) =>
@@ -354,12 +372,10 @@ export function SsoRolesPage() {
             return (
               <div
                 key={rule.role.id}
-                className="group/row flex flex-wrap items-center gap-x-4 gap-y-2.5 border-t border-border py-3.5 first:border-t-0"
+                className="group/row flex flex-wrap items-center gap-3 border-t border-border py-3.5 first:border-t-0 sm:grid sm:grid-cols-[260px_minmax(0,1fr)_68px] sm:items-center sm:gap-3.5"
               >
-                <div className="flex min-w-48 items-center gap-3">
-                  <IconWell size={36} tone={rule.groups.length > 0 ? 'primary' : 'neutral'}>
-                    <AppIcon id={rule.role.isBuiltin ? 'shield' : 'sparkles'} size={16} />
-                  </IconWell>
+                <div className="flex min-w-0 items-center gap-3">
+                  <RoleChip icon={roleIcon} isLit={rule.groups.length > 0} />
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="flex flex-wrap items-center gap-1.5 text-ui font-medium text-foreground">
                       <span className="truncate">{rule.role.name}</span>
@@ -373,7 +389,7 @@ export function SsoRolesPage() {
                   </div>
                 </div>
 
-                <div className="min-w-52 grow">
+                <div className="min-w-0 grow">
                   <SsoGroupPicker
                     roleName={rule.role.name}
                     providerLabel={providerLabel}
@@ -388,44 +404,46 @@ export function SsoRolesPage() {
                   />
                 </div>
 
-                {showOrderControls ? (
-                  <div
-                    className={cn(
-                      'flex shrink-0 items-center gap-1 transition-opacity',
-                      'opacity-60 group-hover/row:opacity-100 focus-within:opacity-100',
-                    )}
-                  >
-                    <IconButton
-                      size="small"
-                      label={t('settings.sso.roles.moveUp', 'Move {{role}} up', {
-                        role: rule.role.name,
-                      })}
-                      disabled={index === 0 || confirm.isPending}
-                      onClick={() => {
-                        moveRule(index, -1);
-                      }}
+                <div className="flex shrink-0 items-center justify-end gap-1">
+                  {showOrderControls ? (
+                    <div
+                      className={cn(
+                        'flex items-center gap-1 transition-opacity',
+                        'opacity-60 group-hover/row:opacity-100 focus-within:opacity-100',
+                      )}
                     >
-                      <AppIcon id="arrow-up" size={14} />
-                    </IconButton>
-                    <IconButton
-                      size="small"
-                      label={t('settings.sso.roles.moveDown', 'Move {{role}} down', {
-                        role: rule.role.name,
-                      })}
-                      disabled={index === current.rules.length - 1 || confirm.isPending}
-                      onClick={() => {
-                        moveRule(index, 1);
-                      }}
-                    >
-                      <AppIcon id="arrow-down" size={14} />
-                    </IconButton>
-                  </div>
-                ) : null}
+                      <IconButton
+                        size="small"
+                        label={t('settings.sso.roles.moveUp', 'Move {{role}} up', {
+                          role: rule.role.name,
+                        })}
+                        disabled={index === 0 || confirm.isPending}
+                        onClick={() => {
+                          moveRule(index, -1);
+                        }}
+                      >
+                        <AppIcon id="arrow-up" size={14} />
+                      </IconButton>
+                      <IconButton
+                        size="small"
+                        label={t('settings.sso.roles.moveDown', 'Move {{role}} down', {
+                          role: rule.role.name,
+                        })}
+                        disabled={index === current.rules.length - 1 || confirm.isPending}
+                        onClick={() => {
+                          moveRule(index, 1);
+                        }}
+                      >
+                        <AppIcon id="arrow-down" size={14} />
+                      </IconButton>
+                    </div>
+                  ) : null}
+                </div>
               </div>
             );
           })}
 
-          <SettingsNote icon={<AppIcon id="lock" size={14} />}>
+          <SettingsNote isBleed icon={<AppIcon id="lock" size={14} />}>
             {firstMapped !== undefined && secondMapped !== undefined
               ? t(
                   'settings.sso.roles.footNoteOverlap',

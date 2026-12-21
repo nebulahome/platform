@@ -339,18 +339,24 @@ describe('PeoplePanel and live SettingsLayout badges', () => {
     const usersLink = await screen.findByRole('link', { name: /Users\s*3/i });
 
     expect(usersLink).toBeTruthy();
-    expect(screen.getByRole('link', { name: /Single sign-on/i }).textContent).toContain('!');
+    expect(screen.getByRole('link', { name: /^SSO/ }).textContent).toContain('!');
   });
 
-  it('renders triage banner, declined link, and user cards with status cues linking to detail pages', async () => {
+  it('renders horizontal Users list, filter chips, triage banner with warning glow, and bottom Declined footer row', async () => {
     renderPanel();
 
     const triageLink = await screen.findByRole('link', { name: /3 people waiting for approval/i });
 
     expect(triageLink.getAttribute('href')).toBe('/settings/people/users/approvals');
-    expect(screen.getByRole('link', { name: /Declined\s*2/i }).getAttribute('href')).toBe(
-      '/settings/people/users/declined',
-    );
+    expect(triageLink.className).toContain('sso-triage-warn');
+    expect(triageLink.textContent).toContain(' · ');
+
+    const declinedLink = screen.getByRole('link', { name: /Declined\s*2/i });
+
+    expect(declinedLink.getAttribute('href')).toBe('/settings/people/users/declined');
+    const peopleList = await screen.findByRole('list', { name: 'People' });
+
+    expect(declinedLink.closest('div')).toBe(peopleList.closest('div'));
 
     expect(await screen.findByRole('link', { name: /Anna Rossi/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Anna Rossi/i }).getAttribute('href')).toBe(
@@ -360,6 +366,21 @@ describe('PeoplePanel and live SettingsLayout badges', () => {
     expect(screen.getByText('Casa SSO + Password')).toBeTruthy();
     expect(screen.getByText('Turned off')).toBeTruthy();
     expect(screen.getByText('Paused automations')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /Local only\s*1/i }));
+    expect(screen.getByRole('link', { name: /Casa Owner/i })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Anna Rossi/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /Can.t sign in\s*1/i }));
+    expect(screen.getByRole('link', { name: /Luca Rossi/i })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Casa Owner/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /SSO\s*3/i }));
+    expect(screen.getByRole('link', { name: /Anna Rossi/i })).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /Casa Owner/i })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^All\s*4$/i }));
+    expect(screen.getByRole('link', { name: /Casa Owner/i })).toBeTruthy();
   });
 
   it('renders relink banner and commits selected accounts with profile choice', async () => {
@@ -400,6 +421,7 @@ describe('PeoplePanel and live SettingsLayout badges', () => {
 
     expect(await screen.findByText('2 accounts need linking to Casa SSO')).toBeTruthy();
     expect(screen.getByText('No match')).toBeTruthy();
+    expect(screen.getAllByText('Needs linking').length).toBeGreaterThanOrEqual(1);
 
     fireEvent.click(screen.getByRole('radio', { name: 'Local accounts' }));
     fireEvent.click(screen.getByRole('button', { name: 'Link 1 account' }));
@@ -427,7 +449,7 @@ describe('PeoplePanel and live SettingsLayout badges', () => {
     vi.mocked(createUser).mockResolvedValue(ownerFixture);
     renderPanel();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Invite a user' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Invite user' }));
     fireEvent.change(screen.getByLabelText(/Display name/i), { target: { value: 'Matteo' } });
     fireEvent.change(screen.getByLabelText(/Username/i), { target: { value: 'matteo' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }));

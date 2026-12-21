@@ -228,7 +228,11 @@ describe('PersonDetailPage', () => {
     });
     renderPerson(SSO_USER);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Unlink...' }));
+    expect(await screen.findByRole('button', { name: 'Unlink…' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Anna Rossi' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Danger zone' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unlink…' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Convert to local' }));
 
     expect(await screen.findByText('One-time password generated')).toBeTruthy();
@@ -261,7 +265,7 @@ describe('PersonDetailPage', () => {
 
     expect(allowedRadio.disabled).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Transfer automations...' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer automations…' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Transfer 2 automations' }));
 
     await waitFor(() => {
@@ -332,7 +336,7 @@ describe('PersonDetailPage', () => {
 
     renderPerson(LOCAL_USER);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Merge account...' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Merge account…' }));
     expect(
       await screen.findByText(
         /4 automations, 1 calendars, 3 dashboards, 2 access tokens, 5 firewall rules, 2 scenes, 1 aliases/i,

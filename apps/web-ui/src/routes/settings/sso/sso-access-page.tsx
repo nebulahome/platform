@@ -14,6 +14,7 @@ import {
   AppIcon,
   Button,
   FormMessage,
+  GroupLabel,
   IconWell,
   Note,
   SaveBar,
@@ -23,7 +24,7 @@ import {
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
-import { SettingsPage, SettingsRow, SettingsSection } from '@/routes/settings/settings-ui';
+import { SettingsCard, SettingsPage, SettingsRow } from '@/routes/settings/settings-ui';
 import {
   PasswordConfirmModal,
   usePasswordConfirm,
@@ -128,6 +129,7 @@ export function SsoAccessPage() {
             'settings.sso.access.pageDesc',
             'Control which groups can sign in and whether new accounts need approval.',
           ),
+          icon: 'sliders-horizontal',
         }}
       >
         <p className="py-8 text-center text-ui-sm text-foreground-subtle">
@@ -147,6 +149,7 @@ export function SsoAccessPage() {
             'settings.sso.access.pageDesc',
             'Control which groups can sign in and whether new accounts need approval.',
           ),
+          icon: 'sliders-horizontal',
         }}
       >
         <Note tone="danger">{toMessage(accessQuery.error)}</Note>
@@ -160,6 +163,12 @@ export function SsoAccessPage() {
   const restrictByGroup = isLdap || current.defaultAccessPolicy === 'blocked';
   const changeCount = draft === null ? 0 : countAccessChanges(base, current);
   const allowedCount = current.groups.filter((group) => group.policy !== 'blocked').length;
+  const autoPeople = current.groups
+    .filter((group) => group.policy === 'auto')
+    .reduce((sum, group) => sum + group.memberCount, 0);
+  const approvePeople = current.groups
+    .filter((group) => group.policy === 'approve')
+    .reduce((sum, group) => sum + group.memberCount, 0);
   const isLdapMissingAllowed = isLdap && allowedCount === 0;
 
   /**
@@ -244,10 +253,11 @@ export function SsoAccessPage() {
           'settings.sso.access.pageDesc',
           'Control which groups can sign in and whether new accounts need approval.',
         ),
+        icon: 'sliders-horizontal',
       }}
     >
       {isLdap ? null : (
-        <SettingsSection label={t('settings.sso.access.defaultSection', 'Unlisted groups')}>
+        <SettingsCard>
           <SettingsRow
             leading={
               <IconWell size={36} tone="primary">
@@ -282,7 +292,7 @@ export function SsoAccessPage() {
               />
             }
           />
-        </SettingsSection>
+        </SettingsCard>
       )}
 
       {!restrictByGroup ? (
@@ -296,10 +306,23 @@ export function SsoAccessPage() {
           )}
         </Note>
       ) : (
-        <SettingsSection
-          label={t('settings.sso.access.groupsSection', 'Groups')}
-          action={
-            isAdding ? undefined : (
+        <section className="flex flex-col gap-3">
+          <div className="flex min-h-9 flex-wrap items-center justify-between gap-4 px-1">
+            <div className="flex flex-wrap items-baseline gap-2">
+              <GroupLabel as="h3">{t('settings.sso.access.groupsSection', 'Groups')}</GroupLabel>
+              <span className="text-caption text-foreground-subtle">
+                {t(
+                  'settings.sso.access.groupsSummary',
+                  '· {{allowed}} allowed ({{auto}} auto-create, {{approve}} approve)',
+                  {
+                    allowed: autoPeople + approvePeople,
+                    auto: autoPeople,
+                    approve: approvePeople,
+                  },
+                )}
+              </span>
+            </div>
+            {isAdding ? null : (
               <Button
                 variant="ghost"
                 size="compact"
@@ -310,10 +333,8 @@ export function SsoAccessPage() {
                 <AppIcon id="plus" size={14} />
                 {t('settings.sso.roles.addGroup', 'Add group')}
               </Button>
-            )
-          }
-          isBare
-        >
+            )}
+          </div>
           <SsoAccessMatrix
             groups={current.groups}
             onPolicyChange={handlePolicyChange}
@@ -333,7 +354,7 @@ export function SsoAccessPage() {
                   )
             }
           />
-        </SettingsSection>
+        </section>
       )}
 
       {saveError === null ? null : <FormMessage>{saveError}</FormMessage>}

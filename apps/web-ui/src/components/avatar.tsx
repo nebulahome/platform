@@ -163,7 +163,7 @@ export type AvatarStackProps = {
   readonly size?: 'small' | 'xs';
 
   /** Tone applied to each avatar in the stack. Defaults to `auto`. */
-  readonly tone?: 'auto' | 'neutral';
+  readonly tone?: AvatarTone;
 
   /** Extra classes for the outer container. */
   readonly className?: string;
@@ -181,7 +181,7 @@ export function AvatarStack(props: AvatarStackProps) {
   const overflow = Math.max(0, people.length - shown.length);
 
   return (
-    <div className={cn('flex shrink-0 items-center -space-x-2', className)}>
+    <div className={cn('flex shrink-0 items-center -space-x-1.5', className)}>
       {shown.map((person, index) => (
         <Avatar
           key={person.id ?? `${person.displayName}-${String(index)}`}
@@ -190,7 +190,7 @@ export function AvatarStack(props: AvatarStackProps) {
           size={size}
           tone={tone}
           isDecorative
-          className="ring-2 ring-surface"
+          className={cn('ring-2 ring-surface', tone === 'owner' && 'bg-surface')}
           {...(person.id === undefined ? {} : { toneSeed: person.id })}
         />
       ))}

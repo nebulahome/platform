@@ -10,7 +10,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { SsoActivityFilter, SsoActivitySeverity } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, cn, Note, Pill, ToggleChip, toast } from '@nebulahome/ui';
+import { AppIcon, Button, Card, cn, Note, Pill, Segmented, toast } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
@@ -112,6 +112,7 @@ export function SsoActivityPage() {
           'settings.sso.activity.pageDesc',
           'Reachability probes and sanitized sync log for your identity provider.',
         ),
+        icon: 'clock',
       }}
       actions={
         <Button
@@ -128,7 +129,7 @@ export function SsoActivityPage() {
       }
     >
       <SettingsSection
-        label={t('settings.sso.activity.reachabilityHeading', 'Reachability - last 24 hours')}
+        label={t('settings.sso.activity.reachabilityHeading', 'Reachability · last 24 hours')}
         action={
           <span className="text-caption text-foreground-subtle tabular">
             {isOutage
@@ -148,7 +149,7 @@ export function SsoActivityPage() {
               {isOutage
                 ? t(
                     'settings.sso.activity.outageHeadline',
-                    'Provider stopped answering at {{time}} - SSO and hybrid logins are blocked.',
+                    'Provider stopped answering at {{time}} · SSO and hybrid logins are blocked.',
                     { time: formatShortTime(unreachableSince, i18n.language) },
                   )
                 : t(
@@ -185,29 +186,23 @@ export function SsoActivityPage() {
       <SettingsSection
         label={t('settings.sso.activity.logHeading', 'Log')}
         action={
-          <div className="flex flex-wrap items-center gap-1">
-            <ToggleChip
-              isOn={filter === 'all'}
-              label={t('settings.sso.activity.filterAll', 'Everything')}
-              onToggle={() => {
-                setFilter('all');
-              }}
-            />
-            <ToggleChip
-              isOn={filter === 'problems'}
-              label={t('settings.sso.activity.filterProblems', 'Problems')}
-              onToggle={() => {
-                setFilter('problems');
-              }}
-            />
-            <ToggleChip
-              isOn={filter === 'accounts'}
-              label={t('settings.sso.activity.filterAccounts', 'Accounts')}
-              onToggle={() => {
-                setFilter('accounts');
-              }}
-            />
-          </div>
+          <Segmented<SsoActivityFilter>
+            size="compact"
+            label={t('settings.sso.activity.logHeading', 'Log')}
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: 'all', label: t('settings.sso.activity.filterAll', 'Everything') },
+              {
+                value: 'problems',
+                label: t('settings.sso.activity.filterProblems', 'Problems'),
+              },
+              {
+                value: 'accounts',
+                label: t('settings.sso.activity.filterAccounts', 'Accounts'),
+              },
+            ]}
+          />
         }
         isBare
       >
@@ -249,7 +244,7 @@ export function SsoActivityPage() {
                   </span>
                   <span className="font-mono text-micro text-foreground-subtle">
                     {entry.action}
-                    {entry.targetUsername === null ? '' : ` - @${entry.targetUsername}`}
+                    {entry.targetUsername === null ? '' : ` · @${entry.targetUsername}`}
                   </span>
                 </div>
               </div>

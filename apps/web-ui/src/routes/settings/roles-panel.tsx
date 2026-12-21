@@ -43,10 +43,17 @@ import { PERMISSION_COUNT, PERMISSION_GROUPS, permissionLabel } from '@/lib/perm
 import { roleDescription, roleName } from '@/lib/role-names';
 import { signalled } from '@/lib/signalled';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
+import { isSsoActive, providerLabelOf } from '@/routes/settings/people/people-helpers';
 import { RoleDeleteDialog, RoleDialog, type RoleDialogMode } from '@/routes/settings/role-dialog';
 import { RoleChip, RoleKindTag } from '@/routes/settings/role-parts';
-import { SettingsPage, SettingsSection } from '@/routes/settings/settings-ui';
-import { SETTINGS_QUERY_KEYS, fetchRoles, fetchUsers, updateRole } from '@/settings/api';
+import { SettingsPage } from '@/routes/settings/settings-ui';
+import {
+  SETTINGS_QUERY_KEYS,
+  fetchRoles,
+  fetchSsoOverview,
+  fetchUsers,
+  updateRole,
+} from '@/settings/api';
 
 /** How many faces a row shows before it says "+N". */
 const FACES = 3;
@@ -71,6 +78,8 @@ type RoleRowProps = {
   readonly canManage: boolean;
   readonly canEditPeople: boolean;
   readonly showSsoProtectedNote: boolean;
+  readonly showConfigureSsoLink: boolean;
+  readonly providerLabel: string;
   readonly onToggle: () => void;
   readonly onDuplicate: () => void;
   readonly onEdit: () => void;
@@ -85,8 +94,18 @@ type RoleRowProps = {
  */
 function RoleRow(props: RoleRowProps) {
   const { t } = useTranslation();
-  const { role, icon, people, isOpen, isFirst, canManage, canEditPeople, showSsoProtectedNote } =
-    props;
+  const {
+    role,
+    icon,
+    people,
+    isOpen,
+    isFirst,
+    canManage,
+    canEditPeople,
+    showSsoProtectedNote,
+    showConfigureSsoLink,
+    providerLabel,
+  } = props;
   const can = useSession((state) => state.can);
   const queryClient = useQueryClient();
   const held = heldKeys(role);
@@ -188,30 +207,28 @@ function RoleRow(props: RoleRowProps) {
             <span className="flex flex-wrap items-center gap-2 text-title font-medium text-foreground">
               {roleName(role.key, role.name)}
               <RoleKindTag isBuiltin={role.isBuiltin} />
+              {ssoGroups.map((groupName) => (
+                <span
+                  key={groupName}
+                  className="inline-flex h-5 items-center rounded-chip border border-border bg-surface-raised px-1.75 font-mono text-label font-normal text-foreground"
+                >
+                  {groupName}
+                </span>
+              ))}
+              {isDefaultSsoRole ? (
+                <Pill size="small" tone="accent">
+                  {t('settings.roles.ssoDefault', 'Default')}
+                </Pill>
+              ) : null}
+              {isSsoProtected && showSsoProtectedNote ? (
+                <Chip size="small" tone="quiet" icon={<AppIcon id="lock" size={11} />}>
+                  {t('settings.roles.localOnly', 'Local only')}
+                </Chip>
+              ) : null}
             </span>
             <span className="truncate text-ui-sm text-foreground-subtle">
               {roleDescription(role.key, role.description)}
             </span>
-            {ssoGroups.length > 0 || isDefaultSsoRole ? (
-              <span className="flex flex-wrap items-center gap-1.5 pt-0.5 text-caption text-foreground-subtle">
-                <span>{t('settings.roles.fromSso', 'From SSO:')}</span>
-                {ssoGroups.map((groupName) => (
-                  <Chip key={groupName} size="small" tone="neutral">
-                    <span className="font-mono">{groupName}</span>
-                  </Chip>
-                ))}
-                {isDefaultSsoRole ? (
-                  <Pill size="small" tone="accent">
-                    {t('settings.roles.ssoDefault', 'Default')}
-                  </Pill>
-                ) : null}
-              </span>
-            ) : isSsoProtected && showSsoProtectedNote ? (
-              <span className="inline-flex items-center gap-1 pt-0.5 text-caption text-foreground-subtle">
-                <AppIcon id="lock" size={11} />
-                <span>{t('settings.roles.neverAssignedBySso', 'Never assigned by SSO')}</span>
-              </span>
-            ) : null}
           </span>
         </span>
 
@@ -242,7 +259,7 @@ function RoleRow(props: RoleRowProps) {
                 people={people}
                 max={FACES}
                 size="xs"
-                tone={role.key === 'owner' ? 'neutral' : 'auto'}
+                tone={role.key === 'owner' ? 'owner' : 'auto'}
               />
               <span className="text-ui-sm whitespace-nowrap text-foreground-muted">
                 {t('settings.roles.people', {
@@ -315,6 +332,44 @@ function RoleRow(props: RoleRowProps) {
             </span>
           ) : null}
         </div>
+
+        {showConfigureSsoLink ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 text-ui-sm">
+            <span className="text-foreground-muted">
+              {isSsoProtected
+                ? t(
+                    'settings.roles.ssoProtectedDetail',
+                    '{{role}} is protected and can never be assigned via {{provider}}.',
+                    { role: roleName(role.key, role.name), provider: providerLabel },
+                  )
+                : ssoGroups.length > 0
+                  ? t(
+                      'settings.roles.ssoSyncedDetail',
+                      'Synced from {{provider}} groups: {{groups}}.',
+                      { provider: providerLabel, groups: ssoGroups.join(', ') },
+                    )
+                  : isDefaultSsoRole
+                    ? t(
+                        'settings.roles.ssoDefaultOnlyDetail',
+                        'Used as the default role for {{provider}} sign-ins.',
+                        { provider: providerLabel },
+                      )
+                    : t(
+                        'settings.roles.ssoUnmappedDetail',
+                        'Not mapped to any {{provider}} group yet.',
+                        { provider: providerLabel },
+                      )}
+            </span>
+            {isSsoProtected ? null : (
+              <Link
+                to="/settings/people/sso/roles"
+                className="text-caption font-medium whitespace-nowrap text-primary transition-colors hover:text-primary-hover"
+              >
+                {t('settings.roles.configureInSso', 'Configure in SSO › Roles')}
+              </Link>
+            )}
+          </div>
+        ) : null}
 
         {people.length === 0 ? null : (
           <div className="flex flex-col">
@@ -537,6 +592,7 @@ function PermissionRow(props: PermissionRowProps) {
 export function RolesPanel() {
   const { t } = useTranslation();
   const can = useSession((state) => state.can);
+  const isOwner = useSession((state) => state.user?.role === 'owner');
   const canManage = can('role:manage');
   const canEditPeople = can('user:manage');
   const [openKey, setOpenKey] = useState<string | null>(null);
@@ -551,7 +607,17 @@ export function RolesPanel() {
     queryKey: SETTINGS_QUERY_KEYS.users,
     queryFn: signalled(fetchUsers),
   });
+  const ssoOverview = useQuery({
+    queryKey: SETTINGS_QUERY_KEYS.sso,
+    enabled: isOwner,
+    queryFn: signalled(fetchSsoOverview),
+  });
   const list = roles.data ?? [];
+  const ssoActive = isSsoActive(ssoOverview.data);
+  const providerLabel = providerLabelOf(
+    ssoOverview.data,
+    t('settings.sso.defaultProvider', 'Identity provider'),
+  );
   const hasSsoMappings = list.some(
     (role) => (role.ssoGroups?.length ?? 0) > 0 || role.isDefaultSsoRole === true,
   );
@@ -561,68 +627,80 @@ export function RolesPanel() {
   );
 
   return (
-    <SettingsPage path="/settings/people/roles">
-      <SettingsSection
-        isBare
-        label={t('settings.roles.count', 'Roles · {{count}}', { count: list.length })}
-        action={
-          canManage ? (
-            <Button
-              disabled={list.length === 0}
-              onClick={() => {
-                const member = list.find((role) => role.key === 'member') ?? list[0];
+    <SettingsPage
+      path="/settings/people/roles"
+      actions={
+        canManage ? (
+          <Button
+            disabled={list.length === 0}
+            onClick={() => {
+              const member = list.find((role) => role.key === 'member') ?? list[0];
 
-                if (member !== undefined) {
-                  setDialog({ kind: 'new', from: member });
-                }
-              }}
-            >
-              <AppIcon id="plus" size={16} />
-              {t('settings.roles.new', 'New role')}
-            </Button>
-          ) : undefined
-        }
-      >
-        <Card edge="lit" className="overflow-hidden">
-          {roles.isPending ? (
-            <p className="px-4.5 py-4 text-ui text-foreground-subtle">
-              {t('settings.roles.reading', 'Reading the roles…')}
-            </p>
-          ) : null}
+              if (member !== undefined) {
+                setDialog({ kind: 'new', from: member });
+              }
+            }}
+          >
+            <AppIcon id="plus" size={15} />
+            {t('settings.roles.new', 'New role')}
+          </Button>
+        ) : undefined
+      }
+    >
+      <Card edge="lit" className="overflow-hidden">
+        <div className="hidden items-center gap-x-5 border-b border-border bg-canvas/25 px-4.5 py-2.5 sm:flex">
+          <GroupLabel className="min-w-0 flex-[1_1_260px]">
+            {t('settings.roles.colRole', 'Role')}
+          </GroupLabel>
+          <GroupLabel className="flex-[0_0_150px]">
+            {t('settings.roles.colPermissions', 'Permissions')}
+          </GroupLabel>
+          <GroupLabel className="flex-[0_0_150px]">
+            {t('settings.roles.colPeople', 'People')}
+          </GroupLabel>
+          <span className="ml-auto w-4 shrink-0" aria-hidden="true" />
+        </div>
 
-          {roles.isError ? (
-            <p role="alert" className="px-4.5 py-4 text-ui text-danger">
-              {toMessage(roles.error)}
-            </p>
-          ) : null}
+        {roles.isPending ? (
+          <p className="px-4.5 py-4 text-ui text-foreground-subtle">
+            {t('settings.roles.reading', 'Reading the roles…')}
+          </p>
+        ) : null}
 
-          {list.map((role, index) => (
-            <RoleRow
-              key={role.id}
-              role={role}
-              icon={role.icon === null ? undefined : icons.get(role.icon)}
-              people={people.filter((person) => person.role === role.key)}
-              isOpen={openKey === role.key}
-              isFirst={index === 0}
-              canManage={canManage}
-              canEditPeople={canEditPeople}
-              showSsoProtectedNote={hasSsoMappings}
-              onToggle={() => {
-                setOpenKey(openKey === role.key ? null : role.key);
-              }}
-              onDuplicate={() => {
-                setDialog({ kind: 'new', from: role });
-              }}
-              onEdit={() => {
-                setDialog({ kind: 'edit', role });
-              }}
-              onRemove={() => {
-                setDeleting(role);
-              }}
-            />
-          ))}
-        </Card>
-      </SettingsSection>
+        {roles.isError ? (
+          <p role="alert" className="px-4.5 py-4 text-ui text-danger">
+            {toMessage(roles.error)}
+          </p>
+        ) : null}
+
+        {list.map((role, index) => (
+          <RoleRow
+            key={role.id}
+            role={role}
+            icon={role.icon === null ? undefined : icons.get(role.icon)}
+            people={people.filter((person) => person.role === role.key)}
+            isOpen={openKey === role.key}
+            isFirst={index === 0}
+            canManage={canManage}
+            canEditPeople={canEditPeople}
+            showSsoProtectedNote={ssoActive || hasSsoMappings}
+            showConfigureSsoLink={isOwner && ssoActive}
+            providerLabel={providerLabel}
+            onToggle={() => {
+              setOpenKey(openKey === role.key ? null : role.key);
+            }}
+            onDuplicate={() => {
+              setDialog({ kind: 'new', from: role });
+            }}
+            onEdit={() => {
+              setDialog({ kind: 'edit', role });
+            }}
+            onRemove={() => {
+              setDeleting(role);
+            }}
+          />
+        ))}
+      </Card>
 
       <RoleDialog
         mode={dialog}

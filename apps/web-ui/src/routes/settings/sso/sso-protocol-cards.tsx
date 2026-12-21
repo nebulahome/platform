@@ -1,9 +1,9 @@
 /**
  * Empty-state protocol chooser comparing OpenID Connect (OIDC) and LDAP / Active Directory.
  *
- * Each card includes a lightweight token-based miniature preview of the resulting sign-in screen
- * (using `bg-canvas`, `bg-surface`, and `border-border`) and directs the owner into the 4-step
- * Setup Wizard pre-selected for that protocol.
+ * Each card is a single selectable radio surface topped with a token-based glass miniature preview
+ * of the resulting sign-in screen (`.sso-mini-sky` + `bg-glass` floating card). The single primary
+ * call to action sits in the owner safety note underneath.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -29,27 +29,29 @@ function OidcMiniPreview() {
   return (
     <div
       aria-hidden="true"
-      className="flex items-center justify-center rounded-t-card border-b border-border bg-canvas px-4 py-5"
+      className="sso-mini-sky flex h-[194px] items-center justify-center overflow-hidden border-b border-border px-4 py-4.5"
     >
-      <div className="flex w-44 flex-col gap-1.5 rounded-inner border border-border-strong bg-surface p-3 shadow-edge">
-        <span className="text-micro font-semibold text-foreground">
+      <div className="flex w-[224px] flex-col gap-[7px] rounded-[13px] border border-border-strong bg-glass p-3 shadow-float backdrop-blur-md">
+        <span className="text-[11px] font-semibold text-foreground">
           {t('settings.sso.empty.previewSignIn', 'Sign in')}
         </span>
-        <span className="flex h-5 items-center rounded-chip border border-border bg-surface-raised px-2 text-micro text-foreground-subtle">
+        <span className="flex h-5 items-center rounded-[6px] border border-border-strong bg-veil px-[7px] text-[10px] text-foreground-muted">
           {t('settings.sso.empty.previewUsername', 'Username')}
         </span>
-        <span className="flex h-5 items-center rounded-chip border border-border bg-surface-raised px-2 text-micro text-foreground-subtle">
-          {t('settings.sso.empty.previewPassword', 'Password')}
+        <span className="flex h-5 items-center rounded-[6px] border border-border-strong bg-veil px-[7px] text-[10px] text-foreground-muted">
+          {'••••••••••'}
         </span>
-        <span className="flex h-5 items-center justify-center rounded-pill bg-primary text-micro font-medium text-primary-foreground">
+        <span className="flex h-[21px] items-center justify-center rounded-pill bg-primary text-[10px] font-semibold text-primary-foreground">
           {t('settings.sso.empty.previewSignIn', 'Sign in')}
         </span>
-        <span className="text-center text-micro text-foreground-subtle">
-          {t('settings.sso.empty.previewOr', 'or')}
+        <span className="flex items-center gap-1.5 text-[9px] text-foreground-subtle">
+          <span className="h-px flex-1 bg-border" />
+          <span>{t('settings.sso.empty.previewOr', 'or')}</span>
+          <span className="h-px flex-1 bg-border" />
         </span>
-        <span className="flex h-5 items-center justify-center gap-1 rounded-pill border border-border-strong bg-surface-raised text-micro font-medium text-foreground">
-          <AppIcon id="shield-check" size={10} className="text-primary" />
-          {t('settings.sso.empty.previewOidcButton', 'Continue with SSO')}
+        <span className="flex h-[22px] items-center justify-center gap-[5px] rounded-pill border border-primary/55 bg-primary-soft text-[10px] font-medium text-foreground">
+          <AppIcon id="shield-check" size={11} className="text-primary" />
+          {t('settings.sso.empty.previewOidcButton', 'Continue with Casa SSO')}
         </span>
       </div>
     </div>
@@ -67,25 +69,25 @@ function LdapMiniPreview() {
   return (
     <div
       aria-hidden="true"
-      className="flex items-center justify-center rounded-t-card border-b border-border bg-canvas px-4 py-5"
+      className="sso-mini-sky flex h-[194px] items-center justify-center overflow-hidden border-b border-border px-4 py-4.5"
     >
-      <div className="flex w-44 flex-col gap-1.5 rounded-inner border border-border-strong bg-surface p-3 shadow-edge">
-        <span className="text-micro font-semibold text-foreground">
+      <div className="flex w-[224px] flex-col gap-[7px] rounded-[13px] border border-border-strong bg-glass p-3 shadow-float backdrop-blur-md">
+        <span className="text-[11px] font-semibold text-foreground">
           {t('settings.sso.empty.previewSignIn', 'Sign in')}
         </span>
-        <span className="flex h-5 items-center rounded-chip border border-border bg-surface-raised px-2 font-mono text-micro text-foreground">
+        <span className="flex h-5 items-center rounded-[6px] border border-border-strong bg-veil px-[7px] text-[10px] text-foreground">
           {t('settings.sso.empty.previewDomainUser', 'anna.rossi')}
         </span>
-        <span className="flex items-center gap-1 text-micro text-primary">
-          <AppIcon id="building-2" size={10} />
+        <span className="flex items-center gap-1 text-[9px] text-primary">
+          <AppIcon id="building-2" size={9} className="shrink-0" />
           <span className="truncate">
-            {t('settings.sso.empty.previewLdapHint', 'Domain account works here')}
+            {t('settings.sso.empty.previewLdapHint', 'Your CASA domain account works here')}
           </span>
         </span>
-        <span className="flex h-5 items-center rounded-chip border border-border bg-surface-raised px-2 text-micro text-foreground-subtle">
-          {t('settings.sso.empty.previewPassword', 'Password')}
+        <span className="flex h-5 items-center rounded-[6px] border border-border-strong bg-veil px-[7px] text-[10px] text-foreground-muted">
+          {'••••••••••'}
         </span>
-        <span className="flex h-5 items-center justify-center rounded-pill bg-primary text-micro font-medium text-primary-foreground">
+        <span className="flex h-[21px] items-center justify-center rounded-pill bg-primary text-[10px] font-semibold text-primary-foreground">
           {t('settings.sso.empty.previewSignIn', 'Sign in')}
         </span>
       </div>
@@ -121,117 +123,81 @@ export function SsoProtocolCards(props: SsoProtocolCardsProps) {
         </GroupLabel>
 
         <div
-          className="grid gap-4 md:grid-cols-2"
+          className="grid gap-3.5 md:grid-cols-2"
           role="radiogroup"
           aria-label={t('settings.sso.empty.chooseHeading', 'Choose how people sign in')}
         >
-          <div
+          <button
+            type="button"
+            role="radio"
+            aria-checked={selected === 'oidc'}
+            onClick={() => {
+              setSelected('oidc');
+            }}
             className={cn(
-              'reveal flex flex-col overflow-hidden rounded-card border bg-surface transition-colors',
-              selected === 'oidc'
-                ? 'border-primary shadow-focus'
-                : 'border-border hover:border-border-strong',
+              'reveal flex flex-col overflow-hidden rounded-card border border-border bg-surface text-left transition-colors',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+              selected === 'oidc' ? 'sso-proto-chosen' : 'hover:border-border-strong',
             )}
           >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selected === 'oidc'}
-              onClick={() => {
-                setSelected('oidc');
-              }}
-              className="flex grow flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-            >
-              <OidcMiniPreview />
-              <div className="flex grow flex-col gap-2 p-5">
-                <div className="flex items-center gap-2.5">
-                  <RadioMark isChosen={selected === 'oidc'} />
-                  <span className="text-title font-medium text-foreground">
-                    {t('settings.sso.protocols.oidcTitle', 'OpenID Connect (OIDC)')}
-                  </span>
-                </div>
-                <p className="text-ui-sm leading-snug text-foreground-subtle">
-                  {t(
-                    'settings.sso.empty.oidcDescription',
-                    'Adds a Continue with button under the password form. Accounts are created on first sign-in and inherit your provider 2FA.',
-                  )}
-                </p>
-                <p className="mt-auto pt-2 text-caption text-foreground-subtle">
-                  {t(
-                    'settings.sso.empty.oidcExamples',
-                    'Authentik, Authelia, Keycloak, Zitadel, Kanidm, Pocket ID, Google, Microsoft Entra ID',
-                  )}
-                </p>
+            <OidcMiniPreview />
+            <div className="flex flex-1 flex-col gap-1.5 p-4.5">
+              <div className="flex items-center gap-2.5">
+                <RadioMark isChosen={selected === 'oidc'} />
+                <span className="text-title font-medium text-foreground">
+                  {t('settings.sso.protocols.oidcTitle', 'OpenID Connect (OIDC)')}
+                </span>
               </div>
-            </button>
-            <div className="flex border-t border-border px-5 py-3.5">
-              <Button
-                variant={selected === 'oidc' ? 'primary' : 'ghost'}
-                size="compact"
-                onClick={() => {
-                  startSetup('oidc');
-                }}
-                className="ml-auto"
-              >
-                {t('settings.sso.empty.setupOidc', 'Set up OIDC')}
-                <AppIcon id="arrow-right" size={14} />
-              </Button>
+              <p className="mt-0.5 mb-1.5 text-ui-sm leading-snug text-foreground-subtle">
+                {t(
+                  'settings.sso.empty.oidcDescription',
+                  'Adds a “Continue with …” button under the password form. Accounts are created on first sign-in and inherit your provider’s 2FA.',
+                )}
+              </p>
+              <p className="mt-auto text-caption text-foreground-subtle">
+                {t(
+                  'settings.sso.empty.oidcExamples',
+                  'Authentik · Authelia · Keycloak · Zitadel · Kanidm · Pocket ID · Google · Microsoft 365',
+                )}
+              </p>
             </div>
-          </div>
+          </button>
 
-          <div
+          <button
+            type="button"
+            role="radio"
+            aria-checked={selected === 'ldap'}
+            onClick={() => {
+              setSelected('ldap');
+            }}
             className={cn(
-              'reveal flex flex-col overflow-hidden rounded-card border bg-surface transition-colors',
-              selected === 'ldap'
-                ? 'border-primary shadow-focus'
-                : 'border-border hover:border-border-strong',
+              'reveal flex flex-col overflow-hidden rounded-card border border-border bg-surface text-left transition-colors',
+              'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+              selected === 'ldap' ? 'sso-proto-chosen' : 'hover:border-border-strong',
             )}
           >
-            <button
-              type="button"
-              role="radio"
-              aria-checked={selected === 'ldap'}
-              onClick={() => {
-                setSelected('ldap');
-              }}
-              className="flex grow flex-col text-left focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-primary"
-            >
-              <LdapMiniPreview />
-              <div className="flex grow flex-col gap-2 p-5">
-                <div className="flex items-center gap-2.5">
-                  <RadioMark isChosen={selected === 'ldap'} />
-                  <span className="text-title font-medium text-foreground">
-                    {t('settings.sso.protocols.ldapTitle', 'LDAP / Active Directory')}
-                  </span>
-                </div>
-                <p className="text-ui-sm leading-snug text-foreground-subtle">
-                  {t(
-                    'settings.sso.empty.ldapDescription',
-                    'People sign in with their domain username and password in the regular form. Nebula syncs accounts every 15 minutes and keeps Nebula 2FA.',
-                  )}
-                </p>
-                <p className="mt-auto pt-2 text-caption text-foreground-subtle">
-                  {t(
-                    'settings.sso.empty.ldapExamples',
-                    'Active Directory, Samba AD, FreeIPA, OpenLDAP, LLDAP, Authentik LDAP, Kanidm',
-                  )}
-                </p>
+            <LdapMiniPreview />
+            <div className="flex flex-1 flex-col gap-1.5 p-4.5">
+              <div className="flex items-center gap-2.5">
+                <RadioMark isChosen={selected === 'ldap'} />
+                <span className="text-title font-medium text-foreground">
+                  {t('settings.sso.protocols.ldapTitle', 'LDAP / Active Directory')}
+                </span>
               </div>
-            </button>
-            <div className="flex border-t border-border px-5 py-3.5">
-              <Button
-                variant={selected === 'ldap' ? 'primary' : 'ghost'}
-                size="compact"
-                onClick={() => {
-                  startSetup('ldap');
-                }}
-                className="ml-auto"
-              >
-                {t('settings.sso.empty.setupLdap', 'Set up LDAP')}
-                <AppIcon id="arrow-right" size={14} />
-              </Button>
+              <p className="mt-0.5 mb-1.5 text-ui-sm leading-snug text-foreground-subtle">
+                {t(
+                  'settings.sso.empty.ldapDescription',
+                  'People sign in with their domain username and password in the regular form. Nebula syncs accounts every 15 minutes and keeps Nebula 2FA.',
+                )}
+              </p>
+              <p className="mt-auto text-caption text-foreground-subtle">
+                {t(
+                  'settings.sso.empty.ldapExamples',
+                  'Active Directory · Samba AD · FreeIPA · OpenLDAP · LLDAP · Authentik LDAP · Kanidm',
+                )}
+              </p>
             </div>
-          </div>
+          </button>
         </div>
       </section>
 
@@ -239,21 +205,20 @@ export function SsoProtocolCards(props: SsoProtocolCardsProps) {
         tone="accent"
         action={
           <Button
-            size="compact"
             onClick={() => {
               startSetup(selected);
             }}
           >
             {selected === 'oidc'
-              ? t('settings.sso.empty.setupOidc', 'Set up OIDC')
+              ? t('settings.sso.empty.setupOidc', 'Set up OpenID Connect')
               : t('settings.sso.empty.setupLdap', 'Set up LDAP')}
-            <AppIcon id="arrow-right" size={14} />
+            <AppIcon id="arrow-right" size={15} />
           </Button>
         }
       >
-        <strong className="font-medium">
-          {t('settings.sso.empty.ownerNoteTitle', 'Your owner password always stays active.')}
-        </strong>{' '}
+        <strong className="mb-0.5 block font-medium text-foreground">
+          {t('settings.sso.empty.ownerNoteTitle', 'Your owner password always stays active')}
+        </strong>
         {t(
           'settings.sso.empty.ownerNoteBody',
           'Only one SSO provider can be active at a time. Even if the provider goes offline or a certificate expires, you and any local-only accounts can still sign in.',

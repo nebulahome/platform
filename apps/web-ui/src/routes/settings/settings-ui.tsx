@@ -15,7 +15,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 
-import { AppIcon, Card, cn, GroupLabel, IconWell, Pill } from '@nebulahome/ui';
+import { AppIcon, Card, cn, GroupLabel, IconWell, Pill, type UiIconId } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { settingsPageAt } from '@/routes/settings/settings-tree';
@@ -28,8 +28,11 @@ export type SettingsPageProps = {
   /** Its entry in the tree, which gives the breadcrumb, the icon, the title and the line. */
   readonly path: string;
 
-  /** For a page under the entry, such as Recent calls under Webhooks: its own title and line. */
-  readonly sub?: { readonly title: string; readonly description: string };
+  /** For a page under the entry, such as Recent calls under Webhooks: its own title, line and icon. */
+  readonly sub?: { readonly title: string; readonly description: string; readonly icon?: UiIconId };
+
+  /** When true, renders the breadcrumb trail only and skips the icon, title and subtitle row. */
+  readonly isHeaderHidden?: boolean;
 
   /** Beside the title: a state the whole page is in, such as Developer mode. */
   readonly badge?: ReactNode;
@@ -52,7 +55,7 @@ export type SettingsPageProps = {
  */
 export function SettingsPage(props: SettingsPageProps) {
   const { t } = useTranslation();
-  const { path, sub, badge, line, actions, children } = props;
+  const { path, sub, isHeaderHidden = false, badge, line, actions, children } = props;
   const found = settingsPageAt(path);
 
   if (found === undefined) {
@@ -60,16 +63,17 @@ export function SettingsPage(props: SettingsPageProps) {
   }
 
   const { group, page } = found;
+  const navLabel = text(page.navLabel ?? page.label);
   const crumbs: { label: string; to?: string }[] = [
     { label: t('settings.title', 'Settings'), to: '/settings' },
     ...(group.isLeaf ? [] : [{ label: text(group.label), to: group.pages[0]?.path ?? path }]),
-    sub === undefined ? { label: text(page.label) } : { label: text(page.label), to: page.path },
+    sub === undefined ? { label: navLabel } : { label: navLabel, to: page.path },
     ...(sub === undefined ? [] : [{ label: sub.title }]),
   ];
 
   return (
     <div className="flex flex-col gap-7 pt-1">
-      <div className="flex flex-col gap-3 pb-1">
+      <div className={isHeaderHidden ? 'flex flex-col' : 'flex flex-col gap-3 pb-1'}>
         <nav
           aria-label={t('settings.breadcrumb', 'Breadcrumb')}
           className="flex flex-wrap items-center gap-1.5 text-caption text-foreground-subtle"
@@ -93,27 +97,29 @@ export function SettingsPage(props: SettingsPageProps) {
           ))}
         </nav>
 
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <div className="flex min-w-0 flex-1 items-center gap-3.5">
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-inner border border-primary/22 bg-primary/14 text-primary">
-              <AppIcon id={page.icon} size={22} />
-            </span>
-            <div className="flex min-w-0 flex-col gap-1">
-              <span className="flex flex-wrap items-center gap-3">
-                <h2 className="text-headline-lg font-medium text-foreground">
-                  {sub?.title ?? text(page.label)}
-                </h2>
-                {badge}
+        {isHeaderHidden ? null : (
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3.5">
+              <span className="flex size-12 shrink-0 items-center justify-center rounded-inner border border-primary/22 bg-primary/14 text-primary">
+                <AppIcon id={sub?.icon ?? page.icon} size={22} />
               </span>
-              <span className="text-ui text-foreground-subtle">
-                {line ?? sub?.description ?? text(page.description)}
-              </span>
+              <div className="flex min-w-0 flex-col gap-1">
+                <span className="flex flex-wrap items-center gap-3">
+                  <h2 className="text-headline-lg font-medium text-foreground">
+                    {sub?.title ?? text(page.label)}
+                  </h2>
+                  {badge}
+                </span>
+                <span className="text-ui text-foreground-subtle">
+                  {line ?? sub?.description ?? text(page.description)}
+                </span>
+              </div>
             </div>
+            {actions === undefined ? null : (
+              <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
+            )}
           </div>
-          {actions === undefined ? null : (
-            <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>
-          )}
-        </div>
+        )}
       </div>
 
       {children}
@@ -408,42 +414,64 @@ export function SecretCodeList(props: { readonly codes: readonly string[] }) {
   );
 }
 
+/** Props accepted by {@link SettingsNote}. */
+export type SettingsNoteProps = {
+  /** What it says. */
+  readonly children: ReactNode;
+
+  /** `danger` or `warning` for a problem rather than an explanation. */
+  readonly tone?: 'danger' | 'warning';
+
+  /** Optional glyph vertically centred beside the text. */
+  readonly icon?: ReactNode;
+
+  /** When true, stretches edge-to-edge as a tinted footer band inside a `SettingsCard`. */
+  readonly isBleed?: boolean;
+};
+
 /**
  * A line at the foot of a card, under its rows: what the rows cannot say on their own.
  *
- * @param props - The text.
- * @param props.children - What it says.
- * @param props.tone - `danger` or `warning` for a problem rather than an explanation.
- * @param props.icon - Optional glyph vertically centred beside the text.
+ * @param props - See {@link SettingsNoteProps}.
  * @returns The note.
  */
-export function SettingsNote(props: {
-  readonly children: ReactNode;
-  readonly tone?: 'danger' | 'warning';
-  readonly icon?: ReactNode;
-}) {
-  const toneClass =
-    props.tone === 'danger'
+export function SettingsNote(props: SettingsNoteProps) {
+  const { children, tone, icon, isBleed = false } = props;
+  const toneClass = isBleed
+    ? tone === 'danger'
+      ? 'border-danger-line bg-danger-soft text-foreground'
+      : tone === 'warning'
+        ? 'border-warning-line bg-warning-soft text-foreground'
+        : 'border-border bg-canvas/25 text-foreground-subtle'
+    : tone === 'danger'
+      ? 'border-border text-danger'
+      : tone === 'warning'
+        ? 'border-border text-warning'
+        : 'border-border text-foreground-subtle';
+  const iconToneClass = isBleed
+    ? tone === 'danger'
       ? 'text-danger'
-      : props.tone === 'warning'
+      : tone === 'warning'
         ? 'text-warning'
-        : 'text-foreground-subtle';
+        : undefined
+    : undefined;
 
   return (
     <p
-      role={props.tone === undefined ? undefined : 'alert'}
+      role={tone === undefined ? undefined : 'alert'}
       className={cn(
-        'border-t border-border py-3 text-caption first:border-t-0',
-        props.icon !== undefined && 'flex items-center gap-2',
+        'border-t py-3 text-caption first:border-t-0',
+        isBleed && '-mx-4 rounded-b-card px-4',
+        icon !== undefined && 'flex items-center gap-2',
         toneClass,
       )}
     >
-      {props.icon === undefined ? null : (
-        <span aria-hidden="true" className="flex shrink-0 items-center">
-          {props.icon}
+      {icon === undefined ? null : (
+        <span aria-hidden="true" className={cn('flex shrink-0 items-center', iconToneClass)}>
+          {icon}
         </span>
       )}
-      {props.icon === undefined ? props.children : <span>{props.children}</span>}
+      {icon === undefined ? children : <span>{children}</span>}
     </p>
   );
 }

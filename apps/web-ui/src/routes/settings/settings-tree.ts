@@ -21,6 +21,9 @@ export type SettingsPageEntry = {
   /** What it is called. */
   readonly label: Message;
 
+  /** Shorter label shown in the sidebar tree and breadcrumbs; falls back to {@link label}. */
+  readonly navLabel?: Message;
+
   /** The one line under its title. */
   readonly description: Message;
 
@@ -116,9 +119,10 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
       {
         path: '/settings/people/sso',
         label: defineMessage('settings.sso.label', 'Single sign-on'),
+        navLabel: defineMessage('settings.sso.navLabel', 'SSO'),
         description: defineMessage(
           'settings.sso.description',
-          'Sign in with your identity provider or directory.',
+          'Sign in to Nebula with your identity provider or directory. Visible only to the owner.',
         ),
         icon: 'key-round',
         permission: null,

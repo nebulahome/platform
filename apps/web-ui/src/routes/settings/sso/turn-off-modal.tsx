@@ -66,6 +66,7 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
   });
 
   const users = previewQuery.data?.users ?? [];
+  const displayNameById = new Map(users.map((user) => [user.userId, user.displayName]));
   const effectiveSelected = selectedIds ?? new Set(users.map((user) => user.userId));
 
   /** Resets local state and closes the modal. */
@@ -152,7 +153,7 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
     if (!isChecked) {
       return (
         <Pill tone="neutral" size="small">
-          {t('settings.sso.turnOff.staysOff', 'Stays turned off')}
+          {t('settings.sso.turnOff.staysOff', 'Stays off')}
         </Pill>
       );
     }
@@ -160,7 +161,7 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
     if (user.conversionSource === 'existing_hybrid_password') {
       return (
         <Pill tone="success" size="small">
-          {t('settings.sso.turnOff.keepsHybrid', 'Keeps hybrid password')}
+          {t('settings.sso.turnOff.keepsHybrid', 'Keeps local password')}
         </Pill>
       );
     }
@@ -168,14 +169,14 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
     if (user.conversionSource === 'directory_password') {
       return (
         <Pill tone="success" size="small">
-          {t('settings.sso.turnOff.keepsLdap', 'Keeps LDAP password')}
+          {t('settings.sso.turnOff.keepsLdap', 'Keeps directory password')}
         </Pill>
       );
     }
 
     return (
       <Pill tone="warning" size="small">
-        {t('settings.sso.turnOff.getsOtp', 'Gets one-time password')}
+        {t('settings.sso.turnOff.getsOtp', 'Gets temporary password')}
       </Pill>
     );
   };
@@ -201,11 +202,11 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
           step === 'passwords'
             ? t(
                 'settings.sso.turnOff.otpSub',
-                'Shown only this once - mandatory change on first sign-in',
+                'Shown only this once · mandatory change on first sign-in',
               )
             : t(
                 'settings.sso.turnOff.sub',
-                '{{provider}} - choose who converts to a local account',
+                '{{provider}} · choose who converts to a local account',
                 {
                   provider: providerLabel,
                 },
@@ -265,23 +266,32 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
               )}
             </Note>
             <div className="divide-y divide-border overflow-hidden rounded-card border border-border bg-surface-raised">
-              {generatedPasswords.map((entry) => (
-                <div
-                  key={entry.userId}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <Avatar displayName={entry.username} size="small" tone="auto" />
-                    <div className="flex min-w-0 flex-col gap-1">
-                      <span className="font-mono text-ui-sm text-foreground">
-                        @{entry.username}
-                      </span>
-                      <SecretCode className="py-1.5 text-mono-caption">{entry.password}</SecretCode>
+              {generatedPasswords.map((entry) => {
+                const displayName = displayNameById.get(entry.userId) ?? entry.username;
+
+                return (
+                  <div
+                    key={entry.userId}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Avatar displayName={displayName} size="small" tone="auto" />
+                      <div className="flex min-w-0 flex-col gap-1">
+                        <span className="flex flex-wrap items-baseline gap-1.5 text-ui font-medium text-foreground">
+                          <span>{displayName}</span>
+                          <span className="font-mono text-caption font-normal text-foreground-subtle">
+                            @{entry.username}
+                          </span>
+                        </span>
+                        <SecretCode className="py-1.5 text-mono-caption">
+                          {entry.password}
+                        </SecretCode>
+                      </div>
                     </div>
+                    <CopyButton value={entry.password} />
                   </div>
-                  <CopyButton value={entry.password} />
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         ) : (

@@ -19,7 +19,17 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, copyText, FormMessage, Modal, Pill, QrCode, TextField } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  copyText,
+  FormMessage,
+  IconWell,
+  Modal,
+  Pill,
+  QrCode,
+  TextField,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
@@ -64,6 +74,11 @@ export function TwoFactorRow() {
     return (
       <SettingsRow
         searchId="two-factor"
+        leading={
+          <IconWell size={36} tone="primary">
+            <AppIcon id="smartphone" size={17} />
+          </IconWell>
+        }
         title={t('settings.twoFactor.title', 'Authenticator app')}
         note={t(
           'settings.twoFactor.managedByOidc',
@@ -159,6 +174,11 @@ export function TwoFactorRow() {
     <>
       <SettingsRow
         searchId="two-factor"
+        leading={
+          <IconWell size={36} tone={isEnabled ? 'success' : 'neutral'}>
+            <AppIcon id="smartphone" size={17} />
+          </IconWell>
+        }
         title={t('settings.twoFactor.title', 'Authenticator app')}
         note={
           isLdap
@@ -184,9 +204,13 @@ export function TwoFactorRow() {
         control={
           <div className="flex shrink-0 items-center gap-2.5">
             {isEnabled ? (
-              <Pill tone="success">{t('common.on', 'On')}</Pill>
+              <Pill size="small" tone="success">
+                {t('settings.twoFactor.enabled', 'Enabled')}
+              </Pill>
             ) : (
-              <Pill tone="warning">{t('common.off', 'Off')}</Pill>
+              <Pill size="small" tone="warning">
+                {t('common.off', 'Off')}
+              </Pill>
             )}
 
             {isEnabled ? (

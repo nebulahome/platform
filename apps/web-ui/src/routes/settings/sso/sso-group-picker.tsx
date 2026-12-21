@@ -167,11 +167,11 @@ export function SsoGroupPicker(props: SsoGroupPickerProps) {
         return (
           <span
             key={groupName}
-            className="inline-flex h-6 items-center gap-1 rounded-pill border border-border-strong bg-surface-raised pr-1 pl-2 text-caption whitespace-nowrap text-foreground-muted"
+            className="inline-flex h-7 items-center gap-1.5 rounded-chip border border-primary/32 bg-primary-soft pr-1.5 pl-2 font-mono text-caption whitespace-nowrap text-foreground"
           >
-            <span className="font-mono text-foreground">{groupName}</span>
+            <span>{groupName}</span>
             {count === undefined ? null : (
-              <span className="font-mono text-micro text-foreground-subtle tabular">{count}</span>
+              <span className="text-micro text-foreground-subtle tabular">{count}</span>
             )}
             <button
               type="button"
@@ -182,7 +182,7 @@ export function SsoGroupPicker(props: SsoGroupPickerProps) {
               onClick={() => {
                 removeGroup(groupName);
               }}
-              className="ml-0.5 inline-flex size-4 items-center justify-center rounded-full text-foreground-subtle transition-colors hover:bg-surface-high hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex size-4.5 items-center justify-center rounded-[5px] text-foreground-muted transition-colors hover:bg-danger/20 hover:text-danger disabled:cursor-not-allowed disabled:opacity-50"
             >
               <AppIcon id="x" size={11} />
             </button>
@@ -204,13 +204,13 @@ export function SsoGroupPicker(props: SsoGroupPickerProps) {
           setOpen(!isOpen);
         }}
         className={cn(
-          'inline-flex h-6.5 items-center gap-1 rounded-pill border border-dashed border-border-strong px-2.5 text-caption font-medium text-foreground-muted transition-colors',
-          'hover:border-primary/50 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+          'inline-flex h-7 items-center gap-1.5 rounded-chip border border-dashed border-border-strong px-2.5 text-caption font-medium text-foreground-muted transition-colors',
+          'hover:border-solid hover:border-primary hover:bg-primary-soft hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
           'disabled:cursor-not-allowed disabled:opacity-50',
-          isOpen && 'border-primary text-primary',
+          isOpen && 'border-solid border-primary bg-primary-soft text-foreground',
         )}
       >
-        <AppIcon id="plus" size={12} />
+        <AppIcon id="plus" size={13} />
         {t('settings.sso.roles.addGroup', 'Add group')}
       </button>
 

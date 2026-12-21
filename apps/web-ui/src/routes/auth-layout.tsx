@@ -24,7 +24,7 @@
  */
 import type { ReactNode } from 'react';
 
-import { Logo } from '@nebulahome/ui';
+import { cn, Logo } from '@nebulahome/ui';
 
 import { Sky } from '@/components/sky';
 import { useRevealHighlight } from '@/lib/use-reveal-highlight';
@@ -43,6 +43,12 @@ export type AuthLayoutProps = {
    * The card is collapsed and the mark turns while this is true.
    */
   readonly isLoading?: boolean;
+
+  /** Visual displayed above the eyebrow and heading inside the card (such as an icon well). */
+  readonly lead?: ReactNode;
+
+  /** Alignment of the lead, eyebrow, title and subtitle inside the card. Defaults to `'start'`. */
+  readonly headerAlign?: 'start' | 'center';
 
   /** A line above the heading: `STEP 2 OF 2`. */
   readonly eyebrow?: string | undefined;
@@ -83,6 +89,8 @@ export type AuthLayoutProps = {
 export function AuthLayout(props: AuthLayoutProps) {
   const {
     isLoading = false,
+    lead,
+    headerAlign = 'start',
     eyebrow,
     title,
     subtitle,
@@ -147,7 +155,17 @@ export function AuthLayout(props: AuthLayoutProps) {
             >
               {steps === undefined ? null : <div className="mb-7">{steps}</div>}
               <div className="flex flex-col gap-5.5 rounded-dialog border border-border-strong bg-glass p-7 backdrop-blur-xl">
-                <div className="flex flex-col gap-1.5">
+                <div
+                  className={cn(
+                    'flex flex-col gap-1.5',
+                    headerAlign === 'center' && 'items-center text-center',
+                  )}
+                >
+                  {lead === undefined ? null : (
+                    <div className={cn('mb-2', headerAlign === 'center' && 'flex justify-center')}>
+                      {lead}
+                    </div>
+                  )}
                   {eyebrow === undefined ? null : (
                     <span className="font-mono text-mono-caption tracking-[0.18em] text-primary uppercase">
                       {eyebrow}

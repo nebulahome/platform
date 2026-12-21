@@ -15,7 +15,6 @@ import {
   Badge,
   buttonFace,
   Button,
-  Chip,
   Logo,
   Modal,
   ModalActions,
@@ -26,6 +25,10 @@ import {
 
 import { toMessage } from '@/lib/error-message';
 import { fetchSsoTestSignInResult, startSsoTestSignIn } from '@/settings/api';
+
+/** Shared responsive 3-column key-value row layout. */
+const KV_ROW =
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 px-4.5 py-3 sm:grid-cols-[156px_minmax(0,1fr)_auto]';
 
 /** Polling interval while waiting for the owner to complete the dry-run provider redirect. */
 const POLL_INTERVAL_MS = 1_500;
@@ -192,12 +195,12 @@ export function OidcTestSignInModal(props: OidcTestSignInModalProps) {
           });
   const description =
     phase === 'passed' && result?.latencyMs !== null && result?.latencyMs !== undefined
-      ? t('settings.sso.test.passedSub', '{{provider}} - {{ms}} ms - HTTPS and JWKS verified', {
+      ? t('settings.sso.test.passedSub', '{{provider}} · {{ms}} ms · HTTPS & JWKS verified', {
           provider: providerLabel,
           ms: result.latencyMs,
         })
       : phase === 'passed'
-        ? t('settings.sso.test.passedSubPlain', '{{provider}} - HTTPS and JWKS verified', {
+        ? t('settings.sso.test.passedSubPlain', '{{provider}} · HTTPS & JWKS verified', {
             provider: providerLabel,
           })
         : t('settings.sso.test.waitingSub', 'Waiting for OIDC callback and verifying tokens');
@@ -228,8 +231,14 @@ export function OidcTestSignInModal(props: OidcTestSignInModalProps) {
       }
       footer={
         <ModalActions>
-          {providerHost === undefined || isWorking ? null : (
-            <span className="mr-auto text-caption text-foreground-subtle">{providerHost}</span>
+          {isWorking ? null : (
+            <span className="mr-auto text-caption text-foreground-subtle">
+              {providerHost === undefined
+                ? t('settings.sso.test.checkedNowPlain', 'Checked just now')
+                : t('settings.sso.test.checkedNow', 'Checked just now · {{host}}', {
+                    host: providerHost,
+                  })}
+            </span>
           )}
           {isWorking ? (
             <Button variant="bare" onClick={onClose}>
@@ -302,27 +311,27 @@ export function OidcTestSignInModal(props: OidcTestSignInModalProps) {
         <div className="flex flex-col gap-4">
           <div className="overflow-hidden rounded-card border border-border bg-surface-raised">
             <dl className="divide-y divide-border">
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <dt className="text-ui-sm text-foreground-subtle">
+              <div className={KV_ROW}>
+                <dt className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                   {t('settings.sso.test.subject', 'Subject (sub)')}
                 </dt>
-                <dd className="flex items-center gap-2">
-                  <span className="font-mono text-mono-ui break-all text-foreground">
-                    {result?.sub ?? '-'}
-                  </span>
+                <dd className="min-w-0 truncate font-mono text-mono-ui text-foreground">
+                  {result?.sub ?? '-'}
+                </dd>
+                <dd className="flex shrink-0 items-center justify-end">
                   <Badge tone="neutral" size="small">
                     {t('settings.sso.test.immutable', 'Immutable')}
                   </Badge>
                 </dd>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <dt className="text-ui-sm text-foreground-subtle">
+              <div className={KV_ROW}>
+                <dt className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                   {t('settings.sso.test.email', 'Email')}
                 </dt>
-                <dd className="flex items-center gap-2">
-                  <span className="font-mono text-mono-ui text-foreground">
-                    {result?.email ?? '-'}
-                  </span>
+                <dd className="min-w-0 truncate font-mono text-mono-ui text-foreground">
+                  {result?.email ?? '-'}
+                </dd>
+                <dd className="flex shrink-0 items-center justify-end">
                   {result?.emailVerified === true ? (
                     <Pill tone="success" size="small">
                       {t('settings.sso.test.verified', 'Verified')}
@@ -334,16 +343,19 @@ export function OidcTestSignInModal(props: OidcTestSignInModalProps) {
                   ) : null}
                 </dd>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <dt className="text-ui-sm text-foreground-subtle">
+              <div className={KV_ROW}>
+                <dt className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                   {t('settings.sso.test.groups', 'Groups claim')}
                 </dt>
-                <dd className="flex flex-wrap justify-end gap-1.5">
+                <dd className="flex min-w-0 flex-wrap gap-1.5">
                   {result !== null && result.groups.length > 0 ? (
                     result.groups.map((group) => (
-                      <Chip key={group} size="small" tone="neutral">
-                        <span className="font-mono">{group}</span>
-                      </Chip>
+                      <span
+                        key={group}
+                        className="inline-flex h-6 items-center rounded-chip border border-border bg-surface px-2 font-mono text-caption text-foreground"
+                      >
+                        {group}
+                      </span>
                     ))
                   ) : (
                     <span className="text-ui-sm text-foreground-subtle">
@@ -351,12 +363,18 @@ export function OidcTestSignInModal(props: OidcTestSignInModalProps) {
                     </span>
                   )}
                 </dd>
+                <dd aria-hidden="true" />
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <dt className="text-ui-sm text-foreground-subtle">
+              <div className={KV_ROW}>
+                <dt className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                   {t('settings.sso.test.refreshToken', 'Refresh token')}
                 </dt>
-                <dd className="flex items-center gap-2">
+                <dd className="min-w-0 text-ui-sm text-foreground">
+                  {result?.hasRefreshToken === true
+                    ? t('settings.sso.test.refreshReceived', 'Received (offline_access)')
+                    : t('settings.sso.test.refreshNotReturned', 'Not returned')}
+                </dd>
+                <dd className="flex shrink-0 items-center justify-end">
                   {result?.hasRefreshToken === true ? (
                     <Pill tone="success" size="small">
                       {t('settings.sso.test.refreshActive', 'Granted')}
@@ -368,15 +386,15 @@ export function OidcTestSignInModal(props: OidcTestSignInModalProps) {
                   )}
                 </dd>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-                <dt className="text-ui-sm text-foreground-subtle">
+              <div className={KV_ROW}>
+                <dt className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                   {t('settings.sso.test.signingKey', 'Signing key')}
                 </dt>
-                <dd className="flex items-center gap-2">
-                  <span className="font-mono text-mono-ui text-foreground">
-                    {result?.signingAlg ?? '-'}
-                    {result?.kid === null || result?.kid === undefined ? '' : ` / ${result.kid}`}
-                  </span>
+                <dd className="min-w-0 truncate font-mono text-mono-ui text-foreground">
+                  {result?.signingAlg ?? '-'}
+                  {result?.kid === null || result?.kid === undefined ? '' : ` · ${result.kid}`}
+                </dd>
+                <dd className="flex shrink-0 items-center justify-end">
                   <Pill tone="success" size="small">
                     {t('settings.sso.test.jwksOk', 'JWKS OK')}
                   </Pill>
@@ -387,7 +405,7 @@ export function OidcTestSignInModal(props: OidcTestSignInModalProps) {
           <Note tone="accent">
             {t(
               'settings.sso.test.dryRunNote',
-              'Dry-run diagnostic only - your current session and existing Nebula accounts were not modified.',
+              'Dry-run diagnostic only — your current session and existing Nebula accounts were not modified.',
             )}
           </Note>
         </div>

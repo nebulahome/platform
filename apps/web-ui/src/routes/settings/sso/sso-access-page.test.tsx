@@ -85,6 +85,8 @@ describe('SsoAccessPage', () => {
 
     const toggle = await screen.findByRole('switch', { name: 'Restrict sign-in by group' });
 
+    expect(screen.queryByText('Unlisted groups')).toBeNull();
+    expect(screen.getByText(/4 allowed \(4 auto-create, 0 approve\)/i)).toBeTruthy();
     fireEvent.click(toggle);
     expect(screen.getByText('Manual approval active for everyone.')).toBeTruthy();
   });

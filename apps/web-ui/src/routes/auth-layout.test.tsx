@@ -110,4 +110,23 @@ describe('AuthLayout', () => {
     expect(sky?.querySelectorAll('img[alt=""]')).toHaveLength(3);
     expect(sky?.className).toContain('pointer-events-none');
   });
+
+  it('centers lead, eyebrow, title and subtitle when headerAlign is center', () => {
+    const { container } = render(
+      <AuthLayout
+        lead={<span data-testid="lead-icon" />}
+        headerAlign="center"
+        eyebrow="SSO"
+        title="Waiting for approval"
+        subtitle="Check back soon."
+      />,
+    );
+
+    expect(screen.getByTestId('lead-icon')).toBeTruthy();
+    const heading = screen.getByRole('heading', { name: 'Waiting for approval' });
+
+    expect(heading.parentElement?.className).toContain('items-center');
+    expect(heading.parentElement?.className).toContain('text-center');
+    expect(container.querySelector('.justify-center')).not.toBeNull();
+  });
 });

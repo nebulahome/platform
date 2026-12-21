@@ -236,11 +236,11 @@ export function PersonDetailPage() {
         path="/settings/people/users"
         sub={{
           title: t('people.detail.loadingTitle', 'Account'),
-          description: t('people.detail.loadingSubtitle', 'Loading account details...'),
+          description: t('people.detail.loadingSubtitle', 'Loading account details…'),
         }}
       >
         <p className="py-8 text-center text-ui-sm text-foreground-subtle">
-          {t('people.loading', 'Loading...')}
+          {t('people.loading', 'Loading…')}
         </p>
       </SettingsPage>
     );
@@ -299,14 +299,6 @@ export function PersonDetailPage() {
 
   const effectiveDraftName = draftName ?? user.displayName;
   const nameChanged = effectiveDraftName.trim() !== '' && effectiveDraftName !== user.displayName;
-
-  const heroSubtitleParts = [
-    `@${user.username}`,
-    ...(user.email === null ? [] : [user.email]),
-    isSso
-      ? t('people.detail.linkedTo', 'linked to {{provider}}', { provider: providerLabel })
-      : t('people.detail.localAccount', 'local account'),
-  ];
 
   /** Confirms and removes a hybrid SSO user's local backup password. */
   const handleRemoveHybridPassword = (): void => {
@@ -379,8 +371,9 @@ export function PersonDetailPage() {
       path="/settings/people/users"
       sub={{
         title: user.displayName,
-        description: heroSubtitleParts.join(' - '),
+        description: '',
       }}
+      isHeaderHidden
     >
       <HeroCard
         tone={isOffDir ? 'warning' : 'primary'}
@@ -396,7 +389,7 @@ export function PersonDetailPage() {
         }
         title={
           <>
-            <span>{user.displayName}</span>
+            <span className="text-headline-sm">{user.displayName}</span>
             <Badge tone={isTargetOwner ? 'accent' : 'neutral'}>{roleLabel}</Badge>
             {isReverify ? (
               <Pill size="small" tone="warning">
@@ -421,7 +414,16 @@ export function PersonDetailPage() {
             )}
           </>
         }
-        subtitle={heroSubtitleParts.join(' - ')}
+        subtitle={
+          <span>
+            <span className="font-mono">@{user.username}</span>
+            {user.email === null ? null : ` · ${user.email}`}
+            {' · '}
+            {isSso
+              ? t('people.detail.linkedTo', 'linked to {{provider}}', { provider: providerLabel })
+              : t('people.detail.localAccount', 'local account')}
+          </span>
+        }
       >
         {isOffDir ? (
           <Note tone="warning" className="mt-3">
@@ -456,7 +458,7 @@ export function PersonDetailPage() {
                   ? t('people.detail.ssoDisabledNote', 'Disabled in {{provider}}.', {
                       provider: providerLabel,
                     })
-                  : t('people.detail.ssoLinkedNote', '{{identity}} - {{verified}}', {
+                  : t('people.detail.ssoLinkedNote', '{{identity}} · {{verified}}', {
                       identity: ssoInfo?.email ?? ssoInfo?.externalUsername ?? user.username,
                       verified:
                         ssoInfo?.lastVerifiedAt == null
@@ -483,7 +485,7 @@ export function PersonDetailPage() {
                       setModal('unlink-sso');
                     }}
                   >
-                    {t('people.detail.unlinkAction', 'Unlink...')}
+                    {t('people.detail.unlinkAction', 'Unlink…')}
                   </Button>
                 ) : null}
               </>
@@ -499,7 +501,7 @@ export function PersonDetailPage() {
             title={providerLabel}
             note={t(
               'people.detail.notLinkedNote',
-              'Not linked - signs in with a local Nebula password only.',
+              'Not linked · signs in with a local Nebula password only.',
             )}
             control={
               <>
@@ -514,7 +516,7 @@ export function PersonDetailPage() {
                     setModal('link-sso');
                   }}
                 >
-                  {t('people.detail.linkAction', 'Link...')}
+                  {t('people.detail.linkAction', 'Link…')}
                 </Button>
               </>
             }
@@ -540,7 +542,7 @@ export function PersonDetailPage() {
               ? user.isActive
                 ? t(
                     'people.detail.hybridActiveNote',
-                    'Backup password active - paused automatically if {{provider}} goes offline.',
+                    'Backup password active · paused automatically if {{provider}} goes offline.',
                     { provider: providerLabel },
                   )
                 : t(
@@ -551,13 +553,13 @@ export function PersonDetailPage() {
                 ? hybridEnabled
                   ? t(
                       'people.detail.hybridNotSetNote',
-                      'Not set - can be added in Account & security after a fresh SSO sign-in.',
+                      'Not set · can be added in Account & security after a fresh SSO sign-in.',
                     )
                   : t('people.detail.hybridDisabledNote', 'Disabled by house SSO password policy.')
                 : isTargetOwner
                   ? t(
                       'people.detail.ownerPwNote',
-                      'Local password - always stays active, even during a provider outage.',
+                      'Local password · always stays active, even during a provider outage.',
                     )
                   : !user.isActive
                     ? t(
@@ -595,7 +597,7 @@ export function PersonDetailPage() {
                   to="/settings/account"
                   className={buttonFace({ variant: 'ghost', size: 'compact' })}
                 >
-                  {t('people.detail.manageSelf', 'Manage...')}
+                  {t('people.detail.manageSelf', 'Manage…')}
                 </Link>
               ) : isOwner && !isService && source === 'both' ? (
                 <Button
@@ -605,7 +607,7 @@ export function PersonDetailPage() {
                     setModal('remove-hybrid-pw');
                   }}
                 >
-                  {t('people.detail.removeAction', 'Remove...')}
+                  {t('people.detail.removeAction', 'Remove…')}
                 </Button>
               ) : isOwner && !isService && source === 'local' ? (
                 <Button
@@ -615,7 +617,7 @@ export function PersonDetailPage() {
                     setModal('reset-password');
                   }}
                 >
-                  {t('people.detail.resetAction', 'Reset...')}
+                  {t('people.detail.resetAction', 'Reset…')}
                 </Button>
               ) : null}
             </>
@@ -651,7 +653,7 @@ export function PersonDetailPage() {
                   })
               : user.isTwoFactorEnabled
                 ? t('people.detail.tfaEnabledNote', 'Authenticator app (TOTP) active.')
-                : t('people.detail.tfaOffNote', 'Optional - can be set up from Account & security.')
+                : t('people.detail.tfaOffNote', 'Optional · can be set up from Account & security.')
           }
           control={
             <>
@@ -682,7 +684,7 @@ export function PersonDetailPage() {
                   to="/settings/account"
                   className={buttonFace({ variant: 'ghost', size: 'compact' })}
                 >
-                  {t('people.detail.manageSelf', 'Manage...')}
+                  {t('people.detail.manageSelf', 'Manage…')}
                 </Link>
               ) : isOwner && !tfaViaSso && user.isTwoFactorEnabled ? (
                 <Button
@@ -692,7 +694,7 @@ export function PersonDetailPage() {
                     setModal('reset-2fa');
                   }}
                 >
-                  {t('people.detail.reset2faButton', 'Reset 2FA...')}
+                  {t('people.detail.reset2faButton', 'Reset 2FA…')}
                 </Button>
               ) : null}
             </>
@@ -735,7 +737,7 @@ export function PersonDetailPage() {
                   setModal('transfer-paused');
                 }}
               >
-                {t('people.detail.transferAction', 'Transfer automations...')}
+                {t('people.detail.transferAction', 'Transfer automations…')}
               </Button>
             ) : undefined
           }
@@ -839,7 +841,7 @@ export function PersonDetailPage() {
                   )
                 : t(
                     'people.detail.syncOffNote',
-                    'Managed locally in Nebula - edits will not be overwritten by sync.',
+                    'Managed locally in Nebula · edits will not be overwritten by sync.',
                   )
             }
             control={
@@ -910,7 +912,7 @@ export function PersonDetailPage() {
                   setModal('transfer-all');
                 }}
               >
-                {t('people.detail.transferAction', 'Transfer automations...')}
+                {t('people.detail.transferAction', 'Transfer automations…')}
               </Button>
             }
           />
@@ -918,7 +920,7 @@ export function PersonDetailPage() {
       </SettingsSection>
 
       {isOwner && !isSelf && !isTargetOwner && !isService ? (
-        <SettingsSection label={t('people.detail.accountActionsSection', 'Account actions')}>
+        <SettingsSection label={t('people.detail.accountActionsSection', 'Danger zone')}>
           <SettingsRow
             title={t('people.detail.mergeTitle', 'Merge account')}
             note={t(
@@ -934,7 +936,7 @@ export function PersonDetailPage() {
                 }}
               >
                 <AppIcon id="git-merge" size={14} />
-                {t('people.detail.mergeAction', 'Merge account...')}
+                {t('people.detail.mergeAction', 'Merge account…')}
               </Button>
             }
           />
@@ -981,7 +983,7 @@ export function PersonDetailPage() {
                   setModal('delete');
                 }}
               >
-                {t('people.detail.deleteAction', 'Delete account')}
+                {t('people.detail.deleteAction', 'Delete…')}
               </Button>
             }
           />

@@ -9,7 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { readSsoBrowserToken, writeSsoBrowserToken } from '@/auth/api';
 import { useSession } from '@/auth/session-store';
-import { SsoCallback, useSsoCallbackStore } from '@/routes/sso-callback';
+import {
+  SsoCallback,
+  ssoCallbackHeading,
+  ssoCallbackLead,
+  useSsoCallbackStore,
+} from '@/routes/sso-callback';
 import { SAMPLE_OWNER } from '@/testing/backup-samples';
 
 /**
@@ -184,30 +189,38 @@ describe('SsoCallback', () => {
     expect(useSession.getState().pendingReturnTo).toBe('/settings');
   });
 
-  it('renders pending, disabled, not-allowed, and unreachable outcome screens', async () => {
+  it('renders pending, disabled, not-allowed, and unreachable outcome screens without duplicate notes', async () => {
     const outcomes = [
       {
         reason: 'pending_approval',
         view: 'pending',
-        text: 'Your request now appears in Users for the house owner. Try signing in again once it is approved.',
+        title: 'Waiting for approval',
+        subtitle:
+          'Casa SSO signed you in, and the house owner now sees your request in Users. Try again once approved.',
         button: 'Back to sign in',
       },
       {
         reason: 'account_disabled',
         view: 'disabled',
-        text: 'Ask the house owner to review your account, or check your status with Casa SSO.',
+        title: 'Account turned off',
+        subtitle:
+          'Your account is not currently allowed to sign in to this house. Ask the house owner or check your status with Casa SSO.',
         button: 'Back to sign in',
       },
       {
         reason: 'not_authorized',
         view: 'not-allowed',
-        text: 'Ask the house owner to add your group if you should have access to this house.',
+        title: 'Not authorized',
+        subtitle:
+          'Your Casa SSO account is not in a group permitted to access this house. Ask the house owner if you should have access.',
         button: 'Back to sign in',
       },
       {
         reason: 'provider_unreachable',
         view: 'unreachable',
-        text: 'If you are the house owner or have a local-only account, you can still sign in with your Nebula password.',
+        title: "Casa SSO isn't answering",
+        subtitle:
+          'Single sign-on is temporarily unavailable. If you are the house owner or have a local-only account, you can still sign in with your Nebula password.',
         button: 'Sign in with local password',
       },
     ] as const;
@@ -238,13 +251,38 @@ describe('SsoCallback', () => {
         </MemoryRouter>,
       );
 
-      expect(await screen.findByText(outcome.text)).toBeTruthy();
-      expect(useSsoCallbackStore.getState().view).toBe(outcome.view);
+      await waitFor(() => {
+        expect(useSsoCallbackStore.getState().view).toBe(outcome.view);
+      });
+      await waitFor(() => {
+        expect(useSsoCallbackStore.getState().providerLabel).toBe('Casa SSO');
+      });
+
+      expect(ssoCallbackHeading(outcome.view, 'Casa SSO')).toEqual({
+        title: outcome.title,
+        subtitle: outcome.subtitle,
+      });
+      expect(ssoCallbackLead(outcome.view)).toBeTruthy();
+      expect(screen.queryByRole('status')).toBeNull();
+      expect(screen.queryByRole('note')).toBeNull();
+      if (outcome.view === 'pending') {
+        expect(screen.getByText('Casa SSO')).toBeTruthy();
+      }
 
       fireEvent.click(screen.getByRole('button', { name: outcome.button }));
       expect(screen.getByTestId('path').textContent).toBe('/sign-in');
       rendered.unmount();
     }
+  });
+
+  it('uses polished copy for completing and error headings', () => {
+    expect(ssoCallbackHeading('completing', 'Casa SSO')).toEqual({
+      title: 'Finishing sign-in',
+      subtitle: 'Verifying your identity with Casa SSO…',
+    });
+    expect(ssoCallbackHeading('error', 'Casa SSO').title).toBe("Sign-in couldn't finish");
+    expect(ssoCallbackLead('completing')).toBeTruthy();
+    expect(ssoCallbackLead('error')).toBeTruthy();
   });
 
   it('shows the error state when flow or browser token is missing and supports retrying', async () => {

@@ -187,15 +187,15 @@ describe('a settings page behind a permission', () => {
 });
 
 describe('owner-only settings pages and badges', () => {
-  it('hides Single sign-on from non-owners even when they can read users', () => {
+  it('hides SSO from non-owners even when they can read users', () => {
     signedInWithRole('admin', 'user:read');
     renderAt('/settings/account');
 
     expect(screen.getByRole('link', { name: 'Users' })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: 'Single sign-on' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'SSO' })).toBeNull();
   });
 
-  it('shows Single sign-on and its badges for the owner', () => {
+  it('shows SSO and its badges for the owner', () => {
     signedInWithRole('owner', 'user:read');
     renderAt('/settings/people/sso', {
       '/settings/people/users': { count: 3, tone: 'warning' },
@@ -203,6 +203,7 @@ describe('owner-only settings pages and badges', () => {
     });
 
     expect(screen.getByText('the sso settings')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /SSO/ }).textContent).toContain('!');
     expect(screen.getByText('3')).toBeTruthy();
     expect(screen.getByText('!')).toBeTruthy();
     expect(screen.getByText('Needs attention')).toBeTruthy();

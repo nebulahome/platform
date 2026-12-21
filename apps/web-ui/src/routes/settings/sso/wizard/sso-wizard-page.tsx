@@ -91,14 +91,6 @@ export function SsoWizardPage() {
     setSubmitError(null);
   };
 
-  /** Toggles between OIDC and LDAP protocols while resetting protocol-specific drafts. */
-  const switchProtocol = (): void => {
-    const nextKind: SsoProviderKind = isLdap ? 'oidc' : 'ldap';
-
-    setState(createInitialWizardState(nextKind));
-    setSubmitError(null);
-  };
-
   const allowedLdapGroups = state.groups.filter((group) => group.policy !== 'blocked').length;
   const isConnectIncomplete = isLdap
     ? state.serverUrl.trim().length < 8 ||
@@ -108,6 +100,19 @@ export function SsoWizardPage() {
   const isNextDisabled =
     (state.step === 1 && isConnectIncomplete) ||
     (state.step === 3 && isLdap && allowedLdapGroups === 0);
+  const nextLabel =
+    state.step === 0
+      ? t('settings.sso.wizard.continueToConnect', 'Continue to connect')
+      : state.step === 1
+        ? isLdap
+          ? t('settings.sso.wizard.chooseDirectory', 'Choose directory')
+          : t('settings.sso.overview.testSignIn', 'Test sign-in')
+        : t('settings.sso.wizard.continue', 'Continue');
+  const activateLabel = isSwitchMode
+    ? t('settings.sso.wizard.activateAndSwitch', 'Activate & switch')
+    : isLdap
+      ? t('settings.sso.wizard.turnOnLdap', 'Turn on LDAP')
+      : t('settings.sso.wizard.turnOnSso', 'Turn on SSO');
 
   /** Executes initial activation or atomic provider cut-over behind owner re-auth. */
   const handleActivate = (): void => {
@@ -172,9 +177,7 @@ export function SsoWizardPage() {
             'Enter your owner password to enable {{provider}}. Your owner password always stays active.',
             { provider: payload.label },
           ),
-          confirmLabel: isSwitchMode
-            ? t('settings.sso.wizard.activateAndSwitch', 'Activate and switch')
-            : t('settings.sso.wizard.activateSso', 'Activate SSO'),
+          confirmLabel: activateLabel,
         },
       )
       .catch((failure: unknown) => {
@@ -195,22 +198,18 @@ export function SsoWizardPage() {
           'settings.sso.wizard.subtitle',
           'Your owner password always stays active, whatever happens.',
         ),
+        icon: isLdap ? 'building-2' : 'shield-check',
       }}
       actions={
-        <>
-          <Button variant="ghost" size="compact" onClick={switchProtocol}>
-            {t('settings.sso.wizard.changeProtocol', 'Change protocol')}
-          </Button>
-          <Button
-            variant="bare"
-            size="compact"
-            onClick={() => {
-              void navigate('/settings/people/sso');
-            }}
-          >
-            {t('common.cancel', 'Cancel')}
-          </Button>
-        </>
+        <Button
+          variant="bare"
+          size="compact"
+          onClick={() => {
+            void navigate('/settings/people/sso');
+          }}
+        >
+          {t('common.cancel', 'Cancel')}
+        </Button>
       }
     >
       {isSwitchMode ? (
@@ -222,7 +221,7 @@ export function SsoWizardPage() {
               )
             : t(
                 'settings.sso.wizard.switchInfoNamed',
-                '{{provider}} stays live and serving users until you click Activate and switch on the final step.',
+                '{{provider}} stays live and serving users until you click Activate & switch on the final step.',
                 { provider: currentProvider.label },
               )}
         </Note>
@@ -247,7 +246,7 @@ export function SsoWizardPage() {
               updateState({ step: state.step - 1 });
             }}
           >
-            <AppIcon id="chevron-left" size={15} />
+            <AppIcon id="arrow-right" size={15} className="rotate-180" />
             {t('common.back', 'Back')}
           </Button>
         ) : null}
@@ -259,15 +258,13 @@ export function SsoWizardPage() {
               updateState({ step: state.step + 1 });
             }}
           >
-            {t('settings.sso.wizard.continue', 'Continue')}
+            {nextLabel}
             <AppIcon id="arrow-right" size={15} />
           </Button>
         ) : (
           <Button isBusy={confirm.isPending} disabled={isNextDisabled} onClick={handleActivate}>
             <AppIcon id="power" size={15} />
-            {isSwitchMode
-              ? t('settings.sso.wizard.activateAndSwitch', 'Activate and switch')
-              : t('settings.sso.wizard.activateSso', 'Activate SSO')}
+            {activateLabel}
           </Button>
         )}
       </div>

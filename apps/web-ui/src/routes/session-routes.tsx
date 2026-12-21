@@ -48,6 +48,7 @@ import {
   SSO_CALLBACK_PATH,
   SsoCallback,
   ssoCallbackHeading,
+  ssoCallbackLead,
   useSsoCallbackStore,
 } from '@/routes/sso-callback';
 import { TwoFactorFooter, TwoFactorForm } from '@/routes/two-factor';
@@ -528,6 +529,8 @@ export function SessionRoutes() {
         : text(screen.eyebrow);
     const form = isSsoCallback ? <SsoCallback /> : screen?.form;
     const footer = isSsoCallback ? undefined : screen?.footer;
+    const lead = isSsoCallback ? ssoCallbackLead(ssoView) : undefined;
+    const headerAlign = isSsoCallback ? 'center' : undefined;
 
     return (
       <AuthLayout
@@ -539,6 +542,8 @@ export function SessionRoutes() {
         title={heading?.title ?? (screen === undefined ? '' : text(screen.title))}
         subtitle={heading?.subtitle ?? (screen === undefined ? '' : text(screen.subtitle))}
         isWide={isSetup}
+        {...(lead === undefined ? {} : { lead })}
+        {...(headerAlign === undefined ? {} : { headerAlign })}
         {...(isSetup ? { steps: <SetupSteps steps={firstRunSteps()} current={setupStep} /> } : {})}
         {...(footer === undefined ? {} : { footer })}
       >

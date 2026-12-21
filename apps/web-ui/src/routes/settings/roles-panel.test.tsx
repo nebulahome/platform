@@ -7,20 +7,22 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { RoleView, UserView } from '@nebulahome/contracts';
+import type { RoleView, SsoOverviewResponse, UserView } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
 import { PERMISSION_COUNT } from '@/lib/permission-labels';
-import { fetchRoles, fetchUsers, updateRole } from '@/settings/api';
+import { fetchRoles, fetchSsoOverview, fetchUsers, updateRole } from '@/settings/api';
 
 import { RolesPanel } from './roles-panel';
 
 vi.mock('@/settings/api', () => ({
   fetchRoles: vi.fn(),
+  fetchSsoOverview: vi.fn(),
   fetchUsers: vi.fn(),
   updateRole: vi.fn(),
   SETTINGS_QUERY_KEYS: {
     roles: ['settings', 'roles'],
+    sso: ['settings', 'sso'],
     users: ['settings', 'users'],
   },
 }));
@@ -208,8 +210,52 @@ function renderRoles(): void {
   );
 }
 
+const ACTIVE_SSO_OVERVIEW: SsoOverviewResponse = {
+  provider: {
+    id: '00000000-0000-4000-8000-000000000301',
+    kind: 'oidc',
+    realm: 'https://sso.casa.lan',
+    label: 'Casa SSO',
+    isEnabled: true,
+    publicUrl: 'https://nebula.casa.lan',
+    defaultAccessPolicy: 'blocked',
+    allowLocalCredentials: false,
+    config: {
+      kind: 'oidc',
+      issuer: 'https://sso.casa.lan',
+      clientId: 'nebula-home',
+      clientSecret: { $sealed: true },
+      scopes: ['openid', 'profile', 'email', 'offline_access'],
+      groupsClaim: 'groups',
+      usernameClaim: 'preferred_username',
+      emailClaim: 'email',
+      displayNameClaim: 'name',
+      customCaPem: null,
+      customCaInfo: null,
+      isGoogleProvider: false,
+      pkceMethod: 'S256',
+    },
+    health: {
+      status: 'up',
+      isReachable: true,
+      unreachableSince: null,
+      uptimePercent24h: 100,
+      lastLatencyMs: 25,
+      lastError: null,
+      buckets: [],
+    },
+    unreachableSince: null,
+    counts: { linked: 1, pending: 0, conflicts: 0, declined: 0, relink: 0 },
+    lastSyncAt: CREATED,
+    lastSyncResult: null,
+    updatedAt: CREATED,
+  },
+  counts: { linked: 1, pending: 0, conflicts: 0, declined: 0, relink: 0 },
+};
+
 beforeEach(() => {
   vi.mocked(fetchRoles).mockResolvedValue([OWNER_ROLE, MEMBER_ROLE, SERVICE_ROLE, CUSTOM_ROLE]);
+  vi.mocked(fetchSsoOverview).mockResolvedValue(ACTIVE_SSO_OVERVIEW);
   vi.mocked(fetchUsers).mockResolvedValue(USERS);
   vi.mocked(updateRole).mockResolvedValue(CUSTOM_ROLE);
 });
@@ -219,22 +265,42 @@ afterEach(() => {
 });
 
 describe('RolesPanel', () => {
-  it('renders SSO group chips, Default pill, protected role micro-notes, progress bars, and avatar overflow', async () => {
+  it('renders column header, inline SSO chips, Local only pill, owner ring, progress bars, and Configure link', async () => {
     renderRoles();
 
-    const memberBtn = await screen.findByRole('button', { name: /Member/i });
+    const ownerBtn = await screen.findByRole('button', { name: /Owner/i });
+    const memberBtn = screen.getByRole('button', { name: /Member/i });
+    const rolesCard = ownerBtn.parentElement?.parentElement;
 
-    expect(within(memberBtn).getByText('From SSO:')).toBeTruthy();
+    expect(rolesCard).toBeTruthy();
+
+    if (rolesCard !== null && rolesCard !== undefined) {
+      expect(within(rolesCard).getByText('Role')).toBeTruthy();
+      expect(within(rolesCard).getByText('Permissions')).toBeTruthy();
+      expect(within(rolesCard).getByText('People')).toBeTruthy();
+    }
+
+    expect(screen.getByRole('button', { name: 'New role' })).toBeTruthy();
+
+    expect(within(ownerBtn).getByText('MC').className).toContain('border-primary');
     expect(within(memberBtn).getByText('household')).toBeTruthy();
     expect(within(memberBtn).getByText('adults')).toBeTruthy();
     expect(within(memberBtn).getByText('Default')).toBeTruthy();
     expect(within(memberBtn).getByText('+1')).toBeTruthy();
     expect(within(memberBtn).getByRole('progressbar').getAttribute('aria-valuemax')).toBe('100');
+    expect(screen.getAllByText('Local only')).toHaveLength(2);
 
-    expect(screen.getAllByText('Never assigned by SSO')).toHaveLength(2);
+    fireEvent.click(memberBtn);
+    const configureLink = await screen.findByRole('link', { name: /Configure in SSO/i });
+
+    expect(configureLink.getAttribute('href')).toBe('/settings/people/sso/roles');
   });
 
-  it('hides Never assigned by SSO when no role has SSO mappings or default', async () => {
+  it('hides Local only and Configure link when SSO is disabled and no role has SSO mappings', async () => {
+    vi.mocked(fetchSsoOverview).mockResolvedValue({
+      provider: null,
+      counts: { linked: 0, pending: 0, conflicts: 0, declined: 0, relink: 0 },
+    });
     vi.mocked(fetchRoles).mockResolvedValue([
       OWNER_ROLE,
       { ...MEMBER_ROLE, ssoGroups: [], isDefaultSsoRole: false },
@@ -243,10 +309,11 @@ describe('RolesPanel', () => {
 
     renderRoles();
 
-    await screen.findByRole('button', { name: /Member/i });
+    const memberBtn = await screen.findByRole('button', { name: /Member/i });
 
-    expect(screen.queryByText('Never assigned by SSO')).toBeNull();
-    expect(screen.queryByText('From SSO:')).toBeNull();
+    expect(screen.queryByText('Local only')).toBeNull();
+    fireEvent.click(memberBtn);
+    expect(screen.queryByRole('link', { name: /Configure in SSO/i })).toBeNull();
   });
 
   it('preserves Duplicate, Edit details, Delete, permission matrix, and links people to their detail page', async () => {

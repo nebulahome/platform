@@ -72,7 +72,7 @@ export function RelinkBanner(props: RelinkBannerProps) {
             <AppIcon id="unlink-2" size={19} />
           </IconWell>
         }
-        title={t('people.relink.loading', 'Loading accounts waiting to be relinked...')}
+        title={t('people.relink.loading', 'Loading accounts waiting to be relinked…')}
       />
     );
   }
@@ -281,11 +281,11 @@ export function RelinkBanner(props: RelinkBannerProps) {
                     </span>
                     <span className="truncate text-caption text-foreground-subtle">
                       <span className="font-mono">{externalHandle}</span>
-                      {' - '}
+                      {' · '}
                       {t('people.relink.inProvider', 'in {{provider}}', {
                         provider: providerLabel,
                       })}
-                      {' - '}
+                      {' · '}
                       {matchReason(item.matchBy)}
                     </span>
                   </span>
@@ -298,7 +298,7 @@ export function RelinkBanner(props: RelinkBannerProps) {
           })}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="-mx-5 mt-4 -mb-4.5 flex flex-wrap items-center justify-between gap-3 rounded-b-card border-t border-border bg-well px-5 py-3.5">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-ui-sm font-medium text-foreground-muted">
               {t('people.relink.keepProfile', 'Keep profile from:')}
@@ -327,13 +327,13 @@ export function RelinkBanner(props: RelinkBannerProps) {
               defaultValue_other: 'Link {{count}} accounts',
             })}
           </Button>
-        </div>
 
-        {error === null ? null : (
-          <div className="mt-3">
-            <FormMessage>{error}</FormMessage>
-          </div>
-        )}
+          {error === null ? null : (
+            <div className="w-full">
+              <FormMessage>{error}</FormMessage>
+            </div>
+          )}
+        </div>
       </HeroCard>
 
       <PasswordConfirmModal {...confirm.modalProps} />

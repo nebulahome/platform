@@ -13,12 +13,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SsoRolesView } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
-import { fetchSsoOverview, fetchSsoRoles, updateSsoRoles } from '@/settings/api';
+import { fetchRoles, fetchSsoOverview, fetchSsoRoles, updateSsoRoles } from '@/settings/api';
 
 import { SsoRolesPage } from './sso-roles-page';
 
 vi.mock('@/settings/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  fetchRoles: vi.fn(),
   fetchSsoRoles: vi.fn(),
   fetchSsoOverview: vi.fn(),
   updateSsoRoles: vi.fn(),
@@ -78,6 +79,7 @@ function renderRoles(view: SsoRolesView = SAMPLE_VIEW): void {
       reauthValidUntil: new Date(Date.now() + 300_000),
     },
   });
+  vi.mocked(fetchRoles).mockResolvedValue([]);
   vi.mocked(fetchSsoRoles).mockResolvedValue(view);
   vi.mocked(fetchSsoOverview).mockResolvedValue({
     provider: {

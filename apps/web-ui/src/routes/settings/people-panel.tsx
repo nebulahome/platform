@@ -1,35 +1,37 @@
 /**
- * People > Users (`/settings/people/users`): everyone with an account, as cards, plus owner-only
- * triage banners for pending SSO approvals and post-switch account relinking.
+ * People › Users (`/settings/people/users`): everyone with an account as a full-width list of
+ * horizontal rows, plus owner-only triage banners for pending SSO approvals and post-switch
+ * account relinking.
  *
  * Reading the list needs `user:read` and inviting needs `user:manage`, matching the API's split.
- * Clicking any card opens the dedicated person detail page (`/settings/people/users/:userId`).
+ * Clicking any row opens the dedicated person detail page (`/settings/people/users/:userId`).
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type SubmitEventHandler } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
+import type { UserView } from '@nebulahome/contracts';
 import {
   AppIcon,
   Badge,
   Button,
   buttonFace,
-  Chip,
+  Card,
   cn,
   CopyButton,
   CountTag,
-  Facet,
   FormMessage,
   IconButton,
   IconWell,
   Modal,
-  NoMatches,
+  ModalMark,
   Pill,
   SearchField,
   Segmented,
   SelectField,
   TextField,
+  ToggleChip,
   toast,
 } from '@nebulahome/ui';
 
@@ -37,13 +39,11 @@ import { useSession } from '@/auth/session-store';
 import { Avatar, AvatarStack } from '@/components/avatar';
 import { PasswordField } from '@/components/password-field';
 import { toMessage } from '@/lib/error-message';
+import { relativeTime } from '@/lib/format-time';
 import { isPasswordAcceptable } from '@/lib/password-rules';
 import { roleName } from '@/lib/role-names';
 import { matchesQuery } from '@/lib/search-text';
 import { signalled } from '@/lib/signalled';
-import { useListState } from '@/lib/use-list-state';
-import { OPEN_PEOPLE_FILTER, PEOPLE_FILTER_CODEC } from '@/library/list-filters';
-import { facetChoices, FilterSheet } from '@/routes/library/filter-sheet';
 import {
   generateTemporaryPassword,
   invalidatePeopleQueries,
@@ -67,6 +67,21 @@ const ROLE_TONES: Readonly<Record<string, 'accent' | 'success' | 'neutral'>> = {
   owner: 'accent',
 };
 
+/** Inline filter chip values for the Users list. */
+type PeopleSourceFilter = 'all' | 'sso' | 'local' | 'cant';
+
+/**
+ * Returns whether an account uses SSO or hybrid credentials.
+ *
+ * @param person - Account view from the API.
+ * @returns True when linked to an external identity provider.
+ */
+function isSsoPerson(person: UserView): boolean {
+  const source = userSignInSource(person);
+
+  return source === 'sso' || source === 'both';
+}
+
 /**
  * Renders the people panel.
  *
@@ -88,7 +103,8 @@ export function PeoplePanel() {
   const [generatedPassword, setGeneratedPassword] = useState(() => generateTemporaryPassword());
   const [customPassword, setCustomPassword] = useState('');
   const [role, setRole] = useState('member');
-  const [filter, setFilter] = useListState(PEOPLE_FILTER_CODEC);
+  const [search, setSearch] = useState('');
+  const [sourceFilter, setSourceFilter] = useState<PeopleSourceFilter>('all');
   const [error, setError] = useState<string | undefined>(undefined);
 
   const users = useQuery({
@@ -202,20 +218,27 @@ export function PeoplePanel() {
   const people = [...(users.data ?? [])].sort((left, right) =>
     left.displayName.localeCompare(right.displayName),
   );
-  const shown = people.filter(
-    (person) =>
-      (filter.role === '' || person.role === filter.role) &&
-      (filter.status === 'any' || (filter.status === 'active') === person.isActive) &&
-      matchesQuery([person.displayName, person.username, person.email, person.role], filter.search),
-  );
-  const roleOptions = facetChoices(
-    (roles.data ?? []).map((entry) => ({
-      value: entry.key,
-      label: roleName(entry.key, entry.name),
-    })),
-    filter.role,
-    t('settings.people.anyRole', 'Any role'),
-  );
+  const sourceCounts = {
+    all: people.length,
+    sso: people.filter(isSsoPerson).length,
+    local: people.filter((person) => !isSsoPerson(person)).length,
+    cant: people.filter((person) => !person.isActive).length,
+  };
+  const shown = people.filter((person) => {
+    if (sourceFilter === 'sso' && !isSsoPerson(person)) {
+      return false;
+    }
+
+    if (sourceFilter === 'local' && isSsoPerson(person)) {
+      return false;
+    }
+
+    if (sourceFilter === 'cant' && person.isActive) {
+      return false;
+    }
+
+    return matchesQuery([person.displayName, person.username, person.email, person.role], search);
+  });
   const roleNames = new Map((roles.data ?? []).map((entry) => [entry.key, entry.name]));
   const roleChoices = (roles.data ?? []).map((entry) => ({
     value: entry.key,
@@ -254,28 +277,18 @@ export function PeoplePanel() {
     displayName: item.displayName ?? item.externalUsername ?? item.email ?? item.externalId,
   }));
 
+  const showDeclinedRow = isOwner && (counts.declined > 0 || ssoEnabled);
+
   return (
     <SettingsPage
       path="/settings/people/users"
       actions={
-        <>
-          {isOwner && (counts.declined > 0 || ssoEnabled) ? (
-            <Link
-              to="/settings/people/users/declined"
-              className={buttonFace({ variant: 'ghost', size: 'compact' })}
-            >
-              <AppIcon id="user-x" size={15} />
-              <span>{t('people.declined.linkLabel', 'Declined')}</span>
-              {counts.declined > 0 ? <CountTag>{counts.declined}</CountTag> : null}
-            </Link>
-          ) : null}
-          {canManage ? (
-            <Button size="compact" onClick={openInvite}>
-              <AppIcon id="user-plus" size={15} />
-              {t('settings.people.inviteUser', 'Invite a user')}
-            </Button>
-          ) : null}
-        </>
+        canManage ? (
+          <Button onClick={openInvite}>
+            <AppIcon id="user-plus" size={15} />
+            {t('settings.people.inviteUser', 'Invite user')}
+          </Button>
+        ) : undefined
       }
     >
       {isOwner && counts.relink > 0 ? <RelinkBanner providerLabel={providerLabel} /> : null}
@@ -286,7 +299,7 @@ export function PeoplePanel() {
           className={cn(
             'flex min-h-18 flex-wrap items-center gap-3.5 rounded-card border px-4.5 py-3.5 shadow-edge transition-colors duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
             hasConflicts
-              ? 'border-warning-line bg-warning-soft/55 hover:border-warning/60'
+              ? 'sso-triage-warn border-warning-line hover:border-warning/60'
               : 'border-border-strong bg-surface hover:border-primary/45',
           )}
         >
@@ -313,7 +326,7 @@ export function PeoplePanel() {
               ) : null}
             </span>
             <span className="text-caption text-foreground-subtle">
-              {bannerSummaryParts.join(' - ')}
+              {bannerSummaryParts.join(' · ')}
             </span>
           </span>
           <span className="ml-auto flex shrink-0 items-center gap-3">
@@ -334,178 +347,218 @@ export function PeoplePanel() {
         </Link>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <SearchField
-          label={t('settings.people.searchLabel', 'Search users')}
-          placeholder={t('settings.people.searchUsers', 'Search users')}
-          className="w-65"
-          value={filter.search}
-          onChange={(search) => {
-            setFilter({ ...filter, search });
-          }}
-        />
-        <FilterSheet
-          label={t('settings.people.narrow', 'Narrow the people')}
-          count={Number(filter.role !== '') + Number(filter.status !== 'any')}
-          onClear={() => {
-            setFilter({ ...filter, role: '', status: 'any' });
-          }}
-        >
-          <Facet title={t('settings.people.role', 'Role')}>
-            <SelectField
-              label={t('settings.people.role', 'Role')}
-              isLabelHidden
-              size="compact"
-              options={roleOptions}
-              value={filter.role}
-              onChange={(value) => {
-                setFilter({ ...filter, role: value });
+      <section className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SearchField
+            look="pill"
+            label={t('settings.people.searchLabel', 'Search users')}
+            placeholder={t('people.search.placeholder', 'Search people by name or @username…')}
+            className="min-w-52 flex-1"
+            value={search}
+            onChange={setSearch}
+          />
+          <div className="flex flex-wrap items-center gap-1">
+            <ToggleChip
+              isOn={sourceFilter === 'all'}
+              label={t('people.filter.all', 'All')}
+              count={sourceCounts.all}
+              onToggle={() => {
+                setSourceFilter('all');
               }}
             />
-          </Facet>
-          <Facet title={t('settings.people.account', 'Account')}>
-            <Segmented
-              label={t('settings.people.account', 'Account')}
-              size="compact"
-              className="self-start"
-              options={[
-                { value: 'any', label: t('common.any', 'Any') },
-                { value: 'active', label: t('settings.people.active', 'Active') },
-                { value: 'disabled', label: t('settings.people.disabled', 'Disabled') },
-              ]}
-              value={filter.status}
-              onChange={(status) => {
-                setFilter({ ...filter, status });
+            <ToggleChip
+              isOn={sourceFilter === 'sso'}
+              label={t('people.filter.sso', 'SSO')}
+              count={sourceCounts.sso}
+              onToggle={() => {
+                setSourceFilter('sso');
               }}
             />
-          </Facet>
-        </FilterSheet>
-      </div>
+            <ToggleChip
+              isOn={sourceFilter === 'local'}
+              label={t('people.filter.local', 'Local only')}
+              count={sourceCounts.local}
+              onToggle={() => {
+                setSourceFilter('local');
+              }}
+            />
+            <ToggleChip
+              isOn={sourceFilter === 'cant'}
+              label={t('people.filter.cantSignIn', 'Can’t sign in')}
+              count={sourceCounts.cant}
+              onToggle={() => {
+                setSourceFilter('cant');
+              }}
+            />
+          </div>
+        </div>
 
-      {users.isPending ? (
-        <p className="text-ui text-foreground-subtle">
-          {t('settings.people.reading', 'Reading the accounts...')}
-        </p>
-      ) : null}
+        {users.isError ? <FormMessage>{toMessage(users.error)}</FormMessage> : null}
 
-      {users.isError ? <FormMessage>{toMessage(users.error)}</FormMessage> : null}
-
-      {!users.isPending && people.length > 0 && shown.length === 0 ? (
-        <NoMatches
-          query={filter.search}
-          onClear={() => {
-            setFilter(OPEN_PEOPLE_FILTER);
-          }}
-        />
-      ) : null}
-
-      <ul
-        aria-label={t('settings.people.list', 'People')}
-        className="grid grid-cols-[repeat(auto-fill,minmax(260px,1fr))] gap-3.5"
-      >
-        {shown.map((person) => {
-          const source = userSignInSource(person);
-          const isSso = source === 'sso' || source === 'both';
-          const isReverify = person.signIn?.sso?.status === 'reverify';
-          const isDirOff = !person.isActive && person.deactivatedBy === 'directory';
-          const pausedCount = person.pausedAutomationCount ?? 0;
-
-          const sourceLabel =
-            source === 'sso'
-              ? providerLabel
-              : source === 'both'
-                ? t('people.source.hybrid', '{{provider}} + Password', { provider: providerLabel })
-                : person.isTwoFactorEnabled
-                  ? t('people.source.password2fa', 'Password + 2FA')
-                  : t('people.source.password', 'Password');
-
-          return (
-            <li key={person.id} className="flex min-w-0">
-              <Link
-                to={`/settings/people/users/${person.id}`}
-                className={cn(
-                  'flex min-w-0 grow flex-col gap-3.5 rounded-card border border-border bg-surface px-4.5 py-4 shadow-edge transition-colors duration-150 hover:border-border-strong focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
-                  !person.isActive && 'opacity-75',
-                )}
+        <Card edge="lit" padding="none" className="overflow-hidden">
+          {users.isPending ? (
+            <p className="px-4.5 py-6 text-ui text-foreground-subtle">
+              {t('settings.people.reading', 'Reading the accounts…')}
+            </p>
+          ) : people.length > 0 && shown.length === 0 ? (
+            <div className="flex flex-wrap items-center justify-between gap-3 px-4.5 py-6">
+              <p className="text-ui-sm text-foreground-subtle">
+                {t('people.filter.noMatches', 'No people match this filter.')}
+              </p>
+              <Button
+                variant="ghost"
+                size="compact"
+                onClick={() => {
+                  setSearch('');
+                  setSourceFilter('all');
+                }}
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar
-                    displayName={person.displayName}
-                    avatarUrl={person.avatarUrl}
-                    tone={person.role === 'owner' ? 'owner' : 'auto'}
-                    toneSeed={person.id}
-                    isDim={!person.isActive}
-                  />
-                  <span className="flex min-w-0 grow flex-col gap-0.75">
-                    <span className="flex flex-wrap items-center gap-1.5 text-ui font-medium text-foreground">
-                      <span className="truncate">{person.displayName}</span>
-                      {person.id === selfId ? (
-                        <Pill size="small" tone="accent">
-                          {t('people.badge.you', 'You')}
-                        </Pill>
-                      ) : null}
-                    </span>
-                    <span className="truncate font-mono text-caption text-foreground-subtle">
-                      @{person.username}
-                    </span>
-                  </span>
-                  <AppIcon
-                    id="chevron-right"
-                    size={16}
-                    className="shrink-0 text-foreground-subtle"
-                  />
-                </div>
+                {t('people.filter.clear', 'Clear filters')}
+              </Button>
+            </div>
+          ) : (
+            <ul aria-label={t('settings.people.list', 'People')}>
+              {shown.map((person) => {
+                const source = userSignInSource(person);
+                const isSso = source === 'sso' || source === 'both';
+                const needsRelink = counts.relink > 0 && isSso && person.isActive;
+                const isReverify = person.signIn?.sso?.status === 'reverify';
+                const isDirOff = !person.isActive && person.deactivatedBy === 'directory';
+                const pausedCount = person.pausedAutomationCount ?? 0;
 
-                {isReverify || !person.isActive || pausedCount > 0 ? (
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {isReverify ? (
-                      <Pill size="small" tone="warning">
-                        {t('people.status.reverify', 'Re-verify needed')}
-                      </Pill>
-                    ) : null}
-                    {!person.isActive ? (
-                      <Pill size="small" tone={isDirOff ? 'warning' : 'neutral'}>
-                        {isDirOff
-                          ? t('people.status.turnedOff', 'Turned off')
-                          : t('settings.people.disabled', 'Disabled')}
-                      </Pill>
-                    ) : null}
-                    {pausedCount > 0 ? (
-                      <Pill size="small" tone="warning">
-                        {t('people.status.pausedAutomations', 'Paused automations')}
-                      </Pill>
-                    ) : null}
-                  </div>
-                ) : null}
+                const sourceLabel =
+                  source === 'sso'
+                    ? providerLabel
+                    : source === 'both'
+                      ? t('people.source.hybrid', '{{provider}} + Password', {
+                          provider: providerLabel,
+                        })
+                      : person.isTwoFactorEnabled
+                        ? t('people.source.password2fa', 'Password + 2FA')
+                        : t('people.source.password', 'Password');
 
-                <div className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                  <Badge size="small" tone={ROLE_TONES[person.role] ?? 'neutral'}>
-                    {roleName(person.role, roleNames.get(person.role))}
-                  </Badge>
-                  <span className="grow" />
-                  <Chip
-                    size="small"
-                    tone={isSso ? 'primary' : 'neutral'}
-                    icon={
-                      <AppIcon
-                        id={isSso || person.isTwoFactorEnabled ? 'shield-check' : 'key-round'}
-                        size={12}
-                      />
-                    }
-                  >
-                    {sourceLabel}
-                  </Chip>
-                </div>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+                const lastSeen =
+                  person.lastLoginAt === null
+                    ? t('people.status.neverSignedIn', 'Never signed in')
+                    : relativeTime(person.lastLoginAt);
+
+                return (
+                  <li key={person.id} className="border-t border-border first:border-t-0">
+                    <Link
+                      to={`/settings/people/users/${person.id}`}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4.5 py-3.5 transition-colors hover:bg-surface-raised/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Avatar
+                          displayName={person.displayName}
+                          avatarUrl={person.avatarUrl}
+                          size="small"
+                          tone={person.role === 'owner' ? 'owner' : 'auto'}
+                          toneSeed={person.id}
+                          isDim={!person.isActive}
+                          className="size-9.5"
+                        />
+                        <span className="flex min-w-0 flex-col gap-0.5">
+                          <span
+                            className={cn(
+                              'flex flex-wrap items-center gap-1.5 text-ui font-medium',
+                              person.isActive ? 'text-foreground' : 'text-foreground-muted',
+                            )}
+                          >
+                            <span className="truncate">{person.displayName}</span>
+                            {person.id === selfId ? (
+                              <Pill size="small" tone="accent">
+                                {t('people.badge.you', 'You')}
+                              </Pill>
+                            ) : null}
+                            {needsRelink ? (
+                              <Pill size="small" tone="warning">
+                                {t('people.status.needsLinking', 'Needs linking')}
+                              </Pill>
+                            ) : isReverify ? (
+                              <Pill size="small" tone="warning">
+                                {t('people.status.reverify', 'Re-verify needed')}
+                              </Pill>
+                            ) : isDirOff ? (
+                              <Pill size="small" tone="warning">
+                                {t('people.status.turnedOff', 'Turned off')}
+                              </Pill>
+                            ) : !person.isActive ? (
+                              <Pill size="small" tone="neutral">
+                                {t('people.status.signInRefused', 'Sign-in refused')}
+                              </Pill>
+                            ) : null}
+                            {pausedCount > 0 ? (
+                              <Pill size="small" tone="warning">
+                                {t('people.status.pausedAutomations', 'Paused automations')}
+                              </Pill>
+                            ) : null}
+                          </span>
+                          <span className="truncate text-caption text-foreground-subtle">
+                            <span className="font-mono">@{person.username}</span>
+                            {' · '}
+                            {lastSeen}
+                          </span>
+                        </span>
+                      </span>
+
+                      <span className="flex shrink-0 items-center gap-2.5">
+                        <span
+                          className={cn(
+                            'inline-flex items-center gap-1.5 rounded-chip border px-2.5 py-1 text-caption whitespace-nowrap',
+                            isSso
+                              ? 'border-primary/30 bg-primary-soft text-foreground'
+                              : 'border-border bg-surface-raised/70 text-foreground-muted',
+                          )}
+                        >
+                          <AppIcon
+                            id={isSso || person.isTwoFactorEnabled ? 'shield-check' : 'key-round'}
+                            size={13}
+                          />
+                          {sourceLabel}
+                        </span>
+                        <Badge size="small" tone={ROLE_TONES[person.role] ?? 'neutral'}>
+                          {roleName(person.role, roleNames.get(person.role))}
+                        </Badge>
+                        <AppIcon
+                          id="chevron-right"
+                          size={16}
+                          className="shrink-0 text-foreground-subtle"
+                        />
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          {showDeclinedRow ? (
+            <Link
+              to="/settings/people/users/declined"
+              className="flex items-center gap-3 border-t border-border bg-canvas/25 px-4.5 py-3 text-ui-sm text-foreground-muted transition-colors hover:bg-surface-raised/60 hover:text-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary"
+            >
+              <AppIcon id="user-x" size={16} className="shrink-0 text-foreground-subtle" />
+              <span className="flex-1 font-medium">
+                {t('people.declined.linkLabel', 'Declined')}
+              </span>
+              <CountTag>{counts.declined}</CountTag>
+              <AppIcon id="chevron-right" size={16} className="shrink-0 text-foreground-subtle" />
+            </Link>
+          ) : null}
+        </Card>
+      </section>
 
       <Modal
         isOpen={isInviteOpen}
         onClose={closeInvite}
+        layout="card"
         closesOnBackdrop={false}
+        lead={
+          <ModalMark>
+            <AppIcon id="user-plus" size={20} />
+          </ModalMark>
+        }
         title={t('settings.people.inviteTitle', 'Invite someone')}
         description={t(
           'settings.people.inviteNote',

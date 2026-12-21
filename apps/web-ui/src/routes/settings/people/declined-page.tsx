@@ -90,6 +90,7 @@ export function DeclinedPage() {
     <SettingsPage
       path="/settings/people/users"
       sub={{
+        icon: 'user-x',
         title: t('people.declined.title', 'Declined'),
         description: t(
           'people.declined.subtitle',
@@ -98,18 +99,25 @@ export function DeclinedPage() {
       }}
     >
       <Note tone="accent">
-        {t(
-          'people.declined.note',
-          'Even if {{provider}} lets them authenticate, Nebula refuses access. Choosing Allow again clears the block so they can queue for approval next time.',
-          { provider: providerLabel },
-        )}
+        <span className="flex flex-col gap-0.5">
+          <strong className="font-medium text-foreground">
+            {t('people.declined.noteTitle', 'Blocked from automatic provisioning')}
+          </strong>
+          <span>
+            {t(
+              'people.declined.note',
+              'Even if {{provider}} lets them authenticate, Nebula refuses access. Choosing Allow again clears the block so they can queue for approval next time.',
+              { provider: providerLabel },
+            )}
+          </span>
+        </span>
       </Note>
 
       {error === null ? null : <FormMessage>{error}</FormMessage>}
 
       {declinedQuery.isPending ? (
         <p className="py-8 text-center text-ui-sm text-foreground-subtle">
-          {t('people.loading', 'Loading...')}
+          {t('people.loading', 'Loading…')}
         </p>
       ) : declinedQuery.isError ? (
         <Note tone="danger">{toMessage(declinedQuery.error)}</Note>
@@ -147,9 +155,9 @@ export function DeclinedPage() {
                       </span>
                       <span className="truncate text-caption text-foreground-subtle">
                         {item.email ?? item.externalUsername ?? item.externalId}
-                        {' - '}
+                        {' · '}
                         {reasonLabel}
-                        {' - '}
+                        {' · '}
                         {relativeTime(item.updatedAt)}
                       </span>
                     </div>

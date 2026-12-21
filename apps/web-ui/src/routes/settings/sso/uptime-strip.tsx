@@ -35,7 +35,7 @@ export type UptimeStripProps = {
 
 /** Token fill classes for each reachability state. */
 const BAR_TONES: Readonly<Record<SsoHealthStatus, string>> = {
-  up: 'bg-success',
+  up: 'bg-success/70',
   degraded: 'bg-warning',
   down: 'bg-danger',
 };
@@ -99,14 +99,14 @@ export function UptimeStrip(props: UptimeStripProps) {
           : t('settings.sso.health.statusDown', 'Unreachable');
 
     if (sample.latencyMs !== null) {
-      return t('settings.sso.health.tooltipLatency', '{{time}} - {{status}} ({{latency}} ms)', {
+      return t('settings.sso.health.tooltipLatency', '{{time}} · {{status}} ({{latency}} ms)', {
         time,
         status: statusLabel,
         latency: sample.latencyMs,
       });
     }
 
-    return t('settings.sso.health.tooltip', '{{time}} - {{status}}', {
+    return t('settings.sso.health.tooltip', '{{time}} · {{status}}', {
       time,
       status: statusLabel,
     });
@@ -118,7 +118,7 @@ export function UptimeStrip(props: UptimeStripProps) {
       aria-label={props.label ?? defaultLabel}
       className={cn(
         'flex items-end',
-        size === 'mini' ? 'h-4 gap-0.5' : 'h-7 w-full gap-0.75',
+        size === 'mini' ? 'h-3.5 gap-[1.5px]' : 'h-7 w-full gap-0.75',
         className,
       )}
     >
@@ -130,8 +130,8 @@ export function UptimeStrip(props: UptimeStripProps) {
               ? sample.bucketAt.toISOString()
               : sample.bucketAt;
         const barClass = cn(
-          'block rounded-[2px] border-0 p-0 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-          size === 'mini' ? 'h-4 w-0.75' : 'h-7 flex-1',
+          'block border-0 p-0 transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
+          size === 'mini' ? 'h-3.5 w-[3px] rounded-[1px]' : 'h-7 flex-1 rounded-[2px]',
           sample === null ? 'bg-border-strong/60' : BAR_TONES[sample.status],
         );
 

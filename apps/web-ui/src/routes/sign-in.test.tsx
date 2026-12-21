@@ -219,6 +219,7 @@ describe('SignInForm', () => {
       name: 'Continue with Microsoft 365 - Casa Rossi Family Identity',
     });
 
+    expect(ssoButton.className).toContain('bg-primary-soft');
     expect(screen.getByText('or')).toBeTruthy();
     fireEvent.click(ssoButton);
 

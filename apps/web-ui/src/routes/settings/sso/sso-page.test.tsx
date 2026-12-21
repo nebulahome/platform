@@ -16,7 +16,9 @@ import type { SsoOverviewResponse, SsoProviderOverview } from '@nebulahome/contr
 
 import { useSession } from '@/auth/session-store';
 import {
+  fetchSsoAccess,
   fetchSsoOverview,
+  fetchSsoRoles,
   fetchSsoTurnOffPreview,
   syncSso,
   turnOffSso,
@@ -34,6 +36,7 @@ vi.mock('@/settings/api', async (importOriginal) => ({
   updateSsoHybrid: vi.fn(),
   activateSso: vi.fn(),
   fetchSsoAccess: vi.fn(),
+  fetchSsoRoles: vi.fn(),
 }));
 
 const BASE_COUNTS = { linked: 4, pending: 2, conflicts: 1, declined: 0, relink: 0 };
@@ -185,9 +188,41 @@ describe('SsoPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     signInOwner(null);
+    vi.mocked(fetchSsoAccess).mockResolvedValue({
+      kind: 'oidc',
+      defaultAccessPolicy: 'blocked',
+      groups: [
+        { groupName: 'family', policy: 'auto', seenMemberCount: 4, lastSeenAt: null },
+        { groupName: 'guests', policy: 'approve', seenMemberCount: 1, lastSeenAt: null },
+      ],
+      knownGroups: [],
+    });
+    vi.mocked(fetchSsoRoles).mockResolvedValue({
+      defaultRoleId: '00000000-0000-4000-8000-000000000011',
+      mappings: [
+        { groupName: 'admins', roleId: '00000000-0000-4000-8000-000000000010', sortOrder: 0 },
+      ],
+      knownGroups: [],
+      eligibleRoles: [
+        {
+          id: '00000000-0000-4000-8000-000000000010',
+          key: 'admin',
+          name: 'Admin',
+          isBuiltin: true,
+          canBeDefault: false,
+        },
+        {
+          id: '00000000-0000-4000-8000-000000000011',
+          key: 'member',
+          name: 'Member',
+          isBuiltin: true,
+          canBeDefault: true,
+        },
+      ],
+    });
   });
 
-  it('renders protocol cards and owner safety note when unconfigured', async () => {
+  it('renders protocol cards and single CTA inside owner safety note when unconfigured', async () => {
     renderOverview({
       provider: null,
       counts: { linked: 0, pending: 0, conflicts: 0, declined: 0, relink: 0 },
@@ -195,7 +230,9 @@ describe('SsoPage', () => {
 
     expect(await screen.findByText('OpenID Connect (OIDC)')).toBeTruthy();
     expect(screen.getByText('LDAP / Active Directory')).toBeTruthy();
-    expect(screen.getByText('Your owner password always stays active.')).toBeTruthy();
+    expect(screen.getByText('Your owner password always stays active')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: 'Set up OpenID Connect' })).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Set up OIDC' })).toBeNull();
   });
 
   it('offers Re-enable when a previously configured provider is turned off', async () => {
@@ -207,13 +244,16 @@ describe('SsoPage', () => {
     expect(await screen.findByRole('button', { name: 'Re-enable Casa SSO' })).toBeTruthy();
   });
 
-  it('renders active OIDC overview with navigation links and 18-bar health strip', async () => {
+  it('renders active OIDC overview with single hero action and live summaries', async () => {
     renderOverview({ provider: oidcProvider(), counts: BASE_COUNTS });
 
     expect(await screen.findByText('Casa SSO')).toBeTruthy();
     expect(screen.getByText('Connected')).toBeTruthy();
+    expect(screen.getByText('OIDC · HTTPS')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Test sign-in' })).toBeTruthy();
-    expect(screen.getByRole('link', { name: /3 pending approval/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Connection' })).toBeNull();
+    expect(await screen.findByText(/2 groups allowed · Auto-create: family/i)).toBeTruthy();
+    expect(await screen.findByText(/1 group mapped · Default: Member/i)).toBeTruthy();
     expect(screen.getByRole('link', { name: /Connection/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Access/i })).toBeTruthy();
     expect(screen.getByRole('link', { name: /Roles/i })).toBeTruthy();
@@ -253,7 +293,8 @@ describe('SsoPage', () => {
     });
 
     expect(await screen.findByText('Not answering')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Retry check' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Check now' })).toBeTruthy();
+    expect(screen.getByText(/All 4 SSO accounts are blocked until Casa SSO answers/i)).toBeTruthy();
   });
 
   it('skips password prompt when 5-min re-auth grace is active', async () => {
@@ -262,13 +303,14 @@ describe('SsoPage', () => {
     renderOverview({ provider: oidcProvider(), counts: BASE_COUNTS });
 
     const toggle = await screen.findByRole('switch', {
-      name: 'Allow local backup passwords for SSO accounts',
+      name: 'Allow local passwords for SSO accounts',
     });
 
     fireEvent.click(toggle);
     expect(
-      screen.getByText(/Saving deletes local backup passwords for all non-owner SSO users/i),
+      screen.getByText(/On save, non-owner SSO accounts will lose their local password/i),
     ).toBeTruthy();
+    expect(screen.queryByText(/stops answering for 5 minutes/i)).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => {
@@ -282,7 +324,7 @@ describe('SsoPage', () => {
 
     fireEvent.click(
       await screen.findByRole('switch', {
-        name: 'Allow local backup passwords for SSO accounts',
+        name: 'Allow local passwords for SSO accounts',
       }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -347,14 +389,15 @@ describe('SsoPage', () => {
     });
 
     renderOverview({ provider: oidcProvider(), counts: BASE_COUNTS });
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn off SSO' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off SSO…' }));
 
-    expect(await screen.findByText('Gets one-time password')).toBeTruthy();
-    expect(screen.getByText('Keeps hybrid password')).toBeTruthy();
+    expect(await screen.findByText('Gets temporary password')).toBeTruthy();
+    expect(screen.getByText('Keeps local password')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Turn off and convert 2' }));
 
     expect(await screen.findByText('One-time temporary passwords')).toBeTruthy();
+    expect(screen.getByText('Anna Rossi')).toBeTruthy();
     expect(screen.getByText('OneTime-CSPRNG-Password-2026!')).toBeTruthy();
   });
 });

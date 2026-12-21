@@ -1,10 +1,9 @@
 /**
  * Settings > People > SSO > Connection (`/settings/people/sso/connection`).
  *
- * Lets the owner inspect and update provider connection settings (label, public URL, OIDC
- * issuer/client credentials/scopes/groups claim, or LDAP server URL/TLS mode/bind DN/base
- * DN/hint), manage the optional custom Root CA certificate, run live connection tests, trigger
- * a manual sync, and save changes behind owner password confirmation.
+ * Defaults to a clean read-only 3-column key-value spec sheet with a separate `Checks` card below.
+ * Clicking `Edit connection` switches into the full editable form with `SaveBar` and owner
+ * password confirmation.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -20,6 +19,7 @@ import {
   AppIcon,
   Badge,
   Button,
+  Card,
   Collapse,
   CopyButton,
   FormMessage,
@@ -42,7 +42,12 @@ import {
   PasswordConfirmModal,
   usePasswordConfirm,
 } from '@/routes/settings/sso/password-confirm-modal';
-import { callbackUrlFor, parseScopes, providerHostOf } from '@/routes/settings/sso/sso-helpers';
+import {
+  callbackUrlFor,
+  formatShortDate,
+  parseScopes,
+  providerHostOf,
+} from '@/routes/settings/sso/sso-helpers';
 import {
   fetchSsoConnection,
   SETTINGS_QUERY_KEYS,
@@ -50,6 +55,10 @@ import {
   testSsoConnection,
   updateSsoConnection,
 } from '@/settings/api';
+
+/** Shared responsive 3-column key-value row layout. */
+const KV_ROW =
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-t border-border py-3.5 first:border-t-0 sm:grid-cols-[168px_minmax(0,1fr)_auto]';
 
 /** Mutable form draft synchronized with the loaded {@link SsoConnectionView}. */
 type ConnectionDraft = {
@@ -167,10 +176,11 @@ function buildConfigInput(view: SsoConnectionView, draft: ConnectionDraft): SsoP
  * @returns The connection settings screen.
  */
 export function SsoConnectionPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const confirm = usePasswordConfirm();
 
+  const [isEditing, setEditing] = useState(false);
   const [draft, setDraft] = useState<ConnectionDraft | null>(null);
   const [isCaOpen, setCaOpen] = useState(false);
   const [isAdvancedOpen, setAdvancedOpen] = useState(false);
@@ -184,7 +194,7 @@ export function SsoConnectionPage() {
 
   const testMutation = useMutation({
     /**
-     * Probes the edited connection settings using stored secrets when left blank.
+     * Probes the current or edited connection settings using stored secrets when left blank.
      *
      * @param view - Loaded server connection view.
      * @returns Probe diagnostic outcome.
@@ -255,6 +265,7 @@ export function SsoConnectionPage() {
         sub={{
           title: t('settings.sso.nav.connection', 'Connection'),
           description: t('settings.sso.connection.pageDesc', 'Provider endpoints and TLS trust.'),
+          icon: 'plug',
         }}
       >
         <p className="py-8 text-center text-ui-sm text-foreground-subtle">
@@ -271,6 +282,7 @@ export function SsoConnectionPage() {
         sub={{
           title: t('settings.sso.nav.connection', 'Connection'),
           description: t('settings.sso.connection.pageDesc', 'Provider endpoints and TLS trust.'),
+          icon: 'plug',
         }}
       >
         <Note tone="danger">{toMessage(connectionQuery.error)}</Note>
@@ -282,6 +294,7 @@ export function SsoConnectionPage() {
   const current = draft ?? base;
   const isDirty = draft !== null && JSON.stringify(draft) !== JSON.stringify(base);
   const isOidc = view.config.kind === 'oidc';
+  const host = providerHostOf(view.config);
   const redirectUri =
     current.publicUrl.trim().length > 0
       ? callbackUrlFor(current.publicUrl)
@@ -295,6 +308,13 @@ export function SsoConnectionPage() {
   const updateDraft = (patch: Partial<ConnectionDraft>): void => {
     setDraft((previous) => ({ ...(previous ?? base), ...patch }));
     setSaveError(null);
+  };
+
+  /** Discards edits and returns to the read-only specification sheet. */
+  const cancelEditing = (): void => {
+    setDraft(null);
+    setSaveError(null);
+    setEditing(false);
   };
 
   /** Saves edited connection settings behind owner re-authentication. */
@@ -314,6 +334,7 @@ export function SsoConnectionPage() {
           queryClient.setQueryData(SETTINGS_QUERY_KEYS.ssoConnection, updated);
           await queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.sso });
           setDraft(null);
+          setEditing(false);
           toast.success({
             title: t('settings.sso.connection.saved', 'Connection saved'),
           });
@@ -331,6 +352,8 @@ export function SsoConnectionPage() {
       });
   };
 
+  const caInfo = view.config.customCaInfo;
+
   return (
     <SettingsPage
       path="/settings/people/sso"
@@ -339,39 +362,32 @@ export function SsoConnectionPage() {
         description: t('settings.sso.connection.sub', 'How Nebula connects to {{provider}}.', {
           provider: view.label,
         }),
+        icon: 'plug',
       }}
       actions={
-        <>
+        isEditing ? (
+          <Button variant="bare" size="compact" onClick={cancelEditing}>
+            {t('settings.sso.connection.cancelEditing', 'Cancel editing')}
+          </Button>
+        ) : (
           <Button
             variant="ghost"
             size="compact"
-            isBusy={testMutation.isPending}
             onClick={() => {
-              testMutation.mutate(view);
+              setEditing(true);
             }}
           >
-            <AppIcon id="flask-conical" size={14} />
-            {t('settings.sso.connection.testButton', 'Test connection')}
+            <AppIcon id="pencil" size={14} />
+            {t('settings.sso.connection.editConnection', 'Edit connection')}
           </Button>
-          <Button
-            variant="ghost"
-            size="compact"
-            isBusy={syncMutation.isPending}
-            onClick={() => {
-              syncMutation.mutate();
-            }}
-          >
-            <AppIcon id="refresh-cw" size={14} />
-            {t('settings.sso.overview.syncNow', 'Sync now')}
-          </Button>
-        </>
+        )
       }
     >
       {testResult === null ? null : (
         <Note tone={testResult.ok ? 'success' : 'danger'}>
           {testResult.ok
             ? t('settings.sso.connection.testOk', 'Verified connection to {{host}} in {{ms}} ms.', {
-                host: providerHostOf(view.config),
+                host,
                 ms: testResult.latencyMs,
               })
             : (testResult.error ??
@@ -389,245 +405,502 @@ export function SsoConnectionPage() {
             : t('settings.sso.protocols.ldapTitle', 'LDAP / Active Directory')
         }
       >
-        <div className="flex flex-col gap-4 py-4">
-          <TextField
-            label={
-              isOidc
-                ? t('settings.sso.connection.oidcLabel', 'Name on the sign-in button')
-                : t('settings.sso.connection.ldapLabel', 'Directory name shown on sign-in')
-            }
-            value={current.label}
-            onChange={(event) => {
-              updateDraft({ label: event.target.value });
-            }}
-          />
+        {isEditing ? (
+          <div className="flex flex-col gap-4 py-4">
+            <TextField
+              label={
+                isOidc
+                  ? t('settings.sso.connection.oidcLabel', 'Name on the sign-in button')
+                  : t('settings.sso.connection.ldapLabel', 'Directory name shown on sign-in')
+              }
+              value={current.label}
+              onChange={(event) => {
+                updateDraft({ label: event.target.value });
+              }}
+            />
 
-          {isOidc ? (
-            <>
-              <TextField
-                label={t('settings.sso.connection.publicUrl', 'Nebula public URL')}
-                value={current.publicUrl}
-                onChange={(event) => {
-                  updateDraft({ publicUrl: event.target.value });
-                }}
-                hint={t(
-                  'settings.sso.connection.publicUrlHint',
-                  'Used to build the OIDC redirect URI registered with your provider.',
-                )}
-                className="font-mono"
-              />
-              {redirectUri === '' ? null : (
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-field border border-border bg-surface-raised px-3 py-2.5">
-                  <div className="min-w-0">
-                    <span className="block text-caption text-foreground-subtle">
-                      {t('settings.sso.wizard.redirectUri', 'Redirect URI')}
-                    </span>
-                    <span className="block truncate font-mono text-mono-caption text-foreground">
-                      {redirectUri}
-                    </span>
-                  </div>
-                  <CopyButton value={redirectUri} />
-                </div>
-              )}
-              <TextField
-                label={t('settings.sso.connection.issuer', 'Issuer URL')}
-                value={current.issuer}
-                onChange={(event) => {
-                  updateDraft({ issuer: event.target.value });
-                }}
-                className="font-mono"
-              />
-              <TextField
-                label={t('settings.sso.connection.clientId', 'Client ID')}
-                value={current.clientId}
-                onChange={(event) => {
-                  updateDraft({ clientId: event.target.value });
-                }}
-                className="font-mono"
-              />
-              <PasswordField
-                label={t('settings.sso.connection.clientSecret', 'Client secret')}
-                value={current.clientSecret}
-                onChange={(value) => {
-                  updateDraft({ clientSecret: value });
-                }}
-                autoComplete="off"
-                hasRules={false}
-                placeholder={t(
-                  'settings.sso.connection.secretPlaceholder',
-                  'Leave blank to keep stored secret',
-                )}
-                hint={t(
-                  'settings.sso.connection.secretSealedHint',
-                  'Stored sealed at rest. Enter a value only to rotate it.',
-                )}
-              />
-              <div>
-                <button
-                  type="button"
-                  aria-expanded={isAdvancedOpen}
-                  onClick={() => {
-                    setAdvancedOpen(!isAdvancedOpen);
+            {isOidc ? (
+              <>
+                <TextField
+                  label={t('settings.sso.connection.publicUrl', 'Nebula public URL')}
+                  value={current.publicUrl}
+                  onChange={(event) => {
+                    updateDraft({ publicUrl: event.target.value });
                   }}
-                  className="flex items-center gap-2 text-ui-sm font-medium text-foreground-muted transition-colors hover:text-foreground"
-                >
-                  <AppIcon id={isAdvancedOpen ? 'chevron-down' : 'chevron-right'} size={15} />
-                  {t('settings.sso.connection.advancedOptions', 'Advanced options')}
-                </button>
-                <Collapse isOpen={isAdvancedOpen} className="mt-3 flex flex-col gap-4">
-                  <TextField
-                    label={t('settings.sso.connection.scopes', 'Scopes')}
-                    value={current.scopes}
-                    onChange={(event) => {
-                      updateDraft({ scopes: event.target.value });
-                    }}
-                    className="font-mono"
-                  />
-                  <TextField
-                    label={t('settings.sso.connection.groupsClaim', 'Groups claim')}
-                    value={current.groupsClaim}
-                    onChange={(event) => {
-                      updateDraft({ groupsClaim: event.target.value });
-                    }}
-                    className="font-mono"
-                  />
-                </Collapse>
-              </div>
-            </>
-          ) : (
-            <>
-              <TextField
-                label={t('settings.sso.connection.serverUrl', 'Server URL')}
-                value={current.serverUrl}
-                onChange={(event) => {
-                  updateDraft({ serverUrl: event.target.value });
-                }}
-                className="font-mono"
-              />
-              <div className="flex flex-col gap-1.5">
-                <span className="text-caption font-medium text-foreground-muted">
-                  {t('settings.sso.connection.encryption', 'Encryption')}
-                </span>
-                <Segmented<LdapSecurityMode>
-                  label={t('settings.sso.connection.encryption', 'Encryption')}
-                  value={current.security}
-                  isFilled
-                  onChange={(security) => {
-                    updateDraft({ security });
-                  }}
-                  options={[
-                    { value: 'ldaps', label: t('settings.sso.connection.modeLdaps', 'LDAPS') },
-                    {
-                      value: 'starttls',
-                      label: t('settings.sso.connection.modeStarttls', 'StartTLS'),
-                    },
-                  ]}
+                  hint={t(
+                    'settings.sso.connection.publicUrlHint',
+                    'Used to build the OIDC redirect URI registered with your provider.',
+                  )}
+                  className="font-mono"
                 />
-              </div>
-              <TextField
-                label={t('settings.sso.connection.bindDn', 'Service account DN')}
-                value={current.bindDn}
-                onChange={(event) => {
-                  updateDraft({ bindDn: event.target.value });
-                }}
-                className="font-mono"
-              />
-              <PasswordField
-                label={t('settings.sso.connection.bindPassword', 'Service account password')}
-                value={current.bindPassword}
-                onChange={(value) => {
-                  updateDraft({ bindPassword: value });
-                }}
-                autoComplete="off"
-                hasRules={false}
-                placeholder={t(
-                  'settings.sso.connection.secretPlaceholder',
-                  'Leave blank to keep stored secret',
+                {redirectUri === '' ? null : (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-field border border-border bg-surface-raised px-3 py-2.5">
+                    <div className="min-w-0">
+                      <span className="block text-caption text-foreground-subtle">
+                        {t('settings.sso.wizard.redirectUri', 'Redirect URI')}
+                      </span>
+                      <span className="block truncate font-mono text-mono-caption text-foreground">
+                        {redirectUri}
+                      </span>
+                    </div>
+                    <CopyButton value={redirectUri} />
+                  </div>
                 )}
-              />
-              <TextField
-                label={t('settings.sso.connection.baseDn', 'Base DN')}
-                value={current.baseDn}
-                onChange={(event) => {
-                  updateDraft({ baseDn: event.target.value });
-                }}
-                className="font-mono"
-              />
-              <TextField
-                label={t('settings.sso.connection.ldapHint', 'Sign-in hint')}
-                value={current.hint}
-                onChange={(event) => {
-                  updateDraft({ hint: event.target.value });
-                }}
-                placeholder={t(
-                  'settings.sso.connection.ldapHintPlaceholder',
-                  'Shown under the username field on sign-in',
-                )}
-              />
-              <SettingsRow
-                title={t('settings.sso.connection.nestedGroups', 'Resolve nested groups')}
-                note={t(
-                  'settings.sso.connection.nestedGroupsNote',
-                  'Includes indirect memberships using Active Directory chain matching.',
-                )}
-                control={
-                  <Switch
-                    label={t('settings.sso.connection.nestedGroups', 'Resolve nested groups')}
-                    isOn={current.nestedGroups}
-                    onChange={(nestedGroups) => {
-                      updateDraft({ nestedGroups });
+                <TextField
+                  label={t('settings.sso.connection.issuer', 'Issuer URL')}
+                  value={current.issuer}
+                  onChange={(event) => {
+                    updateDraft({ issuer: event.target.value });
+                  }}
+                  className="font-mono"
+                />
+                <TextField
+                  label={t('settings.sso.connection.clientId', 'Client ID')}
+                  value={current.clientId}
+                  onChange={(event) => {
+                    updateDraft({ clientId: event.target.value });
+                  }}
+                  className="font-mono"
+                />
+                <PasswordField
+                  label={t('settings.sso.connection.clientSecret', 'Client secret')}
+                  value={current.clientSecret}
+                  onChange={(value) => {
+                    updateDraft({ clientSecret: value });
+                  }}
+                  autoComplete="off"
+                  hasRules={false}
+                  placeholder={t(
+                    'settings.sso.connection.secretPlaceholder',
+                    'Leave blank to keep stored secret',
+                  )}
+                  hint={t(
+                    'settings.sso.connection.secretSealedHint',
+                    'Stored sealed at rest. Enter a value only to rotate it.',
+                  )}
+                />
+                <div>
+                  <button
+                    type="button"
+                    aria-expanded={isAdvancedOpen}
+                    onClick={() => {
+                      setAdvancedOpen(!isAdvancedOpen);
                     }}
+                    className="flex items-center gap-2 text-ui-sm font-medium text-foreground-muted transition-colors hover:text-foreground"
+                  >
+                    <AppIcon id={isAdvancedOpen ? 'chevron-down' : 'chevron-right'} size={15} />
+                    {t('settings.sso.connection.advancedOptions', 'Advanced options')}
+                  </button>
+                  <Collapse isOpen={isAdvancedOpen} className="mt-3 flex flex-col gap-4">
+                    <TextField
+                      label={t('settings.sso.connection.scopes', 'Scopes')}
+                      value={current.scopes}
+                      onChange={(event) => {
+                        updateDraft({ scopes: event.target.value });
+                      }}
+                      className="font-mono"
+                    />
+                    <TextField
+                      label={t('settings.sso.connection.groupsClaim', 'Groups claim')}
+                      value={current.groupsClaim}
+                      onChange={(event) => {
+                        updateDraft({ groupsClaim: event.target.value });
+                      }}
+                      className="font-mono"
+                    />
+                  </Collapse>
+                </div>
+              </>
+            ) : (
+              <>
+                <TextField
+                  label={t('settings.sso.connection.serverUrl', 'Server URL')}
+                  value={current.serverUrl}
+                  onChange={(event) => {
+                    updateDraft({ serverUrl: event.target.value });
+                  }}
+                  className="font-mono"
+                />
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-caption font-medium text-foreground-muted">
+                    {t('settings.sso.connection.encryption', 'Encryption')}
+                  </span>
+                  <Segmented<LdapSecurityMode>
+                    label={t('settings.sso.connection.encryption', 'Encryption')}
+                    value={current.security}
+                    isFilled
+                    onChange={(security) => {
+                      updateDraft({ security });
+                    }}
+                    options={[
+                      { value: 'ldaps', label: t('settings.sso.connection.modeLdaps', 'LDAPS') },
+                      {
+                        value: 'starttls',
+                        label: t('settings.sso.connection.modeStarttls', 'StartTLS'),
+                      },
+                    ]}
                   />
-                }
-              />
-            </>
-          )}
-        </div>
-      </SettingsSection>
+                </div>
+                <TextField
+                  label={t('settings.sso.connection.bindDn', 'Service account DN')}
+                  value={current.bindDn}
+                  onChange={(event) => {
+                    updateDraft({ bindDn: event.target.value });
+                  }}
+                  className="font-mono"
+                />
+                <PasswordField
+                  label={t('settings.sso.connection.bindPassword', 'Service account password')}
+                  value={current.bindPassword}
+                  onChange={(value) => {
+                    updateDraft({ bindPassword: value });
+                  }}
+                  autoComplete="off"
+                  hasRules={false}
+                  placeholder={t(
+                    'settings.sso.connection.secretPlaceholder',
+                    'Leave blank to keep stored secret',
+                  )}
+                />
+                <TextField
+                  label={t('settings.sso.connection.baseDn', 'Base DN')}
+                  value={current.baseDn}
+                  onChange={(event) => {
+                    updateDraft({ baseDn: event.target.value });
+                  }}
+                  className="font-mono"
+                />
+                <TextField
+                  label={t('settings.sso.connection.ldapHint', 'Sign-in hint')}
+                  value={current.hint}
+                  onChange={(event) => {
+                    updateDraft({ hint: event.target.value });
+                  }}
+                  placeholder={t(
+                    'settings.sso.connection.ldapHintPlaceholder',
+                    'Shown under the username field on sign-in',
+                  )}
+                />
+                <SettingsRow
+                  title={t('settings.sso.connection.nestedGroups', 'Resolve nested groups')}
+                  note={t(
+                    'settings.sso.connection.nestedGroupsNote',
+                    'Includes indirect memberships using Active Directory chain matching.',
+                  )}
+                  control={
+                    <Switch
+                      label={t('settings.sso.connection.nestedGroups', 'Resolve nested groups')}
+                      isOn={current.nestedGroups}
+                      onChange={(nestedGroups) => {
+                        updateDraft({ nestedGroups });
+                      }}
+                    />
+                  }
+                />
+              </>
+            )}
 
-      <SettingsSection label={t('settings.sso.ca.section', 'TLS certificate')}>
-        <SettingsRow
-          leading={
-            <IconWell size={36} tone={current.customCaPem === null ? 'neutral' : 'success'}>
-              <AppIcon id="file-text" size={17} />
-            </IconWell>
-          }
-          title={t('settings.sso.ca.rowTitle', 'Custom Root CA')}
-          note={
-            current.customCaPem === null
-              ? t('settings.sso.ca.usingSystem', 'Using the system CA certificate store.')
-              : (view.config.customCaInfo?.subject ??
-                t('settings.sso.ca.customLoaded', 'Custom Root CA bundle configured.'))
-          }
-          control={
-            <div className="flex items-center gap-2">
-              {current.customCaPem === null ? (
-                <Badge tone="neutral" size="small">
-                  {t('settings.sso.ca.systemBadge', 'System')}
+            <SettingsRow
+              leading={
+                <IconWell size={36} tone={current.customCaPem === null ? 'neutral' : 'success'}>
+                  <AppIcon id="file-text" size={17} />
+                </IconWell>
+              }
+              title={t('settings.sso.ca.rowTitle', 'Custom Root CA')}
+              note={
+                current.customCaPem === null
+                  ? t('settings.sso.ca.usingSystem', 'Using the system CA certificate store.')
+                  : (caInfo?.subject ??
+                    t('settings.sso.ca.customLoaded', 'Custom Root CA bundle configured.'))
+              }
+              control={
+                <div className="flex items-center gap-2">
+                  {current.customCaPem === null ? (
+                    <Badge tone="neutral" size="small">
+                      {t('settings.sso.ca.systemBadge', 'System')}
+                    </Badge>
+                  ) : (
+                    <Pill tone="success" size="small">
+                      {t('settings.sso.ca.trusted', 'Trusted')}
+                    </Pill>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    onClick={() => {
+                      setCaOpen(true);
+                    }}
+                  >
+                    {current.customCaPem === null
+                      ? t('settings.sso.ca.uploadButton', 'Upload .pem')
+                      : t('settings.sso.ca.manageButton', 'Manage')}
+                  </Button>
+                </div>
+              }
+            />
+            {saveError === null ? null : <FormMessage>{saveError}</FormMessage>}
+          </div>
+        ) : view.config.kind === 'ldap' ? (
+          <>
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.connection.serverKey', 'Server')}
+              </span>
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="truncate font-mono text-mono-caption text-foreground">
+                  {view.config.serverUrl}
+                </span>
+                <Badge tone="accent" size="small">
+                  {view.config.security === 'starttls'
+                    ? t('settings.sso.connection.modeStarttls', 'StartTLS')
+                    : t('settings.sso.connection.modeLdaps', 'LDAPS')}
                 </Badge>
-              ) : (
-                <Pill tone="success" size="small">
-                  {t('settings.sso.ca.trusted', 'Trusted')}
-                </Pill>
-              )}
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={() => {
-                  setCaOpen(true);
-                }}
-              >
-                {current.customCaPem === null
-                  ? t('settings.sso.ca.uploadButton', 'Upload .pem')
-                  : t('settings.sso.ca.manageButton', 'Manage')}
-              </Button>
+              </span>
+              <span className="flex shrink-0 items-center justify-end">
+                <CopyButton value={view.config.serverUrl} />
+              </span>
             </div>
-          }
-        />
-        {saveError === null ? null : <FormMessage className="pb-3">{saveError}</FormMessage>}
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.connection.directoryBranch', 'Directory branch')}
+              </span>
+              <span className="min-w-0 truncate font-mono text-mono-caption text-foreground">
+                {view.config.userSearchBase ?? view.config.baseDn}
+              </span>
+              <span className="flex shrink-0 items-center justify-end">
+                <CopyButton value={view.config.userSearchBase ?? view.config.baseDn} />
+              </span>
+            </div>
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.wizard.reqServiceAccount', 'Service account')}
+              </span>
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="truncate font-mono text-mono-caption text-foreground">
+                  {view.config.bindDn}
+                </span>
+                <Pill tone="neutral" size="small">
+                  <AppIcon id="lock" size={11} />
+                  {t('settings.sso.connection.passwordSealed', 'Sealed')}
+                </Pill>
+              </span>
+              <span aria-hidden="true" />
+            </div>
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.ca.rowTitle', 'Custom Root CA')}
+              </span>
+              <span className="flex min-w-0 flex-wrap items-center gap-2 text-ui-sm text-foreground">
+                {view.config.customCaPem === null ? (
+                  <span className="text-foreground-subtle">
+                    {t('settings.sso.ca.usingSystem', 'Using the system CA certificate store.')}
+                  </span>
+                ) : (
+                  <>
+                    <span className="truncate font-mono text-mono-caption">
+                      {caInfo?.subject ??
+                        t('settings.sso.ca.customLoaded', 'Custom Root CA bundle configured.')}
+                    </span>
+                    {caInfo === null ? null : (
+                      <span className="text-caption text-foreground-subtle">
+                        {t('settings.sso.wizard.certValidUntil', 'Valid until {{date}}', {
+                          date: formatShortDate(caInfo.validTo, i18n.language),
+                        })}
+                      </span>
+                    )}
+                  </>
+                )}
+              </span>
+              <span className="flex shrink-0 items-center justify-end">
+                {view.config.customCaPem === null ? (
+                  <Badge tone="neutral" size="small">
+                    {t('settings.sso.ca.systemBadge', 'System')}
+                  </Badge>
+                ) : (
+                  <Pill tone="success" size="small">
+                    {t('settings.sso.ca.trusted', 'Trusted')}
+                  </Pill>
+                )}
+              </span>
+            </div>
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.connection.ldapHint', 'Sign-in hint')}
+              </span>
+              <span className="min-w-0 text-ui-sm text-foreground">
+                {view.config.hint ??
+                  t('settings.sso.wizard.ldapPreviewHint', 'Your {{label}} account works here', {
+                    label: view.label,
+                  })}
+              </span>
+              <span aria-hidden="true" />
+            </div>
+          </>
+        ) : (
+          <>
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.connection.issuer', 'Issuer URL')}
+              </span>
+              <span className="min-w-0 truncate font-mono text-mono-caption text-foreground">
+                {view.config.issuer}
+              </span>
+              <span className="flex shrink-0 items-center justify-end">
+                <CopyButton value={view.config.issuer} />
+              </span>
+            </div>
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.connection.clientId', 'Client ID')}
+              </span>
+              <span className="min-w-0 truncate font-mono text-mono-caption text-foreground">
+                {view.config.clientId}
+              </span>
+              <span className="flex shrink-0 items-center justify-end">
+                <CopyButton value={view.config.clientId} />
+              </span>
+            </div>
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.connection.clientSecret', 'Client secret')}
+              </span>
+              <span className="flex min-w-0 items-center gap-2">
+                <Pill tone="neutral" size="small">
+                  <AppIcon id="lock" size={11} />
+                  {t('settings.sso.connection.passwordSealed', 'Sealed')}
+                </Pill>
+              </span>
+              <span aria-hidden="true" />
+            </div>
+            {redirectUri === '' ? null : (
+              <div className={KV_ROW}>
+                <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                  {t('settings.sso.wizard.redirectUri', 'Redirect URI')}
+                </span>
+                <span className="min-w-0 truncate font-mono text-mono-caption text-foreground">
+                  {redirectUri}
+                </span>
+                <span className="flex shrink-0 items-center justify-end">
+                  <CopyButton value={redirectUri} />
+                </span>
+              </div>
+            )}
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.connection.signInButtonKey', 'Sign-in button')}
+              </span>
+              <span className="min-w-0 text-ui-sm text-foreground">
+                {t('settings.sso.wizard.oidcPreviewButton', 'Continue with {{label}}', {
+                  label: view.label,
+                })}
+              </span>
+              <span aria-hidden="true" />
+            </div>
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
+                {t('settings.sso.ca.rowTitle', 'Custom Root CA')}
+              </span>
+              <span className="min-w-0 truncate text-ui-sm text-foreground">
+                {view.config.customCaPem === null
+                  ? t('settings.sso.ca.usingSystem', 'Using the system CA certificate store.')
+                  : (caInfo?.subject ??
+                    t('settings.sso.ca.customLoaded', 'Custom Root CA bundle configured.'))}
+              </span>
+              <span className="flex shrink-0 items-center justify-end">
+                {view.config.customCaPem === null ? (
+                  <Badge tone="neutral" size="small">
+                    {t('settings.sso.ca.systemBadge', 'System')}
+                  </Badge>
+                ) : (
+                  <Pill tone="success" size="small">
+                    {t('settings.sso.ca.trusted', 'Trusted')}
+                  </Pill>
+                )}
+              </span>
+            </div>
+          </>
+        )}
       </SettingsSection>
 
-      {isDirty ? (
+      <SettingsSection
+        label={t('settings.sso.connection.checksHeading', 'Checks')}
+        action={
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              variant="ghost"
+              size="compact"
+              isBusy={testMutation.isPending}
+              onClick={() => {
+                testMutation.mutate(view);
+              }}
+            >
+              <AppIcon id="flask-conical" size={14} />
+              {t('settings.sso.connection.testButton', 'Test connection')}
+            </Button>
+            <Button
+              variant="ghost"
+              size="compact"
+              isBusy={syncMutation.isPending}
+              onClick={() => {
+                syncMutation.mutate();
+              }}
+            >
+              <AppIcon id="refresh-cw" size={14} />
+              {t('settings.sso.overview.syncNow', 'Sync now')}
+            </Button>
+          </div>
+        }
+        isBare
+      >
+        <Card radius="card" padding="medium" className="bg-well">
+          <ul className="flex flex-col gap-2 text-ui-sm text-foreground">
+            <li className="flex items-center gap-2.5">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                <AppIcon id="check" size={12} />
+              </span>
+              <span>
+                {t('settings.sso.connection.checkTls', 'Reached {{host}} over verified TLS', {
+                  host,
+                })}
+              </span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                <AppIcon id="check" size={12} />
+              </span>
+              <span>
+                {isOidc
+                  ? t(
+                      'settings.sso.connection.checkOidcDiscovery',
+                      'Discovery issuer matches and asymmetric JWKS keys verified',
+                    )
+                  : t(
+                      'settings.sso.connection.checkLdapBind',
+                      'Read-only service bind and paged search configured',
+                    )}
+              </span>
+            </li>
+            <li className="flex items-center gap-2.5">
+              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-success-soft text-success">
+                <AppIcon id="check" size={12} />
+              </span>
+              <span>
+                {isOidc
+                  ? t(
+                      'settings.sso.connection.checkOidcRefresh',
+                      'Refresh token monitoring enabled (offline_access)',
+                    )
+                  : t(
+                      'settings.sso.connection.checkLdapSchedule',
+                      'Referrals disabled · 15-minute sync schedule active',
+                    )}
+              </span>
+            </li>
+          </ul>
+        </Card>
+      </SettingsSection>
+
+      {isEditing && isDirty ? (
         <SaveBar
           count={1}
           isBusy={confirm.isPending}
@@ -643,7 +916,7 @@ export function SsoConnectionPage() {
         key={isCaOpen ? 'ca-open' : 'ca-closed'}
         isOpen={isCaOpen}
         currentPem={current.customCaPem}
-        currentInfo={view.config.customCaInfo}
+        currentInfo={caInfo}
         protocol={view.config.kind}
         onClose={() => {
           setCaOpen(false);

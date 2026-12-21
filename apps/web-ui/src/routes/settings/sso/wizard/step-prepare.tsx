@@ -1,15 +1,16 @@
 /**
  * Setup Wizard Step 1 (`Prepare`).
  *
- * - For OIDC: displays copyable KV specs (`Redirect URI` with collapsible `Edit public URL`,
- *   `Client type`, `Scopes`, `Groups claim`) plus the optional 8-provider checklist.
- * - For LDAP: displays the 6-preset picker (`FactGrid` schema preview) and TLS requirements.
+ * - For OIDC: displays aligned 3-column KV specs (`Redirect URI` with collapsible `Edit public
+ *   URL`, `Client type`, `Scopes`, `Groups claim`) plus the optional 8-provider checklist.
+ * - For LDAP: displays the unified 6-preset picker with integrated schema strip and TLS
+ *   requirements.
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { LdapPresetId } from '@nebulahome/contracts';
-import { Badge, Collapse, CopyButton, GroupLabel, TextField } from '@nebulahome/ui';
+import { Badge, Collapse, CopyButton, GroupLabel, Pill, TextField } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { SettingsCard } from '@/routes/settings/settings-ui';
@@ -22,6 +23,10 @@ import {
 } from '@/routes/settings/sso/sso-helpers';
 import { LdapPresetPicker, OidcProviderGuide } from '@/routes/settings/sso/wizard/provider-guide';
 import type { WizardState } from '@/routes/settings/sso/wizard/wizard-state';
+
+/** Shared responsive 3-column key-value row layout. */
+const KV_ROW =
+  'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5 border-t border-border py-3.5 first:border-t-0 sm:grid-cols-[168px_minmax(0,1fr)_auto]';
 
 /** Props accepted by {@link StepPrepare}. */
 export type StepPrepareProps = {
@@ -66,44 +71,48 @@ export function StepPrepare(props: StepPrepareProps) {
 
         <section className="flex flex-col gap-3">
           <GroupLabel as="h3" className="px-1">
-            {t('settings.sso.wizard.requirements', 'Requirements - {{preset}}', {
+            {t('settings.sso.wizard.requirements', 'Requirements · {{preset}}', {
               preset: preset.label,
             })}
           </GroupLabel>
           <SettingsCard>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0">
-              <span className="w-36 shrink-0 text-ui-sm text-foreground-subtle">
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                 {t('settings.sso.wizard.reqServiceAccount', 'Service account')}
               </span>
-              <span className="min-w-0 grow text-ui-sm text-foreground">
-                {text(preset.bindHint)}
+              <span className="min-w-0 text-ui-sm text-foreground">{text(preset.bindHint)}</span>
+              <span className="flex shrink-0 items-center justify-end">
+                <Badge tone="neutral" size="small">
+                  {t('settings.sso.wizard.readOnly', 'Read-only')}
+                </Badge>
               </span>
-              <Badge tone="neutral" size="small">
-                {t('settings.sso.wizard.readOnly', 'Read-only')}
-              </Badge>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0">
-              <span className="w-36 shrink-0 text-ui-sm text-foreground-subtle">
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                 {t('settings.sso.wizard.reqEncryption', 'Encryption')}
               </span>
-              <span className="min-w-0 grow text-ui-sm text-foreground">
+              <span className="min-w-0 text-ui-sm text-foreground">
                 {t(
                   'settings.sso.wizard.reqEncryptionNote',
-                  'LDAPS or StartTLS - plaintext LDAP is never permitted.',
+                  'LDAPS or StartTLS — plaintext LDAP is never permitted',
                 )}
               </span>
-              <Badge tone="accent" size="small">
-                {t('settings.sso.wizard.tlsRequired', 'TLS required')}
-              </Badge>
+              <span className="flex shrink-0 items-center justify-end">
+                <Badge tone="accent" size="small">
+                  {t('settings.sso.wizard.tlsRequired', 'TLS required')}
+                </Badge>
+              </span>
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0">
-              <span className="w-36 shrink-0 text-ui-sm text-foreground-subtle">
+            <div className={KV_ROW}>
+              <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
                 {t('settings.sso.wizard.reqRootCa', 'Root CA cert')}
               </span>
-              <span className="min-w-0 grow text-ui-sm text-foreground">{text(preset.caHint)}</span>
-              <Badge tone="neutral" size="small">
-                {t('settings.sso.wizard.ifSelfSigned', 'If self-signed')}
-              </Badge>
+              <span className="min-w-0 text-ui-sm text-foreground">{text(preset.caHint)}</span>
+              <span className="flex shrink-0 items-center justify-end">
+                <Badge tone="neutral" size="small">
+                  {t('settings.sso.wizard.ifSelfSigned', 'If self-signed')}
+                </Badge>
+              </span>
             </div>
           </SettingsCard>
         </section>
@@ -166,70 +175,93 @@ export function StepPrepare(props: StepPrepareProps) {
         </div>
 
         <SettingsCard>
-          <Collapse isOpen={isEditingUrl} className="border-b border-border py-3.5">
-            <TextField
-              label={t('settings.sso.connection.publicUrl', 'Nebula public URL')}
-              value={state.publicUrl}
-              onChange={(event) => {
-                onChange({ publicUrl: event.target.value });
-              }}
-              hint={t(
-                'settings.sso.wizard.publicUrlHint',
-                'Prefilled from your browser origin. Change if behind a reverse proxy.',
-              )}
-              className="max-w-lg font-mono"
-            />
+          <Collapse isOpen={isEditingUrl}>
+            <div className="-mx-4 border-b border-border bg-well px-4 py-3.5">
+              <TextField
+                label={t('settings.sso.connection.publicUrl', 'Nebula public URL')}
+                value={state.publicUrl}
+                onChange={(event) => {
+                  onChange({ publicUrl: event.target.value });
+                }}
+                hint={t(
+                  'settings.sso.wizard.publicUrlHint',
+                  'Prefilled from your browser origin. Change if behind a reverse proxy.',
+                )}
+                className="max-w-lg font-mono"
+              />
+            </div>
           </Collapse>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0">
-            <span className="w-32 shrink-0 text-ui-sm text-foreground-subtle">
+          <div className={KV_ROW}>
+            <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
               {t('settings.sso.wizard.redirectUri', 'Redirect URI')}
             </span>
-            <span className="min-w-0 grow truncate font-mono text-mono-caption text-foreground">
+            <span className="min-w-0 truncate font-mono text-mono-caption text-foreground">
               {redirectUri}
             </span>
-            <CopyButton value={redirectUri} />
+            <span className="flex shrink-0 items-center justify-end">
+              <CopyButton value={redirectUri} />
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0">
-            <span className="w-32 shrink-0 text-ui-sm text-foreground-subtle">
+          <div className={KV_ROW}>
+            <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
               {t('settings.sso.wizard.clientType', 'Client type')}
             </span>
-            <span className="min-w-0 grow text-ui-sm text-foreground">
-              {t('settings.sso.wizard.confidential', 'Confidential')}
+            <span className="flex min-w-0 flex-wrap items-center gap-2 text-ui-sm text-foreground">
+              <span>{t('settings.sso.wizard.confidential', 'Confidential')}</span>
+              <Badge tone="neutral" size="small">
+                {t('settings.sso.wizard.pkceBadge', 'Auth Code + PKCE')}
+              </Badge>
             </span>
-            <Badge tone="neutral" size="small">
-              {t('settings.sso.wizard.pkceBadge', 'Auth Code + PKCE')}
-            </Badge>
+            <span aria-hidden="true" />
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0">
-            <span className="w-32 shrink-0 text-ui-sm text-foreground-subtle">
+          <div className={KV_ROW}>
+            <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
               {t('settings.sso.connection.scopes', 'Scopes')}
             </span>
-            <span className="min-w-0 grow font-mono text-mono-caption text-foreground">
-              {scopes}
+            <span className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="min-w-0 truncate font-mono text-mono-caption text-foreground">
+                {scopes}
+              </span>
+              {isGoogle ? (
+                <Pill tone="accent" size="small">
+                  {t('settings.sso.wizard.googleOfflinePill', 'Offline handled automatically')}
+                </Pill>
+              ) : null}
             </span>
-            <CopyButton value={scopes} />
+            <span className="flex shrink-0 items-center justify-end">
+              <CopyButton value={scopes} />
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border py-3.5 first:border-t-0">
-            <span className="w-32 shrink-0 text-ui-sm text-foreground-subtle">
+          <div className={KV_ROW}>
+            <span className="col-span-2 text-ui-sm text-foreground-subtle sm:col-span-1">
               {t('settings.sso.connection.groupsClaim', 'Groups claim')}
             </span>
-            <span className="min-w-0 grow text-ui-sm text-foreground">
+            <span className="flex min-w-0 flex-wrap items-center gap-2 text-ui-sm text-foreground">
               {isGoogle ? (
                 <span className="text-foreground-subtle">
                   {t(
                     'settings.sso.wizard.googleNoGroups',
-                    'Not sent by Google - new users wait for approval',
+                    'Not sent by Google — new users queue for approval',
                   )}
                 </span>
               ) : (
-                <span className="font-mono text-mono-caption">{state.groupsClaim}</span>
+                <>
+                  <span className="inline-flex h-6 items-center rounded-chip border border-border bg-surface-raised px-2 py-0.5 font-mono text-caption text-foreground">
+                    {state.groupsClaim}
+                  </span>
+                  <span className="text-ui-sm text-foreground-subtle">
+                    {t('settings.sso.wizard.customizableInAdvanced', 'Customizable in Advanced')}
+                  </span>
+                </>
               )}
             </span>
-            {isGoogle ? null : <CopyButton value={state.groupsClaim} />}
+            <span className="flex shrink-0 items-center justify-end">
+              {isGoogle ? null : <CopyButton value={state.groupsClaim} />}
+            </span>
           </div>
         </SettingsCard>
       </section>

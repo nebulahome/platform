@@ -15,7 +15,6 @@ import {
   Badge,
   Button,
   Card,
-  Chip,
   ChoiceCard,
   ChoiceCards,
   FormMessage,
@@ -334,7 +333,7 @@ function ReviewDialogBody(props: ReviewDialogBodyProps) {
       layout="card"
       size={isConflict ? 'large' : 'medium'}
       title={title}
-      description={t('people.approvals.modalSubtitle', '{{name}} - {{provider}} - {{when}}', {
+      description={t('people.approvals.modalSubtitle', '{{name}} · {{provider}} · {{when}}', {
         name: displayName,
         provider: providerLabel,
         when: relativeTime(item.createdAt),
@@ -421,7 +420,7 @@ function ReviewDialogBody(props: ReviewDialogBodyProps) {
                     </span>
                     <span className="truncate text-caption text-foreground-subtle">
                       {item.email ?? item.externalUsername ?? item.externalId}
-                      {' - '}
+                      {' · '}
                       {providerLabel}
                     </span>
                   </div>
@@ -448,7 +447,7 @@ function ReviewDialogBody(props: ReviewDialogBodyProps) {
                     </span>
                     <span className="truncate text-caption text-foreground-subtle">
                       {conflictUser.email ?? t('people.approvals.noEmail', 'No email')}
-                      {' - '}
+                      {' · '}
                       {roleName(conflictUser.role)}
                     </span>
                   </div>
@@ -565,9 +564,9 @@ function ReviewDialogBody(props: ReviewDialogBodyProps) {
                   ) : (
                     <>
                       <span>{t('people.approvals.fromGroup', 'From group')}</span>
-                      <Chip size="small" tone="neutral">
-                        <span className="font-mono">{firstGroup}</span>
-                      </Chip>
+                      <span className="inline-flex h-5.5 items-center rounded-chip border border-border bg-surface-raised px-2 font-mono text-caption text-foreground">
+                        {firstGroup}
+                      </span>
                     </>
                   )}
                 </span>
