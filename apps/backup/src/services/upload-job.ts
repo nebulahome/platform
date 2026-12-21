@@ -4,14 +4,15 @@
  * location like a backup would - whole or not at all - and keeps it, because it was brought here
  * on purpose.
  *
- * One made with this installation's key is read to its end first: a file cut short on its way to
+ * One made with a key of this installation is read to its end first: a file cut short on its way to
  * that computer is found out now, not on the day it is needed. Another key's cannot be, without it.
  *
- * The file in `transfers/in/` is `api`'s to remove, whatever happens here.
+ * The file in `transfers/in/` is `api`'s to remove, whatever happens here; into this machine's own
+ * folder it is moved.
  */
 import { randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { chmod, chown, open, rename, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 import { ConflictError, ValidationError, type BackupPhase } from '@nebulahome/contracts';
@@ -27,6 +28,7 @@ import { MAX_HEADER_LENGTH } from '../archive/stream-cipher.js';
 import { archiveNameFor, parseArchiveName } from '../domain/archive-name.js';
 import {
   readArchives,
+  setArchiveKept,
   upsertArchive,
   writeLocationSpace,
   type StoredArchive,
@@ -42,8 +44,6 @@ export type UploadContext = CatalogContext & {
   /** Where `api` puts what it received: `cache/transfers/in/`. */
   readonly transfersIn: string;
 
-  /** The installation's backup key, whose id the catalog's context has. */
-  readonly backupKey: Buffer;
   readonly open: OpenDependencies;
 
   /** Says what the run is doing, for the status. */
@@ -119,12 +119,7 @@ async function verifyUploaded(context: UploadContext, file: string): Promise<voi
   try {
     await verifyArchive({
       source: createReadStream(file, { highWaterMark: COPY_PIECE_BYTES }),
-      /**
-       * The one key it is read with: whose archive it is was asked before.
-       *
-       * @returns The key.
-       */
-      keyFor: () => context.backupKey,
+      keyFor: context.keyFor,
       signal: context.signal,
     });
   } catch (error: unknown) {
@@ -137,6 +132,35 @@ async function verifyUploaded(context: UploadContext, file: string): Promise<voi
       details: { reason: 'unreadable' },
     });
   }
+}
+
+/**
+ * Moves an uploaded file into this machine's own folder: it is on that volume already, and a copy
+ * would need the room twice.
+ *
+ * @param file - Its path, where `api` left it.
+ * @param target - Where it goes.
+ * @returns Its size there.
+ */
+async function moveIn(file: string, target: string): Promise<number> {
+  const handle = await open(file, 'r+');
+
+  try {
+    await handle.sync();
+  } finally {
+    await handle.close();
+  }
+
+  // As every archive there: root's alone, not `api`'s, which made it.
+  await chmod(file, 0o600);
+
+  if (process.getuid?.() === 0) {
+    await chown(file, 0, 0);
+  }
+
+  await rename(file, target);
+
+  return (await stat(target)).size;
 }
 
 /**
@@ -164,7 +188,7 @@ export async function ingestArchive(
 
   const facts = await readUploaded(file);
 
-  if (facts.keyId === context.keyId) {
+  if (context.keyFor(facts.keyId) !== null) {
     await verifyUploaded(context, file);
   }
 
@@ -196,7 +220,8 @@ export async function ingestArchive(
 
     const free = await session.freeBytes();
 
-    if (free !== null && free < bytes) {
+    // In this machine's own folder it takes no more than it does already.
+    if (location.kind !== 'system' && free !== null && free < bytes) {
       throw new ConflictError('There is not enough room in this location for that backup', {
         details: { reason: 'no-room', freeBytes: free, bytes },
       });
@@ -204,11 +229,14 @@ export async function ingestArchive(
 
     context.progress('uploading', 0, bytes);
 
-    const written = await session.write(
-      name,
-      createReadStream(file, { highWaterMark: COPY_PIECE_BYTES }),
-      context.signal,
-    );
+    const written =
+      location.kind === 'system'
+        ? await moveIn(file, path.join(context.open.systemDirectory, name))
+        : await session.write(
+            name,
+            createReadStream(file, { highWaterMark: COPY_PIECE_BYTES }),
+            context.signal,
+          );
 
     // It is only kept on the word of a copy that arrived whole.
     if (written !== bytes) {
@@ -232,6 +260,8 @@ export async function ingestArchive(
     };
 
     await upsertArchive(context.db, row);
+    // A scan may have met the file in between, as any other: kept is said apart.
+    await setArchiveKept(context.db, location.id, name, true);
     await writeLocationSpace(
       context.db,
       location.id,

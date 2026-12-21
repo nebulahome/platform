@@ -238,7 +238,7 @@ export type StoredArchive = {
 };
 
 /**
- * Reads a location's archives from the catalog.
+ * Reads a location's archives from the catalog: those that were there when it was last read.
  *
  * @param db - The service's connection.
  * @param locationId - The location.
@@ -248,7 +248,7 @@ export async function readArchives(db: Database, locationId: string): Promise<St
   const rows = await db
     .select()
     .from(backupArchives)
-    .where(eq(backupArchives.locationId, locationId))
+    .where(and(eq(backupArchives.locationId, locationId), eq(backupArchives.isMissing, false)))
     .orderBy(desc(backupArchives.madeAt), desc(backupArchives.name));
 
   return rows.map((row) => ({
@@ -268,30 +268,32 @@ export async function readArchives(db: Database, locationId: string): Promise<St
 }
 
 /**
- * Finds the other locations that hold archives of these names.
+ * Finds the other locations that hold the same archives.
  *
- * Only those read where they are now: what the catalog has of a location that moved, or was never
- * read, is no copy to rely on when the owner deletes the one here.
+ * Only what can be relied on when the owner deletes the one here: in a location read where it is
+ * now - not one that moved, or was never read - there when it was read, readable, and as large.
  *
  * @param db - The service's connection.
- * @param names - The archives' names.
+ * @param archives - The archives: their names and sizes.
  * @param exceptLocationId - The location asking, which is not a copy of itself.
  * @returns For each name, the other locations that have it.
  */
 export async function readCopies(
   db: Database,
-  names: readonly string[],
+  archives: readonly Pick<StoredArchive, 'name' | 'bytes'>[],
   exceptLocationId: string,
 ): Promise<Map<string, { locationId: string; locationName: string }[]>> {
   const copies = new Map<string, { locationId: string; locationName: string }[]>();
+  const sizes = new Map(archives.map((archive) => [archive.name, archive.bytes]));
 
-  if (names.length === 0) {
+  if (sizes.size === 0) {
     return copies;
   }
 
   const rows = await db
     .select({
       name: backupArchives.name,
+      bytes: backupArchives.bytes,
       locationId: backupArchives.locationId,
       locationName: backupLocations.name,
     })
@@ -299,14 +301,16 @@ export async function readCopies(
     .innerJoin(backupLocations, eq(backupLocations.id, backupArchives.locationId))
     .where(
       and(
-        inArray(backupArchives.name, [...names]),
+        inArray(backupArchives.name, [...sizes.keys()]),
         ne(backupArchives.locationId, exceptLocationId),
+        eq(backupArchives.isReadable, true),
+        eq(backupArchives.isMissing, false),
         isNotNull(backupLocations.scannedAt),
       ),
     )
     .orderBy(backupLocations.name);
 
-  for (const row of rows) {
+  for (const row of rows.filter((each) => each.bytes === sizes.get(each.name))) {
     copies.set(row.name, [
       ...(copies.get(row.name) ?? []),
       { locationId: row.locationId, locationName: row.locationName },
@@ -336,6 +340,7 @@ export async function upsertArchive(db: Database, row: StoredArchive): Promise<v
     schemaHash: row.schemaHash,
     timescaledbVersion: row.timescaledbVersion,
     isReadable: row.isReadable,
+    isMissing: false,
   };
 
   await db
@@ -371,6 +376,44 @@ export async function deleteArchives(
 }
 
 /**
+ * Notes that archives are not where they were: gone from the catalog, but for the kept ones. Those
+ * only go missing, and are kept still if they are found again - on a disk that was unplugged, or in
+ * the folder a location was moved from by mistake.
+ *
+ * @param db - The service's connection.
+ * @param locationId - The location.
+ * @param names - The archives' names.
+ */
+export async function missArchives(
+  db: Database,
+  locationId: string,
+  names: readonly string[],
+): Promise<void> {
+  if (names.length === 0) {
+    return;
+  }
+
+  const gone = and(
+    eq(backupArchives.locationId, locationId),
+    inArray(backupArchives.name, [...names]),
+  );
+
+  await db.delete(backupArchives).where(and(gone, eq(backupArchives.isKept, false)));
+  await db.update(backupArchives).set({ isMissing: true }).where(gone);
+}
+
+/**
+ * Forgets every archive of a location, the kept ones that are missing too: the owner's word that it
+ * was emptied.
+ *
+ * @param db - The service's connection.
+ * @param locationId - The location.
+ */
+export async function forgetArchives(db: Database, locationId: string): Promise<void> {
+  await db.delete(backupArchives).where(eq(backupArchives.locationId, locationId));
+}
+
+/**
  * Keeps an archive, or lets retention have it again.
  *
  * @param db - The service's connection.
@@ -395,7 +438,7 @@ export async function setArchiveKept(
 }
 
 /**
- * Reads the names of a location's kept archives.
+ * Reads the names of a location's kept archives, the missing ones too: found again, they are kept.
  *
  * @param db - The service's connection.
  * @param locationId - The location.

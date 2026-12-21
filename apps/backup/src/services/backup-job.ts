@@ -144,7 +144,13 @@ async function prune(
 
   try {
     for (const name of doomed) {
+      // Asked again for each: the owner may keep one while the others are being removed.
       // eslint-disable-next-line no-await-in-loop -- one at a time, on one connection.
+      if ((await readKeptNames(context.db, location.id)).has(name)) {
+        continue;
+      }
+
+      // eslint-disable-next-line no-await-in-loop -- as above.
       await session.remove(name);
       removed.push(name);
     }
@@ -248,7 +254,9 @@ async function assertPluggedIn(
 ): Promise<void> {
   // Not knowing what was there is no reason to go without a backup.
   const known = await readArchives(context.db, location.id).catch(() => []);
-  const problem = unpluggedProblem(location, (await session.list()).length, known.length);
+  // Nor is a list that cannot be read: writing says what is wrong.
+  const listed = await session.list().catch(() => null);
+  const problem = listed === null ? null : unpluggedProblem(location, listed.length, known.length);
 
   if (problem !== null) {
     throw new Error(problem);
@@ -296,6 +304,9 @@ async function deliver(
 
       // Retention removes older archives next: never on the word of one that did not arrive whole.
       if (bytes !== archive.bytes) {
+        // Under its own name it would be listed, and counted, as a backup.
+        await session.remove(archive.name).catch(() => undefined);
+
         throw new Error(
           `The location holds ${String(bytes)} bytes of the archive instead of ${String(archive.bytes)}: it was not written whole`,
         );

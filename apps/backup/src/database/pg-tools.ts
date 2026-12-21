@@ -85,6 +85,7 @@ async function run(
       ...(signal === undefined ? {} : { signal }),
     });
     let partial = '';
+    let stopped: Error | null = null;
 
     child.stderr.setEncoding('utf8');
     child.stderr.on('data', (chunk: string) => {
@@ -107,6 +108,13 @@ async function run(
       }
     });
     child.on('error', (error) => {
+      // Asked to stop, and still ending: what it wrote is removed next, so that is waited for.
+      if (signal?.aborted === true) {
+        stopped = error;
+
+        return;
+      }
+
       reject(
         'code' in error && error.code === 'ENOENT'
           ? new Error(`${tool} is not installed on this machine`)
@@ -114,6 +122,12 @@ async function run(
       );
     });
     child.on('close', (code) => {
+      if (stopped !== null) {
+        reject(stopped);
+
+        return;
+      }
+
       if (code === 0) {
         resolve();
 

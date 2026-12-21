@@ -3,6 +3,7 @@
  * the greeting, USER and PASS, and the commands a session sets itself up with.
  */
 import { createServer, type Server, type Socket } from 'node:net';
+import { Readable } from 'node:stream';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -133,6 +134,21 @@ describe('openFtp', () => {
     await (await openFtp({ ...guest, username: '', password: '' }, 2000)).close();
     expect(received).toContain('USER anonymous');
     expect(received).toContain('PASS anonymous@');
+  });
+
+  it('sends nothing for a run that was cancelled before the write began', async () => {
+    const session = await openFtp(await listen('s3cret'), 2000);
+
+    received = [];
+    await expect(
+      session.write(
+        'nebulahome-20261201T030000Z-aaaaaaaa.nhbk',
+        Readable.from([Buffer.from('sealed')]),
+        AbortSignal.abort(),
+      ),
+    ).rejects.toThrow(/aborted/u);
+    expect(received).toEqual([]);
+    await session.close();
   });
 
   it('says so when nothing answers on the port', async () => {

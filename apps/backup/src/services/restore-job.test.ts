@@ -18,7 +18,7 @@ import type { Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import { createEncryptStream } from '../archive/stream-cipher.js';
-import { keyFileOf, keyIdOf, type BackupKey } from '../key/backup-key.js';
+import { keyFileOf, keyIdOf, loadFormerKeys, type BackupKey } from '../key/backup-key.js';
 import type { StoredLocation } from '../persistence/backup-store.js';
 import type { OpenDependencies } from '../transports/open-location.js';
 
@@ -239,6 +239,7 @@ function fakes(): {
     secretsDir: path.join(root, 'secrets'),
     apiUrl: 'http://localhost:1',
     key,
+    keyFor: (keyId) => (keyId === key.keyId ? key.key : null),
     secretsKey: Buffer.alloc(32),
     currentKeys: { secretsKey: 'aa', totpKey: null },
     open: {} as unknown as OpenDependencies,
@@ -335,6 +336,38 @@ describe('restoreArchive', () => {
     );
     expect(adoptKey).toHaveBeenLastCalledWith(OWN_FILE);
     expect(readFileSync(path.join(root, 'hub/integrations/before.json'), 'utf8')).toBe('{}');
+  });
+
+  it('keeps the key it had when an archive brings another, for the backups made until then', async () => {
+    const { context } = fakes();
+    const uploaded = keyFileOf(randomBytes(32), new Date('2025-01-01T00:00:00.000Z'));
+
+    archive.keyId = uploaded.keyId;
+
+    const result = await restoreArchive(context, { ...REQUEST, uploadedKey: uploaded });
+
+    expect(result.outcome).toBe('restored');
+    expect(
+      JSON.parse(readFileSync(path.join(root, 'secrets/backup-key.json'), 'utf8')),
+    ).toMatchObject({ keyId: uploaded.keyId });
+    expect((await loadFormerKeys(path.join(root, 'secrets'))).get(keyIdOf(OWN_KEY))).toEqual(
+      OWN_KEY,
+    );
+  });
+
+  it('carries over each line of the audit trail once', async () => {
+    const { context } = fakes();
+
+    database.answer = (query): unknown[] =>
+      query.startsWith('SELECT id::text FROM system.audit_log')
+        ? [{ id: 'in-both' }]
+        : query.includes('FROM system.audit_log a')
+          ? [{ row: { id: 'in-both' } }, { row: { id: 'written-since' } }]
+          : [];
+
+    await restoreArchive(context, REQUEST);
+
+    expect(database.json).toContainEqual([{ id: 'written-since' }]);
   });
 
   it("makes no key the installation's own but the one the archive was made with", async () => {

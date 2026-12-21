@@ -84,9 +84,11 @@ export async function databaseFacts(sql: AdminSql): Promise<DatabaseFacts> {
  * The tables whose rows a dump without the history leaves out: every chunk of every hypertable in
  * `history`, of the materialisations of its continuous aggregates, and every compressed chunk.
  *
- * The compressed chunks go all at once, by name, because which hypertable one belongs to is only
- * in the catalogue this module does not read - which is safe while the one hypertable kept,
- * `system.audit_log`, is never compressed (a test holds that).
+ * The rows of a compressed chunk are in a table of their own: `_hyper_2_10_chunk_compressed` beside
+ * `_hyper_2_10_chunk` since TimescaleDB 2.29, `compress_hyper_…` before. The latter go all at once,
+ * because which hypertable one belongs to is only in the catalogue this module does not read -
+ * which is safe while the one hypertable kept, `system.audit_log`, is never compressed (a test
+ * holds that).
  *
  * @param sql - A superuser connection to the database.
  * @returns `--exclude-table-data` patterns; none when the history has no chunks yet.
@@ -113,7 +115,7 @@ export async function historyExclusions(sql: AdminSql): Promise<string[]> {
 
   if (ids.size > 0) {
     patterns.unshift(
-      `_timescaledb_internal._hyper_(${[...ids].sort((a, b) => Number(a) - Number(b)).join('|')})_*_chunk`,
+      `_timescaledb_internal._hyper_(${[...ids].sort((a, b) => Number(a) - Number(b)).join('|')})_*_chunk*`,
     );
   }
 

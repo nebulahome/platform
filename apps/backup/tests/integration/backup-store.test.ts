@@ -19,7 +19,9 @@ import { schema, type Database } from '@nebulahome/db';
 import {
   clearLocationFailure,
   deleteArchives,
+  forgetArchives,
   markScanned,
+  missArchives,
   readArchives,
   readCopies,
   readKeptNames,
@@ -202,18 +204,69 @@ describe('the catalog', () => {
       await upsertArchive(db, archive(second, A));
 
       // Of a location that moved, or was never read, nothing is known to be there.
-      expect(await readCopies(db, [A], first)).toEqual(new Map());
+      expect(await readCopies(db, [archive(second, A)], first)).toEqual(new Map());
 
       await markScanned(db, first, new Date());
       await markScanned(db, second, new Date());
 
-      expect(await readCopies(db, [A, B, C], first)).toEqual(
-        new Map([[A, [{ locationId: second, locationName: 'Store test two' }]]]),
-      );
-      expect(await readCopies(db, [A], second)).toEqual(
+      expect(
+        await readCopies(
+          db,
+          [A, B, C].map((name) => archive(second, name)),
+          first,
+        ),
+      ).toEqual(new Map([[A, [{ locationId: second, locationName: 'Store test two' }]]]));
+      expect(await readCopies(db, [archive(first, A)], second)).toEqual(
         new Map([[A, [{ locationId: first, locationName: 'Store test one' }]]]),
       );
       expect(await readCopies(db, [], first)).toEqual(new Map());
+    });
+  });
+
+  it('calls no copy what is damaged, of another size, or not found any more', async () => {
+    await as('nebula_backup', async (db, { first, second }) => {
+      await markScanned(db, second, new Date());
+      await upsertArchive(db, { ...archive(second, A), isReadable: false });
+      await upsertArchive(db, { ...archive(second, B), bytes: 1 });
+      await upsertArchive(db, archive(second, C));
+      await setArchiveKept(db, second, C, true);
+      await missArchives(db, second, [C]);
+
+      expect(
+        await readCopies(
+          db,
+          [A, B, C].map((name) => archive(first, name)),
+          first,
+        ),
+      ).toEqual(new Map());
+    });
+  });
+
+  it('keeps a kept archive that is not found until it is found again', async () => {
+    await as('nebula_backup', async (db, { first }) => {
+      await upsertArchive(db, archive(first, A));
+      await upsertArchive(db, archive(first, B));
+      await setArchiveKept(db, first, A, true);
+
+      // The disk was away, or the folder mistyped: both are gone from the list.
+      await missArchives(db, first, [A, B]);
+      expect(await readArchives(db, first)).toEqual([]);
+      expect(await readKeptNames(db, first)).toEqual(new Set([A]));
+
+      // Back, and met by a scan as any other archive.
+      await upsertArchive(db, archive(first, A));
+      await upsertArchive(db, archive(first, B));
+
+      expect((await readArchives(db, first)).map((row) => [row.name, row.isKept]).sort()).toEqual([
+        [A, true],
+        [B, false],
+      ]);
+
+      // Unless the owner says it was emptied.
+      await missArchives(db, first, [A, B]);
+      await forgetArchives(db, first);
+      await upsertArchive(db, archive(first, A));
+      expect(await readKeptNames(db, first)).toEqual(new Set());
     });
   });
 

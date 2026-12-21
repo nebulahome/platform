@@ -13,6 +13,8 @@ import { chmod, mkdir, readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { pipeline } from 'node:stream/promises';
 
+import { UpstreamError } from '@nebulahome/contracts';
+
 import { COPY_PIECE_BYTES, type LocationSession } from '../transports/session.js';
 
 /** How old a staged download may get before it is swept. */
@@ -72,11 +74,14 @@ function folderOf(outDir: string, token: string): string {
  * @param archive - Which archive, and where it is.
  * @param archive.session - Its location, open.
  * @param archive.name - Its name.
+ * @param archive.bytes - Its size as the location lists it; zero when it does not say.
  * @returns The token, the file's name and size.
+ * @throws {UpstreamError} When the location sent less of it: a server that ends a transfer early
+ * says so after the last byte, which looks like the end of the file.
  */
 export async function stageDownload(
   outDir: string,
-  archive: { readonly session: LocationSession; readonly name: string },
+  archive: { readonly session: LocationSession; readonly name: string; readonly bytes: number },
 ): Promise<StagedDownload> {
   const token = randomBytes(32).toString('base64url');
   const folder = folderOf(outDir, token);
@@ -92,7 +97,15 @@ export async function stageDownload(
     );
     await chmod(target, FILE_MODE);
 
-    return { token, fileName: archive.name, bytes: (await stat(target)).size };
+    const bytes = (await stat(target)).size;
+
+    if (archive.bytes > 0 && bytes !== archive.bytes) {
+      throw new UpstreamError(
+        `The location sent ${String(bytes)} bytes of the backup instead of ${String(archive.bytes)}: try again`,
+      );
+    }
+
+    return { token, fileName: archive.name, bytes };
   } catch (error: unknown) {
     await rm(folder, { recursive: true, force: true });
 

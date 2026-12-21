@@ -49,7 +49,7 @@ import type { PlatformLogger } from '@nebulahome/logging';
 import { adminDatabaseUrl, type BackupConfig } from './config.js';
 import { parseArchiveName } from './domain/archive-name.js';
 import { cronPatternFor, isBackupOwed } from './domain/schedule.js';
-import { loadBackupKey, parseKeyFile, type BackupKey } from './key/backup-key.js';
+import { loadBackupKey, loadFormerKeys, parseKeyFile, type BackupKey } from './key/backup-key.js';
 import {
   clearLocationFailure,
   deleteArchives,
@@ -71,6 +71,7 @@ import { takeBackup, destinationJson, type BackupJobOutcome } from './services/b
 import {
   archiveViews,
   listArchives,
+  placeOf,
   unpluggedProblem,
   type CatalogContext,
   type ScanProblem,
@@ -177,6 +178,9 @@ export class BackupService {
   readonly #estimates = new EstimateCache();
   readonly #secretsKey: Buffer;
   #key: BackupKey | null = null;
+
+  /** The keys it had before a restore gave it another's, by id. */
+  #formerKeys = new Map<string, Buffer>();
   #settings: BackupSettings | null = null;
   #quietTime: QuietTime | null = null;
   #jobs: Cron[] = [];
@@ -187,10 +191,16 @@ export class BackupService {
   /** Whether the one lock is taken: from before its run is recorded, or by a delete, without one. */
   #isLocked = false;
   #isStopped = false;
+
+  /** How many times the schedule was asked to be rebuilt: only the last one does. */
+  #reloads = 0;
   #maintenance: MaintenanceState = NORMAL;
   #subscriptions: BusSubscription[] = [];
 
-  /** The locations being read now: everybody who asks meanwhile gets the same answer. */
+  /**
+   * The locations being read now, by id and place: everybody who asks meanwhile gets the same
+   * answer, but not who asks after one moved.
+   */
   readonly #scans = new Map<string, Promise<BackupArchiveList>>();
 
   /** What was wrong with each location when it was last read, said until a look finds it well. */
@@ -225,6 +235,15 @@ export class BackupService {
   }
 
   /**
+   * The backup keys the installation has: its own, and those it had before.
+   *
+   * @param keyId - The key's id.
+   * @returns The key, or null when it is not one of them.
+   */
+  readonly #keyFor = (keyId: string): Buffer | null =>
+    keyId === this.#backupKey.keyId ? this.#backupKey.key : (this.#formerKeys.get(keyId) ?? null);
+
+  /**
    * Starts: the key, what a previous process left behind, the schedule.
    *
    * @param subscriptions - The bus methods, started by the caller once this is ready.
@@ -237,6 +256,7 @@ export class BackupService {
     });
 
     this.#key = key;
+    this.#formerKeys = await loadFormerKeys(this.#layout.secrets);
 
     if (key.isNew) {
       this.#logger.info(
@@ -325,16 +345,26 @@ export class BackupService {
    * Reads the settings again, learns the quietest time again, and rebuilds the schedule.
    */
   public async reload(): Promise<void> {
+    this.#reloads += 1;
+
+    const turn = this.#reloads;
+    /**
+     * Whether this is over: the service stopped while it was read - a run that ends then asks for
+     * this - or the settings are being read again, and two would leave a missed backup due twice.
+     *
+     * @returns True when it is.
+     */
+    const isOver = (): boolean => this.#isStopped || turn !== this.#reloads;
     const settings = await readBackupSettings(this.#db);
+    const quietTime = await this.#learnQuietTime(settings);
 
-    this.#settings = settings;
-    this.#quietTime = await this.#learnQuietTime(settings);
-    this.#stopJobs();
-
-    // Stopped while it was read: a run that ends as the service stops asks for this.
-    if (this.#isStopped) {
+    if (isOver()) {
       return;
     }
+
+    this.#settings = settings;
+    this.#quietTime = quietTime;
+    this.#stopJobs();
 
     const timezone = this.#effectiveTimezone(settings);
 
@@ -372,6 +402,10 @@ export class BackupService {
 
     const previous = job.previousRuns(1)[0] ?? null;
     const history = await readBackupHistory(this.#db);
+
+    if (isOver()) {
+      return;
+    }
 
     if (isBackupOwed(previous, history.lastStartedAt) && history.lastStartedAt !== null) {
       this.#catchUp = setTimeout(() => {
@@ -947,7 +981,7 @@ export class BackupService {
       now: this.#now,
       open: this.#openDependencies,
       secretsKey: this.#secretsKey,
-      keyId: this.#backupKey.keyId,
+      keyFor: this.#keyFor,
       adminUrl: adminDatabaseUrl(this.#config),
       problems: this.#scanProblems,
     };
@@ -1023,20 +1057,28 @@ export class BackupService {
    */
   async #scan(location: StoredLocation, isEmptied: boolean): Promise<BackupArchiveList> {
     if (isEmptied) {
-      return listArchives(this.#catalog, location, 'emptied');
+      const list = await listArchives(this.#catalog, location, 'emptied');
+
+      // What failed there was the folder being empty, which it now may be.
+      if (list.problem === null) {
+        await clearLocationFailure(this.#db, location.id);
+      }
+
+      return list;
     }
 
-    const going = this.#scans.get(location.id);
+    const place = `${location.id} ${placeOf(location)}`;
+    const going = this.#scans.get(place);
 
     if (going !== undefined) {
       return going;
     }
 
     const scan = listArchives(this.#catalog, location, 'location').finally(() => {
-      this.#scans.delete(location.id);
+      this.#scans.delete(place);
     });
 
-    this.#scans.set(location.id, scan);
+    this.#scans.set(place, scan);
 
     return scan;
   }
@@ -1080,6 +1122,7 @@ export class BackupService {
       return await stageDownload(this.#layout.transfersOut, {
         session,
         name: request.archiveName,
+        bytes: file.bytes,
       });
     } finally {
       await session.close();
@@ -1157,7 +1200,6 @@ export class BackupService {
         {
           ...this.#catalog,
           transfersIn: this.#layout.transfersIn,
-          backupKey: this.#backupKey.key,
           /**
            * Keeps the run's progress for the status.
            *
@@ -1507,6 +1549,7 @@ export class BackupService {
         secretsDir: this.#layout.secrets,
         apiUrl: this.#config.BACKUP_API_URL,
         key: this.#backupKey,
+        keyFor: this.#keyFor,
         secretsKey: this.#secretsKey,
         currentKeys: {
           secretsKey: this.#config.NEBULA_SECRETS_KEY.toLowerCase(),
@@ -1599,6 +1642,7 @@ export class BackupService {
          * @param file - The key file, already written to `secrets/`.
          */
         adoptKey: async (file): Promise<void> => {
+          this.#formerKeys = await loadFormerKeys(this.#layout.secrets);
           this.#key = await loadBackupKey({
             secretsDir: this.#layout.secrets,
             environmentKey: this.#config.NEBULA_BACKUP_KEY,

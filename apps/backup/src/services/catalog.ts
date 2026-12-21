@@ -4,9 +4,9 @@
  *
  * A scan reads the plain header of every archive the catalog has not met, and again of one that
  * changed size or could not be read the last time - met while it was still being copied there,
- * say. What is gone is forgotten, but never a whole location at once: an empty folder that held
- * backups is a disk that is unplugged until the owner says otherwise, and forgetting its archives
- * would forget which of them are kept. A backup, an upload, a delete and retention keep the
+ * say. What is gone is forgotten, but for the kept ones, which are only missing until they are found
+ * again; and never a whole location at once: an empty folder that held backups is a disk that is
+ * unplugged until the owner says otherwise. A backup, an upload, a delete and retention keep the
  * catalog current as they go, so a scan is only the owner's "look again", and the first time a
  * location is listed, or listed where it moved to.
  */
@@ -24,10 +24,12 @@ import { MAX_HEADER_LENGTH } from '../archive/stream-cipher.js';
 import { canInstallTimescale, connectAdmin, type AdminSql } from '../database/admin.js';
 import { parseArchiveName } from '../domain/archive-name.js';
 import {
-  deleteArchives,
+  forgetArchives,
   markScanned,
+  missArchives,
   readArchives,
   readCopies,
+  readLocation,
   readOrigins,
   upsertArchive,
   writeLocationSpace,
@@ -44,8 +46,13 @@ export type CatalogContext = {
   readonly open: OpenDependencies;
   readonly secretsKey: Buffer;
 
-  /** The backup key this installation has. */
-  readonly keyId: string;
+  /**
+   * The backup keys this installation has: its own, and those it had before.
+   *
+   * @param keyId - The id of the key an archive was made with.
+   * @returns The key, or null when it is not one of them.
+   */
+  readonly keyFor: (keyId: string) => Buffer | null;
 
   /** The superuser's connection string: what asks whether a TimescaleDB can be installed. */
   readonly adminUrl: string;
@@ -82,6 +89,16 @@ export function unpluggedProblem(
   return location.kind === 'system' || location.scannedAt === null || listed > 0 || known === 0
     ? null
     : 'The folder is empty, but there were backups in it: is the disk connected?';
+}
+
+/**
+ * Where a location is, to tell whether it is still there.
+ *
+ * @param location - The location.
+ * @returns Its kind and its settings.
+ */
+export function placeOf(location: Pick<StoredLocation, 'kind' | 'config'>): string {
+  return JSON.stringify([location.kind, location.config]);
 }
 
 /**
@@ -163,6 +180,7 @@ async function scanLocation(
 
       let unread = 0;
       let unreadError: unknown = null;
+      const met: StoredArchive[] = [];
 
       for (const file of files) {
         const row = known.get(file.name);
@@ -183,13 +201,28 @@ async function scanLocation(
           continue;
         }
 
-        // eslint-disable-next-line no-await-in-loop -- as above.
-        await upsertArchive(context.db, rowOf(head, file, location.id));
+        met.push(rowOf(head, file, location.id));
+      }
+
+      // Reading it may have taken minutes: what was found is not of the place it moved to meanwhile.
+      const now = await readLocation(context.db, location.id);
+
+      if (now === null || placeOf(now) !== placeOf(location)) {
+        throw new Error('The location was changed while it was being read');
+      }
+
+      if (isEmptied && files.length === 0) {
+        await forgetArchives(context.db, location.id);
+      }
+
+      for (const row of met) {
+        // eslint-disable-next-line no-await-in-loop -- a handful of rows, mostly none.
+        await upsertArchive(context.db, row);
       }
 
       const listed = new Set(files.map((file) => file.name));
 
-      await deleteArchives(
+      await missArchives(
         context.db,
         location.id,
         [...known.keys()].filter((name) => !listed.has(name)),
@@ -245,7 +278,13 @@ async function restoreContextOf(
   return {
     restore: {
       schema: { version: schema.version, latestHash: schema.latestHash },
-      keyId: context.keyId,
+      /**
+       * Whether a key is one of this installation's.
+       *
+       * @param keyId - The key's id.
+       * @returns True when an archive made with it opens here.
+       */
+      hasKey: (keyId) => context.keyFor(keyId) !== null,
       /**
        * Asks whether this server can install a TimescaleDB version, once per version.
        *
@@ -304,7 +343,7 @@ export async function archiveViews(
 ): Promise<BackupArchive[]> {
   const names = rows.map((row) => row.name);
   const [copies, origins, machine] = await Promise.all([
-    readCopies(context.db, names, location.id),
+    readCopies(context.db, rows, location.id),
     readOrigins(context.db, names),
     restoreContextOf(context),
   ]);

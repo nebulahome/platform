@@ -54,6 +54,7 @@ describe('stageDownload', () => {
     const staged = await stageDownload(outDir, {
       session: sessionHolding('from the share'),
       name: NAME,
+      bytes: 14,
     });
 
     const target = path.join(outDir, staged.token, NAME);
@@ -80,9 +81,18 @@ describe('stageDownload', () => {
         ),
     } as unknown as LocationSession;
 
-    await expect(stageDownload(outDir, { session, name: NAME })).rejects.toThrow(
+    await expect(stageDownload(outDir, { session, name: NAME, bytes: 1 })).rejects.toThrow(
       'the share went away',
     );
+    expect(readdirSync(outDir)).toEqual([]);
+  });
+});
+
+describe('stageDownload, of a transfer that ends early', () => {
+  it('hands over nothing: the end of the bytes looked like the end of the file', async () => {
+    await expect(
+      stageDownload(outDir, { session: sessionHolding('half'), name: NAME, bytes: 8 }),
+    ).rejects.toThrow(/sent 4 bytes of the backup instead of 8/u);
     expect(readdirSync(outDir)).toEqual([]);
   });
 });
@@ -92,6 +102,8 @@ describe('releaseDownload', () => {
     const staged = await stageDownload(outDir, {
       session: sessionHolding('x'),
       name: NAME,
+      // A server whose listing has no sizes.
+      bytes: 0,
     });
 
     await releaseDownload(outDir, staged.token);

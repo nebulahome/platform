@@ -38,8 +38,14 @@ export async function openFolder(
           const info = await stat(path.join(directory, name));
 
           return info.isFile() ? { name, bytes: info.size } : null;
-        } catch {
-          return null;
+        } catch (error: unknown) {
+          // Removed since the folder was read. Anything else is the disk or the share failing: an
+          // archive that is there is never said not to be.
+          if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+            return null;
+          }
+
+          throw error;
         }
       }),
     );

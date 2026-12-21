@@ -16,6 +16,7 @@ import { dumpDatabase, dumpJobs } from './pg-tools.js';
 const tool = vi.hoisted(() => ({
   runs: [] as string[][],
   exits: [] as { code: number; says: string }[],
+  closed: 0,
   /**
    * Called as each starts.
    *
@@ -25,14 +26,25 @@ const tool = vi.hoisted(() => ({
 }));
 
 vi.mock('node:child_process', () => ({
-  spawn: (...[, args]: [string, string[]]): unknown => {
+  spawn: (...[, args, options]: [string, string[], { signal?: AbortSignal }]): unknown => {
     const child = Object.assign(new EventEmitter(), { stderr: new PassThrough() });
     const { code, says } = tool.exits[tool.runs.length] ?? { code: 0, says: '' };
 
     tool.runs.push(args);
     tool.onStart();
+
+    if (options.signal?.aborted === true) {
+      // As Node: the error at once, the end once the process is gone.
+      setTimeout(() => child.emit('error', new Error('The operation was aborted')), 0);
+    }
+
     child.stderr.end(says);
-    child.stderr.on('end', () => child.emit('close', code));
+    child.stderr.on('end', () => {
+      setTimeout(() => {
+        tool.closed += 1;
+        child.emit('close', code);
+      }, 20);
+    });
 
     return child;
   },
@@ -44,6 +56,7 @@ beforeEach(() => {
   root = mkdtempSync(path.join(tmpdir(), 'nebula-pg-tools-'));
   tool.runs = [];
   tool.exits = [];
+  tool.closed = 0;
   tool.onStart = (): void => undefined;
 });
 
@@ -119,11 +132,16 @@ describe('dumpDatabase', () => {
     const abort = new AbortController();
 
     tool.runs = [];
+    tool.closed = 0;
     tool.onStart = (): void => {
       abort.abort();
     };
-    await expect(dumpDatabase({}, { ...dumpOf(), signal: abort.signal })).rejects.toThrow(/first/u);
+    await expect(dumpDatabase({}, { ...dumpOf(), signal: abort.signal })).rejects.toThrow(
+      /aborted/u,
+    );
     expect(tool.runs).toHaveLength(1);
+    // Not before it is gone: its folder is removed next.
+    expect(tool.closed).toBe(1);
   });
 });
 

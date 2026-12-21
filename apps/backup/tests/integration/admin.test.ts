@@ -62,6 +62,32 @@ async function withRows(check: (transaction: AdminSql) => Promise<void>): Promis
 }
 
 describe('a dump without the history', () => {
+  it('leaves out the rows of a day that was compressed, which are in a table of their own', async () => {
+    await withRows(async (transaction) => {
+      await transaction`
+        INSERT INTO history.telemetry (time, entity_id, value)
+        VALUES (now() - interval '40 days', '00000000-0000-4000-8000-000000000001', 1)`;
+
+      const [day] = await transaction<{ chunk: string }[]>`
+        SELECT compress_chunk(c)::text AS chunk
+        FROM show_chunks('history.telemetry', older_than => interval '39 days') c`;
+      const name = day?.chunk.split('.').at(-1) ?? '';
+      const patterns = await historyExclusions(transaction);
+      const tables = await transaction<{ name: string }[]>`
+        SELECT c.relname AS name
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = '_timescaledb_internal' AND c.relkind = 'r'
+          AND (c.relname LIKE ${`${name}%`} OR c.relname LIKE 'compress_hyper_%')`;
+
+      expect(tables.length).toBeGreaterThan(1);
+      expect(
+        tables.filter(
+          (table) => !patterns.some((pattern) => tablePatternOf(pattern).test(table.name)),
+        ),
+      ).toEqual([]);
+    });
+  });
+
   it('never compresses the audit trail, which the exclusions rely on', async () => {
     const rows = await sql<{ compression_enabled: boolean }[]>`
       SELECT compression_enabled FROM timescaledb_information.hypertables

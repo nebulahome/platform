@@ -50,8 +50,13 @@ export type RestoreContext = {
   /** The database schema this server runs. */
   readonly schema: { readonly version: number; readonly latestHash: string | null };
 
-  /** The backup key this installation has. */
-  readonly keyId: string;
+  /**
+   * Whether this installation has a backup key.
+   *
+   * @param keyId - The key's id.
+   * @returns True when an archive made with it opens here.
+   */
+  readonly hasKey: (keyId: string) => boolean;
 
   /**
    * Whether this server can install a TimescaleDB version.
@@ -177,5 +182,5 @@ export async function restorabilityOf(
     return 'timescale-mismatch';
   }
 
-  return facts.keyId === context.keyId ? 'ok' : 'needs-key';
+  return facts.keyId !== null && context.hasKey(facts.keyId) ? 'ok' : 'needs-key';
 }

@@ -2,13 +2,20 @@
  * The backup key: made once, kept, read back the same; the environment's over the file; and a
  * key file that is not one, or not whole, refused.
  */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { BACKUP_KEY_FILE, keyIdOf, loadBackupKey, parseKeyFile } from './backup-key.js';
+import {
+  BACKUP_KEY_FILE,
+  keepFormerKey,
+  keyIdOf,
+  loadBackupKey,
+  loadFormerKeys,
+  parseKeyFile,
+} from './backup-key.js';
 
 const directories: string[] = [];
 
@@ -72,5 +79,25 @@ describe('parseKeyFile', () => {
 
   it('refuses what is not a key file', () => {
     expect(() => parseKeyFile('{"hello":"world"}')).toThrow(/Not a NebulaHome backup key/u);
+  });
+});
+
+describe('the keys it had before', () => {
+  it('are kept beside its own, by id, and one that is damaged is left out', async () => {
+    const directory = secretsDir();
+    const own = await loadBackupKey({ secretsDir: directory, now });
+
+    expect((await loadFormerKeys(directory)).size).toBe(0);
+
+    await keepFormerKey(directory, own.file);
+    writeFileSync(path.join(directory, `backup-key-${'0'.repeat(32)}.json`), 'damaged');
+
+    expect([...(await loadFormerKeys(directory))]).toEqual([[own.keyId, own.key]]);
+    // Its own is as it was.
+    expect((await loadBackupKey({ secretsDir: directory, now })).keyId).toBe(own.keyId);
+  });
+
+  it('are none in a folder that is not there', async () => {
+    expect((await loadFormerKeys(secretsDir())).size).toBe(0);
   });
 });

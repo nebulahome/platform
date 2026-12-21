@@ -7,17 +7,24 @@
  * every instance key. The owner downloads the file from the Backup page: without it, an archive
  * on another machine opens nothing.
  *
+ * A restore may make another installation's key this one's. The key it takes the place of stays beside
+ * it, under its id: the archives made until then - the safety backup taken a moment before, which is
+ * the way back, first of all - open with nothing else.
+ *
  * The key's id is a hash of the key, so an archive can say which key it needs without saying
  * anything about the key.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { backupKeyFileSchema, type BackupKeyFile } from '@nebulahome/contracts';
 
 /** The key file's name in `secrets/`. */
 export const BACKUP_KEY_FILE = 'backup-key.json';
+
+/** What a key the installation had before is called: its id in place. */
+const FORMER_KEY_FILE = /^backup-key-[0-9a-f]{32}\.json$/u;
 
 /** The installation's backup key, and where it came from. */
 export type BackupKey = {
@@ -88,16 +95,56 @@ export function parseKeyFile(text: string): BackupKeyFile {
  *
  * @param secretsDir - The data directory's `secrets/`.
  * @param file - The file.
+ * @param name - What it is called: the installation's own key, when absent.
  */
-export async function writeKeyFile(secretsDir: string, file: BackupKeyFile): Promise<void> {
+export async function writeKeyFile(
+  secretsDir: string,
+  file: BackupKeyFile,
+  name: string = BACKUP_KEY_FILE,
+): Promise<void> {
   await mkdir(secretsDir, { recursive: true, mode: 0o700 });
 
-  const target = path.join(secretsDir, BACKUP_KEY_FILE);
+  const target = path.join(secretsDir, name);
   const partial = `${target}.partial`;
 
   await writeFile(partial, `${JSON.stringify(file, null, 2)}\n`, { mode: 0o600 });
   await chmod(partial, 0o600);
   await rename(partial, target);
+}
+
+/**
+ * Keeps a key the installation is about to lose, for the archives made with it.
+ *
+ * @param secretsDir - The data directory's `secrets/`.
+ * @param file - The key's file.
+ */
+export async function keepFormerKey(secretsDir: string, file: BackupKeyFile): Promise<void> {
+  await writeKeyFile(secretsDir, file, `backup-key-${file.keyId}.json`);
+}
+
+/**
+ * Reads the keys the installation had before.
+ *
+ * @param secretsDir - The data directory's `secrets/`.
+ * @returns Each key by its id; a file that is damaged is left out.
+ */
+export async function loadFormerKeys(secretsDir: string): Promise<Map<string, Buffer>> {
+  const keys = new Map<string, Buffer>();
+
+  for (const name of await readdir(secretsDir).catch(() => [])) {
+    if (FORMER_KEY_FILE.test(name)) {
+      try {
+        // eslint-disable-next-line no-await-in-loop -- one or two small files.
+        const file = parseKeyFile(await readFile(path.join(secretsDir, name), 'utf8'));
+
+        keys.set(file.keyId, Buffer.from(file.key, 'hex'));
+      } catch {
+        // Its archives ask for its key file, as they would without it.
+      }
+    }
+  }
+
+  return keys;
 }
 
 /**

@@ -70,7 +70,7 @@ vi.mock('../persistence/backup-store.js', () => ({
   readKeptNames: async (): Promise<Set<string>> =>
     store.keptFails
       ? Promise.reject(new Error('the database went away'))
-      : Promise.resolve(store.kept),
+      : Promise.resolve(new Set(store.kept)),
   upsertArchive: async (...[, row]: [unknown, unknown]): Promise<void> => {
     if (store.upsertFails) {
       throw new Error('the database went away');
@@ -244,7 +244,10 @@ describe('takeBackup', () => {
 
     expect(outcome.status).toBe('failure');
     expect(outcome.destinations[0]?.error).toContain('not written whole');
-    expect(location.remove).not.toHaveBeenCalled();
+    // Nothing but what did arrive, which would pass for a backup.
+    expect(vi.mocked(location.remove).mock.calls).toEqual([
+      ['nebulahome-20261111T030000Z-1a2b3c4d.nhbk'],
+    ]);
   });
 
   it('keeps the location a success when only the clean-up after fails', async () => {
@@ -317,6 +320,22 @@ describe('takeBackup', () => {
     // Keeping the last one counts the others only: the newest of them stays, the older one goes.
     expect(location.remove).toHaveBeenCalledTimes(1);
     expect(location.remove).toHaveBeenCalledWith('nebulahome-20260101T030000Z-aaaaaaaa.nhbk');
+  });
+
+  it('leaves an archive the owner keeps while the others are being removed', async () => {
+    const third = 'nebulahome-20260103T030000Z-cccccccc.nhbk';
+
+    location.names.push(third, 'nebulahome-20260104T030000Z-dddddddd.nhbk');
+    location.remove = vi.fn(() => {
+      store.kept.add(third);
+    });
+
+    await takeBackup(contextOf(), { ...RUN, prunes: true });
+
+    expect(vi.mocked(location.remove).mock.calls.flat()).toEqual([
+      'nebulahome-20260101T030000Z-aaaaaaaa.nhbk',
+      'nebulahome-20260102T030000Z-bbbbbbbb.nhbk',
+    ]);
   });
 
   it('removes nothing when it cannot tell which archives are kept', async () => {

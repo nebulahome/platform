@@ -135,7 +135,7 @@ describe('restorabilityOf', () => {
     return {
       context: {
         schema: { version: 28, latestHash: 'abc' },
-        keyId: KEY_ID,
+        hasKey: (keyId) => keyId === KEY_ID,
         canInstallTimescale: ask,
       },
       ask,

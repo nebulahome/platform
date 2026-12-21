@@ -154,6 +154,9 @@ export async function openFtp(
    * @returns Its size, as the server lists it.
    */
   const write = async (name: string, source: Readable, signal?: AbortSignal): Promise<number> => {
+    // The listener below never hears of what happened before it.
+    signal?.throwIfAborted();
+
     const partial = remote(partialNameOf(name));
 
     /** Closes the connection, which is how an upload is stopped. */

@@ -9,7 +9,15 @@
  * temporary data directory and the archive headers are real.
  */
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Readable } from 'node:stream';
@@ -31,7 +39,7 @@ import type { PlatformLogger } from '@nebulahome/logging';
 
 import { createEncryptStream } from './archive/stream-cipher.js';
 import type { BackupConfig } from './config.js';
-import { keyIdOf } from './key/backup-key.js';
+import { keyFileOf, keyIdOf } from './key/backup-key.js';
 import type { StoredArchive } from './persistence/backup-store.js';
 import { BackupService } from './service.js';
 import type { LocationTarget } from './transports/open-location.js';
@@ -52,6 +60,8 @@ type FakeSession = {
   headers: Map<string, Buffer>;
   /** What reading a file fails with: the share went away in the middle. */
   readError: Error | null;
+  /** Called as a file is read. */
+  onRead: () => void;
   free: number | null;
   total: number | null;
   probeError: Error | null;
@@ -80,6 +90,9 @@ const fakes = vi.hoisted(() => {
     cleared: [] as string[],
     scanned: [] as string[],
     deleted: [] as { locationId: string; names: string[] }[],
+    missed: [] as string[],
+    forgotten: [] as string[],
+    kept: [] as string[],
     session: null as unknown,
     /** Whether the schedule is on, and when the last backup started: long ago is a missed one. */
     isScheduled: false,
@@ -155,9 +168,26 @@ vi.mock('./persistence/backup-store.js', async (importOriginal) => ({
 
     return Promise.resolve();
   },
+  missArchives: async (...[, locationId, names]: [unknown, string, string[]]): Promise<void> => {
+    for (const name of names) {
+      fakes.missed.push(name);
+      fakes.catalog.delete(`${locationId}/${name}`);
+    }
+
+    return Promise.resolve();
+  },
+  forgetArchives: async (...[, locationId]: [unknown, string]): Promise<void> => {
+    fakes.forgotten.push(locationId);
+
+    return Promise.resolve();
+  },
   setArchiveKept: async (
     ...[, locationId, name, isKept]: [unknown, string, string, boolean]
   ): Promise<boolean> => {
+    if (isKept) {
+      fakes.kept.push(name);
+    }
+
     const row = fakes.catalog.get(`${locationId}/${name}`) as StoredArchive | undefined;
 
     if (row === undefined) {
@@ -206,6 +236,8 @@ vi.mock('./transports/open-location.js', async (importOriginal) => ({
       freeBytes: async (): Promise<number | null> => Promise.resolve(session.free),
       totalBytes: async (): Promise<number | null> => Promise.resolve(session.total),
       read: async (name: string, limit?: number): Promise<Readable> => {
+        session.onRead();
+
         if (session.readError !== null) {
           throw session.readError;
         }
@@ -257,6 +289,7 @@ function emptySession(): FakeSession {
     files: [],
     headers: new Map(),
     readError: null,
+    onRead: (): void => undefined,
     free: 1000,
     total: 2000,
     probeError: null,
@@ -410,6 +443,9 @@ beforeEach(() => {
   fakes.cleared = [];
   fakes.scanned = [];
   fakes.deleted = [];
+  fakes.missed = [];
+  fakes.forgotten = [];
+  fakes.kept = [];
   fakes.session = emptySession();
   fakes.isScheduled = false;
   fakes.lastStartedAt = null;
@@ -794,7 +830,8 @@ describe('locationArchives', () => {
       [fresh, bytes.length],
       [NAME, 1],
     ]);
-    expect(fakes.deleted).toEqual([{ locationId: LOCATION_ID, names: [gone] }]);
+    // Missing, not deleted: the store keeps the kept ones for when they are found again.
+    expect(fakes.missed).toEqual([gone]);
     // Only the one it had not met was read: the other has no header to give.
     expect(list.problem).toBeNull();
   });
@@ -868,7 +905,7 @@ describe('locationArchives', () => {
       scannedAt: new Date('2026-12-20T10:00:00.000Z'),
     });
     expect(list.items.map((item) => [item.name, item.isKept])).toEqual([[NAME, true]]);
-    expect(fakes.deleted).toEqual([]);
+    expect(fakes.missed).toEqual([]);
     // Said again from the catalog, until a look finds the disk there.
     expect(await service.locationArchives(LOCATION_ID)).toMatchObject({ isDisconnected: true });
   });
@@ -879,7 +916,8 @@ describe('locationArchives', () => {
     const list = await (await serviceOf()).scanLocation(LOCATION_ID, { isEmptied: true });
 
     expect(list).toMatchObject({ items: [], problem: null, isDisconnected: false });
-    expect(fakes.deleted).toEqual([{ locationId: LOCATION_ID, names: [NAME] }]);
+    expect(fakes.forgotten).toEqual([LOCATION_ID]);
+    expect(fakes.cleared).toEqual([LOCATION_ID]);
   });
 
   it('lists nothing of a location that moved until it is read where it is now', async () => {
@@ -890,6 +928,34 @@ describe('locationArchives', () => {
     const list = await (await serviceOf()).locationArchives(LOCATION_ID);
 
     expect(list.items).toEqual([]);
+  });
+
+  it('notes nothing of a location that moved while it was being read', async () => {
+    fakes.stored = { ...(storedWith(KEY) as object), scannedAt: null };
+    await holding([[NAME, await archiveSaying()]]);
+
+    (fakes.session as FakeSession).onRead = (): void => {
+      fakes.stored = { ...(storedWith(KEY) as object), config: { share: 'elsewhere' } };
+    };
+
+    const list = await (await serviceOf()).locationArchives(LOCATION_ID);
+
+    expect(list.problem).toBe('The location was changed while it was being read');
+    expect(fakes.catalog.size).toBe(0);
+    expect(fakes.scanned).toEqual([]);
+  });
+
+  it('opens an archive made with a key this installation had before', async () => {
+    const former = randomBytes(32);
+    const file = keyFileOf(former, MADE);
+
+    mkdirSync(path.join(root, 'secrets'), { recursive: true });
+    writeFileSync(path.join(root, `secrets/backup-key-${file.keyId}.json`), JSON.stringify(file));
+    cataloged({ keyId: file.keyId });
+
+    const list = await (await serviceOf()).locationArchives(LOCATION_ID);
+
+    expect(list.items[0]?.restorable).toBe('ok');
   });
 
   it('reads a location once for everybody who asks at the same time', async () => {
@@ -1067,6 +1133,8 @@ describe('ingestUpload', () => {
       sections: ['configuration', 'history'],
     });
     expect(fakes.catalog.get(`${LOCATION_ID}/${NAME}`)).toMatchObject({ isKept: true });
+    // Said on its own too: a scan that met the file first noted it as any other.
+    expect(fakes.kept).toEqual([NAME]);
     expect(fakes.spaces).toHaveLength(1);
 
     // The run is the owner's, an upload, and ends with the archive and its one destination.
@@ -1090,6 +1158,23 @@ describe('ingestUpload', () => {
     ]);
     // The file is `api`'s to remove.
     expect(existsSync(path.join(root, 'cache/transfers/in', request.tempName))).toBe(true);
+  });
+
+  it("moves it into this machine's own folder, which has no room for a second copy", async () => {
+    const content = await archiveSaying();
+    const request = uploadOf(content);
+
+    fakes.stored = { ...(storedWith(KEY) as object), kind: 'system', config: {} };
+    (fakes.session as FakeSession).free = 5;
+    mkdirSync(path.join(root, 'backups'), { recursive: true });
+
+    await expect((await serviceOf()).ingestUpload(request)).resolves.toMatchObject({
+      isKept: true,
+      bytes: content.length,
+    });
+    expect(readFileSync(path.join(root, 'backups', NAME)).equals(content)).toBe(true);
+    expect(existsSync(path.join(root, 'cache/transfers/in', request.tempName))).toBe(false);
+    expect((fakes.session as FakeSession).writes).toEqual([]);
   });
 
   it('names an archive whose file name is not one of ours from when it was made', async () => {
@@ -1273,6 +1358,24 @@ describe('one run at a time', () => {
 
     await expect(service.run(null)).rejects.toMatchObject({ details: { reason: 'busy' } });
     await expect(deleted).resolves.toEqual({ freedBytes: 1 });
+  });
+
+  it('leaves no missed backup due when backups are turned off while the schedule is read', async () => {
+    fakes.lastStartedAt = new Date('2026-01-01T00:00:00.000Z');
+
+    const service = await serviceOf();
+
+    fakes.isScheduled = true;
+
+    const first = service.reload();
+
+    fakes.isScheduled = false;
+    await Promise.all([first, service.reload()]);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 60);
+    });
+
+    expect(fakes.runs).toEqual([]);
   });
 
   it('takes the scheduled backup an upload kept from starting, soon after it', async () => {
