@@ -133,6 +133,7 @@ describe('AccountPanel', () => {
         kind: 'oidc',
         status: 'linked',
         profileFromDirectory: true,
+        allowLocalCredentials: true,
       },
     });
 
@@ -169,10 +170,50 @@ describe('AccountPanel', () => {
         kind: 'oidc',
         status: 'reverify',
         profileFromDirectory: false,
+        allowLocalCredentials: true,
       },
     });
 
     expect(screen.getByText('Re-verify needed')).toBeTruthy();
+  });
+
+  it('says the provider manages the password when the house keeps no local passwords', () => {
+    renderAccount({
+      ...BASE_USER,
+      hasLocalPassword: false,
+      sso: {
+        providerLabel: 'Authentik',
+        kind: 'oidc',
+        status: 'linked',
+        profileFromDirectory: false,
+        allowLocalCredentials: false,
+      },
+    });
+
+    expect(
+      screen.getByText(
+        'Managed by Authentik. Local backup passwords are turned off by the house owner.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Set local password' })).toBeNull();
+  });
+
+  it('shows a waiting pill while the owner has to link the account again', () => {
+    renderAccount({
+      ...BASE_USER,
+      hasLocalPassword: false,
+      sso: {
+        providerLabel: 'Authentik',
+        kind: 'oidc',
+        status: 'relink',
+        profileFromDirectory: false,
+        allowLocalCredentials: true,
+      },
+    });
+
+    expect(screen.getByText('Waiting for the owner')).toBeTruthy();
+    expect(screen.queryByText('Linked')).toBeNull();
   });
 
   it('handles hybrid backup password fresh-login requirement and disabled state', async () => {
@@ -201,6 +242,7 @@ describe('AccountPanel', () => {
         kind: 'oidc',
         status: 'linked',
         profileFromDirectory: true,
+        allowLocalCredentials: true,
       },
     });
 
@@ -244,6 +286,7 @@ describe('AccountPanel', () => {
         kind: 'oidc',
         status: 'linked',
         profileFromDirectory: true,
+        allowLocalCredentials: true,
       },
     });
 
@@ -283,11 +326,12 @@ describe('AccountPanel', () => {
         kind: 'ldap',
         status: 'linked',
         profileFromDirectory: true,
+        allowLocalCredentials: true,
       },
     });
 
     expect(screen.queryByText(/required/iu)).toBeNull();
-    expect(screen.getByText(/Optional, unless enforced by your role policy/u)).toBeTruthy();
+    expect(screen.getByText(/Optional\. Add an authenticator app/u)).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Set up' }));
 

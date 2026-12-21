@@ -186,11 +186,11 @@ export function TwoFactorRow() {
             ? isEnabled
               ? t(
                   'settings.twoFactor.ldapOnNote',
-                  'Authenticator app (TOTP) is enabled for your account and follows your role policy.',
+                  'A code from your authenticator is asked after your LDAP password at every sign-in.',
                 )
               : t(
                   'settings.twoFactor.ldapOffNote',
-                  'Optional, unless enforced by your role policy. Add a TOTP authenticator app for an extra check when signing in through LDAP.',
+                  'Optional. Add an authenticator app for an extra check when signing in through LDAP.',
                 )
             : isEnabled
               ? t(

@@ -76,6 +76,7 @@ export function ProfileRows(props: ProfileRowsProps) {
   const { part } = props;
   const user = useSession((state) => state.user);
   const refreshUser = useSession((state) => state.refreshUser);
+  const signOut = useSession((state) => state.signOut);
   const [open, setOpen] = useState<OpenDialog>(null);
   const [displayName, setDisplayName] = useState('');
   const [email, setEmail] = useState('');
@@ -83,7 +84,8 @@ export function ProfileRows(props: ProfileRowsProps) {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [needsFreshSso, setNeedsFreshSso] = useState(false);
-  const [hybridDisabled, setHybridDisabled] = useState(false);
+  // Set when the owner turned hybrid off after this session read it; the session says it otherwise.
+  const [hybridTurnedOff, setHybridTurnedOff] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [isBusy, setBusy] = useState(false);
 
@@ -93,6 +95,7 @@ export function ProfileRows(props: ProfileRowsProps) {
 
   const sso = user.sso ?? null;
   const hasLocalPassword = user.hasLocalPassword !== false;
+  const hybridDisabled = sso !== null && (!sso.allowLocalCredentials || hybridTurnedOff);
   const isProfileFromDirectory = sso?.profileFromDirectory === true;
   const userEmail = user.email ?? null;
   const passwordsMismatch = confirmPassword !== '' && newPassword !== confirmPassword;
@@ -201,9 +204,10 @@ export function ProfileRows(props: ProfileRowsProps) {
       } catch (cause: unknown) {
         if (isApiError(cause) && cause.details['reason'] === 'fresh_sso_login_required') {
           setNeedsFreshSso(true);
-        } else if (isApiError(cause) && (cause.status === 403 || cause.status === 409)) {
-          setHybridDisabled(true);
+        } else if (isApiError(cause) && cause.status === 409) {
+          setHybridTurnedOff(true);
           close();
+          void refreshUser();
         } else {
           setError(toMessage(cause));
         }
@@ -359,12 +363,17 @@ export function ProfileRows(props: ProfileRowsProps) {
     }
 
     const needsReverify = sso.status === 'reverify';
+    const needsRelink = sso.status === 'relink';
+    const isOff = sso.status === 'disabled';
 
     return (
       <SettingsRow
         searchId="sso"
         leading={
-          <IconWell size={36} tone={needsReverify ? 'warning' : 'primary'}>
+          <IconWell
+            size={36}
+            tone={needsReverify || needsRelink ? 'warning' : isOff ? 'neutral' : 'primary'}
+          >
             <AppIcon id="shield-check" size={17} />
           </IconWell>
         }
@@ -381,10 +390,17 @@ export function ProfileRows(props: ProfileRowsProps) {
               })
         }
         control={
-          <Pill size="small" tone={needsReverify ? 'warning' : 'success'}>
+          <Pill
+            size="small"
+            tone={needsReverify || needsRelink ? 'warning' : isOff ? 'neutral' : 'success'}
+          >
             {needsReverify
               ? t('settings.profile.ssoReverify', 'Re-verify needed')
-              : t('settings.profile.ssoLinked', 'Linked')}
+              : needsRelink
+                ? t('settings.profile.ssoRelink', 'Waiting for the owner')
+                : isOff
+                  ? t('settings.profile.ssoOff', 'Turned off')
+                  : t('settings.profile.ssoLinked', 'Linked')}
           </Pill>
         }
       />
@@ -476,11 +492,22 @@ export function ProfileRows(props: ProfileRowsProps) {
           >
             {needsFreshSso ? (
               <Note tone="warning">
-                {t(
-                  'settings.password.freshSsoRequired',
-                  'Sign in via {{provider}} within the last 10 minutes before setting a local backup password.',
-                  { provider: sso.providerLabel },
-                )}
+                <span className="flex flex-col items-start gap-2">
+                  {t(
+                    'settings.password.freshSsoRequired',
+                    'Sign in via {{provider}} within the last 10 minutes before setting a local backup password.',
+                    { provider: sso.providerLabel },
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="compact"
+                    onClick={() => {
+                      void signOut();
+                    }}
+                  >
+                    {t('settings.password.signInAgain', 'Sign out and sign in again')}
+                  </Button>
+                </span>
               </Note>
             ) : null}
 

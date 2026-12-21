@@ -9446,7 +9446,8 @@
       "confirm": "Conferma password",
       "mismatch": "Le password non corrispondono.",
       "hybridNote": "Password locale di riserva attiva insieme a {{provider}}. Almeno dodici caratteri.",
-      "managedBySso": "Gestita da SSO"
+      "managedBySso": "Gestita da SSO",
+      "signInAgain": "Esci e accedi di nuovo"
     },
     "people": {
       "active": "Attivo",
@@ -9493,7 +9494,9 @@
       "ssoLinkedNote": "{{provider}} · Collegato dal proprietario della casa",
       "ssoReverifyNote": "{{provider}} · Collegato dal proprietario della casa. Accedi di nuovo tramite SSO per riverificare il tuo account.",
       "ssoLinked": "Collegato",
-      "ssoReverify": "Riverifica richiesta"
+      "ssoReverify": "Riverifica richiesta",
+      "ssoRelink": "In attesa del proprietario",
+      "ssoOff": "Disattivato"
     },
     "roles": {
       "people_many": "{{count}} persone",
@@ -9625,8 +9628,8 @@
       "turnOff": "Disattiva",
       "managedByOidc": "L'autenticazione a due fattori è gestita da {{provider}} ogni volta che accedi con SSO.",
       "viaProvider": "Tramite {{provider}}",
-      "ldapOnNote": "App di autenticazione (TOTP) attiva per il tuo account e soggetta ai criteri del tuo ruolo.",
-      "ldapOffNote": "Facoltativa, salvo diversa indicazione del tuo ruolo. Aggiungi un'app di autenticazione TOTP per una verifica aggiuntiva quando accedi tramite LDAP.",
+      "ldapOnNote": "A ogni accesso, dopo la password LDAP, ti viene chiesto un codice dell'app di autenticazione.",
+      "ldapOffNote": "Facoltativa. Aggiungi un'app di autenticazione per una verifica in più quando accedi tramite LDAP.",
       "qrLabel": "Codice QR per configurare l'app di autenticazione",
       "enabled": "Attiva"
     },
