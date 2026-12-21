@@ -710,6 +710,13 @@ describe('SsoDirectorySync', () => {
               profileFromDirectory: true,
             },
           ],
+          // Every directory user already has a row, so nobody is new.
+          [
+            { externalId: 'ext-owner' },
+            { externalId: 'ext-gone' },
+            { externalId: 'ext-restored' },
+            { externalId: 'ext-adminoff' },
+          ],
         ],
         users: [
           [
@@ -837,6 +844,7 @@ describe('SsoOidcCheck', () => {
             },
           ],
         ],
+        sso_access_groups: [[{ groupName: 'family', policy: 'auto' }]],
         sso_identities: [
           [
             {
@@ -870,9 +878,10 @@ describe('SsoOidcCheck', () => {
 
     const verifyRefreshToken = vi
       .fn()
-      .mockResolvedValueOnce({ status: 'ok', rotatedRefreshToken: 'rt-1-new' })
+      .mockResolvedValueOnce({ status: 'ok', rotatedRefreshToken: 'rt-1-new', groups: ['family'] })
       .mockResolvedValueOnce({ status: 'invalid_grant' })
-      .mockResolvedValueOnce({ status: 'invalid_grant' });
+      // Still a valid token, but no longer in any group the house lets in.
+      .mockResolvedValueOnce({ status: 'ok', groups: ['strangers'] });
 
     const checker = new SsoOidcCheck({
       db: mock.db,
@@ -906,5 +915,8 @@ describe('SsoOidcCheck', () => {
     expect(memberClose).toHaveBeenCalledOnce();
     expect(rejectUserTokensIssuedBefore).toHaveBeenCalledWith('u-member', now);
     expect(audits.filter((a) => a.action === 'sso.user_reverify')).toHaveLength(2);
+    expect(
+      audits.find((a) => a.action === 'sso.user_reverify' && a.resourceId === 'u-member')?.details,
+    ).toMatchObject({ reason: 'removed_from_groups' });
   });
 });

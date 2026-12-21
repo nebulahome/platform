@@ -49,6 +49,7 @@ import {
   loadAccessGroupRules,
   loadRoleMappingRules,
   loadSsoProvider,
+  provisionOrQueueIdentity,
   syncLinkedUserProfile,
 } from './provisioning.js';
 
@@ -1178,10 +1179,61 @@ export class SsoDirectorySync {
       Promise.resolve({ usersUpdated: 0, usersDeactivated: 0, hadPartialError: false }),
     );
 
+    // People new to the directory are created or queued now, not at their first sign-in. Anyone
+    // with a row already (linked, waiting, declined, relink) is left as it is.
+    const knownRows = await this.#options.db
+      .select({ externalId: schema.auth.ssoIdentities.externalId })
+      .from(schema.auth.ssoIdentities)
+      .where(eq(schema.auth.ssoIdentities.providerId, provider.id));
+    const known = new Set(knownRows.map((row) => row.externalId));
+    const arrivals = await directoryUsers
+      .filter((dirUser) => !dirUser.isDisabled && !known.has(dirUser.externalId))
+      .reduce<Promise<{ created: number; pending: number; hadPartialError: boolean }>>(
+        async (chain, dirUser) => {
+          const acc = await chain;
+
+          try {
+            const outcome = await provisionOrQueueIdentity(this.#options, {
+              provider,
+              profile: {
+                externalId: dirUser.externalId,
+                externalUsername: dirUser.username,
+                email: dirUser.email,
+                emailVerified: dirUser.email !== null,
+                displayName: dirUser.displayName,
+                groups: dirUser.groups,
+                avatar: dirUser.avatar,
+              },
+              accessGroups,
+              roleMappings,
+              rolesById,
+              traceId,
+            });
+
+            if (outcome.outcome === 'authenticated' && outcome.created) {
+              acc.created += 1;
+            } else if (outcome.outcome === 'pending_approval') {
+              acc.pending += 1;
+            }
+          } catch (error: unknown) {
+            acc.hadPartialError = true;
+            this.#options.logger.warn(
+              { err: error, externalId: dirUser.externalId },
+              'Failed to create one new LDAP directory user',
+            );
+          }
+
+          return acc;
+        },
+        Promise.resolve({ created: 0, pending: 0, hadPartialError: false }),
+      );
+
     const summary: SsoLastSyncResult = {
-      outcome: stats.hadPartialError ? 'partial' : 'ok',
+      outcome: stats.hadPartialError || arrivals.hadPartialError ? 'partial' : 'ok',
       finishedAt: now,
       usersSeen: directoryUsers.length,
+      usersCreated: arrivals.created,
+      usersPending: arrivals.pending,
       usersUpdated: stats.usersUpdated,
       usersDeactivated: stats.usersDeactivated,
       groupsSeen: groupCounts.size,
@@ -1204,6 +1256,8 @@ export class SsoDirectorySync {
         kind: 'ldap',
         outcome: summary.outcome,
         usersSeen: summary.usersSeen,
+        usersCreated: summary.usersCreated,
+        usersPending: summary.usersPending,
         usersUpdated: summary.usersUpdated,
         usersDeactivated: summary.usersDeactivated,
         groupsSeen: summary.groupsSeen,
@@ -1326,9 +1380,13 @@ export class SsoOidcCheck {
       .select({
         id: schema.auth.ssoIdentities.id,
         userId: schema.auth.ssoIdentities.userId,
+        externalId: schema.auth.ssoIdentities.externalId,
         providerRefreshToken: schema.auth.ssoIdentities.providerRefreshToken,
         roleKey: schema.auth.roles.key,
+        roleId: schema.auth.users.roleId,
         username: schema.auth.users.username,
+        displayName: schema.auth.users.displayName,
+        email: schema.auth.users.email,
       })
       .from(schema.auth.ssoIdentities)
       .innerJoin(schema.auth.users, eq(schema.auth.users.id, schema.auth.ssoIdentities.userId))
@@ -1340,6 +1398,12 @@ export class SsoOidcCheck {
           isNull(schema.auth.users.deletedAt),
         ),
       );
+
+    const [accessGroups, roleMappings, rolesById] = await Promise.all([
+      loadAccessGroupRules(this.#options.db, provider.id),
+      loadRoleMappingRules(this.#options.db, provider.id),
+      loadRolesById(this.#options.db),
+    ]);
 
     /** Counters accumulated while verifying stored OIDC refresh tokens sequentially. */
     type CheckStats = {
@@ -1359,9 +1423,50 @@ export class SsoOidcCheck {
           runtime,
           identity.providerRefreshToken,
           this.#options.secretsKey,
+          identity.externalId,
         );
+        const targetUserId = identity.userId;
+        // Taken out of every allowed group at the provider: out now, as at the next sign-in.
+        const lostAccess =
+          check.status === 'ok' &&
+          check.groups !== null &&
+          identity.roleKey !== 'owner' &&
+          evaluateGroupAccess({
+            providerKind: 'oidc',
+            defaultAccessPolicy: provider.defaultAccessPolicy,
+            accessGroups,
+            userGroups: check.groups,
+          }) === 'blocked';
 
-        if (check.status === 'ok') {
+        if (check.status === 'ok' && !lostAccess) {
+          const groups = check.groups;
+
+          if (groups !== null) {
+            await this.#options.db.transaction(async (tx) => {
+              await syncLinkedUserProfile(tx, {
+                providerKind: 'oidc',
+                user: { ...identity, id: targetUserId },
+                profileFromDirectory: false,
+                profile: {
+                  externalId: identity.externalId,
+                  externalUsername: null,
+                  email: null,
+                  emailVerified: false,
+                  displayName: null,
+                  groups,
+                },
+                roleMappings,
+                defaultRoleId: provider.defaultRoleId,
+                rolesById,
+                now,
+              });
+              await tx
+                .update(schema.auth.ssoIdentities)
+                .set({ groups: [...groups] })
+                .where(eq(schema.auth.ssoIdentities.id, identity.id));
+            });
+          }
+
           const nextToken =
             check.rotatedRefreshToken !== undefined
               ? sealSecret(check.rotatedRefreshToken, this.#options.secretsKey)
@@ -1386,7 +1491,6 @@ export class SsoOidcCheck {
         }
 
         const isOwner = identity.roleKey === 'owner';
-        const targetUserId = identity.userId;
 
         const revokedSessionIds = await this.#options.db.transaction(async (tx) => {
           await tx
@@ -1459,6 +1563,7 @@ export class SsoOidcCheck {
             username: identity.username,
             isOwner,
             revokedSessions: revokedSessionIds.length,
+            reason: lostAccess ? 'removed_from_groups' : 'invalid_grant',
           },
         });
 

@@ -9,9 +9,11 @@
 import type { FastifyInstance } from 'fastify';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { UpstreamError } from '@nebulahome/contracts';
 import { sealSecret, secretsKeyFrom } from '@nebulahome/db';
 
 import type * as PasswordModule from '../auth/password.js';
+import { LdapClientService } from '../services/sso/ldap.js';
 import { LDAP_PRESETS } from '../services/sso/presets.js';
 import {
   ENVIRONMENT,
@@ -74,6 +76,7 @@ function spentToken(spentMsAgo: number): Record<string, unknown> {
 let server: FastifyInstance | undefined;
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   stopHub();
   await server?.close();
   server = undefined;
@@ -146,6 +149,24 @@ describe('signing in', () => {
     expect(response.json()).toMatchObject({
       error: { message: 'Username or password is not correct' },
     });
+
+    // A directory that does not answer is reported as such, for any name.
+    await server.close();
+    vi.spyOn(LdapClientService.prototype, 'verifyUserCredentials').mockRejectedValue(
+      new UpstreamError('LDAP directory lookup failed', {
+        details: { reason: 'provider_unreachable' },
+      }),
+    );
+    server = await buildTestServer(true, databaseAnswering([], [ldapProvider]));
+
+    const down = await server.inject({
+      method: 'POST',
+      url: '/api/v1/auth/login',
+      payload: { username: 'nobody', password: 'a real password' },
+    });
+
+    expect(down.statusCode).toBe(401);
+    expect(down.json()).toMatchObject({ error: { details: { reason: 'provider_unreachable' } } });
   });
 });
 

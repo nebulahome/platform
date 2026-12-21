@@ -688,4 +688,51 @@ describe('LDAP activation, sign-in, security limits, and directory sync', () => 
     expect(resumed.isEnabled).toBe(true);
     expect(resumed.pausedReason).toBeNull();
   });
+
+  it('creates new directory people in allowed groups and queues the ones that need approval', async () => {
+    const newAuto = `lnew-auto-${slug}`;
+    const newWait = `lnew-wait-${slug}`;
+
+    for (const [username, groups] of [
+      [newAuto, ['family']],
+      [newWait, ['guests']],
+    ] as const) {
+      directory.set(username, {
+        dn: `uid=${username},ou=users,dc=example,dc=local`,
+        externalId: `uuid-${username}`,
+        username,
+        email: `${username}@example.test`,
+        displayName: username,
+        password: USER_PASS,
+        groups: [...groups],
+        isDisabled: false,
+      });
+    }
+
+    const synced = await harness.request({ method: 'POST', path: '/sso/sync', bearer: ownerToken });
+    expect(synced.status).toBe(200);
+    const summary = ssoLastSyncResultSchema.parse(synced.body);
+    expect(summary.usersCreated).toBe(1);
+    expect(summary.usersPending).toBe(1);
+
+    const [created] = await harness.db
+      .select({ id: schema.auth.users.id, passwordHash: schema.auth.users.passwordHash })
+      .from(schema.auth.users)
+      .where(eq(schema.auth.users.username, newAuto));
+    expect(created?.passwordHash).toBe('');
+    createdUserIds.push(created?.id ?? '');
+
+    const [waiting] = await harness.db
+      .select({ status: schema.auth.ssoIdentities.status })
+      .from(schema.auth.ssoIdentities)
+      .where(eq(schema.auth.ssoIdentities.externalId, `uuid-${newWait}`));
+    expect(waiting?.status).toBe('pending');
+
+    // A second sync finds both rows and creates nothing again.
+    const again = ssoLastSyncResultSchema.parse(
+      (await harness.request({ method: 'POST', path: '/sso/sync', bearer: ownerToken })).body,
+    );
+    expect(again.usersCreated).toBe(0);
+    expect(again.usersPending).toBe(0);
+  });
 });

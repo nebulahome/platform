@@ -37,6 +37,7 @@ import {
   type SessionUser,
   type SessionUserSso,
   type SupportedLocale,
+  UpstreamError,
 } from '@nebulahome/contracts';
 import { isSealed, schema, sealSecret } from '@nebulahome/db';
 
@@ -667,62 +668,64 @@ export function registerAuthRoutes(environment: RouteEnvironment, context: ApiCo
             throw new AuthenticationError(REJECTED);
           }
 
+          // Anything the check refuses before asking (an empty password) reads as a wrong password.
+          let result: Awaited<ReturnType<typeof context.sso.ldap.verifyUserCredentials>> = {
+            ok: false,
+            reason: 'invalid_credentials',
+          };
+
           try {
             const runtime = openLdapRuntimeConfig(provider.config, context.secretsKey);
-            const result = await context.sso.ldap.verifyUserCredentials(
+            result = await context.sso.ldap.verifyUserCredentials(
               runtime,
               { by: 'username', value: route.body.username },
               route.body.password,
             );
-
-            if (result.ok) {
-              context.sso.unknownUsers.reset(route.body.username);
-
-              return await completeLdapLogin(context, provider, result.user, route.body.password, {
+          } catch (error: unknown) {
+            // The directory did not answer: the same for every name, so it says nothing about this one.
+            if (error instanceof UpstreamError) {
+              await context.audit.record({
+                action: 'sso.login_failure',
+                resourceType: 'user',
+                result: 'failure',
+                actorLabel: route.body.username,
                 ipAddress,
                 userAgent,
                 traceId: route.request.traceId,
-                usernameAttempt: route.body.username,
+                details: { kind: 'ldap', reason: 'provider_unreachable' },
+              });
+
+              throw new AuthenticationError('The identity provider could not be reached', {
+                details: { reason: 'provider_unreachable' },
               });
             }
-
-            context.sso.unknownUsers.recordFailure(route.body.username);
-            await verifyAgainstDecoy(route.body.password);
-            await context.audit.record({
-              action: 'sso.login_failure',
-              resourceType: 'user',
-              result: 'failure',
-              actorLabel: route.body.username,
-              ipAddress,
-              userAgent,
-              traceId: route.request.traceId,
-              details: { kind: 'ldap', reason: 'invalid_credentials' },
-            });
-
-            throw new AuthenticationError(REJECTED);
-          } catch (error: unknown) {
-            if (
-              error instanceof AuthenticationError &&
-              error.details['reason'] !== 'invalid_credentials' &&
-              (error.details['reason'] !== undefined || error.message !== REJECTED)
-            ) {
-              throw error;
-            }
-
-            await verifyAgainstDecoy(route.body.password);
-            await context.audit.record({
-              action: 'auth.login',
-              resourceType: 'user',
-              result: 'failure',
-              actorLabel: route.body.username,
-              ipAddress,
-              userAgent,
-              traceId: route.request.traceId,
-              details: { reason: 'unknown_user' },
-            });
-
-            throw new AuthenticationError(REJECTED);
           }
+
+          if (result.ok) {
+            context.sso.unknownUsers.reset(route.body.username);
+
+            return completeLdapLogin(context, provider, result.user, route.body.password, {
+              ipAddress,
+              userAgent,
+              traceId: route.request.traceId,
+              usernameAttempt: route.body.username,
+            });
+          }
+
+          context.sso.unknownUsers.recordFailure(route.body.username);
+          await verifyAgainstDecoy(route.body.password);
+          await context.audit.record({
+            action: 'sso.login_failure',
+            resourceType: 'user',
+            result: 'failure',
+            actorLabel: route.body.username,
+            ipAddress,
+            userAgent,
+            traceId: route.request.traceId,
+            details: { kind: 'ldap', reason: 'invalid_credentials' },
+          });
+
+          throw new AuthenticationError(REJECTED);
         }
 
         // The work is done anyway, so that a missing account and a wrong password take the same

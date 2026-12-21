@@ -8,8 +8,10 @@
  * UserInfo subject matching, mandatory refresh tokens, and zero fetching of OIDC `picture` URLs.
  */
 import type { X509Certificate } from 'node:crypto';
+import { lookup as dnsLookup, type LookupAddress, type LookupOptions } from 'node:dns';
 import { request as httpRequest, type ClientRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
+import { BlockList, isIP } from 'node:net';
 import { TLSSocket } from 'node:tls';
 
 import { decodeProtectedHeader } from 'jose';
@@ -277,6 +279,9 @@ export type OidcRefreshCheckResult =
 
       /** Newly rotated refresh token, when the provider issued one. */
       readonly rotatedRefreshToken?: string;
+
+      /** The groups the provider sends now, or `null` when this answer carries no groups claim. */
+      readonly groups: readonly string[] | null;
     }
   | {
       /** The provider rejected the token with `invalid_grant` (user revoked or disabled). */
@@ -608,6 +613,80 @@ export class OidcFlowStore {
   }
 }
 
+/** Where plain http may go: private, loopback, link-local and carrier-grade (VPN) addresses. */
+const LAN_ADDRESSES = new BlockList();
+
+LAN_ADDRESSES.addSubnet('10.0.0.0', 8, 'ipv4');
+LAN_ADDRESSES.addSubnet('172.16.0.0', 12, 'ipv4');
+LAN_ADDRESSES.addSubnet('192.168.0.0', 16, 'ipv4');
+LAN_ADDRESSES.addSubnet('127.0.0.0', 8, 'ipv4');
+LAN_ADDRESSES.addSubnet('169.254.0.0', 16, 'ipv4');
+LAN_ADDRESSES.addSubnet('100.64.0.0', 10, 'ipv4');
+LAN_ADDRESSES.addAddress('::1', 'ipv6');
+LAN_ADDRESSES.addSubnet('fc00::', 7, 'ipv6');
+LAN_ADDRESSES.addSubnet('fe80::', 10, 'ipv6');
+
+/**
+ * Tells whether an address belongs to the local network, reading IPv4-mapped IPv6 as IPv4.
+ *
+ * @param address - An IP address.
+ * @returns True for a LAN address.
+ */
+export function isLanAddress(address: string): boolean {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/iu.exec(address)?.[1];
+
+  if (mapped !== undefined) {
+    return LAN_ADDRESSES.check(mapped, 'ipv4');
+  }
+
+  const family = isIP(address);
+
+  return family !== 0 && LAN_ADDRESSES.check(address, family === 6 ? 'ipv6' : 'ipv4');
+}
+
+/**
+ * A `dns.lookup` that answers only addresses on the local network, used for plain http: checked
+ * when the socket connects, so a name cannot resolve to the internet after it was validated.
+ *
+ * @param hostname - The name to resolve.
+ * @param options - Lookup options from the http stack.
+ * @param callback - Receives the addresses, or an error when any of them is outside the LAN.
+ */
+function lanOnlyLookup(
+  hostname: string,
+  options: LookupOptions,
+  callback: (
+    error: NodeJS.ErrnoException | null,
+    address: string | LookupAddress[],
+    family?: number,
+  ) => void,
+): void {
+  dnsLookup(hostname, { ...options, all: true }, (error, addresses) => {
+    if (error !== null) {
+      callback(error, []);
+
+      return;
+    }
+
+    if (addresses.length === 0 || !addresses.every((entry) => isLanAddress(entry.address))) {
+      const refused: NodeJS.ErrnoException = new Error(
+        'Plain http is allowed only to addresses on the local network',
+      );
+      refused.code = 'ENOTLAN';
+      callback(refused, []);
+
+      return;
+    }
+
+    if (options.all === true) {
+      callback(null, addresses);
+    } else {
+      const [first] = addresses;
+      callback(null, first?.address ?? '', first?.family);
+    }
+  });
+}
+
 /**
  * Validates that an OIDC endpoint URL uses HTTPS (or HTTP when explicitly permitted) with no
  * embedded userinfo credentials.
@@ -616,7 +695,7 @@ export class OidcFlowStore {
  * @param label - Human-readable endpoint label for error details.
  * @param allowInsecureHttp - Whether unencrypted `http://` URLs are explicitly allowed.
  * @returns The parsed URL instance.
- * @throws {ValidationError} When the URL is invalid, contains credentials, or violates transport rules.
+ * @throws {ValidationError} When the URL is invalid, contains credentials, or violates transport rules (http off the LAN).
  */
 function assertEndpointUrl(rawUrl: string, label: string, allowInsecureHttp = false): URL {
   let parsed: URL;
@@ -641,6 +720,15 @@ function assertEndpointUrl(rawUrl: string, label: string, allowInsecureHttp = fa
   }
 
   if (parsed.protocol === 'http:' && allowInsecureHttp) {
+    // A literal address never reaches the lookup, so it is checked here; names are at connect.
+    const host = parsed.hostname.replace(/^\[(.*)\]$/u, '$1');
+
+    if (isIP(host) !== 0 && !isLanAddress(host)) {
+      throw new ValidationError(`OIDC ${label} over http must be on the local network`, {
+        details: { reason: 'http_not_lan', endpoint: label },
+      });
+    }
+
     return parsed;
   }
 
@@ -1079,6 +1167,7 @@ function createTlsCustomFetch(
                 method: options.method,
                 headers: outgoingHeaders,
                 timeout: timeoutMs,
+                lookup: lanOnlyLookup,
               },
               onResponse,
             )
@@ -1693,12 +1782,14 @@ export class OidcClientService {
    * @param config - Runtime OIDC configuration.
    * @param sealedRefreshToken - Sealed `{ $sealed: "v1:..." }` refresh token stored in Postgres.
    * @param secretsKey - 32-byte `NEBULA_SECRETS_KEY` buffer.
-   * @returns Verification outcome and any rotated refresh token issued by the provider.
+   * @param expectedSubject - The identity's `sub`, so UserInfo can be read for its groups.
+   * @returns Verification outcome, any rotated refresh token, and the groups sent now.
    */
   public async verifyRefreshToken(
     config: OidcRuntimeConfig,
     sealedRefreshToken: SealedValue | JsonObject | null | undefined,
     secretsKey: Buffer,
+    expectedSubject?: string,
   ): Promise<OidcRefreshCheckResult> {
     if (!isSealed(sealedRefreshToken)) {
       return { status: 'invalid_grant' };
@@ -1725,14 +1816,71 @@ export class OidcClientService {
       }
 
       const rotated = readRefreshToken(tokens);
+      const groups = await this.#readRefreshedGroups(
+        config,
+        configuration,
+        tokens,
+        expectedSubject,
+      );
 
-      return rotated !== null ? { status: 'ok', rotatedRefreshToken: rotated } : { status: 'ok' };
+      return rotated !== null
+        ? { status: 'ok', rotatedRefreshToken: rotated, groups }
+        : { status: 'ok', groups };
     } catch (error: unknown) {
       if (error instanceof client.ResponseBodyError && error.error === 'invalid_grant') {
         return { status: 'invalid_grant' };
       }
 
       return { status: 'unreachable', error: sanitizeProtocolError(error) };
+    }
+  }
+
+  /**
+   * Reads the groups a refreshed answer carries, from its ID token or else from UserInfo.
+   *
+   * Some providers put groups only in the sign-in token: an answer without the claim says nothing
+   * about membership, so it reads as `null` rather than as no groups at all.
+   *
+   * @param config - Runtime OIDC config.
+   * @param configuration - Discovered client configuration.
+   * @param tokens - The refresh grant's answer.
+   * @param expectedSubject - The identity's `sub`, which UserInfo must match.
+   * @returns The groups, or `null` when neither source names any.
+   */
+  async #readRefreshedGroups(
+    config: OidcRuntimeConfig,
+    configuration: client.Configuration,
+    tokens: Awaited<ReturnType<typeof client.refreshTokenGrant>>,
+    expectedSubject: string | undefined,
+  ): Promise<readonly string[] | null> {
+    const groupsClaim = config.groupsClaim ?? 'groups';
+    const idClaims = tokens.claims() ?? {};
+
+    if (readNestedClaim(idClaims, groupsClaim) !== undefined) {
+      return extractGroups(idClaims, null, groupsClaim);
+    }
+
+    if (
+      expectedSubject === undefined ||
+      configuration.serverMetadata().userinfo_endpoint === undefined ||
+      typeof tokens.access_token !== 'string' ||
+      tokens.access_token.length === 0
+    ) {
+      return null;
+    }
+
+    try {
+      const userInfo = await client.fetchUserInfo(
+        configuration,
+        tokens.access_token,
+        expectedSubject,
+      );
+
+      return readNestedClaim(userInfo, groupsClaim) === undefined
+        ? null
+        : extractGroups({}, userInfo, groupsClaim);
+    } catch {
+      return null;
     }
   }
 

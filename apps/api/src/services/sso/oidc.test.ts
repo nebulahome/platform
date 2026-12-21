@@ -21,7 +21,7 @@ import {
 import { sealSecret, secretsKeyFrom } from '@nebulahome/db';
 
 import { randomToken, sha256Hex } from './crypto.js';
-import { OidcClientService, OidcFlowStore, type OidcRuntimeConfig } from './oidc.js';
+import { OidcClientService, OidcFlowStore, isLanAddress, type OidcRuntimeConfig } from './oidc.js';
 
 function derLen(length: number): Buffer {
   if (length < 0x80) {
@@ -841,6 +841,7 @@ describe('sso/oidc', () => {
     expect(await service.verifyRefreshToken(makeConfig(), sealed, TEST_SECRETS_KEY)).toEqual({
       status: 'ok',
       rotatedRefreshToken: 'rt-rotated',
+      groups: null,
     });
 
     behavior = { refreshResponse: { kind: 'invalid_grant' } };
@@ -853,5 +854,26 @@ describe('sso/oidc', () => {
     expect(outage.status).toBe('unreachable');
 
     behavior = {};
+  });
+});
+
+describe('isLanAddress', () => {
+  it('lets plain http reach the local network and VPN ranges only', () => {
+    for (const address of [
+      '192.168.1.10',
+      '10.0.0.5',
+      '172.20.1.1',
+      '127.0.0.1',
+      '100.100.1.1',
+      '::1',
+      'fd00::1',
+      '::ffff:192.168.1.10',
+    ]) {
+      expect(isLanAddress(address)).toBe(true);
+    }
+
+    for (const address of ['8.8.8.8', '172.32.0.1', '2001:4860::8888', '::ffff:8.8.8.8', 'idp']) {
+      expect(isLanAddress(address)).toBe(false);
+    }
   });
 });
