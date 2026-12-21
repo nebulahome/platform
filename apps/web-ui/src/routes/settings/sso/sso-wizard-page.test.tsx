@@ -18,6 +18,48 @@ import {
 } from '@/settings/api';
 
 import { SsoWizardPage } from './wizard/sso-wizard-page';
+import type * as StepVerifyModule from './wizard/step-verify';
+
+// The OIDC test sign-in opens the provider in a window; here it has just passed, refresh token
+// included, so the wizard lets the owner go on. The LDAP directory step stays the real one.
+vi.mock('@/routes/settings/sso/wizard/step-verify', async (importOriginal) => {
+  const real = await importOriginal<typeof StepVerifyModule>();
+  const { createElement, useEffect } = await import('react');
+
+  return {
+    /**
+     * Draws the real step and reports a passed OIDC test once.
+     *
+     * @param props - The step's props.
+     * @returns The step.
+     */
+    // eslint-disable-next-line @typescript-eslint/naming-convention -- a component's export
+    StepVerify: (props: Parameters<typeof real.StepVerify>[0]) => {
+      const { state, onChange } = props;
+
+      useEffect(() => {
+        if (state.kind === 'oidc' && state.oidcTestResult === null) {
+          onChange({
+            oidcTestResult: {
+              status: 'passed',
+              sub: 'sub-1',
+              email: null,
+              emailVerified: null,
+              groups: [],
+              hasRefreshToken: true,
+              signingAlg: 'RS256',
+              kid: null,
+              latencyMs: 10,
+              error: null,
+            },
+          });
+        }
+      }, [state, onChange]);
+
+      return createElement(real.StepVerify, props);
+    },
+  };
+});
 
 vi.mock('@/settings/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
@@ -199,6 +241,17 @@ describe('SsoWizardPage', () => {
     if (submitted?.config.kind === 'oidc') {
       expect(submitted.config.issuer).toBe('https://new.casa.lan/realms/home');
     }
+    // The house's choice on local passwords goes along with the switch.
+    expect(submitted?.allowLocalCredentials).toBe(MOCK_ACTIVE_PROVIDER.allowLocalCredentials);
+  });
+
+  it('lets the owner switch to the other protocol', async () => {
+    renderWizard('?mode=switch&kind=oidc');
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'LDAP / Active Directory' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to connect' }));
+    expect(screen.getByRole('button', { name: 'Choose directory' })).toBeTruthy();
   });
 
   it('supports LDAP preset selection, directory preview, and hides Change protocol', async () => {

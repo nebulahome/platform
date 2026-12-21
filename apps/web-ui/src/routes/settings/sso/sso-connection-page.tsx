@@ -37,6 +37,7 @@ import {
 import { PasswordField } from '@/components/password-field';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
+import { UnsavedGuard } from '@/lib/use-unsaved-guard';
 import { SettingsPage, SettingsRow, SettingsSection } from '@/routes/settings/settings-ui';
 import { CaCertModal } from '@/routes/settings/sso/ca-cert-modal';
 import {
@@ -986,6 +987,13 @@ export function SsoConnectionPage() {
         }}
       />
       <PasswordConfirmModal {...confirm.modalProps} />
+      <UnsavedGuard
+        isDirty={isEditing && isDirty}
+        note={t(
+          'settings.sso.unsaved.connection',
+          'Your changes to the connection are not saved yet.',
+        )}
+      />
     </SettingsPage>
   );
 }

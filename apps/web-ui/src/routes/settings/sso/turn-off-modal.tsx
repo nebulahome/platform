@@ -107,15 +107,18 @@ export function TurnOffSsoModal(props: TurnOffSsoModalProps) {
             ...(confirmPassword === undefined ? {} : { confirmPassword }),
           });
 
+          // The passwords are in state before anything is read again, so they are shown once.
+          if (response.oneTimePasswords.length > 0) {
+            setGeneratedPasswords(response.oneTimePasswords);
+            setStep('passwords');
+          }
+
           await Promise.all([
             queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.sso }),
             queryClient.invalidateQueries({ queryKey: SETTINGS_QUERY_KEYS.users }),
           ]);
 
-          if (response.oneTimePasswords.length > 0) {
-            setGeneratedPasswords(response.oneTimePasswords);
-            setStep('passwords');
-          } else {
+          if (response.oneTimePasswords.length === 0) {
             toast.success({
               title: t('settings.sso.turnOff.doneToast', 'SSO turned off'),
               message: t(

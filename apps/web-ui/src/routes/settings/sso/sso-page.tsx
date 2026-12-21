@@ -32,6 +32,7 @@ import {
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
+import { UnsavedGuard } from '@/lib/use-unsaved-guard';
 import {
   HeroCard,
   SettingsNote,
@@ -129,6 +130,20 @@ export function SsoPage() {
     relink: 0,
   };
 
+  // Kept across the page's switch to its "off" view, which turning off causes: the passwords it
+  // makes are shown once, in this dialog, after the overview already reads SSO as off. Both views
+  // return it as the second child of a fragment, so React keeps the same dialog.
+  const turnOffModal =
+    isTurnOffOpen && provider !== null ? (
+      <TurnOffSsoModal
+        isOpen={isTurnOffOpen}
+        providerLabel={provider.label}
+        onClose={() => {
+          setTurnOffOpen(false);
+        }}
+      />
+    ) : null;
+
   if (overviewQuery.isPending) {
     return (
       <SettingsPage path="/settings/people/sso">
@@ -201,32 +216,35 @@ export function SsoPage() {
     };
 
     return (
-      <SettingsPage
-        path="/settings/people/sso"
-        badge={<Badge tone="neutral">{t('settings.sso.status.off', 'Off')}</Badge>}
-      >
-        {provider === null ? null : (
-          <Note
-            tone="neutral"
-            action={
-              <Button size="compact" isBusy={confirm.isPending} onClick={handleReenable}>
-                <AppIcon id="power" size={14} />
-                {t('settings.sso.reenable.action', 'Re-enable {{provider}}', {
-                  provider: provider.label,
-                })}
-              </Button>
-            }
-          >
-            {t(
-              'settings.sso.reenable.banner',
-              '{{provider}} is currently turned off. You can re-enable it with its saved settings or set up a different provider below.',
-              { provider: provider.label },
-            )}
-          </Note>
-        )}
-        <SsoProtocolCards defaultKind={provider?.kind ?? 'oidc'} />
-        <PasswordConfirmModal {...confirm.modalProps} />
-      </SettingsPage>
+      <>
+        <SettingsPage
+          path="/settings/people/sso"
+          badge={<Badge tone="neutral">{t('settings.sso.status.off', 'Off')}</Badge>}
+        >
+          {provider === null ? null : (
+            <Note
+              tone="neutral"
+              action={
+                <Button size="compact" isBusy={confirm.isPending} onClick={handleReenable}>
+                  <AppIcon id="power" size={14} />
+                  {t('settings.sso.reenable.action', 'Re-enable {{provider}}', {
+                    provider: provider.label,
+                  })}
+                </Button>
+              }
+            >
+              {t(
+                'settings.sso.reenable.banner',
+                '{{provider}} is currently turned off. You can re-enable it with its saved settings or set up a different provider below.',
+                { provider: provider.label },
+              )}
+            </Note>
+          )}
+          <SsoProtocolCards defaultKind={provider?.kind ?? 'oidc'} />
+          <PasswordConfirmModal {...confirm.modalProps} />
+        </SettingsPage>
+        {turnOffModal}
+      </>
     );
   }
 
@@ -428,287 +446,291 @@ export function SsoPage() {
       </>
     );
 
+  // A fragment like the "off" view's, so the turn-off dialog keeps its place, and its state.
   return (
-    <SettingsPage
-      path="/settings/people/sso"
-      badge={
-        isInOutage ? (
-          <Badge tone="danger">{t('settings.sso.status.unreachable', 'Unreachable')}</Badge>
-        ) : (
-          <Badge tone="success">{t('settings.sso.status.active', 'Active')}</Badge>
-        )
-      }
-    >
-      <HeroCard
-        tone={isInOutage ? 'danger' : 'primary'}
-        leading={
-          <IconWell size={44} tone={isInOutage ? 'danger' : 'primary'}>
-            <AppIcon
-              id={isInOutage ? 'shield-alert' : isLdap ? 'building-2' : 'shield-check'}
-              size={22}
-            />
-          </IconWell>
-        }
-        title={
-          <>
-            <span>{provider.label}</span>
-            {isInOutage ? (
-              <Pill tone="danger" size="small">
-                {t('settings.sso.status.notAnswering', 'Not answering')}
-              </Pill>
-            ) : (
-              <Pill tone="success" size="small">
-                {t('settings.sso.status.connected', 'Connected')}
-              </Pill>
-            )}
-            <Badge
-              tone={isInOutage ? 'neutral' : isOidcPlainHttp ? 'warning' : 'accent'}
-              size="small"
-            >
-              {isLdap
-                ? provider.config.kind === 'ldap' && provider.config.security === 'starttls'
-                  ? t('settings.sso.protocols.starttls', 'LDAP · StartTLS')
-                  : t('settings.sso.protocols.ldaps', 'LDAPS · TLS')
-                : isOidcPlainHttp
-                  ? t('settings.sso.protocols.oidcHttp', 'OIDC · HTTP')
-                  : t('settings.sso.protocols.oidcHttps', 'OIDC · HTTPS')}
-            </Badge>
-          </>
-        }
-        subtitle={heroSubtitle}
-        actions={
+    <>
+      <SettingsPage
+        path="/settings/people/sso"
+        badge={
           isInOutage ? (
-            <Button
-              variant="ghost"
-              size="compact"
-              isBusy={syncMutation.isPending}
-              onClick={() => {
-                syncMutation.mutate();
-              }}
-            >
-              <AppIcon id="refresh-cw" size={14} />
-              {t('settings.sso.outage.checkNow', 'Check now')}
-            </Button>
-          ) : isLdap ? (
-            <Button
-              variant="ghost"
-              size="compact"
-              isBusy={syncMutation.isPending}
-              onClick={() => {
-                syncMutation.mutate();
-              }}
-            >
-              <AppIcon id="refresh-cw" size={14} />
-              {t('settings.sso.overview.syncNow', 'Sync now')}
-            </Button>
+            <Badge tone="danger">{t('settings.sso.status.unreachable', 'Unreachable')}</Badge>
           ) : (
-            <Button
-              variant="ghost"
-              size="compact"
-              onClick={() => {
-                setTestOpen(true);
-              }}
-            >
-              <AppIcon id="flask-conical" size={14} />
-              {t('settings.sso.overview.testSignIn', 'Test sign-in')}
-            </Button>
+            <Badge tone="success">{t('settings.sso.status.active', 'Active')}</Badge>
           )
         }
-        {...(isInOutage
-          ? {
-              children: (
-                <div className="mt-3 border-t border-border pt-3 text-ui-sm text-foreground">
-                  {t(
-                    'settings.sso.outage.detail',
-                    'All {{count}} SSO accounts are blocked until {{provider}} answers (including hybrid local passwords). You (Owner) and local-only accounts can still sign in.',
-                    { count: counts.linked, provider: provider.label },
-                  )}
-                </div>
-              ),
-            }
-          : {})}
-      />
-
-      <SettingsSection label={t('settings.sso.nav.section', 'Settings')} isBare>
-        <RowList>
-          <ListRow
-            icon={<AppIcon id="plug" size={17} />}
-            title={t('settings.sso.nav.connection', 'Connection')}
-            subtitle={connectionSummary}
-            hasChevron
-            wrap={(className, parts) => (
-              <Link to="/settings/people/sso/connection" className={className}>
-                {parts}
-              </Link>
-            )}
-          />
-          <ListRow
-            icon={<AppIcon id="sliders-horizontal" size={17} />}
-            title={t('settings.sso.nav.access', 'Access')}
-            subtitle={accessSummary}
-            hasChevron
-            wrap={(className, parts) => (
-              <Link to="/settings/people/sso/access" className={className}>
-                {parts}
-              </Link>
-            )}
-          />
-          <ListRow
-            icon={<AppIcon id="shield" size={17} />}
-            title={t('settings.sso.nav.roles', 'Roles')}
-            subtitle={rolesSummary}
-            {...(rolesData === undefined
-              ? {}
-              : {
-                  trailing: (
-                    <CountTag tone={mappedCount > 0 ? 'accent' : 'neutral'}>
-                      {mappedCount > 0 ? mappedCount : t('settings.sso.status.off', 'Off')}
-                    </CountTag>
-                  ),
-                })}
-            hasChevron
-            wrap={(className, parts) => (
-              <Link to="/settings/people/sso/roles" className={className}>
-                {parts}
-              </Link>
-            )}
-          />
-          <ListRow
-            icon={<AppIcon id="clock" size={17} />}
-            title={t('settings.sso.nav.activity', 'Activity')}
-            subtitle={
-              isInOutage && outageSince !== null
-                ? t(
-                    'settings.sso.activity.outageSub',
-                    'Provider currently unreachable · outage started {{time}}',
-                    { time: formatShortTime(outageSince, i18n.language) },
-                  )
-                : uptimeText
-            }
-            trailing={<UptimeStrip buckets={provider.health.buckets} size="mini" />}
-            hasChevron
-            wrap={(className, parts) => (
-              <Link to="/settings/people/sso/activity" className={className}>
-                {parts}
-              </Link>
-            )}
-          />
-        </RowList>
-      </SettingsSection>
-
-      <SettingsSection label={t('settings.sso.hybrid.section', 'Passwords')}>
-        <SettingsRow
+      >
+        <HeroCard
+          tone={isInOutage ? 'danger' : 'primary'}
           leading={
-            <IconWell size={36} tone="neutral">
-              <AppIcon id="key-round" size={17} />
+            <IconWell size={44} tone={isInOutage ? 'danger' : 'primary'}>
+              <AppIcon
+                id={isInOutage ? 'shield-alert' : isLdap ? 'building-2' : 'shield-check'}
+                size={22}
+              />
             </IconWell>
           }
-          title={t('settings.sso.hybrid.title', 'Allow local passwords for SSO accounts')}
-          note={t(
-            'settings.sso.hybrid.note',
-            'Lets SSO users add a local password after a fresh SSO sign-in. Blocked automatically if {{provider}} disables them or goes offline.',
-            { provider: provider.label },
-          )}
-          control={
-            <Switch
-              label={t('settings.sso.hybrid.title', 'Allow local passwords for SSO accounts')}
-              isOn={currentHybrid}
-              onChange={(next) => {
-                setDraftHybrid(next);
-                setHybridError(null);
-              }}
-            />
+          title={
+            <>
+              <span>{provider.label}</span>
+              {isInOutage ? (
+                <Pill tone="danger" size="small">
+                  {t('settings.sso.status.notAnswering', 'Not answering')}
+                </Pill>
+              ) : (
+                <Pill tone="success" size="small">
+                  {t('settings.sso.status.connected', 'Connected')}
+                </Pill>
+              )}
+              <Badge
+                tone={isInOutage ? 'neutral' : isOidcPlainHttp ? 'warning' : 'accent'}
+                size="small"
+              >
+                {isLdap
+                  ? provider.config.kind === 'ldap' && provider.config.security === 'starttls'
+                    ? t('settings.sso.protocols.starttls', 'LDAP · StartTLS')
+                    : t('settings.sso.protocols.ldaps', 'LDAPS · TLS')
+                  : isOidcPlainHttp
+                    ? t('settings.sso.protocols.oidcHttp', 'OIDC · HTTP')
+                    : t('settings.sso.protocols.oidcHttps', 'OIDC · HTTPS')}
+              </Badge>
+            </>
           }
-        >
-          {hybridError === null ? null : <FormMessage className="mt-2">{hybridError}</FormMessage>}
-        </SettingsRow>
-        {turningHybridOff ? (
-          <SettingsNote tone="warning" isBleed icon={<AppIcon id="triangle-alert" size={15} />}>
-            {t(
-              'settings.sso.hybrid.turnOffWarning',
-              'On save, non-owner SSO accounts will lose their local password and their password-based sessions will be revoked. Your owner password stays intact.',
-            )}
-          </SettingsNote>
-        ) : (
-          <SettingsNote isBleed icon={<AppIcon id="info" size={14} />}>
-            {t(
-              'settings.sso.hybrid.footNote',
-              'If {{provider}} stops answering for 5 minutes, all SSO users are signed out — including hybrid local passwords — until it answers again. You and local-only accounts always stay able to sign in.',
+          subtitle={heroSubtitle}
+          actions={
+            isInOutage ? (
+              <Button
+                variant="ghost"
+                size="compact"
+                isBusy={syncMutation.isPending}
+                onClick={() => {
+                  syncMutation.mutate();
+                }}
+              >
+                <AppIcon id="refresh-cw" size={14} />
+                {t('settings.sso.outage.checkNow', 'Check now')}
+              </Button>
+            ) : isLdap ? (
+              <Button
+                variant="ghost"
+                size="compact"
+                isBusy={syncMutation.isPending}
+                onClick={() => {
+                  syncMutation.mutate();
+                }}
+              >
+                <AppIcon id="refresh-cw" size={14} />
+                {t('settings.sso.overview.syncNow', 'Sync now')}
+              </Button>
+            ) : (
+              <Button
+                variant="ghost"
+                size="compact"
+                onClick={() => {
+                  setTestOpen(true);
+                }}
+              >
+                <AppIcon id="flask-conical" size={14} />
+                {t('settings.sso.overview.testSignIn', 'Test sign-in')}
+              </Button>
+            )
+          }
+          {...(isInOutage
+            ? {
+                children: (
+                  <div className="mt-3 border-t border-border pt-3 text-ui-sm text-foreground">
+                    {t(
+                      'settings.sso.outage.detail',
+                      'All {{count}} SSO accounts are blocked until {{provider}} answers (including hybrid local passwords). You (Owner) and local-only accounts can still sign in.',
+                      { count: counts.linked, provider: provider.label },
+                    )}
+                  </div>
+                ),
+              }
+            : {})}
+        />
+
+        <SettingsSection label={t('settings.sso.nav.section', 'Settings')} isBare>
+          <RowList>
+            <ListRow
+              icon={<AppIcon id="plug" size={17} />}
+              title={t('settings.sso.nav.connection', 'Connection')}
+              subtitle={connectionSummary}
+              hasChevron
+              wrap={(className, parts) => (
+                <Link to="/settings/people/sso/connection" className={className}>
+                  {parts}
+                </Link>
+              )}
+            />
+            <ListRow
+              icon={<AppIcon id="sliders-horizontal" size={17} />}
+              title={t('settings.sso.nav.access', 'Access')}
+              subtitle={accessSummary}
+              hasChevron
+              wrap={(className, parts) => (
+                <Link to="/settings/people/sso/access" className={className}>
+                  {parts}
+                </Link>
+              )}
+            />
+            <ListRow
+              icon={<AppIcon id="shield" size={17} />}
+              title={t('settings.sso.nav.roles', 'Roles')}
+              subtitle={rolesSummary}
+              {...(rolesData === undefined
+                ? {}
+                : {
+                    trailing: (
+                      <CountTag tone={mappedCount > 0 ? 'accent' : 'neutral'}>
+                        {mappedCount > 0 ? mappedCount : t('settings.sso.status.off', 'Off')}
+                      </CountTag>
+                    ),
+                  })}
+              hasChevron
+              wrap={(className, parts) => (
+                <Link to="/settings/people/sso/roles" className={className}>
+                  {parts}
+                </Link>
+              )}
+            />
+            <ListRow
+              icon={<AppIcon id="clock" size={17} />}
+              title={t('settings.sso.nav.activity', 'Activity')}
+              subtitle={
+                isInOutage && outageSince !== null
+                  ? t(
+                      'settings.sso.activity.outageSub',
+                      'Provider currently unreachable · outage started {{time}}',
+                      { time: formatShortTime(outageSince, i18n.language) },
+                    )
+                  : uptimeText
+              }
+              trailing={<UptimeStrip buckets={provider.health.buckets} size="mini" />}
+              hasChevron
+              wrap={(className, parts) => (
+                <Link to="/settings/people/sso/activity" className={className}>
+                  {parts}
+                </Link>
+              )}
+            />
+          </RowList>
+        </SettingsSection>
+
+        <SettingsSection label={t('settings.sso.hybrid.section', 'Passwords')}>
+          <SettingsRow
+            leading={
+              <IconWell size={36} tone="neutral">
+                <AppIcon id="key-round" size={17} />
+              </IconWell>
+            }
+            title={t('settings.sso.hybrid.title', 'Allow local passwords for SSO accounts')}
+            note={t(
+              'settings.sso.hybrid.note',
+              'Lets SSO users add a local password after a fresh SSO sign-in. Blocked automatically if {{provider}} disables them or goes offline.',
               { provider: provider.label },
             )}
-          </SettingsNote>
-        )}
-      </SettingsSection>
-
-      <SettingsSection label={t('settings.sso.danger.section', 'Danger zone')}>
-        <SettingsRow
-          title={t('settings.sso.danger.switchTitle', 'Switch provider')}
-          note={t(
-            'settings.sso.danger.switchNote',
-            'Revokes all SSO sessions and requires relinking existing accounts to the new provider.',
+            control={
+              <Switch
+                label={t('settings.sso.hybrid.title', 'Allow local passwords for SSO accounts')}
+                isOn={currentHybrid}
+                onChange={(next) => {
+                  setDraftHybrid(next);
+                  setHybridError(null);
+                }}
+              />
+            }
+          >
+            {hybridError === null ? null : (
+              <FormMessage className="mt-2">{hybridError}</FormMessage>
+            )}
+          </SettingsRow>
+          {turningHybridOff ? (
+            <SettingsNote tone="warning" isBleed icon={<AppIcon id="triangle-alert" size={15} />}>
+              {t(
+                'settings.sso.hybrid.turnOffWarning',
+                'On save, non-owner SSO accounts will lose their local password and their password-based sessions will be revoked. Your owner password stays intact.',
+              )}
+            </SettingsNote>
+          ) : (
+            <SettingsNote isBleed icon={<AppIcon id="info" size={14} />}>
+              {t(
+                'settings.sso.hybrid.footNote',
+                'If {{provider}} stops answering for 5 minutes, all SSO users are signed out — including hybrid local passwords — until it answers again. You and local-only accounts always stay able to sign in.',
+                { provider: provider.label },
+              )}
+            </SettingsNote>
           )}
-          control={
-            <Button
-              variant="danger"
-              size="compact"
-              onClick={() => {
-                void navigate('/settings/people/sso/setup?mode=switch');
-              }}
-            >
-              {t('settings.sso.danger.switchAction', 'Switch provider…')}
-            </Button>
-          }
-        />
-        <SettingsRow
-          title={t('settings.sso.danger.turnOffTitle', 'Turn off SSO')}
-          note={t(
-            'settings.sso.danger.turnOffNote',
-            'Disable single sign-on and choose which accounts convert to local Nebula accounts.',
-          )}
-          control={
-            <Button
-              variant="danger"
-              size="compact"
-              onClick={() => {
-                setTurnOffOpen(true);
-              }}
-            >
-              {t('settings.sso.danger.turnOffAction', 'Turn off SSO…')}
-            </Button>
-          }
-        />
-      </SettingsSection>
+        </SettingsSection>
 
-      {isHybridDirty ? (
-        <SaveBar
-          count={1}
-          isBusy={confirm.isPending}
-          onDiscard={() => {
-            setDraftHybrid(null);
-            setHybridError(null);
-          }}
-          onSave={saveHybrid}
-        />
-      ) : null}
+        <SettingsSection label={t('settings.sso.danger.section', 'Danger zone')}>
+          <SettingsRow
+            title={t('settings.sso.danger.switchTitle', 'Switch provider')}
+            note={t(
+              'settings.sso.danger.switchNote',
+              'Revokes all SSO sessions and requires relinking existing accounts to the new provider.',
+            )}
+            control={
+              <Button
+                variant="danger"
+                size="compact"
+                onClick={() => {
+                  void navigate(`/settings/people/sso/setup?mode=switch&kind=${provider.kind}`);
+                }}
+              >
+                {t('settings.sso.danger.switchAction', 'Switch provider…')}
+              </Button>
+            }
+          />
+          <SettingsRow
+            title={t('settings.sso.danger.turnOffTitle', 'Turn off SSO')}
+            note={t(
+              'settings.sso.danger.turnOffNote',
+              'Disable single sign-on and choose which accounts convert to local Nebula accounts.',
+            )}
+            control={
+              <Button
+                variant="danger"
+                size="compact"
+                onClick={() => {
+                  setTurnOffOpen(true);
+                }}
+              >
+                {t('settings.sso.danger.turnOffAction', 'Turn off SSO…')}
+              </Button>
+            }
+          />
+        </SettingsSection>
 
-      <OidcTestSignInModal
-        isOpen={isTestOpen}
-        providerLabel={provider.label}
-        providerHost={host}
-        onClose={() => {
-          setTestOpen(false);
-        }}
-      />
-      {isTurnOffOpen ? (
-        <TurnOffSsoModal
-          isOpen={isTurnOffOpen}
+        {isHybridDirty ? (
+          <SaveBar
+            count={1}
+            isBusy={confirm.isPending}
+            onDiscard={() => {
+              setDraftHybrid(null);
+              setHybridError(null);
+            }}
+            onSave={saveHybrid}
+          />
+        ) : null}
+
+        <OidcTestSignInModal
+          isOpen={isTestOpen}
           providerLabel={provider.label}
+          providerHost={host}
           onClose={() => {
-            setTurnOffOpen(false);
+            setTestOpen(false);
           }}
         />
-      ) : null}
-      {confirm.modalProps.isOpen ? <PasswordConfirmModal {...confirm.modalProps} /> : null}
-    </SettingsPage>
+        {confirm.modalProps.isOpen ? <PasswordConfirmModal {...confirm.modalProps} /> : null}
+        <UnsavedGuard
+          isDirty={isHybridDirty}
+          note={t(
+            'settings.sso.unsaved.hybrid',
+            'Your change to local passwords is not saved yet.',
+          )}
+        />
+      </SettingsPage>
+      {turnOffModal}
+    </>
   );
 }

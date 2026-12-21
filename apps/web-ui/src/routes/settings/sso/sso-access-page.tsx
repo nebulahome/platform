@@ -24,6 +24,7 @@ import {
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
+import { UnsavedGuard } from '@/lib/use-unsaved-guard';
 import { SettingsCard, SettingsPage, SettingsRow } from '@/routes/settings/settings-ui';
 import {
   PasswordConfirmModal,
@@ -374,6 +375,13 @@ export function SsoAccessPage() {
       ) : null}
 
       <PasswordConfirmModal {...confirm.modalProps} />
+      <UnsavedGuard
+        isDirty={changeCount > 0}
+        note={t(
+          'settings.sso.unsaved.access',
+          'Your changes to who can come in are not saved yet.',
+        )}
+      />
     </SettingsPage>
   );
 }

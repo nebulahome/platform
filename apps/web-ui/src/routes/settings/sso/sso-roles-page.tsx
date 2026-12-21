@@ -27,6 +27,7 @@ import {
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
+import { UnsavedGuard } from '@/lib/use-unsaved-guard';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { RoleChip, RoleKindTag } from '@/routes/settings/role-parts';
 import {
@@ -477,6 +478,13 @@ export function SsoRolesPage() {
       ) : null}
 
       <PasswordConfirmModal {...confirm.modalProps} />
+      <UnsavedGuard
+        isDirty={isDirty}
+        note={t(
+          'settings.sso.unsaved.roles',
+          'Your changes to roles from groups are not saved yet.',
+        )}
+      />
     </SettingsPage>
   );
 }

@@ -377,16 +377,24 @@ describe('SsoPage', () => {
         oneTimePassword: 1,
       },
     });
-    vi.mocked(turnOffSso).mockResolvedValue({
-      keptUserCount: 2,
-      deactivatedUserCount: 0,
-      oneTimePasswords: [
-        {
-          userId: '00000000-0000-4000-8000-000000000201',
-          username: 'anna',
-          password: 'OneTime-CSPRNG-Password-2026!',
-        },
-      ],
+    vi.mocked(turnOffSso).mockImplementation(() => {
+      // Once off, the overview reads SSO as off and the page switches to its "off" view.
+      vi.mocked(fetchSsoOverview).mockResolvedValue({
+        provider: { ...oidcProvider(), isEnabled: false },
+        counts: BASE_COUNTS,
+      });
+
+      return Promise.resolve({
+        keptUserCount: 2,
+        deactivatedUserCount: 0,
+        oneTimePasswords: [
+          {
+            userId: '00000000-0000-4000-8000-000000000201',
+            username: 'anna',
+            password: 'OneTime-CSPRNG-Password-2026!',
+          },
+        ],
+      });
     });
 
     renderOverview({ provider: oidcProvider(), counts: BASE_COUNTS });
@@ -399,6 +407,9 @@ describe('SsoPage', () => {
 
     expect(await screen.findByText('One-time temporary passwords')).toBeTruthy();
     expect(screen.getByText('Anna Rossi')).toBeTruthy();
+    expect(screen.getByText('OneTime-CSPRNG-Password-2026!')).toBeTruthy();
+    // The page behind has moved to its "off" view; the passwords are still on screen.
+    expect(await screen.findByText(/is currently turned off/u)).toBeTruthy();
     expect(screen.getByText('OneTime-CSPRNG-Password-2026!')).toBeTruthy();
   });
 });

@@ -1630,11 +1630,7 @@
       }
     },
     "leave": {
-      "discard": "Scarta le modifiche",
-      "keep": "Continua a modificare",
-      "note": "Le tue modifiche a {{name}} non sono ancora salvate.",
-      "save": "Salva ed esci",
-      "title": "Uscire senza salvare?"
+      "note": "Le tue modifiche a {{name}} non sono ancora salvate."
     },
     "map": "Mappa",
     "menu": {
@@ -9385,7 +9381,19 @@
         "turnOnSso": "Attiva SSO",
         "usersFound": "{{count}} utenti",
         "usersInBranch": "Utenti in {{branch}} · {{count}} trovati",
-        "verifyOidcHeading": "3 · Verifica con il tuo account"
+        "verifyOidcHeading": "3 · Verifica con il tuo account",
+        "switchKind": "Il nuovo provider usa",
+        "kindOidc": "OpenID Connect",
+        "kindLdap": "LDAP / Active Directory",
+        "needPreview": "Cerca le persone nella directory per continuare.",
+        "needTest": "Per continuare serve un accesso di prova che restituisca un refresh token."
+      },
+      "unsaved": {
+        "roles": "Le modifiche ai ruoli dai gruppi non sono ancora salvate.",
+        "access": "Le modifiche a chi può entrare non sono ancora salvate.",
+        "connection": "Le modifiche alla connessione non sono ancora salvate.",
+        "hybrid": "La modifica alle password locali non è ancora salvata.",
+        "wizard": "La configurazione del provider non è ancora attivata."
       }
     },
     "groups": {
@@ -12115,5 +12123,11 @@
       "sourceHybrid": "SSO + Password",
       "sourceSsoOnly": "Solo SSO"
     }
+  },
+  "leaveGuard": {
+    "title": "Uscire senza salvare?",
+    "keep": "Continua a modificare",
+    "discard": "Scarta le modifiche",
+    "save": "Salva ed esci"
   }
 }

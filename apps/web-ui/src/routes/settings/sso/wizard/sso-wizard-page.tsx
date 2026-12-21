@@ -8,14 +8,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 
 import type { SsoProviderKind } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
+  buttonFace,
   FormMessage,
   Note,
+  Segmented,
   SetupSteps,
   toast,
   type SetupStep,
@@ -23,6 +25,7 @@ import {
 
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
+import { UnsavedGuard } from '@/lib/use-unsaved-guard';
 import { SettingsPage } from '@/routes/settings/settings-ui';
 import {
   PasswordConfirmModal,
@@ -97,9 +100,16 @@ export function SsoWizardPage() {
       state.bindDn.trim().length === 0 ||
       state.baseDn.trim().length === 0
     : state.issuer.trim().length < 8 || state.clientId.trim().length === 0;
+  // The test proves Nebula can sign people in and keep checking them: OIDC needs a refresh token.
+  const isVerified = isLdap
+    ? state.ldapPreview !== null
+    : state.oidcTestResult?.status === 'passed' && state.oidcTestResult.hasRefreshToken === true;
   const isNextDisabled =
     (state.step === 1 && isConnectIncomplete) ||
+    (state.step === 2 && !isVerified) ||
     (state.step === 3 && isLdap && allowedLdapGroups === 0);
+  const isDirty =
+    JSON.stringify({ ...state, step: 0 }) !== JSON.stringify(createInitialWizardState(state.kind));
   const nextLabel =
     state.step === 0
       ? t('settings.sso.wizard.continueToConnect', 'Continue to connect')
@@ -131,7 +141,8 @@ export function SsoWizardPage() {
         groupName: group.groupName,
         policy: group.policy,
       })),
-      allowLocalCredentials: false,
+      // Switching keeps the house's choice on local passwords; a first setup starts without.
+      allowLocalCredentials: isSwitchMode && currentProvider?.allowLocalCredentials === true,
     };
 
     void confirm
@@ -201,15 +212,12 @@ export function SsoWizardPage() {
         icon: isLdap ? 'building-2' : 'shield-check',
       }}
       actions={
-        <Button
-          variant="bare"
-          size="compact"
-          onClick={() => {
-            void navigate('/settings/people/sso');
-          }}
+        <Link
+          to="/settings/people/sso"
+          className={buttonFace({ variant: 'bare', size: 'compact' })}
         >
           {t('common.cancel', 'Cancel')}
-        </Button>
+        </Link>
       }
     >
       {isSwitchMode ? (
@@ -228,6 +236,21 @@ export function SsoWizardPage() {
       ) : null}
 
       <SetupSteps steps={steps} current={state.step} />
+
+      {isSwitchMode && state.step === 0 ? (
+        <Segmented<SsoProviderKind>
+          label={t('settings.sso.wizard.switchKind', 'New provider speaks')}
+          value={state.kind}
+          onChange={(kind) => {
+            setState(createInitialWizardState(kind));
+            setSubmitError(null);
+          }}
+          options={[
+            { value: 'oidc', label: t('settings.sso.wizard.kindOidc', 'OpenID Connect') },
+            { value: 'ldap', label: t('settings.sso.wizard.kindLdap', 'LDAP / Active Directory') },
+          ]}
+        />
+      ) : null}
 
       {state.step === 0 ? <StepPrepare state={state} onChange={updateState} /> : null}
       {state.step === 1 ? <StepConnect state={state} onChange={updateState} /> : null}
@@ -251,6 +274,16 @@ export function SsoWizardPage() {
           </Button>
         ) : null}
         <span className="grow" />
+        {state.step === 2 && !isVerified ? (
+          <span className="mr-3 text-caption text-foreground-subtle">
+            {isLdap
+              ? t('settings.sso.wizard.needPreview', 'Find people in the directory to continue.')
+              : t(
+                  'settings.sso.wizard.needTest',
+                  'A test sign-in that returns a refresh token is needed to continue.',
+                )}
+          </span>
+        ) : null}
         {state.step < 3 ? (
           <Button
             disabled={isNextDisabled}
@@ -270,6 +303,10 @@ export function SsoWizardPage() {
       </div>
 
       <PasswordConfirmModal {...confirm.modalProps} />
+      <UnsavedGuard
+        isDirty={isDirty}
+        note={t('settings.sso.unsaved.wizard', 'The provider’s setup is not turned on yet.')}
+      />
     </SettingsPage>
   );
 }
