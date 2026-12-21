@@ -12,7 +12,7 @@ name: nebulahome-sso
 services:
   lldap:
     profiles: [sso]
-    image: lldap/lldap:stable
+    image: lldap/lldap:v0.6.2
     labels:
       io.nebulahome.platform: 'true'
     restart: unless-stopped
