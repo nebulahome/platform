@@ -11,7 +11,6 @@ import { useState, type SubmitEventHandler } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import type { UserView } from '@nebulahome/contracts';
 import {
   AppIcon,
   Badge,
@@ -27,12 +26,12 @@ import {
   IconWell,
   Modal,
   ModalMark,
+  NoMatches,
   Pill,
   SearchField,
   Segmented,
   SelectField,
   TextField,
-  ToggleChip,
   toast,
 } from '@nebulahome/ui';
 
@@ -43,8 +42,15 @@ import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
 import { isPasswordAcceptable } from '@/lib/password-rules';
 import { roleName } from '@/lib/role-names';
-import { matchesQuery } from '@/lib/search-text';
 import { signalled } from '@/lib/signalled';
+import { useListState } from '@/lib/use-list-state';
+import {
+  matchesPeopleFilter,
+  OPEN_PEOPLE_FILTER,
+  PEOPLE_FILTER_CODEC,
+  personStanding,
+} from '@/library/list-filters';
+import { PeopleFilterButton, PeopleFilterChips } from '@/routes/settings/people/people-filter';
 import {
   generateTemporaryPassword,
   invalidatePeopleQueries,
@@ -68,21 +74,6 @@ const ROLE_TONES: Readonly<Record<string, 'accent' | 'success' | 'neutral'>> = {
   owner: 'accent',
 };
 
-/** Inline filter chip values for the Users list. */
-type PeopleSourceFilter = 'all' | 'sso' | 'local' | 'cant';
-
-/**
- * Returns whether an account uses SSO or hybrid credentials.
- *
- * @param person - Account view from the API.
- * @returns True when linked to an external identity provider.
- */
-function isSsoPerson(person: UserView): boolean {
-  const source = userSignInSource(person);
-
-  return source === 'sso' || source === 'both';
-}
-
 /**
  * Renders the people panel.
  *
@@ -104,8 +95,7 @@ export function PeoplePanel() {
   const [generatedPassword, setGeneratedPassword] = useState(() => generateTemporaryPassword());
   const [customPassword, setCustomPassword] = useState('');
   const [role, setRole] = useState('member');
-  const [search, setSearch] = useState('');
-  const [sourceFilter, setSourceFilter] = useState<PeopleSourceFilter>('all');
+  const [filter, setFilter] = useListState(PEOPLE_FILTER_CODEC);
   const [error, setError] = useState<string | undefined>(undefined);
 
   const users = useQuery({
@@ -219,32 +209,19 @@ export function PeoplePanel() {
   const people = [...(users.data ?? [])].sort((left, right) =>
     left.displayName.localeCompare(right.displayName),
   );
-  const sourceCounts = {
-    all: people.length,
-    sso: people.filter(isSsoPerson).length,
-    local: people.filter((person) => !isSsoPerson(person)).length,
-    cant: people.filter((person) => !person.isActive).length,
+  const statusCounts = {
+    active: people.filter((person) => personStanding(person) === 'active').length,
+    reverify: people.filter((person) => personStanding(person) === 'reverify').length,
+    disabled: people.filter((person) => personStanding(person) === 'disabled').length,
   };
-  const shown = people.filter((person) => {
-    if (sourceFilter === 'sso' && !isSsoPerson(person)) {
-      return false;
-    }
-
-    if (sourceFilter === 'local' && isSsoPerson(person)) {
-      return false;
-    }
-
-    if (sourceFilter === 'cant' && person.isActive) {
-      return false;
-    }
-
-    return matchesQuery([person.displayName, person.username, person.email, person.role], search);
-  });
+  const hasSsoUsers = ssoEnabled || people.some((person) => userSignInSource(person) !== 'local');
+  const shown = people.filter((person) => matchesPeopleFilter(person, filter));
   const roleNames = new Map((roles.data ?? []).map((entry) => [entry.key, entry.name]));
   const roleChoices = (roles.data ?? []).map((entry) => ({
     value: entry.key,
     label: roleName(entry.key, entry.name),
   }));
+  const localizedRoleNames = new Map(roleChoices.map((entry) => [entry.value, entry.label]));
 
   const effectivePassword = passwordMode === 'generated' ? generatedPassword : customPassword;
   const canSubmitInvite =
@@ -355,44 +332,29 @@ export function PeoplePanel() {
             label={t('settings.people.searchLabel', 'Search users')}
             placeholder={t('people.search.placeholder', 'Search people by name or @username…')}
             className="min-w-52 flex-1"
-            value={search}
-            onChange={setSearch}
+            value={filter.search}
+            onChange={(search) => {
+              setFilter({ ...filter, search });
+            }}
           />
-          <div className="flex flex-wrap items-center gap-1">
-            <ToggleChip
-              isOn={sourceFilter === 'all'}
-              label={t('people.filter.all', 'All')}
-              count={sourceCounts.all}
-              onToggle={() => {
-                setSourceFilter('all');
-              }}
-            />
-            <ToggleChip
-              isOn={sourceFilter === 'sso'}
-              label={t('people.filter.sso', 'SSO')}
-              count={sourceCounts.sso}
-              onToggle={() => {
-                setSourceFilter('sso');
-              }}
-            />
-            <ToggleChip
-              isOn={sourceFilter === 'local'}
-              label={t('people.filter.local', 'Local only')}
-              count={sourceCounts.local}
-              onToggle={() => {
-                setSourceFilter('local');
-              }}
-            />
-            <ToggleChip
-              isOn={sourceFilter === 'cant'}
-              label={t('people.filter.cantSignIn', 'Can’t sign in')}
-              count={sourceCounts.cant}
-              onToggle={() => {
-                setSourceFilter('cant');
-              }}
-            />
-          </div>
+          <PeopleFilterButton
+            filter={filter}
+            roles={roleChoices}
+            statusCounts={statusCounts}
+            hasSso={hasSsoUsers}
+            totalCount={people.length}
+            shownCount={shown.length}
+            onChange={setFilter}
+          />
         </div>
+
+        <PeopleFilterChips
+          filter={filter}
+          roleLabels={localizedRoleNames}
+          shownCount={shown.length}
+          totalCount={people.length}
+          onChange={setFilter}
+        />
 
         {users.isError ? <FormMessage>{toMessage(users.error)}</FormMessage> : null}
 
@@ -402,20 +364,13 @@ export function PeoplePanel() {
               {t('settings.people.reading', 'Reading the accounts…')}
             </p>
           ) : people.length > 0 && shown.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-4.5 py-6">
-              <p className="text-ui-sm text-foreground-subtle">
-                {t('people.filter.noMatches', 'No people match this filter.')}
-              </p>
-              <Button
-                variant="ghost"
-                size="compact"
-                onClick={() => {
-                  setSearch('');
-                  setSourceFilter('all');
+            <div className="px-4.5 py-6">
+              <NoMatches
+                query={filter.search}
+                onClear={() => {
+                  setFilter(OPEN_PEOPLE_FILTER);
                 }}
-              >
-                {t('people.filter.clear', 'Clear filters')}
-              </Button>
+              />
             </div>
           ) : (
             <ul aria-label={t('settings.people.list', 'People')}>

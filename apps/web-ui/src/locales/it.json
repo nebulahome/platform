@@ -9467,7 +9467,9 @@
       "twoFactorTitle": "Verifica in due passaggi",
       "twoFactorOn": "Attiva",
       "twoFactorOff": "Disattivata",
-      "twoFactorNote": "Ognuno la attiva dal proprio account."
+      "twoFactorNote": "Ognuno la attiva dal proprio account.",
+      "narrow": "Filtra le persone",
+      "anyRole": "Qualsiasi ruolo"
     },
     "profile": {
       "displayName": "Nome visualizzato",
@@ -12035,12 +12037,13 @@
       "placeholder": "Cerca persone per nome o @username…"
     },
     "filter": {
-      "all": "Tutti",
-      "sso": "SSO",
-      "local": "Solo locali",
+      "anySource": "Qualsiasi metodo",
       "cantSignIn": "Accesso bloccato",
-      "noMatches": "Nessuna persona corrisponde a questo filtro.",
-      "clear": "Cancella filtri"
+      "local": "Solo locale",
+      "shownOfTotal": "{{shown}} di {{total}} mostrati",
+      "showOnly": "Mostra solo",
+      "sourceHybrid": "SSO + Password",
+      "sourceSsoOnly": "Solo SSO"
     }
   }
 }

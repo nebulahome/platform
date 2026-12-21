@@ -5,7 +5,7 @@
  * or two facets, kept in the address like every other list's ({@link ListCodec}). Pure, so what a
  * list lets through is tested without the page.
  */
-import type { PackageState, SceneView } from '@nebulahome/contracts';
+import type { PackageState, SceneView, UserView } from '@nebulahome/contracts';
 
 import { isInAreas } from '@/lib/area-tree';
 import { matchesQuery } from '@/lib/search-text';
@@ -188,25 +188,61 @@ export function searchAndFacetCodec(facetKey: string): ListCodec<SearchAndFacet>
   };
 }
 
-/** Whether an account may sign in. */
-export const PERSON_STATUSES = ['any', 'active', 'disabled'] as const;
+/** Account standing shown in the People filter sheet. */
+export const PERSON_STANDINGS = ['active', 'reverify', 'disabled'] as const;
+
+/** Account standing shown in the People filter sheet. */
+export type PersonStanding = (typeof PERSON_STANDINGS)[number];
+
+/** Sign-in method filter values for the People list. */
+export const PERSON_SOURCES = ['', 'sso', 'both', 'local'] as const;
+
+/** Sign-in method filter values for the People list. */
+export type PersonSourceFilter = (typeof PERSON_SOURCES)[number];
+
+/** Two-factor authentication filter values for the People list. */
+export const PERSON_TWO_FACTORS = ['', 'on', 'off'] as const;
+
+/** Two-factor authentication filter values for the People list. */
+export type PersonTwoFactorFilter = (typeof PERSON_TWO_FACTORS)[number];
 
 /** What the people list is narrowed by. */
 export type PeopleFilter = {
   readonly search: string;
 
+  /** Only people in any of these standings; empty means any standing. */
+  readonly statuses: readonly PersonStanding[];
+
   /** Only people with this role, by key; blank for any. */
   readonly role: string;
 
-  readonly status: (typeof PERSON_STATUSES)[number];
+  /** Only people signing in with this method; blank for any. */
+  readonly source: PersonSourceFilter;
+
+  /** Only people with 2FA enabled or off; blank for any. */
+  readonly twoFactor: PersonTwoFactorFilter;
+
+  /** Only people who currently have paused automations. */
+  readonly hasPausedAutomations: boolean;
+
+  /** Only people who have never signed in. */
+  readonly neverSignedIn: boolean;
 };
 
 /** Everyone. */
-export const OPEN_PEOPLE_FILTER: PeopleFilter = { search: '', role: '', status: 'any' };
+export const OPEN_PEOPLE_FILTER: PeopleFilter = {
+  search: '',
+  statuses: [],
+  role: '',
+  source: '',
+  twoFactor: '',
+  hasPausedAutomations: false,
+  neverSignedIn: false,
+};
 
 /** How the people filter lives in the address. */
 export const PEOPLE_FILTER_CODEC: ListCodec<PeopleFilter> = {
-  keys: ['q', 'role', 'status'],
+  keys: ['q', 'status', 'role', 'source', '2fa', 'paused', 'never'],
 
   /**
    * Reads the filter.
@@ -216,8 +252,14 @@ export const PEOPLE_FILTER_CODEC: ListCodec<PeopleFilter> = {
    */
   read: (params) => ({
     search: params.get('q') ?? '',
+    statuses: (params.get('status') ?? '')
+      .split(',')
+      .flatMap((value) => PERSON_STANDINGS.filter((standing) => standing === value)),
     role: params.get('role') ?? '',
-    status: readChoice(params, 'status', PERSON_STATUSES, 'any'),
+    source: readChoice(params, 'source', PERSON_SOURCES, ''),
+    twoFactor: readChoice(params, '2fa', PERSON_TWO_FACTORS, ''),
+    hasPausedAutomations: params.get('paused') === '1',
+    neverSignedIn: params.get('never') === '1',
   }),
 
   /**
@@ -227,5 +269,90 @@ export const PEOPLE_FILTER_CODEC: ListCodec<PeopleFilter> = {
    * @returns The query entries.
    */
   write: (filter) =>
-    nonDefault({ q: [filter.search, ''], role: [filter.role, ''], status: [filter.status, 'any'] }),
+    nonDefault({
+      q: [filter.search, ''],
+      status: [filter.statuses.join(','), ''],
+      role: [filter.role, ''],
+      source: [filter.source, ''],
+      '2fa': [filter.twoFactor, ''],
+      paused: [filter.hasPausedAutomations ? '1' : '', ''],
+      never: [filter.neverSignedIn ? '1' : '', ''],
+    }),
 };
+
+/**
+ * Classifies one account into the standing bucket shown by the People status facet.
+ *
+ * @param person - Account view from the API.
+ * @returns Standing key.
+ */
+export function personStanding(person: UserView): PersonStanding {
+  if (!person.isActive) {
+    return 'disabled';
+  }
+
+  if (person.signIn?.sso?.status === 'reverify') {
+    return 'reverify';
+  }
+
+  return 'active';
+}
+
+/**
+ * Counts how many facets in the People filter sheet are active (excluding search).
+ *
+ * @param filter - Current People filter state.
+ * @returns Number shown on the Filter button badge.
+ */
+export function peopleNarrowingCount(filter: PeopleFilter): number {
+  return (
+    Number(filter.statuses.length > 0) +
+    Number(filter.role !== '') +
+    Number(filter.source !== '') +
+    Number(filter.twoFactor !== '') +
+    Number(filter.hasPausedAutomations) +
+    Number(filter.neverSignedIn)
+  );
+}
+
+/**
+ * Checks whether an account matches every active facet and search term in {@link PeopleFilter}.
+ *
+ * @param person - Account view from the API.
+ * @param filter - Active filter state.
+ * @returns True when the account should be shown.
+ */
+export function matchesPeopleFilter(person: UserView, filter: PeopleFilter): boolean {
+  if (filter.statuses.length > 0 && !filter.statuses.includes(personStanding(person))) {
+    return false;
+  }
+
+  if (filter.role !== '' && person.role !== filter.role) {
+    return false;
+  }
+
+  if (filter.source !== '') {
+    const source = person.signIn?.source ?? 'local';
+
+    if (source !== filter.source) {
+      return false;
+    }
+  }
+
+  if (filter.twoFactor !== '' && (filter.twoFactor === 'on') !== person.isTwoFactorEnabled) {
+    return false;
+  }
+
+  if (filter.hasPausedAutomations && (person.pausedAutomationCount ?? 0) === 0) {
+    return false;
+  }
+
+  if (filter.neverSignedIn && person.lastLoginAt !== null) {
+    return false;
+  }
+
+  return matchesQuery(
+    [person.displayName, person.username, person.email, person.role],
+    filter.search,
+  );
+}

@@ -342,7 +342,7 @@ describe('PeoplePanel and live SettingsLayout badges', () => {
     expect(screen.getByRole('link', { name: /^SSO/ }).textContent).toContain('!');
   });
 
-  it('renders horizontal Users list, filter chips, triage banner with warning glow, and bottom Declined footer row', async () => {
+  it('renders horizontal Users list, FilterSheet facets, active FilterChips, triage banner, and bottom Declined footer row', async () => {
     renderPanel();
 
     const triageLink = await screen.findByRole('link', { name: /3 people waiting for approval/i });
@@ -367,20 +367,25 @@ describe('PeoplePanel and live SettingsLayout badges', () => {
     expect(screen.getByText('Turned off')).toBeTruthy();
     expect(screen.getByText('Paused automations')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Local only\s*1/i }));
+    // Open the FilterSheet and combine facets (Role, Two-factor, Status, Show only).
+    fireEvent.click(screen.getByRole('button', { name: /Filter/i }));
+
+    // Two-factor = Enabled narrows to Casa Owner.
+    fireEvent.click(screen.getByRole('radio', { name: 'Enabled' }));
     expect(screen.getByRole('link', { name: /Casa Owner/i })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Anna Rossi/i })).toBeNull();
+    expect(screen.getByRole('button', { name: /Remove Two-factor Enabled/i })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /Can.t sign in\s*1/i }));
+    // Remove the 2FA chip via FilterChips and filter by Paused automations (Luca Rossi).
+    fireEvent.click(screen.getByRole('button', { name: /Remove Two-factor Enabled/i }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Paused automations' }));
     expect(screen.getByRole('link', { name: /Luca Rossi/i })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Casa Owner/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /SSO\s*3/i }));
-    expect(screen.getByRole('link', { name: /Anna Rossi/i })).toBeTruthy();
-    expect(screen.queryByRole('link', { name: /Casa Owner/i })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: /^All\s*4$/i }));
+    // Reset restores everyone.
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.getByRole('link', { name: /Casa Owner/i })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Anna Rossi/i })).toBeTruthy();
   });
 
   it('renders relink banner and commits selected accounts with profile choice', async () => {
