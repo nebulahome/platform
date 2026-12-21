@@ -1022,7 +1022,7 @@ function RunWhy(props: { readonly run: BackupRunView }) {
   const { run } = props;
 
   return (
-    <Disclosure label={t('backup.why', 'Why')}>
+    <Disclosure label={t('backup.errorDetails', 'Error details')} className="mt-3">
       <div className="flex flex-col gap-1 text-ui break-words whitespace-pre-wrap text-danger">
         {run.error === null ? null : <p>{run.error}</p>}
         {run.destinations

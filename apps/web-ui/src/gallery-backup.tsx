@@ -393,7 +393,7 @@ export function BackupGallery() {
                 failedIndex={1}
                 layout="stacked"
               />
-              <Disclosure label="Why">
+              <Disclosure label="Error details">
                 <p className="text-ui text-danger">Offsite FTP: 530 Login authentication failed</p>
               </Disclosure>
               <Disclosure label="As the device reported it" isDefaultOpen>
