@@ -127,10 +127,19 @@ export async function sweepDownloads(
 
   for (const entry of await readdir(outDir).catch(() => [])) {
     const folder = path.join(outDir, entry);
-    // eslint-disable-next-line no-await-in-loop -- a handful of folders.
-    const info = await stat(folder).catch(() => null);
+    let lastWrite = 0;
 
-    if (info !== null && now.getTime() - info.mtimeMs > maxAgeMs) {
+    // The file's own time, not only its folder's: one still being copied is not left behind,
+    // however long it takes.
+    // eslint-disable-next-line no-await-in-loop -- a handful of folders.
+    for (const name of ['.', ...(await readdir(folder).catch(() => []))]) {
+      // eslint-disable-next-line no-await-in-loop -- as above, of one file.
+      const info = await stat(path.join(folder, name)).catch(() => null);
+
+      lastWrite = Math.max(lastWrite, info?.mtimeMs ?? 0);
+    }
+
+    if (lastWrite > 0 && now.getTime() - lastWrite > maxAgeMs) {
       // eslint-disable-next-line no-await-in-loop -- as above.
       await rm(folder, { recursive: true, force: true });
       swept += 1;

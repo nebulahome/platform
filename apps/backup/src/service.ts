@@ -1,8 +1,9 @@
 /**
  * The backup service: its schedule, the one run it does at a time, and everything it answers.
  *
- * One run at a time - a backup, a restore or an upload - and a second is refused while one runs. The
- * schedule is rebuilt whenever the settings change (`svc.backup.reload`, sent by `api`), at start,
+ * One run at a time - a backup, a restore or an upload - and a second is refused while one runs, or
+ * while an archive is being deleted; a backup whose time came meanwhile is taken after. The schedule
+ * is rebuilt whenever the settings change (`svc.backup.reload`, sent by `api`), at start,
  * and once a day just after midnight, when core has learned the quietest time again
  * (`sensor.system_quiet_time`). A backup the machine was off for is taken a few minutes after it starts again.
  */
@@ -13,7 +14,7 @@ import path from 'node:path';
 import { Cron } from 'croner';
 
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
-import { resolveDataLayout } from '@nebulahome/config';
+import { resolveDataLayout, roomIn } from '@nebulahome/config';
 import {
   canReusePassword,
   ConfigurationError,
@@ -27,6 +28,7 @@ import {
   volumesImportReplySchema,
   ValidationError,
   busSubjects,
+  isSameBackupTarget,
   localPathProblem,
   type BackupArchive,
   type BackupArchiveList,
@@ -66,7 +68,13 @@ import {
   type StoredLocation,
 } from './persistence/backup-store.js';
 import { takeBackup, destinationJson, type BackupJobOutcome } from './services/backup-job.js';
-import { archiveViews, listArchives, type CatalogContext } from './services/catalog.js';
+import {
+  archiveViews,
+  listArchives,
+  unpluggedProblem,
+  type CatalogContext,
+  type ScanProblem,
+} from './services/catalog.js';
 import {
   DOWNLOAD_SWEEP_MS,
   emptyDownloads,
@@ -137,24 +145,6 @@ function sourceOf(requestedBy: Requester | null): JsonObject | undefined {
   return requestedBy === null ? undefined : { requestedByName: requestedBy.username };
 }
 
-/**
- * Whether a target typed is the settings a location was saved with, apart from its password.
- *
- * @param stored - The saved location.
- * @param target - The target as tried.
- * @returns True when nothing but the password could differ.
- */
-function isSameTarget(stored: StoredLocation, target: BackupLocationTest['target']): boolean {
-  const typed: Record<string, unknown> = { ...target };
-
-  return (
-    stored.kind === target.kind &&
-    Object.entries(stored.config).every(
-      ([key, value]) => key === 'password' || JSON.stringify(typed[key]) === JSON.stringify(value),
-    )
-  );
-}
-
 /** What the service needs. */
 export type BackupServiceOptions = {
   readonly config: BackupConfig;
@@ -193,8 +183,18 @@ export class BackupService {
   #catchUp: NodeJS.Timeout | null = null;
   #sweep: NodeJS.Timeout | null = null;
   #active: ActiveRun | null = null;
+
+  /** Whether the one lock is taken: from before its run is recorded, or by a delete, without one. */
+  #isLocked = false;
+  #isStopped = false;
   #maintenance: MaintenanceState = NORMAL;
   #subscriptions: BusSubscription[] = [];
+
+  /** The locations being read now: everybody who asks meanwhile gets the same answer. */
+  readonly #scans = new Map<string, Promise<BackupArchiveList>>();
+
+  /** What was wrong with each location when it was last read, said until a look finds it well. */
+  readonly #scanProblems = new Map<string, ScanProblem>();
 
   /**
    * @param options - See {@link BackupServiceOptions}.
@@ -287,6 +287,8 @@ export class BackupService {
 
   /** Stops the schedule and whatever backup is running. */
   public stop(): void {
+    this.#isStopped = true;
+
     for (const subscription of this.#subscriptions) {
       subscription.unsubscribe();
     }
@@ -328,6 +330,11 @@ export class BackupService {
     this.#settings = settings;
     this.#quietTime = await this.#learnQuietTime(settings);
     this.#stopJobs();
+
+    // Stopped while it was read: a run that ends as the service stops asks for this.
+    if (this.#isStopped) {
+      return;
+    }
 
     const timezone = this.#effectiveTimezone(settings);
 
@@ -560,25 +567,43 @@ export class BackupService {
    * @returns The error to throw.
    */
   #busy(): ConflictError {
-    return new ConflictError('A backup, a restore or an upload is already running', {
+    return new ConflictError('A backup, a restore, an upload or a deletion is already running', {
       details: { reason: 'busy', activeRunId: this.#active?.runId ?? null },
     });
   }
 
   /**
-   * Takes the one lock and records the run, so nothing else starts until it ends.
+   * Takes the one lock, at once: two requests in the same moment never both have it.
+   *
+   * @throws {ConflictError} When something else has it.
+   */
+  #lock(): void {
+    if (this.#isLocked) {
+      throw this.#busy();
+    }
+
+    this.#isLocked = true;
+  }
+
+  /**
+   * Lets the lock go, and looks at the schedule again: a backup whose time came meanwhile was
+   * refused, and is owed.
+   */
+  #unlock(): void {
+    this.#isLocked = false;
+    this.#active = null;
+    void this.reload().catch(() => undefined);
+  }
+
+  /**
+   * Records a run, for whoever has the lock.
    *
    * @param kind - What the run is.
    * @param run - Its opening facts.
    * @param phase - What it begins with.
-   * @returns The run, which the caller lets go of by setting `#active` to null.
-   * @throws {ConflictError} When a backup, a restore or an upload is running.
+   * @returns The run.
    */
   async #openRun(kind: 'backup' | 'upload', run: NewRun, phase: BackupPhase): Promise<ActiveRun> {
-    if (this.#active !== null) {
-      throw this.#busy();
-    }
-
     const active: ActiveRun = {
       runId: await startRun(this.#db, run),
       kind,
@@ -609,24 +634,33 @@ export class BackupService {
     requestedBy: Requester | null,
     scheduledFor: Date | null,
   ): Promise<string> {
-    if (this.#active !== null) {
-      throw this.#busy();
+    this.#lock();
+
+    let sections: ReturnType<typeof sectionsOf>;
+    let active: ActiveRun;
+
+    try {
+      const settings = this.#settings ?? (await readBackupSettings(this.#db));
+
+      sections = sectionsOf(settings.sections);
+      active = await this.#openRun(
+        'backup',
+        {
+          kind: 'backup',
+          trigger,
+          sections,
+          requestedBy: requestedBy?.id ?? null,
+          scheduledFor,
+          source: sourceOf(requestedBy),
+        },
+        'preparing',
+      );
+    } catch (error: unknown) {
+      this.#unlock();
+
+      throw error;
     }
 
-    const settings = this.#settings ?? (await readBackupSettings(this.#db));
-    const sections = sectionsOf(settings.sections);
-    const active = await this.#openRun(
-      'backup',
-      {
-        kind: 'backup',
-        trigger,
-        sections,
-        requestedBy: requestedBy?.id ?? null,
-        scheduledFor,
-        source: sourceOf(requestedBy),
-      },
-      'preparing',
-    );
     const { runId } = active;
 
     this.#logger.info({ runId, trigger, sections }, 'Backup started');
@@ -647,9 +681,8 @@ export class BackupService {
         this.#announceRun(active, 'failure', null);
       })
       .finally(() => {
-        this.#active = null;
         this.#estimates.invalidate();
-        void this.reload().catch(() => undefined);
+        this.#unlock();
       });
 
     return runId;
@@ -727,6 +760,13 @@ export class BackupService {
       },
       { runId: active.runId, sections, prunes },
     );
+
+    for (const destination of outcome.destinations) {
+      // It took a backup: whatever was wrong when it was last read is over.
+      if (destination.status === 'success') {
+        this.#scanProblems.delete(destination.locationId);
+      }
+    }
 
     await finishRun(
       this.#db,
@@ -831,7 +871,21 @@ export class BackupService {
     const result = await checkLocation(target, this.#openDependencies);
 
     // What worked is the saved location only when it is the saved settings that were tried.
-    if (result.isReachable && stored !== null && isSameTarget(stored, request.target)) {
+    if (result.isReachable && stored !== null && isSameBackupTarget(stored, request.target)) {
+      const known = await readArchives(this.#db, stored.id).catch(() => []);
+      const unplugged = unpluggedProblem(stored, result.archiveCount ?? 0, known.length);
+
+      if (unplugged !== null) {
+        return {
+          ...result,
+          isReachable: false,
+          message: unplugged,
+          steps: result.steps.map((step) =>
+            step.id === 'write' ? { ...step, status: 'failed', message: unplugged } : step,
+          ),
+        };
+      }
+
       await clearLocationFailure(this.#db, stored.id).catch(() => undefined);
       await writeLocationSpace(
         this.#db,
@@ -895,6 +949,7 @@ export class BackupService {
       secretsKey: this.#secretsKey,
       keyId: this.#backupKey.keyId,
       adminUrl: adminDatabaseUrl(this.#config),
+      problems: this.#scanProblems,
     };
   }
 
@@ -935,18 +990,55 @@ export class BackupService {
    * @throws {NotFoundError} When there is no such location.
    */
   public async locationArchives(locationId: string): Promise<BackupArchiveList> {
-    return listArchives(this.#catalog, await this.#location(locationId), { isScanned: false });
+    const location = await this.#location(locationId);
+
+    return location.scannedAt === null
+      ? this.#scan(location, false)
+      : listArchives(this.#catalog, location, 'catalog');
   }
 
   /**
    * Reads a location again and brings the catalog in line with it.
    *
    * @param locationId - The location.
+   * @param options - How to read it.
+   * @param options.isEmptied - The owner's word that an empty folder is empty, not unplugged.
    * @returns Its archives, newest first.
    * @throws {NotFoundError} When there is no such location.
    */
-  public async scanLocation(locationId: string): Promise<BackupArchiveList> {
-    return listArchives(this.#catalog, await this.#location(locationId), { isScanned: true });
+  public async scanLocation(
+    locationId: string,
+    options: { readonly isEmptied: boolean } = { isEmptied: false },
+  ): Promise<BackupArchiveList> {
+    return this.#scan(await this.#location(locationId), options.isEmptied);
+  }
+
+  /**
+   * Reads a location, once for everybody who asks while it is being read.
+   *
+   * @param location - The location.
+   * @param isEmptied - The owner's word that an empty folder is empty: never answered by a read
+   * that began without it.
+   * @returns Its archives.
+   */
+  async #scan(location: StoredLocation, isEmptied: boolean): Promise<BackupArchiveList> {
+    if (isEmptied) {
+      return listArchives(this.#catalog, location, 'emptied');
+    }
+
+    const going = this.#scans.get(location.id);
+
+    if (going !== undefined) {
+      return going;
+    }
+
+    const scan = listArchives(this.#catalog, location, 'location').finally(() => {
+      this.#scans.delete(location.id);
+    });
+
+    this.#scans.set(location.id, scan);
+
+    return scan;
   }
 
   /**
@@ -957,6 +1049,8 @@ export class BackupService {
    * @param request.archiveName - The archive's name.
    * @returns The ticket's token, the file's name and its size.
    * @throws {NotFoundError} When there is no such location or archive.
+   * @throws {ConflictError} With `details.reason` `no-room-here` when this machine cannot hold a
+   * copy of it for as long as it is sent.
    */
   public async prepareDownload(request: {
     readonly locationId: string;
@@ -969,8 +1063,18 @@ export class BackupService {
     const session = await openLocation(target, this.#openDependencies);
 
     try {
-      if (!(await session.list()).some((file) => file.name === request.archiveName)) {
+      const file = (await session.list()).find((each) => each.name === request.archiveName);
+
+      if (file === undefined) {
         throw new NotFoundError('There is no such archive');
+      }
+
+      const room = await roomIn(this.#layout.root);
+
+      if (room !== null && room < file.bytes) {
+        throw new ConflictError('This machine has not enough room to prepare that download', {
+          details: { reason: 'no-room-here' },
+        });
       }
 
       return await stageDownload(this.#layout.transfersOut, {
@@ -1012,7 +1116,26 @@ export class BackupService {
     readonly tempName: string;
     readonly requestedBy: Requester | null;
   }): Promise<BackupArchive> {
-    const location = await this.#location(request.locationId);
+    this.#lock();
+
+    try {
+      return await this.#ingest(await this.#location(request.locationId), request);
+    } finally {
+      this.#unlock();
+    }
+  }
+
+  /**
+   * Takes in an uploaded archive, for {@link ingestUpload}, which holds the lock.
+   *
+   * @param location - Where it goes.
+   * @param request - What was uploaded, and by whom.
+   * @returns The archive, as the catalog has it.
+   */
+  async #ingest(
+    location: StoredLocation,
+    request: Parameters<BackupService['ingestUpload']>[0],
+  ): Promise<BackupArchive> {
     const active = await this.#openRun(
       'upload',
       {
@@ -1034,6 +1157,7 @@ export class BackupService {
         {
           ...this.#catalog,
           transfersIn: this.#layout.transfersIn,
+          backupKey: this.#backupKey.key,
           /**
            * Keeps the run's progress for the status.
            *
@@ -1097,8 +1221,6 @@ export class BackupService {
       this.#announceRun(active, status, null);
 
       throw error;
-    } finally {
-      this.#active = null;
     }
 
     const [item] = await archiveViews(this.#catalog, location, [uploaded]);
@@ -1126,13 +1248,27 @@ export class BackupService {
     readonly archiveName: string;
     readonly requestedBy: Requester | null;
   }): Promise<{ freedBytes: number }> {
-    if (this.#active !== null) {
-      throw this.#busy();
-    }
-
     this.#assertArchiveName(request.archiveName);
+    this.#lock();
 
-    const location = await this.#location(request.locationId);
+    try {
+      return await this.#delete(await this.#location(request.locationId), request);
+    } finally {
+      this.#unlock();
+    }
+  }
+
+  /**
+   * Deletes an archive, for {@link deleteArchive}, which holds the lock.
+   *
+   * @param location - The location it is in.
+   * @param request - Which archive, and who asked.
+   * @returns How many bytes it freed.
+   */
+  async #delete(
+    location: StoredLocation,
+    request: Parameters<BackupService['deleteArchive']>[0],
+  ): Promise<{ freedBytes: number }> {
     const session = await openLocation(
       targetOf(location, this.#secretsKey),
       this.#openDependencies,
@@ -1236,10 +1372,24 @@ export class BackupService {
       );
     }
 
-    if (this.#active !== null) {
-      throw this.#busy();
-    }
+    this.#lock();
 
+    try {
+      return await this.#startRestore(request);
+    } catch (error: unknown) {
+      this.#unlock();
+
+      throw error;
+    }
+  }
+
+  /**
+   * Starts a restore, for {@link restore}, which took the lock: the run lets it go when it ends.
+   *
+   * @param request - What to restore, and who asked.
+   * @returns The run's id.
+   */
+  async #startRestore(request: Parameters<BackupService['restore']>[0]): Promise<string> {
     const location = await readLocation(this.#db, request.locationId);
 
     if (location === null || parseArchiveName(request.archiveName) === null) {
@@ -1303,9 +1453,8 @@ export class BackupService {
         this.#announce({ ...NORMAL, runId, outcome: failed.outcome, message: failed.message });
       })
       .finally(() => {
-        this.#active = null;
         this.#estimates.invalidate();
-        void this.reload().catch(() => undefined);
+        this.#unlock();
       });
 
     return runId;

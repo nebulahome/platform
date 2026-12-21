@@ -25,7 +25,7 @@
 import { createWriteStream, Stats } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Readable } from 'node:stream';
+import { Writable, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 import { create, extract } from 'tar';
@@ -349,6 +349,40 @@ export async function extractArchive(options: {
       filter: (entryPath) => isRestorableEntry(entryPath),
     }),
     { signal: options.signal ?? new AbortController().signal },
+  );
+}
+
+/**
+ * Reads an archive to its end, keeping nothing: every piece of it opens with its key, and it is
+ * not cut short.
+ *
+ * @param options - Where it comes from and how to open it.
+ * @param options.source - The archive's bytes.
+ * @param options.keyFor - The backup key for a key id, or null.
+ * @param options.signal - Stops it.
+ * @throws {Error} When it is damaged or cut short.
+ */
+export async function verifyArchive(options: {
+  readonly source: Readable;
+  readonly keyFor: (keyId: string) => Buffer | null;
+  readonly signal: AbortSignal;
+}): Promise<void> {
+  await pipeline(
+    options.source,
+    createDecryptStream(options.keyFor),
+    new Writable({
+      /**
+       * Lets a piece go: that it opened is all there is to know.
+       *
+       * @param chunk - The piece.
+       * @param encoding - Unused: bytes.
+       * @param callback - Called at once.
+       */
+      write(chunk: Buffer, encoding, callback): void {
+        callback();
+      },
+    }),
+    { signal: options.signal },
   );
 }
 

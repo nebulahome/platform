@@ -4,6 +4,9 @@
  * location like a backup would - whole or not at all - and keeps it, because it was brought here
  * on purpose.
  *
+ * One made with this installation's key is read to its end first: a file cut short on its way to
+ * that computer is found out now, not on the day it is needed. Another key's cannot be, without it.
+ *
  * The file in `transfers/in/` is `api`'s to remove, whatever happens here.
  */
 import { randomUUID } from 'node:crypto';
@@ -13,6 +16,7 @@ import path from 'node:path';
 
 import { ConflictError, ValidationError, type BackupPhase } from '@nebulahome/contracts';
 
+import { verifyArchive } from '../archive/archive.js';
 import {
   headerFactsOf,
   readHead,
@@ -30,12 +34,15 @@ import {
 } from '../persistence/backup-store.js';
 import { openLocation, targetOf, type OpenDependencies } from '../transports/open-location.js';
 
-import type { CatalogContext } from './catalog.js';
+import { unpluggedProblem, type CatalogContext } from './catalog.js';
 
 /** What an upload needs from the service around it. */
 export type UploadContext = CatalogContext & {
   /** Where `api` puts what it received: `cache/transfers/in/`. */
   readonly transfersIn: string;
+
+  /** The installation's backup key, whose id the catalog's context has. */
+  readonly backupKey: Buffer;
   readonly open: OpenDependencies;
 
   /** Says what the run is doing, for the status. */
@@ -101,6 +108,37 @@ async function readUploaded(file: string): Promise<HeaderFacts> {
 }
 
 /**
+ * Reads an uploaded archive of this installation to its end.
+ *
+ * @param context - See {@link UploadContext}.
+ * @param file - Its path.
+ * @throws {ValidationError} With `details.reason` `unreadable` when it is damaged or cut short.
+ */
+async function verifyUploaded(context: UploadContext, file: string): Promise<void> {
+  try {
+    await verifyArchive({
+      source: createReadStream(file),
+      /**
+       * The one key it is read with: whose archive it is was asked before.
+       *
+       * @returns The key.
+       */
+      keyFor: () => context.backupKey,
+      signal: context.signal,
+    });
+  } catch (error: unknown) {
+    if (context.signal.aborted) {
+      throw error;
+    }
+
+    throw new ValidationError('The backup is damaged or cut short', {
+      cause: error,
+      details: { reason: 'unreadable' },
+    });
+  }
+}
+
+/**
  * Writes an uploaded archive to a location and notes it in the catalog, kept.
  *
  * @param context - See {@link UploadContext}.
@@ -111,7 +149,8 @@ async function readUploaded(file: string): Promise<HeaderFacts> {
  * @returns The archive as the catalog now has it.
  * @throws {ValidationError} When it is not an archive (`not-a-backup`) or cannot be read
  * (`unreadable`).
- * @throws {ConflictError} When the location has it (`exists`) or no room for it (`no-room`).
+ * @throws {ConflictError} When the location has it (`exists`) or no room for it (`no-room`), or
+ * looks unplugged (`disconnected`).
  */
 export async function ingestArchive(
   context: UploadContext,
@@ -123,6 +162,11 @@ export async function ingestArchive(
   context.progress('verifying');
 
   const facts = await readUploaded(file);
+
+  if (facts.keyId === context.keyId) {
+    await verifyUploaded(context, file);
+  }
+
   const bytes = (await stat(file)).size;
   // The owner's own name when it is ours, else one made from when the archive was made.
   const name =
@@ -141,6 +185,12 @@ export async function ingestArchive(
       throw new ConflictError('That backup is already in this location', {
         details: { reason: 'exists' },
       });
+    }
+
+    const unplugged = unpluggedProblem(location, listed.length, catalog.length);
+
+    if (unplugged !== null) {
+      throw new ConflictError(unplugged, { details: { reason: 'disconnected' } });
     }
 
     const free = await session.freeBytes();

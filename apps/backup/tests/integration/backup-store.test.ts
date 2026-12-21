@@ -201,6 +201,12 @@ describe('the catalog', () => {
       await upsertArchive(db, archive(first, B));
       await upsertArchive(db, archive(second, A));
 
+      // Of a location that moved, or was never read, nothing is known to be there.
+      expect(await readCopies(db, [A], first)).toEqual(new Map());
+
+      await markScanned(db, first, new Date());
+      await markScanned(db, second, new Date());
+
       expect(await readCopies(db, [A, B, C], first)).toEqual(
         new Map([[A, [{ locationId: second, locationName: 'Store test two' }]]]),
       );

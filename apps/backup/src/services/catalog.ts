@@ -2,10 +2,13 @@
  * A location's archives as the catalog knows them: read from the location itself by a scan, then
  * listed from the database until the next one.
  *
- * A scan reads the plain header of every archive the catalog has not met, once; what was already
- * there only has its size brought up to date, and what is gone is forgotten. A backup, an upload,
- * a delete and retention keep the catalog current as they go, so a scan is only the owner's
- * "look again", and the first time a location is listed.
+ * A scan reads the plain header of every archive the catalog has not met, and again of one that
+ * changed size or could not be read the last time - met while it was still being copied there,
+ * say. What is gone is forgotten, but never a whole location at once: an empty folder that held
+ * backups is a disk that is unplugged until the owner says otherwise, and forgetting its archives
+ * would forget which of them are kept. A backup, an upload, a delete and retention keep the
+ * catalog current as they go, so a scan is only the owner's "look again", and the first time a
+ * location is listed, or listed where it moved to.
  */
 import { errorMessage, type BackupArchive, type BackupArchiveList } from '@nebulahome/contracts';
 import { readSchemaVersion, type Database } from '@nebulahome/db';
@@ -32,7 +35,6 @@ import {
   type StoredLocation,
 } from '../persistence/backup-store.js';
 import { openLocation, targetOf, type OpenDependencies } from '../transports/open-location.js';
-import type { LocationSession } from '../transports/session.js';
 
 /** What the catalog needs from the service around it. */
 export type CatalogContext = {
@@ -47,25 +49,58 @@ export type CatalogContext = {
 
   /** The superuser's connection string: what asks whether a TimescaleDB can be installed. */
   readonly adminUrl: string;
+
+  /** What was wrong with each location, by id, when it was last read; without those that were well. */
+  readonly problems: Map<string, ScanProblem>;
+};
+
+/** Why a location could not be read, or not whole. */
+export type ScanProblem = {
+  readonly message: string;
+
+  /** Whether it is an empty folder that held backups: a disk that is probably unplugged. */
+  readonly isDisconnected: boolean;
 };
 
 /**
- * Reads the header of an archive in a location.
+ * Why an empty location is not believed, if it is not: it held backups when it was last read where
+ * it is now, and a disk that is not plugged in, or not mounted yet, shows just such a folder.
  *
- * @param session - The location, open.
+ * Nothing is forgotten then, and nothing written: a backup would land on the machine's own disk,
+ * under the folder the other one is mounted on. Never this machine's own folder, which is no mount.
+ *
+ * @param location - The location.
+ * @param listed - How many archives it lists now.
+ * @param known - How many the catalog knows in it.
+ * @returns What to say, or null when there is nothing odd.
+ */
+export function unpluggedProblem(
+  location: Pick<StoredLocation, 'kind' | 'scannedAt'>,
+  listed: number,
+  known: number,
+): string | null {
+  return location.kind === 'system' || location.scannedAt === null || listed > 0 || known === 0
+    ? null
+    : 'The folder is empty, but there were backups in it: is the disk connected?';
+}
+
+/**
+ * The catalog's row for an archive, from its first bytes.
+ *
+ * @param head - Its first bytes.
  * @param file - The archive.
  * @param file.name - Its name.
  * @param file.bytes - Its size.
  * @param locationId - The location's id.
- * @returns The catalog's row for it: unreadable when its header could not be read.
+ * @returns The row: unreadable when those bytes are no header.
  */
-async function rowFor(
-  session: LocationSession,
+function rowOf(
+  head: Buffer,
   file: { readonly name: string; readonly bytes: number },
   locationId: string,
-): Promise<StoredArchive> {
+): StoredArchive {
   try {
-    const facts = headerFactsOf(await readHead(await session.read(file.name, MAX_HEADER_LENGTH)));
+    const facts = headerFactsOf(head);
 
     return {
       locationId,
@@ -99,31 +134,57 @@ async function rowFor(
  *
  * @param context - See {@link CatalogContext}.
  * @param location - The location.
- * @returns When it was scanned and why not, when it could not be: the catalog is then as it was.
+ * @param isEmptied - The owner's word that an empty folder is empty, not unplugged.
+ * @returns When it was scanned, and what is wrong with it: when it could not be read, or is not
+ * believed, the catalog is as it was.
  */
-export async function scanLocation(
+async function scanLocation(
   context: CatalogContext,
   location: StoredLocation,
-): Promise<{ readonly scannedAt: Date | null; readonly problem: string | null }> {
+  isEmptied: boolean,
+): Promise<{ readonly scannedAt: Date | null; readonly problem: ScanProblem | null }> {
   try {
     const session = await openLocation(targetOf(location, context.secretsKey), context.open);
 
     try {
-      const files = await session.list();
+      // Before the location is listed: one written in between is then new, never gone.
       const known = new Map(
         (await readArchives(context.db, location.id)).map((row) => [row.name, row]),
       );
+      const files = await session.list();
+      const unplugged = isEmptied ? null : unpluggedProblem(location, files.length, known.size);
+
+      if (unplugged !== null) {
+        return {
+          scannedAt: location.scannedAt,
+          problem: { message: unplugged, isDisconnected: true },
+        };
+      }
+
+      let unread = 0;
+      let unreadError: unknown = null;
 
       for (const file of files) {
         const row = known.get(file.name);
 
-        if (row === undefined) {
-          // eslint-disable-next-line no-await-in-loop -- one header at a time: some are FTP.
-          await upsertArchive(context.db, await rowFor(session, file, location.id));
-        } else if (row.bytes !== file.bytes) {
-          // eslint-disable-next-line no-await-in-loop -- as above.
-          await upsertArchive(context.db, { ...row, bytes: file.bytes });
+        if (row?.isReadable === true && row.bytes === file.bytes) {
+          continue;
         }
+
+        let head: Buffer;
+
+        try {
+          // eslint-disable-next-line no-await-in-loop -- one header at a time: some are FTP.
+          head = await readHead(await session.read(file.name, MAX_HEADER_LENGTH));
+        } catch (error: unknown) {
+          // The location's failure, not the archive's: it stays as it was, for the next look.
+          unread += 1;
+          unreadError = error;
+          continue;
+        }
+
+        // eslint-disable-next-line no-await-in-loop -- as above.
+        await upsertArchive(context.db, rowOf(head, file, location.id));
       }
 
       const listed = new Set(files.map((file) => file.name));
@@ -144,14 +205,26 @@ export async function scanLocation(
       );
       await markScanned(context.db, location.id, at);
 
-      return { scannedAt: at, problem: null };
+      return {
+        scannedAt: at,
+        problem:
+          unread === 0
+            ? null
+            : {
+                message: `${String(unread)} of the backups could not be read: ${errorMessage(unreadError)}`,
+                isDisconnected: false,
+              },
+      };
     } finally {
       await session.close();
     }
   } catch (error: unknown) {
     context.logger.warn({ location: location.name, err: error }, 'A location could not be scanned');
 
-    return { scannedAt: location.scannedAt, problem: errorMessage(error) };
+    return {
+      scannedAt: location.scannedAt,
+      problem: { message: errorMessage(error), isDisconnected: false },
+    };
   }
 }
 
@@ -265,27 +338,44 @@ export async function archiveViews(
 }
 
 /**
- * A location's archives: from the catalog, newest first, scanning first when it never was.
+ * A location's archives, newest first.
  *
  * @param context - See {@link CatalogContext}.
  * @param location - The location.
- * @param options - How to list.
- * @param options.isScanned - Scan it now whatever the catalog says: "look again".
- * @returns The archives, when they were last read from the location, and why that failed.
+ * @param from - `catalog` as it is, `location` to read it first, or `emptied` to read it with the
+ * owner's word that an empty folder is empty.
+ * @returns The archives, when they were last read from the location, and what was wrong with it
+ * then. None of a location that was never read where it is now: what the catalog has would be of
+ * the place it moved from.
  */
 export async function listArchives(
   context: CatalogContext,
   location: StoredLocation,
-  options: { readonly isScanned: boolean },
+  from: 'catalog' | 'location' | 'emptied',
 ): Promise<BackupArchiveList> {
-  const scan =
-    options.isScanned || location.scannedAt === null
-      ? await scanLocation(context, location)
-      : { scannedAt: location.scannedAt, problem: null };
+  let { scannedAt } = location;
+
+  if (from !== 'catalog') {
+    const scan = await scanLocation(context, location, from === 'emptied');
+
+    scannedAt = scan.scannedAt;
+
+    if (scan.problem === null) {
+      context.problems.delete(location.id);
+    } else {
+      context.problems.set(location.id, scan.problem);
+    }
+  }
+
+  const problem = context.problems.get(location.id);
 
   return {
-    items: await archiveViews(context, location, await readArchives(context.db, location.id)),
-    scannedAt: scan.scannedAt,
-    problem: scan.problem,
+    items:
+      scannedAt === null
+        ? []
+        : await archiveViews(context, location, await readArchives(context.db, location.id)),
+    scannedAt,
+    problem: problem?.message ?? null,
+    isDisconnected: problem?.isDisconnected ?? false,
   };
 }

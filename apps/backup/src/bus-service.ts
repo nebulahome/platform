@@ -20,11 +20,18 @@ import {
   backupReleaseDownloadRequestSchema,
   backupRestoreBusRequestSchema,
   backupRunRequestSchema,
+  backupScanRequestSchema,
   backupTestRequestSchema,
   busSubjects,
 } from '@nebulahome/contracts';
 
 import type { BackupService } from './service.js';
+
+/**
+ * For what waits on a location: each asks another disk or server, and one that does not answer
+ * would hold up the lists, the tries and the downloads of every other for half a minute at a time.
+ */
+const SIDE_BY_SIDE = { concurrency: 8 } as const;
 
 /**
  * The subject of one method.
@@ -61,8 +68,11 @@ export function serveBackup(client: BusClient, service: BackupService): BusSubsc
 
       return Promise.resolve({ ok: true as const });
     }),
-    client.serve(subject(BACKUP_METHODS.testLocation), backupTestRequestSchema, async (request) =>
-      service.testLocation(request),
+    client.serve(
+      subject(BACKUP_METHODS.testLocation),
+      backupTestRequestSchema,
+      async (request) => service.testLocation(request),
+      SIDE_BY_SIDE,
     ),
     client.serve(subject(BACKUP_METHODS.browse), backupBrowseRequestSchema, async (request) =>
       service.browse(request.path),
@@ -71,16 +81,19 @@ export function serveBackup(client: BusClient, service: BackupService): BusSubsc
       subject(BACKUP_METHODS.locationArchives),
       backupLocationRequestSchema,
       async (request) => service.locationArchives(request.locationId),
+      SIDE_BY_SIDE,
     ),
     client.serve(
       subject(BACKUP_METHODS.scanLocation),
-      backupLocationRequestSchema,
-      async (request) => service.scanLocation(request.locationId),
+      backupScanRequestSchema,
+      async (request) => service.scanLocation(request.locationId, request),
+      SIDE_BY_SIDE,
     ),
     client.serve(
       subject(BACKUP_METHODS.prepareDownload),
       backupArchiveRequestSchema,
       async (request) => service.prepareDownload(request),
+      SIDE_BY_SIDE,
     ),
     client.serve(
       subject(BACKUP_METHODS.releaseDownload),
@@ -95,6 +108,7 @@ export function serveBackup(client: BusClient, service: BackupService): BusSubsc
       subject(BACKUP_METHODS.ingestUpload),
       backupIngestUploadRequestSchema,
       async (request) => service.ingestUpload(request),
+      SIDE_BY_SIDE,
     ),
     client.serve(
       subject(BACKUP_METHODS.deleteArchive),

@@ -270,8 +270,11 @@ export async function openFtp(
 
     void reader
       .downloadTo(sink, remote(name))
-      .catch(() => {
-        // Closing the connection mid-transfer is how the read stops: not an error.
+      .catch((error: unknown) => {
+        // Closing the connection mid-transfer is how the read stops: an error only before that.
+        if (received < limit) {
+          output.destroy(error instanceof Error ? error : new Error(String(error)));
+        }
       })
       .finally(() => {
         output.end();

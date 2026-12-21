@@ -2,7 +2,7 @@
  * What the backup service reads and writes as its own role: the settings, the locations and
  * their outcome, and the runs.
  */
-import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 
 import {
   backupFrequencySchema,
@@ -270,6 +270,9 @@ export async function readArchives(db: Database, locationId: string): Promise<St
 /**
  * Finds the other locations that hold archives of these names.
  *
+ * Only those read where they are now: what the catalog has of a location that moved, or was never
+ * read, is no copy to rely on when the owner deletes the one here.
+ *
  * @param db - The service's connection.
  * @param names - The archives' names.
  * @param exceptLocationId - The location asking, which is not a copy of itself.
@@ -298,6 +301,7 @@ export async function readCopies(
       and(
         inArray(backupArchives.name, [...names]),
         ne(backupArchives.locationId, exceptLocationId),
+        isNotNull(backupLocations.scannedAt),
       ),
     )
     .orderBy(backupLocations.name);

@@ -50,6 +50,8 @@ const SCHEMA = { version: 28, latestHash: 'abc' };
 type FakeSession = {
   files: { name: string; bytes: number }[];
   headers: Map<string, Buffer>;
+  /** What reading a file fails with: the share went away in the middle. */
+  readError: Error | null;
   free: number | null;
   total: number | null;
   probeError: Error | null;
@@ -79,6 +81,9 @@ const fakes = vi.hoisted(() => {
     scanned: [] as string[],
     deleted: [] as { locationId: string; names: string[] }[],
     session: null as unknown,
+    /** Whether the schedule is on, and when the last backup started: long ago is a missed one. */
+    isScheduled: false,
+    lastStartedAt: null as Date | null,
   };
 
   return state;
@@ -89,13 +94,13 @@ vi.mock('./persistence/backup-store.js', async (importOriginal) => ({
   readLocation: async (): Promise<unknown> => Promise.resolve(fakes.stored),
   readBackupSettings: async (): Promise<unknown> =>
     Promise.resolve({
-      isEnabled: false,
+      isEnabled: fakes.isScheduled,
       sections: { history: true, packages: true, containers: true },
       schedule: { mode: 'fixed', time: '03:00', timezone: 'UTC' },
       frequency: { mode: 'daily' },
     }),
   readBackupHistory: async (): Promise<unknown> =>
-    Promise.resolve({ lastStartedAt: null, lastArchive: null }),
+    Promise.resolve({ lastStartedAt: fakes.lastStartedAt, lastArchive: null }),
   interruptLeftoverRuns: async (): Promise<number> => Promise.resolve(0),
   startRun: async (...[, run]: [unknown, Record<string, unknown>]): Promise<string> => {
     const id = `00000000-0000-4000-8000-00000000000${String(fakes.runs.length + 1)}`;
@@ -201,6 +206,10 @@ vi.mock('./transports/open-location.js', async (importOriginal) => ({
       freeBytes: async (): Promise<number | null> => Promise.resolve(session.free),
       totalBytes: async (): Promise<number | null> => Promise.resolve(session.total),
       read: async (name: string, limit?: number): Promise<Readable> => {
+        if (session.readError !== null) {
+          throw session.readError;
+        }
+
         const bytes = session.headers.get(name);
 
         if (bytes === undefined) {
@@ -247,6 +256,7 @@ function emptySession(): FakeSession {
   return {
     files: [],
     headers: new Map(),
+    readError: null,
     free: 1000,
     total: 2000,
     probeError: null,
@@ -274,7 +284,7 @@ async function serviceOf(): Promise<BackupService> {
       BACKUP_SERVICE_DIR: path.join(root, 'service'),
       BACKUP_MOUNT_ROOT: path.join(root, 'mounts'),
       BACKUP_LOCATION_TIMEOUT_MS: 1000,
-      BACKUP_CATCH_UP_DELAY_MS: 1000,
+      BACKUP_CATCH_UP_DELAY_MS: 10,
     } as unknown as BackupConfig,
     db: {} as unknown as Database,
     client: { publish } as unknown as BusClient,
@@ -401,6 +411,8 @@ beforeEach(() => {
   fakes.scanned = [];
   fakes.deleted = [];
   fakes.session = emptySession();
+  fakes.isScheduled = false;
+  fakes.lastStartedAt = null;
 });
 
 afterEach(() => {
@@ -572,6 +584,20 @@ describe('testLocation', () => {
       expect(fakes.spaces).toEqual([]);
     });
 
+    it('does not call an unplugged disk working: its folder is empty, and held backups', async () => {
+      cataloged();
+
+      const result = await (await serviceOf()).testLocation(testOf());
+
+      expect(result.isReachable).toBe(false);
+      expect(result.steps.at(-1)).toMatchObject({
+        id: 'write',
+        status: 'failed',
+        message: expect.stringContaining('is the disk connected?') as string,
+      });
+      expect(fakes.cleared).toEqual([]);
+    });
+
     it('leaves it as it was when what worked was another server', async () => {
       await (await serviceOf()).testLocation(testOf({ host: 'elsewhere', password: 'typed' }));
 
@@ -589,6 +615,34 @@ describe('testLocation', () => {
     });
   });
 });
+
+/**
+ * A catalog row of the location.
+ *
+ * @param change - What differs from a readable archive that is not kept.
+ * @returns The row, noted in the catalog.
+ */
+function cataloged(change: Partial<StoredArchive> = {}): StoredArchive {
+  const row: StoredArchive = {
+    locationId: LOCATION_ID,
+    name: NAME,
+    bytes: 11,
+    madeAt: MADE,
+    sections: ['configuration'],
+    keyId: BACKUP_KEY_ID,
+    platformVersion: '2026.12.0',
+    schemaVersion: 28,
+    schemaHash: 'abc',
+    timescaledbVersion: null,
+    isReadable: true,
+    isKept: false,
+    ...change,
+  };
+
+  fakes.catalog.set(`${row.locationId}/${row.name}`, row);
+
+  return row;
+}
 
 describe('locationArchives', () => {
   /**
@@ -708,7 +762,7 @@ describe('locationArchives', () => {
     expect(list.items[0]?.restorable).toBe('schema-mismatch');
   });
 
-  it("looks again at the owner's word: new archives come in, gone ones go, sizes are kept up to date", async () => {
+  it("looks again at the owner's word: new archives come in, gone ones go, met ones are not read", async () => {
     const gone = 'nebulahome-20261130T030000Z-dddddddd.nhbk';
 
     for (const name of [NAME, gone]) {
@@ -732,17 +786,17 @@ describe('locationArchives', () => {
     const bytes = await archiveSaying({ createdAt: '2026-12-05T03:00:00.000Z' });
 
     await holding([[fresh, bytes]]);
-    (fakes.session as FakeSession).files.push({ name: NAME, bytes: 777 });
+    (fakes.session as FakeSession).files.push({ name: NAME, bytes: 1 });
 
     const list = await (await serviceOf()).scanLocation(LOCATION_ID);
 
     expect(list.items.map((item) => [item.name, item.bytes])).toEqual([
       [fresh, bytes.length],
-      [NAME, 777],
+      [NAME, 1],
     ]);
     expect(fakes.deleted).toEqual([{ locationId: LOCATION_ID, names: [gone] }]);
-    // Only the one it had not met was read.
-    expect((fakes.session as FakeSession).headers.has(NAME)).toBe(false);
+    // Only the one it had not met was read: the other has no header to give.
+    expect(list.problem).toBeNull();
   });
 
   it('returns the catalog as it is, and says why, when the location cannot be read', async () => {
@@ -751,8 +805,106 @@ describe('locationArchives', () => {
 
     const list = await (await serviceOf()).locationArchives(LOCATION_ID);
 
-    expect(list).toEqual({ items: [], scannedAt: null, problem: 'The server cannot be reached.' });
+    expect(list).toEqual({
+      items: [],
+      scannedAt: null,
+      problem: 'The server cannot be reached.',
+      isDisconnected: false,
+    });
     expect(fakes.scanned).toEqual([]);
+  });
+
+  it('reads again an archive it met half copied, and one whose size changed', async () => {
+    const other = 'nebulahome-20261202T030000Z-bbbbbbbb.nhbk';
+    const whole = await archiveSaying();
+
+    cataloged({ bytes: 40, isReadable: false, sections: [], keyId: null, isKept: true });
+    cataloged({ name: other, bytes: 40, platformVersion: '2025.1.0' });
+    await holding([
+      [NAME, whole],
+      [other, whole],
+    ]);
+
+    const list = await (await serviceOf()).scanLocation(LOCATION_ID);
+
+    expect(list.items.find((item) => item.name === NAME)).toMatchObject({
+      restorable: 'ok',
+      bytes: whole.length,
+      sections: ['configuration', 'history'],
+    });
+    expect(list.items.find((item) => item.name === other)?.platformVersion).toBe('2026.12.0');
+  });
+
+  it('never calls an archive unreadable because the share went away while reading it', async () => {
+    fakes.stored = { ...(storedWith(KEY) as object), scannedAt: null };
+    await holding([[NAME, await archiveSaying()]]);
+    (fakes.session as FakeSession).readError = new Error('EIO: i/o error, read');
+
+    const service = await serviceOf();
+    const list = await service.locationArchives(LOCATION_ID);
+
+    expect(list.items).toEqual([]);
+    expect(list.problem).toBe('1 of the backups could not be read: EIO: i/o error, read');
+    expect(fakes.catalog.size).toBe(0);
+
+    // The next look has it.
+    (fakes.session as FakeSession).readError = null;
+
+    const again = await service.scanLocation(LOCATION_ID);
+
+    expect(again.items.map((item) => item.restorable)).toEqual(['ok']);
+    expect(again.problem).toBeNull();
+  });
+
+  it('believes no empty folder that held backups: the disk may be unplugged', async () => {
+    cataloged({ isKept: true });
+
+    const service = await serviceOf();
+    const list = await service.scanLocation(LOCATION_ID);
+
+    expect(list).toMatchObject({
+      isDisconnected: true,
+      problem: expect.stringContaining('is the disk connected?') as string,
+      scannedAt: new Date('2026-12-20T10:00:00.000Z'),
+    });
+    expect(list.items.map((item) => [item.name, item.isKept])).toEqual([[NAME, true]]);
+    expect(fakes.deleted).toEqual([]);
+    // Said again from the catalog, until a look finds the disk there.
+    expect(await service.locationArchives(LOCATION_ID)).toMatchObject({ isDisconnected: true });
+  });
+
+  it("forgets them at the owner's word that the folder is empty", async () => {
+    cataloged({ isKept: true });
+
+    const list = await (await serviceOf()).scanLocation(LOCATION_ID, { isEmptied: true });
+
+    expect(list).toMatchObject({ items: [], problem: null, isDisconnected: false });
+    expect(fakes.deleted).toEqual([{ locationId: LOCATION_ID, names: [NAME] }]);
+  });
+
+  it('lists nothing of a location that moved until it is read where it is now', async () => {
+    fakes.stored = { ...(storedWith(KEY) as object), scannedAt: null };
+    cataloged();
+    fakes.openError = new Error('The server cannot be reached.');
+
+    const list = await (await serviceOf()).locationArchives(LOCATION_ID);
+
+    expect(list.items).toEqual([]);
+  });
+
+  it('reads a location once for everybody who asks at the same time', async () => {
+    fakes.stored = { ...(storedWith(KEY) as object), scannedAt: null };
+    await holding([[NAME, await archiveSaying()]]);
+
+    const service = await serviceOf();
+
+    await Promise.all([
+      service.locationArchives(LOCATION_ID),
+      service.locationArchives(LOCATION_ID),
+      service.scanLocation(LOCATION_ID),
+    ]);
+
+    expect(fakes.opened).toHaveLength(1);
   });
 
   it('knows no such location', async () => {
@@ -969,6 +1121,33 @@ describe('ingestUpload', () => {
     expect((fakes.session as FakeSession).writes).toEqual([]);
   });
 
+  it('refuses a backup cut short after its header, before writing any of it', async () => {
+    const whole = await archiveSaying();
+
+    await expect(
+      (await serviceOf()).ingestUpload(uploadOf(whole.subarray(0, whole.length - 5))),
+    ).rejects.toMatchObject({ constructor: ValidationError, details: { reason: 'unreadable' } });
+    expect((fakes.session as FakeSession).writes).toEqual([]);
+  });
+
+  it("takes in another installation's backup, which only its key could check", async () => {
+    const theirs = await archiveSaying({}, 'ee'.repeat(16));
+
+    await expect((await serviceOf()).ingestUpload(uploadOf(theirs))).resolves.toMatchObject({
+      restorable: 'needs-key',
+      isKept: true,
+    });
+  });
+
+  it('writes nothing to a disk that looks unplugged', async () => {
+    cataloged({ name: 'nebulahome-20261130T030000Z-dddddddd.nhbk' });
+
+    await expect(
+      (await serviceOf()).ingestUpload(uploadOf(await archiveSaying())),
+    ).rejects.toMatchObject({ constructor: ConflictError, details: { reason: 'disconnected' } });
+    expect((fakes.session as FakeSession).writes).toEqual([]);
+  });
+
   it('refuses a name that is not a file in the transfers folder', async () => {
     const request = { ...uploadOf(await archiveSaying()), tempName: '../../secrets/key.nhbk' };
 
@@ -1069,6 +1248,54 @@ describe('ingestUpload', () => {
   });
 });
 
+describe('one run at a time', () => {
+  it('lets one of two backups asked for in the same moment start', async () => {
+    const service = await serviceOf();
+    const both = await Promise.allSettled([service.run(null), service.run(null)]);
+
+    expect(both.map((each) => each.status).sort()).toEqual(['fulfilled', 'rejected']);
+    expect(both.find((each) => each.status === 'rejected')?.reason).toMatchObject({
+      constructor: ConflictError,
+      details: { reason: 'busy' },
+    });
+    expect(fakes.runs).toHaveLength(1);
+  });
+
+  it('starts no backup while an archive is being deleted', async () => {
+    (fakes.session as FakeSession).files = [{ name: NAME, bytes: 1 }];
+
+    const service = await serviceOf();
+    const deleted = service.deleteArchive({
+      locationId: LOCATION_ID,
+      archiveName: NAME,
+      requestedBy: null,
+    });
+
+    await expect(service.run(null)).rejects.toMatchObject({ details: { reason: 'busy' } });
+    await expect(deleted).resolves.toEqual({ freedBytes: 1 });
+  });
+
+  it('takes the scheduled backup an upload kept from starting, soon after it', async () => {
+    fakes.isScheduled = true;
+    fakes.lastStartedAt = new Date();
+
+    const service = await serviceOf();
+
+    // Its time comes while the upload has the lock.
+    fakes.lastStartedAt = new Date('2026-01-01T00:00:00.000Z');
+    await service.ingestUpload({
+      locationId: LOCATION_ID,
+      fileName: NAME,
+      tempName: received(await archiveSaying()),
+      requestedBy: null,
+    });
+
+    await vi.waitFor(() => {
+      expect(fakes.runs.map(({ run }) => run['trigger'])).toContain('catch_up');
+    });
+  });
+});
+
 describe('downloads', () => {
   /**
    * An archive of the system location, as a file of this machine.
@@ -1106,6 +1333,15 @@ describe('downloads', () => {
 
     await service.releaseDownload(staged.token);
 
+    expect(readdirSync(path.join(root, 'cache/transfers/out'))).toEqual([]);
+  });
+
+  it('stages nothing this machine has no room for', async () => {
+    (fakes.session as FakeSession).files = [{ name: NAME, bytes: Number.MAX_SAFE_INTEGER }];
+
+    await expect(
+      (await serviceOf()).prepareDownload({ locationId: LOCATION_ID, archiveName: NAME }),
+    ).rejects.toMatchObject({ constructor: ConflictError, details: { reason: 'no-room-here' } });
     expect(readdirSync(path.join(root, 'cache/transfers/out'))).toEqual([]);
   });
 

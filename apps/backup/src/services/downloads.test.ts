@@ -11,6 +11,7 @@ import {
   rmSync,
   statSync,
   utimesSync,
+  writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -120,6 +121,20 @@ describe('sweepDownloads', () => {
     expect(await sweepDownloads(outDir, now)).toBe(1);
     expect(existsSync(old)).toBe(false);
     expect(existsSync(fresh)).toBe(true);
+  });
+
+  it('leaves one that is still being copied, however long ago it began', async () => {
+    const slow = path.join(outDir, 'slow');
+    const file = path.join(slow, NAME);
+    const now = new Date('2026-12-21T12:00:00Z');
+
+    mkdirSync(slow);
+    writeFileSync(file, 'the first gigabytes');
+    utimesSync(file, now, new Date(now.getTime() - 1000));
+    utimesSync(slow, now, new Date(now.getTime() - 45 * 60_000));
+
+    expect(await sweepDownloads(outDir, now)).toBe(0);
+    expect(existsSync(file)).toBe(true);
   });
 });
 

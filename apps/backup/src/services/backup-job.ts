@@ -2,10 +2,12 @@
  * Taking one backup: the database dumped, the folders and the dump packed and encrypted into one
  * archive, and the archive written to every enabled location, each then trimmed by its retention.
  *
- * The archive is made once, in `backups/.staging/<run>/` on the data volume, and read from there
- * by every location; the system location, when enabled, then takes it by a rename - on the same
- * volume, so the largest copy is never made. A location that fails does not stop the others: the
- * run is then `partial`, and the location says why on the Backup page.
+ * The archive is made once, in `backups/.staging/<run>/` on the data volume. The system location,
+ * when enabled, takes it first, by a rename - on the same volume, so the largest copy is never
+ * made, and one is safe before a slow or broken share is asked for anything - and the others read
+ * it from there, or from the staging folder. A location that fails does not stop the others: the
+ * run is then `partial`, and the location says why on the Backup page. Cancelling stops there: what
+ * was written stays, and no location is said to have failed.
  *
  * When the backup takes the containers, their named volumes are copied by the supervisor, which
  * alone reaches Docker, into `volumes/` of the same staging folder, and packed with the rest. A
@@ -13,10 +15,11 @@
  * Left out, the archive has neither their folders nor their volumes, and a restore leaves both
  * as they are.
  */
-import { createReadStream } from 'node:fs';
-import { mkdir, rename, rm, stat, statfs } from 'node:fs/promises';
+import { createReadStream, existsSync } from 'node:fs';
+import { mkdir, rename, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
 
+import { roomIn } from '@nebulahome/config';
 import {
   errorMessage,
   type BackupDestination,
@@ -42,6 +45,8 @@ import { archivesToRemove } from '../domain/retention.js';
 import type { BackupKey } from '../key/backup-key.js';
 import {
   deleteArchives,
+  readArchives,
+  readBackupHistory,
   readKeptNames,
   readLocations,
   recordLocationResult,
@@ -51,10 +56,10 @@ import {
   type StoredLocation,
 } from '../persistence/backup-store.js';
 import { directorySize } from '../persistence/directory-size.js';
-import { openFolder } from '../transports/filesystem.js';
 import { openLocation, targetOf, type OpenDependencies } from '../transports/open-location.js';
 import type { LocationSession } from '../transports/session.js';
 
+import { unpluggedProblem } from './catalog.js';
 import type { OnDisk } from './estimates.js';
 
 /** What a backup needs from the service around it. */
@@ -163,13 +168,11 @@ async function prune(
  *
  * @param context - The job's context.
  * @param location - The location.
- * @param session - The location, open.
  * @param archive - What was written.
  */
 async function recordArchive(
   context: BackupJobContext,
   location: StoredLocation,
-  session: LocationSession,
   archive: WrittenArchive,
 ): Promise<void> {
   try {
@@ -212,13 +215,54 @@ async function recordSpace(
 }
 
 /**
+ * Refuses to go on without the room it takes.
+ *
+ * @param context - The job's context.
+ * @param bytes - What is about to be written to the data volume.
+ * @throws {Error} When there is less.
+ */
+async function assertRoom(context: BackupJobContext, bytes: number): Promise<void> {
+  // All of it: a machine short of room is better off with a backup than without.
+  const room = await roomIn(context.backupsDir, 0);
+
+  if (room !== null && room < bytes) {
+    throw new Error(
+      'Not enough room on the data volume to make the archive: what goes in it is gathered there first',
+    );
+  }
+}
+
+/**
+ * Refuses a location that looks unplugged, before anything is written to it.
+ *
+ * @param context - The job's context.
+ * @param location - The location.
+ * @param session - The location, open.
+ * @throws {Error} When it is empty and held backups.
+ */
+async function assertPluggedIn(
+  context: BackupJobContext,
+  location: StoredLocation,
+  session: LocationSession,
+): Promise<void> {
+  // Not knowing what was there is no reason to go without a backup.
+  const known = await readArchives(context.db, location.id).catch(() => []);
+  const problem = unpluggedProblem(location, (await session.list()).length, known.length);
+
+  if (problem !== null) {
+    throw new Error(problem);
+  }
+}
+
+/**
  * Writes the archive to one location and trims it.
  *
  * @param context - The job's context.
  * @param location - The location.
- * @param archive - The archive, staged.
+ * @param archive - The archive, staged - or already in the system location.
  * @param prunes - Whether to trim the location by its retention.
  * @returns How it went.
+ * @throws {Error} When the run was cancelled meanwhile: that is no failure of the location's.
  */
 async function deliver(
   context: BackupJobContext,
@@ -232,11 +276,18 @@ async function deliver(
     const session = await openLocation(targetOf(location, context.secretsKey), context.open);
 
     try {
-      const bytes = await session.write(
-        archive.name,
-        createReadStream(archive.path),
-        context.signal,
-      );
+      // Opening it may have taken a while: a run cancelled meanwhile writes nothing.
+      context.signal.throwIfAborted();
+      await assertPluggedIn(context, location, session);
+
+      let { bytes } = archive;
+
+      if (location.kind === 'system') {
+        // The archive is already on this volume.
+        await rename(archive.path, path.join(context.backupsDir, archive.name));
+      } else {
+        bytes = await session.write(archive.name, createReadStream(archive.path), context.signal);
+      }
 
       // Retention removes older archives next: never on the word of one that did not arrive whole.
       if (bytes !== archive.bytes) {
@@ -245,7 +296,7 @@ async function deliver(
         );
       }
 
-      await recordArchive(context, location, session, archive);
+      await recordArchive(context, location, archive);
 
       let pruned = 0;
       let pruneError: string | null = null;
@@ -264,7 +315,12 @@ async function deliver(
       }
 
       await recordSpace(context, location, session);
-      await recordLocationResult(context.db, location.id, { error: null }, context.now());
+      // The archive is there, noted or not.
+      await recordLocationResult(context.db, location.id, { error: null }, context.now()).catch(
+        (error: unknown) => {
+          context.logger.warn({ location: location.name, err: error }, 'Could not note the backup');
+        },
+      );
 
       return {
         locationId: location.id,
@@ -280,6 +336,10 @@ async function deliver(
       await session.close();
     }
   } catch (error: unknown) {
+    if (context.signal.aborted) {
+      throw error;
+    }
+
     const message = errorMessage(error);
 
     context.logger.warn(
@@ -326,6 +386,7 @@ export async function takeBackup(
   const archiveName = archiveNameFor(run.runId, createdAt);
   const staging = path.join(context.backupsDir, '.staging', run.runId);
   const sectionBytes: Record<string, number> = {};
+  const destinations: BackupDestination[] = [];
   let archiveBytes: number | null = null;
 
   await mkdir(staging, { recursive: true, mode: 0o700 });
@@ -352,18 +413,19 @@ export async function takeBackup(
     }
 
     const onDisk = await context.measureOnDisk();
-    const expected =
-      (onDisk.database.configuration + (hasHistory ? onDisk.database.history : 0)) * 0.5 +
+    const folderBytes =
       onDisk.files.configuration +
       (run.sections.includes('packages') ? onDisk.files.packages : 0) +
       (run.sections.includes('containers') ? onDisk.files.containers : 0);
-    const room = await statfs(context.backupsDir).catch(() => null);
+    // The containers' volumes are measured only by copying them: as large as they were last time.
+    const lastVolumeBytes = run.sections.includes('containers')
+      ? ((await readBackupHistory(context.db)).lastArchive?.sectionBytes['volumes'] ?? 0)
+      : 0;
+    const dumpEstimate =
+      (onDisk.database.configuration + (hasHistory ? onDisk.database.history : 0)) * 0.5;
 
-    if (room !== null && room.bavail * room.bsize < expected * 2) {
-      throw new Error(
-        'Not enough room on the data volume to make the archive: it needs about twice its size',
-      );
-    }
+    // The dump and the volumes are there twice, gathered and packed; the folders once.
+    await assertRoom(context, (dumpEstimate + lastVolumeBytes) * 2 + folderBytes);
 
     context.progress('dumping');
 
@@ -393,6 +455,10 @@ export async function takeBackup(
         )
       : { volumes: [] };
     const volumeBytes = volumes.reduce((sum, each) => sum + each.bytes, 0);
+
+    // Known now, rather than guessed.
+    await assertRoom(context, dumpBytes + volumeBytes + folderBytes);
+
     const folders = FILE_SECTIONS.filter((each) => run.sections.includes(each.section));
     const files = await Promise.all(
       folders.map(async (each) => ({
@@ -421,6 +487,7 @@ export async function takeBackup(
       : 0;
     sectionBytes['packages'] = filesOf('packages');
     sectionBytes['containers'] = filesOf('containers') + volumeBytes;
+    sectionBytes['volumes'] = volumeBytes;
     // What was on disk, which the next estimate scales from.
     sectionBytes['disk_database_configuration'] = onDisk.database.configuration;
     sectionBytes['disk_database_history'] = onDisk.database.history;
@@ -475,12 +542,8 @@ export async function takeBackup(
     await rm(volumesDir, { recursive: true, force: true });
     context.progress('uploading', 0, archiveBytes);
 
-    const destinations: BackupDestination[] = [];
-    const remote = locations.filter((location) => location.kind !== 'system');
-    const system = locations.find((location) => location.kind === 'system');
     // What the archive's own header says, which the catalog keeps.
-    const written: WrittenArchive = {
-      path: archivePath,
+    const written = {
       name: archiveName,
       bytes: archiveBytes,
       madeAt: createdAt,
@@ -491,58 +554,21 @@ export async function takeBackup(
       schemaHash: manifest.schema.latestHash,
       timescaledbVersion: manifest.database.timescaledbVersion,
     };
+    const inSystem = path.join(context.backupsDir, archiveName);
 
-    for (const [index, location] of remote.entries()) {
+    // The system one comes first (readLocations): a copy is safe before a share is asked for anything.
+    for (const [index, location] of locations.entries()) {
+      context.signal.throwIfAborted();
       destinations.push(
         // eslint-disable-next-line no-await-in-loop -- one location at a time: one upload's bandwidth.
-        await deliver(context, location, written, run.prunes),
+        await deliver(
+          context,
+          location,
+          { ...written, path: existsSync(inSystem) ? inSystem : archivePath },
+          run.prunes,
+        ),
       );
       context.progress('uploading', (index + 1) * archiveBytes, archiveBytes * locations.length);
-    }
-
-    if (system !== undefined) {
-      // Last, by a rename: the archive is already on this volume.
-      const startedAt = Date.now();
-
-      try {
-        await rename(archivePath, path.join(context.backupsDir, archiveName));
-
-        const session = await openFolder(context.backupsDir);
-
-        await recordArchive(context, system, session, written);
-
-        const pruned = run.prunes ? await prune(context, session, system, archiveName) : 0;
-
-        await recordSpace(context, system, session);
-        await recordLocationResult(context.db, system.id, { error: null }, context.now());
-        destinations.push({
-          locationId: system.id,
-          name: system.name,
-          kind: 'system',
-          status: 'success',
-          error: null,
-          bytes: archiveBytes,
-          durationMs: Date.now() - startedAt,
-          pruned,
-        });
-      } catch (error: unknown) {
-        await recordLocationResult(
-          context.db,
-          system.id,
-          { error: errorMessage(error) },
-          context.now(),
-        );
-        destinations.push({
-          locationId: system.id,
-          name: system.name,
-          kind: 'system',
-          status: 'failure',
-          error: errorMessage(error),
-          bytes: null,
-          durationMs: Date.now() - startedAt,
-          pruned: 0,
-        });
-      }
     }
 
     const taken = destinations.filter((each) => each.status === 'success').length;
@@ -565,10 +591,11 @@ export async function takeBackup(
 
     return {
       status: isCancelled ? 'cancelled' : 'failure',
-      archiveName: null,
+      // A copy written before it was cancelled stays, and the catalog says which run made it.
+      archiveName: destinations.some((each) => each.status === 'success') ? archiveName : null,
       archiveBytes,
       sectionBytes,
-      destinations: [],
+      destinations,
       error: isCancelled ? 'Cancelled' : errorMessage(error),
     };
   } finally {
