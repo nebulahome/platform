@@ -15,6 +15,7 @@
  */
 import http from 'node:http';
 import type { Server, Socket } from 'node:net';
+import { PassThrough, Readable } from 'node:stream';
 
 import compress from '@fastify/compress';
 import helmet from '@fastify/helmet';
@@ -163,6 +164,35 @@ export function forwardedFor(request: Pick<FastifyRequest, 'headers' | 'socket'>
 }
 
 /**
+ * A request's body, for a request to `api` that may be answered before it is all sent: an upload
+ * refused at its first byte. The client that talks to `api` then ends the body it was given, which
+ * over HTTP/1.1 is the browser's own connection - and the browser sees that drop, not the answer.
+ * Given this one instead, what the browser still sends is let go, and the answer reaches it.
+ *
+ * @param source - The body as it arrives.
+ * @returns What to send on.
+ */
+function detachedBody(source: Readable): PassThrough {
+  const body = new PassThrough();
+
+  source.pipe(body);
+  source.once('error', (error) => body.destroy(error));
+  source.once('close', () => {
+    // The browser went away in the middle: `api` has to hear of it, or it waits for the rest.
+    if (!source.readableEnded) {
+      body.destroy(new Error('The upload stopped before the end of the file'));
+    }
+  });
+  body.once('error', () => undefined);
+  body.once('close', () => {
+    source.unpipe(body);
+    source.resume();
+  });
+
+  return body;
+}
+
+/**
  * Builds the server.
  *
  * @param options - See {@link ProxyServerOptions}.
@@ -262,7 +292,35 @@ export async function buildProxyServer(options: ProxyServerOptions): Promise<Fas
     prefix: BACKUP_PREFIX,
     rewritePrefix: BACKUP_PREFIX,
     undici: { headersTimeout: 0, bodyTimeout: 0 },
-    replyOptions,
+    replyOptions: {
+      ...replyOptions,
+      /**
+       * Sends the answer on without closing the connection, as the plugin asks for when the request
+       * was not read to its end: here it is read all the same (see {@link detachedBody}), and a
+       * connection closed on a browser still sending loses the answer.
+       *
+       * @param request - The call.
+       * @param reply - The answer to the browser.
+       * @param response - The answer of `api`.
+       */
+      onResponse: (request, reply, response) => {
+        void reply.removeHeader('connection').send(response.stream);
+      },
+    },
+    /**
+     * Lets an upload be answered before it is all sent.
+     *
+     * @param request - The call.
+     * @param reply - Unused.
+     * @param done - Goes on.
+     */
+    preHandler: (request, reply, done) => {
+      if (request.body instanceof Readable) {
+        request.body = detachedBody(request.body);
+      }
+
+      done();
+    },
   });
 
   await server.register(fastifyStatic, {

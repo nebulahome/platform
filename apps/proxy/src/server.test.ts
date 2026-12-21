@@ -8,10 +8,11 @@ import http2 from 'node:http2';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 import { brotliCompressSync, gunzipSync } from 'node:zlib';
 
 import Fastify, { type FastifyInstance } from 'fastify';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { buildProxyServer } from './server.js';
 
@@ -266,6 +267,134 @@ describe('buildProxyServer with a slow api', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ ok: true });
+  });
+});
+
+describe('buildProxyServer with an upload', () => {
+  /** Enough that the answer comes long before the browser has sent it all. */
+  const SIZE = 16 * 1024 * 1024;
+  let webRoot = '';
+  let upstream: FastifyInstance;
+  let proxy: FastifyInstance;
+  let port = 0;
+
+  /** How each body that reached api ended: its bytes, or why it stopped. */
+  let received: (number | string)[] = [];
+
+  beforeAll(async () => {
+    webRoot = mkdtempSync(path.join(tmpdir(), 'nebula-proxy-'));
+    writeFileSync(path.join(webRoot, 'index.html'), '<!doctype html><title>Nebula Home</title>');
+
+    upstream = Fastify();
+    upstream.removeAllContentTypeParsers();
+    upstream.addContentTypeParser('application/octet-stream', (request, payload, done) => {
+      done(null, payload);
+    });
+    upstream.put('/api/v1/backup/refused', async (request, reply) =>
+      reply.code(409).send({ reason: 'no-room-here' }),
+    );
+    upstream.put('/api/v1/backup/taken', async (request) => {
+      let bytes = 0;
+
+      try {
+        for await (const piece of request.body as AsyncIterable<Buffer>) {
+          bytes += piece.length;
+        }
+      } catch (error: unknown) {
+        received.push('stopped');
+
+        throw error;
+      }
+
+      received.push(bytes);
+
+      return { bytes };
+    });
+    await upstream.listen({ host: '127.0.0.1', port: 0 });
+
+    const address = upstream.server.address();
+
+    proxy = await buildProxyServer({
+      webRoot,
+      upstream: `http://127.0.0.1:${String(typeof address === 'object' ? address?.port : 0)}`,
+    });
+    await proxy.listen({ host: '127.0.0.1', port: 0 });
+
+    const own = proxy.server.address();
+
+    port = typeof own === 'object' && own !== null ? own.port : 0;
+  });
+
+  afterAll(async () => {
+    await proxy.close();
+    await upstream.close();
+    rmSync(webRoot, { recursive: true, force: true });
+  });
+
+  beforeEach(() => {
+    received = [];
+  });
+
+  /**
+   * Sends a body over HTTP/1.1, as a browser without TLS does.
+   *
+   * @param name - The route.
+   * @param bytes - How much of it is sent before the browser goes away; all of it when absent.
+   * @returns The answer's status, or what the connection failed with.
+   */
+  async function put(name: string, bytes = SIZE): Promise<number | string> {
+    return new Promise((resolve) => {
+      const sent = http.request(
+        {
+          host: '127.0.0.1',
+          port,
+          method: 'PUT',
+          path: `/api/v1/backup/${name}`,
+          headers: { 'content-type': 'application/octet-stream', 'content-length': SIZE },
+        },
+        (response) => {
+          response.resume();
+          response.once('end', () => {
+            resolve(response.statusCode ?? 0);
+          });
+        },
+      );
+
+      sent.once('error', (error) => {
+        resolve('code' in error ? String(error.code) : error.message);
+      });
+      Readable.from(
+        Array.from({ length: bytes / 65_536 }, () => Buffer.alloc(65_536)),
+        { objectMode: false },
+      ).pipe(sent, { end: bytes === SIZE });
+
+      if (bytes < SIZE) {
+        setTimeout(() => {
+          sent.destroy();
+          resolve('gone');
+        }, 200);
+      }
+    });
+  }
+
+  it('gives the browser the refusal, not a dropped connection', async () => {
+    const answers = [];
+
+    for (let round = 0; round < 5; round += 1) {
+      answers.push(await put('refused'));
+    }
+
+    expect(answers).toEqual([409, 409, 409, 409, 409]);
+  });
+
+  it('passes all of it on', async () => {
+    expect(await put('taken')).toBe(200);
+    expect(received).toEqual([SIZE]);
+  });
+
+  it('tells api when the browser went away in the middle', async () => {
+    expect(await put('taken', SIZE / 4)).toBe('gone');
+    await expect.poll(() => received).toEqual(['stopped']);
   });
 });
 
