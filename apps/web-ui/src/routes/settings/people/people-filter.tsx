@@ -1,22 +1,12 @@
 /**
- * Filter button, popover sheet, and active filter chips for `Settings > People > Users`.
+ * Filter button and popover sheet for `Settings > People > Users`.
  *
  * Follows the same `FilterSheet` + `StatusFacet` + side-by-side `SelectField` + `Segmented` +
- * `ShowOnly` + `FilterChips` structure used across Devices, Automations, Integrations, and
- * Firewall.
+ * `ShowOnly` structure used across Devices, Automations, and Integrations.
  */
 import { useTranslation } from 'react-i18next';
 
-import {
-  cn,
-  Facet,
-  FilterChips,
-  Segmented,
-  SelectField,
-  ShowOnly,
-  StatusFacet,
-  type ActiveFilter,
-} from '@nebulahome/ui';
+import { cn, Facet, Segmented, SelectField, ShowOnly, StatusFacet } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import {
@@ -222,110 +212,5 @@ export function PeopleFilterButton(props: PeopleFilterButtonProps) {
         </div>
       </Facet>
     </FilterSheet>
-  );
-}
-
-/** Props accepted by {@link PeopleFilterChips}. */
-export type PeopleFilterChipsProps = {
-  readonly filter: PeopleFilter;
-  readonly roleLabels: ReadonlyMap<string, string>;
-  readonly shownCount: number;
-  readonly totalCount: number;
-  readonly onChange: (filter: PeopleFilter) => void;
-};
-
-/**
- * Renders active removable filter chips below the Users search bar using `@nebulahome/ui`'s
- * {@link FilterChips}.
- *
- * @param props - See {@link PeopleFilterChipsProps}.
- * @returns The chips row, or null when no facet is set.
- */
-export function PeopleFilterChips(props: PeopleFilterChipsProps) {
-  const { t } = useTranslation();
-  const { filter, roleLabels, shownCount, totalCount, onChange } = props;
-
-  /**
-   * Produces a chip-removal handler that clears one field on the active filter.
-   *
-   * @param patch - Fields to reset when the chip is dismissed.
-   * @returns Click handler for the chip cross button.
-   */
-  const clearField =
-    (patch: Partial<PeopleFilter>): (() => void) =>
-    () => {
-      onChange({ ...filter, ...patch });
-    };
-
-  const chips: ActiveFilter[] = [];
-
-  for (const standing of filter.statuses) {
-    chips.push({
-      id: `status-${standing}`,
-      key: t('ui.statusFacet.status', 'Status'),
-      value: text(STANDING_LABELS[standing]),
-      onRemove: clearField({
-        statuses: filter.statuses.filter((each) => each !== standing),
-      }),
-    });
-  }
-
-  if (filter.role !== '') {
-    chips.push({
-      id: `role-${filter.role}`,
-      key: t('settings.people.role', 'Role'),
-      value: roleLabels.get(filter.role) ?? filter.role,
-      onRemove: clearField({ role: '' }),
-    });
-  }
-
-  if (filter.source !== '') {
-    chips.push({
-      id: `source-${filter.source}`,
-      key: t('people.detail.signInSection', 'Sign-in'),
-      value: text(SOURCE_LABELS[filter.source]),
-      onRemove: clearField({ source: '' }),
-    });
-  }
-
-  if (filter.twoFactor !== '') {
-    chips.push({
-      id: `2fa-${filter.twoFactor}`,
-      key: t('settings.people.twoFactorTitle', 'Two-factor'),
-      value:
-        filter.twoFactor === 'on'
-          ? t('people.detail.enabledPill', 'Enabled')
-          : t('common.off', 'Off'),
-      onRemove: clearField({ twoFactor: '' }),
-    });
-  }
-
-  if (filter.hasPausedAutomations) {
-    chips.push({
-      id: 'paused-automations',
-      value: t('people.status.pausedAutomations', 'Paused automations'),
-      onRemove: clearField({ hasPausedAutomations: false }),
-    });
-  }
-
-  if (filter.neverSignedIn) {
-    chips.push({
-      id: 'never-signed-in',
-      value: t('people.status.neverSignedIn', 'Never signed in'),
-      onRemove: clearField({ neverSignedIn: false }),
-    });
-  }
-
-  return (
-    <FilterChips
-      filters={chips}
-      summary={t('people.filter.shownOfTotal', '{{shown}} of {{total}} shown', {
-        shown: shownCount,
-        total: totalCount,
-      })}
-      onClearAll={() => {
-        onChange({ ...OPEN_PEOPLE_FILTER, search: filter.search });
-      }}
-    />
   );
 }

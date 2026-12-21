@@ -370,14 +370,14 @@ describe('PeoplePanel and live SettingsLayout badges', () => {
     // Open the FilterSheet and combine facets (Role, Two-factor, Status, Show only).
     fireEvent.click(screen.getByRole('button', { name: /Filter/i }));
 
-    // Two-factor = Enabled narrows to Casa Owner.
+    // Two-factor = Enabled narrows to Casa Owner without rendering chip tags under the search bar.
     fireEvent.click(screen.getByRole('radio', { name: 'Enabled' }));
     expect(screen.getByRole('link', { name: /Casa Owner/i })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Anna Rossi/i })).toBeNull();
-    expect(screen.getByRole('button', { name: /Remove Two-factor Enabled/i })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Remove Two-factor Enabled/i })).toBeNull();
 
-    // Remove the 2FA chip via FilterChips and filter by Paused automations (Luca Rossi).
-    fireEvent.click(screen.getByRole('button', { name: /Remove Two-factor Enabled/i }));
+    // Clear 2FA back to Any and filter by Paused automations (Luca Rossi).
+    fireEvent.click(screen.getByRole('radio', { name: 'Any' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Paused automations' }));
     expect(screen.getByRole('link', { name: /Luca Rossi/i })).toBeTruthy();
     expect(screen.queryByRole('link', { name: /Casa Owner/i })).toBeNull();

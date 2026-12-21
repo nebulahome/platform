@@ -50,7 +50,7 @@ import {
   PEOPLE_FILTER_CODEC,
   personStanding,
 } from '@/library/list-filters';
-import { PeopleFilterButton, PeopleFilterChips } from '@/routes/settings/people/people-filter';
+import { PeopleFilterButton } from '@/routes/settings/people/people-filter';
 import {
   generateTemporaryPassword,
   invalidatePeopleQueries,
@@ -221,7 +221,6 @@ export function PeoplePanel() {
     value: entry.key,
     label: roleName(entry.key, entry.name),
   }));
-  const localizedRoleNames = new Map(roleChoices.map((entry) => [entry.value, entry.label]));
 
   const effectivePassword = passwordMode === 'generated' ? generatedPassword : customPassword;
   const canSubmitInvite =
@@ -347,14 +346,6 @@ export function PeoplePanel() {
             onChange={setFilter}
           />
         </div>
-
-        <PeopleFilterChips
-          filter={filter}
-          roleLabels={localizedRoleNames}
-          shownCount={shown.length}
-          totalCount={people.length}
-          onChange={setFilter}
-        />
 
         {users.isError ? <FormMessage>{toMessage(users.error)}</FormMessage> : null}
 
