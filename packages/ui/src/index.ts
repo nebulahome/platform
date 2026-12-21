@@ -87,7 +87,7 @@ export { useClickOutside, useEscape, useNow, type OutsideTarget } from './lib/ho
 export { useHold, type Hold, type HoldHandlers } from './lib/use-hold.js';
 export { Chip, type ChipProps } from './components/chip.js';
 export { ChipGroup, type ChipGroupOption, type ChipGroupProps } from './components/chip-group.js';
-export { DataTable, type DataTableProps } from './components/data-table.js';
+export { DataTable, type DataTableProps, type HiddenHeading } from './components/data-table.js';
 export { Callout, type CalloutProps } from './components/callout.js';
 export { Card, CardHead, type CardHeadProps, type CardProps } from './components/card.js';
 export { CardHeading, type CardHeadingProps } from './components/card-heading.js';
@@ -106,6 +106,8 @@ export {
   type CheckMarkProps,
 } from './components/check-mark.js';
 export { Collapse, type CollapseProps } from './components/collapse.js';
+export { Disclosure, type DisclosureProps } from './components/disclosure.js';
+export { CheckList, type CheckListItem, type CheckListProps } from './components/check-list.js';
 export { ColorSwatches, type ColorSwatchesProps } from './components/color-swatches.js';
 export { EmptyState, type EmptyStateProps } from './components/empty-state.js';
 export {

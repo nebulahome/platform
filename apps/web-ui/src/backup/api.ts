@@ -5,7 +5,9 @@ import { z } from 'zod';
 
 import {
   backupArchiveListSchema,
+  backupArchiveSchema,
   backupBrowseResultSchema,
+  backupDownloadTicketSchema,
   backupKeyFileSchema,
   backupLocationListSchema,
   backupLocationTestResultSchema,
@@ -15,6 +17,7 @@ import {
   backupStatusViewSchema,
   maintenanceStateSchema,
   type BackupArchive,
+  type BackupArchiveList,
   type BackupBrowseResult,
   type BackupKeyFile,
   type BackupLocationCreate,
@@ -27,15 +30,42 @@ import {
   type MaintenanceState,
 } from '@nebulahome/contracts';
 
-import { apiRequest } from '@/lib/api-client';
+import { translate } from '@/i18n/messages';
+import { apiRequest, apiUpload, type UploadOptions } from '@/lib/api-client';
+import { ApiError } from '@/lib/api-error';
 
 /** The keys the Backup page caches under. */
 export const BACKUP_QUERY_KEYS = {
   status: ['backup', 'status'] as const,
   locations: ['backup', 'locations'] as const,
   runs: ['backup', 'runs'] as const,
+
+  /** Every location's backups: the prefix of {@link archivesOf}. */
   archives: ['backup', 'archives'] as const,
 } as const;
+
+/**
+ * The key a location's backups are cached under.
+ *
+ * @param locationId - The location.
+ * @returns The key.
+ */
+export function archivesOf(locationId: string): readonly ['backup', 'archives', string] {
+  return ['backup', 'archives', locationId];
+}
+
+/**
+ * The path of a location's backups, or of one of them.
+ *
+ * @param locationId - The location.
+ * @param name - The backup's file name.
+ * @returns The path.
+ */
+function archivePath(locationId: string, name?: string): string {
+  return `/backup/locations/${locationId}/archives${
+    name === undefined ? '' : `/${encodeURIComponent(name)}`
+  }`;
+}
 
 /**
  * Reads the backups' state.
@@ -102,14 +132,17 @@ export async function deleteBackupLocation(id: string): Promise<void> {
  * Tries a location.
  *
  * @param test - The target as typed, and the saved location it belongs to.
+ * @param signal - Cancels the request: a newer check took its place.
  * @returns What was found.
  */
 export async function testBackupLocation(
   test: BackupLocationTest,
+  signal?: AbortSignal,
 ): Promise<BackupLocationTestResult> {
   return apiRequest('/backup/locations/test', backupLocationTestResultSchema, {
     method: 'POST',
     body: test,
+    signal,
   });
 }
 
@@ -127,16 +160,113 @@ export async function browseFolders(path?: string): Promise<BackupBrowseResult> 
 }
 
 /**
- * Lists the archives in every enabled location.
+ * Lists a location's backups, from the catalog: the first time, read from the location itself.
  *
+ * @param locationId - The location.
  * @param signal - Cancels the request.
- * @returns The archives, and the locations that could not be read.
+ * @returns Its backups, newest first.
  */
-export async function fetchBackupArchives(signal?: AbortSignal): Promise<{
-  items: BackupArchive[];
-  problems: { locationId: string; name: string; message: string }[];
-}> {
-  return apiRequest('/backup/archives', backupArchiveListSchema, { signal });
+export async function fetchLocationArchives(
+  locationId: string,
+  signal?: AbortSignal,
+): Promise<BackupArchiveList> {
+  return apiRequest(archivePath(locationId), backupArchiveListSchema, { signal });
+}
+
+/**
+ * Reads a location's backups again from the location itself.
+ *
+ * @param locationId - The location.
+ * @param isEmptied - The owner's word that an empty folder was emptied, not unplugged.
+ * @returns Its backups, newest first.
+ */
+export async function scanLocation(
+  locationId: string,
+  isEmptied = false,
+): Promise<BackupArchiveList> {
+  return apiRequest(
+    `/backup/locations/${locationId}/scan${isEmptied ? '?emptied=true' : ''}`,
+    backupArchiveListSchema,
+    { method: 'POST' },
+  );
+}
+
+/**
+ * Has a backup prepared for downloading.
+ *
+ * @param locationId - Its location.
+ * @param name - Its file name.
+ * @returns The one-use ticket its file is fetched with, and its size.
+ */
+export async function prepareArchiveDownload(
+  locationId: string,
+  name: string,
+): Promise<{ ticket: string; bytes: number }> {
+  return apiRequest(`${archivePath(locationId, name)}/download`, backupDownloadTicketSchema, {
+    method: 'POST',
+  });
+}
+
+/**
+ * Deletes a backup from a location, for good.
+ *
+ * @param locationId - Its location.
+ * @param name - Its file name.
+ */
+export async function deleteArchive(locationId: string, name: string): Promise<void> {
+  await apiRequest(archivePath(locationId, name), z.undefined(), { method: 'DELETE' });
+}
+
+/**
+ * Keeps a backup from the clean-up, or lets the clean-up have it again.
+ *
+ * @param locationId - Its location.
+ * @param name - Its file name.
+ * @param isKept - Whether to keep it.
+ * @returns The backup.
+ */
+export async function setArchiveKept(
+  locationId: string,
+  name: string,
+  isKept: boolean,
+): Promise<BackupArchive> {
+  return apiRequest(`${archivePath(locationId, name)}/keep`, backupArchiveSchema, {
+    method: 'PUT',
+    body: { isKept },
+  });
+}
+
+/**
+ * Uploads a backup file to a location.
+ *
+ * The state is asked for first. It is a few bytes: a session that ran out is renewed by them, and a
+ * run that is on is known, before gigabytes are sent to be refused.
+ *
+ * @param locationId - The location.
+ * @param file - The file.
+ * @param options - Progress and cancellation.
+ * @returns The backup, as the location now holds it.
+ */
+export async function uploadArchive(
+  locationId: string,
+  file: File,
+  options: UploadOptions = {},
+): Promise<BackupArchive> {
+  if ((await fetchBackupStatus(options.signal)).active !== null) {
+    throw new ApiError({
+      code: 'CONFLICT',
+      status: 409,
+      message: translate('backup.card.busy', 'Waits for the backup that is running'),
+      details: { reason: 'busy' },
+    });
+  }
+
+  return apiUpload(
+    `${archivePath(locationId)}?name=${encodeURIComponent(file.name)}`,
+    file,
+    backupArchiveSchema,
+    options,
+  );
 }
 
 /**

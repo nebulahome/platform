@@ -10,7 +10,16 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Button, Modal } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  Card,
+  FormMessage,
+  ListRow,
+  Modal,
+  ModalActions,
+  ModalMark,
+} from '@nebulahome/ui';
 
 import { browseFolders } from '@/backup/api';
 import { toMessage } from '@/lib/error-message';
@@ -55,17 +64,23 @@ export function FolderBrowserDialog(props: FolderBrowserDialogProps) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      layout="card"
       size="small"
+      isSheetOnPhone
+      lead={
+        <ModalMark>
+          <AppIcon id="folder" size={20} />
+        </ModalMark>
+      }
       title={t('backup.folders.title', 'Choose a folder')}
-      description={t(
-        'backup.folders.note',
-        'On the machine NebulaHome runs on. In the container, a disk of the host appears once it is mounted into it.',
-      )}
       footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
+        <ModalActions
+          start={
+            <Button variant="ghost" onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+          }
+        >
           <Button
             disabled={folder.data?.isWritable !== true}
             onClick={() => {
@@ -74,90 +89,110 @@ export function FolderBrowserDialog(props: FolderBrowserDialogProps) {
           >
             {t('backup.folders.use', 'Use this folder')}
           </Button>
-        </>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-3">
+        <p className="text-ui text-foreground-muted">
+          {t(
+            'backup.folders.note',
+            'On the machine NebulaHome runs on. In the container, a disk of the host appears once it is mounted into it.',
+          )}
+        </p>
         <nav
           aria-label={t('backup.folders.where', 'Where')}
           className="flex flex-wrap items-center gap-1 text-ui"
         >
-          <button
-            type="button"
-            className="rounded-chip px-1.5 text-foreground-muted hover:text-foreground"
-            onClick={() => {
-              setPath('/');
-            }}
-          >
-            /
-          </button>
-          {segments.map((segment, index) => (
-            <span key={segments.slice(0, index + 1).join('/')} className="flex items-center gap-1">
-              <button
-                type="button"
-                className="rounded-chip px-1.5 text-foreground-muted hover:text-foreground"
-                onClick={() => {
-                  setPath(`/${segments.slice(0, index + 1).join('/')}`);
-                }}
+          {segments.length === 0 ? (
+            <span className="text-ui text-foreground">/</span>
+          ) : (
+            <Button
+              variant="bare"
+              size="compact"
+              onClick={() => {
+                setPath('/');
+              }}
+            >
+              /
+            </Button>
+          )}
+          {segments.map((segment, index) => {
+            const isCurrent = index === segments.length - 1;
+
+            return (
+              <span
+                key={segments.slice(0, index + 1).join('/')}
+                className="flex items-center gap-1"
               >
-                {segment}
-              </button>
-              {index < segments.length - 1 ? (
-                <span className="text-foreground-subtle">/</span>
-              ) : null}
-            </span>
-          ))}
+                {index === 0 ? null : <span className="text-foreground-subtle">/</span>}
+                {isCurrent ? (
+                  <span aria-current="location" className="text-ui text-foreground">
+                    {segment}
+                  </span>
+                ) : (
+                  <Button
+                    variant="bare"
+                    size="compact"
+                    onClick={() => {
+                      setPath(`/${segments.slice(0, index + 1).join('/')}`);
+                    }}
+                  >
+                    {segment}
+                  </Button>
+                )}
+              </span>
+            );
+          })}
         </nav>
 
-        <div className="max-h-72 overflow-auto rounded-field border border-border">
+        <Card radius="inner" padding="row" className="max-h-72 overflow-auto">
           {folder.isPending ? (
-            <p className="px-3 py-3 text-ui text-foreground-subtle">
+            <FormMessage tone="muted" className="py-3">
               {t('backup.folders.reading', 'Reading the folder…')}
-            </p>
+            </FormMessage>
           ) : folder.isError ? (
-            <p role="alert" className="px-3 py-3 text-ui text-danger">
-              {toMessage(folder.error)}
-            </p>
+            <FormMessage className="py-3">{toMessage(folder.error)}</FormMessage>
           ) : folder.data.directories.length === 0 ? (
-            <p className="px-3 py-3 text-ui text-foreground-subtle">
+            <FormMessage tone="muted" className="py-3">
               {t('backup.folders.empty', 'No folders in here.')}
-            </p>
+            </FormMessage>
           ) : (
-            <ul className="divide-y divide-border">
-              {folder.data.directories.map((name) => (
-                <li key={name}>
+            folder.data.directories.map((name) => (
+              <ListRow
+                key={name}
+                icon={<AppIcon id="folder" size={16} />}
+                title={name}
+                hasChevron
+                wrap={(className, parts) => (
                   <button
                     type="button"
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-ui text-foreground hover:bg-surface-raised"
+                    className={`${className} w-full text-left`}
                     onClick={() => {
                       setPath(`${path === '/' ? '' : path}/${name}`);
                     }}
                   >
-                    <span aria-hidden="true" className="text-foreground-subtle">
-                      ▸
-                    </span>
-                    {name}
+                    {parts}
                   </button>
-                </li>
-              ))}
-            </ul>
+                )}
+              />
+            ))
           )}
-        </div>
+        </Card>
 
         {folder.data === undefined || folder.data.isWritable ? null : (
-          <p className="text-caption text-foreground-subtle">
+          <FormMessage tone="warning">
             {t(
               'backup.folders.notWritable',
               'Backups cannot be written here: choose a folder on a disk of your own, outside the data directory and the system’s folders.',
             )}
-          </p>
+          </FormMessage>
         )}
         {folder.data?.isTruncated === true ? (
-          <p className="text-caption text-foreground-subtle">
+          <FormMessage tone="muted">
             {t('backup.folders.truncated', 'Only the first {{count}} folders are listed.', {
               count: 500,
             })}
-          </p>
+          </FormMessage>
         ) : null}
       </div>
     </Modal>

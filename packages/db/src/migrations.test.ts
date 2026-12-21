@@ -75,6 +75,7 @@ describe('the migration set', () => {
       '0025_automation_icon.sql',
       '0026_targets.sql',
       '0027_sso.sql',
+      '0028_backup_archives.sql',
     ]);
   });
 
@@ -105,6 +106,8 @@ describe('the brokers migrations', () => {
     '0019_firewall.sql',
     // Single Sign-On: written by api alone, never by core or the integration host.
     '0027_sso.sql',
+    // The backup catalog: written by backup alone.
+    '0028_backup_archives.sql',
   ];
   const later = files.slice(1).filter(({ name }) => !CORE_MIGRATIONS.includes(name));
 

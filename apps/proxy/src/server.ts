@@ -15,15 +15,23 @@
  */
 import http from 'node:http';
 import type { Server, Socket } from 'node:net';
+import { PassThrough, Readable } from 'node:stream';
 
 import compress from '@fastify/compress';
 import helmet from '@fastify/helmet';
-import httpProxy from '@fastify/http-proxy';
+import httpProxy, { type FastifyHttpProxyOptions } from '@fastify/http-proxy';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 
 /** Where the API is reached, on the proxy and on `api` alike. */
 const API_PREFIX = '/api';
+
+/**
+ * The backups' routes: a download or an upload of gigabytes, and the minutes `api` may take to
+ * stage one or to write it to a share before it answers, would trip any timeout here. `api` bounds
+ * each call itself.
+ */
+const BACKUP_PREFIX = `${API_PREFIX}/v1/backup`;
 
 /** Where the build puts the files named by their content. */
 const ASSETS_PREFIX = '/assets/';
@@ -133,6 +141,12 @@ export type ProxyServerOptions = {
 
   /** The certificate and key, when this is the HTTPS server. */
   readonly https?: { readonly cert: Buffer; readonly key: Buffer };
+
+  /**
+   * How long `api` may take to start answering, or to send the next piece of an answer: undici's
+   * own 300 s by default. The backups' routes have no such limit (see {@link BACKUP_PREFIX}).
+   */
+  readonly apiTimeoutMs?: number;
 };
 
 /**
@@ -150,13 +164,42 @@ export function forwardedFor(request: Pick<FastifyRequest, 'headers' | 'socket'>
 }
 
 /**
+ * A request's body, for a request to `api` that may be answered before it is all sent: an upload
+ * refused at its first byte. The client that talks to `api` then ends the body it was given, which
+ * over HTTP/1.1 is the browser's own connection - and the browser sees that drop, not the answer.
+ * Given this one instead, what the browser still sends is let go, and the answer reaches it.
+ *
+ * @param source - The body as it arrives.
+ * @returns What to send on.
+ */
+function detachedBody(source: Readable): PassThrough {
+  const body = new PassThrough();
+
+  source.pipe(body);
+  source.once('error', (error) => body.destroy(error));
+  source.once('close', () => {
+    // The browser went away in the middle: `api` has to hear of it, or it waits for the rest.
+    if (!source.readableEnded) {
+      body.destroy(new Error('The upload stopped before the end of the file'));
+    }
+  });
+  body.once('error', () => undefined);
+  body.once('close', () => {
+    source.unpipe(body);
+    source.resume();
+  });
+
+  return body;
+}
+
+/**
  * Builds the server.
  *
  * @param options - See {@link ProxyServerOptions}.
  * @returns The instance, configured but not listening.
  */
 export async function buildProxyServer(options: ProxyServerOptions): Promise<FastifyInstance> {
-  const { webRoot, upstream, https } = options;
+  const { webRoot, upstream, https, apiTimeoutMs = 300_000 } = options;
   // The HTTPS server is the same server over TLS, in HTTP/2 to a browser that offers it and HTTP/1.1
   // to anything else; its instance type differs only in the socket. HTTP/2 carries the whole page
   // on one connection. Over HTTP/1.1 a browser opens several, and on a certificate it does not trust
@@ -216,27 +259,67 @@ export async function buildProxyServer(options: ProxyServerOptions): Promise<Fas
     }),
   };
 
+  const replyOptions: FastifyHttpProxyOptions['replyOptions'] = {
+    /**
+     * Tells `api` who called: the address on this socket, after any the caller wrote. `api`
+     * reads the list from the end and believes only the hops it trusts - this proxy, and the
+     * proxies and tunnels the owner added - so a caller from the internet cannot claim to be
+     * at home, while one behind a trusted tunnel is seen as who it really is.
+     *
+     * @param request - The call.
+     * @param headers - Its headers, as they go on.
+     * @returns The headers with `x-forwarded-for` set.
+     */
+    rewriteRequestHeaders: (request, headers) => ({
+      ...headers,
+      'x-forwarded-for': forwardedFor(request),
+    }),
+  };
+
   await server.register(httpProxy, {
     upstream,
     prefix: API_PREFIX,
     rewritePrefix: API_PREFIX,
     websocket: true,
     wsClientOptions,
+    undici: { headersTimeout: apiTimeoutMs, bodyTimeout: apiTimeoutMs },
+    replyOptions,
+  });
+
+  // The backups' routes, on a connection pool of their own without the timeouts.
+  await server.register(httpProxy, {
+    upstream,
+    prefix: BACKUP_PREFIX,
+    rewritePrefix: BACKUP_PREFIX,
+    undici: { headersTimeout: 0, bodyTimeout: 0 },
     replyOptions: {
+      ...replyOptions,
       /**
-       * Tells `api` who called: the address on this socket, after any the caller wrote. `api`
-       * reads the list from the end and believes only the hops it trusts - this proxy, and the
-       * proxies and tunnels the owner added - so a caller from the internet cannot claim to be
-       * at home, while one behind a trusted tunnel is seen as who it really is.
+       * Sends the answer on without closing the connection, as the plugin asks for when the request
+       * was not read to its end: here it is read all the same (see {@link detachedBody}), and a
+       * connection closed on a browser still sending loses the answer.
        *
        * @param request - The call.
-       * @param headers - Its headers, as they go on.
-       * @returns The headers with `x-forwarded-for` set.
+       * @param reply - The answer to the browser.
+       * @param response - The answer of `api`.
        */
-      rewriteRequestHeaders: (request, headers) => ({
-        ...headers,
-        'x-forwarded-for': forwardedFor(request),
-      }),
+      onResponse: (request, reply, response) => {
+        void reply.removeHeader('connection').send(response.stream);
+      },
+    },
+    /**
+     * Lets an upload be answered before it is all sent.
+     *
+     * @param request - The call.
+     * @param reply - Unused.
+     * @param done - Goes on.
+     */
+    preHandler: (request, reply, done) => {
+      if (request.body instanceof Readable) {
+        request.body = detachedBody(request.body);
+      }
+
+      done();
     },
   });
 

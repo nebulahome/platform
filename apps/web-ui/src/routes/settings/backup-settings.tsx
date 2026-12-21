@@ -1,6 +1,7 @@
 /**
- * Backups: when they run and what they take, where they go, the key they are encrypted with, and
- * the archives to restore from.
+ * Backups: when they run and what they take, the key they are encrypted with, and where they go -
+ * each location its own card, with its room and its backups to download, restore, keep or delete,
+ * and a backup file to upload to it.
  *
  * The schedule and the parts are settings, edited into a draft and saved together like the other
  * server settings; saving them tells the backup service at once, and the next run on this page is
@@ -12,7 +13,7 @@
  * `backup:restore`, the owner's alone by default.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -34,11 +35,11 @@ import {
   AppIcon,
   Badge,
   Button,
-  cn,
-  Collapse,
+  Disclosure,
   FormMessage,
-  IconButton,
   Modal,
+  ModalActions,
+  ModalMark,
   SaveBar,
   Segmented,
   Switch,
@@ -51,14 +52,12 @@ import {
   BACKUP_QUERY_KEYS,
   cancelBackup,
   downloadBackupKey,
-  fetchBackupArchives,
   fetchBackupLocations,
   fetchBackupRuns,
   fetchBackupStatus,
   startBackup,
-  updateBackupLocation,
 } from '@/backup/api';
-import { expectedArchiveBytes, retentionSummary } from '@/backup/estimates';
+import { expectedArchiveBytes } from '@/backup/estimates';
 import { useBackupProgress } from '@/backup/use-backup-progress';
 import { PasswordField } from '@/components/password-field';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
@@ -67,16 +66,19 @@ import { formatBytes } from '@/lib/format-bytes';
 import { absoluteTime, durationText, relativeTime } from '@/lib/format-time';
 import { saveTextFile } from '@/lib/save-text-file';
 import { signalled } from '@/lib/signalled';
-import { BackupLocationDialog } from '@/routes/settings/backup-location-dialog';
+import { DeleteArchiveDialog } from '@/routes/settings/backup/delete-archive-dialog';
+import { LocationCard } from '@/routes/settings/backup/location-card';
+import { LocationEditDialog } from '@/routes/settings/backup/location-edit-dialog';
+import { LocationWizard } from '@/routes/settings/backup/location-wizard';
+import { useUpload } from '@/routes/settings/backup/upload-store';
+import { UploadWizard } from '@/routes/settings/backup/upload-wizard';
 import { BackupProgressCard } from '@/routes/settings/backup-progress-card';
 import {
   browserTimeZone,
   isSameJson,
-  kindName,
   phaseName,
   runOutcome,
   sectionName,
-  targetText,
   triggerName,
 } from '@/routes/settings/backup-text';
 import { QuietProfile } from '@/routes/settings/quiet-profile';
@@ -84,7 +86,6 @@ import { RestoreDialog } from '@/routes/settings/restore-dialog';
 import {
   HeroCard,
   HeroIcon,
-  RowIcon,
   SettingsCard,
   SettingsNote,
   SettingsPage,
@@ -177,18 +178,24 @@ function KeyDialog(props: KeyDialogProps) {
     <Modal
       isOpen={isOpen}
       onClose={onClose}
+      layout="card"
       size="small"
+      isSheetOnPhone
       closesOnBackdrop={false}
+      lead={
+        <ModalMark tone="primary">
+          <AppIcon id="key" size={20} />
+        </ModalMark>
+      }
       title={t('backup.key.downloadTitle', 'Download the backup key')}
-      description={t(
-        'backup.key.downloadNote',
-        'Keep it somewhere other than this machine: a password manager, a USB stick in a drawer. Without it, a backup opens nowhere else; with it, anybody can open every backup.',
-      )}
       footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
+        <ModalActions
+          start={
+            <Button variant="ghost" onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+          }
+        >
           <Button
             isBusy={download.isPending}
             disabled={password === ''}
@@ -198,10 +205,16 @@ function KeyDialog(props: KeyDialogProps) {
           >
             {t('common.download', 'Download')}
           </Button>
-        </>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-3">
+        <p className="text-ui text-foreground-muted">
+          {t(
+            'backup.key.downloadNote',
+            'Keep it somewhere other than this machine: a password manager, a USB stick in a drawer. Without it, a backup opens nowhere else; with it, anybody can open every backup.',
+          )}
+        </p>
         <PasswordField
           label={t('backup.key.password', 'Your password')}
           value={password}
@@ -306,10 +319,19 @@ export function BackupSettings() {
   const [draft, setDraft] = useState<Readonly<Record<string, JsonValue>>>({});
   const [saveError, setSaveError] = useState<string | undefined>(undefined);
   const [isSaving, setSaving] = useState(false);
-  const [editing, setEditing] = useState<BackupLocationView | 'new' | null>(null);
+  const [editing, setEditing] = useState<BackupLocationView | null>(null);
+  const [isAdding, setAdding] = useState(false);
+  const [uploading, setUploading] = useState<{
+    readonly location: BackupLocationView;
+    readonly file: File | null;
+  } | null>(null);
+  const [deleting, setDeleting] = useState<{
+    readonly archive: BackupArchive;
+    readonly locationName: string;
+  } | null>(null);
   const [isKeyOpen, setKeyOpen] = useState(false);
   const [restoring, setRestoring] = useState<BackupArchive | null>(null);
-  const [isArchivesShown, setArchivesShown] = useState(false);
+  const highlight = useUpload((state) => state.highlight);
 
   const status = useQuery({
     queryKey: BACKUP_QUERY_KEYS.status,
@@ -346,11 +368,6 @@ export function BackupSettings() {
     queryFn: signalled(fetchBackupRuns),
   });
   const progress = useBackupProgress(status.data?.active, runs.data);
-  const archives = useQuery({
-    queryKey: BACKUP_QUERY_KEYS.archives,
-    enabled: isArchivesShown,
-    queryFn: signalled(fetchBackupArchives),
-  });
 
   const stored = new Map((settings.data?.items ?? []).map((item) => [item.key, item.value]));
   /**
@@ -443,27 +460,6 @@ export function BackupSettings() {
       await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.runs });
     },
   });
-  const toggleLocation = useMutation({
-    /**
-     * Turns a location on or off.
-     *
-     * @param change - Which, and to what.
-     * @param change.id - The location.
-     * @param change.isEnabled - On or off.
-     * @returns The location.
-     */
-    mutationFn: async (change: { id: string; isEnabled: boolean }) =>
-      updateBackupLocation(change.id, { isEnabled: change.isEnabled }),
-    /**
-     * Shows what changed.
-     *
-     * @returns Once the page has read it again.
-     */
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: BACKUP_QUERY_KEYS.locations });
-    },
-  });
-
   if (status.isPending || settings.isPending) {
     return (
       <SettingsPage path="/settings/system/backup">
@@ -820,7 +816,7 @@ export function BackupSettings() {
                 }}
               >
                 <AppIcon id="download" size={16} />
-                {t('backup.key.download', 'Download key')}
+                {t('common.download', 'Download')}
               </Button>
             ) : undefined
           }
@@ -829,12 +825,13 @@ export function BackupSettings() {
 
       <SettingsSection
         label={t('backup.locations', 'Locations')}
+        isBare
         action={
           canWrite ? (
             <Button
               variant="ghost"
               onClick={() => {
-                setEditing('new');
+                setAdding(true);
               }}
             >
               <AppIcon id="plus" size={16} />
@@ -843,204 +840,41 @@ export function BackupSettings() {
           ) : undefined
         }
       >
-        {(locations.data ?? []).map((location) => (
-          <SettingsRow
-            key={location.id}
-            leading={
-              <RowIcon>
-                <AppIcon id="folder" size={16} />
-              </RowIcon>
-            }
-            title={
-              <span className="flex items-center gap-2">
-                {location.name}
-                <Badge size="small" tone="neutral">
-                  {kindName(location.target.kind)}
-                </Badge>
-              </span>
-            }
-            note={
-              <>
-                <span className="break-all">{targetText(location)}</span>
-                {' · '}
-                {location.retention.mode === 'count'
-                  ? t('backup.keepsLast', 'keeps the last {{count}}', {
-                      count: location.retention.value,
-                    })
-                  : t('backup.keepsDays', 'keeps {{count}} days', {
-                      count: location.retention.value,
-                    })}
-                {` (${t('backup.estimateOf', '{{summary}}, estimate', {
-                  summary: retentionSummary(location.retention, frequency, archiveBytes),
-                })})`}
-                {location.lastResult === 'failure' ? (
-                  <span className="text-danger">
-                    {' · '}
-                    {t('backup.notWorking', 'Not working - see why')}
-                  </span>
-                ) : location.lastSuccessAt === null ? null : (
-                  <span>
-                    {' · '}
-                    {t('backup.lastBackupWhen', 'last backup {{when}}', {
-                      when: relativeTime(location.lastSuccessAt),
-                    })}
-                  </span>
-                )}
-              </>
-            }
-            control={
-              <div className="flex items-center gap-2">
-                {!canWrite ? null : location.lastResult === 'failure' ? (
-                  <Button
-                    variant="danger"
-                    onClick={() => {
-                      setEditing(location);
-                    }}
-                  >
-                    {t('backup.why', 'Why')}
-                  </Button>
-                ) : (
-                  <IconButton
-                    variant="raised"
-                    label={t('common.edit', 'Edit')}
-                    onClick={() => {
-                      setEditing(location);
-                    }}
-                  >
-                    <AppIcon id="pencil" size={15} />
-                  </IconButton>
-                )}
-                <Switch
-                  label={t('backup.writeTo', 'Write backups to {{name}}', { name: location.name })}
-                  isOn={location.isEnabled}
-                  disabled={!canWrite}
-                  isBusy={toggleLocation.isPending && toggleLocation.variables.id === location.id}
-                  onChange={(isOn) => {
-                    toggleLocation.mutate({ id: location.id, isEnabled: isOn });
-                  }}
-                />
-              </div>
-            }
-          />
-        ))}
-        {data.capabilities.canMount ? null : (
-          <SettingsNote>
-            {t(
-              'backup.noMount',
-              'SMB and NFS shares cannot be added here: {{problem}}. A disk mounted on the host can still be added as a folder.',
-              { problem: data.capabilities.mountProblem },
-            )}
-          </SettingsNote>
-        )}
-      </SettingsSection>
-
-      <SettingsSection
-        label={t('backup.restore', 'Restore')}
-        action={
-          isArchivesShown ? (
-            <Button
-              variant="ghost"
-              isBusy={archives.isFetching}
-              onClick={() => {
-                void archives.refetch();
-              }}
-            >
-              {t('backup.lookAgain', 'Look again')}
-            </Button>
-          ) : undefined
-        }
-      >
-        {!isArchivesShown ? (
-          <SettingsRow
-            title={t('backup.archivesTitle', 'The backups in every location')}
-            note={t(
-              'backup.archivesNote',
-              'Listing them opens every location, network shares too, which can take a moment.',
-            )}
-            control={
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  setArchivesShown(true);
+        <div className="flex flex-col gap-3">
+          {[...(locations.data ?? [])]
+            .sort((a, b) =>
+              a.target.kind === 'system'
+                ? -1
+                : b.target.kind === 'system'
+                  ? 1
+                  : a.name.localeCompare(b.name),
+            )
+            .map((location) => (
+              <LocationCard
+                key={location.id}
+                location={location}
+                status={data}
+                frequency={frequency}
+                each={archiveBytes}
+                canWrite={canWrite}
+                canAct={canRestore}
+                highlighted={highlight?.locationId === location.id ? highlight.name : null}
+                onEdit={() => {
+                  setEditing(location);
                 }}
-              >
-                {t('backup.showBackups', 'Show backups')}
-              </Button>
-            }
-          />
-        ) : archives.isPending ? (
-          <p className="py-4 text-ui text-foreground-subtle">
-            {t('backup.opening', 'Opening the locations…')}
-          </p>
-        ) : archives.isError ? (
-          <p role="alert" className="py-4 text-ui text-danger">
-            {toMessage(archives.error)}
-          </p>
-        ) : (
-          <>
-            {archives.data.items.length === 0 ? (
-              <p className="py-4 text-ui text-foreground-subtle">
-                {t('backup.noArchives', 'No backups yet.')}
-              </p>
-            ) : (
-              archives.data.items.map((archive) => (
-                <SettingsRow
-                  key={`${archive.locationId}/${archive.name}`}
-                  title={absoluteTime(archive.createdAt)}
-                  note={`${archive.locationName} · ${formatBytes(archive.bytes)} · ${archive.sections
-                    .map((section) => sectionName(section))
-                    .join(', ')}`}
-                  control={
-                    <div className="flex items-center gap-2">
-                      {archive.restorable === 'needs-key' ? (
-                        <Badge size="small" tone="warning">
-                          {t('backup.anotherKey', 'Another key')}
-                        </Badge>
-                      ) : archive.restorable === 'schema-mismatch' ? (
-                        <Badge size="small" tone="neutral">
-                          {t('backup.anotherVersion', 'Another version')}
-                        </Badge>
-                      ) : archive.restorable === 'unreadable' ? (
-                        <Badge size="small" tone="danger">
-                          {t('backup.unreadable', 'Unreadable')}
-                        </Badge>
-                      ) : null}
-                      {canRestore &&
-                      data.canRestore &&
-                      (archive.restorable === 'ok' || archive.restorable === 'needs-key') ? (
-                        <Button
-                          variant="ghost"
-                          disabled={isRunning}
-                          onClick={() => {
-                            setRestoring(archive);
-                          }}
-                        >
-                          {t('backup.restoreEllipsis', 'Restore…')}
-                        </Button>
-                      ) : null}
-                    </div>
-                  }
-                />
-              ))
-            )}
-            {archives.data.problems.map((problem) => (
-              <SettingsNote key={problem.locationId}>
-                {t('backup.locationUnreadable', '{{name}} could not be read: {{message}}', {
-                  name: problem.name,
-                  message: problem.message,
-                })}
-              </SettingsNote>
+                onUpload={(file) => {
+                  setUploading({ location, file });
+                }}
+                onRestore={setRestoring}
+                onDelete={(archive) => {
+                  setDeleting({ archive, locationName: location.name });
+                }}
+                onDownloadKey={() => {
+                  setKeyOpen(true);
+                }}
+              />
             ))}
-          </>
-        )}
-        {data.canRestore ? null : (
-          <SettingsNote>
-            {t(
-              'backup.needsContainer',
-              'Restoring needs the NebulaHome container, which stops and starts the services around it.',
-            )}
-          </SettingsNote>
-        )}
+        </div>
       </SettingsSection>
 
       <SettingsSection label={t('backup.recentRuns', 'Recent runs')}>
@@ -1062,7 +896,9 @@ export function BackupSettings() {
                   <span className="flex items-center gap-2">
                     {run.kind === 'restore'
                       ? t('backup.restore', 'Restore')
-                      : t('backup.backupRun', 'Backup')}
+                      : run.kind === 'upload'
+                        ? t('backup.uploadRun', 'Upload')
+                        : t('backup.backupRun', 'Backup')}
                     <Badge size="small" tone={outcome.tone}>
                       {outcome.words}
                     </Badge>
@@ -1071,13 +907,19 @@ export function BackupSettings() {
                 note={
                   <>
                     <span title={absoluteTime(run.startedAt)}>{relativeTime(run.startedAt)}</span>
-                    {` · ${triggerName(run.trigger)}`}
+                    {run.kind === 'upload' ? '' : ` · ${triggerName(run.trigger)}`}
                     {run.requestedBy === null
                       ? ''
                       : ` ${t('backup.by', 'by {{name}}', { name: run.requestedBy.username })}`}
                     {run.archiveBytes === null ? '' : ` · ${formatBytes(run.archiveBytes)}`}
                     {took === null ? '' : ` · ${durationText(took)}`}
-                    {run.destinations.length === 0
+                    {run.kind === 'upload'
+                      ? run.destinations.map(
+                          (each) =>
+                            ` · ${t('backup.uploadTo', 'to {{name}}', { name: each.name })}`,
+                        )
+                      : null}
+                    {run.kind === 'upload' || run.destinations.length === 0
                       ? ''
                       : ` · ${t('backup.locationsTaken', '{{taken}} of {{count}} locations', {
                           taken,
@@ -1109,19 +951,46 @@ export function BackupSettings() {
         />
       ) : null}
 
-      {editing === null ? null : (
-        <BackupLocationDialog
-          isOpen
-          location={editing === 'new' ? null : editing}
-          frequency={frequency}
-          archiveBytes={archiveBytes}
-          mountProblem={data.capabilities.mountProblem}
-          onClose={() => {
-            setEditing(null);
-          }}
-        />
-      )}
+      <LocationWizard
+        isOpen={isAdding}
+        status={data}
+        frequency={frequency}
+        each={archiveBytes}
+        onClose={() => {
+          setAdding(false);
+        }}
+      />
+      <LocationEditDialog
+        location={editing}
+        status={data}
+        frequency={frequency}
+        each={archiveBytes}
+        onClose={() => {
+          setEditing(null);
+        }}
+      />
+      <UploadWizard
+        // Afresh for each opening, so the file dropped on a card is its first.
+        key={
+          uploading === null ? 'closed' : `${uploading.location.id}/${uploading.file?.name ?? ''}`
+        }
+        location={uploading?.location ?? null}
+        initialFile={uploading?.file ?? null}
+        status={data}
+        onClose={() => {
+          setUploading(null);
+        }}
+        onRestore={setRestoring}
+      />
+      <DeleteArchiveDialog
+        target={deleting}
+        onClose={() => {
+          setDeleting(null);
+        }}
+      />
       <KeyDialog
+        // Afresh for each opening, as the next one: a password typed and cancelled is forgotten.
+        key={isKeyOpen ? 'key-open' : 'key-closed'}
         isOpen={isKeyOpen}
         onClose={() => {
           setKeyOpen(false);
@@ -1131,6 +1000,7 @@ export function BackupSettings() {
         }}
       />
       <RestoreDialog
+        key={restoring === null ? 'closed' : `${restoring.locationId}/${restoring.name}`}
         archive={restoring}
         onClose={() => {
           setRestoring(null);
@@ -1149,34 +1019,11 @@ export function BackupSettings() {
  */
 function RunWhy(props: { readonly run: BackupRunView }) {
   const { t } = useTranslation();
-
   const { run } = props;
-  const [isOpen, setOpen] = useState(false);
-  const id = useId();
 
   return (
-    <div className="rounded-field border border-border bg-surface-raised">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        aria-controls={id}
-        onClick={() => {
-          setOpen((open) => !open);
-        }}
-        className="flex w-full cursor-pointer items-center gap-1.5 rounded-field px-3 py-2 text-left text-caption text-foreground-muted focus-visible:-outline-offset-2"
-      >
-        <AppIcon
-          id="chevron-right"
-          size={14}
-          className={cn('shrink-0 transition-transform duration-200', isOpen && 'rotate-90')}
-        />
-        {t('backup.why', 'Why')}
-      </button>
-      <Collapse
-        isOpen={isOpen}
-        id={id}
-        className="flex flex-col gap-1 px-3 pb-2 text-ui break-words whitespace-pre-wrap text-danger"
-      >
+    <Disclosure label={t('backup.why', 'Why')}>
+      <div className="flex flex-col gap-1 text-ui break-words whitespace-pre-wrap text-danger">
         {run.error === null ? null : <p>{run.error}</p>}
         {run.destinations
           .filter((each) => each.error !== null)
@@ -1185,7 +1032,7 @@ function RunWhy(props: { readonly run: BackupRunView }) {
               {each.name}: {each.error}
             </p>
           ))}
-      </Collapse>
-    </div>
+      </div>
+    </Disclosure>
   );
 }

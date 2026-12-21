@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import type { BluetoothClaim, BluetoothNearby } from '@nebulahome/contracts';
 import { ChoiceCard, ChoiceCards, cn, Note, SignalBars } from '@nebulahome/ui';
 
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { signalled } from '@/lib/signalled';
 import {
   addBluetoothDevice,
@@ -22,7 +23,6 @@ import {
 import { BROKER_QUERY_KEYS, BROKER_REFRESH_MS } from '@/library/brokers-api';
 import { AddedDetails } from '@/routes/library/add-device/kinds/broker/broker-details';
 import type { BrokerFlowProps } from '@/routes/library/add-device/kinds/broker/props';
-import { ContinueButton, StepFooter, StepHead } from '@/routes/library/add-device/wizard-parts';
 import { useNearbyLease } from '@/routes/library/broker-bluetooth/bluetooth-nearby';
 import { EmptyLine, MutationErrors, rssiBars } from '@/routes/library/broker-parts';
 

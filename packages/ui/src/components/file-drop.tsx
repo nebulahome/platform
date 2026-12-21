@@ -5,6 +5,10 @@
  * It only hands the file over; reading it (`file.text()`), its size and what is wrong with it are
  * the caller's, which knows what the file should be. What the zone holds (`children`, a text area
  * to paste into) takes a drop too, so "anywhere here" stays true.
+ *
+ * `strip` is one line; `zone` is the big centred box a dialog opens on while nothing is chosen
+ * yet (a backup to upload): an upload well, the hint as its title, a note under it. Once a file
+ * is chosen both show the same strip.
  */
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,6 +17,7 @@ import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
 import { Button } from './button.js';
+import { IconWell } from './icon-well.js';
 
 /** What the zone needs. */
 export type FileDropProps = {
@@ -27,6 +32,12 @@ export type FileDropProps = {
 
   /** The line while a file is dragged over it; the hint when absent. */
   readonly overHint?: string;
+
+  /** A strip of one line, or a big centred zone while nothing is chosen; a strip when absent. */
+  readonly size?: 'strip' | 'zone';
+
+  /** The `zone`'s line under its title: what happens to the file. */
+  readonly note?: string;
 
   /** The file taken, in place of the hint: its name, and a word about it (its size, a count). */
   readonly chosen?: { readonly name: string; readonly detail: string } | null;
@@ -48,7 +59,18 @@ export type FileDropProps = {
  */
 export function FileDrop(props: FileDropProps) {
   const { t } = useTranslation();
-  const { accept, onFile, hint, overHint, chosen, isBusy = false, children, className } = props;
+  const {
+    accept,
+    onFile,
+    hint,
+    overHint,
+    size = 'strip',
+    note,
+    chosen,
+    isBusy = false,
+    children,
+    className,
+  } = props;
   const input = useRef<HTMLInputElement>(null);
   const [isOver, setIsOver] = useState(false);
 
@@ -101,36 +123,67 @@ export function FileDrop(props: FileDropProps) {
           event.target.value = '';
         }}
       />
-      <div
-        className={cn(
-          'flex min-w-0 flex-wrap items-center justify-center gap-2 rounded-inner border border-dashed px-4 py-3 text-ui-sm text-foreground-muted',
-          isOver ? 'border-primary bg-primary-soft text-foreground' : 'border-border-strong',
-        )}
-      >
-        <AppIcon id="file" size={15} className="shrink-0 text-primary" />
-        {isOver ? (
-          (overHint ?? hint)
-        ) : chosen === undefined || chosen === null ? (
-          hint
-        ) : (
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate font-mono text-foreground">{chosen.name}</span>
-            <span className="shrink-0 text-foreground-subtle">· {chosen.detail}</span>
-          </span>
-        )}
-        <Button
-          variant="bare"
-          size="compact"
-          isBusy={isBusy}
-          onClick={() => {
-            input.current?.click();
-          }}
+      {size === 'zone' && (chosen === undefined || chosen === null) ? (
+        <div
+          className={cn(
+            'flex flex-col items-center gap-3 rounded-inner border border-dashed px-5 py-8 text-center',
+            isOver ? 'border-primary bg-primary-soft' : 'border-border-strong',
+          )}
         >
-          {chosen === undefined || chosen === null
-            ? t('fileDrop.choose', 'Choose a file')
-            : t('fileDrop.another', 'Another file')}
-        </Button>
-      </div>
+          <IconWell size={40} tone="primary">
+            <AppIcon id="upload" size={20} />
+          </IconWell>
+          <div className="flex flex-col gap-1">
+            <span className="text-title font-medium text-foreground">{hint}</span>
+            {isOver && overHint !== undefined ? (
+              <span className="text-ui-sm text-foreground-subtle">{overHint}</span>
+            ) : note === undefined ? null : (
+              <span className="text-ui-sm text-foreground-subtle">{note}</span>
+            )}
+          </div>
+          <Button
+            variant="bare"
+            size="compact"
+            isBusy={isBusy}
+            onClick={() => {
+              input.current?.click();
+            }}
+          >
+            {t('fileDrop.choose', 'Choose a file')}
+          </Button>
+        </div>
+      ) : (
+        <div
+          className={cn(
+            'flex min-w-0 flex-wrap items-center justify-center gap-2 rounded-inner border border-dashed px-4 py-3 text-ui-sm text-foreground-muted',
+            isOver ? 'border-primary bg-primary-soft text-foreground' : 'border-border-strong',
+          )}
+        >
+          <AppIcon id="file" size={15} className="shrink-0 text-primary" />
+          {isOver ? (
+            (overHint ?? hint)
+          ) : chosen === undefined || chosen === null ? (
+            hint
+          ) : (
+            <span className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-mono text-foreground">{chosen.name}</span>
+              <span className="shrink-0 text-foreground-subtle">· {chosen.detail}</span>
+            </span>
+          )}
+          <Button
+            variant="bare"
+            size="compact"
+            isBusy={isBusy}
+            onClick={() => {
+              input.current?.click();
+            }}
+          >
+            {chosen === undefined || chosen === null
+              ? t('fileDrop.choose', 'Choose a file')
+              : t('fileDrop.another', 'Another file')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

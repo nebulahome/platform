@@ -1,8 +1,9 @@
 /**
  * The backup service: its schedule, the one run it does at a time, and everything it answers.
  *
- * One run at a time - a backup or a restore - and a second is refused while one runs. The
- * schedule is rebuilt whenever the settings change (`svc.backup.reload`, sent by `api`), at start,
+ * One run at a time - a backup, a restore or an upload - and a second is refused while one runs, or
+ * while an archive is being deleted; a backup whose time came meanwhile is taken after. The schedule
+ * is rebuilt whenever the settings change (`svc.backup.reload`, sent by `api`), at start,
  * and once a day just after midnight, when core has learned the quietest time again
  * (`sensor.system_quiet_time`). A backup the machine was off for is taken a few minutes after it starts again.
  */
@@ -13,8 +14,10 @@ import path from 'node:path';
 import { Cron } from 'croner';
 
 import type { BusClient, BusSubscription } from '@nebulahome/bus';
-import { resolveDataLayout } from '@nebulahome/config';
+import { resolveDataLayout, roomIn } from '@nebulahome/config';
 import {
+  canReusePassword,
+  ConfigurationError,
   ConflictError,
   DeviceUnavailableError,
   errorMessage,
@@ -26,8 +29,10 @@ import {
   volumesImportReplySchema,
   ValidationError,
   busSubjects,
+  isSameBackupTarget,
   localPathProblem,
   type BackupArchive,
+  type BackupArchiveList,
   type BackupBrowseResult,
   type BackupKeyFile,
   type BackupLocationTest,
@@ -35,44 +40,60 @@ import {
   type BackupPhase,
   type BackupRunStatus,
   type BackupStatus,
+  type JsonObject,
   type MaintenanceState,
   type QuietTime,
 } from '@nebulahome/contracts';
-import {
-  openSecret,
-  openSecrets,
-  readQuietTime,
-  readSchemaVersion,
-  sealSecret,
-  type Database,
-} from '@nebulahome/db';
+import { openSecret, openSecrets, readQuietTime, sealSecret, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
-import { MAX_HEADER_LENGTH, readArchiveHeader } from './archive/stream-cipher.js';
 import { adminDatabaseUrl, type BackupConfig } from './config.js';
 import { parseArchiveName } from './domain/archive-name.js';
 import { cronPatternFor, isBackupOwed } from './domain/schedule.js';
-import { loadBackupKey, parseKeyFile, type BackupKey } from './key/backup-key.js';
+import { loadBackupKey, loadFormerKeys, parseKeyFile, type BackupKey } from './key/backup-key.js';
 import {
+  clearLocationFailure,
+  deleteArchives,
   finishRun,
   interruptLeftoverRuns,
+  readArchives,
   readBackupHistory,
   readBackupSettings,
   readLocation,
-  readLocations,
   sectionsOf,
+  setArchiveKept,
   startRun,
+  writeLocationSpace,
   type BackupSettings,
+  type NewRun,
+  type StoredLocation,
 } from './persistence/backup-store.js';
 import { takeBackup, destinationJson, type BackupJobOutcome } from './services/backup-job.js';
+import {
+  archiveViews,
+  listArchives,
+  placeOf,
+  unpluggedProblem,
+  type CatalogContext,
+  type ScanProblem,
+} from './services/catalog.js';
+import {
+  DOWNLOAD_SWEEP_MS,
+  emptyDownloads,
+  releaseDownload,
+  stageDownload,
+  sweepDownloads,
+} from './services/downloads.js';
 import {
   EstimateCache,
   estimateSections,
   measureOnDisk,
   type OnDisk,
 } from './services/estimates.js';
+import { checkLocation } from './services/location-test.js';
 import { recordRestore, restoreArchive, type RestoreOutcome } from './services/restore-job.js';
 import { S6Services } from './services/s6-services.js';
+import { ingestArchive } from './services/upload-job.js';
 import { mountProblem } from './transports/mount.js';
 import {
   openLocation,
@@ -104,13 +125,27 @@ const MAINTENANCE_PHASES: readonly BackupPhase[] = [
 /** The run in progress. */
 type ActiveRun = {
   readonly runId: string;
-  readonly kind: 'backup' | 'restore';
+  readonly kind: 'backup' | 'restore' | 'upload';
   readonly startedAt: Date;
   readonly abort: AbortController;
   phase: BackupPhase;
   bytesDone: number;
   bytesTotal: number | null;
 };
+
+/** Who asked for a run, as the bus carries it. */
+type Requester = { readonly id: string; readonly username: string };
+
+/**
+ * What a run records of who asked. The user's name goes with it: this service's role cannot read
+ * the users, and the catalog says "uploaded by" from the run.
+ *
+ * @param requestedBy - Who asked.
+ * @returns The run's `source`, or none for a run nobody asked for.
+ */
+function sourceOf(requestedBy: Requester | null): JsonObject | undefined {
+  return requestedBy === null ? undefined : { requestedByName: requestedBy.username };
+}
 
 /** What the service needs. */
 export type BackupServiceOptions = {
@@ -144,13 +179,33 @@ export class BackupService {
   readonly #estimates = new EstimateCache();
   readonly #secretsKey: Buffer;
   #key: BackupKey | null = null;
+
+  /** The keys it had before a restore gave it another's, by id. */
+  #formerKeys = new Map<string, Buffer>();
   #settings: BackupSettings | null = null;
   #quietTime: QuietTime | null = null;
   #jobs: Cron[] = [];
   #catchUp: NodeJS.Timeout | null = null;
+  #sweep: NodeJS.Timeout | null = null;
   #active: ActiveRun | null = null;
+
+  /** Whether the one lock is taken: from before its run is recorded, or by a delete, without one. */
+  #isLocked = false;
+  #isStopped = false;
+
+  /** How many times the schedule was asked to be rebuilt: only the last one does. */
+  #reloads = 0;
   #maintenance: MaintenanceState = NORMAL;
   #subscriptions: BusSubscription[] = [];
+
+  /**
+   * The locations being read now, by id and place: everybody who asks meanwhile gets the same
+   * answer, but not who asks after one moved.
+   */
+  readonly #scans = new Map<string, Promise<BackupArchiveList>>();
+
+  /** What was wrong with each location when it was last read, said until a look finds it well. */
+  readonly #scanProblems = new Map<string, ScanProblem>();
 
   /**
    * @param options - See {@link BackupServiceOptions}.
@@ -181,6 +236,15 @@ export class BackupService {
   }
 
   /**
+   * The backup keys the installation has: its own, and those it had before.
+   *
+   * @param keyId - The key's id.
+   * @returns The key, or null when it is not one of them.
+   */
+  readonly #keyFor = (keyId: string): Buffer | null =>
+    keyId === this.#backupKey.keyId ? this.#backupKey.key : (this.#formerKeys.get(keyId) ?? null);
+
+  /**
    * Starts: the key, what a previous process left behind, the schedule.
    *
    * @param subscriptions - The bus methods, started by the caller once this is ready.
@@ -193,6 +257,7 @@ export class BackupService {
     });
 
     this.#key = key;
+    this.#formerKeys = await loadFormerKeys(this.#layout.secrets);
 
     if (key.isNew) {
       this.#logger.info(
@@ -228,12 +293,23 @@ export class BackupService {
       await rm(path.join(staging, entry), { recursive: true, force: true });
     }
 
+    // Staged for a download before this start: nobody is left to fetch them.
+    await emptyDownloads(this.#layout.transfersOut);
+    this.#sweep = setInterval(() => {
+      void sweepDownloads(this.#layout.transfersOut, this.#now()).catch((error: unknown) => {
+        this.#logger.warn({ err: error }, 'Could not sweep the staged downloads');
+      });
+    }, DOWNLOAD_SWEEP_MS);
+    this.#sweep.unref();
+
     await this.reload();
     this.#subscriptions = subscriptions();
   }
 
   /** Stops the schedule and whatever backup is running. */
   public stop(): void {
+    this.#isStopped = true;
+
     for (const subscription of this.#subscriptions) {
       subscription.unsubscribe();
     }
@@ -241,7 +317,13 @@ export class BackupService {
     this.#subscriptions = [];
     this.#stopJobs();
 
-    if (this.#active?.kind === 'backup') {
+    if (this.#sweep !== null) {
+      clearInterval(this.#sweep);
+      this.#sweep = null;
+    }
+
+    // A restore past the point of no return is never stopped from here.
+    if (this.#active !== null && this.#active.kind !== 'restore') {
       this.#active.abort.abort();
     }
   }
@@ -264,10 +346,25 @@ export class BackupService {
    * Reads the settings again, learns the quietest time again, and rebuilds the schedule.
    */
   public async reload(): Promise<void> {
+    this.#reloads += 1;
+
+    const turn = this.#reloads;
+    /**
+     * Whether this is over: the service stopped while it was read - a run that ends then asks for
+     * this - or the settings are being read again, and two would leave a missed backup due twice.
+     *
+     * @returns True when it is.
+     */
+    const isOver = (): boolean => this.#isStopped || turn !== this.#reloads;
     const settings = await readBackupSettings(this.#db);
+    const quietTime = await this.#learnQuietTime(settings);
+
+    if (isOver()) {
+      return;
+    }
 
     this.#settings = settings;
-    this.#quietTime = await this.#learnQuietTime(settings);
+    this.#quietTime = quietTime;
     this.#stopJobs();
 
     const timezone = this.#effectiveTimezone(settings);
@@ -306,6 +403,10 @@ export class BackupService {
 
     const previous = job.previousRuns(1)[0] ?? null;
     const history = await readBackupHistory(this.#db);
+
+    if (isOver()) {
+      return;
+    }
 
     if (isBackupOwed(previous, history.lastStartedAt) && history.lastStartedAt !== null) {
       this.#catchUp = setTimeout(() => {
@@ -379,6 +480,7 @@ export class BackupService {
       dataDirectory: this.#layout.root,
       mountRoot: this.#config.BACKUP_MOUNT_ROOT,
       timeoutMs: this.#config.BACKUP_LOCATION_TIMEOUT_MS,
+      logger: this.#logger,
     };
   }
 
@@ -483,11 +585,74 @@ export class BackupService {
               bytesTotal: this.#active.bytesTotal,
             },
       key: { keyId: key.keyId, source: key.source, createdAt: key.createdAt },
-      capabilities: { canMount: mountProblem() === null, mountProblem: mountProblem() },
+      capabilities: {
+        canMount: mountProblem() === null,
+        mountProblem: mountProblem(),
+        nfsProblem: mountProblem('nfs'),
+      },
       problems,
       maintenance: this.#maintenance,
       canRestore: this.#s6Services.isAvailable(),
     };
+  }
+
+  /**
+   * The refusal for asking while a run is on.
+   *
+   * @returns The error to throw.
+   */
+  #busy(): ConflictError {
+    return new ConflictError('A backup, a restore, an upload or a deletion is already running', {
+      details: { reason: 'busy', activeRunId: this.#active?.runId ?? null },
+    });
+  }
+
+  /**
+   * Takes the one lock, at once: two requests in the same moment never both have it.
+   *
+   * @throws {ConflictError} When something else has it.
+   */
+  #lock(): void {
+    if (this.#isLocked) {
+      throw this.#busy();
+    }
+
+    this.#isLocked = true;
+  }
+
+  /**
+   * Lets the lock go, and looks at the schedule again: a backup whose time came meanwhile was
+   * refused, and is owed.
+   */
+  #unlock(): void {
+    this.#isLocked = false;
+    this.#active = null;
+    void this.reload().catch(() => undefined);
+  }
+
+  /**
+   * Records a run, for whoever has the lock.
+   *
+   * @param kind - What the run is.
+   * @param run - Its opening facts.
+   * @param phase - What it begins with.
+   * @returns The run.
+   */
+  async #openRun(kind: 'backup' | 'upload', run: NewRun, phase: BackupPhase): Promise<ActiveRun> {
+    const active: ActiveRun = {
+      runId: await startRun(this.#db, run),
+      kind,
+      startedAt: this.#now(),
+      abort: new AbortController(),
+      phase,
+      bytesDone: 0,
+      bytesTotal: null,
+    };
+
+    this.#active = active;
+    this.#announceRun(active, 'running');
+
+    return active;
   }
 
   /**
@@ -497,41 +662,43 @@ export class BackupService {
    * @param requestedBy - Who asked, for a manual one.
    * @param scheduledFor - The moment the schedule came round, for a scheduled one.
    * @returns The run's id.
-   * @throws {ConflictError} When a backup or a restore is running.
+   * @throws {ConflictError} When a backup, a restore or an upload is running.
    */
   async #startRun(
     trigger: 'schedule' | 'catch_up' | 'manual',
-    requestedBy: { readonly id: string } | null,
+    requestedBy: Requester | null,
     scheduledFor: Date | null,
   ): Promise<string> {
-    if (this.#active !== null) {
-      throw new ConflictError('A backup or a restore is already running', {
-        details: { reason: 'busy', activeRunId: this.#active.runId },
-      });
+    this.#lock();
+
+    let sections: ReturnType<typeof sectionsOf>;
+    let active: ActiveRun;
+
+    try {
+      const settings = this.#settings ?? (await readBackupSettings(this.#db));
+
+      sections = sectionsOf(settings.sections);
+      active = await this.#openRun(
+        'backup',
+        {
+          kind: 'backup',
+          trigger,
+          sections,
+          requestedBy: requestedBy?.id ?? null,
+          scheduledFor,
+          source: sourceOf(requestedBy),
+        },
+        'preparing',
+      );
+    } catch (error: unknown) {
+      this.#unlock();
+
+      throw error;
     }
 
-    const settings = this.#settings ?? (await readBackupSettings(this.#db));
-    const sections = sectionsOf(settings.sections);
-    const runId = await startRun(this.#db, {
-      kind: 'backup',
-      trigger,
-      sections,
-      requestedBy: requestedBy?.id ?? null,
-      scheduledFor,
-    });
-    const active: ActiveRun = {
-      runId,
-      kind: 'backup',
-      startedAt: this.#now(),
-      abort: new AbortController(),
-      phase: 'preparing',
-      bytesDone: 0,
-      bytesTotal: null,
-    };
+    const { runId } = active;
 
-    this.#active = active;
     this.#logger.info({ runId, trigger, sections }, 'Backup started');
-    this.#announceRun(active, 'running');
 
     void this.#runBackup(active, sections, true)
       .then((outcome) => {
@@ -549,9 +716,8 @@ export class BackupService {
         this.#announceRun(active, 'failure', null);
       })
       .finally(() => {
-        this.#active = null;
         this.#estimates.invalidate();
-        void this.reload().catch(() => undefined);
+        this.#unlock();
       });
 
     return runId;
@@ -630,6 +796,13 @@ export class BackupService {
       { runId: active.runId, sections, prunes },
     );
 
+    for (const destination of outcome.destinations) {
+      // It took a backup: whatever was wrong when it was last read is over.
+      if (destination.status === 'success') {
+        this.#scanProblems.delete(destination.locationId);
+      }
+    }
+
     await finishRun(
       this.#db,
       active.runId,
@@ -658,7 +831,7 @@ export class BackupService {
    * @param requestedBy - Who asked.
    * @returns The run's id.
    */
-  public async run(requestedBy: { readonly id: string } | null): Promise<string> {
+  public async run(requestedBy: Requester | null): Promise<string> {
     return this.#startRun('manual', requestedBy, null);
   }
 
@@ -682,48 +855,82 @@ export class BackupService {
   }
 
   /**
-   * Tries a location: connects, writes, reads, removes, and says how it went.
+   * Tries a location step by step: reaches it, signs in, writes a small file, and says how it
+   * went. A successful try of a saved location clears its failure and keeps its room.
    *
    * @param request - The target, and the saved location whose password to use when none is typed.
    * @returns What was found.
    */
   public async testLocation(request: BackupLocationTest): Promise<BackupLocationTestResult> {
+    const stored =
+      request.locationId === undefined ? null : await readLocation(this.#db, request.locationId);
     let target: LocationTarget = request.target;
 
+    // A password left empty means the saved one - zod leaves the key out, so test the value.
     if (
-      request.locationId !== undefined &&
-      'password' in request.target &&
-      (request.target.password === undefined || request.target.password === '')
+      stored !== null &&
+      (request.target.kind === 'smb' || request.target.kind === 'ftp') &&
+      (request.target.password ?? '') === '' &&
+      canReusePassword(stored.config, request.target)
     ) {
-      const stored = await readLocation(this.#db, request.locationId);
-      const password =
-        stored === null ? undefined : openSecrets(stored.config, this.#secretsKey)['password'];
+      let password: unknown;
+
+      try {
+        password = openSecrets(stored.config, this.#secretsKey)['password'];
+      } catch (error: unknown) {
+        if (!(error instanceof ConfigurationError)) {
+          throw error;
+        }
+
+        const message = 'The saved password can no longer be read; type it again.';
+
+        return {
+          isReachable: false,
+          message,
+          freeBytes: null,
+          archiveCount: null,
+          steps: [
+            { id: 'reach', status: 'skipped', detail: null, message: null },
+            { id: 'authenticate', status: 'failed', detail: null, message },
+            { id: 'write', status: 'skipped', detail: null, message: null },
+          ],
+          totalBytes: null,
+        };
+      }
 
       if (typeof password === 'string') {
         target = { ...request.target, password };
       }
     }
 
-    try {
-      const session = await openLocation(target, this.#openDependencies);
+    const result = await checkLocation(target, this.#openDependencies);
 
-      try {
-        await session.probe();
+    // What worked is the saved location only when it is the saved settings that were tried.
+    if (result.isReachable && stored !== null && isSameBackupTarget(stored, request.target)) {
+      const known = await readArchives(this.#db, stored.id).catch(() => []);
+      const unplugged = unpluggedProblem(stored, result.archiveCount ?? 0, known.length);
 
-        const [archives, freeBytes] = await Promise.all([session.list(), session.freeBytes()]);
-
-        return { isReachable: true, message: null, freeBytes, archiveCount: archives.length };
-      } finally {
-        await session.close();
+      if (unplugged !== null) {
+        return {
+          ...result,
+          isReachable: false,
+          message: unplugged,
+          steps: result.steps.map((step) =>
+            step.id === 'write' ? { ...step, status: 'failed', message: unplugged } : step,
+          ),
+        };
       }
-    } catch (error: unknown) {
-      return {
-        isReachable: false,
-        message: errorMessage(error),
-        freeBytes: null,
-        archiveCount: null,
-      };
+
+      await clearLocationFailure(this.#db, stored.id).catch(() => undefined);
+      await writeLocationSpace(
+        this.#db,
+        stored.id,
+        { freeBytes: result.freeBytes, totalBytes: result.totalBytes },
+        this.#now(),
+      ).catch(() => undefined);
     }
+
+    return result;
   }
 
   /**
@@ -764,100 +971,412 @@ export class BackupService {
   }
 
   /**
-   * The archives in every enabled location, with what their headers say.
+   * What the catalog needs from this service.
    *
-   * @returns The archives, newest first, and the locations that could not be read.
+   * @returns The database, the key, the places to open locations.
    */
-  public async archives(): Promise<{
-    items: BackupArchive[];
-    problems: { locationId: string; name: string; message: string }[];
-  }> {
-    const locations = await readLocations(this.#db, { onlyEnabled: true });
-    const schema = await readSchemaVersion(this.#db);
-    const items: BackupArchive[] = [];
-    const problems: { locationId: string; name: string; message: string }[] = [];
+  get #catalog(): CatalogContext {
+    return {
+      db: this.#db,
+      logger: this.#logger,
+      now: this.#now,
+      open: this.#openDependencies,
+      secretsKey: this.#secretsKey,
+      keyFor: this.#keyFor,
+      adminUrl: adminDatabaseUrl(this.#config),
+      problems: this.#scanProblems,
+    };
+  }
 
-    for (const location of locations) {
-      try {
-        // eslint-disable-next-line no-await-in-loop -- one location at a time: some mount.
-        const session = await openLocation(
-          targetOf(location, this.#secretsKey),
-          this.#openDependencies,
-        );
+  /**
+   * A saved location, enabled or not.
+   *
+   * @param locationId - Its id.
+   * @returns It.
+   * @throws {NotFoundError} When there is none.
+   */
+  async #location(locationId: string): Promise<StoredLocation> {
+    const location = await readLocation(this.#db, locationId);
 
-        try {
-          // eslint-disable-next-line no-await-in-loop -- as above.
-          for (const file of await session.list()) {
-            const createdAt = parseArchiveName(file.name)?.createdAt;
-
-            if (createdAt === undefined || items.length >= 500) {
-              continue;
-            }
-
-            let restorable: BackupArchive['restorable'] = 'unreadable';
-            let sections: BackupArchive['sections'] = [];
-            let keyId: string | null = null;
-            let platformVersion: string | null = null;
-
-            try {
-              // eslint-disable-next-line no-await-in-loop -- one header at a time.
-              const stream = await session.read(file.name, MAX_HEADER_LENGTH);
-              const chunks: Buffer[] = [];
-
-              // eslint-disable-next-line no-await-in-loop -- as above.
-              for await (const chunk of stream) {
-                chunks.push(Buffer.from(chunk as Buffer));
-              }
-
-              const header = readArchiveHeader(Buffer.concat(chunks));
-              const publicData = header.public as {
-                sections?: BackupArchive['sections'];
-                platformVersion?: string;
-                schema?: { version?: number; latestHash?: string | null };
-              };
-
-              keyId = header.keyId;
-              sections = publicData.sections ?? [];
-              platformVersion = publicData.platformVersion ?? null;
-              restorable =
-                publicData.schema?.version !== schema.version ||
-                publicData.schema.latestHash !== schema.latestHash
-                  ? 'schema-mismatch'
-                  : header.keyId === this.#backupKey.keyId
-                    ? 'ok'
-                    : 'needs-key';
-            } catch {
-              restorable = 'unreadable';
-            }
-
-            items.push({
-              locationId: location.id,
-              locationName: location.name,
-              name: file.name,
-              createdAt,
-              bytes: file.bytes,
-              sections,
-              keyId,
-              platformVersion,
-              restorable,
-            });
-          }
-        } finally {
-          // eslint-disable-next-line no-await-in-loop -- as above.
-          await session.close();
-        }
-      } catch (error: unknown) {
-        problems.push({
-          locationId: location.id,
-          name: location.name,
-          message: errorMessage(error),
-        });
-      }
+    if (location === null) {
+      throw new NotFoundError('There is no such location');
     }
 
-    items.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    return location;
+  }
 
-    return { items, problems };
+  /**
+   * An archive's name, checked: it is what a location lists, so it is never a path.
+   *
+   * @param name - What the caller says.
+   * @throws {NotFoundError} When it is not named like an archive.
+   */
+  #assertArchiveName(name: string): void {
+    if (parseArchiveName(name) === null) {
+      throw new NotFoundError('There is no such archive');
+    }
+  }
+
+  /**
+   * A location's archives, from the catalog: read from the location first when it never was.
+   *
+   * @param locationId - The location.
+   * @returns The archives, newest first.
+   * @throws {NotFoundError} When there is no such location.
+   */
+  public async locationArchives(locationId: string): Promise<BackupArchiveList> {
+    const location = await this.#location(locationId);
+
+    return location.scannedAt === null
+      ? this.#scan(location, false)
+      : listArchives(this.#catalog, location, 'catalog');
+  }
+
+  /**
+   * Reads a location again and brings the catalog in line with it.
+   *
+   * @param locationId - The location.
+   * @param options - How to read it.
+   * @param options.isEmptied - The owner's word that an empty folder is empty, not unplugged.
+   * @returns Its archives, newest first.
+   * @throws {NotFoundError} When there is no such location.
+   */
+  public async scanLocation(
+    locationId: string,
+    options: { readonly isEmptied: boolean } = { isEmptied: false },
+  ): Promise<BackupArchiveList> {
+    return this.#scan(await this.#location(locationId), options.isEmptied);
+  }
+
+  /**
+   * Reads a location, once for everybody who asks while it is being read.
+   *
+   * @param location - The location.
+   * @param isEmptied - The owner's word that an empty folder is empty: never answered by a read
+   * that began without it.
+   * @returns Its archives.
+   */
+  async #scan(location: StoredLocation, isEmptied: boolean): Promise<BackupArchiveList> {
+    if (isEmptied) {
+      const list = await listArchives(this.#catalog, location, 'emptied');
+
+      // What failed there was the folder being empty, which it now may be.
+      if (list.problem === null) {
+        await clearLocationFailure(this.#db, location.id);
+      }
+
+      return list;
+    }
+
+    const place = `${location.id} ${placeOf(location)}`;
+    const going = this.#scans.get(place);
+
+    if (going !== undefined) {
+      return going;
+    }
+
+    const scan = listArchives(this.#catalog, location, 'location').finally(() => {
+      this.#scans.delete(place);
+    });
+
+    this.#scans.set(place, scan);
+
+    return scan;
+  }
+
+  /**
+   * Stages an archive where `api` can stream it from.
+   *
+   * @param request - Which archive.
+   * @param request.locationId - The location.
+   * @param request.archiveName - The archive's name.
+   * @returns The ticket's token, the file's name and its size.
+   * @throws {NotFoundError} When there is no such location or archive.
+   * @throws {ConflictError} With `details.reason` `no-room-here` when this machine cannot hold a
+   * copy of it for as long as it is sent.
+   */
+  public async prepareDownload(request: {
+    readonly locationId: string;
+    readonly archiveName: string;
+  }): Promise<{ token: string; fileName: string; bytes: number }> {
+    this.#assertArchiveName(request.archiveName);
+
+    const location = await this.#location(request.locationId);
+    const target = targetOf(location, this.#secretsKey);
+    const session = await openLocation(target, this.#openDependencies);
+
+    try {
+      const file = (await session.list()).find((each) => each.name === request.archiveName);
+
+      if (file === undefined) {
+        throw new NotFoundError('There is no such archive');
+      }
+
+      const room = await roomIn(this.#layout.root);
+
+      if (room !== null && room < file.bytes) {
+        throw new ConflictError('This machine has not enough room to prepare that download', {
+          details: { reason: 'no-room-here' },
+        });
+      }
+
+      return await stageDownload(this.#layout.transfersOut, {
+        session,
+        name: request.archiveName,
+        bytes: file.bytes,
+      });
+    } finally {
+      await session.close();
+    }
+  }
+
+  /**
+   * Removes a staged download once it was sent.
+   *
+   * @param token - The staging folder's name.
+   */
+  public async releaseDownload(token: string): Promise<void> {
+    await releaseDownload(this.#layout.transfersOut, token);
+  }
+
+  /**
+   * Takes in an archive `api` received, as an upload: the one lock held for its whole length.
+   *
+   * @param request - What was uploaded.
+   * @param request.locationId - Where it goes.
+   * @param request.fileName - Its name on the owner's computer.
+   * @param request.tempName - Its name in `cache/transfers/in/`.
+   * @param request.requestedBy - Who uploaded it.
+   * @returns The archive, as the catalog has it.
+   * @throws {ConflictError} When a run is on (`busy`), the location has it (`exists`) or no room
+   * for it (`no-room`).
+   * @throws {ValidationError} When it is not a backup (`not-a-backup`) or cannot be read
+   * (`unreadable`).
+   * @throws {NotFoundError} When there is no such location.
+   */
+  public async ingestUpload(request: {
+    readonly locationId: string;
+    readonly fileName: string;
+    readonly tempName: string;
+    readonly requestedBy: Requester | null;
+  }): Promise<BackupArchive> {
+    this.#lock();
+
+    try {
+      return await this.#ingest(await this.#location(request.locationId), request);
+    } finally {
+      this.#unlock();
+    }
+  }
+
+  /**
+   * Takes in an uploaded archive, for {@link ingestUpload}, which holds the lock.
+   *
+   * @param location - Where it goes.
+   * @param request - What was uploaded, and by whom.
+   * @returns The archive, as the catalog has it.
+   */
+  async #ingest(
+    location: StoredLocation,
+    request: Parameters<BackupService['ingestUpload']>[0],
+  ): Promise<BackupArchive> {
+    const active = await this.#openRun(
+      'upload',
+      {
+        kind: 'upload',
+        trigger: 'manual',
+        sections: [],
+        requestedBy: request.requestedBy?.id ?? null,
+        scheduledFor: null,
+        source: sourceOf(request.requestedBy),
+      },
+      'verifying',
+    );
+    let uploaded: Awaited<ReturnType<typeof ingestArchive>>;
+
+    this.#logger.info({ runId: active.runId, location: location.name }, 'Upload started');
+
+    try {
+      uploaded = await ingestArchive(
+        {
+          ...this.#catalog,
+          transfersIn: this.#layout.transfersIn,
+          /**
+           * Keeps the run's progress for the status.
+           *
+           * @param phase - What it does now.
+           * @param bytesDone - How far along.
+           * @param bytesTotal - Out of how much.
+           */
+          progress: (phase, bytesDone, bytesTotal): void => {
+            const isNewPhase = active.phase !== phase;
+
+            active.phase = phase;
+            active.bytesDone = bytesDone ?? 0;
+            active.bytesTotal = bytesTotal ?? null;
+
+            if (isNewPhase) {
+              this.#announceRun(active, 'running');
+            }
+          },
+          signal: active.abort.signal,
+        },
+        location,
+        request,
+      );
+      await finishRun(
+        this.#db,
+        active.runId,
+        {
+          status: 'success',
+          sections: uploaded.sections,
+          archiveName: uploaded.name,
+          archiveBytes: uploaded.bytes,
+          keyId: uploaded.keyId,
+          destinations: [
+            destinationJson({
+              locationId: location.id,
+              name: location.name,
+              kind: location.kind,
+              status: 'success',
+              error: null,
+              bytes: uploaded.bytes,
+              durationMs: this.#now().getTime() - active.startedAt.getTime(),
+              pruned: 0,
+            }),
+          ],
+        },
+        this.#now(),
+      );
+      this.#announceRun(active, 'success', null);
+      this.#logger.info({ runId: active.runId, archive: uploaded.name }, 'Upload finished');
+    } catch (error: unknown) {
+      const status = active.abort.signal.aborted ? 'cancelled' : 'failure';
+
+      this.#logger.warn({ err: error, runId: active.runId }, 'The upload did not finish');
+      // Recorded, or the run stays `running` until the service starts again.
+      await finishRun(
+        this.#db,
+        active.runId,
+        { status, error: errorMessage(error) },
+        this.#now(),
+      ).catch(() => undefined);
+      this.#announceRun(active, status, null);
+
+      throw error;
+    }
+
+    const [item] = await archiveViews(this.#catalog, location, [uploaded]);
+
+    if (item === undefined) {
+      throw new Error('The uploaded archive was not listed');
+    }
+
+    return item;
+  }
+
+  /**
+   * Deletes an archive from a location, for good.
+   *
+   * @param request - Which archive.
+   * @param request.locationId - The location.
+   * @param request.archiveName - The archive's name.
+   * @param request.requestedBy - Who asked.
+   * @returns How many bytes it freed.
+   * @throws {ConflictError} When a run is on: it may be writing or reading the same location.
+   * @throws {NotFoundError} When there is no such location or archive.
+   */
+  public async deleteArchive(request: {
+    readonly locationId: string;
+    readonly archiveName: string;
+    readonly requestedBy: Requester | null;
+  }): Promise<{ freedBytes: number }> {
+    this.#assertArchiveName(request.archiveName);
+    this.#lock();
+
+    try {
+      return await this.#delete(await this.#location(request.locationId), request);
+    } finally {
+      this.#unlock();
+    }
+  }
+
+  /**
+   * Deletes an archive, for {@link deleteArchive}, which holds the lock.
+   *
+   * @param location - The location it is in.
+   * @param request - Which archive, and who asked.
+   * @returns How many bytes it freed.
+   */
+  async #delete(
+    location: StoredLocation,
+    request: Parameters<BackupService['deleteArchive']>[0],
+  ): Promise<{ freedBytes: number }> {
+    const session = await openLocation(
+      targetOf(location, this.#secretsKey),
+      this.#openDependencies,
+    );
+
+    try {
+      const file = (await session.list()).find((each) => each.name === request.archiveName);
+
+      if (file === undefined) {
+        // Gone from the location already: the catalog still said otherwise, and no longer does.
+        await deleteArchives(this.#db, location.id, [request.archiveName]);
+
+        throw new NotFoundError('There is no such archive');
+      }
+
+      await session.remove(file.name);
+      await deleteArchives(this.#db, location.id, [file.name]);
+      await writeLocationSpace(
+        this.#db,
+        location.id,
+        { freeBytes: await session.freeBytes(), totalBytes: await session.totalBytes() },
+        this.#now(),
+      ).catch(() => undefined);
+      this.#logger.info(
+        { location: location.name, archive: file.name, by: request.requestedBy?.id ?? null },
+        'A backup was deleted',
+      );
+
+      return { freedBytes: file.bytes };
+    } finally {
+      await session.close();
+    }
+  }
+
+  /**
+   * Keeps an archive, so retention leaves it alone, or lets retention have it again.
+   *
+   * @param request - Which archive, and whether to keep it.
+   * @param request.locationId - The location.
+   * @param request.archiveName - The archive's name.
+   * @param request.isKept - Whether retention leaves it alone.
+   * @returns The archive as the catalog now has it.
+   * @throws {NotFoundError} When there is no such location, or the catalog has no such archive.
+   */
+  public async keepArchive(request: {
+    readonly locationId: string;
+    readonly archiveName: string;
+    readonly isKept: boolean;
+  }): Promise<BackupArchive> {
+    const location = await this.#location(request.locationId);
+
+    if (!(await setArchiveKept(this.#db, location.id, request.archiveName, request.isKept))) {
+      throw new NotFoundError('There is no such archive');
+    }
+
+    const row = (await readArchives(this.#db, location.id)).find(
+      (each) => each.name === request.archiveName,
+    );
+    const [item] = row === undefined ? [] : await archiveViews(this.#catalog, location, [row]);
+
+    if (item === undefined) {
+      throw new NotFoundError('There is no such archive');
+    }
+
+    return item;
   }
 
   /**
@@ -896,12 +1415,24 @@ export class BackupService {
       );
     }
 
-    if (this.#active !== null) {
-      throw new ConflictError('A backup or a restore is already running', {
-        details: { reason: 'busy', activeRunId: this.#active.runId },
-      });
-    }
+    this.#lock();
 
+    try {
+      return await this.#startRestore(request);
+    } catch (error: unknown) {
+      this.#unlock();
+
+      throw error;
+    }
+  }
+
+  /**
+   * Starts a restore, for {@link restore}, which took the lock: the run lets it go when it ends.
+   *
+   * @param request - What to restore, and who asked.
+   * @returns The run's id.
+   */
+  async #startRestore(request: Parameters<BackupService['restore']>[0]): Promise<string> {
     const location = await readLocation(this.#db, request.locationId);
 
     if (location === null || parseArchiveName(request.archiveName) === null) {
@@ -965,9 +1496,8 @@ export class BackupService {
         this.#announce({ ...NORMAL, runId, outcome: failed.outcome, message: failed.message });
       })
       .finally(() => {
-        this.#active = null;
         this.#estimates.invalidate();
-        void this.reload().catch(() => undefined);
+        this.#unlock();
       });
 
     return runId;
@@ -1050,6 +1580,7 @@ export class BackupService {
         secretsDir: this.#layout.secrets,
         apiUrl: this.#config.BACKUP_API_URL,
         key: this.#backupKey,
+        keyFor: this.#keyFor,
         secretsKey: this.#secretsKey,
         currentKeys: {
           secretsKey: this.#config.NEBULA_SECRETS_KEY.toLowerCase(),
@@ -1142,6 +1673,7 @@ export class BackupService {
          * @param file - The key file, already written to `secrets/`.
          */
         adoptKey: async (file): Promise<void> => {
+          this.#formerKeys = await loadFormerKeys(this.#layout.secrets);
           this.#key = await loadBackupKey({
             secretsDir: this.#layout.secrets,
             environmentKey: this.#config.NEBULA_BACKUP_KEY,

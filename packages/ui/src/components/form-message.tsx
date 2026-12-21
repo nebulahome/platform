@@ -9,6 +9,7 @@ import { cn } from '../lib/cn.js';
 /** The colour of each tone. */
 const TONE_CLASSES = {
   danger: 'text-danger',
+  warning: 'text-warning',
   success: 'text-success',
   muted: 'text-foreground-muted',
 } as const;

@@ -5,6 +5,9 @@
  * kept whatever the rule says: the archive just written, and at least one archive - a location
  * whose clock is wrong, or whose owner set one day and was away a week, must not end up empty.
  * Only archives are considered: a file named otherwise is somebody else's and is never touched.
+ *
+ * A kept archive is the owner's to remove: retention neither removes it nor counts it, so
+ * "the last 7" is seven archives that are not kept, however many are.
  */
 import type { BackupRetention } from '@nebulahome/contracts';
 
@@ -20,6 +23,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * @param retention - How many archives, or days, it keeps.
  * @param now - The moment it is decided at.
  * @param justWritten - The archive this run wrote, never removed.
+ * @param kept - The archives the owner keeps: never removed, and not counted.
  * @returns The names to remove, oldest first.
  */
 export function archivesToRemove(
@@ -27,8 +31,10 @@ export function archivesToRemove(
   retention: BackupRetention,
   now: Date,
   justWritten: string,
+  kept: ReadonlySet<string>,
 ): string[] {
   const archives = names
+    .filter((name) => !kept.has(name))
     .map((name) => ({ name, parsed: parseArchiveName(name) }))
     .filter((each): each is { name: string; parsed: { createdAt: Date } } => each.parsed !== null)
     .sort((a, b) => b.parsed.createdAt.getTime() - a.parsed.createdAt.getTime());

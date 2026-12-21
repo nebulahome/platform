@@ -427,6 +427,9 @@ export type SettingsNoteProps = {
 
   /** When true, stretches edge-to-edge as a tinted footer band inside a `SettingsCard`. */
   readonly isBleed?: boolean;
+
+  /** A compact button at the end of the line: what fixes what it says. */
+  readonly action?: ReactNode;
 };
 
 /**
@@ -436,7 +439,7 @@ export type SettingsNoteProps = {
  * @returns The note.
  */
 export function SettingsNote(props: SettingsNoteProps) {
-  const { children, tone, icon, isBleed = false } = props;
+  const { children, tone, icon, isBleed = false, action } = props;
   const toneClass = isBleed
     ? tone === 'danger'
       ? 'border-danger-line bg-danger-soft text-foreground'
@@ -463,6 +466,7 @@ export function SettingsNote(props: SettingsNoteProps) {
         'border-t py-3 text-caption first:border-t-0',
         isBleed && '-mx-4 rounded-b-card px-4',
         icon !== undefined && 'flex items-center gap-2',
+        action !== undefined && 'flex flex-wrap items-center justify-between gap-3',
         toneClass,
       )}
     >
@@ -471,7 +475,8 @@ export function SettingsNote(props: SettingsNoteProps) {
           {icon}
         </span>
       )}
-      {icon === undefined ? children : <span>{children}</span>}
+      {icon === undefined && action === undefined ? children : <span>{children}</span>}
+      {action}
     </p>
   );
 }

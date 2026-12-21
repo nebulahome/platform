@@ -10,7 +10,7 @@ import { pipeline } from 'node:stream/promises';
 
 import { parseArchiveName, partialNameOf } from '../domain/archive-name.js';
 
-import type { ArchiveFile, LocationSession } from './session.js';
+import { COPY_PIECE_BYTES, type ArchiveFile, type LocationSession } from './session.js';
 
 /**
  * Opens a folder as a location, making it when it is not there.
@@ -38,8 +38,14 @@ export async function openFolder(
           const info = await stat(path.join(directory, name));
 
           return info.isFile() ? { name, bytes: info.size } : null;
-        } catch {
-          return null;
+        } catch (error: unknown) {
+          // Removed since the folder was read. Anything else is the disk or the share failing: an
+          // archive that is there is never said not to be.
+          if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+            return null;
+          }
+
+          throw error;
         }
       }),
     );
@@ -48,7 +54,8 @@ export async function openFolder(
   };
 
   /**
-   * Writes an archive under a hidden name, and renames it when whole.
+   * Writes an archive under a hidden name, and renames it when whole and on the disk: older ones
+   * are removed on its word, and a disk unplugged right after must have it.
    *
    * @param name - Its name.
    * @param source - Its bytes.
@@ -59,9 +66,11 @@ export async function openFolder(
     const partial = path.join(directory, partialNameOf(name));
 
     try {
-      await pipeline(source, createWriteStream(partial, { mode: 0o644 }), {
-        signal: signal ?? new AbortController().signal,
-      });
+      await pipeline(
+        source,
+        createWriteStream(partial, { mode: 0o644, highWaterMark: COPY_PIECE_BYTES, flush: true }),
+        { signal: signal ?? new AbortController().signal },
+      );
       await rename(partial, path.join(directory, name));
     } catch (error: unknown) {
       await rm(partial, { force: true });
@@ -83,7 +92,9 @@ export async function openFolder(
     Promise.resolve(
       createReadStream(
         path.join(directory, name),
-        limit === undefined ? {} : { start: 0, end: Math.max(0, limit - 1) },
+        limit === undefined
+          ? { highWaterMark: COPY_PIECE_BYTES }
+          : { start: 0, end: Math.max(0, limit - 1) },
       ),
     );
 
@@ -123,5 +134,20 @@ export async function openFolder(
     }
   };
 
-  return { list, write, read, remove, probe, freeBytes, close: onClose };
+  /**
+   * The size of the folder's file system.
+   *
+   * @returns The bytes, or null when it cannot say.
+   */
+  const totalBytes = async (): Promise<number | null> => {
+    try {
+      const info = await statfs(directory);
+
+      return info.blocks * info.bsize;
+    } catch {
+      return null;
+    }
+  };
+
+  return { list, write, read, remove, probe, freeBytes, totalBytes, close: onClose };
 }

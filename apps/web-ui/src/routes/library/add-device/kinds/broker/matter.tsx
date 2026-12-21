@@ -36,6 +36,7 @@ import {
 import exampleQr from '@/assets/matter/example-qr.svg';
 import { MatterLogo } from '@/components/brand-logos';
 import { PasswordField } from '@/components/password-field';
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { translate } from '@/i18n/messages';
 import { signalled } from '@/lib/signalled';
 import {
@@ -53,7 +54,6 @@ import {
 import { AddedDetails } from '@/routes/library/add-device/kinds/broker/broker-details';
 import { MatterTwin } from '@/routes/library/add-device/kinds/broker/matter-twin';
 import type { BrokerFlowProps } from '@/routes/library/add-device/kinds/broker/props';
-import { ContinueButton, StepFooter, StepHead } from '@/routes/library/add-device/wizard-parts';
 import {
   cleanCode,
   isWholeCode,

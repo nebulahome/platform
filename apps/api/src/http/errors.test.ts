@@ -34,6 +34,9 @@ describe('loggedPath', () => {
       '/api/calendar/***.ics',
     );
     expect(loggedPath('/api/calendar/9f8e7d6c5b4a')).toBe('/api/calendar/***');
+    expect(loggedPath(`/api/v1/backup/downloads/${'Ab_-'.repeat(10)}xyz`)).toBe(
+      '/api/v1/backup/downloads/***',
+    );
     expect(loggedPath(`/api/v1/${'a'.repeat(400)}`)).toHaveLength(300);
   });
 });

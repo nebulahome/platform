@@ -169,13 +169,30 @@ export const backupRemotePathSchema = z
   .regex(/^[^\\,\p{Cc}]*$/u, 'Must not contain a backslash, a comma or a control character')
   .refine((value) => !value.split('/').includes('..'), 'Must not climb out of the folder with ..');
 
-/** An absolute path on the machine the platform runs on. */
+/**
+ * An absolute path without its empty and `.` parts: `//etc/./x/` is `/etc/x`.
+ *
+ * `..` is not resolved: the schemas refuse it.
+ *
+ * @param value - An absolute path.
+ * @returns The path, `/` for the root.
+ */
+function normalizeAbsolute(value: string): string {
+  return `/${value
+    .split('/')
+    .filter((part) => part !== '' && part !== '.')
+    .join('/')}`;
+}
+
+/** An absolute path on the machine the platform runs on, stored normalised. */
 export const backupLocalPathSchema = z
   .string()
   .min(1)
   .max(1024)
   .regex(/^\/\P{Cc}*$/u, 'Must be an absolute path, starting with /')
-  .refine((value) => !value.split('/').includes('..'), 'Must not contain ..');
+  .refine((value) => !value.split('/').includes('..'), 'Must not contain ..')
+  .refine((value) => !value.endsWith('/.'), 'Must not end with /.')
+  .transform(normalizeAbsolute);
 
 /** Where on the machine a local location may not be: the system's own trees. */
 const FORBIDDEN_LOCAL_ROOTS = [
@@ -201,15 +218,9 @@ const FORBIDDEN_LOCAL_ROOTS = [
  * @returns Why not, in English, or null when it can.
  */
 export function localPathProblem(folder: string, dataDir: string): string | null {
-  /**
-   * A path without its trailing slashes.
-   *
-   * @param value - The path.
-   * @returns It, or `/` for the root.
-   */
-  const clean = (value: string): string => value.replace(/\/+$/u, '') || '/';
-  const target = clean(folder);
-  const data = clean(dataDir);
+  // Normalised first, so `//etc` or `/data/./backups` cannot slip past the checks below.
+  const target = normalizeAbsolute(folder);
+  const data = normalizeAbsolute(dataDir);
   /**
    * Says whether the folder is a root or inside it.
    *
@@ -305,6 +316,59 @@ export const backupTargetInputSchema = z.discriminatedUnion('kind', [
 /** Where a location writes, as the owner gives it. */
 export type BackupTargetInput = z.output<typeof backupTargetInputSchema>;
 
+/**
+ * Says whether a stored SMB or FTP password may stand in for one left empty.
+ *
+ * Only while the server, the user (and the SMB domain) are the stored ones: a password follows
+ * the account it was typed for, never a changed host or user. An empty user is a guest, who has
+ * none.
+ *
+ * @param stored - The stored settings (`host`, `username`, `domain`).
+ * @param next - The target as now typed.
+ * @returns True when the stored password may be used.
+ */
+export function canReusePassword(
+  stored: Readonly<Record<string, unknown>>,
+  next: BackupTargetInput,
+): boolean {
+  if (next.kind !== 'smb' && next.kind !== 'ftp') {
+    return false;
+  }
+
+  if (
+    next.username === '' ||
+    stored['host'] !== next.host ||
+    stored['username'] !== next.username
+  ) {
+    return false;
+  }
+
+  return next.kind === 'ftp' || (stored['domain'] ?? '') === next.domain;
+}
+
+/**
+ * Whether a target is where a location writes already, apart from its password.
+ *
+ * @param stored - The stored location.
+ * @param stored.kind - Its kind.
+ * @param stored.config - Its stored settings, the password sealed or left out.
+ * @param next - The target as now typed.
+ * @returns True when nothing but the password could differ.
+ */
+export function isSameBackupTarget(
+  stored: { readonly kind: string; readonly config: Readonly<Record<string, unknown>> },
+  next: BackupTargetInput,
+): boolean {
+  const typed: Record<string, unknown> = { ...next };
+
+  return (
+    stored.kind === next.kind &&
+    Object.entries(stored.config).every(
+      ([key, value]) => key === 'password' || JSON.stringify(typed[key]) === JSON.stringify(value),
+    )
+  );
+}
+
 /** Where a location writes, as it is shown: the password replaced by whether there is one. */
 export const backupTargetViewSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('system') }),
@@ -354,6 +418,19 @@ export const backupLocationViewSchema = z.object({
   lastResult: z.enum(BACKUP_LOCATION_RESULTS).nullable(),
   lastError: z.string().nullable(),
   lastSuccessAt: timestampSchema.nullable(),
+
+  /** The room on it when last read (by a backup, a test, a scan, an upload, a delete). */
+  freeBytes: z.number().nullable(),
+  totalBytes: z.number().nullable(),
+  spaceCheckedAt: timestampSchema.nullable(),
+
+  /** Its archives as the catalog knows them: how many, their size, and the kept ones' size. */
+  archiveCount: z.int(),
+  archiveBytes: z.number(),
+  keptBytes: z.number(),
+
+  /** When its archives were last listed from the location itself; null before the first time. */
+  scannedAt: timestampSchema.nullable(),
   createdAt: timestampSchema,
   updatedAt: timestampSchema,
 });
@@ -406,6 +483,12 @@ export const backupLocationTestSchema = z.strictObject({
 /** Trying a location. */
 export type BackupLocationTest = z.output<typeof backupLocationTestSchema>;
 
+/** The steps of trying a location, in order. */
+export const BACKUP_TEST_STEPS = ['reach', 'authenticate', 'write'] as const;
+
+/** How one step of trying a location went; `skipped` when one before it failed, or n/a. */
+export const BACKUP_TEST_STEP_STATUSES = ['ok', 'failed', 'skipped'] as const;
+
 /** What trying a location found. */
 export const backupLocationTestResultSchema = z.object({
   isReachable: z.boolean(),
@@ -418,6 +501,23 @@ export const backupLocationTestResultSchema = z.object({
 
   /** How many of our archives are there already. */
   archiveCount: z.int().nullable(),
+
+  /** Each step: reach the server, sign in (or mount), write a small file. */
+  steps: z.array(
+    z.object({
+      id: z.enum(BACKUP_TEST_STEPS),
+      status: z.enum(BACKUP_TEST_STEP_STATUSES),
+
+      /** A short fact, shown beside it: "4 ms", "SMB 3.1.1", the folder. */
+      detail: z.string().nullable(),
+
+      /** Why it failed, in words; null unless it did. */
+      message: z.string().nullable(),
+    }),
+  ),
+
+  /** The location's size, when it can say. */
+  totalBytes: z.number().nullable(),
 });
 
 /** What trying a location found. */
@@ -453,8 +553,8 @@ export type BackupBrowseResult = z.output<typeof backupBrowseResultSchema>;
 // Runs
 // ---------------------------------------------------------------------------------------------
 
-/** What a run did: take a backup, or restore one. */
-export const BACKUP_RUN_KINDS = ['backup', 'restore'] as const;
+/** What a run did: take a backup, restore one, or take one uploaded from a computer. */
+export const BACKUP_RUN_KINDS = ['backup', 'restore', 'upload'] as const;
 
 /** Why it ran. */
 export const BACKUP_RUN_TRIGGERS = ['schedule', 'catch_up', 'manual', 'pre_restore'] as const;
@@ -489,6 +589,9 @@ export const backupDestinationSchema = z.object({
 /** How one location took an archive. */
 export type BackupDestination = z.output<typeof backupDestinationSchema>;
 
+/** Who asked for a run, as the interface sees it. */
+export const backupRequesterViewSchema = z.object({ id: z.uuid(), username: z.string() });
+
 /** One run, as the interface sees it. */
 export const backupRunViewSchema = z.object({
   id: z.uuid(),
@@ -502,7 +605,7 @@ export const backupRunViewSchema = z.object({
   error: z.string().nullable(),
   startedAt: timestampSchema,
   finishedAt: timestampSchema.nullable(),
-  requestedBy: z.object({ id: z.uuid(), username: z.string() }).nullable(),
+  requestedBy: backupRequesterViewSchema.nullable(),
 });
 
 /** One run. */
@@ -624,9 +727,12 @@ export const backupKeyInfoSchema = z.object({
 
 /** What the service can do on this machine. */
 export const backupCapabilitiesSchema = z.object({
-  /** Whether SMB and NFS shares can be mounted, and why not when they cannot. */
+  /** Whether SMB shares can be mounted, and why not when they cannot. */
   canMount: z.boolean(),
   mountProblem: z.string().nullable(),
+
+  /** Why NFS exports cannot be mounted; null when they can. */
+  nfsProblem: z.string().nullable(),
 });
 
 /** The backup service's state, as `svc.backup.status` answers it. */
@@ -670,9 +776,15 @@ export const backupStatusSchema = z.object({
 /** The backup service's state. */
 export type BackupStatus = z.output<typeof backupStatusSchema>;
 
-/** The status as `api` answers it: with when the key was last downloaded, from the audit log. */
+/**
+ * The status as `api` answers it: with when the key was last downloaded, from the audit log, and
+ * the largest backup it can take in now.
+ */
 export const backupStatusViewSchema = backupStatusSchema.extend({
   key: backupKeyInfoSchema.extend({ downloadedAt: timestampSchema.nullable() }),
+
+  /** An upload passes through this machine's disk, wherever it goes: what has room there. */
+  maxUploadBytes: z.number(),
 });
 
 /** The status as `api` answers it. */
@@ -713,26 +825,76 @@ export const ARCHIVE_RESTORABILITY = [
   'unreadable',
 ] as const;
 
-/** What an archive's plain header says, without opening it. */
+/** The first bytes of every archive: a file that does not start with them is not one. */
+export const BACKUP_ARCHIVE_MAGIC = 'NHBACKUP';
+
+/** Where an archive came from: a backup of this machine, an upload, or somewhere else. */
+export const backupArchiveOriginSchema = z.discriminatedUnion('kind', [
+  z.object({
+    kind: z.literal('backup'),
+    trigger: z.enum(BACKUP_RUN_TRIGGERS),
+    requestedBy: backupRequesterViewSchema.nullable(),
+  }),
+  z.object({ kind: z.literal('upload'), requestedBy: backupRequesterViewSchema.nullable() }),
+  z.object({ kind: z.literal('elsewhere') }),
+]);
+
+/** One archive in a location, as the catalog knows it. */
 export const backupArchiveSchema = z.object({
   locationId: z.uuid(),
-  locationName: z.string(),
-  name: z.string(),
-  createdAt: timestampSchema,
+
+  /** Its file name. */
+  name: z.string().min(1).max(255),
+
+  /** When it was made, from its header. */
+  madeAt: timestampSchema,
   bytes: z.number(),
   sections: z.array(z.enum(BACKUP_SECTIONS)),
   keyId: z.string().nullable(),
   platformVersion: z.string().nullable(),
   restorable: z.enum(ARCHIVE_RESTORABILITY),
+
+  /** Never removed by retention, and not counted by it. */
+  isKept: z.boolean(),
+  origin: backupArchiveOriginSchema,
+
+  /** The other locations that hold the same archive. */
+  copies: z.array(z.object({ locationId: z.uuid(), locationName: z.string() })),
 });
 
 /** One archive. */
 export type BackupArchive = z.output<typeof backupArchiveSchema>;
 
-/** The archives in every enabled location, and the locations that could not be read. */
+/** A location's archives, newest first. */
 export const backupArchiveListSchema = z.object({
   items: z.array(backupArchiveSchema),
-  problems: z.array(z.object({ locationId: z.uuid(), name: z.string(), message: z.string() })),
+
+  /** When they were last listed from the location itself; null before the first time. */
+  scannedAt: timestampSchema.nullable(),
+
+  /** Why the last listing failed, in English; null when it worked. */
+  problem: z.string().nullable(),
+
+  /**
+   * Whether the location looks unplugged: its folder is empty, and the catalog knows backups in it.
+   * The list is then what the catalog had, until the owner says the folder was emptied.
+   */
+  isDisconnected: z.boolean(),
+});
+
+/** A location's archives. */
+export type BackupArchiveList = z.output<typeof backupArchiveListSchema>;
+
+/** An archive's file name, as a path parameter or a field. */
+export const backupArchiveNameSchema = z.string().min(1).max(255);
+
+/** Keeping an archive, or not. */
+export const backupArchiveKeepSchema = z.strictObject({ isKept: z.boolean() });
+
+/** A download, prepared: the one-use ticket its file is fetched with, and its size. */
+export const backupDownloadTicketSchema = z.object({
+  ticket: z.string(),
+  bytes: z.number(),
 });
 
 /** Restoring an archive. */
@@ -799,7 +961,13 @@ export const BACKUP_METHODS = {
   cancel: 'cancel',
   testLocation: 'test_location',
   browse: 'browse',
-  archives: 'archives',
+  locationArchives: 'location_archives',
+  scanLocation: 'scan_location',
+  prepareDownload: 'prepare_download',
+  releaseDownload: 'release_download',
+  ingestUpload: 'ingest_upload',
+  deleteArchive: 'delete_archive',
+  keepArchive: 'keep_archive',
   restore: 'restore',
   key: 'key',
 } as const;
@@ -807,7 +975,7 @@ export const BACKUP_METHODS = {
 /** Who asked, for the run's record. */
 const requesterSchema = z.object({ id: z.uuid(), username: z.string() }).nullable().default(null);
 
-/** `svc.backup.status`, `svc.backup.reload`, `svc.backup.archives`, `svc.backup.key`. */
+/** `svc.backup.status`, `svc.backup.reload`, `svc.backup.key`. */
 export const backupEmptyRequestSchema = z.strictObject({});
 
 /** `svc.backup.run`. */
@@ -816,8 +984,65 @@ export const backupRunRequestSchema = z.strictObject({ requestedBy: requesterSch
 /** `svc.backup.cancel`. */
 export const backupCancelRequestSchema = z.strictObject({ runId: z.uuid() });
 
-/** The reply to `svc.backup.reload` and `svc.backup.cancel`. */
+/** The reply to `svc.backup.reload`, `svc.backup.cancel` and `svc.backup.release_download`. */
 export const backupAcknowledgementSchema = z.object({ ok: z.literal(true) });
+
+/** `svc.backup.location_archives`. */
+export const backupLocationRequestSchema = z.strictObject({ locationId: z.uuid() });
+
+/** `svc.backup.scan_location`. */
+export const backupScanRequestSchema = backupLocationRequestSchema.extend({
+  /** The owner's word that an empty folder is empty, not unplugged: its backups are forgotten. */
+  isEmptied: z.boolean().default(false),
+});
+
+/** `svc.backup.prepare_download`. */
+export const backupArchiveRequestSchema = z.strictObject({
+  locationId: z.uuid(),
+  archiveName: backupArchiveNameSchema,
+});
+
+/** The reply to `svc.backup.prepare_download`: the file, staged where `api` streams it from. */
+export const backupPreparedDownloadSchema = z.object({
+  /** The staging folder's name, under the data directory's `cache/transfers/out/`. */
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+  fileName: backupArchiveNameSchema,
+  bytes: z.number(),
+});
+
+/** `svc.backup.release_download`. */
+export const backupReleaseDownloadRequestSchema = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/u),
+});
+
+/** `svc.backup.ingest_upload`: a file `api` received, under `cache/transfers/in/`. */
+export const backupIngestUploadRequestSchema = z.strictObject({
+  locationId: z.uuid(),
+
+  /** The name it had on the owner's computer. */
+  fileName: z.string().max(255),
+
+  /** Its name in the transfers folder: never a path. */
+  tempName: z.string().regex(/^[0-9a-f-]{36}\.nhbk$/u),
+  requestedBy: requesterSchema,
+});
+
+/** `svc.backup.delete_archive`. */
+export const backupDeleteArchiveRequestSchema = z.strictObject({
+  locationId: z.uuid(),
+  archiveName: backupArchiveNameSchema,
+  requestedBy: requesterSchema,
+});
+
+/** The reply to `svc.backup.delete_archive`. */
+export const backupDeletedArchiveSchema = z.object({ freedBytes: z.number() });
+
+/** `svc.backup.keep_archive`. */
+export const backupKeepArchiveRequestSchema = z.strictObject({
+  locationId: z.uuid(),
+  archiveName: backupArchiveNameSchema,
+  isKept: z.boolean(),
+});
 
 /**
  * `svc.backup.test_location`: the target as typed, its password in clear on the internal bus,

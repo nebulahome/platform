@@ -5,12 +5,17 @@
  * which is exactly right for what the route tests assert: a configuration is checked against
  * the bundle before a row is touched, and the catalogue comes from the hub. What the hub is given and what comes back from it is the whole of the interest.
  */
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
 import { BusClient } from '@nebulahome/bus';
 import { FakeTransport } from '@nebulahome/bus/testing';
+import { resolveDataLayout } from '@nebulahome/config';
 import {
   applySceneRequestSchema,
   capabilityStateSchema,
@@ -66,8 +71,16 @@ import {
   BACKUP_METHODS,
   BACKUP_SERVICE,
   backupBrowseRequestSchema,
+  backupDeleteArchiveRequestSchema,
   backupEmptyRequestSchema,
+  backupIngestUploadRequestSchema,
+  backupKeepArchiveRequestSchema,
+  backupLocationRequestSchema,
+  backupArchiveRequestSchema,
+  backupReleaseDownloadRequestSchema,
   backupRunRequestSchema,
+  backupScanRequestSchema,
+  type BackupArchive,
   BUS_PATTERNS,
   busSubjects,
   HUB_MATTER_COMMISSION_METHOD,
@@ -149,6 +162,7 @@ import {
   ingressRequestSchema,
   managedRequestSchema,
   NotFoundError,
+  ValidationError,
   SUPERVISOR_METHODS,
   SUPERVISOR_SERVICE,
   supervisorEmptyRequestSchema,
@@ -778,6 +792,24 @@ let stopCurrentHub: () => void = (): void => {
 /** What the fake backup service was asked to start, in order. */
 export const backupRequests: { method: string; payload: unknown }[] = [];
 
+/** One archive, as the fake backup service lists it. */
+export const BACKUP_ARCHIVE: BackupArchive = {
+  locationId: '0b9c3f52-5d0a-4f43-9d0e-5a4f7a3c1e01',
+  name: 'nebulahome-20261221T030000Z-aaaaaaaa.nhbk',
+  madeAt: new Date('2026-12-21T03:00:00Z'),
+  bytes: 7,
+  sections: ['configuration'],
+  keyId: 'ab'.repeat(16),
+  platformVersion: '0.0.0-dev',
+  restorable: 'ok',
+  isKept: false,
+  origin: { kind: 'elsewhere' },
+  copies: [],
+};
+
+/** How the fake backup service behaves: whether a run holds the lock. */
+export const backupFake = { isBusy: false };
+
 /** The maintenance state of the last server built, to put it into a restore. */
 export let lastMaintenance: MaintenanceMonitor | null = null;
 
@@ -802,7 +834,7 @@ export const BACKUP_STATUS: BackupStatus = {
   lastBackup: null,
   active: null,
   key: { keyId: 'ab'.repeat(16), source: 'file', createdAt: new Date('2026-09-27T00:00:00Z') },
-  capabilities: { canMount: true, mountProblem: null },
+  capabilities: { canMount: true, mountProblem: null, nfsProblem: null },
   problems: [],
   maintenance: {
     state: 'normal',
@@ -1022,13 +1054,16 @@ export const removed: string[] = [];
  *
  * @param isBusUp - Whether the server gets a bus at all.
  * @param database - The database to build around; by default one that rejects every query.
+ * @param environment - Settings over the test environment's: a data directory of its own.
  * @returns The server, ready to inject into.
  */
 export async function buildTestServer(
   isBusUp: boolean,
   database?: ApiContext['db'],
+  environment: Readonly<Record<string, string>> = {},
 ): Promise<FastifyInstance> {
-  const config = apiEnvSchema.parse(ENVIRONMENT);
+  const config = apiEnvSchema.parse({ ...ENVIRONMENT, ...environment });
+  const layout = resolveDataLayout(config);
   const logger = createLogger({ service: 'api', version: '0.0.0', level: 'fatal' });
   const secret = new TextEncoder().encode(config.API_JWT_SECRET);
   const transport = new FakeTransport();
@@ -1047,6 +1082,7 @@ export async function buildTestServer(
   removed.length = 0;
 
   backupRequests.length = 0;
+  backupFake.isBusy = false;
 
   const subscriptions = [
     ...serveBrokersFake(hub),
@@ -1117,6 +1153,90 @@ export async function buildTestServer(
         backupRequests.push({ method: 'run', payload: request });
 
         return { runId: '11111111-1111-4111-8111-111111111111' };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.locationArchives),
+      backupLocationRequestSchema,
+      (request: unknown) => {
+        backupRequests.push({ method: 'location_archives', payload: request });
+
+        return { items: [BACKUP_ARCHIVE], scannedAt: null, problem: null, isDisconnected: false };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.scanLocation),
+      backupScanRequestSchema,
+      (request: unknown) => {
+        backupRequests.push({ method: 'scan_location', payload: request });
+
+        return { items: [], scannedAt: new Date(), problem: null, isDisconnected: false };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.prepareDownload),
+      backupArchiveRequestSchema,
+      (request: { archiveName: string }) => {
+        const token = randomBytes(32).toString('base64url');
+        const folder = path.join(layout.transfersOut, token);
+
+        backupRequests.push({ method: 'prepare_download', payload: request });
+        mkdirSync(folder, { recursive: true });
+        writeFileSync(path.join(folder, request.archiveName), 'ARCHIVE');
+
+        return { token, fileName: request.archiveName, bytes: 7 };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.releaseDownload),
+      backupReleaseDownloadRequestSchema,
+      (request: unknown) => {
+        backupRequests.push({ method: 'release_download', payload: request });
+
+        return { ok: true as const };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.ingestUpload),
+      backupIngestUploadRequestSchema,
+      (request: { tempName: string; fileName: string }) => {
+        const file = path.join(layout.transfersIn, request.tempName);
+
+        // What arrived, as the backup service would read it.
+        backupRequests.push({
+          method: 'ingest_upload',
+          payload: { ...request, text: existsSync(file) ? readFileSync(file, 'utf8') : null },
+        });
+
+        if (request.fileName === 'not-a-backup.nhbk') {
+          throw new ValidationError('That is not a NebulaHome backup', {
+            details: { reason: 'not-a-backup' },
+          });
+        }
+
+        return { ...BACKUP_ARCHIVE, name: request.fileName, isKept: true };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.deleteArchive),
+      backupDeleteArchiveRequestSchema,
+      (request: unknown) => {
+        backupRequests.push({ method: 'delete_archive', payload: request });
+
+        if (backupFake.isBusy) {
+          throw new ConflictError('A backup is running', { details: { reason: 'busy' } });
+        }
+
+        return { freedBytes: 7 };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.keepArchive),
+      backupKeepArchiveRequestSchema,
+      (request: { isKept: boolean }) => {
+        backupRequests.push({ method: 'keep_archive', payload: request });
+
+        return { ...BACKUP_ARCHIVE, isKept: request.isKept };
       },
     ),
     backup.serve(

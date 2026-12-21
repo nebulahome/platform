@@ -1,12 +1,14 @@
 /**
  * An archive's contents, and writing and reading them.
  *
- * Inside the encryption (stream-cipher.ts), a tar - not compressed: the dump already is, and what
- * else there is compresses badly - holding, in this order:
+ * Inside the encryption (stream-cipher.ts), a tar, compressed with zstd as one stream - the dump
+ * already is and passes through at little cost, while the containers' and packages' folders come to
+ * a fraction, which is what a slow share has to take - holding, in this order:
  *
  * ```
  * manifest.json                 what the archive is, and the instance keys
- * database.pgdump               pg_dump's custom format, the whole database
+ * database/…                    pg_dump's directory format, the whole database: a table of contents
+ *                               and one file for each table
  * files/hub/integrations/…      the installed integration bundles
  * files/hub/matter/…            the house's Matter fabric: its keys and its nodes
  * files/hub/mqtt/…              the house's MQTT broker: its usernames, mappings and retained
@@ -25,20 +27,22 @@
 import { createWriteStream, Stats } from 'node:fs';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { Readable } from 'node:stream';
+import { Writable, type Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { createZstdCompress, createZstdDecompress } from 'node:zlib';
 
 import { create, extract } from 'tar';
 
 import type { BackupSection } from '@nebulahome/contracts';
 
-import { createDecryptStream, createEncryptStream } from './stream-cipher.js';
+import { createGatherStream } from './pieces.js';
+import { CHUNK_SIZE, createDecryptStream, createEncryptStream } from './stream-cipher.js';
 
 /** What the manifest is called in the archive. */
 export const MANIFEST_ENTRY = 'manifest.json';
 
-/** What the database dump is called in the archive. */
-export const DATABASE_ENTRY = 'database.pgdump';
+/** The database dump's folder in the archive: files directly in it, never deeper. */
+export const DATABASE_ENTRY = 'database';
 
 /** Where the data directory's folders are, in the archive. */
 export const FILES_ENTRY = 'files';
@@ -79,7 +83,7 @@ export const FILE_SECTIONS: readonly FileSection[] = [
 /** What an archive is: written first in it, read first from it. */
 export type ArchiveManifest = {
   readonly format: 'nebulahome-backup';
-  readonly formatVersion: 1;
+  readonly formatVersion: 2;
   readonly runId: string;
   readonly createdAt: string;
   readonly platformVersion: string;
@@ -95,13 +99,16 @@ export type ArchiveManifest = {
     /** The roles the dump grants to, created on a cluster that lacks them. */
     readonly roles: readonly string[];
     readonly bytes: number;
+
+    /** What its tables took on disk: the least a restore writes, before the indexes. */
+    readonly tableBytes: number;
   };
   readonly files: readonly { readonly path: string; readonly bytes: number }[];
 
   /** The named volumes it holds; absent from an archive made before volumes were taken. */
   readonly volumes?: readonly { readonly name: string; readonly bytes: number }[];
 
-  /** What each part measured, which the next estimate scales. */
+  /** What each part measured before it was compressed. */
   readonly sectionBytes: Readonly<Record<BackupSection, number>>;
 
   /**
@@ -115,12 +122,15 @@ export type ArchiveManifest = {
 /** What the archive's header says to anyone who reads it, without the key. */
 export type ArchivePublicData = {
   readonly format: 'nebulahome-backup';
-  readonly formatVersion: 1;
+  readonly formatVersion: 2;
   readonly createdAt: string;
   readonly sections: readonly BackupSection[];
   readonly platformVersion: string;
   readonly schema: { readonly version: number; readonly latestHash: string | null };
   readonly timescaledbVersion: string | null;
+
+  /** What it takes on disk once opened: asked before a restore opens it. */
+  readonly unpackedBytes: number;
 };
 
 /** What writing an archive needs. */
@@ -132,7 +142,7 @@ export type WriteArchiveOptions = {
   readonly stagingDir: string;
   readonly manifest: ArchiveManifest;
 
-  /** The dump, staged, or null for none. */
+  /** The dump's folder, staged, or null for none. */
   readonly databaseDump: string | null;
 
   /** The data directory. */
@@ -163,7 +173,7 @@ async function isFolder(target: string): Promise<boolean> {
 }
 
 /**
- * Writes an archive: the manifest, the dump and the folders, as a tar, encrypted.
+ * Writes an archive: the manifest, the dump and the folders, as a tar, compressed and encrypted.
  *
  * @param options - See {@link WriteArchiveOptions}.
  * @returns The archive's size.
@@ -265,18 +275,28 @@ export async function writeArchive(options: WriteArchiveOptions): Promise<{ byte
 
   const publicData: ArchivePublicData = {
     format: 'nebulahome-backup',
-    formatVersion: 1,
+    formatVersion: 2,
     createdAt: options.manifest.createdAt,
     sections: options.manifest.sections,
     platformVersion: options.manifest.platformVersion,
     schema: options.manifest.schema,
     timescaledbVersion: options.manifest.database.timescaledbVersion,
+    unpackedBytes: [
+      options.manifest.database,
+      ...options.manifest.files,
+      ...(options.manifest.volumes ?? []),
+    ].reduce((sum, each) => sum + each.bytes, 0),
   };
 
   await pipeline(
     packed as unknown as Readable,
+    // tar gives a header and a body for each file: compressed one by one, they would cost a trip
+    // to another thread each.
+    createGatherStream(CHUNK_SIZE),
+    createZstdCompress({ chunkSize: CHUNK_SIZE }),
     createEncryptStream(options.backupKey, options.keyId, publicData),
-    createWriteStream(options.output, { mode: 0o600 }),
+    // On the disk before it is counted on: the older ones are removed on its word.
+    createWriteStream(options.output, { mode: 0o600, flush: true }),
     { signal: options.signal ?? new AbortController().signal },
   );
 
@@ -287,8 +307,8 @@ export async function writeArchive(options: WriteArchiveOptions): Promise<{ byte
  * Whether an entry of an archive may be written back.
  *
  * @param entryPath - The entry's path, as the archive has it.
- * @returns True for the manifest, the dump, what is under the folders an archive carries, and
- * the files of the volumes.
+ * @returns True for the manifest, the files of the dump, what is under the folders an archive
+ * carries, and the files of the volumes.
  */
 export function isRestorableEntry(entryPath: string): boolean {
   const normalised = entryPath.replace(/^\.\//u, '').replace(/\/$/u, '');
@@ -302,7 +322,7 @@ export function isRestorableEntry(entryPath: string): boolean {
     normalised === DATABASE_ENTRY ||
     normalised === FILES_ENTRY ||
     normalised === VOLUMES_ENTRY ||
-    /^volumes\/[^/]+$/u.test(normalised)
+    /^(?:database|volumes)\/[^/]+$/u.test(normalised)
   ) {
     return true;
   }
@@ -319,7 +339,8 @@ export function isRestorableEntry(entryPath: string): boolean {
 }
 
 /**
- * Opens an archive into a folder: decrypted, and only the entries an archive may carry.
+ * Opens an archive into a folder: decrypted, decompressed, and only the entries an archive may
+ * carry.
  *
  * @param options - Where it comes from, how to open it, where it goes.
  * @param options.source - The archive's bytes.
@@ -336,6 +357,7 @@ export async function extractArchive(options: {
   await pipeline(
     options.source,
     createDecryptStream(options.keyFor),
+    createZstdDecompress({ chunkSize: CHUNK_SIZE }),
     extract({
       cwd: options.destination,
       strict: true,
@@ -353,6 +375,40 @@ export async function extractArchive(options: {
 }
 
 /**
+ * Reads an archive to its end, keeping nothing: every piece of it opens with its key, and it is
+ * not cut short.
+ *
+ * @param options - Where it comes from and how to open it.
+ * @param options.source - The archive's bytes.
+ * @param options.keyFor - The backup key for a key id, or null.
+ * @param options.signal - Stops it.
+ * @throws {Error} When it is damaged or cut short.
+ */
+export async function verifyArchive(options: {
+  readonly source: Readable;
+  readonly keyFor: (keyId: string) => Buffer | null;
+  readonly signal: AbortSignal;
+}): Promise<void> {
+  await pipeline(
+    options.source,
+    createDecryptStream(options.keyFor),
+    new Writable({
+      /**
+       * Lets a piece go: that it opened is all there is to know.
+       *
+       * @param chunk - The piece.
+       * @param encoding - Unused: bytes.
+       * @param callback - Called at once.
+       */
+      write(chunk: Buffer, encoding, callback): void {
+        callback();
+      },
+    }),
+    { signal: options.signal },
+  );
+}
+
+/**
  * Reads the manifest an archive was opened into a folder with.
  *
  * @param directory - The folder.
@@ -364,7 +420,7 @@ export async function readManifest(directory: string): Promise<ArchiveManifest> 
     await readFile(path.join(directory, MANIFEST_ENTRY), 'utf8'),
   ) as Partial<ArchiveManifest>;
 
-  if (manifest.format !== 'nebulahome-backup' || manifest.formatVersion !== 1) {
+  if (manifest.format !== 'nebulahome-backup' || manifest.formatVersion !== 2) {
     throw new Error('The archive has no manifest this build can read');
   }
 

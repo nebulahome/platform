@@ -99,6 +99,17 @@ export const apiEnvSchema = runtimeEnvSchema
     API_BODY_LIMIT_BYTES: z.coerce.number().int().min(1024).max(52_428_800).default(1_048_576),
 
     /**
+     * The largest backup uploaded from a computer, in bytes: 64 GiB. Streamed to a file, never held
+     * in memory, so it is bounded by the disk, not by the body limit above.
+     */
+    BACKUP_UPLOAD_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .min(1024)
+      .max(1_099_511_627_776)
+      .default(68_719_476_736),
+
+    /**
      * Where map tiles come from, with `{z}`, `{x}` and `{y}` where the tile goes.
      *
      * OpenStreetMap's own servers by default, which are run by volunteers for light use: the

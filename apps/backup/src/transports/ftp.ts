@@ -6,9 +6,12 @@
  * the transfer early leaves a control connection in no state to be used again.
  */
 import { randomUUID } from 'node:crypto';
-import { PassThrough, Readable, Writable } from 'node:stream';
+import { isIP } from 'node:net';
+import { PassThrough, pipeline, Readable, Transform, Writable } from 'node:stream';
 
 import { Client } from 'basic-ftp';
+
+import { errorMessage } from '@nebulahome/contracts';
 
 import { parseArchiveName, partialNameOf } from '../domain/archive-name.js';
 
@@ -26,7 +29,30 @@ export type FtpTarget = {
 };
 
 /**
- * Connects and logs in.
+ * Says what a failed secure connection or sign-in means, keeping what the server said after.
+ *
+ * @param stage - Which step failed.
+ * @param error - What it threw.
+ * @returns The error to throw instead.
+ */
+function signInProblem(stage: 'tls' | 'login', error: unknown): Error {
+  const said = errorMessage(error);
+
+  if (stage === 'login') {
+    return new Error(`The server turned down the user or password — ${said}`, { cause: error });
+  }
+
+  return new Error(
+    /certificate|self[- ]signed|CERT_/iu.test(said)
+      ? `The server's certificate is not trusted; allow a self-signed one if you trust it — ${said}`
+      : `The secure connection could not be set up — ${said}`,
+    { cause: error },
+  );
+}
+
+/**
+ * Connects and logs in: the steps of `client.access` one at a time, so a refused certificate and
+ * a refused password are told apart.
  *
  * @param target - Where and who.
  * @param timeoutMs - How long any step may take.
@@ -34,15 +60,44 @@ export type FtpTarget = {
  */
 async function connect(target: FtpTarget, timeoutMs: number): Promise<Client> {
   const client = new Client(timeoutMs);
-
-  await client.access({
+  const port = target.port ?? (target.security === 'implicit' ? 990 : 21);
+  const secureOptions = {
+    rejectUnauthorized: !target.allowSelfSigned,
+    // TLS names a server by its host name only, never by an address.
+    servername: isIP(target.host) === 0 ? target.host : undefined,
     host: target.host,
-    port: target.port ?? (target.security === 'implicit' ? 990 : 21),
-    user: target.username === '' ? 'anonymous' : target.username,
-    password: target.password === '' ? 'anonymous@' : target.password,
-    secure: target.security === 'none' ? false : target.security === 'implicit' ? 'implicit' : true,
-    secureOptions: { rejectUnauthorized: !target.allowSelfSigned, servername: target.host },
-  });
+  };
+
+  try {
+    if (target.security === 'implicit') {
+      await client.connectImplicitTLS(target.host, port, secureOptions);
+    } else {
+      await client.connect(target.host, port);
+    }
+
+    if (target.security === 'explicit') {
+      await client.useTLS(secureOptions).catch((error: unknown) => {
+        throw signInProblem('tls', error);
+      });
+    }
+
+    // Before the login, in case the user or password holds characters outside ASCII.
+    await client.sendIgnoringError('OPTS UTF8 ON');
+    await client
+      .login(
+        target.username === '' ? 'anonymous' : target.username,
+        // Only a guest signs in as anonymous: a user with an empty password sends it empty.
+        target.username === '' ? 'anonymous@' : target.password,
+      )
+      .catch((error: unknown) => {
+        throw signInProblem('login', error);
+      });
+    await client.useDefaultSettings();
+  } catch (error: unknown) {
+    client.close();
+
+    throw error;
+  }
 
   return client;
 }
@@ -52,10 +107,16 @@ async function connect(target: FtpTarget, timeoutMs: number): Promise<Client> {
  *
  * @param target - Where and who.
  * @param timeoutMs - How long any step may take.
+ * @param onLeftover - Told when a failed upload's partial file could not be removed.
  * @returns The session.
  */
-export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<LocationSession> {
-  const client = await connect(target, timeoutMs);
+export async function openFtp(
+  target: FtpTarget,
+  timeoutMs: number,
+  onLeftover?: (file: string, error: unknown) => void,
+): Promise<LocationSession> {
+  // Replaced when an aborted upload closed it, so the session can tidy up and go on.
+  let client = await connect(target, timeoutMs);
   const folder = `/${joinRemote(target.path)}`;
 
   try {
@@ -93,6 +154,9 @@ export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<Loc
    * @returns Its size, as the server lists it.
    */
   const write = async (name: string, source: Readable, signal?: AbortSignal): Promise<number> => {
+    // The listener below never hears of what happened before it.
+    signal?.throwIfAborted();
+
     const partial = remote(partialNameOf(name));
 
     /** Closes the connection, which is how an upload is stopped. */
@@ -102,11 +166,29 @@ export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<Loc
 
     signal?.addEventListener('abort', onAbort, { once: true });
 
+    let counted = 0;
+    const counting = new Transform({
+      /**
+       * Counts the bytes on their way.
+       *
+       * @param chunk - A piece of the archive.
+       * @param encoding - Unused: bytes.
+       * @param callback - Passes it on.
+       */
+      transform(chunk: Buffer, encoding, callback): void {
+        counted += chunk.length;
+        callback(null, chunk);
+      },
+    });
+
+    // An error on either side reaches the upload through the destroyed stream.
+    pipeline(source, counting, () => undefined);
+
     try {
-      await client.uploadFrom(source, partial);
+      await client.uploadFrom(counting, partial);
       await client.rename(partial, remote(name));
     } catch (error: unknown) {
-      await client.remove(partial, true).catch(() => undefined);
+      await removePartial(partial);
 
       throw error;
     } finally {
@@ -115,7 +197,30 @@ export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<Loc
 
     const found = (await client.list(folder)).find((entry) => entry.name === name);
 
-    return found?.size ?? 0;
+    if (found !== undefined && found.size > 0) {
+      return found.size;
+    }
+
+    // A server whose listing has no sizes: ask for this one, else trust what was sent.
+    return client.size(remote(name)).catch(() => counted);
+  };
+
+  /**
+   * Removes what an upload that failed left behind, on a new connection when the old one was
+   * closed to stop it.
+   *
+   * @param partial - The hidden name it was written under.
+   */
+  const removePartial = async (partial: string): Promise<void> => {
+    try {
+      if (client.closed) {
+        client = await connect(target, timeoutMs);
+      }
+
+      await client.remove(partial, true);
+    } catch (error: unknown) {
+      onLeftover?.(partial, error);
+    }
   };
 
   /**
@@ -168,8 +273,11 @@ export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<Loc
 
     void reader
       .downloadTo(sink, remote(name))
-      .catch(() => {
-        // Closing the connection mid-transfer is how the read stops: not an error.
+      .catch((error: unknown) => {
+        // Closing the connection mid-transfer is how the read stops: an error only before that.
+        if (received < limit) {
+          output.destroy(error instanceof Error ? error : new Error(String(error)));
+        }
       })
       .finally(() => {
         output.end();
@@ -208,6 +316,13 @@ export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<Loc
   const freeBytes = async (): Promise<number | null> => Promise.resolve(null);
 
   /**
+   * Nor the size of the disk.
+   *
+   * @returns Null.
+   */
+  const totalBytes = async (): Promise<number | null> => Promise.resolve(null);
+
+  /**
    * Disconnects.
    *
    * @returns Once disconnected.
@@ -218,5 +333,5 @@ export async function openFtp(target: FtpTarget, timeoutMs: number): Promise<Loc
     return Promise.resolve();
   };
 
-  return { list, write, read, remove, probe, freeBytes, close };
+  return { list, write, read, remove, probe, freeBytes, totalBytes, close };
 }

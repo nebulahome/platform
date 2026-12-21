@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { Readable } from 'node:stream';
 
 import { afterEach, describe, expect, it } from 'vitest';
 
@@ -22,6 +23,7 @@ import {
   extractArchive,
   isRestorableEntry,
   readManifest,
+  verifyArchive,
   writeArchive,
   type ArchiveManifest,
 } from './archive.js';
@@ -63,7 +65,7 @@ afterEach(() => {
 
 const MANIFEST: ArchiveManifest = {
   format: 'nebulahome-backup',
-  formatVersion: 1,
+  formatVersion: 2,
   runId: '1a2b3c4d-0000-4000-8000-000000000000',
   createdAt: '2026-09-27T03:00:00.000Z',
   platformVersion: '0.0.0',
@@ -75,8 +77,10 @@ const MANIFEST: ArchiveManifest = {
     historyIncluded: false,
     roles: ['nebula_api'],
     bytes: 11,
+    tableBytes: 20,
   },
-  files: [],
+  files: [{ path: 'packages', bytes: 4 }],
+  volumes: [{ name: 'web_data', bytes: 5 }],
   sectionBytes: { configuration: 1, history: 0, packages: 2, containers: 0 },
   instanceKeys: { secretsKey: '00'.repeat(32), totpKey: null },
 };
@@ -91,7 +95,8 @@ describe('an archive', () => {
     put(path.join(data, 'proxy/tls/self-signed.crt'), 'certificate');
     put(path.join(data, 'packages/cameras/data/clip.bin'), 'clip');
     put(path.join(data, 'secrets/secrets-key'), 'never taken');
-    put(path.join(staging, 'database.pgdump'), 'PGDMP dump');
+    put(path.join(staging, 'database/toc.dat'), 'PGDMP dump');
+    put(path.join(staging, 'database/4711.dat.zst'), 'rows');
     put(path.join(staging, 'volumes/web_data.tar'), 'a tar');
 
     const output = path.join(staging, 'archive.nhbk');
@@ -100,7 +105,7 @@ describe('an archive', () => {
       output,
       stagingDir: staging,
       manifest: MANIFEST,
-      databaseDump: path.join(staging, 'database.pgdump'),
+      databaseDump: path.join(staging, 'database'),
       dataDir: data,
       folders: ['hub/integrations', 'proxy/tls', 'packages'],
       volumesDir: path.join(staging, 'volumes'),
@@ -111,6 +116,7 @@ describe('an archive', () => {
     expect(readArchiveHeader(readFileSync(output)).public).toMatchObject({
       sections: ['configuration', 'packages'],
       schema: { version: 1, latestHash: 'abc' },
+      unpackedBytes: 20,
     });
 
     await extractArchive({
@@ -120,7 +126,8 @@ describe('an archive', () => {
     });
 
     expect(await readManifest(restored)).toEqual(MANIFEST);
-    expect(readFileSync(path.join(restored, 'database.pgdump'), 'utf8')).toBe('PGDMP dump');
+    expect(readFileSync(path.join(restored, 'database/toc.dat'), 'utf8')).toBe('PGDMP dump');
+    expect(readFileSync(path.join(restored, 'database/4711.dat.zst'), 'utf8')).toBe('rows');
     expect(
       readFileSync(path.join(restored, 'files/hub/integrations/shelly/bundle.json'), 'utf8'),
     ).toBe('{"vendor":"shelly"}');
@@ -222,10 +229,72 @@ describe('an archive', () => {
   );
 });
 
+describe('verifyArchive', () => {
+  it('finds an archive cut short or altered, and passes a whole one', async () => {
+    const staging = folder();
+    const output = path.join(staging, 'archive.nhbk');
+
+    put(path.join(staging, 'data/packages/a/index.js'), 'code');
+    await writeArchive({
+      output,
+      stagingDir: staging,
+      manifest: MANIFEST,
+      databaseDump: null,
+      dataDir: path.join(staging, 'data'),
+      folders: ['packages'],
+      backupKey: KEY,
+      keyId: KEY_ID,
+    });
+
+    /**
+     * Reads bytes as an archive to their end.
+     *
+     * @param bytes - The bytes.
+     * @returns Once read.
+     */
+    const verify = async (bytes: Buffer): Promise<void> =>
+      verifyArchive({
+        source: Readable.from([bytes]),
+        keyFor: () => KEY,
+        signal: new AbortController().signal,
+      });
+    const whole = readFileSync(output);
+    const altered = Buffer.from(whole);
+
+    altered.writeUInt8((whole.at(-20) ?? 0) ^ 1, whole.length - 20);
+
+    await expect(verify(whole)).resolves.toBeUndefined();
+    await expect(verify(whole.subarray(0, whole.length - 1))).rejects.toThrow(/damaged/u);
+    await expect(verify(altered)).rejects.toThrow(/damaged/u);
+  });
+
+  it('comes to a fraction for files that compress', async () => {
+    const staging = folder();
+    const output = path.join(staging, 'archive.nhbk');
+
+    put(path.join(staging, 'data/packages/a/index.js'), 'export const a = 1;\n'.repeat(50_000));
+    await writeArchive({
+      output,
+      stagingDir: staging,
+      manifest: MANIFEST,
+      databaseDump: null,
+      dataDir: path.join(staging, 'data'),
+      folders: ['packages'],
+      backupKey: KEY,
+      keyId: KEY_ID,
+    });
+
+    expect(readFileSync(output).length).toBeLessThan(20_000);
+  });
+});
+
 describe('isRestorableEntry', () => {
   it.each([
     ['manifest.json', true],
-    ['database.pgdump', true],
+    ['database/', true],
+    ['database/toc.dat', true],
+    ['database/4711.dat.zst', true],
+    ['database/inside/4711.dat', false],
     ['files/', true],
     ['files/hub/', true],
     ['files/hub/integrations/shelly/bundle.json', true],

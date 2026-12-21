@@ -233,6 +233,7 @@ export const KEPT_FRESH: readonly Stale[] = [
   BACKUP_QUERY_KEYS.status,
   BACKUP_QUERY_KEYS.runs,
   BACKUP_QUERY_KEYS.archives,
+  BACKUP_QUERY_KEYS.locations,
   UPDATES_QUERY_KEY,
   ...Object.values(LIBRARY_LISTS).flat(),
   ...Object.values(BROKER_LISTS).flatMap((parts) => Object.values(parts).flat()),
@@ -312,8 +313,14 @@ export function staleAfter(message: WsServerMessage): readonly Stale[] {
       ];
 
     case 'backup_event':
-      // A backup began, moved on or ended - a scheduled one too - and one that ended is an archive.
-      return [BACKUP_QUERY_KEYS.status, BACKUP_QUERY_KEYS.runs, BACKUP_QUERY_KEYS.archives];
+      // A backup or an upload began, moved on or ended - a scheduled one too - and one that ended
+      // is an archive in the locations' lists, and room taken on them.
+      return [
+        BACKUP_QUERY_KEYS.status,
+        BACKUP_QUERY_KEYS.runs,
+        BACKUP_QUERY_KEYS.archives,
+        BACKUP_QUERY_KEYS.locations,
+      ];
 
     case 'platform_event':
       // An update that ended or gave up without a restart: Maintenance says how at once.

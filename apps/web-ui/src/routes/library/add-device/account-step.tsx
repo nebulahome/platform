@@ -10,14 +10,14 @@ import { useTranslation } from 'react-i18next';
 import type { IntegrationVendorView } from '@nebulahome/contracts';
 import { AppIcon, ChoiceCard, ChoiceCards, FormMessage, IconWell } from '@nebulahome/ui';
 
-import { beginAccountSignIn } from '@/library/api';
-import { initialDraft, toValues, type SetupDraft } from '@/library/setup-values';
 import {
   ContinueButton,
   StepFooter,
   StepHead,
   type StepHeadProps,
-} from '@/routes/library/add-device/wizard-parts';
+} from '@/components/wizard-parts';
+import { beginAccountSignIn } from '@/library/api';
+import { initialDraft, toValues, type SetupDraft } from '@/library/setup-values';
 import { PairingSteps } from '@/routes/library/pairing/pairing-steps';
 import { usePairing } from '@/routes/library/pairing/use-pairing';
 import { SetupForm } from '@/routes/library/setup-form';

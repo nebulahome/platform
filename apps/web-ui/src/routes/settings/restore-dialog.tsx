@@ -12,7 +12,16 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { BackupArchive } from '@nebulahome/contracts';
-import { Button, FormMessage, Modal, Switch } from '@nebulahome/ui';
+import {
+  AppIcon,
+  Button,
+  FileDrop,
+  FormMessage,
+  Modal,
+  ModalActions,
+  ModalMark,
+  Switch,
+} from '@nebulahome/ui';
 
 import { useMaintenance } from '@/auth/maintenance-store';
 import { startRestore } from '@/backup/api';
@@ -40,7 +49,7 @@ export function RestoreDialog(props: RestoreDialogProps) {
   const { archive, onClose } = props;
   const enter = useMaintenance((state) => state.enter);
   const [password, setPassword] = useState('');
-  const [keyFile, setKeyFile] = useState<{ name: string; text: string } | null>(null);
+  const [keyFile, setKeyFile] = useState<{ name: string; text: string; size: number } | null>(null);
   const [takeSafetyBackup, setSafetyBackup] = useState(true);
   const [problem, setProblem] = useState<string | null>(null);
   const isKeyNeeded = archive?.restorable === 'needs-key';
@@ -61,7 +70,8 @@ export function RestoreDialog(props: RestoreDialogProps) {
         archiveName: archive.name,
         password,
         takeSafetyBackup,
-        ...(keyFile === null ? {} : { keyFile: keyFile.text }),
+        // Only for the archive that asks for it: a key sent along would become this machine's.
+        ...(isKeyNeeded && keyFile !== null ? { keyFile: keyFile.text } : {}),
       });
     },
     /**
@@ -91,15 +101,25 @@ export function RestoreDialog(props: RestoreDialogProps) {
     <Modal
       isOpen
       onClose={onClose}
+      layout="card"
       size="small"
+      isSheetOnPhone
       closesOnBackdrop={false}
+      lead={
+        <ModalMark tone="warning">
+          <AppIcon id="rotate-ccw" size={20} />
+        </ModalMark>
+      }
       title={t('backup.restoreDialog.title', 'Restore this backup')}
-      description={`${absoluteTime(archive.createdAt)} · ${archive.locationName} · ${formatBytes(archive.bytes)}`}
+      description={`${absoluteTime(archive.madeAt)} · ${formatBytes(archive.bytes)}`}
       footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
+        <ModalActions
+          start={
+            <Button variant="ghost" onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+          }
+        >
           <Button
             variant="danger"
             isBusy={restore.isPending}
@@ -111,7 +131,7 @@ export function RestoreDialog(props: RestoreDialogProps) {
           >
             {t('backup.restore', 'Restore')}
           </Button>
-        </>
+        </ModalActions>
       }
     >
       <div className="flex flex-col gap-4">
@@ -187,35 +207,26 @@ export function RestoreDialog(props: RestoreDialogProps) {
         </div>
 
         {isKeyNeeded ? (
-          <label className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-1.5">
             <span className="text-ui font-medium text-foreground">
               {t('backup.key.title', 'Backup key')}
             </span>
-            <span className="text-caption text-foreground-subtle">
-              {t(
+            <FileDrop
+              accept=".json,application/json"
+              hint={t(
                 'backup.restoreDialog.otherKey',
                 'This backup was made with another installation’s key: choose the key file downloaded from it.',
               )}
-            </span>
-            <input
-              type="file"
-              accept="application/json,.json"
-              className="text-ui text-foreground-muted file:mr-3 file:rounded-chip file:border file:border-border file:bg-surface file:px-3 file:py-1 file:text-foreground"
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-
-                if (file === undefined) {
-                  setKeyFile(null);
-
-                  return;
-                }
-
+              chosen={
+                keyFile === null ? null : { name: keyFile.name, detail: formatBytes(keyFile.size) }
+              }
+              onFile={(file) => {
                 void file.text().then((text) => {
-                  setKeyFile({ name: file.name, text });
+                  setKeyFile({ name: file.name, text, size: file.size });
                 });
               }}
             />
-          </label>
+          </div>
         ) : null}
 
         <PasswordField

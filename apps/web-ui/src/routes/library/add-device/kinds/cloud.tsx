@@ -8,17 +8,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AccountStep } from '@/routes/library/add-device/account-step';
 import type { KindProps } from '@/routes/library/add-device/kinds/kind';
-import {
-  AddedDevices,
-  ContinueButton,
-  StepFooter,
-  StepHead,
-  WaitingRow,
-} from '@/routes/library/add-device/wizard-parts';
+import { AddedDevices, WaitingRow } from '@/routes/library/add-device/wizard-parts';
 import { InsetRow } from '@/routes/library/inset-list';
 
 /** How many devices the list shows before "and N more". */

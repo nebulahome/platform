@@ -36,6 +36,7 @@ import path from 'node:path';
 
 import type postgres from 'postgres';
 
+import { roomIn } from '@nebulahome/config';
 import {
   errorMessage,
   type BackupKeyFile,
@@ -55,6 +56,8 @@ import {
   readManifest,
   VOLUMES_ENTRY,
 } from '../archive/archive.js';
+import { headerFactsOf, readHead } from '../archive/header-facts.js';
+import { MAX_HEADER_LENGTH } from '../archive/stream-cipher.js';
 import {
   canInstallTimescale,
   connectAdmin,
@@ -63,7 +66,7 @@ import {
   type AdminSql,
 } from '../database/admin.js';
 import { restoreDatabase } from '../database/pg-tools.js';
-import { BACKUP_KEY_FILE, writeKeyFile, type BackupKey } from '../key/backup-key.js';
+import { BACKUP_KEY_FILE, keepFormerKey, writeKeyFile, type BackupKey } from '../key/backup-key.js';
 import { finishRun, type StoredLocation } from '../persistence/backup-store.js';
 import { openLocation, targetOf, type OpenDependencies } from '../transports/open-location.js';
 
@@ -82,6 +85,14 @@ export type RestoreJobContext = {
   readonly secretsDir: string;
   readonly apiUrl: string;
   readonly key: BackupKey;
+
+  /**
+   * The backup keys the installation has: its own, and those it had before.
+   *
+   * @param keyId - The key's id.
+   * @returns The key, or null when it is not one of them.
+   */
+  readonly keyFor: (keyId: string) => Buffer | null;
   readonly secretsKey: Buffer;
 
   /** The instance keys the running services use now. */
@@ -207,12 +218,23 @@ async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promis
    * @returns It, or null.
    */
   const keepUser = (id: unknown): unknown => (typeof id === 'string' && users.has(id) ? id : null);
+  // `to_jsonb` of the whole row carries the locations' space and scan time along with the rest.
   const locations = await live<
     JsonObject[]
   >`SELECT to_jsonb(l) AS row FROM system.backup_locations l`;
+  const archives = await live<
+    JsonObject[]
+  >`SELECT to_jsonb(a) AS row FROM system.backup_archives a`;
   const runs = await live<JsonObject[]>`SELECT to_jsonb(r) AS row FROM system.backup_runs r`;
   const settings = await live<{ key: string; value: JsonObject; updated_by: string | null }[]>`
     SELECT key, value, updated_by::text FROM system.settings WHERE key LIKE 'backup.%'`;
+  // What was written between the archive's date and its dump, moments later, is in both.
+  const audited = new Set(
+    (
+      await fresh<{ id: string }[]>`
+        SELECT id::text FROM system.audit_log WHERE time > ${since}::timestamptz`
+    ).map((row) => row.id),
+  );
   const audit = await live<JsonObject[]>`
     SELECT to_jsonb(a) AS row FROM system.audit_log a WHERE a.time > ${since}::timestamptz`;
   /**
@@ -226,6 +248,8 @@ async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promis
 
   await fresh.begin(async (transaction) => {
     await transaction`DELETE FROM system.backup_runs`;
+    // The catalog describes this machine's locations, not the archive's: replaced with them.
+    await transaction`DELETE FROM system.backup_archives`;
     await transaction`DELETE FROM system.backup_locations`;
     await insertRows(
       transaction,
@@ -235,6 +259,7 @@ async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promis
         created_by: keepUser(row['created_by']) as string | null,
       })),
     );
+    await insertRows(transaction, 'system.backup_archives', rowsOf(archives));
     await insertRows(
       transaction,
       'system.backup_runs',
@@ -252,11 +277,43 @@ async function reconcile(live: AdminSql, fresh: AdminSql, since: string): Promis
         WHERE key = ${setting.key}`;
     }
 
-    await insertRows(transaction, 'system.audit_log', rowsOf(audit));
+    await insertRows(
+      transaction,
+      'system.audit_log',
+      rowsOf(audit).filter((row) => !audited.has(row['id'] as string)),
+    );
     await transaction`
       UPDATE auth.sessions SET revoked_at = now(), revoked_reason = 'restore'
       WHERE revoked_at IS NULL`;
   });
+}
+
+/**
+ * Refuses a restore the database's own disk has no room for: the restored one is made beside the
+ * live one, which stays until the services are back.
+ *
+ * @param context - The job's context.
+ * @param tableBytes - What the archive's tables took on disk: the least the restored one takes.
+ * @throws {Error} When there is less; not when the disk cannot be asked, being another machine's.
+ */
+async function assertDatabaseRoom(context: RestoreJobContext, tableBytes: number): Promise<void> {
+  const sql = connectAdmin(context.adminUrl);
+  let directory: string | undefined;
+
+  try {
+    const [row] = await sql<{ directory: string }[]>`
+      SELECT current_setting('data_directory') AS directory`;
+
+    directory = row?.directory;
+  } finally {
+    await sql.end({ timeout: 5 });
+  }
+
+  const room = directory === undefined ? null : await roomIn(directory);
+
+  if (room !== null && room < tableBytes) {
+    throw new Error('Not enough room for the restored database beside the one that is here');
+  }
 }
 
 /**
@@ -389,7 +446,21 @@ export async function restoreArchive(
       context.open,
     );
 
+    let archiveKeyId: string;
+
     try {
+      const facts = headerFactsOf(
+        await readHead(await session.read(request.archiveName, MAX_HEADER_LENGTH)),
+      );
+      const room = await roomIn(context.dataDir);
+
+      archiveKeyId = facts.keyId;
+
+      // Before gigabytes are written beside a database that stops when it cannot write.
+      if (room !== null && facts.unpackedBytes !== null && room < facts.unpackedBytes) {
+        throw new Error('Not enough room on the data volume to open the backup');
+      }
+
       const source = await session.read(request.archiveName);
 
       context.progress('verifying', 15);
@@ -397,17 +468,16 @@ export async function restoreArchive(
         source,
         destination: extracted,
         /**
-         * The key an archive needs: this installation's, or the one uploaded.
+         * The key an archive needs: one of this installation's, or the one uploaded.
          *
          * @param keyId - The key's id.
          * @returns The key, or null.
          */
         keyFor: (keyId): Buffer | null =>
-          keyId === context.key.keyId
-            ? context.key.key
-            : request.uploadedKey?.keyId === keyId
-              ? Buffer.from(request.uploadedKey.key, 'hex')
-              : null,
+          context.keyFor(keyId) ??
+          (request.uploadedKey?.keyId === keyId
+            ? Buffer.from(request.uploadedKey.key, 'hex')
+            : null),
         signal: context.signal,
       });
     } finally {
@@ -439,7 +509,7 @@ export async function restoreArchive(
       await checker.end({ timeout: 5 });
     }
 
-    if (!existsSync(dump)) {
+    if (!existsSync(path.join(dump, 'toc.dat'))) {
       throw new Error('The archive holds no database');
     }
 
@@ -455,6 +525,8 @@ export async function restoreArchive(
         );
       }
     }
+
+    await assertDatabaseRoom(context, manifest.database.tableBytes);
 
     // 3. From here the database is about to change under api.
     context.progress('restoring_database', 35);
@@ -623,10 +695,18 @@ export async function restoreArchive(
       await writeFile(file, `${value}\n`, { mode: 0o600 });
     }
 
-    if (request.uploadedKey !== null && request.uploadedKey.keyId !== context.key.keyId) {
+    // Only the key this archive was made with: another one chosen by mistake would take the place of
+    // the installation's own.
+    if (
+      request.uploadedKey !== null &&
+      request.uploadedKey.keyId === archiveKeyId &&
+      archiveKeyId !== context.key.keyId
+    ) {
       const file = path.join(context.secretsDir, BACKUP_KEY_FILE);
 
       replacedKeys.push({ file, before: await readKey(file) });
+      // The backups made until now, the safety one among them, open with nothing else.
+      await keepFormerKey(context.secretsDir, context.key.file);
       await writeKeyFile(context.secretsDir, request.uploadedKey);
       hasAdoptedKey = true;
       await context.adoptKey(request.uploadedKey);

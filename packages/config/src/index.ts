@@ -7,6 +7,7 @@
  */
 
 export * from './data-layout.js';
+export * from './data-room.js';
 export * from './env-schemas.js';
 export * from './load.js';
 export * from './readiness.js';

@@ -7,8 +7,8 @@ import { Link } from 'react-router';
 
 import { buttonFace } from '@nebulahome/ui';
 
+import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import type { BrokerFlowProps } from '@/routes/library/add-device/kinds/broker/props';
-import { ContinueButton, StepFooter, StepHead } from '@/routes/library/add-device/wizard-parts';
 
 /**
  * Renders MQTT's only step.

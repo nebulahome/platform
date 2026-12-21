@@ -1,5 +1,6 @@
 /**
- * Handing the person a file to save: a log, a key, an export - text the browser already holds.
+ * Handing the person a file to save: a log, a key, an export - text the browser already holds -
+ * or a file the server sends.
  */
 
 /**
@@ -21,4 +22,18 @@ export function saveTextFile(name: string, text: string, type: string): void {
   setTimeout(() => {
     URL.revokeObjectURL(url);
   }, 0);
+}
+
+/**
+ * Hands the person a file the server sends, through the browser's own download, which shows its
+ * progress: a backup of gigabytes is never held by the page.
+ *
+ * @param url - The file's address, good without a credential (a download's ticket).
+ */
+export function startDownload(url: string): void {
+  const link = document.createElement('a');
+
+  link.href = url;
+  link.download = '';
+  link.click();
 }

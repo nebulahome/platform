@@ -6,7 +6,7 @@
  * whether there is one, and a change that leaves it out keeps the stored one - the pattern of
  * every stored credential (DATABASE.md 11).
  */
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, sql, sum } from 'drizzle-orm';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
@@ -17,12 +17,17 @@ import {
   ValidationError,
   backupAcknowledgementSchema,
   backupArchiveListSchema,
+  backupArchiveSchema,
   backupBrowseResultSchema,
+  backupDeletedArchiveSchema,
   backupKeyReplySchema,
   backupLocationTestResultSchema,
+  backupPreparedDownloadSchema,
   backupRunStartedSchema,
   backupStatusSchema,
   backupTargetViewSchema,
+  canReusePassword,
+  isSameBackupTarget,
   localPathProblem,
   type BackupLocationCreate,
   type BackupLocationUpdate,
@@ -36,14 +41,37 @@ import { isSealed, schema, sealSecrets, type Database } from '@nebulahome/db';
 
 import { askService } from './ask-service.js';
 
-const { backupLocations, backupRuns, auditLog } = schema.system;
+const { backupArchives, backupLocations, backupRuns, auditLog } = schema.system;
 const { users } = schema.auth;
 
 /** How long a request that only reads or starts something may take. */
 const QUICK_TIMEOUT_MS = 10_000;
 
-/** How long trying a location, or listing every location's archives, may take. */
+/** How long trying a location may take. */
 const SLOW_TIMEOUT_MS = 60_000;
+
+/** How long listing a location's archives may take: the first listing reads every header there. */
+const SCAN_TIMEOUT_MS = 300_000;
+
+/** How long staging a download may take: gigabytes, from an FTP server far away at worst. */
+const DOWNLOAD_TIMEOUT_MS = 3 * 60 * 60 * 1000;
+
+/** How long taking in any upload may take, besides the time its size needs. */
+const UPLOAD_TIMEOUT_MS = 30 * 60 * 1000;
+
+/** The slowest location an upload is waited for, in bytes a millisecond: 1 MB/s. */
+const SLOWEST_BYTES_PER_MS = 1000;
+
+/**
+ * How long the backup service may take to check an upload and write it to its location. By its
+ * size: given up on too soon, it would be said to have failed while it goes on and succeeds.
+ *
+ * @param bytes - Its size.
+ * @returns The milliseconds.
+ */
+export function uploadTimeoutMs(bytes: number): number {
+  return UPLOAD_TIMEOUT_MS + Math.ceil(bytes / SLOWEST_BYTES_PER_MS);
+}
 
 /** What asking the backup service needs. */
 export type BackupBusContext = {
@@ -79,11 +107,14 @@ export const BACKUP_REPLIES = {
   started: backupRunStartedSchema,
   test: backupLocationTestResultSchema,
   browse: backupBrowseResultSchema,
-  archives: backupArchiveListSchema,
+  archiveList: backupArchiveListSchema,
+  archive: backupArchiveSchema,
+  preparedDownload: backupPreparedDownloadSchema,
+  deletedArchive: backupDeletedArchiveSchema,
   key: backupKeyReplySchema,
 } as const;
 
-export { QUICK_TIMEOUT_MS, SLOW_TIMEOUT_MS };
+export { DOWNLOAD_TIMEOUT_MS, QUICK_TIMEOUT_MS, SCAN_TIMEOUT_MS, SLOW_TIMEOUT_MS };
 
 /**
  * A stored target as it is shown: the password replaced by whether there is one.
@@ -105,13 +136,65 @@ function targetView(kind: string, config: JsonObject): BackupTargetView {
   );
 }
 
+/** What a location's archives add up to, in the catalog. */
+type ArchiveSums = {
+  readonly archiveCount: number;
+  readonly archiveBytes: number;
+  readonly keptBytes: number;
+};
+
+/** The sums of a location without archives. */
+const NO_ARCHIVES: ArchiveSums = { archiveCount: 0, archiveBytes: 0, keptBytes: 0 };
+
+/**
+ * What each location's archives add up to, in one grouped query.
+ *
+ * @param db - The database.
+ * @param ids - The locations; every one when absent.
+ * @returns The sums by location id; a location without archives is missing.
+ */
+async function archiveSums(
+  db: Database,
+  ids?: readonly string[],
+): Promise<Map<string, ArchiveSums>> {
+  const rows = await db
+    .select({
+      locationId: backupArchives.locationId,
+      archiveCount: count(),
+      archiveBytes: sum(backupArchives.bytes).mapWith(Number),
+      keptBytes:
+        sql<number>`coalesce(sum(${backupArchives.bytes}) filter (where ${backupArchives.isKept}), 0)`.mapWith(
+          Number,
+        ),
+    })
+    .from(backupArchives)
+    .where(
+      and(
+        eq(backupArchives.isMissing, false),
+        ids === undefined ? undefined : inArray(backupArchives.locationId, [...ids]),
+      ),
+    )
+    .groupBy(backupArchives.locationId);
+
+  return new Map(
+    rows.map((row) => [
+      row.locationId,
+      { archiveCount: row.archiveCount, archiveBytes: row.archiveBytes, keptBytes: row.keptBytes },
+    ]),
+  );
+}
+
 /**
  * A location row as the interface sees it.
  *
  * @param row - The row.
+ * @param sums - What its archives add up to.
  * @returns The view.
  */
-function locationView(row: typeof backupLocations.$inferSelect): BackupLocationView {
+function locationView(
+  row: typeof backupLocations.$inferSelect,
+  sums: ArchiveSums = NO_ARCHIVES,
+): BackupLocationView {
   return {
     id: row.id,
     name: row.name,
@@ -124,6 +207,12 @@ function locationView(row: typeof backupLocations.$inferSelect): BackupLocationV
     lastResult: row.lastResult as 'success' | 'failure' | null,
     lastError: row.lastError,
     lastSuccessAt: row.lastSuccessAt,
+    freeBytes: row.freeBytes,
+    totalBytes: row.totalBytes,
+    spaceCheckedAt: row.spaceCheckedAt,
+    // What the catalog has of a location not read yet where it is now is of where it was.
+    ...(row.scannedAt === null ? NO_ARCHIVES : sums),
+    scannedAt: row.scannedAt,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -140,8 +229,9 @@ export async function listBackupLocations(db: Database): Promise<BackupLocationV
     .select()
     .from(backupLocations)
     .orderBy(sql`${backupLocations.kind} <> 'system'`, backupLocations.createdAt);
+  const sums = await archiveSums(db);
 
-  return rows.map(locationView);
+  return rows.map((row) => locationView(row, sums.get(row.id)));
 }
 
 /**
@@ -177,8 +267,8 @@ function storedConfig(
     if (target.password === undefined || target.password === '') {
       delete config['password'];
 
-      // Left out on a change: the stored one stays, as it is.
-      if (kept?.['password'] !== undefined) {
+      // Left out on a change: the stored one stays, but only for the same server and user.
+      if (kept?.['password'] !== undefined && canReusePassword(kept, target)) {
         config['password'] = kept['password'];
       }
     }
@@ -226,6 +316,10 @@ export async function createBackupLocation(
 /**
  * Changes a location. The system location takes only whether it is on and what it keeps.
  *
+ * One that moves is read again where it is now before anything is listed of it: its archives, its
+ * room and its last failure were the old place's. The catalog keeps which archives are kept, found
+ * there or not, so an address corrected for the same server - or a mistyped one - loses none.
+ *
  * @param db - The database.
  * @param id - The location.
  * @param change - What changes.
@@ -262,6 +356,14 @@ export async function updateBackupLocation(
         : {
             kind: change.target.kind,
             config: storedConfig(change.target, options.dataDir, options.secretsKey, kept),
+            lastResult: null,
+            lastError: null,
+            ...(isSameBackupTarget(
+              { kind: stored.kind, config: stored.config as JsonObject },
+              change.target,
+            )
+              ? {}
+              : { scannedAt: null, freeBytes: null, totalBytes: null, spaceCheckedAt: null }),
           }),
       ...(change.isEnabled === undefined ? {} : { isEnabled: change.isEnabled }),
       ...(change.retention === undefined
@@ -275,7 +377,7 @@ export async function updateBackupLocation(
     throw new NotFoundError('No such backup location');
   }
 
-  return locationView(row);
+  return locationView(row, (await archiveSums(db, [id])).get(id));
 }
 
 /**

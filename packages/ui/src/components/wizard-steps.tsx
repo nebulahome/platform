@@ -8,7 +8,7 @@
  * `inline` sets each name beside its circle, a 28px rule joining one to the next, small enough for
  * a dialog's header. `stacked` is the brokers' wizards: the steps spread across the dialog's width
  * under its header, each circle above its name, centred, a rule between the circles, and a step
- * done ticked in `success`.
+ * done ticked in `success`. A step that failed (`failedIndex`) shows a cross in `danger`.
  */
 import { useTranslation } from 'react-i18next';
 
@@ -23,6 +23,9 @@ export type WizardStepsProps = {
 
   /** The current one, from 0. */
   readonly current: number;
+
+  /** The step that failed, from 0: its circle a cross in `danger`. */
+  readonly failedIndex?: number;
 
   /** Names beside the circles, or under them across the width; inline when not said. */
   readonly layout?: 'inline' | 'stacked';
@@ -39,6 +42,7 @@ export type WizardStepsProps = {
  * @param props.isDone - Whether it is behind.
  * @param props.isLit - Whether it is done or the current one.
  * @param props.isStacked - Across the dialog: a step done is ticked in `success` there.
+ * @param props.isFailed - Whether it failed: a cross in `danger`.
  * @returns The circle.
  */
 function StepCircle(props: {
@@ -46,20 +50,31 @@ function StepCircle(props: {
   readonly isDone: boolean;
   readonly isLit: boolean;
   readonly isStacked?: boolean;
+  readonly isFailed?: boolean;
 }) {
+  const isFailed = props.isFailed === true;
+
   return (
     <span
       aria-hidden="true"
       className={cn(
         'flex size-6 shrink-0 items-center justify-center rounded-full border font-mono text-mono-caption',
-        props.isStacked === true && props.isDone
-          ? 'border-success/45 bg-success/14 text-success'
-          : props.isLit
-            ? 'border-primary bg-primary text-primary-foreground'
-            : 'border-border-strong bg-surface text-foreground-subtle',
+        isFailed
+          ? 'border-danger/45 bg-danger/14 text-danger'
+          : props.isStacked === true && props.isDone
+            ? 'border-success/45 bg-success/14 text-success'
+            : props.isLit
+              ? 'border-primary bg-primary text-primary-foreground'
+              : 'border-border-strong bg-surface text-foreground-subtle',
       )}
     >
-      {props.isDone ? <AppIcon id="check" size={12} strokeWidth={2.5} /> : props.index + 1}
+      {isFailed ? (
+        <AppIcon id="x" size={12} strokeWidth={2.5} />
+      ) : props.isDone ? (
+        <AppIcon id="check" size={12} strokeWidth={2.5} />
+      ) : (
+        props.index + 1
+      )}
     </span>
   );
 }
@@ -72,7 +87,7 @@ function StepCircle(props: {
  */
 export function WizardSteps(props: WizardStepsProps) {
   const { t } = useTranslation();
-  const { steps, current, layout = 'inline', className } = props;
+  const { steps, current, failedIndex, layout = 'inline', className } = props;
   const isStacked = layout === 'stacked';
 
   return (
@@ -85,18 +100,27 @@ export function WizardSteps(props: WizardStepsProps) {
       )}
     >
       {steps.map((step, index) => {
-        const isDone = index < current;
+        const isFailed = index === failedIndex;
+        const isDone = index < current && !isFailed;
         const isCurrent = index === current;
         const name = (
           <span
             className={cn(
               'text-ui-sm',
               isStacked && 'text-center',
-              isCurrent ? 'font-medium text-foreground' : 'text-foreground-subtle',
+              isFailed
+                ? 'font-medium text-danger'
+                : isCurrent
+                  ? 'font-medium text-foreground'
+                  : 'text-foreground-subtle',
             )}
           >
             {step}
-            {isDone ? <span className="sr-only">{t('ui.wizardSteps.done', ', done')}</span> : null}
+            {isFailed ? (
+              <span className="sr-only">{t('ui.wizardSteps.failed', ', failed')}</span>
+            ) : isDone ? (
+              <span className="sr-only">{t('ui.wizardSteps.done', ', done')}</span>
+            ) : null}
           </span>
         );
 
@@ -109,7 +133,7 @@ export function WizardSteps(props: WizardStepsProps) {
                 role="presentation"
                 className={cn(
                   'mt-3 h-px min-w-4 flex-1',
-                  index <= current ? 'bg-success/45' : 'bg-border-strong',
+                  index <= current && !isFailed ? 'bg-success/45' : 'bg-border-strong',
                 )}
               />
             ),
@@ -118,7 +142,13 @@ export function WizardSteps(props: WizardStepsProps) {
               aria-current={isCurrent ? 'step' : undefined}
               className="-mx-3 flex shrink-0 flex-col items-center gap-2 px-0"
             >
-              <StepCircle index={index} isDone={isDone} isLit={isDone || isCurrent} isStacked />
+              <StepCircle
+                index={index}
+                isDone={isDone}
+                isLit={isDone || isCurrent}
+                isStacked
+                isFailed={isFailed}
+              />
               {name}
             </li>,
           ];
@@ -131,7 +161,12 @@ export function WizardSteps(props: WizardStepsProps) {
             className="flex items-center gap-2.5"
           >
             {index === 0 ? null : <span aria-hidden="true" className="h-px w-7 bg-border-strong" />}
-            <StepCircle index={index} isDone={isDone} isLit={isDone || isCurrent} />
+            <StepCircle
+              index={index}
+              isDone={isDone}
+              isLit={isDone || isCurrent}
+              isFailed={isFailed}
+            />
             {name}
           </li>
         );

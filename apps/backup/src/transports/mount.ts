@@ -51,7 +51,7 @@ const SAFE_OPTIONS = ['nosuid', 'nodev', 'noexec'] as const;
  * @param target - The share.
  * @param mountpoint - Where.
  * @param credentialsFile - The file with the user and password, or null for a guest.
- * @returns The arguments to `mount`.
+ * @returns The arguments to `mount.cifs`.
  */
 export function smbMountArguments(
   target: SmbTarget,
@@ -70,18 +70,19 @@ export function smbMountArguments(
     ...SAFE_OPTIONS,
   ];
 
-  return ['-t', 'cifs', `//${target.host}/${target.share}`, mountpoint, '-o', options.join(',')];
+  return [`//${target.host}/${target.share}`, mountpoint, '-o', options.join(',')];
 }
 
 /**
  * The arguments that mount an NFS export.
  *
  * Soft, with a short timeout: a server that went away fails the backup in seconds instead of
- * leaving a process waiting on it for ever.
+ * leaving a process waiting on it for ever. NFS 3 without `nolock`: the container runs no
+ * `rpc.statd`, and the server's locks are not needed for files only this machine writes.
  *
  * @param target - The export.
  * @param mountpoint - Where.
- * @returns The arguments to `mount`.
+ * @returns The arguments to `mount.nfs`.
  */
 export function nfsMountArguments(target: NfsTarget, mountpoint: string): string[] {
   const host = target.host.includes(':') ? `[${target.host}]` : target.host;
@@ -90,14 +91,17 @@ export function nfsMountArguments(target: NfsTarget, mountpoint: string): string
     'timeo=100',
     'retrans=2',
     ...(target.version === 'auto' ? [] : [`vers=${target.version}`]),
+    ...(target.version === 'auto' || target.version === '3' ? ['nolock'] : []),
     ...SAFE_OPTIONS,
   ];
 
-  return ['-t', 'nfs', `${host}:${target.export}`, mountpoint, '-o', options.join(',')];
+  return [`${host}:${target.export}`, mountpoint, '-o', options.join(',')];
 }
 
 /**
  * What an SMB credentials file says.
+ *
+ * A user typed as `DOMAIN\\user` with no domain is split into the two.
  *
  * @param target - The share.
  * @returns The file's text.
@@ -108,20 +112,41 @@ export function smbCredentials(target: SmbTarget): string {
     throw new Error('A user name or password for a share cannot contain a line break');
   }
 
+  const slash = target.domain === '' ? target.username.indexOf('\\') : -1;
+  const domain = slash > 0 ? target.username.slice(0, slash) : target.domain;
+  const username = slash > 0 ? target.username.slice(slash + 1) : target.username;
+
   return [
-    `username=${target.username}`,
+    `username=${username}`,
     `password=${target.password}`,
-    ...(target.domain === '' ? [] : [`domain=${target.domain}`]),
+    ...(domain === '' ? [] : [`domain=${domain}`]),
     '',
   ].join('\n');
 }
 
+/** Where each mount helper is looked for. */
+const HELPERS = {
+  smb: ['/sbin/mount.cifs', '/usr/sbin/mount.cifs'],
+  nfs: ['/sbin/mount.nfs', '/usr/sbin/mount.nfs'],
+} as const;
+
 /**
- * Whether shares can be mounted here, and why not when they cannot.
+ * The mount helper of a kind, where it is installed.
  *
+ * @param kind - SMB or NFS.
+ * @returns Its path, or null when it is not installed.
+ */
+function helperOf(kind: 'smb' | 'nfs'): string | null {
+  return HELPERS[kind].find((file) => existsSync(file)) ?? null;
+}
+
+/**
+ * Whether shares of a kind can be mounted here, and why not when they cannot.
+ *
+ * @param kind - SMB (the default) or NFS.
  * @returns Null when they can; otherwise what is missing.
  */
-export function mountProblem(): string | null {
+export function mountProblem(kind: 'smb' | 'nfs' = 'smb'): string | null {
   if (process.platform !== 'linux') {
     return 'Shares are mounted only on Linux, in the NebulaHome container';
   }
@@ -130,25 +155,47 @@ export function mountProblem(): string | null {
     return 'Mounting a share needs the backup service to run as root';
   }
 
-  if (!['/sbin/mount.cifs', '/usr/sbin/mount.cifs'].some((file) => existsSync(file))) {
-    return 'The SMB client (cifs-utils) is not installed';
+  if (helperOf(kind) === null) {
+    return kind === 'smb'
+      ? 'The SMB client (cifs-utils) is not installed'
+      : 'The NFS client (nfs-utils) is not installed';
   }
 
   return null;
 }
 
+/** What the mount helpers say, and what it means for the owner. */
+const MOUNT_ERRORS: readonly (readonly [RegExp, string])[] = [
+  [/error\(13\)/u, 'The server turned down the user, password or domain.'],
+  [/error\(2\)/u, 'The share or folder was not found on the server.'],
+  [/error\(11[23]\)|No route/iu, 'The server cannot be reached.'],
+  [/error\(110\)/u, 'The server did not answer in time.'],
+  [
+    /error\((?:95|22)\)[\s\S]*vers=|vers=[\s\S]*error\((?:95|22)\)/u,
+    'The server does not speak this SMB version; try another under Domain and SMB version.',
+  ],
+  [/resolve/iu, "The server's name could not be found; use its IP address."],
+  [/access denied/iu, 'The NFS server refused this machine; allow its address in the export.'],
+];
+
 /**
- * Explains a refused mount in words an owner can act on.
+ * Explains a refused mount in words an owner can act on, keeping what the helper said after.
  *
- * @param message - What `mount` said.
- * @returns The message, with what to do when the container lacks the capability.
+ * @param message - What the mount helper said.
+ * @param args - The arguments it was given (for the SMB version it was asked for).
+ * @returns The explanation.
  */
-function explain(message: string): string {
-  if (/Operation not permitted|permission denied.*mount|must be superuser/iu.test(message)) {
-    return `${message.trim()} - the container needs cap_add SYS_ADMIN (and, with AppArmor, security_opt apparmor:unconfined)`;
+export function explain(message: string, args: readonly string[] = []): string {
+  const said = message.trim();
+
+  if (/Operation not permitted|permission denied.*mount|must be superuser/iu.test(said)) {
+    return `${said} - the container needs cap_add SYS_ADMIN (and, with AppArmor, security_opt apparmor:unconfined)`;
   }
 
-  return message.trim();
+  const text = `${said} ${args.join(' ')}`;
+  const known = MOUNT_ERRORS.find(([pattern]) => pattern.test(text));
+
+  return known === undefined ? said : `${known[1]} — ${said}`;
 }
 
 /** A mounted share. */
@@ -175,7 +222,7 @@ export async function mountShare(
   target: SmbTarget | NfsTarget,
   options: { readonly mountRoot: string; readonly timeoutMs: number },
 ): Promise<Mounted> {
-  const problem = mountProblem();
+  const problem = mountProblem(kind);
 
   if (problem !== null) {
     throw new Error(problem);
@@ -186,16 +233,16 @@ export async function mountShare(
   await mkdir(mountpoint, { recursive: true, mode: 0o700 });
 
   let credentialsDir: string | null = null;
+  let args: string[] = [];
 
   try {
-    let args: string[];
-
     if (kind === 'smb') {
       const smb = target as SmbTarget;
 
       if (smb.username === '') {
         args = smbMountArguments(smb, mountpoint, null);
       } else {
+        // An empty password in the file still counts as one: mount.cifs does not prompt.
         credentialsDir = await mkdtemp(path.join(tmpdir(), 'nebula-smb-'));
 
         const file = path.join(credentialsDir, 'credentials');
@@ -207,9 +254,19 @@ export async function mountShare(
       args = nfsMountArguments(target as NfsTarget, mountpoint);
     }
 
-    await run('mount', args, { timeout: options.timeoutMs });
+    // The helper itself: the container's `mount` is BusyBox's, whose own NFS client speaks v3 only.
+    await run(helperOf(kind) ?? `mount.${kind === 'smb' ? 'cifs' : 'nfs'}`, args, {
+      timeout: options.timeoutMs,
+    });
   } catch (error: unknown) {
     await rmdir(mountpoint).catch(() => undefined);
+
+    if (typeof error === 'object' && error !== null && 'killed' in error && error.killed === true) {
+      throw new Error(
+        `The server did not answer within ${String(Math.round(options.timeoutMs / 1000))} s.`,
+        { cause: error },
+      );
+    }
 
     const said =
       typeof error === 'object' &&
@@ -218,11 +275,12 @@ export async function mountShare(
       typeof error.stderr === 'string' &&
       error.stderr !== ''
         ? error.stderr
-        : error instanceof Error
+        : // "Command failed: <the command line>" would show the credentials file's path.
+          error instanceof Error && !error.message.startsWith('Command failed')
           ? error.message
-          : String(error);
+          : 'The mount failed without saying why.';
 
-    throw new Error(explain(said), { cause: error });
+    throw new Error(explain(said, args), { cause: error });
   } finally {
     if (credentialsDir !== null) {
       await rm(credentialsDir, { recursive: true, force: true });

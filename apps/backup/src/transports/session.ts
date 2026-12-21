@@ -8,6 +8,12 @@
  */
 import type { Readable } from 'node:stream';
 
+/**
+ * How much is read or written at once when an archive is copied: with Node's own 64 KiB a fast disk
+ * spends most of the time asking.
+ */
+export const COPY_PIECE_BYTES = 1024 * 1024;
+
 /** One archive in a location. */
 export type ArchiveFile = {
   readonly name: string;
@@ -46,6 +52,9 @@ export type LocationSession = {
 
   /** The room left, when the location can say. */
   readonly freeBytes: () => Promise<number | null>;
+
+  /** The size of the disk the location is on, when it can say. */
+  readonly totalBytes: () => Promise<number | null>;
 
   /** Lets go of the location: unmounts, disconnects. */
   readonly close: () => Promise<void>;
