@@ -5,12 +5,15 @@
  * Cancel is always the quiet ghost button and comes first; the confirmation is danger for what
  * destroys and primary for what only changes. Anything the person must choose or read first goes
  * in as children.
+ *
+ * `card` is the app's dialog with a mark at the start of its header (`lead`), Cancel at the
+ * footer's start and the confirmation at its end; `plain`, the default, the compact one.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Button } from './button.js';
-import { Modal, type ModalProps } from './modal.js';
+import { Modal, ModalActions, type ModalProps } from './modal.js';
 
 /** What the question needs. */
 export type ConfirmDialogProps = {
@@ -44,6 +47,12 @@ export type ConfirmDialogProps = {
   /** How wide it is. */
   readonly size?: ModalProps['size'];
 
+  /** The compact dialog, or the card one with a mark; plain when absent. */
+  readonly layout?: 'plain' | 'card';
+
+  /** The `card` header's mark: a `ModalMark`. */
+  readonly lead?: ReactNode;
+
   /** What must be read or chosen first. */
   readonly children?: ReactNode;
 };
@@ -67,8 +76,20 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     isBusy = false,
     isDisabled = false,
     size = 'small',
+    layout = 'plain',
+    lead,
     children = null,
   } = props;
+  const cancel = (
+    <Button variant="ghost" onClick={onClose}>
+      {t('common.cancel', 'Cancel')}
+    </Button>
+  );
+  const confirm = (
+    <Button variant={tone} isBusy={isBusy} disabled={isDisabled} onClick={onConfirm}>
+      {confirmLabel}
+    </Button>
+  );
 
   return (
     <Modal
@@ -76,16 +97,18 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       size={size}
       title={title}
       {...(description === undefined ? {} : { description })}
+      {...(layout === 'card' ? { layout, isSheetOnPhone: true } : {})}
+      {...(lead === undefined ? {} : { lead })}
       onClose={onClose}
       footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
-          <Button variant={tone} isBusy={isBusy} disabled={isDisabled} onClick={onConfirm}>
-            {confirmLabel}
-          </Button>
-        </>
+        layout === 'card' ? (
+          <ModalActions start={cancel}>{confirm}</ModalActions>
+        ) : (
+          <>
+            {cancel}
+            {confirm}
+          </>
+        )
       }
     >
       {children}
