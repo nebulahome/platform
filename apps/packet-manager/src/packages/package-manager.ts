@@ -91,6 +91,7 @@ import {
   type HubSearchRequest,
   type PackageState,
   type PackageManifest,
+  type PackageReleaseFactsReply,
   type ReleaseFacts,
 } from '@nebulahome/contracts';
 import { maskSealed, openSecrets } from '@nebulahome/db';
@@ -805,14 +806,15 @@ export class PackageManager {
   /**
    * What the release an install or update would take holds, for the owner's trust (ROOT
    * PLAN_INTEGRATIONS_V2.md §5.12): the release {@link install} or {@link update} takes, from the
-   * index read again as they read it. Only the package asked for is described, not what it needs
-   * first. Whether it is official is the Community Hub's word, asked now; a file of the local
-   * folder, or a Hub that does not answer, is not official.
+   * index read again as they read it, and the packages an install brings in with it. Whether one is
+   * official is the Community Hub's word, asked now; a file of the local folder, or a Hub that does
+   * not answer, is not official.
    *
    * @param packageId - The package.
    * @param version - For an install, a release; the newest that fits when not said.
    * @param isUpdate - Whether the release is the one an update takes.
-   * @returns The release, whether it is official, whether it has code, and its cards.
+   * @returns The release, whether it is official, whether it has code, and its cards; the same of
+   *   what goes in with it.
    * @throws {ConflictError} As the install or update would, before anything is installed.
    * @throws {NotFoundError} For an update of a package not installed.
    */
@@ -820,24 +822,46 @@ export class PackageManager {
     packageId: string,
     version: string | undefined,
     isUpdate: boolean,
-  ): Promise<ReleaseFacts> {
+  ): Promise<PackageReleaseFactsReply> {
     const read = await this.#options.index.read(true);
-    let release: PackageRelease;
 
     if (isUpdate) {
-      ({ release } = this.#updateRelease(
+      const { release } = this.#updateRelease(
         this.#require(packageId),
         read.index,
         await this.#dependents(),
-      ));
-    } else {
-      const planned = this.#installablePlan(read.index, packageId, version).install.find(
-        (candidate) => candidate.id === packageId,
       );
 
-      release = this.#releaseIn(read.index, packageId, planned?.version ?? '');
+      return { ...(await this.#factsOf(packageId, release)), others: [] };
     }
 
+    const { install } = this.#installablePlan(read.index, packageId, version);
+    const names = this.#namesFrom(read.index);
+    const planned = install.find((candidate) => candidate.id === packageId);
+    const [facts, others] = await Promise.all([
+      this.#factsOf(packageId, this.#releaseIn(read.index, packageId, planned?.version ?? '')),
+      Promise.all(
+        install
+          .filter((candidate) => candidate.id !== packageId)
+          .map(async ({ id, version: taken }) => ({
+            id,
+            name: names.get(id) ?? id,
+            ...(await this.#factsOf(id, this.#releaseIn(read.index, id, taken))),
+          })),
+      ),
+    ]);
+
+    return { ...facts, others };
+  }
+
+  /**
+   * What one release holds that trust reads.
+   *
+   * @param packageId - The package.
+   * @param release - The release.
+   * @returns Its version, whether it is official, whether it has code, and its cards.
+   */
+  async #factsOf(packageId: string, release: PackageRelease): Promise<ReleaseFacts> {
     const entry = this.#entries.get(packageId);
     // The bytes installed: their manifest is at hand, and nothing is downloaded.
     const manifest =

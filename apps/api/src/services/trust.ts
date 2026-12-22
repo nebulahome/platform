@@ -5,11 +5,13 @@
  *
  * What the release holds is the packet-manager's word (`*_release_facts`), resolved as the install
  * resolves it; what is installed is what runs: the hub's catalogue for an integration, the
- * packet-manager's list for a package. Integrations and packages follow the same rule.
+ * packet-manager's list for a package. Integrations and packages follow the same rule; a package is
+ * asked about once with the packages that go in with it, which are named.
  */
 import {
   ConflictError,
   packageListReplySchema,
+  packageReleaseFactsReplySchema,
   packageTrustFactsOf,
   PACKET_MANAGER_METHODS,
   PACKET_MANAGER_SERVICE,
@@ -28,6 +30,9 @@ export type TrustReason = 'code' | 'cards';
 
 /** What an installed release holds, as far as trust reads it. */
 export type InstalledFacts = { readonly hasCode: boolean; readonly cards: readonly string[] };
+
+/** A package whose publisher the owner is asked to trust. */
+export type UntrustedPackage = { readonly id: string; readonly name: string };
 
 /**
  * Why a release needs the owner's trust in its publisher, by the rule of §5.12.
@@ -58,27 +63,31 @@ export function trustReasons(
 }
 
 /**
- * Refuses a release that needs the owner's trust when it was not given.
+ * Refuses a release that needs the owner's trust.
  *
  * @param name - What is installed, for the message.
- * @param target - The release.
- * @param installed - What is installed; null for a new install.
- * @param trustPublisher - Whether the owner said they trust the publisher.
- * @throws {ConflictError} With `reason: 'trust-required'` and the `reasons`, when trust is needed
- *   and not given.
+ * @param version - The release asked for.
+ * @param reasons - Why trust is needed; none when it is not.
+ * @param packages - The packages it is needed for, for an install that may bring in several.
+ * @throws {ConflictError} With `reason: 'trust-required'` and the `reasons`, when there are any.
  */
-export function assertTrusted(
+function refuseUntrusted(
   name: string,
-  target: ReleaseFacts,
-  installed: InstalledFacts | null,
-  trustPublisher: boolean,
+  version: string,
+  reasons: readonly TrustReason[],
+  packages?: readonly UntrustedPackage[],
 ): void {
-  const reasons = trustReasons(target, installed);
-
-  if (reasons.length > 0 && !trustPublisher) {
+  if (reasons.length > 0) {
     throw new ConflictError(
-      `${name} ${target.version} runs code of a publisher that is not official: trust the publisher to install it`,
-      { details: { reason: 'trust-required', reasons, version: target.version } },
+      `${name} ${version} runs code of a publisher that is not official: trust the publisher to install it`,
+      {
+        details: {
+          reason: 'trust-required',
+          reasons,
+          version,
+          ...(packages === undefined ? {} : { packages }),
+        },
+      },
     );
   }
 }
@@ -109,21 +118,29 @@ export async function assertIntegrationTrusted(
     ),
     catalogueIfUp(context),
   ]);
+
+  if (trustPublisher) {
+    return;
+  }
+
   // A hub that does not answer lists nothing: the release is then judged as a new install.
   const vendor = catalogue.find((each) => each.id === vendorId);
 
-  assertTrusted(
+  refuseUntrusted(
     vendor?.name ?? vendorId,
-    target,
-    vendor === undefined
-      ? null
-      : { hasCode: vendor.hasCode, cards: vendor.cards.map((card) => card.id) },
-    trustPublisher,
+    target.version,
+    trustReasons(
+      target,
+      vendor === undefined
+        ? null
+        : { hasCode: vendor.hasCode, cards: vendor.cards.map((card) => card.id) },
+    ),
   );
 }
 
 /**
- * Refuses a package's install or update that needs the owner's trust when it was not given.
+ * Refuses a package's install or update that needs the owner's trust when it was not given: its own
+ * code, or that of a package it brings in with it.
  *
  * @param context - The request's collaborators.
  * @param packageId - The package.
@@ -149,7 +166,7 @@ export async function assertPackageTrusted(
         isUpdate: request.isUpdate,
         ...(request.version === undefined ? {} : { version: request.version }),
       },
-      releaseFactsSchema,
+      packageReleaseFactsReplySchema,
       FACTS_TIMEOUT_MS,
     ),
     askService(
@@ -160,12 +177,27 @@ export async function assertPackageTrusted(
       packageListReplySchema,
     ),
   ]);
-  const installed = list.items.find((each) => each.id === packageId);
 
-  assertTrusted(
-    installed?.name ?? packageId,
-    target,
-    installed === undefined ? null : packageTrustFactsOf(installed),
-    trustPublisher,
+  if (trustPublisher) {
+    return;
+  }
+
+  const name = list.items.find((each) => each.id === packageId)?.name ?? packageId;
+  // Each against what of it is installed: one the house runs already has been trusted.
+  const untrusted = [{ ...target, id: packageId, name }, ...target.others].flatMap((release) => {
+    const installed = list.items.find((each) => each.id === release.id);
+    const reasons = trustReasons(
+      release,
+      installed === undefined ? null : packageTrustFactsOf(installed),
+    );
+
+    return reasons.length === 0 ? [] : [{ id: release.id, name: release.name, reasons }];
+  });
+
+  refuseUntrusted(
+    name,
+    target.version,
+    [...new Set(untrusted.flatMap((each) => each.reasons))],
+    untrusted.map((each) => ({ id: each.id, name: each.name })),
   );
 }
