@@ -54,8 +54,10 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { brandOf } from '../lib/brand.js';
 import { cn } from '../lib/cn.js';
 import { isMotionReduced, playMotion } from '../lib/motion.js';
+import { PHONE_QUERY } from '../lib/phone-query.js';
 
 import { AppIcon } from './app-icon.js';
 import { IconButton } from './icon-button.js';
@@ -85,9 +87,6 @@ import { IconButton } from './icon-button.js';
  */
 /** The curve the dialog's own motion follows: quick out of the start, settling softly. */
 const EASE = 'cubic-bezier(0.16, 1, 0.3, 1)';
-
-/** Below this width a dialog that asks for it is a sheet at the foot of the window. */
-const PHONE_QUERY = '(max-width: 639.98px)';
 
 /** What a dialog shown as a sheet on a phone adds below 640 px. */
 const SHEET_ON_PHONE =
@@ -570,6 +569,18 @@ export type ModalProps = Pick<VariantProps<typeof dialogBox>, 'size'> & {
    * searched does not make the card jump.
    */
   readonly height?: 'content' | 'tall';
+
+  /**
+   * In the `card` layout: `bare` leaves the title to a screen reader and draws no line under the
+   * bar, for a view whose content opens with its own name.
+   */
+  readonly head?: 'title' | 'bare';
+
+  /**
+   * Washes the card from its top left in a colour - a brand's own, calmed as a tile's is; null for
+   * the accent. Left out, no wash.
+   */
+  readonly tint?: string | null | undefined;
 };
 
 /**
@@ -603,6 +614,8 @@ export function Modal(props: ModalProps) {
     isSheetOnPhone = false,
     view,
     height = 'content',
+    head: headLook = 'title',
+    tint,
   } = props;
   const isTall = height === 'tall';
   const closeLabel = givenCloseLabel ?? t('ui.modal.close', 'Close');
@@ -860,10 +873,13 @@ export function Modal(props: ModalProps) {
     <div className={cn('flex h-full flex-col', isTall ? 'max-h-none' : 'max-h-[88vh]')}>
       <header
         ref={head}
-        className="flex shrink-0 items-center gap-3.5 border-b border-border px-6 py-5"
+        className={cn(
+          'flex shrink-0 items-center gap-3.5 px-6',
+          headLook === 'bare' ? 'pt-5 pb-1' : 'border-b border-border py-5',
+        )}
       >
         {lead}
-        <div className="flex min-w-0 grow flex-col gap-0.5">
+        <div className={cn('flex min-w-0 grow flex-col gap-0.5', headLook === 'bare' && 'sr-only')}>
           <h2 id={titleId} className="truncate text-headline-sm font-medium">
             {title}
           </h2>
@@ -874,7 +890,11 @@ export function Modal(props: ModalProps) {
           )}
         </div>
         {trail}
-        <IconButton label={closeLabel} onClick={onClose}>
+        <IconButton
+          label={closeLabel}
+          onClick={onClose}
+          className={headLook === 'bare' ? 'ml-auto' : ''}
+        >
           <AppIcon id="x" size={16} />
         </IconButton>
       </header>
@@ -967,8 +987,10 @@ export function Modal(props: ModalProps) {
                 : 'h-(--modal-height)',
             ),
           isSheetOnPhone && SHEET_ON_PHONE,
+          tint !== undefined && 'brand-hue brand-wash',
           className,
         )}
+        {...(tint == null ? {} : { style: brandOf(tint) })}
       >
         {isPaired ? (
           <div

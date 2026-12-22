@@ -1,11 +1,11 @@
 /**
- * The tile that makes a new group - "Add room", "New tag": the shape of a `GroupTile` with every
- * part empty. Under the pointer it fills in a little: the "+" fills and turns, the placeholder
- * reading brightens, sample icons drop into the empty slots one after another and the colour dots
- * light up. The motion is the stylesheet's (`.add-tile`); each slot and dot only says how long it
+ * The tile that makes a new group - "Add room", "New tag", "Browse the integrations": the shape of a
+ * `GroupTile` with every part empty. Under the pointer it fills in a little: the "+" fills and
+ * turns, the placeholder reading brightens, sample icons drop into the empty slots one after another
+ * and the colour dots light up. The motion is the stylesheet's (`.add-tile`); each slot and dot only says how long it
  * waits (`--d`).
  */
-import type { CSSProperties, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, CSSProperties, ReactNode, Ref } from 'react';
 
 import type { TagColor } from '@nebulahome/contracts';
 
@@ -15,15 +15,24 @@ import { TAG_FILL_CLASSES } from '../lib/tag-colors.js';
 import { AppIcon } from './app-icon.js';
 
 /** What the add tile needs. */
-export type AddTileProps = {
+export type AddTileProps = Pick<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'aria-haspopup' | 'aria-expanded'
+> & {
+  /** The button, for a menu that opens from it. */
+  readonly ref?: Ref<HTMLButtonElement>;
+
   /** The visible name line: "Add room", "New tag". */
   readonly label: string;
 
   /** What a screen reader hears instead, when the label says too little: "Add a room to Ground floor". */
   readonly ariaLabel?: string;
 
-  /** The colour dots, in order (8 for rooms, 12 for tags). */
-  readonly colors: readonly TagColor[];
+  /** The colour dots, in order (8 for rooms, 12 for tags); none for what has no colour to choose. */
+  readonly colors?: readonly TagColor[];
+
+  /** A line under the label, in the dots' place: what there is to add. */
+  readonly note?: ReactNode;
 
   /** The glyphs dropped into the slots (5 for rooms, 4 for tags). */
   readonly slots: readonly ReactNode[];
@@ -64,16 +73,19 @@ export function AddTile(props: AddTileProps) {
   const {
     label,
     ariaLabel,
-    colors,
+    colors = [],
+    note,
     slots,
     aside,
     onPress,
     slotDelay = 80,
     dotStagger = 30,
+    ...rest
   } = props;
 
   return (
     <button
+      {...rest}
       type="button"
       aria-label={ariaLabel}
       onClick={(event) => {
@@ -81,7 +93,7 @@ export function AddTile(props: AddTileProps) {
       }}
       className={cn(
         // Border and "+" colours are `.add-tile`'s, so its hover rules can change them (utilities would win).
-        'add-tile reveal relative flex min-h-42 flex-col gap-3 rounded-card border p-4 text-left',
+        'add-tile reveal relative flex min-h-42 min-w-0 flex-col gap-3 rounded-card border p-4 text-left',
         'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
         'max-sm:min-h-35.5 max-sm:p-3.5',
       )}
@@ -97,18 +109,22 @@ export function AddTile(props: AddTileProps) {
         )}
       </span>
 
-      <span className="mt-auto flex flex-col gap-0.5">
-        <span className="add-tile-label text-title font-medium">{label}</span>
-        <span aria-hidden="true" className="add-tile-dots">
-          {colors.map((color, index) => (
-            <span
-              key={color}
-              className={cn('add-tile-dot', TAG_FILL_CLASSES[color])}
-              // eslint-disable-next-line react/forbid-dom-props -- each dot's own delay, from its place
-              style={delay(index * dotStagger)}
-            />
-          ))}
-        </span>
+      <span className="mt-auto flex min-w-0 flex-col gap-0.5">
+        <span className="add-tile-label truncate text-title font-medium">{label}</span>
+        {note === undefined ? (
+          <span aria-hidden="true" className="add-tile-dots">
+            {colors.map((color, index) => (
+              <span
+                key={color}
+                className={cn('add-tile-dot', TAG_FILL_CLASSES[color])}
+                // eslint-disable-next-line react/forbid-dom-props -- each dot's own delay, from its place
+                style={delay(index * dotStagger)}
+              />
+            ))}
+          </span>
+        ) : (
+          <span className="truncate text-ui-sm text-foreground-subtle">{note}</span>
+        )}
       </span>
 
       <span aria-hidden="true" className="flex gap-1 max-sm:hidden">

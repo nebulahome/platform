@@ -68,6 +68,7 @@ export {
   type ColorWheelProps,
   type WheelColor,
 } from './components/color-wheel.js';
+export { BrowseTile, TILE_GRID, type BrowseTileProps } from './components/browse-tile.js';
 export { Button, buttonFace, type ButtonProps, type ButtonTone } from './components/button.js';
 export {
   Calendar,
@@ -125,6 +126,7 @@ export {
 } from './components/field-shell.js';
 export { Figure, type FigureProps } from './components/figure.js';
 export {
+  GROUP_TILE_COVER,
   GROUP_TILE_GRID,
   GROUP_TILE_GRID_DENSE,
   GroupTile,
@@ -307,17 +309,13 @@ export {
 } from './components/select-field.js';
 export { TagChip, type TagChipProps } from './components/tag-chip.js';
 export {
-  BrowseTile,
-  Tile,
-  TileMark,
-  TileStat,
-  TILE_FRAME,
-  TILE_GRID,
-  type BrowseTileProps,
-  type TileMarkProps,
-  type TileProps,
-  type TileStatProps,
-} from './components/tile.js';
+  TileAction,
+  TileChip,
+  TileFact,
+  type TileActionProps,
+  type TileChipProps,
+  type TileFactProps,
+} from './components/tile-parts.js';
 export { TextArea, type TextAreaProps } from './components/text-area.js';
 export { TextField, type TextFieldProps } from './components/text-field.js';
 export {
@@ -331,6 +329,9 @@ export {
   type ToastKind,
   type ToastMessage,
 } from './components/toast.js';
+export { brandOf } from './lib/brand.js';
+export { PHONE_QUERY } from './lib/phone-query.js';
+export { TONE_DOT, type DotTone } from './lib/tone-dot.js';
 export {
   NEUTRAL_HUE_CLASS,
   TAG_FILL_CLASSES,
