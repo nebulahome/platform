@@ -70,6 +70,9 @@ import {
   type VendorContainers,
   type VolumesExportReply,
   type VolumesImportReply,
+  imageName,
+  parseImageReference,
+  registryPageOf,
 } from '@nebulahome/contracts';
 import type { PlatformLogger } from '@nebulahome/logging';
 
@@ -80,7 +83,6 @@ import type { ComposeNeighbours } from './domain/compose-paths.js';
 import { containerNameOf } from './domain/container-name.js';
 import { displayNameOf } from './domain/display-name.js';
 import { registrationOf, reportsOf, type ContainerFacts } from './domain/entities.js';
-import { imageName, parseImageReference, registryPageOf } from './domain/image-ref.js';
 import { takenPorts } from './domain/install.js';
 import { logsReplyOf, parseLogEntries } from './domain/log-frames.js';
 import { MANAGED_LABELS, type DataMount, type PlatformContext } from './domain/managed.js';

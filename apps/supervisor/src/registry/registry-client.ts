@@ -20,9 +20,10 @@ import {
   type ImageDescription,
   type ImageSearchResult,
   type ImageTag,
+  DOCKER_HUB,
+  type ImageReference,
 } from '@nebulahome/contracts';
 
-import { DOCKER_HUB, type ImageReference } from '../domain/image-ref.js';
 import { VERSION_LABEL } from '../domain/versions.js';
 
 /** Where Docker Hub's registry API is, which is not the name references use. */

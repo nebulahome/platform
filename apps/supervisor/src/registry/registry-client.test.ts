@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseImageReference } from '../domain/image-ref.js';
+import { parseImageReference } from '@nebulahome/contracts';
 
 import { registryArchitecture, RegistryClient } from './registry-client.js';
 

@@ -502,6 +502,20 @@ export const releaseFactsSchema = z.object({
 export type ReleaseFacts = z.output<typeof releaseFactsSchema>;
 
 /**
+ * The reply to `svc.packet-manager.package_release_facts`: the release asked about, and the others
+ * that go in with it, so the owner is asked once for all the code an install brings.
+ */
+export const packageReleaseFactsReplySchema = releaseFactsSchema.extend({
+  /** The packages it needs that are installed with it; none for an update, which takes one alone. */
+  others: z
+    .array(releaseFactsSchema.extend({ id: packageIdSchema, name: z.string().min(1).max(64) }))
+    .max(64),
+});
+
+/** What an install or update of a package brings in. */
+export type PackageReleaseFactsReply = z.output<typeof packageReleaseFactsReplySchema>;
+
+/**
  * What of a package the trust rule reads: it has code when it runs a module of its own (`node`,
  * its `server`) or draws in the interface (`ui`), whose module runs in every owner's browser; its
  * cards are `ui.cards`' ids. A package of containers alone, or of entity types alone, has none.

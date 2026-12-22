@@ -811,10 +811,17 @@ export type VolumesImportReply = z.output<typeof volumesImportReplySchema>;
 // The containers the owner adds
 // ---------------------------------------------------------------------------------------------
 
-/** An image without its tag: `nginx`, `traefik/whoami`, `ghcr.io/owner/image`. */
+/**
+ * An image without its tag: `nginx`, `traefik/whoami`, `ghcr.io/owner/image`. A colon is a
+ * registry's port, before the first slash; one after it would be a tag, which has a field of its own.
+ */
 export const imageRepositorySchema = z
   .string()
-  .regex(/^[a-z0-9][a-z0-9._/:-]{0,254}$/, 'Must be an image name');
+  .max(255)
+  .regex(
+    /^(?:[a-z0-9][a-z0-9.-]*(?::\d{1,5})?\/)?[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)*$/,
+    'Must be an image name, without its tag',
+  );
 
 /** A tag, as Docker allows it. */
 export const imageTagNameSchema = z.string().regex(/^\w[\w.-]{0,127}$/, 'Must be an image tag');
