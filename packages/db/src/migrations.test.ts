@@ -78,6 +78,7 @@ describe('the migration set', () => {
       '0028_backup_archives.sql',
       '0029_entity_display.sql',
       '0030_logs.sql',
+      '0031_scene_members.sql',
     ]);
   });
 
@@ -112,6 +113,8 @@ describe('the brokers migrations', () => {
     '0028_backup_archives.sql',
     // The log lines: written by `logger` alone.
     '0030_logs.sql',
+    // How each scene was applied: written by core alone.
+    '0031_scene_members.sql',
   ];
   const later = files.slice(1).filter(({ name }) => !CORE_MIGRATIONS.includes(name));
 
@@ -130,6 +133,13 @@ describe('the brokers migrations', () => {
 
     expect(refresh).toContain('DELETE FROM history.telemetry_refreshes WHERE id = ANY (taken);');
     expect(refresh.match(/config ->> 'start_offset'/g)).toHaveLength(3);
+  });
+
+  it('grants core and api the table of the times a scene was applied', () => {
+    const runs = files.find(({ name }) => name === '0031_scene_members.sql')?.sql ?? '';
+
+    expect(runs).toContain('ON history.scene_runs TO nebula_core;');
+    expect(runs).toContain('GRANT SELECT ON history.scene_runs TO nebula_api;');
   });
 
   it('grants core and api the table of alias action runs', () => {

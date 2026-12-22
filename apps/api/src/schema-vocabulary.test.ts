@@ -26,6 +26,7 @@ import {
   BACKUP_RUN_TRIGGERS,
   BACKUP_SECTIONS,
   INTEGRATION_STATES,
+  SCENE_RUN_RESULTS,
   SETTINGS,
   WEBHOOK_CALL_OUTCOMES,
 } from '@nebulahome/contracts';
@@ -91,6 +92,7 @@ describe('the vocabularies the database constrains', () => {
     ['backup_runs_trigger', BACKUP_RUN_TRIGGERS],
     ['backup_runs_status', BACKUP_RUN_STATUSES],
     ['automation_runs_result', AUTOMATION_RUN_RESULTS],
+    ['scene_runs_result', SCENE_RUN_RESULTS],
     ['webhook_calls_outcome', WEBHOOK_CALL_OUTCOMES],
   ])('matches %s exactly', (constraint, values) => {
     expect([...values].sort()).toEqual(allowedValues(constraint).sort());
