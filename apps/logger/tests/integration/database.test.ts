@@ -7,7 +7,7 @@
  */
 import { randomUUID } from 'node:crypto';
 
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { afterAll, describe, expect, it } from 'vitest';
 
 import { createDatabase, schema } from '@nebulahome/db';
@@ -22,6 +22,13 @@ const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 const { logs } = schema.history;
 const traceId = `run-${randomUUID()}`;
 const database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'logger-test' });
+
+/** What `logger` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+const asService = createDatabase({
+  connectionString: DATABASE_URL,
+  applicationName: 'logger-test',
+  role: 'nebula_logger',
+});
 const said: string[] = [];
 const logger = createLogger(
   { service: 'logger', version: '1', level: 'info' },
@@ -56,6 +63,7 @@ async function saved(): Promise<string[]> {
 
 afterAll(async () => {
   await database.db.delete(logs).where(eq(logs.traceId, traceId));
+  await asService.close();
   await database.close();
 });
 
@@ -64,8 +72,8 @@ describe('saveLines', () => {
     const time = lines[0]?.time ?? new Date();
     const together = lines.map((line) => ({ ...line, time }));
 
-    await saveLines(database.db, logger, together.slice(0, 30), 30);
-    await saveLines(database.db, logger, together, 30);
+    await saveLines(asService.db, logger, together.slice(0, 30), 30);
+    await saveLines(asService.db, logger, together, 30);
     expect(await saved()).toEqual(lines.map((line) => line.message));
   });
 
@@ -78,7 +86,7 @@ describe('saveLines', () => {
     };
     const after = { ...refused, id: randomUUID(), message: 'after it', context: {} };
 
-    await saveLines(database.db, logger, [refused, after], 30);
+    await saveLines(asService.db, logger, [refused, after], 30);
     expect(await saved()).toContain('after it');
     expect(await saved()).not.toContain('refused');
     expect(said).toHaveLength(1);
@@ -118,6 +126,7 @@ describe('readLoggerSettings', () => {
           .update(settings)
           .set({ value: ['lock'] })
           .where(eq(settings.key, 'logs.docker.hidden'));
+        await tx.execute(sql`SET LOCAL ROLE nebula_logger`);
         read = await readLoggerSettings(tx);
 
         throw undone;

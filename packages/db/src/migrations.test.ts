@@ -79,6 +79,7 @@ describe('the migration set', () => {
       '0029_entity_display.sql',
       '0030_logs.sql',
       '0031_scene_members.sql',
+      '0032_api_role_grants.sql',
     ]);
   });
 

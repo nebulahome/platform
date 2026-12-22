@@ -35,6 +35,7 @@ const layout = resolveDataLayout(config);
 const database = createDatabase({
   connectionString: config.DATABASE_URL,
   applicationName: SERVICE_NAME,
+  role: config.NEBULA_DB_ROLES === 'superuser' ? undefined : 'nebula_logger',
   maxConnections: 1,
   connectTimeoutSeconds: CONNECT_TIMEOUT_SECONDS,
 });

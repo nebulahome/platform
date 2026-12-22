@@ -48,7 +48,11 @@ let database: ReturnType<typeof createDatabase>;
 let server: FastifyInstance;
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-add-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-add-test',
+  });
 
   // Left by a run that did not finish: the typed printer's hardware would be in the house.
   await eraseIntegrationDevices(

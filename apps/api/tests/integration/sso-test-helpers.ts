@@ -743,6 +743,7 @@ export async function createSsoTestHarness(
   const clock = options.clock ?? createTestClock();
   const database = createDatabase({
     connectionString: DATABASE_URL,
+    role: 'nebula_api',
     applicationName: options.applicationName,
   });
   const config = apiEnvSchema.parse(ENVIRONMENT);

@@ -147,7 +147,11 @@ async function devices(): Promise<
 
 beforeAll(async () => {
   const logger = silent();
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'core-ctr-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_core',
+    applicationName: 'core-ctr-test',
+  });
   bus = await connectBus({
     url: NATS_URL,
     name: 'core-containers',

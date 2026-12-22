@@ -48,6 +48,9 @@ const tagKey = `exterior_${slug}`;
 const userId = randomUUID();
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let server: FastifyInstance;
 let sceneId: string;
 
@@ -120,6 +123,11 @@ async function call(
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-scenes-test' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-scenes-test',
+  });
 
   const [role] = await database.db
     .select({ id: schema.auth.roles.id })
@@ -147,7 +155,7 @@ beforeAll(async () => {
     .insert(schema.registry.deviceTags)
     .values({ deviceId: porchDevice, tagId: tag?.id ?? '' });
 
-  server = await buildTestServer(true, database.db);
+  server = await buildTestServer(true, asService.db);
 });
 
 afterAll(async () => {
@@ -160,6 +168,7 @@ afterAll(async () => {
   await eraseIntegrationDevices(database.db, [porchInstance, doorInstance]);
   await database.db.delete(schema.registry.tags).where(eq(schema.registry.tags.key, tagKey));
   await database.db.delete(schema.auth.users).where(eq(schema.auth.users.id, userId));
+  await asService.close();
   await database.close();
 });
 

@@ -33,7 +33,11 @@ async function clear(): Promise<void> {
 }
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'hub-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_hub',
+    applicationName: 'hub-test',
+  });
   await clear();
 });
 

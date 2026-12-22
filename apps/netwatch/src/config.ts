@@ -27,6 +27,7 @@ export const netwatchEnvSchema = runtimeEnvSchema
      * (working on the page with the fake source) no rule is applied, only the observation chain.
      */
     DATABASE_URL: databaseEnvSchema.shape.DATABASE_URL.optional(),
+    NEBULA_DB_ROLES: databaseEnvSchema.shape.NEBULA_DB_ROLES,
 
     /**
      * Where the connections come from: `kernel`, the computer's `conntrack`; or `fake:<file>`, a recorded list of

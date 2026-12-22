@@ -73,7 +73,11 @@ async function call(
 }
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-tags-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-tags-test',
+  });
 
   const [device] = await database.db
     .insert(schema.registry.devices)
@@ -135,6 +139,29 @@ describe('a tag, from creation to removal', () => {
     const uses = await createIconStore(database.db).countUses('sun');
 
     expect(uses.tags).toBeGreaterThanOrEqual(1);
+  });
+
+  it('follows its icon to a new id, as everything that points at one does', async () => {
+    const store = createIconStore(database.db);
+    const frame = { x: 0, y: 0, size: 24 };
+    const icon = { kind: 'custom' as const, name: 'Tag test', keywords: [], node: [], frame };
+    const before = `icon-${instanceId.slice(-8)}`;
+    const after = `${before}-renamed`;
+    const where = eq(schema.registry.tags.name, tagName);
+
+    await store.insert({ ...icon, id: before });
+
+    try {
+      await database.db.update(schema.registry.tags).set({ icon: before }).where(where);
+      await store.update(before, { ...icon, id: after });
+      const [row] = await database.db.select().from(schema.registry.tags).where(where);
+
+      expect(row?.icon).toBe(after);
+    } finally {
+      await database.db.update(schema.registry.tags).set({ icon: 'sun' }).where(where);
+      await store.remove(before);
+      await store.remove(after);
+    }
   });
 
   it('gets a numbered key when a second tag slugs the same', async () => {

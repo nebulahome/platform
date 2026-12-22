@@ -88,7 +88,11 @@ async function insertDevice(id: string, linkedTo: string | null): Promise<string
 }
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-rm-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-rm-test',
+  });
 
   const logger = createLogger({ service: 'api', version: '0.0.0', level: 'fatal' });
   const transport = new FakeTransport();

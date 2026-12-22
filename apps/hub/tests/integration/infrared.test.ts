@@ -27,6 +27,9 @@ const BLASTER_ID = 'infrared-test-rm4';
 const CODE: InfraredCode = { signal: 'ir', carrierHz: 38_000, pulses: [9000, 4500, 560, 560] };
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `hub` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let store: InfraredStore;
 
 /** Empties the broker's tables and the test's instance. */
@@ -39,12 +42,18 @@ async function clear(): Promise<void> {
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'hub-test' });
-  store = databaseInfraredStore(database.db);
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_hub',
+    applicationName: 'hub-test',
+  });
+  store = databaseInfraredStore(asService.db);
   await clear();
 });
 
 afterAll(async () => {
   await clear();
+  await asService.close();
   await database.close();
 });
 

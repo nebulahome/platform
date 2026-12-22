@@ -13,7 +13,7 @@ import path from 'node:path';
 
 import { Cron } from 'croner';
 
-import type { BusClient, BusSubscription } from '@nebulahome/bus';
+import { NoResponderError, type BusClient, type BusSubscription } from '@nebulahome/bus';
 import { resolveDataLayout, roomIn } from '@nebulahome/config';
 import {
   canReusePassword,
@@ -1602,8 +1602,6 @@ export class BackupService {
    * @throws {Error} When a container may still be running.
    */
   async #suspendContainers(): Promise<void> {
-    const startedAt = Date.now();
-
     try {
       await this.#client.request(
         busSubjects.service(SUPERVISOR_SERVICE, SUPERVISOR_METHODS.suspendManaged),
@@ -1613,9 +1611,7 @@ export class BackupService {
       );
     } catch (error: unknown) {
       const isAway =
-        error instanceof DeviceUnavailableError &&
-        error.details['timeoutMs'] !== undefined &&
-        Date.now() - startedAt < SUPERVISOR_TIMEOUT_MS;
+        error instanceof DeviceUnavailableError && error.cause instanceof NoResponderError;
 
       if (!isAway) {
         throw new Error(

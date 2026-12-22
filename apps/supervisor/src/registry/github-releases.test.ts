@@ -105,4 +105,36 @@ describe('fetchPlatformReleases', () => {
     expect(found.beta?.version).toBe('2026.10.4');
     expect(found.dev?.version).toBe('2026.11.1-alpha.40');
   });
+
+  it.each([
+    [
+      '0',
+      'GitHub answered 403: too many requests',
+      { status: 403, resetsAt: '2026-12-22T19:41:30.000Z' },
+    ],
+    ['12', 'GitHub answered 403', { status: 403 }],
+  ])('says when it may ask again, with %s requests left', async (left, message, details) => {
+    const refused = fetchPlatformReleases({
+      timeoutMs: 1000,
+      userAgent: 'NebulaHome/test',
+
+      /**
+       * GitHub, refusing.
+       *
+       * @returns The refusal.
+       */
+      fetch: async () =>
+        Promise.resolve(
+          new Response('{}', {
+            status: 403,
+            headers: { 'x-ratelimit-remaining': left, 'x-ratelimit-reset': '1797968490' },
+          }),
+        ),
+    });
+
+    await expect(refused).rejects.toMatchObject({
+      message: expect.stringContaining(message) as unknown,
+      details,
+    });
+  });
 });

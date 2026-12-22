@@ -47,6 +47,9 @@ const lampEntityId = `light.${slug}_lamp`;
 const userId = randomUUID();
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let server: FastifyInstance;
 let thermostat: AliasView;
 let double: AliasView;
@@ -83,6 +86,11 @@ const AUTHOR = ['alias:read', 'alias:write', 'entity:read'];
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-alias-test' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-alias-test',
+  });
 
   const [role] = await database.db
     .select({ id: schema.auth.roles.id })
@@ -115,7 +123,7 @@ beforeAll(async () => {
     .insert(schema.registry.entityCapabilities)
     .values({ entityId: lamp?.id ?? '', capability: 'level', params: {} });
 
-  server = await buildTestServer(true, database.db);
+  server = await buildTestServer(true, asService.db);
 });
 
 afterAll(async () => {
@@ -132,6 +140,7 @@ afterAll(async () => {
     .delete(schema.history.aliasActionRuns)
     .where(eq(schema.history.aliasActionRuns.aliasId, thermostat.id));
   await database.db.delete(schema.auth.users).where(eq(schema.auth.users.id, userId));
+  await asService.close();
   await database.close();
 });
 

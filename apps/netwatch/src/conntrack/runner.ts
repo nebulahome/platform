@@ -115,6 +115,8 @@ export class LineFollower {
       for (const line of lines) onLine(line);
     });
     child.stderr.setEncoding('utf8').on('data', (text: string) => {
+      // Told to stop, `conntrack` counts there what it showed.
+      if (this.#isStopped) return;
       logger.warn({ command, output: text.trim().slice(0, 500) }, 'The kernel tool complained');
     });
     child.on('error', (error) => {

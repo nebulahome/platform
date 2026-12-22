@@ -94,7 +94,11 @@ async function roles(): Promise<RoleView[]> {
 }
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-roles-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-roles-test',
+  });
   server = await buildTestServer(true, database.db);
 });
 

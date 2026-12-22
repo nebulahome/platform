@@ -57,6 +57,9 @@ const DEVICE_ID = `10${ulid().toLowerCase().slice(-8)}`;
 const adopted = `int-acme-${ulid().toLowerCase().slice(0, 10)}`;
 
 let database: { db: Database; close: () => Promise<void> };
+
+/** What `hub` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: { db: Database; close: () => Promise<void> };
 let bus: BusConnection;
 let logger: PlatformLogger;
 let server: Server;
@@ -201,6 +204,11 @@ async function stateUntil(state: string, timeoutMs: number): Promise<string> {
 beforeAll(async () => {
   logger = silent();
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'hub-test' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_hub',
+    applicationName: 'hub-test',
+  });
   bus = await connectBus({
     url: NATS_URL,
     name: 'hub-discovery-integration',
@@ -247,6 +255,7 @@ afterAll(async () => {
     });
   });
   await bus.close();
+  await asService.close();
   await database.close();
 });
 
@@ -267,7 +276,7 @@ describe('discovering and adopting a device', () => {
         HUB_MQTT_PORT: '0',
         NEBULA_SECRETS_KEY: 'ab'.repeat(32),
       }),
-      db: database.db,
+      db: asService.db,
       bus: own,
       logger,
       transports: [httpTransport],

@@ -156,6 +156,22 @@ describe('the bus against a real broker', () => {
     subscription.unsubscribe();
   });
 
+  it('hears from the broker that nobody is listening, and waits for them when asked to', async () => {
+    const subject = busSubjects.service(`absent-${ulid().toLowerCase()}`, 'get');
+
+    await expect(client.request(subject, {}, z.object({}))).rejects.toThrow(
+      `Nobody is listening on ${subject}`,
+    );
+
+    const asked = client.request(subject, {}, z.object({ n: z.number() }), {
+      waitsForService: true,
+    });
+    const subscription = client.serve(subject, z.object({}), () => ({ n: 1 }));
+
+    await expect(asked).resolves.toEqual({ n: 1 });
+    subscription.unsubscribe();
+  });
+
   describe('the telemetry stream', () => {
     beforeAll(async () => {
       await ensureTelemetryStream({ connection: bus.connection, logger: silentLogger() });

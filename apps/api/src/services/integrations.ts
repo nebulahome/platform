@@ -464,10 +464,16 @@ export function busOf(context: IntegrationsContext): BusClient {
  * Asks the hub what vendors it has loaded.
  *
  * @param context - The request's collaborators.
+ * @param options - How to ask.
+ * @param options.waitsForHub - Whether to wait, within the usual time, for a hub that is still
+ *   starting; without it the answer is that it is away, at once.
  * @returns Every vendor, with its drivers and what setting up each asks.
  * @throws {DeviceUnavailableError} When the bus is away or the hub does not answer.
  */
-export async function listCatalogue(context: IntegrationsContext): Promise<IntegrationVendor[]> {
+export async function listCatalogue(
+  context: IntegrationsContext,
+  options: { readonly waitsForHub?: boolean } = {},
+): Promise<IntegrationVendor[]> {
   if (context.catalogue !== undefined) {
     return context.catalogue();
   }
@@ -476,7 +482,11 @@ export async function listCatalogue(context: IntegrationsContext): Promise<Integ
     busSubjects.service(HUB_SERVICE, HUB_CATALOGUE_METHOD),
     {},
     catalogueReplySchema,
-    { traceId: context.traceId, timeoutMs: context.timeoutMs },
+    {
+      traceId: context.traceId,
+      timeoutMs: context.timeoutMs,
+      waitsForService: options.waitsForHub === true,
+    },
   );
 
   return reply.vendors;
@@ -744,7 +754,9 @@ export async function integrationUpdates(
  * @throws {DeviceUnavailableError} When the bus is away or the hub does not answer.
  */
 export async function listVendors(context: IntegrationsContext): Promise<IntegrationVendorView[]> {
-  const catalogue = await listCatalogue(context);
+  // Every page open reads this as soon as `api` is back after a restart, a moment before the hub is,
+  // and has nothing to show without it.
+  const catalogue = await listCatalogue(context, { waitsForHub: true });
   const [saved, counts, updates] = await Promise.all([
     context.db
       .select({

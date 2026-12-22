@@ -57,7 +57,11 @@ async function call(
 }
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-owners-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-owners-test',
+  });
   server = await buildTestServer(true, database.db);
 
   const roles = await database.db

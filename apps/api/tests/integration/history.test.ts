@@ -43,6 +43,9 @@ function at(minutes: number): Date {
 }
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let server: FastifyInstance;
 
 /**
@@ -68,6 +71,11 @@ async function read(
 beforeAll(async () => {
   database = createDatabase({
     connectionString: DATABASE_URL,
+    applicationName: 'api-history-test',
+  });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
     applicationName: 'api-history-test',
   });
 
@@ -120,7 +128,7 @@ beforeAll(async () => {
     sql`CALL refresh_continuous_aggregate('history.telemetry_1m', ${at(-1).toISOString()}::timestamptz, ${at(5).toISOString()}::timestamptz)`,
   );
 
-  server = await buildTestServer(true, database.db);
+  server = await buildTestServer(true, asService.db);
 });
 
 afterAll(async () => {
@@ -128,6 +136,7 @@ afterAll(async () => {
   await server.close();
 
   await eraseIntegrationDevices(database.db, [instanceId]);
+  await asService.close();
   await database.close();
 });
 

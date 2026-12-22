@@ -119,6 +119,9 @@ async function until<TRow>(
 
 describe('automations in a running core', () => {
   let database: DatabaseHandle;
+
+  /** What `core` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+  let asService: DatabaseHandle;
   let bus: BusConnection;
   let service: CoreService;
   let adapter: FakeAdapter;
@@ -175,6 +178,11 @@ describe('automations in a running core', () => {
     database = createDatabase({
       connectionString: DATABASE_URL,
       applicationName: 'core-automations',
+    });
+    asService = createDatabase({
+      connectionString: DATABASE_URL,
+      applicationName: 'core-automations',
+      role: 'nebula_core',
     });
 
     // Where the HTTP request action sends: answers 204 and remembers what it got.
@@ -376,6 +384,7 @@ describe('automations in a running core', () => {
       LOG_LEVEL: 'fatal',
       NEBULA_VERSION: '0.0.0-dev',
       DATABASE_URL,
+      NEBULA_DB_ROLES: 'per-service',
       NATS_URL,
       CORE_COMMAND_TIMEOUT_MS: 2000,
       CORE_UPDATE_WAIT_MS: 120_000,
@@ -389,7 +398,7 @@ describe('automations in a running core', () => {
       NEBULA_SECRETS_KEY: SECRETS_KEY,
     };
 
-    service = new CoreService({ config, db: database.db, bus, logger: silentLogger() });
+    service = new CoreService({ config, db: asService.db, bus, logger: silentLogger() });
     await service.start();
 
     // Let the startup resynchronisation report every entity before anything changes.
@@ -420,6 +429,7 @@ describe('automations in a running core', () => {
       .delete(schema.registry.scenes)
       .where(inArray(schema.registry.scenes.id, [sceneId, halfSceneId]));
     await removeFixture(database.db, fixture);
+    await asService.close();
     await database.close();
   });
 
