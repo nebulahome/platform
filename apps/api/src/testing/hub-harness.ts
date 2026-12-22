@@ -1392,7 +1392,8 @@ export async function buildTestServer(
         blocksTested.push(request);
 
         switch (request.target.kind) {
-          case 'action': {
+          case 'action':
+          case 'alias_step': {
             return { kind: 'action', result: 'ok', durationMs: 5, steps: [] };
           }
           case 'condition': {

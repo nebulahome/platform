@@ -21,9 +21,12 @@ import {
   aliasFileSchema,
   aliasListItemSchema,
   aliasObjectIdSchema,
+  aliasPartKeySchema,
   aliasActionRunSchema,
   aliasSetupChangeSchema,
+  aliasTestRequestSchema,
   aliasUpdateSchema,
+  aliasValueSetSchema,
   aliasViewSchema,
   aliasVirtualDeviceSchema,
   entityIdSchema,
@@ -51,6 +54,7 @@ import {
   type AliasActionRun,
   type AliasSetupChange,
   type AliasUsedBy,
+  type AliasValueSet,
   type AliasView,
   type AliasVirtualDevice,
   type AutomationHouse,
@@ -80,6 +84,9 @@ import {
   importAliases,
   listAliases,
   actionRuns,
+  requireStep,
+  served,
+  setAliasValue,
   setupHistory,
   updateAlias,
   virtualDevices,
@@ -154,6 +161,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
     bus: context.bus,
     traceId,
     timeoutMs: context.config.API_BUS_TIMEOUT_MS,
+    secretsKey: context.secretsKey,
     logger: context.logger,
   });
 
@@ -1082,7 +1090,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
 
       const alias = await createAlias(
         aliasesContext(route.request.traceId),
-        route.body,
+        await sealSecrets(context.db, route.body, context.secretsKey),
         route.identity,
       );
 
@@ -1100,7 +1108,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
         },
       });
 
-      return alias;
+      return served(alias);
     },
   );
 
@@ -1151,7 +1159,10 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
         },
       );
 
-      return { created: result.created, replaced: result.replaced.map((pair) => pair.after) };
+      return {
+        created: result.created.map(served),
+        replaced: result.replaced.map((pair) => served(pair.after)),
+      };
     },
   );
 
@@ -1199,7 +1210,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
         },
       });
 
-      return alias;
+      return served(alias);
     },
   );
 
@@ -1228,7 +1239,7 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
       const { before, after } = await updateAlias(
         aliasesContext(route.request.traceId),
         route.params.aliasId,
-        route.body,
+        await sealSecrets(context.db, route.body, context.secretsKey),
         route.identity,
       );
 
@@ -1246,7 +1257,137 @@ export function registerRegistryRoutes(environment: RouteEnvironment, context: A
         },
       });
 
-      return after;
+      return served(after);
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'PUT',
+      url: '/aliases/:aliasId/values/:part',
+      summary: 'Set what a Stored part of an alias holds',
+      tag: 'Library',
+      permission: 'alias:read',
+      params: z.object({ aliasId: z.uuid(), part: aliasPartKeySchema }),
+      body: aliasValueSetSchema,
+      response: aliasValueSetSchema,
+    },
+
+    /**
+     * Puts a value in one Stored part, at once: it is no change of the setup. Who may command the
+     * alias may do it.
+     *
+     * @param route - Who is setting it, which part of which alias, and the value.
+     * @returns The value it holds now.
+     */
+    async (route): Promise<AliasValueSet> => {
+      requirePermission(route.identity, 'alias:read');
+
+      const { aliasId, part } = route.params;
+      const { alias, value } = await setAliasValue(
+        aliasesContext(route.request.traceId),
+        aliasId,
+        part,
+        route.body.value,
+        route.identity,
+      );
+
+      await context.audit.record({
+        action: 'alias.set_value',
+        resourceType: 'alias',
+        resourceId: alias.id,
+        result: 'success',
+        ...auditOrigin(route),
+        details: { entityId: alias.entityId, name: alias.name, part },
+      });
+
+      return { value };
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'POST',
+      url: '/aliases/test',
+      summary: "Try one block of an alias's action being edited",
+      tag: 'Library',
+      permission: 'alias:write',
+      body: aliasTestRequestSchema,
+      response: automationTestReplySchema,
+
+      // A question answered, not something made.
+      successStatus: 200,
+    },
+
+    /**
+     * Tries one block as the editor holds it, saved or not. A step really runs, so it takes the
+     * right to command what it commands, and is audited; a condition or a trigger only reads the
+     * house.
+     *
+     * @param route - The block, the test's id and who is asking.
+     * @returns What the test found.
+     */
+    async (route): Promise<AutomationTestReply> => {
+      requirePermission(route.identity, 'alias:write');
+
+      const { target } = route.body;
+
+      if (target.kind === 'alias_step') {
+        await requireStep(context.db, route.identity, target.step);
+      }
+
+      const reply = await testBlockOnCore(
+        coreLink(route.request.traceId),
+        await sealSecrets(context.db, route.body, context.secretsKey),
+        route.identity.userId,
+      );
+
+      if (target.kind === 'alias_step') {
+        await context.audit.record({
+          action: 'alias.test',
+          resourceType: 'alias',
+          resourceId: null,
+          result: reply.kind === 'action' && reply.result === 'failed' ? 'failure' : 'success',
+          ...auditOrigin(route),
+          details: {
+            testId: route.body.testId,
+            type: target.step.type,
+            ...(reply.kind === 'action' ? { outcome: reply.result } : {}),
+          },
+        });
+      }
+
+      return reply;
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'POST',
+      url: '/aliases/test/:testId/cancel',
+      summary: 'Stop a test still going',
+      tag: 'Library',
+      permission: 'alias:write',
+      params: z.object({ testId: z.uuid() }),
+      response: z.object({ wasRunning: z.boolean() }),
+      successStatus: 200,
+    },
+
+    /**
+     * Stops a test of a step that is still going.
+     *
+     * @param route - The test's id and who is asking.
+     * @returns Whether there was one to stop.
+     */
+    async (route): Promise<{ wasRunning: boolean }> => {
+      requirePermission(route.identity, 'alias:write');
+
+      return {
+        wasRunning: await cancelTestOnCore(coreLink(route.request.traceId), route.params.testId),
+      };
     },
   );
 

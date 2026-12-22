@@ -99,6 +99,29 @@ describe('what an entry never holds', () => {
   };
 
   it('is taken out however deep, before it is served', () => {
+    expect(
+      sanitizeAuditDetails({
+        code: 'one-time',
+        state: 'xyz',
+        after: {
+          code: ['def on():', '    return True'],
+          parts: { lock_state: { code: { required: true } } },
+          headers: [
+            { name: 'authorization', value: { $sealed: 'v1:abc' } },
+            { name: 'Accept', value: 'text/plain' },
+          ],
+        },
+      }),
+    ).toEqual({
+      after: {
+        code: ['def on():', '    return True'],
+        parts: { lock_state: { code: { required: true } } },
+        headers: [
+          { name: 'authorization', value: '[hidden]' },
+          { name: 'Accept', value: 'text/plain' },
+        ],
+      },
+    });
     expect(sanitizeAuditDetails(details)).toEqual({
       capability: 'lock',
       command: { command: 'unlock' },

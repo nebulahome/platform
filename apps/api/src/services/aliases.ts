@@ -19,6 +19,7 @@ import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
+  aliasActionReads,
   aliasCapabilities,
   aliasCapabilityParams,
   aliasCustomTypeSchema,
@@ -32,8 +33,10 @@ import {
   aliasPartsReads,
   aliasPartsSchema,
   aliasCaseSchema,
-  aliasStepReads,
   aliasStepTargets,
+  aliasStoredValueIssues,
+  aliasStoredValues,
+  aliasStoredValuesSchema,
   aliasType,
   aliasTypeParts,
   ALIAS_FALLBACK_POLICIES,
@@ -42,6 +45,7 @@ import {
   ConflictError,
   CORE_REMOVE_ALIAS_METHOD,
   CORE_SERVICE,
+  CORE_SET_ALIAS_VALUE_METHOD,
   CORE_SYNC_ALIAS_METHOD,
   defaultAliasParts,
   DeviceUnavailableError,
@@ -52,6 +56,7 @@ import {
   PermissionError,
   removeAliasReplySchema,
   replaceAliasEntity,
+  setAliasValueReplySchema,
   syncAliasReplySchema,
   ValidationError,
   type AliasActionLastRun,
@@ -67,8 +72,11 @@ import {
   type AliasHealth,
   type AliasInput,
   type AliasListItem,
+  type AliasPartDef,
   type AliasParts,
+  type AliasPartValue,
   type AliasSetupChange,
+  type AliasStoredValues,
   type AliasTarget,
   type AliasTypeDef,
   type AliasTypeId,
@@ -76,6 +84,7 @@ import {
   type AliasUsedBy,
   type AliasVirtualDevice,
   type AliasView,
+  type AutomationAction,
   type EntityId,
   type Identity,
   type JsonObject,
@@ -86,6 +95,8 @@ import type { PlatformLogger } from '@nebulahome/logging';
 import { entityScopes, isPermitted } from '../auth/permissions.js';
 
 import { checkCode } from './alias-code-check.js';
+import { sanitizeAuditDetails } from './audit.js';
+import { maskSecrets, sealSecrets } from './automation-secrets.js';
 import { askCore } from './core-retry.js';
 import { deviceViewIdOf } from './devices.js';
 import { EFFECTIVE_AREA_ID, readTagKeys } from './entities.js';
@@ -104,6 +115,9 @@ export type AliasesContext = {
   /** How long `core` has to answer. */
   readonly timeoutMs: number;
 
+  /** Seals the Authorization header of an HTTP request a step sends. */
+  readonly secretsKey: Buffer;
+
   readonly logger: PlatformLogger;
 };
 
@@ -120,6 +134,7 @@ type AliasRow = {
   readonly behavesAs: string;
   readonly customType: unknown;
   readonly parts: unknown;
+  readonly storedValues: unknown;
   readonly code: string;
   readonly memory: unknown;
   readonly cases: unknown;
@@ -162,6 +177,7 @@ async function aliasRows(db: Database, where?: ReturnType<typeof eq>): Promise<A
       behavesAs: aliases.behavesAs,
       customType: aliases.customType,
       parts: aliases.parts,
+      storedValues: aliases.storedValues,
       code: aliases.code,
       memory: aliases.memory,
       cases: aliases.cases,
@@ -316,7 +332,8 @@ function toListItem(row: AliasRow, reads: readonly EntityId[]): AliasListItem {
 }
 
 /**
- * An alias's rows as its whole view.
+ * An alias's rows as its whole view. Its sealed headers are still in it: {@link served} is what may
+ * leave the server.
  *
  * @param row - Its rows.
  * @param reads - What it reads.
@@ -335,6 +352,7 @@ function toView(row: AliasRow, reads: readonly EntityId[]): AliasView {
    * @returns Its place in the type, unknown keys last.
    */
   const rank = (key: string): number => (order.includes(key) ? order.indexOf(key) : order.length);
+  const values = aliasStoredValuesSchema.safeParse(row.storedValues);
   const memory = jsonObjectSchema.safeParse(row.memory);
   const cases = aliasCaseSchema.array().safeParse(row.cases);
   const display = aliasDisplaySchema.safeParse(row.display);
@@ -349,6 +367,7 @@ function toView(row: AliasRow, reads: readonly EntityId[]): AliasView {
           Object.entries(parts.data).toSorted(([left], [right]) => rank(left) - rank(right)),
         )
       : {},
+    values: values.success ? values.data : {},
     code: row.code,
     cases: cases.success ? cases.data : [],
     memory: memory.success ? memory.data : {},
@@ -412,6 +431,16 @@ export async function readAlias(db: Database, id: string): Promise<AliasView> {
 }
 
 /**
+ * An alias as it may leave the server: the headers it keeps secret are masked.
+ *
+ * @param alias - The alias.
+ * @returns A copy fit to send.
+ */
+export function served(alias: AliasView): AliasView {
+  return { ...alias, parts: maskSecrets(alias.parts) };
+}
+
+/**
  * One alias with what it reads and what uses it: what its page shows.
  *
  * @param db - The database.
@@ -429,7 +458,7 @@ export async function aliasDetail(db: Database, id: string): Promise<AliasDetail
     lastActionRunsOf(db, id),
   ]);
 
-  return { alias, inputs, usedBy, developerMode, targets, lastActionRuns };
+  return { alias: served(alias), inputs, usedBy, developerMode, targets, lastActionRuns };
 }
 
 /**
@@ -1050,6 +1079,7 @@ async function isDeveloperMode(db: Database): Promise<boolean> {
 
 /** An alias's setup, checked and worked out, ready to write. */
 type Prepared = {
+  readonly defs: readonly AliasPartDef[];
   readonly parts: AliasParts;
   readonly code: string;
   readonly reads: readonly string[];
@@ -1138,11 +1168,9 @@ async function prepare(
     ...new Set(actions.flatMap((action) => aliasStepTargets(action.then).entities)),
   ].sort();
 
-  // What the actions' formulas read is read when a command comes, not to work the alias out: it
-  // must be there and readable, but it is no input and makes no cycle.
-  const actionReads = actions
-    .flatMap((action) => aliasStepReads(action.then))
-    .map((name) => name.split('.').slice(0, 2).join('.'));
+  // What the actions read - in their conditions, their waits, their formulas - is read as they run,
+  // not to work the alias out: it must be there and readable, but it is no input and makes no cycle.
+  const actionReads = actions.flatMap(aliasActionReads);
 
   await requireReadable(db, identity, [...new Set([...reads, ...actionReads])].sort());
   await requirePermitted(db, identity, commanded, 'entity:control');
@@ -1152,6 +1180,7 @@ async function prepare(
   const entityParams = await capabilityParamsOf(db, reads);
 
   return {
+    defs,
     parts,
     code,
     reads,
@@ -1401,6 +1430,26 @@ async function syncOnCore(context: AliasesContext, entityId: EntityId): Promise<
   );
 }
 
+/**
+ * Checks the values given for a new alias's Stored parts, and fills in the rest.
+ *
+ * @param prepared - The alias's setup.
+ * @param given - The values given.
+ * @returns A value for every Stored part that holds one.
+ * @throws {ValidationError} When one is for a part that is not Stored, or does not fit it.
+ */
+function startingValues(prepared: Prepared, given: AliasStoredValues): AliasStoredValues {
+  const [issue] = aliasStoredValueIssues(prepared.defs, prepared.parts, given);
+
+  if (issue !== undefined) {
+    throw new ValidationError(issue.message, {
+      details: { issues: [{ path: `values.${issue.part ?? ''}`, message: issue.message }] },
+    });
+  }
+
+  return aliasStoredValues(prepared.defs, prepared.parts, given);
+}
+
 /** What a copy or an import brings beyond what a new alias is made with. */
 type AliasSetup = Pick<AliasUpdate, 'code' | 'cases' | 'ifOneStops' | 'debounceMs' | 'display'>;
 
@@ -1430,6 +1479,7 @@ export async function createAlias(
   const objectId = await freeObjectId(db, body.name);
   const entityId = formatEntityId('alias', objectId);
   const prepared = await prepare(db, identity, entityId, type, custom, parts, body.code ?? '');
+  const storedValues = startingValues(prepared, body.values ?? {});
   const device = await deviceFor(db, body.device);
   const areaId = device.isVirtual ? await areaIdOf(db, body.area) : null;
   const display = body.display;
@@ -1466,6 +1516,7 @@ export async function createAlias(
         behavesAs: type.id,
         customType: custom,
         parts: prepared.parts,
+        storedValues,
         code: prepared.code,
         ...(body.cases === undefined ? {} : { cases: body.cases }),
         ...(body.ifOneStops === undefined ? {} : { fallbackPolicy: body.ifOneStops }),
@@ -1491,7 +1542,9 @@ export async function createAlias(
 }
 
 /**
- * Changes an alias. Its type and its entity id never change.
+ * Changes an alias. Its type and its entity id never change, and what its Stored parts hold only
+ * where the new setup asks for it: a value outside a narrower range is brought inside, a part that
+ * has become Stored starts from its type's value.
  *
  * @param context - The database, the bus and the log.
  * @param id - The alias.
@@ -1540,10 +1593,15 @@ export async function updateAlias(
   const display = body.display ?? before.display;
 
   await db.transaction(async (tx) => {
+    // Locked until this is written: `core` puts the value of a command in this same row.
     const [row] = await tx
-      .select({ rowId: schema.registry.aliases.entityId })
+      .select({
+        rowId: schema.registry.aliases.entityId,
+        storedValues: schema.registry.aliases.storedValues,
+      })
       .from(schema.registry.aliases)
-      .where(eq(schema.registry.aliases.id, id));
+      .where(eq(schema.registry.aliases.id, id))
+      .for('update');
 
     if (row === undefined) {
       throw new NotFoundError('Alias not found', { details: { id } });
@@ -1552,7 +1610,17 @@ export async function updateAlias(
     await tx
       .update(schema.registry.aliases)
       .set({
-        ...(prepared === undefined ? {} : { parts: prepared.parts, code: prepared.code }),
+        ...(prepared === undefined
+          ? {}
+          : {
+              parts: prepared.parts,
+              code: prepared.code,
+              storedValues: aliasStoredValues(
+                prepared.defs,
+                prepared.parts,
+                aliasStoredValuesSchema.catch({}).parse(row.storedValues),
+              ),
+            }),
         ...(body.cases === undefined ? {} : { cases: body.cases }),
         ...(body.memory === undefined ? {} : { memory: body.memory }),
         ...(body.isEnabled === undefined ? {} : { isEnabled: body.isEnabled }),
@@ -1621,6 +1689,7 @@ export async function duplicateAlias(
       customType: source.customType,
       device: { kind: 'device', deviceId: source.device.id },
       parts: source.parts,
+      values: source.values,
       isEnabled: source.isEnabled,
       code: source.code,
       cases: source.cases,
@@ -1630,6 +1699,65 @@ export async function duplicateAlias(
     },
     identity,
   );
+}
+
+/**
+ * Puts a value in one Stored part of an alias, through `core`, which alone writes them. It is no
+ * change of the setup: nothing is saved, and it takes the right to command the alias.
+ *
+ * @param context - The database, the bus and the log.
+ * @param id - The alias.
+ * @param part - The part's key.
+ * @param value - Its new value.
+ * @param identity - Who is setting it.
+ * @returns The alias, and the value it holds now.
+ * @throws {PermissionError} When the caller may not command the alias.
+ * @throws {DeviceUnavailableError} When `core` cannot be reached.
+ */
+export async function setAliasValue(
+  context: AliasesContext,
+  id: string,
+  part: string,
+  value: AliasPartValue,
+  identity: Identity,
+): Promise<{ readonly alias: AliasView; readonly value: AliasPartValue }> {
+  const alias = await readAlias(context.db, id);
+
+  await requirePermitted(context.db, identity, [alias.entityId], 'entity:control');
+
+  if (context.bus === undefined) {
+    throw new DeviceUnavailableError('Core is not reachable to set the alias', {
+      details: { entityId: alias.entityId },
+    });
+  }
+
+  const reply = await context.bus.request(
+    busSubjects.service(CORE_SERVICE, CORE_SET_ALIAS_VALUE_METHOD),
+    { entityId: alias.entityId, part, value, userId: identity.userId },
+    setAliasValueReplySchema,
+    { traceId: context.traceId, timeoutMs: context.timeoutMs },
+  );
+
+  return { alias, value: reply.value };
+}
+
+/**
+ * Checks that who tests a step of an alias's action may do what it does and read what it reads.
+ *
+ * @param db - The database.
+ * @param identity - Who is testing it.
+ * @param step - The step.
+ * @throws {PermissionError} When they may not command or read one of its entities.
+ */
+export async function requireStep(
+  db: Database,
+  identity: Identity,
+  step: AutomationAction,
+): Promise<void> {
+  const reads = aliasActionReads({ if: [], then: [step] });
+
+  await requirePermitted(db, identity, reads, 'entity:read');
+  await requirePermitted(db, identity, aliasStepTargets([step]).entities, 'entity:control');
 }
 
 /**
@@ -1675,7 +1803,8 @@ export function entryOf(alias: AliasView): AliasFileEntry {
 }
 
 /**
- * The file of some aliases, or of all.
+ * The file of some aliases, or of all. A header kept secret is masked in it: another house asks for
+ * it again.
  *
  * @param db - The database.
  * @param ids - The aliases; all when empty.
@@ -1691,7 +1820,7 @@ export async function exportAliases(db: Database, ids: readonly string[]): Promi
     rows.map((row) => row.id),
   );
 
-  return aliasesFile(rows.map((row) => entryOf(toView(row, reads.get(row.id) ?? []))));
+  return aliasesFile(rows.map((row) => entryOf(served(toView(row, reads.get(row.id) ?? [])))));
 }
 
 /** What an import takes: the file, the aliases picked from it, and replacements for entities. */
@@ -1733,7 +1862,22 @@ export async function importAliases(
     });
   }
 
-  for (const original of picked) {
+  // Before anything is written: a file that cannot go in whole leaves the house as it was.
+  const sealed: AliasFileEntry[] = [];
+
+  for (const entry of picked) {
+    try {
+      // eslint-disable-next-line no-await-in-loop -- one at a time, to name the one that fails
+      sealed.push(await sealSecrets(context.db, entry, context.secretsKey));
+    } catch (cause: unknown) {
+      throw new ValidationError(
+        `${entry.name}: its Authorization header is not in the file. Type it there and import again`,
+        { details: { alias: entry.key }, cause },
+      );
+    }
+  }
+
+  for (const original of sealed) {
     let entry = original;
 
     for (const [from, to] of Object.entries(body.replacements)) {
@@ -1785,6 +1929,7 @@ export async function importAliases(
         customType: entry.customType,
         device,
         parts: entry.parts,
+        values: entry.values,
         isEnabled: entry.isEnabled,
         code: aliasEntryCode(entry),
         cases: entry.cases,
@@ -1872,7 +2017,8 @@ export async function setupHistory(
     .limit(200);
 
   return rows.map((row) => {
-    const details = jsonObjectSchema.safeParse(row.details);
+    // As every reader of the audit does: what was written before a rule existed obeys it too.
+    const details = jsonObjectSchema.safeParse(sanitizeAuditDetails(row.details));
     const before = details.success
       ? jsonObjectSchema.nullable().safeParse(details.data['before'] ?? null)
       : undefined;
@@ -1896,11 +2042,12 @@ export async function setupHistory(
 }
 
 /**
- * An alias's setup as the audit keeps it: its file entry, as JSON.
+ * An alias's setup as the audit keeps it: its file entry, as JSON, without what its Stored parts
+ * hold, which is no part of a change to it.
  *
  * @param alias - The alias.
  * @returns The entry, as a JSON object.
  */
 export function auditEntryOf(alias: AliasView): JsonObject {
-  return JSON.parse(JSON.stringify(entryOf(alias))) as JsonObject;
+  return JSON.parse(JSON.stringify({ ...entryOf(alias), values: {} })) as JsonObject;
 }

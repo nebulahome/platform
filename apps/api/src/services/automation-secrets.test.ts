@@ -33,7 +33,7 @@ function request(value: unknown) {
  */
 function holding(definition: unknown): Database {
   return {
-    select: () => ({ from: () => Promise.resolve([{ definition }]) }),
+    select: () => ({ from: () => Promise.resolve([{ document: definition }]) }),
   } as unknown as Database;
 }
 

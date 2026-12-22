@@ -44,6 +44,7 @@ const SIGN_IN_ACTIONS: readonly AuditAction[] = [
 const USE_ACTIONS: readonly AuditAction[] = [
   'area.map.fetch',
   'automation.test',
+  'alias.test',
   'automation.trigger',
   'backup.archive_download',
   'backup.key_download',

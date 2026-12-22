@@ -27,6 +27,7 @@ import {
   syncAutomationReplySchema,
   syncHouseReplySchema,
   triggerAutomationReplySchema,
+  type AliasTestRequest,
   type AutomationTestReply,
   type AutomationTestRequest,
   type TriggerAutomationReply,
@@ -177,7 +178,7 @@ export async function syncHouseOnCore(link: CoreLink): Promise<void> {
 const TEST_REPLY_MARGIN_MS = 5_000;
 
 /**
- * Asks `core` to test one block of an automation being edited.
+ * Asks `core` to test one block of an automation or an alias being edited.
  *
  * An action really runs, so the request waits as long as a test may take, and a little more.
  *
@@ -189,7 +190,7 @@ const TEST_REPLY_MARGIN_MS = 5_000;
  */
 export async function testBlockOnCore(
   link: CoreLink,
-  request: AutomationTestRequest,
+  request: AutomationTestRequest | AliasTestRequest,
   userId: string,
 ): Promise<AutomationTestReply> {
   return requireBus(link, { testId: request.testId }).request(

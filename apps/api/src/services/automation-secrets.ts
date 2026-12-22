@@ -6,7 +6,7 @@
  * send it. On a read, every sealed value is masked as `{ $sealed: true, ref }`, `ref` being a hash
  * of the cipher text, and a save that sends a masked value back keeps the stored one it names.
  *
- * Only a value one of this house's automations already holds can be named that way, and a sealed
+ * Only a value one of this house's automations or aliases already holds can be named that way, and a sealed
  * value a client sends as it is - copied out of a backup, say - is refused: otherwise an HTTP
  * request action could be made to send any secret the installation keeps to any address.
  */
@@ -50,7 +50,7 @@ function mapJson(node: unknown, visit: (object: Record<string, unknown>) => unkn
 /**
  * Masks every sealed value of a document, for it to leave the server.
  *
- * @param definition - An automation's document, or any part of one.
+ * @param definition - An automation's document, an alias's parts, or any part of either.
  * @returns A copy in which each reads `{ $sealed: true, ref }`.
  */
 export function maskSecrets<T>(definition: T): T {
@@ -60,19 +60,23 @@ export function maskSecrets<T>(definition: T): T {
 }
 
 /**
- * The sealed values the automations hold now, by the ref a masked copy names them with.
+ * The sealed values the automations and the aliases hold now, by the ref a masked copy names them
+ * with.
  *
  * @param db - The database.
  * @returns Each, by ref.
  */
 async function keptSecrets(db: Database): Promise<Map<string, SealedValue>> {
-  const rows = await db
-    .select({ definition: schema.registry.automations.definition })
-    .from(schema.registry.automations);
+  const [automations, aliases] = await Promise.all([
+    db
+      .select({ document: schema.registry.automations.definition })
+      .from(schema.registry.automations),
+    db.select({ document: schema.registry.aliases.parts }).from(schema.registry.aliases),
+  ]);
   const kept = new Map<string, SealedValue>();
 
-  for (const row of rows) {
-    mapJson(row.definition, (object) => {
+  for (const row of [...automations, ...aliases]) {
+    mapJson(row.document, (object) => {
       if (isSealed(object)) {
         kept.set(refOf(object.$sealed), object);
       }
@@ -88,7 +92,7 @@ async function keptSecrets(db: Database): Promise<Map<string, SealedValue>> {
  * Seals what a save sends: a typed Authorization header, and a masked one back to what it names.
  *
  * @param db - The database, to find the values masked ones name.
- * @param definition - An automation's document, or one block of it.
+ * @param definition - An automation's document, an alias's parts, or one block of either.
  * @param key - The installation's key.
  * @returns A copy fit to store, or to hand `core`.
  * @throws {ValidationError} When a sealed value is not one this house holds.
