@@ -90,7 +90,7 @@ export function TestNote(props: { readonly id: string }) {
   const house = useEditorHouse();
   const run = useTests((state) => state.run);
   const tag = useTests((state) => state.tags.get(id));
-  const isTracing = useEditor((state) => state.traceIndex !== null);
+  const isTracing = useEditor((state) => state.traceId !== null);
   const draft = useEditor((state) => state.draft);
 
   if (isTracing || tag === undefined || tag.outcome === 'testing' || tag.outcome === 'checked') {

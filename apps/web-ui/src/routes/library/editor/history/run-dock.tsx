@@ -47,9 +47,10 @@ export function RunDock<TRun extends EditorRun>(props: {
   readonly beside?: RefObject<HTMLElement | null>;
 }) {
   const { source, beside } = props;
-  const { runs } = source;
+  const { runs, isFetching } = source;
   const { t } = useTranslation();
-  const index = useEditorShell((state) => state.traceIndex);
+  const traceId = useEditorShell((state) => state.traceId);
+  const index = runs.findIndex((run) => run.id === traceId);
   const showRun = useEditorShell((state) => state.showRun);
   const isPanelOpen = useEditorShell(
     (state) => state.selectedId !== null || state.overlay !== null,
@@ -61,6 +62,14 @@ export function RunDock<TRun extends EditorRun>(props: {
   const [isSlim, setSlim] = useState(false);
   const [left, setLeft] = useState<number | null>(null);
   const [resized, setResized] = useState(0);
+  const isGone = traceId !== null && index === -1 && !isFetching;
+
+  // A run no longer among those read is not left drawn, with no way out of it.
+  useEffect(() => {
+    if (isGone) {
+      showRun(null);
+    }
+  }, [isGone, showRun]);
 
   useEffect(() => {
     /** Measures again once the window is resized. */
@@ -113,11 +122,20 @@ export function RunDock<TRun extends EditorRun>(props: {
     }
   }, [beside, isPanelOpen, panelWidth, isSlim, left, resized, index]);
 
-  const run = index === null ? undefined : runs[index];
+  const run = runs[index];
 
-  if (run === undefined || index === null) {
+  if (run === undefined) {
     return null;
   }
+
+  /**
+   * Draws a run beside the one drawn.
+   *
+   * @param at - Its place, 0 the newest.
+   */
+  const showAt = (at: number): void => {
+    showRun(runs[at]?.id ?? null);
+  };
 
   const outcome = source.outcomeOf(run);
   // The strip's window keeps the run shown inside it; the oldest at the left.
@@ -177,7 +195,7 @@ export function RunDock<TRun extends EditorRun>(props: {
           title={t('editor.trace.older', 'Older run')}
           disabled={index >= runs.length - 1}
           onClick={() => {
-            showRun(index + 1);
+            showAt(index + 1);
           }}
         >
           <AppIcon id="chevron-left" size={16} />
@@ -193,13 +211,7 @@ export function RunDock<TRun extends EditorRun>(props: {
             }))}
             slots={shown.length}
             currentId={run.id}
-            onPick={(id) => {
-              const picked = runs.findIndex((each) => each.id === id);
-
-              if (picked >= 0) {
-                showRun(picked);
-              }
-            }}
+            onPick={showRun}
           />
         )}
         <IconButton
@@ -207,7 +219,7 @@ export function RunDock<TRun extends EditorRun>(props: {
           title={t('editor.trace.newer', 'Newer run')}
           disabled={index === 0}
           onClick={() => {
-            showRun(index - 1);
+            showAt(index - 1);
           }}
         >
           <AppIcon id="chevron-right" size={16} />

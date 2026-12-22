@@ -27,6 +27,7 @@ export function useAutomationRunSource(automationId: string | undefined): RunSou
   return {
     runs,
     isPending: query.isPending,
+    isFetching: query.isFetching,
     hasMore: query.hasNextPage,
     isLoadingMore: query.isFetchingNextPage,
     /** Reads the next page. */
@@ -97,10 +98,9 @@ export function useAutomationRunSource(automationId: string | undefined): RunSou
      * What a run opens into.
      *
      * @param run - The run.
-     * @param index - Its place in the runs.
      * @returns The blocks it ran.
      */
-    detailOf: (run, index) => <RunDetail run={run} index={index} />,
+    detailOf: (run) => <RunDetail run={run} />,
     notSaved:
       automationId === undefined
         ? t('automationTree.history.notSaved', 'Not run yet: save the automation first.')

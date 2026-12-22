@@ -3,9 +3,10 @@
  * and one for each field of Details. Moving nothing but the order of the blocks is no change to
  * tell of: the grid puts them in rows whatever their order.
  */
-import { sceneMemberKey, type SceneMember } from '@nebulahome/contracts';
+import type { SceneMember } from '@nebulahome/contracts';
 
 import { blockIdOf } from '@/lib/block-ids';
+import { stableJson } from '@/lib/stable-json';
 import type { SceneDraft } from '@/library/scene-draft';
 import {
   changeReckoner,
@@ -36,7 +37,7 @@ const reckon = changeReckoner<SceneDraft, ChangedBlock, SceneField>({
       draft.members.map((member) => [
         blockIdOf(member),
         {
-          json: JSON.stringify([sceneMemberKey(member.target), member]),
+          json: stableJson(member),
           path: blockIdOf(member),
           block: { member },
         },

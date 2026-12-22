@@ -161,7 +161,7 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
   }, []);
 
   useLongPress(root, (id) => {
-    if (isPhone && store.getState().traceIndex === null) {
+    if (isPhone && store.getState().traceId === null) {
       store.getState().hold(id);
     }
   });
@@ -195,16 +195,22 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
     const chosen = [...ids].flatMap((each) => memberById(state.draft, each) ?? []);
     const isMissing = chosen.some((member) => !house.has(member.target));
 
-    return [
-      {
-        label: t('common.open', 'Open'),
-        icon: 'panel-right',
+    const open: MenuItem = {
+      label: t('common.open', 'Open'),
+      icon: 'panel-right',
 
-        /** Opens the block. */
-        onSelect: () => {
-          state.select(id);
-        },
+      /** Opens the block. */
+      onSelect: () => {
+        state.select(id);
       },
+    };
+
+    if (!actions.canWrite) {
+      return [open];
+    }
+
+    return [
+      open,
       {
         label: state.picked.has(id)
           ? t('sceneEditor.menu.unpick', 'Deselect')
@@ -219,7 +225,7 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
       {
         label: t('sceneEditor.foot.try', 'Try'),
         icon: 'play',
-        disabled: isMissing,
+        disabled: isMissing || !actions.canTry || state.sending !== null,
 
         /** Sends them now, saving nothing. */
         onSelect: () => {
@@ -285,14 +291,16 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
                 'Add entities, a room or a tag. Entities come in as they are now.',
               )}
             </p>
-            <Button
-              onClick={() => {
-                actions.add(null);
-              }}
-            >
-              <AppIcon id="plus" size={16} />
-              {t('sceneEditor.add', 'Add to the scene')}
-            </Button>
+            {actions.canWrite ? (
+              <Button
+                onClick={() => {
+                  actions.add(null);
+                }}
+              >
+                <AppIcon id="plus" size={16} />
+                {t('sceneEditor.add', 'Add to the scene')}
+              </Button>
+            ) : null}
           </div>
         ) : (
           <>
@@ -306,17 +314,19 @@ export function SceneGrid(props: { readonly ref: Ref<SceneGridHandle> }) {
                 onMenu={onMenu}
               />
             ))}
-            <button
-              type="button"
-              data-flip="add"
-              className="flex h-11.5 shrink-0 items-center justify-center gap-2 rounded-inner border border-dashed border-border-strong text-ui text-foreground-muted transition-colors hover:border-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
-              onClick={() => {
-                actions.add(null);
-              }}
-            >
-              <AppIcon id="plus" size={15} className="text-primary" />
-              {t('sceneEditor.add', 'Add to the scene')}
-            </button>
+            {actions.canWrite ? (
+              <button
+                type="button"
+                data-flip="add"
+                className="flex h-11.5 shrink-0 items-center justify-center gap-2 rounded-inner border border-dashed border-border-strong text-ui text-foreground-muted transition-colors hover:border-foreground-subtle hover:text-foreground focus-visible:shadow-focus focus-visible:outline-none"
+                onClick={() => {
+                  actions.add(null);
+                }}
+              >
+                <AppIcon id="plus" size={15} className="text-primary" />
+                {t('sceneEditor.add', 'Add to the scene')}
+              </button>
+            ) : null}
           </>
         )}
       </div>

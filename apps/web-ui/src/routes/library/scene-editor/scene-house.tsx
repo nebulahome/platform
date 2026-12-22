@@ -27,6 +27,7 @@ import {
   useTargetDirectory,
   type TargetDirectory,
 } from '@/routes/library/targets/use-target-directory';
+import { useAreas } from '@/routes/library/use-areas';
 
 /** The house, and what is asked of it. */
 export type SceneHouse = Omit<TargetDirectory, 'readings'> & {
@@ -38,7 +39,7 @@ export type SceneHouse = Omit<TargetDirectory, 'readings'> & {
   /** The entities a block stands for; none for one that is missing. */
   readonly entitiesOf: (target: SceneTarget) => readonly EntityView[];
 
-  /** Whether what a block names is in the house; true while the house is still being read. */
+  /** Whether what a block names is in the house; true too while that cannot be told. */
   readonly has: (target: SceneTarget) => boolean;
 
   /** An entity's state now. */
@@ -49,10 +50,14 @@ export type SceneHouse = Omit<TargetDirectory, 'readings'> & {
  * Answers what the editor asks of a directory.
  *
  * @param directory - What was read.
+ * @param isUnread - Whether some of it is not read yet, or could not be: nothing is missing then.
  * @returns The house.
  */
-export function sceneHouseOf(directory: Omit<TargetDirectory, 'readings'>): SceneHouse {
-  const { entities, devices, areas, tags, house, isPending } = directory;
+export function sceneHouseOf(
+  directory: Omit<TargetDirectory, 'readings'>,
+  isUnread = directory.isPending,
+): SceneHouse {
+  const { entities, devices, areas, tags, house } = directory;
   const entityById = new Map<string, EntityView>(entities.map((each) => [each.entityId, each]));
   // A device by its id, and by each entity it holds: one of a package's or a derived one names no
   // device as its source.
@@ -114,7 +119,7 @@ export function sceneHouseOf(directory: Omit<TargetDirectory, 'readings'>): Scen
      * @returns False for something gone.
      */
     has: (target) =>
-      isPending ||
+      isUnread ||
       (target.kind === 'entity'
         ? entityById.has(target.entityId)
         : target.kind === 'area'
@@ -143,11 +148,14 @@ const SceneHouseContext = createContext<SceneHouse | null>(null);
  */
 export function SceneHouseProvider(props: { readonly children: ReactNode }) {
   const { entities, devices, areas, tags, icons, house, isPending, error } = useTargetDirectory();
+  const rooms = useAreas();
+  const isUnread = isPending || error !== null || rooms.isPending || rooms.isError;
 
   // The readings are left out: they change several times a second.
   const value = useMemo(
-    () => sceneHouseOf({ entities, devices, areas, tags, icons, house, isPending, error }),
-    [entities, devices, areas, tags, icons, house, isPending, error],
+    () =>
+      sceneHouseOf({ entities, devices, areas, tags, icons, house, isPending, error }, isUnread),
+    [entities, devices, areas, tags, icons, house, isPending, error, isUnread],
   );
 
   return <SceneHouseContext value={value}>{props.children}</SceneHouseContext>;

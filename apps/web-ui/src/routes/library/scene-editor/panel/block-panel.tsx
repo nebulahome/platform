@@ -12,6 +12,7 @@ import {
   isAlreadySo,
   isOffStep,
   SCENE_SETTINGS,
+  sceneMemberKey,
   sceneSettingOf,
   type CapabilityState,
   type CommandStep,
@@ -331,7 +332,8 @@ function Settings(props: SettingsProps) {
   const shown = isSeveral ? set.filter((key) => taken.includes(key)) : set;
   const [only] = entities;
   const isGroup = isSeveral || members[0]?.target.kind !== 'entity';
-  const hasKept = isOff && [...ids].some((id) => (kept.get(id)?.length ?? 0) > 1);
+  const hasKept =
+    isOff && members.some(({ target }) => (kept.get(sceneMemberKey(target))?.length ?? 0) > 1);
   const subject = common ?? only;
 
   if (subject === undefined) {
@@ -542,8 +544,12 @@ export function BlockFoot(props: BlocksProps) {
         label={
           isTrying ? t('sceneEditor.foot.trying', 'Trying…') : t('sceneEditor.foot.try', 'Try')
         }
-        title={t('sceneEditor.foot.tryTitle', 'Send only this to the house, now')}
-        disabled={isMissing || sending !== null}
+        title={
+          actions.canTry
+            ? t('sceneEditor.foot.tryTitle', 'Send only this to the house, now')
+            : t('sceneEditor.apply.denied', 'You may not apply scenes')
+        }
+        disabled={isMissing || sending !== null || !actions.canTry}
         isBusy={isTrying}
         onPress={() => {
           actions.tryBlocks(ids);

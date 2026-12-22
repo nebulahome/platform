@@ -170,7 +170,7 @@ export function SceneCard(props: SceneCardProps) {
   const scene = data.sceneById.get(card.sceneId);
   const title =
     card.title ?? scene?.name ?? t('dashboard.cards.sceneCard.sceneNotFound', 'Scene not found');
-  // When it was applied from this card: the scene itself does not say when it last was.
+  // When it was applied from this card, since the page was opened.
   const [appliedAt, setAppliedAt] = useState<Date | null>(null);
   const apply = useMutation({
     /**

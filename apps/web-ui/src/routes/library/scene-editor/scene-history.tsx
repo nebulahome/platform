@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import type { SceneMember, SceneRun, SceneRunResult } from '@nebulahome/contracts';
 import { AppIcon, Button, Note, type RunStripRun, type StatusDotTone } from '@nebulahome/ui';
 
+import { useSession } from '@/auth/session-store';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { fetchSceneRuns, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { namesText } from '@/library/scene-apply-toast';
@@ -91,13 +92,12 @@ export function startedLine(run: Pick<SceneRun, 'startedBy' | 'startedByName'>):
 /**
  * What a time opens into: who did not answer and why, how many did, and Show on the grid.
  *
- * @param props - The time and its place.
+ * @param props - The time.
  * @param props.run - The time.
- * @param props.index - Its place, 0 the newest.
  * @returns The content.
  */
-function RunDetail(props: { readonly run: SceneRun; readonly index: number }) {
-  const { run, index } = props;
+function RunDetail(props: { readonly run: SceneRun }) {
+  const { run } = props;
   const { t } = useTranslation();
   const house = useSceneHouse();
   const showRun = useScene((state) => state.showRun);
@@ -164,7 +164,7 @@ function RunDetail(props: { readonly run: SceneRun; readonly index: number }) {
         size="compact"
         className="self-start"
         onClick={() => {
-          showRun(index);
+          showRun(run.id);
         }}
       >
         <AppIcon id="layout-grid" size={14} />
@@ -185,9 +185,10 @@ function RunDetail(props: { readonly run: SceneRun; readonly index: number }) {
  */
 export function useSceneRunSource(sceneId: string | undefined): RunSource<SceneHistoryRun> {
   const { t } = useTranslation();
+  const canRead = useSession((state) => state.can('history:read'));
   const query = useInfiniteQuery({
     queryKey: [...LIBRARY_QUERY_KEYS.scenes, sceneId ?? 'new', 'runs'],
-    enabled: sceneId !== undefined,
+    enabled: sceneId !== undefined && canRead,
     initialPageParam: undefined as string | undefined,
 
     /**
@@ -230,6 +231,7 @@ export function useSceneRunSource(sceneId: string | undefined): RunSource<SceneH
   return {
     runs,
     isPending: query.isPending,
+    isFetching: query.isFetching,
     hasMore: query.hasNextPage,
     isLoadingMore: query.isFetchingNextPage,
 
@@ -318,12 +320,12 @@ export function useSceneRunSource(sceneId: string | undefined): RunSource<SceneH
      *
      * @param entry - The time.
      * @param entry.run - The run itself.
-     * @param index - Its place.
      * @returns The content.
      */
-    detailOf: ({ run }, index) => <RunDetail run={run} index={index} />,
-    notSaved:
-      sceneId === undefined
+    detailOf: ({ run }) => <RunDetail run={run} />,
+    notSaved: !canRead
+      ? t('sceneEditor.history.denied', 'You may not read history')
+      : sceneId === undefined
         ? t('sceneEditor.history.notSaved', 'Not applied yet: save the scene first.')
         : undefined,
   };

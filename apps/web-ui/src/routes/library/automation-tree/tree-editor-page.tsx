@@ -92,12 +92,15 @@ import {
 } from '@/routes/library/automation-tree/tree-context';
 import { useTreeView, VIEW_MS, ZOOM } from '@/routes/library/automation-tree/tree-view';
 import { BlockPickerDialog } from '@/routes/library/block-picker-dialog';
-import { isDirty } from '@/routes/library/editor/document-store';
+import { isDirty, isSameDocument } from '@/routes/library/editor/document-store';
 import { RunDock } from '@/routes/library/editor/history/run-dock';
 import { RunTraceContext } from '@/routes/library/editor/history/run-trace';
 import { ImportDialog } from '@/routes/library/editor/import-dialog';
 import { useLeaveGuard } from '@/routes/library/editor/leave-guard';
 import { useEditorShortcuts } from '@/routes/library/editor/shortcuts';
+import { undoAction } from '@/routes/library/editor/undo-action';
+import { useEditorKey, type KeptEditor } from '@/routes/library/editor/use-editor-key';
+import { useOneAtATime } from '@/routes/library/editor/use-one-at-a-time';
 import { useSavedNote } from '@/routes/library/editor/use-saved-note';
 import {
   ACTION_CHOICE_GROUPS,
@@ -158,14 +161,11 @@ function newStore(starterKey: StarterKey | undefined, untitled: string): EditorS
  */
 export function TreeEditorPage() {
   const { automationId } = useParams();
-
-  // A new automation's first save gives it an address; the editor stays the same one through it.
-  const [created, setCreated] = useState<string | null>(null);
-  const key = automationId === undefined || automationId === created ? 'new' : automationId;
+  const key = useEditorKey(automationId);
 
   return (
     <EditorHouseProvider>
-      <EditorLoader key={key} automationId={automationId} onCreated={setCreated} />
+      <EditorLoader key={key} editorKey={key} automationId={automationId} />
     </EditorHouseProvider>
   );
 }
@@ -173,16 +173,16 @@ export function TreeEditorPage() {
 /**
  * Reads the automation, then opens the editor on it.
  *
- * @param props - Which automation, and what to call once a new one is saved.
+ * @param props - Which automation.
  * @param props.automationId - Its id; undefined for a new one.
- * @param props.onCreated - Called with a new automation's id once it is saved.
+ * @param props.editorKey - The editor's key, handed to the address a first save gives.
  * @returns The editor, or where it stands while it is read.
  */
 function EditorLoader(props: {
   readonly automationId: string | undefined;
-  readonly onCreated: (id: string) => void;
+  readonly editorKey: string;
 }) {
-  const { automationId, onCreated } = props;
+  const { automationId, editorKey } = props;
   const { t } = useTranslation();
   const location = useLocation();
   const entry = (location.state ?? {}) as EntryState;
@@ -243,7 +243,7 @@ function EditorLoader(props: {
         ) : (
           <EditorStoreProvider store={store}>
             <ReactFlowProvider>
-              <Editor automationId={automationId} saved={existing.data} onCreated={onCreated} />
+              <Editor automationId={automationId} saved={existing.data} editorKey={editorKey} />
             </ReactFlowProvider>
           </EditorStoreProvider>
         )}
@@ -259,7 +259,8 @@ type EditorProps = {
   /** The automation as it was read; undefined for a new one. */
   readonly saved: AutomationView | undefined;
 
-  readonly onCreated: (id: string) => void;
+  /** The editor's key, handed to the address a first save gives. */
+  readonly editorKey: string;
 };
 
 /**
@@ -269,7 +270,7 @@ type EditorProps = {
  * @returns The canvas, the islands and the save bar.
  */
 function Editor(props: EditorProps) {
-  const { saved, onCreated } = props;
+  const { saved, editorKey } = props;
   const { t } = useTranslation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -316,10 +317,10 @@ function Editor(props: EditorProps) {
 
   // The view starts once the start card is measured, and the tree under it laid out.
   const isHome = useRef(false);
-  const traceIndex = useEditor((state) => state.traceIndex);
+  const traceId = useEditor((state) => state.traceId);
   const editorView = useEditor((state) => state.view);
   const source = useAutomationRunSource(automationId);
-  const tracedRun = traceIndex === null ? undefined : source.runs[traceIndex];
+  const tracedRun = source.runs.find((run) => run.id === traceId);
   const trace = useMemo(
     () => (tracedRun === undefined ? null : traceOf(tracedRun, draft)),
     [tracedRun, draft],
@@ -354,7 +355,7 @@ function Editor(props: EditorProps) {
   const wasTracing = useRef(false);
 
   useEffect(() => {
-    const isTracing = traceIndex !== null;
+    const isTracing = traceId !== null;
 
     if (isTracing && !wasTracing.current && startHeight !== null) {
       store.getState().openOverlay(isPhone ? null : 'history');
@@ -362,7 +363,7 @@ function Editor(props: EditorProps) {
     }
 
     wasTracing.current = isTracing && startHeight !== null;
-  }, [traceIndex, startHeight, store, traceView, isPhone]);
+  }, [traceId, startHeight, store, traceView, isPhone]);
 
   // A block selected comes into sight: a node of the Then, or the start card holding the row.
   useEffect(() => {
@@ -478,7 +479,7 @@ function Editor(props: EditorProps) {
   /**
    * Validates the document and saves it: created the first time, changed after.
    */
-  const save = useCallback(async (): Promise<boolean> => {
+  const saveOnce = useCallback(async (): Promise<boolean> => {
     // What is saved is what is on the page, code just typed included.
     if (!applyCode()) {
       return false;
@@ -535,12 +536,11 @@ function Editor(props: EditorProps) {
 
       const synced = carryDraftBlockIds(current, draftFrom(answer));
 
-      if (JSON.stringify(store.getState().draft) === JSON.stringify(current)) {
+      if (isSameDocument(store.getState().draft, current)) {
         const { selectedId: currentSelectedId } = store.getState();
 
         store.setState({
           draft: synced,
-          saved: JSON.stringify(synced),
           savedDraft: synced,
           ...(currentSelectedId !== null && findBlock(synced, currentSelectedId) === null
             ? { selectedId: null }
@@ -558,9 +558,13 @@ function Editor(props: EditorProps) {
       showSaved();
 
       if (automationId === undefined) {
+        // The versions Undo goes back to were made before it had a key.
+        store.getState().revise((version) => ({ ...version, key: answer.key }));
         setAutomationId(answer.id);
-        onCreated(answer.id);
-        void navigate(`/automations/${answer.id}`, { replace: true });
+        void navigate(`/automations/${answer.id}`, {
+          replace: true,
+          state: { editorKey } satisfies KeptEditor,
+        });
       }
 
       return true;
@@ -574,7 +578,8 @@ function Editor(props: EditorProps) {
     } finally {
       setSaving(false);
     }
-  }, [applyCode, automationId, navigate, onCreated, queryClient, showSaved, store, t]);
+  }, [applyCode, automationId, editorKey, navigate, queryClient, showSaved, store, t]);
+  const save = useOneAtATime(saveOnce);
 
   /**
    * Runs the automation now; with changes not saved yet, it saves them first, so what runs is
@@ -598,13 +603,7 @@ function Editor(props: EditorProps) {
     toast.info({
       title: t('automationTree.save.discarded', 'Discarded'),
       message: t('automationTree.save.discardedNote', 'Reverted to saved version.'),
-      action: {
-        label: t('common.undo', 'Undo'),
-        /** Brings the changes back. */
-        onSelect: () => {
-          store.getState().undo();
-        },
-      },
+      action: undoAction(store),
     });
   };
 
@@ -881,8 +880,8 @@ function Editor(props: EditorProps) {
               {...importWords(imported, t)}
               onFile={readFile}
               onApply={(way) => {
-                if (imported === null) {
-                  return '';
+                if (imported === null || !applyCode()) {
+                  return null;
                 }
 
                 const read = draftFrom(imported);

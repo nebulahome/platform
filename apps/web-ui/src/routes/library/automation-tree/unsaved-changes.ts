@@ -10,6 +10,7 @@
 import { forEachBlock } from '@nebulahome/contracts';
 
 import { blockIdOf } from '@/lib/block-ids';
+import { stableJson } from '@/lib/stable-json';
 import type { AutomationDraft } from '@/library/automation-draft';
 import type { BlockFamily } from '@/library/block-path';
 import { useEditor } from '@/routes/library/automation-tree/editor-store';
@@ -63,7 +64,7 @@ function ownContent(block: object): string {
     }
   }
 
-  return JSON.stringify(own);
+  return stableJson(own);
 }
 
 /**

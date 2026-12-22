@@ -6,6 +6,12 @@ import { createContext, useContext } from 'react';
 
 /** The actions; each is for the blocks given, by id. */
 export type SceneActions = {
+  /** Whether the scene is this person's to change; if not, it is only shown. */
+  readonly canWrite: boolean;
+
+  /** Whether they may send a part of it to the house. */
+  readonly canTry: boolean;
+
   /** Sends them to the house as they stand, saving nothing. */
   readonly tryBlocks: (ids: ReadonlySet<string>) => void;
 

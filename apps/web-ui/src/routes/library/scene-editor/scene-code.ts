@@ -89,14 +89,11 @@ export function useSceneCode(): CodeSwitch {
 
             /** Puts it in the scene. */
             apply: () => {
-              store.getState().edit(
-                (draft) => ({
-                  ...draft,
-                  onFailure: check.scene.onFailure,
-                  members: carryMemberIds(draft.members, check.scene.members),
-                }),
-                { select: null },
-              );
+              store.getState().edit((draft) => ({
+                ...draft,
+                onFailure: check.scene.onFailure,
+                members: carryMemberIds(draft.members, check.scene.members),
+              }));
             },
           }
         : check;

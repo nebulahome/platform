@@ -135,7 +135,7 @@ export function ActionsIsland(props: ActionsIslandProps) {
   const isDeveloper =
     settings.data?.items.find((item) => item.key === DEVELOPER_MODE)?.value === true;
   const isPhone = useIsPhone();
-  const isTracing = useEditorShell((state) => state.traceIndex !== null);
+  const isTracing = useEditorShell((state) => state.traceId !== null);
   const island = useRef<HTMLDivElement>(null);
   const isSavedShown = isJustSaved && !hasChanges;
 

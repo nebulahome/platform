@@ -111,7 +111,8 @@ export function useEditorShortcuts(keys: EditorKeys): void {
       if (isMod && key === 's') {
         event.preventDefault();
 
-        if (isDirty(state)) {
+        // A key held down saves once.
+        if (isDirty(state) && !event.repeat) {
           onSave();
         }
 

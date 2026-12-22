@@ -24,13 +24,12 @@ const SHOWN_MEMBER_ISSUES = 5;
  * What a run's row opens into: the last blocks it ran, why it failed or was skipped, and Show on
  * the tree.
  *
- * @param props - The run and its place in the runs.
+ * @param props - The run.
  * @param props.run - The run.
- * @param props.index - Its place, 0 the newest.
  * @returns The content.
  */
-export function RunDetail(props: { readonly run: AutomationRun; readonly index: number }) {
-  const { run, index } = props;
+export function RunDetail(props: { readonly run: AutomationRun }) {
+  const { run } = props;
   const { t } = useTranslation();
   const house = useEditorHouse();
   const draft = useEditor((state) => state.draft);
@@ -83,7 +82,7 @@ export function RunDetail(props: { readonly run: AutomationRun; readonly index: 
                 </BlockStatus>
               }
               onSelect={() => {
-                showRun(index);
+                showRun(run.id);
               }}
             />
             {shownIssues.length === 0 ? null : (
@@ -129,7 +128,7 @@ export function RunDetail(props: { readonly run: AutomationRun; readonly index: 
         size="compact"
         className="self-start"
         onClick={() => {
-          showRun(index);
+          showRun(run.id);
         }}
       >
         <AppIcon id="workflow" size={14} />

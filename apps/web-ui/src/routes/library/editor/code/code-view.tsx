@@ -42,6 +42,9 @@ export type CodeViewProps = {
 
   /** "Matches tree". */
   readonly sameWords: string;
+
+  /** Whether it is only to be read: the document is not this person's to change. */
+  readonly isReadOnly?: boolean;
 };
 
 /**
@@ -80,7 +83,17 @@ function CodeCard(
     readonly onLeft: () => void;
   },
 ) {
-  const { toCode, check, fileName, label, changedWords, sameWords, isLeaving, onLeft } = props;
+  const {
+    toCode,
+    check,
+    fileName,
+    label,
+    changedWords,
+    sameWords,
+    isReadOnly = false,
+    isLeaving,
+    onLeft,
+  } = props;
   const { t } = useTranslation();
   const codeText = useEditorShell((state) => state.codeText);
   const selectedId = useEditorShell((state) => state.selectedId);
@@ -216,10 +229,12 @@ function CodeCard(
             <AppIcon id={read.ok ? 'check' : 'circle-x'} size={14} />
             {read.ok ? t('editor.code.valid', 'Valid') : t('editor.code.problem', 'Problem')}
           </span>
-          <Button variant="bare" size="compact" onClick={format}>
-            <AppIcon id="wand-sparkles" size={14} />
-            {t('editor.code.format', 'Format')}
-          </Button>
+          {isReadOnly ? null : (
+            <Button variant="bare" size="compact" onClick={format}>
+              <AppIcon id="wand-sparkles" size={14} />
+              {t('editor.code.format', 'Format')}
+            </Button>
+          )}
           <Button variant="ghost" size="compact" onClick={copy}>
             <AppIcon id="copy" size={14} />
             {t('editor.code.copy', 'Copy')}
@@ -231,6 +246,7 @@ function CodeCard(
             value={text}
             onChange={change}
             label={label}
+            isReadOnly={isReadOnly}
             band={lines === undefined ? null : [lines[0] + 1, lines[1] + 1]}
             onCursor={(line, column) => {
               setCursor({ line, column });

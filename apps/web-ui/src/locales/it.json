@@ -5428,6 +5428,10 @@
       "saved": "Salvata",
       "view": "Vista",
       "redo": "Ripeti"
+    },
+    "undo": {
+      "newer": "Ci sono modifiche più recenti",
+      "newerNote": "Annulla, in alto, le toglie una alla volta."
     }
   },
   "entity": {
@@ -12846,7 +12850,8 @@
       "putBack_other": "{{count}} entità rimesse com’erano",
       "well_one": "{{count}} entità impostata",
       "well_many": "{{count}} entità impostate",
-      "well_other": "{{count}} entità impostate"
+      "well_other": "{{count}} entità impostate",
+      "denied": "Non puoi leggere la cronologia"
     },
     "mark": {
       "silent": "Non ha risposto",
@@ -12911,6 +12916,10 @@
     "removed_other": "{{who}}: rimosse",
     "hold": {
       "label": "Scelta"
+    },
+    "full": {
+      "title": "La scena è piena",
+      "note": "Contiene al massimo {{max}} blocchi."
     }
   }
 }

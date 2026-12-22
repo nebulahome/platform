@@ -119,6 +119,11 @@ export function useSceneSend(): SceneSend {
 
       /** Sends it: the first time, and from Try again. */
       const send = (): void => {
+        // One send at a time: the marks and the light on the blocks are of one.
+        if (store.getState().sending !== null) {
+          return;
+        }
+
         start(members, 'apply');
         applyScene(sceneId)
           .then(async (run) => {
@@ -140,10 +145,11 @@ export function useSceneSend(): SceneSend {
 
   const tryBlocks = useCallback(
     (ids: ReadonlySet<string>): void => {
-      const { members } = store.getState().draft;
+      const { draft, sending } = store.getState();
+      const { members } = draft;
       const chosen = members.filter((member) => ids.has(blockIdOf(member)));
 
-      if (chosen.length === 0) {
+      if (chosen.length === 0 || sending !== null) {
         return;
       }
 

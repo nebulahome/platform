@@ -55,8 +55,8 @@ export type EditorEntry = {
   /** Where it grows from. */
   readonly morphFrom: MorphRect;
 
-  /** The run to draw on the tree: 0 is the newest. */
-  readonly showRun?: number;
+  /** The run to draw on the tree. */
+  readonly showRun?: string;
 
   /** The panel it opens with. */
   readonly overlay?: 'history';
@@ -396,7 +396,8 @@ function LastRun(props: LastRunProps): ReactNode {
     );
   }
 
-  const outcome = runOutcome(automation.lastRun.result);
+  const { id, result, time } = automation.lastRun;
+  const outcome = runOutcome(result);
 
   return (
     <Button
@@ -405,12 +406,12 @@ function LastRun(props: LastRunProps): ReactNode {
       className={cn('-ml-2 max-w-full px-2', outcome.tone === 'danger' ? 'text-danger' : undefined)}
       title={t('library.automationRow.showThisRun', 'Show run on tree')}
       onClick={() => {
-        onOpen({ showRun: 0 });
+        onOpen({ showRun: id });
       }}
     >
       <StatusDot isBare tone={outcome.tone} title={outcome.label} />
       <span className="truncate tabular">
-        {outcome.label} · {runDayTime(automation.lastRun.time)}
+        {outcome.label} · {runDayTime(time)}
       </span>
     </Button>
   );

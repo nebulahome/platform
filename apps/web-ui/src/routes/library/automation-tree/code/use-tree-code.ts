@@ -36,15 +36,13 @@ export function useTreeCode(): CodeSwitch {
         ok: true,
         /** Puts the definition in the draft. */
         apply: () => {
-          store.getState().edit(
-            (draft) =>
-              carryDraftBlockIds(draft, {
-                ...draft,
-                triggers: structuredClone(definition.triggers),
-                if: structuredClone(definition.if ?? []),
-                then: structuredClone(definition.then),
-              }),
-            { select: null },
+          store.getState().edit((draft) =>
+            carryDraftBlockIds(draft, {
+              ...draft,
+              triggers: structuredClone(definition.triggers),
+              if: structuredClone(definition.if ?? []),
+              then: structuredClone(definition.then),
+            }),
           );
         },
       };

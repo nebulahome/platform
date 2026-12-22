@@ -24,6 +24,7 @@ import {
 import { ColorPicker } from '@/components/color-picker';
 import { colourName, LAMP_COLOURS } from '@/components/lamp-color-card';
 import { text } from '@/i18n/messages';
+import { stableJson } from '@/lib/stable-json';
 import {
   hsColor,
   kelvinRangeOf,
@@ -35,12 +36,7 @@ import {
 import { temperatureText } from '@/library/reading-format';
 import { OneOf } from '@/routes/library/automation-tree/panel/fields/one-of';
 import { cardDef } from '@/routes/library/set-entity/cards';
-import {
-  choiceId,
-  choiceLabel,
-  choicesOf,
-  settingLabel,
-} from '@/routes/library/set-entity/setting-choices';
+import { choiceLabel, choicesOf, settingLabel } from '@/routes/library/set-entity/setting-choices';
 import type { SettingValue } from '@/routes/library/set-entity/setting-value';
 import { numberIn, percent } from '@/routes/library/set-entity/setting-words';
 
@@ -433,9 +429,9 @@ function ChoiceRow(props: RowKindProps) {
   const { settingKey, value, entity, frame, label, mixed, onChange } = props;
   const [step] = value.steps;
   const choices = choicesOf(settingKey, entity) ?? [];
-  const chosen = mixed !== null || step === undefined ? '' : choiceId(step.params);
+  const chosen = mixed !== null || step === undefined ? '' : stableJson(step.params);
   const options = choices.map((choice) => ({
-    value: choiceId(choice.params),
+    value: stableJson(choice.params),
     label: choice.label,
   }));
 
@@ -445,7 +441,7 @@ function ChoiceRow(props: RowKindProps) {
    * @param id - The choice.
    */
   const choose = (id: string): void => {
-    const choice = choices.find((each) => choiceId(each.params) === id);
+    const choice = choices.find((each) => stableJson(each.params) === id);
 
     if (choice !== undefined) {
       onChange({ capability: cardDef(settingKey).capability, params: choice.params });

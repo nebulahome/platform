@@ -34,6 +34,9 @@ export type CodeEditorProps = {
   readonly onChange: (value: string) => void;
   readonly label: string;
 
+  /** Whether it is only to be read; it does not change while the editor is open. */
+  readonly isReadOnly?: boolean;
+
   /** The selected block's first and last line, 1-based, or null for no band. */
   readonly band: readonly [first: number, last: number] | null;
 
@@ -169,6 +172,7 @@ export default function CodeEditor(props: CodeEditorProps) {
           syntaxHighlighting(HIGHLIGHT),
           bandField,
           keymap.of([...defaultKeymap, ...historyKeymap, indentWithTab]),
+          EditorState.readOnly.of(props.isReadOnly ?? false),
           EditorView.contentAttributes.of({ 'aria-label': props.label }),
           THEME,
           EditorView.updateListener.of((update) => {

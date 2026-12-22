@@ -292,7 +292,7 @@ describe('the tree editor', () => {
   });
 
   it('draws a run on the tree: what ran is Done', async () => {
-    openEditor({ showRun: 0 });
+    openEditor({ showRun: RUN.id });
 
     await waitFor(() => {
       expect(screen.getAllByText('Done').length).toBeGreaterThan(0);

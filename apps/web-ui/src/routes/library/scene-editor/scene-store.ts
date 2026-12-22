@@ -10,7 +10,7 @@
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
-import { isOffStep, type CommandStep } from '@nebulahome/contracts';
+import { isOffStep, sceneMemberKey, type CommandStep } from '@nebulahome/contracts';
 
 import { blockIdOf } from '@/lib/block-ids';
 import type { SceneDraft } from '@/library/scene-draft';
@@ -63,7 +63,7 @@ export type SceneState = DocumentState<SceneDraft> & {
   /** The rows folded, by domain. */
   readonly folded: ReadonlySet<string>;
 
-  /** What each block set before it was turned off, while the editor is open. */
+  /** What each block set before it was turned off, by what it stands for, while the editor is open. */
   readonly kept: KeptSteps;
 
   /** How the last send went, or how it is going. */
@@ -258,7 +258,7 @@ export function createSceneStore(draft: SceneDraft, saved: SceneDraft = draft): 
             const id = blockIdOf(member);
 
             if (ids.has(id) && !member.commands.some((each) => isOffStep(each))) {
-              next.set(id, member.commands);
+              next.set(sceneMemberKey(member.target), member.commands);
             }
           }
 

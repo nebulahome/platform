@@ -20,6 +20,7 @@ import {
   toggleEnabled,
 } from '@/routes/library/automation-tree/document-ops';
 import { useEditorStore } from '@/routes/library/automation-tree/editor-store';
+import { undoAction } from '@/routes/library/editor/undo-action';
 
 /** What can be done to a block, by its id. */
 export type BlockActions = {
@@ -160,13 +161,7 @@ export function useBlockActions(): BlockActions {
       toast.info({
         title: t('automationTree.block.removed', 'Removed'),
         message: `“${found.label}”`,
-        action: {
-          label: t('common.undo', 'Undo'),
-          /** Puts it back. */
-          onSelect: () => {
-            store.getState().undo();
-          },
-        },
+        action: undoAction(store),
       });
     },
   };

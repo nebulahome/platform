@@ -33,7 +33,7 @@ export const SceneRow = memo(function SceneRow(props: SceneRowProps) {
   const { row, owned, onOpen, onToggle, onMenu } = props;
   const { t } = useTranslation();
   const store = useSceneStore();
-  const { add } = useSceneActions();
+  const { add, canWrite } = useSceneActions();
   const ids = row.blocks.map((block) => block.id);
   const isFolded = useScene((state) => state.folded.has(row.domain));
   const chosen = useScene((state) => ids.filter((id) => state.picked.has(id)).length);
@@ -112,15 +112,17 @@ export const SceneRow = memo(function SceneRow(props: SceneRowProps) {
               : t('sceneEditor.row.selectAll', 'Select all')}
           </Button>
         ) : null}
-        <IconButton
-          className="max-sm:size-10"
-          label={t('sceneEditor.row.add', 'Add to {{kind}}', { kind: name })}
-          onClick={() => {
-            add(row.domain);
-          }}
-        >
-          <AppIcon id="plus" size={16} />
-        </IconButton>
+        {canWrite ? (
+          <IconButton
+            className="max-sm:size-10"
+            label={t('sceneEditor.row.add', 'Add to {{kind}}', { kind: name })}
+            onClick={() => {
+              add(row.domain);
+            }}
+          >
+            <AppIcon id="plus" size={16} />
+          </IconButton>
+        ) : null}
       </header>
       {/* Room inside for the rings, the corner marks and the second edge of a group. */}
       <div
