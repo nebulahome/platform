@@ -193,14 +193,14 @@ describe('an upload', () => {
         authorization: await bearer('backup:restore'),
         'content-type': 'application/octet-stream',
       },
-      payload: Buffer.from('ARCHIVE'),
+      payload: Buffer.from('NHBACKUP'),
     });
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({ name: 'mine.nhbk', isKept: true });
     expect(backupRequests.at(-1)).toMatchObject({
       method: 'ingest_upload',
-      payload: { locationId: LOCATION, fileName: 'mine.nhbk', text: 'ARCHIVE' },
+      payload: { locationId: LOCATION, fileName: 'mine.nhbk', text: 'NHBACKUP' },
     });
     expect(leftInTransfers()).toEqual([]);
   });
@@ -213,7 +213,7 @@ describe('an upload', () => {
         authorization: await bearer('backup:restore'),
         'content-type': 'application/octet-stream',
       },
-      payload: Readable.from([Buffer.from('ARCHIVE')]),
+      payload: Readable.from([Buffer.from('NHBACKUP')]),
     });
 
     expect(response.statusCode).toBe(411);
@@ -245,7 +245,7 @@ describe('an upload', () => {
         authorization: await bearer('backup:restore'),
         'content-type': 'application/octet-stream',
       },
-      payload: Buffer.from('ARCHIVE'),
+      payload: Buffer.from('NHBACKUP'),
     });
 
     disk.room = null;
@@ -262,8 +262,8 @@ describe('an upload', () => {
       'content-type': 'application/octet-stream',
     };
     const [first, second] = await Promise.all([
-      server.inject({ method: 'PUT', url, headers, payload: Buffer.from('ARCHIVE') }),
-      server.inject({ method: 'PUT', url, headers, payload: Buffer.from('ARCHIVE') }),
+      server.inject({ method: 'PUT', url, headers, payload: Buffer.from('NHBACKUP') }),
+      server.inject({ method: 'PUT', url, headers, payload: Buffer.from('NHBACKUP') }),
     ]);
     const refused = [first, second].find((response) => response.statusCode !== 200);
 
@@ -272,7 +272,7 @@ describe('an upload', () => {
 
     // And the next one after it.
     expect(
-      (await server.inject({ method: 'PUT', url, headers, payload: Buffer.from('ARCHIVE') }))
+      (await server.inject({ method: 'PUT', url, headers, payload: Buffer.from('NHBACKUP') }))
         .statusCode,
     ).toBe(200);
   });
@@ -282,25 +282,84 @@ describe('an upload', () => {
   });
 
   it('stops a body longer than it declared, and removes what it wrote', async () => {
-    // Node's HTTP parser never passes more than Content-Length; this is the check behind it, which
-    // drops the connection rather than read on.
+    // Node's HTTP parser never passes more than Content-Length; this is the check behind it.
     const before = backupRequests.length;
-    const response = await server
-      .inject({
-        method: 'PUT',
-        url,
-        headers: {
-          authorization: await bearer('backup:restore'),
-          'content-type': 'application/octet-stream',
-          'content-length': '3',
-        },
-        payload: Readable.from([Buffer.from('ARCHIVE')]),
-      })
-      .catch((error: unknown) => error);
+    const response = await server.inject({
+      method: 'PUT',
+      url,
+      headers: {
+        authorization: await bearer('backup:restore'),
+        'content-type': 'application/octet-stream',
+        'content-length': '3',
+      },
+      payload: Readable.from([Buffer.from('NHBACKUP')]),
+    });
 
-    expect(response).toBeInstanceOf(Error);
+    expect(response.statusCode).toBe(400);
     await expect.poll(leftInTransfers).toEqual([]);
     expect(backupRequests.slice(before)).toEqual([]);
+  });
+
+  it('refuses what is no backup at its first bytes, and has room for the next', async () => {
+    const before = backupRequests.length;
+    const headers = {
+      authorization: await bearer('backup:restore'),
+      'content-type': 'application/octet-stream',
+    };
+    const refused = await server.inject({
+      method: 'PUT',
+      url,
+      headers: { ...headers, 'content-length': '2000' },
+      // The rest never comes: it is not waited for.
+      payload: Readable.from([Buffer.from('PK a zip')]),
+    });
+
+    expect(refused.statusCode).toBe(400);
+    expect(refused.json()).toMatchObject({ error: { details: { reason: 'not-a-backup' } } });
+    expect(backupRequests.slice(before)).toEqual([]);
+    expect(leftInTransfers()).toEqual([]);
+    expect(
+      (await server.inject({ method: 'PUT', url, headers, payload: Buffer.from('NHBACKUP') }))
+        .statusCode,
+    ).toBe(200);
+  });
+
+  it('lets go of one that stops arriving, so the next is not refused for ever', async () => {
+    const headers = {
+      authorization: await bearer('backup:restore'),
+      'content-type': 'application/octet-stream',
+    };
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+
+    try {
+      const stuck = new Readable({ read: () => undefined });
+      const upload = server
+        .inject({
+          method: 'PUT',
+          url,
+          headers: { ...headers, 'content-length': '2000' },
+          payload: stuck,
+        })
+        .catch((error: unknown) => error);
+
+      stuck.push(Buffer.from('NHBACKUP'));
+
+      while (leftInTransfers().length === 0) {
+        await new Promise((resolve) => setImmediate(resolve));
+      }
+
+      vi.advanceTimersByTime(60_000);
+      await upload;
+    } finally {
+      vi.useRealTimers();
+    }
+
+    await expect.poll(leftInTransfers).toEqual([]);
+    expect(
+      (await server.inject({ method: 'PUT', url, headers, payload: Buffer.from('NHBACKUP') }))
+        .statusCode,
+    ).toBe(200);
   });
 
   it('says why the backup service refused it, and removes the file', async () => {
@@ -311,7 +370,7 @@ describe('an upload', () => {
         authorization: await bearer('backup:restore'),
         'content-type': 'application/octet-stream',
       },
-      payload: Buffer.from('NOTHING'),
+      payload: Buffer.from('NHBACKUP'),
     });
 
     expect(response.statusCode).toBe(400);

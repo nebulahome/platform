@@ -26,20 +26,12 @@ import { Fragment, lazy, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
-import { SetupSteps } from '@nebulahome/ui';
-
 import { useSession, type SessionStatus } from '@/auth/session-store';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { setPathOpener } from '@/lib/open-path';
 import { AuthLayout } from '@/routes/auth-layout';
 import { ChangePasswordFooter, ChangePasswordForm } from '@/routes/change-password';
-import {
-  FIRST_RUN_STEP_COUNT,
-  FirstRunForm,
-  firstRunHeading,
-  firstRunSteps,
-  useFirstRunStep,
-} from '@/routes/first-run';
+import { FirstRun, useFirstRunFrame } from '@/routes/first-run';
 import { RETURN_TO_PARAM, safeReturnTo } from '@/routes/return-to';
 import { RequiresOwner, RequiresPermission } from '@/routes/settings/requires-permission';
 import { DEFAULT_SETTINGS_PAGE } from '@/routes/settings/settings-tree';
@@ -329,11 +321,11 @@ type Screen = {
   /** Optional eyebrow above the heading. */
   readonly eyebrow?: Message;
 
-  /** The heading on the card. */
-  readonly title: Message;
+  /** The heading on the card. The first run says its own, screen by screen. */
+  readonly title?: Message;
 
   /** The line under it. */
-  readonly subtitle: Message;
+  readonly subtitle?: Message;
 
   /** The form. */
   readonly form: ReactNode;
@@ -351,12 +343,7 @@ type Screen = {
 const SCREENS: Readonly<Record<UnauthenticatedStatus, Screen>> = {
   'setup-required': {
     path: '/setup',
-    title: defineMessage('auth.setup.title', 'Set up Nebula Home'),
-    subtitle: defineMessage(
-      'auth.setup.subtitle',
-      'This home has no accounts yet. The first one is yours, and it owns everything.',
-    ),
-    form: <FirstRunForm />,
+    form: <FirstRun />,
   },
   'signed-out': {
     path: '/sign-in',
@@ -508,9 +495,10 @@ export function SessionRoutes() {
   const isWaitingForApi = useSession((state) => state.isWaitingForApi);
   const pendingReturnTo = useSession((state) => state.pendingReturnTo);
   const clearPendingReturnTo = useSession((state) => state.clearPendingReturnTo);
-  const isHeld = useIntroHold(status !== 'starting');
+  const isIntroHeld = useIntroHold(status !== 'starting');
   const startPage = usePreferences((state) => state.startPage);
-  const setupStep = useFirstRunStep((state) => state.step);
+  const isIntro = status === 'starting' || isIntroHeld;
+  const firstRun = useFirstRunFrame(status, isIntro);
   const ssoView = useSsoCallbackStore((state) => state.view);
   const ssoProviderLabel = useSsoCallbackStore((state) => state.providerLabel);
   const location = useLocation();
@@ -520,34 +508,25 @@ export function SessionRoutes() {
   // language before. This component itself is not, so the session is not decided twice.
   const { t, i18n } = useTranslation();
 
-  useAddressFollowsSession(status, startPage, pendingReturnTo, clearPendingReturnTo);
+  // The account the first run made signs in at once; its last screen stays until somebody comes in.
+  const shown: SessionStatus = firstRun === null ? status : 'setup-required';
+
+  useAddressFollowsSession(shown, startPage, pendingReturnTo, clearPendingReturnTo);
 
   useEffect(() => {
     void initialise();
   }, [initialise]);
 
-  const screen = screenFor(status);
-  const isIntro = status === 'starting' || isHeld;
+  const screen = screenFor(shown);
 
   if (isIntro || screen !== undefined) {
-    // The first run is two steps in one card: the card is titled by the step, and the steps
-    // stand above it. The OIDC callback keeps the same frame while updating its outcome heading.
-    const isSetup = status === 'setup-required' && !isIntro;
+    // The first run titles the frame screen by screen. The OIDC callback keeps the same frame
+    // while updating its outcome heading.
     const isSsoCallback =
       status === 'signed-out' && !isIntro && location.pathname === SSO_CALLBACK_PATH;
-    const heading = isSetup
-      ? firstRunHeading(setupStep)
-      : isSsoCallback
-        ? ssoCallbackHeading(ssoView, ssoProviderLabel)
-        : undefined;
-    const eyebrow = isSetup
-      ? i18n.t('firstRun.stepOf', 'Step {{step}} of {{count}}', {
-          step: setupStep + 1,
-          count: FIRST_RUN_STEP_COUNT,
-        })
-      : isSsoCallback || screen?.eyebrow === undefined
-        ? undefined
-        : text(screen.eyebrow);
+    const heading = isSsoCallback ? ssoCallbackHeading(ssoView, ssoProviderLabel) : undefined;
+    const eyebrow =
+      isSsoCallback || screen?.eyebrow === undefined ? undefined : text(screen.eyebrow);
     const form = isSsoCallback ? <SsoCallback /> : screen?.form;
     const footer = isSsoCallback ? undefined : screen?.footer;
     const lead = isSsoCallback ? ssoCallbackLead(ssoView) : undefined;
@@ -560,12 +539,13 @@ export function SessionRoutes() {
           isWaitingForApi ? i18n.t('auth.waiting', 'Waiting for Nebula to answer…') : undefined
         }
         eyebrow={eyebrow}
-        title={heading?.title ?? (screen === undefined ? '' : text(screen.title))}
-        subtitle={heading?.subtitle ?? (screen === undefined ? '' : text(screen.subtitle))}
-        isWide={isSetup}
+        title={heading?.title ?? (screen?.title === undefined ? '' : text(screen.title))}
+        subtitle={
+          heading?.subtitle ?? (screen?.subtitle === undefined ? '' : text(screen.subtitle))
+        }
+        {...firstRun}
         {...(lead === undefined ? {} : { lead })}
         {...(headerAlign === undefined ? {} : { headerAlign })}
-        {...(isSetup ? { steps: <SetupSteps steps={firstRunSteps()} current={setupStep} /> } : {})}
         {...(footer === undefined ? {} : { footer })}
       >
         <Fragment key={i18n.language}>{form}</Fragment>

@@ -34,6 +34,7 @@ import {
   type BackupArchive,
   type BackupArchiveList,
   type BackupBrowseResult,
+  type BackupInspection,
   type BackupKeyFile,
   type BackupLocationTest,
   type BackupLocationTestResult,
@@ -78,6 +79,7 @@ import {
 import { takeBackup, destinationJson, type BackupJobOutcome } from './services/backup-job.js';
 import {
   archiveViews,
+  inspectArchive,
   listArchives,
   placeOf,
   unpluggedProblem,
@@ -98,7 +100,12 @@ import {
   type OnDisk,
 } from './services/estimates.js';
 import { checkLocation } from './services/location-test.js';
-import { recordRestore, restoreArchive, type RestoreOutcome } from './services/restore-job.js';
+import {
+  recordRestore,
+  restoreArchive,
+  type InstanceKeys,
+  type RestoreOutcome,
+} from './services/restore-job.js';
 import { S6Services } from './services/s6-services.js';
 import { ingestArchive } from './services/upload-job.js';
 import { mountProblem } from './transports/mount.js';
@@ -184,7 +191,9 @@ export class BackupService {
   readonly #layout: ReturnType<typeof resolveDataLayout>;
   readonly #s6Services: S6Services;
   readonly #estimates = new EstimateCache();
-  readonly #secretsKey: Buffer;
+
+  /** The instance keys: the start's, or those of the archive restored since. */
+  #instanceKeys: InstanceKeys;
   #key: BackupKey | null = null;
 
   /** The keys it had before a restore gave it another's, by id. */
@@ -225,7 +234,19 @@ export class BackupService {
     this.#now = options.now ?? ((): Date => new Date());
     this.#layout = resolveDataLayout(options.config);
     this.#s6Services = new S6Services(options.config.BACKUP_SERVICE_DIR);
-    this.#secretsKey = Buffer.from(options.config.NEBULA_SECRETS_KEY, 'hex');
+    this.#instanceKeys = {
+      secretsKey: options.config.NEBULA_SECRETS_KEY.toLowerCase(),
+      totpKey: options.config.API_TOTP_ENCRYPTION_KEY?.toLowerCase() ?? null,
+    };
+  }
+
+  /**
+   * The key the secrets in the database are sealed with.
+   *
+   * @returns The key.
+   */
+  get #secretsKey(): Buffer {
+    return Buffer.from(this.#instanceKeys.secretsKey, 'hex');
   }
 
   /**
@@ -275,14 +296,15 @@ export class BackupService {
 
     const interrupted = await interruptLeftoverRuns(this.#db, this.#now());
 
-    if (interrupted > 0) {
+    if (interrupted.length > 0) {
       this.#logger.warn(
-        { runs: interrupted },
+        { runs: interrupted.length },
         'Runs a previous process left unfinished were marked interrupted',
       );
     }
 
     const staging = path.join(this.#layout.backups, '.staging');
+    const cut = interrupted.find((run) => run.kind === 'restore');
 
     for (const entry of await readdir(staging).catch(() => [])) {
       const kept = path.join(staging, entry, 'previous');
@@ -311,6 +333,22 @@ export class BackupService {
 
     await this.reload();
     this.#subscriptions = subscriptions();
+
+    // Whoever waits on that restore - the page that started it, `api` that answers for it - would
+    // wait for ever: only the process that is gone could have said how it ended.
+    if (cut !== undefined) {
+      const kept = path.join(staging, `restore-${cut.id}`, 'previous');
+      const isSwitched = existsSync(kept);
+
+      this.#announce({
+        ...NORMAL,
+        runId: cut.id,
+        outcome: isSwitched ? 'manual' : 'failed',
+        message: isSwitched
+          ? `The backup service stopped while it switched to the restored data: the folders it replaced are in ${kept}`
+          : 'The backup service stopped during the restore, before anything was changed',
+      });
+    }
   }
 
   /** Stops the schedule and whatever backup is running. */
@@ -785,10 +823,7 @@ export class BackupService {
         platformVersion: this.#config.NEBULA_VERSION,
         key: this.#backupKey,
         secretsKey: this.#secretsKey,
-        instanceKeys: {
-          secretsKey: this.#config.NEBULA_SECRETS_KEY.toLowerCase(),
-          totpKey: this.#config.API_TOTP_ENCRYPTION_KEY?.toLowerCase() ?? null,
-        },
+        instanceKeys: this.#instanceKeys,
         open: this.#openDependencies,
         /**
          * Counts what is on disk.
@@ -1183,6 +1218,7 @@ export class BackupService {
    * @param request.locationId - Where it goes.
    * @param request.fileName - Its name on the owner's computer.
    * @param request.tempName - Its name in `cache/transfers/in/`.
+   * @param request.isReplacing - Whether it takes the place of one of the same name.
    * @param request.requestedBy - Who uploaded it.
    * @returns The archive, as the catalog has it.
    * @throws {ConflictError} When a run is on (`busy`), the location has it (`exists`) or no room
@@ -1195,6 +1231,7 @@ export class BackupService {
     readonly locationId: string;
     readonly fileName: string;
     readonly tempName: string;
+    readonly isReplacing: boolean;
     readonly requestedBy: Requester | null;
   }): Promise<BackupArchive> {
     this.#lock();
@@ -1417,6 +1454,16 @@ export class BackupService {
   }
 
   /**
+   * Says what an archive is from its first bytes.
+   *
+   * @param head - Them, in base64.
+   * @returns What its header says, and whether this machine could restore it.
+   */
+  public async inspect(head: string): Promise<BackupInspection> {
+    return inspectArchive(this.#catalog, Buffer.from(head, 'base64'));
+  }
+
+  /**
    * The key file, sealed with the instance's secrets key, as it crosses the bus.
    *
    * @returns The sealed text.
@@ -1433,6 +1480,7 @@ export class BackupService {
    * @param request.archiveName - Its name.
    * @param request.sealedKeyFile - The uploaded key file, sealed, when it needs another key.
    * @param request.takeSafetyBackup - Whether to back up what is here now, first.
+   * @param request.isFirstRun - Whether there is no account here yet.
    * @param request.requestedBy - Who asked.
    * @returns The run's id.
    */
@@ -1441,6 +1489,7 @@ export class BackupService {
     readonly archiveName: string;
     readonly sealedKeyFile?: string | undefined;
     readonly takeSafetyBackup: boolean;
+    readonly isFirstRun: boolean;
     readonly requestedBy: { readonly id: string } | null;
   }): Promise<string> {
     if (!this.#s6Services.isAvailable()) {
@@ -1512,6 +1561,7 @@ export class BackupService {
     };
 
     this.#active = active;
+    this.#announce({ ...NORMAL, runId, phase: active.phase, percent: 0 });
     this.#logger.info({ runId, archive: request.archiveName }, 'Restore started');
 
     void this.#runRestore(active, {
@@ -1520,6 +1570,7 @@ export class BackupService {
       archiveName: request.archiveName,
       uploadedKey,
       takeSafetyBackup: request.takeSafetyBackup,
+      isFirstRun: request.isFirstRun,
     })
       .catch(async (error: unknown) => {
         const failed: RestoreOutcome = {
@@ -1619,10 +1670,7 @@ export class BackupService {
         key: this.#backupKey,
         keyFor: this.#keyFor,
         secretsKey: this.#secretsKey,
-        currentKeys: {
-          secretsKey: this.#config.NEBULA_SECRETS_KEY.toLowerCase(),
-          totpKey: this.#config.API_TOTP_ENCRYPTION_KEY?.toLowerCase() ?? null,
-        },
+        currentKeys: this.#instanceKeys,
         open: this.#openDependencies,
         s6Services: this.#s6Services,
         managedContainers: {
@@ -1655,8 +1703,8 @@ export class BackupService {
           },
         },
         /**
-         * Keeps the restore's progress, and announces maintenance once the database is about to
-         * change.
+         * Keeps the restore's progress and announces it: as maintenance once the database is about
+         * to change.
          *
          * @param phase - What it does now.
          * @param percent - How far along.
@@ -1665,15 +1713,13 @@ export class BackupService {
           active.phase = phase;
           active.bytesDone = percent ?? active.bytesDone;
 
-          if (MAINTENANCE_PHASES.includes(phase)) {
-            this.#announce({
-              ...NORMAL,
-              state: 'restoring',
-              runId: active.runId,
-              phase,
-              percent,
-            });
-          }
+          this.#announce({
+            ...NORMAL,
+            state: MAINTENANCE_PHASES.includes(phase) ? 'restoring' : 'normal',
+            runId: active.runId,
+            phase,
+            percent,
+          });
         },
         /**
          * Announces a maintenance state.
@@ -1728,6 +1774,14 @@ export class BackupService {
       },
       request,
     );
+
+    // The other services read them as they started again: this one never stopped.
+    this.#instanceKeys = result.instanceKeys ?? this.#instanceKeys;
+
+    if (result.outcome === 'restored') {
+      // Of the locations there were. The settings are read again as the lock is let go.
+      this.#scanProblems.clear();
+    }
 
     await recordRestore(this.#db, active.runId, result, this.#now()).catch((error: unknown) => {
       this.#logger.error({ err: error }, 'The restore was not recorded');

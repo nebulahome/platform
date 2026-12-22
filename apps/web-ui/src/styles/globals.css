@@ -15,8 +15,44 @@
  * multiplied over it and desaturated, the stars inverted and faded out below the top 45%, and a
  * warm glow rising from under the card. The theme's two selectors, as `styles.css` uses them: a
  * choice made in the interface, and the system's preference for someone who made none.
+ *
+ * The first run's own stars (`routes/first-run/star-field.tsx`) take their colours from here too,
+ * as the three numbers of an `rgb()`.
  */
 @layer components {
+  .sky-star-field {
+    --sky-star: 232 235 255;
+    --sky-star-warm: 255 226 196;
+    --sky-star-cool: 188 202 255;
+  }
+
+  /*
+   * The first run goes a little further into the clouds at each step, and through them at the end.
+   * The clouds are what grows: the whole sky, drawn at a fraction over its size, shows a seam.
+   */
+  .sky-deep .sky-cloud {
+    scale: calc(1 + var(--sky-depth) * 0.035);
+    transition: scale 2200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sky-deep[data-leaving] {
+    scale: 1.5;
+    opacity: 0;
+    transition:
+      scale 950ms cubic-bezier(0.5, 0, 0.75, 0),
+      opacity 950ms ease-in;
+  }
+
+  [data-motion='reduced'] :is(.sky-deep, .sky-deep .sky-cloud) {
+    transition: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :root:not([data-motion='full']) :is(.sky-deep, .sky-deep .sky-cloud) {
+      transition: none;
+    }
+  }
+
   /* A cloud layer overhangs the screen by a tenth on each side, so its drift never shows an edge. */
   .sky-cloud {
     position: absolute;
@@ -41,6 +77,12 @@
 
   [data-theme='light'] .sky {
     background: linear-gradient(180deg, #dfe2fa 0%, #ebe6fb 34%, #f7ecf3 64%, #fde9db 100%);
+  }
+
+  [data-theme='light'] .sky-star-field {
+    --sky-star: 79 85 223;
+    --sky-star-warm: 79 85 223;
+    --sky-star-cool: 79 85 223;
   }
 
   [data-theme='light'] .sky-far {
@@ -85,6 +127,12 @@
   @media (prefers-color-scheme: light) {
     :root:not([data-theme='dark']) .sky {
       background: linear-gradient(180deg, #dfe2fa 0%, #ebe6fb 34%, #f7ecf3 64%, #fde9db 100%);
+    }
+
+    :root:not([data-theme='dark']) .sky-star-field {
+      --sky-star: 79 85 223;
+      --sky-star-warm: 79 85 223;
+      --sky-star-cool: 79 85 223;
     }
 
     :root:not([data-theme='dark']) .sky-far {

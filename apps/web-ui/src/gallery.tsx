@@ -78,7 +78,6 @@ import {
   SegmentBar,
   Segmented,
   SelectField,
-  SetupSteps,
   ShowOnly,
   SignalBars,
   Slider,
@@ -126,13 +125,8 @@ import { useRevealHighlight } from '@/lib/use-reveal-highlight';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { AuthLayout } from '@/routes/auth-layout';
 import { EnergyCard } from '@/routes/dashboard/cards/energy/energy-card';
-import {
-  FIRST_RUN_STEP_COUNT,
-  firstRunHeading,
-  firstRunSteps,
-  FirstRunForm,
-  useFirstRunStep,
-} from '@/routes/first-run';
+import { FirstRun, useFirstRunFrame } from '@/routes/first-run';
+import { useFirstRun, type FirstRunState } from '@/routes/first-run/store';
 import { AliasFormulaField } from '@/routes/library/alias-formula-field';
 import { rowsOf } from '@/routes/library/broker-matter/matter-rows';
 import { JoinAnimation } from '@/routes/library/broker-matter/matter-steps';
@@ -642,27 +636,89 @@ function Section(props: SectionProps) {
 
 const TONES: readonly BadgeTone[] = ['neutral', 'accent', 'success', 'warning', 'danger'];
 
+/** A house placed, for the first run's samples. */
+const FIRST_RUN_HOUSE: FirstRunState['draft'] = {
+  ...useFirstRun.getInitialState().draft,
+  displayName: 'Marco Bianchi',
+  username: 'marco.bianchi',
+  password: 'a long enough one',
+  homeName: 'Casa Bianchi',
+  position: { latitude: 45.4642, longitude: 9.19 },
+  town: 'Milano',
+};
+
+/** What the server says of a backup this machine can take. */
+const FIRST_RUN_FACTS = {
+  madeAt: new Date('2026-12-20T03:15:00Z'),
+  sections: ['configuration', 'history'] as ('configuration' | 'history')[],
+  platformVersion: '2026.12.0',
+  keyId: '4f2ad310'.repeat(4),
+  restorable: 'needs-key' as const,
+  machineVersion: '2026.12.0',
+  maxUploadBytes: 1e12,
+};
+
+/** The backup's file. */
+const FIRST_RUN_FILE = new File(['NHBACKUP'], 'nebulahome-20261220T031500Z-4f2ad310.nhbk');
+
+/** The first run's screens, each in the states worth looking at. */
+const FIRST_RUN_SAMPLES: Readonly<Record<string, Partial<FirstRunState>>> = {
+  Welcome: { screen: 'welcome' },
+  Account: { screen: 'account' },
+  House: { screen: 'house' },
+  'House, no internet': { screen: 'house', draft: FIRST_RUN_HOUSE, isMapAway: true },
+  Ready: { screen: 'ready', draft: FIRST_RUN_HOUSE },
+  Files: { screen: 'files' },
+  'Files, right': {
+    screen: 'files',
+    backup: { file: FIRST_RUN_FILE, check: { kind: 'found', facts: FIRST_RUN_FACTS } },
+    key: { text: '{}', keyId: FIRST_RUN_FACTS.keyId },
+  },
+  'Files, refused': {
+    screen: 'files',
+    backup: {
+      file: FIRST_RUN_FILE,
+      check: {
+        kind: 'found',
+        facts: { ...FIRST_RUN_FACTS, platformVersion: '2026.11.0', restorable: 'schema-mismatch' },
+      },
+    },
+    key: { text: '{}', keyId: '09ab'.repeat(8) },
+  },
+  Restoring: { screen: 'restoring', sent: 0.6 },
+  Stopped: {
+    screen: 'restoring',
+    archiveName: FIRST_RUN_FILE.name,
+    stopped: {
+      message: 'Not enough room on the data volume to open the backup',
+      canRetry: true,
+      isUndone: true,
+    },
+  },
+  Restored: { screen: 'restored' },
+};
+
 /**
- * The first run, framed as the setup screen frames it, with a switch between its two steps.
+ * The first run, framed as its page frames it, with a switch between its screens.
  *
  * @returns The sample.
  */
 function FirstRunSample() {
-  const step = useFirstRunStep((state) => state.step);
-  const setStep = useFirstRunStep((state) => state.setStep);
-  const heading = firstRunHeading(step);
+  const [name, setName] = useState('Welcome');
+  const frame = useFirstRunFrame('setup-required', false);
 
   return (
     <div className="flex w-full flex-col gap-3">
       <Segmented
-        label="Step"
-        options={firstRunSteps().map((entry, index) => ({
-          value: String(index),
-          label: entry.name,
-        }))}
-        value={String(step)}
-        onChange={(value) => {
-          setStep(Number(value));
+        label="Screen"
+        options={Object.keys(FIRST_RUN_SAMPLES).map((each) => ({ value: each, label: each }))}
+        value={name}
+        onChange={(next) => {
+          setName(next);
+          useFirstRun.setState({
+            ...useFirstRun.getInitialState(),
+            ...FIRST_RUN_SAMPLES[next],
+          });
         }}
       />
       {/* `transform-gpu` makes the frame hold the layout's fixed sky, which would otherwise cover the page. */}
@@ -670,14 +726,8 @@ function FirstRunSample() {
         data-sample="/setup"
         className="relative h-[62rem] w-full transform-gpu overflow-hidden rounded-panel border border-border"
       >
-        <AuthLayout
-          isWide
-          eyebrow={`Step ${String(step + 1)} of ${String(FIRST_RUN_STEP_COUNT)}`}
-          title={heading?.title ?? ''}
-          subtitle={heading?.subtitle ?? ''}
-          steps={<SetupSteps steps={firstRunSteps()} current={step} />}
-        >
-          <FirstRunForm />
+        <AuthLayout {...frame}>
+          <FirstRun />
         </AuthLayout>
       </div>
     </div>

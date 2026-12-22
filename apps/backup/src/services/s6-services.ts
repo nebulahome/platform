@@ -14,8 +14,12 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 
-/** The services a restore stops, in the order they stop; they start in the other. */
-export const RESTORED_SERVICES = ['api', 'hub', 'core'] as const;
+/**
+ * The services a restore stops, in the order they stop; they start in the other. Every one that
+ * reads the instance keys as it starts (infra/docker/scripts/nebula-env) but `backup` itself, which
+ * takes the archive's while it runs.
+ */
+export const RESTORED_SERVICES = ['api', 'packet-manager', 'hub', 'core'] as const;
 
 /** Controls the services s6 runs. */
 export class S6Services {

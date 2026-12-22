@@ -8,7 +8,13 @@
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { bearer, buildTestServer, emptyDatabase, stopHub } from '../testing/hub-harness.js';
+import {
+  bearer,
+  buildTestServer,
+  databaseAnswering,
+  emptyDatabase,
+  stopHub,
+} from '../testing/hub-harness.js';
 import { cachedTiles, FAKE_TILE, setMapServerUp } from '../testing/map-tiles.js';
 
 let server: FastifyInstance;
@@ -123,4 +129,31 @@ describe('the tile budget', () => {
     expect(firstRefusal).toBeLessThanOrEqual(1201);
     // ~1200 requests in a row: past the default 5 s while the whole monorepo tests in parallel.
   }, 30_000);
+});
+
+describe('a tile without a credential', () => {
+  it('is served while there is no account: the first run places the house on this map', async () => {
+    const response = await server.inject({ method: 'GET', url: '/api/v1/map/tiles/3/4/2' });
+
+    expect(response.statusCode).toBe(200);
+  });
+
+  it('is refused when it comes with one that is not good, even then', async () => {
+    const response = await server.inject({
+      method: 'GET',
+      url: '/api/v1/map/tiles/3/4/2',
+      headers: { authorization: 'Bearer nobody' },
+    });
+
+    expect(response.statusCode).toBe(401);
+  });
+
+  it('is refused once there is an account', async () => {
+    const closed = await buildTestServer(true, databaseAnswering([{ id: 'owner' }]));
+    const response = await closed.inject({ method: 'GET', url: '/api/v1/map/tiles/3/4/2' });
+
+    await closed.close();
+
+    expect(response.statusCode).toBe(401);
+  });
 });

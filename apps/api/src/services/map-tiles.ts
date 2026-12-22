@@ -268,6 +268,7 @@ export function createMapTileService(options: MapTileServiceOptions): MapTileSer
     const tiles = tilesAround(latitude, longitude, radiusMetres);
     let cached = 0;
     let failed = 0;
+    let firstError: unknown;
 
     await forEachConcurrently(tiles, PREFETCH_CONCURRENCY, async (tile) => {
       if (await exists(pathOf(tile))) {
@@ -281,14 +282,19 @@ export function createMapTileService(options: MapTileServiceOptions): MapTileSer
         cached += 1;
       } catch (error: unknown) {
         failed += 1;
-        logger.warn(
-          { err: error, tile },
-          'A tile of the map around the house could not be fetched',
-        );
+        firstError ??= error;
       }
     });
 
-    logger.info({ total: tiles.length, cached, failed }, 'The map around the house was fetched');
+    // One line, however many failed: without internet it is all two hundred of them.
+    if (failed > 0) {
+      logger.warn(
+        { err: firstError, total: tiles.length, cached, failed },
+        'The map around the house was not fetched whole',
+      );
+    } else {
+      logger.info({ total: tiles.length, cached }, 'The map around the house was fetched');
+    }
 
     return { total: tiles.length, cached, failed };
   };

@@ -18,12 +18,7 @@ import path from 'node:path';
 import { ConflictError, ValidationError, type BackupPhase } from '@nebulahome/contracts';
 
 import { verifyArchive } from '../archive/archive.js';
-import {
-  headerFactsOf,
-  readHead,
-  startsLikeArchive,
-  type HeaderFacts,
-} from '../archive/header-facts.js';
+import { chosenFileFacts, readHead, type HeaderFacts } from '../archive/header-facts.js';
 import { MAX_HEADER_LENGTH } from '../archive/stream-cipher.js';
 import { archiveNameFor, parseArchiveName } from '../domain/archive-name.js';
 import {
@@ -91,21 +86,7 @@ async function readUploaded(file: string): Promise<HeaderFacts> {
     });
   }
 
-  // One that starts otherwise is not ours at all; one that is cut short is damaged.
-  if (!startsLikeArchive(head)) {
-    throw new ValidationError('This is not a Nebula backup', {
-      details: { reason: 'not-a-backup' },
-    });
-  }
-
-  try {
-    return headerFactsOf(head);
-  } catch (error: unknown) {
-    throw new ValidationError('The backup is damaged: its header cannot be read', {
-      cause: error,
-      details: { reason: 'unreadable' },
-    });
-  }
+  return chosenFileFacts(head);
 }
 
 /**
@@ -171,6 +152,7 @@ async function moveIn(file: string, target: string): Promise<number> {
  * @param upload - What `api` received.
  * @param upload.fileName - Its name on the owner's computer.
  * @param upload.tempName - Its name in the transfers folder.
+ * @param upload.isReplacing - Whether it takes the place of one of the same name.
  * @returns The archive as the catalog now has it.
  * @throws {ValidationError} When it is not an archive (`not-a-backup`) or cannot be read
  * (`unreadable`).
@@ -180,7 +162,7 @@ async function moveIn(file: string, target: string): Promise<number> {
 export async function ingestArchive(
   context: UploadContext,
   location: StoredLocation,
-  upload: { readonly fileName: string; readonly tempName: string },
+  upload: { readonly fileName: string; readonly tempName: string; readonly isReplacing: boolean },
 ): Promise<StoredArchive> {
   const file = uploadedFile(context.transfersIn, upload.tempName);
 
@@ -206,7 +188,10 @@ export async function ingestArchive(
       session.list(),
     ]);
 
-    if (catalog.some((row) => row.name === name) || listed.some((each) => each.name === name)) {
+    if (
+      !upload.isReplacing &&
+      (catalog.some((row) => row.name === name) || listed.some((each) => each.name === name))
+    ) {
       throw new ConflictError('That backup is already in this location', {
         details: { reason: 'exists' },
       });

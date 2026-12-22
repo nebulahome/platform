@@ -45,8 +45,8 @@ async function withRows(check: (transaction: AdminSql) => Promise<void>): Promis
       const within = transaction as unknown as AdminSql;
 
       await within`
-        INSERT INTO history.logs (time, level, service, message)
-        VALUES (now(), 30, 'backup-test', 'a line')`;
+        INSERT INTO history.logs (time, id, level, source_kind, source_id, message)
+        VALUES (now(), gen_random_uuid(), 30, 'service', 'backup-test', 'a line')`;
       await within`
         INSERT INTO system.audit_log (actor_type, actor_label, action, result)
         VALUES ('system', 'backup-test', 'backup.test', 'success')`;

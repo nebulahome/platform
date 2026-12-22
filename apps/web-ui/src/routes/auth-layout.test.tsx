@@ -129,4 +129,27 @@ describe('AuthLayout', () => {
     expect(heading.parentElement?.className).toContain('text-center');
     expect(container.querySelector('.justify-center')).not.toBeNull();
   });
+
+  it('takes stars of its own in place of the picture, over the clouds', () => {
+    const { container } = render(
+      <AuthLayout stars={<i data-testid="stars" />} depth={2} title="Your house" view="house" />,
+    );
+
+    expect(container.querySelectorAll('.sky img')).toHaveLength(2);
+    expect(screen.getByTestId('stars')).toBeTruthy();
+    expect(
+      container.querySelector<HTMLElement>('.sky')?.style.getPropertyValue('--sky-depth'),
+    ).toBe('2');
+  });
+
+  it('stands without a card where there is nothing to fill in', () => {
+    const { container, rerender } = render(<AuthLayout title="Sign in" />);
+
+    expect(container.querySelector('.bg-glass')).not.toBeNull();
+
+    rerender(<AuthLayout look="open" view="welcome" title="Let’s begin" />);
+
+    expect(container.querySelector('.bg-glass')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Let’s begin' })).toBeTruthy();
+  });
 });

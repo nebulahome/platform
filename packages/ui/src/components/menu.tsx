@@ -95,8 +95,8 @@ export type MenuProps = {
   /** The button that opens it, given the menu's state. */
   readonly trigger: (state: MenuState) => ReactNode;
 
-  /** Which edge of the button the list lines up with. */
-  readonly align?: 'start' | 'end';
+  /** Which edge of the button the list lines up with, or its middle. */
+  readonly align?: 'start' | 'center' | 'end';
 
   /** How wide the list is: room for a line under each choice, or just the choices. */
   readonly width?: 'narrow' | 'wide';
@@ -255,13 +255,16 @@ export function Menu(props: MenuProps) {
                         (placement.left + placement.width) -
                         shift,
                     }
-                  : { left: placement.left + shift }),
+                  : {
+                      left: placement.left + (align === 'center' ? placement.width / 2 : 0) + shift,
+                    }),
                 ...(placement.top === undefined ? {} : { top: placement.top }),
                 ...(placement.bottom === undefined ? {} : { bottom: placement.bottom }),
               }}
               className={cn(
                 'z-50 flex animate-rise flex-col overflow-y-auto',
                 MENU_SURFACE,
+                align === 'center' && '-translate-x-1/2',
                 // As wide as its words: left to itself it is sized from the button it hangs off.
                 width === 'wide' ? 'w-72' : 'w-max max-w-72 min-w-48',
               )}

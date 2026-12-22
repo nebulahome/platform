@@ -29,12 +29,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BusClient } from '@nebulahome/bus';
 import {
   backupTargetInputSchema,
+  busSubjects,
   ConflictError,
   NotFoundError,
   ValidationError,
   type BackupLocationTest,
 } from '@nebulahome/contracts';
-import { sealSecrets, type Database } from '@nebulahome/db';
+import { openSecret, sealSecrets, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import { createEncryptStream } from './archive/stream-cipher.js';
@@ -42,6 +43,7 @@ import type { BackupConfig } from './config.js';
 import { keyFileOf, keyIdOf } from './key/backup-key.js';
 import type { StoredArchive } from './persistence/backup-store.js';
 import { BackupService } from './service.js';
+import { RESTORED_SERVICES } from './services/s6-services.js';
 import type { LocationTarget } from './transports/open-location.js';
 
 const KEY = 'ab'.repeat(32);
@@ -95,6 +97,11 @@ const fakes = vi.hoisted(() => {
     kept: [] as string[],
     audited: [] as Record<string, unknown>[],
     session: null as unknown,
+    /** The runs a process that is gone left running. */
+    leftover: [] as { id: string; kind: string }[],
+    /** What the restores asked for were given, and how they end. */
+    restored: [] as Record<string, unknown>[],
+    restoreOutcome: null as unknown,
     /** Whether the schedule is on, and when the last backup started: long ago is a missed one. */
     isScheduled: false,
     lastStartedAt: null as Date | null,
@@ -115,7 +122,7 @@ vi.mock('./persistence/backup-store.js', async (importOriginal) => ({
     }),
   readBackupHistory: async (): Promise<unknown> =>
     Promise.resolve({ lastStartedAt: fakes.lastStartedAt, lastArchive: null }),
-  interruptLeftoverRuns: async (): Promise<number> => Promise.resolve(0),
+  interruptLeftoverRuns: async (): Promise<unknown> => Promise.resolve(fakes.leftover),
   startRun: async (...[, run]: [unknown, Record<string, unknown>]): Promise<string> => {
     const id = `00000000-0000-4000-8000-00000000000${String(fakes.runs.length + 1)}`;
 
@@ -212,6 +219,15 @@ vi.mock('./database/admin.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   connectAdmin: (): unknown => ({ end: async (): Promise<void> => Promise.resolve() }),
   canInstallTimescale: async (): Promise<boolean> => Promise.resolve(true),
+}));
+
+vi.mock('./services/restore-job.js', () => ({
+  restoreArchive: async (...[, request]: [unknown, Record<string, unknown>]): Promise<unknown> => {
+    fakes.restored.push(request);
+
+    return Promise.resolve(fakes.restoreOutcome);
+  },
+  recordRestore: async (): Promise<void> => Promise.resolve(),
 }));
 
 vi.mock('./transports/reach.js', () => ({
@@ -457,6 +473,9 @@ beforeEach(() => {
   fakes.kept = [];
   fakes.audited = [];
   fakes.session = emptySession();
+  fakes.restored = [];
+  fakes.leftover = [];
+  fakes.restoreOutcome = { outcome: 'restored', message: null, switchedAt: MADE };
   fakes.isScheduled = false;
   fakes.lastStartedAt = null;
 });
@@ -1086,6 +1105,7 @@ describe('deleteArchive', () => {
       locationId: LOCATION_ID,
       fileName: 'mine.nhbk',
       tempName: received(await archiveSaying()),
+      isReplacing: false,
       requestedBy: null,
     });
 
@@ -1121,6 +1141,7 @@ describe('ingestUpload', () => {
       locationId: LOCATION_ID,
       fileName,
       tempName: received(content),
+      isReplacing: false,
       requestedBy: { id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', username: 'robin' },
     };
   }
@@ -1259,6 +1280,20 @@ describe('ingestUpload', () => {
       (await serviceOf()).ingestUpload(uploadOf(await archiveSaying())),
     ).rejects.toMatchObject({ constructor: ConflictError, details: { reason: 'exists' } });
     expect((fakes.session as FakeSession).writes).toEqual([]);
+  });
+
+  it('takes the place of one of its name when told to: that one may have come cut short', async () => {
+    (fakes.session as FakeSession).files = [{ name: NAME, bytes: 10 }];
+
+    const archive = await (
+      await serviceOf()
+    ).ingestUpload({
+      ...uploadOf(await archiveSaying()),
+      isReplacing: true,
+    });
+
+    expect(archive.name).toBe(NAME);
+    expect((fakes.session as FakeSession).writes).toHaveLength(1);
   });
 
   it('will not write what the catalog has already', async () => {
@@ -1400,6 +1435,7 @@ describe('one run at a time', () => {
       locationId: LOCATION_ID,
       fileName: NAME,
       tempName: received(await archiveSaying()),
+      isReplacing: false,
       requestedBy: null,
     });
 
@@ -1487,5 +1523,147 @@ describe('downloads', () => {
     expect(() => {
       service.stop();
     }).not.toThrow();
+  });
+});
+
+/**
+ * Restores an archive of a saved location, and waits for it to end.
+ *
+ * @param service - The service.
+ * @param request - What differs from the usual request.
+ */
+async function restoreWith(
+  service: BackupService,
+  request: Partial<Parameters<BackupService['restore']>[0]> = {},
+): Promise<void> {
+  for (const name of RESTORED_SERVICES) {
+    mkdirSync(path.join(root, 'service', name), { recursive: true });
+  }
+
+  await service.restore({
+    locationId: LOCATION_ID,
+    archiveName: NAME,
+    takeSafetyBackup: false,
+    isFirstRun: false,
+    requestedBy: null,
+    ...request,
+  });
+  await vi.waitFor(() => {
+    expect(publish).toHaveBeenCalledWith(
+      busSubjects.maintenanceEvent(),
+      expect.objectContaining({ outcome: expect.any(String) as string }),
+    );
+  });
+}
+
+describe('inspecting a file', () => {
+  it('says what it is from its first bytes, and that another machine made it', async () => {
+    const service = await serviceOf();
+    const theirs = 'cd'.repeat(16);
+    const head = (await archiveSaying({ platformVersion: '2026.11.0' }, theirs)).toString('base64');
+
+    expect(await service.inspect(head)).toEqual({
+      madeAt: MADE,
+      sections: ['configuration', 'history'],
+      platformVersion: '2026.11.0',
+      keyId: theirs,
+      restorable: 'needs-key',
+    });
+  });
+
+  it('says another build made it, whatever key it has', async () => {
+    const service = await serviceOf();
+    const head = await archiveSaying({ schema: { version: 27, latestHash: 'old' } });
+
+    expect(await service.inspect(head.toString('base64'))).toMatchObject({
+      restorable: 'schema-mismatch',
+    });
+  });
+
+  it('tells a file that is no backup from one cut short', async () => {
+    const service = await serviceOf();
+    const whole = await archiveSaying();
+
+    await expect(service.inspect(Buffer.from('PK a zip').toString('base64'))).rejects.toMatchObject(
+      { details: { reason: 'not-a-backup' } },
+    );
+    await expect(service.inspect(whole.subarray(0, 40).toString('base64'))).rejects.toMatchObject({
+      details: { reason: 'unreadable' },
+    });
+  });
+});
+
+describe('a restore cut by a restart', () => {
+  const RUN = '1a2b3c4d-0000-4000-8000-000000000000';
+
+  it('is said to have ended, and whether anything was changed', async () => {
+    fakes.leftover = [{ id: RUN, kind: 'restore' }];
+    await serviceOf();
+
+    expect(publish).toHaveBeenLastCalledWith(
+      busSubjects.maintenanceEvent(),
+      expect.objectContaining({ state: 'normal', runId: RUN, outcome: 'failed' }),
+    );
+
+    // The folders it had begun to replace are still there: it was past the switch.
+    mkdirSync(path.join(root, 'backups/.staging', `restore-${RUN}`, 'previous'), {
+      recursive: true,
+    });
+    await serviceOf();
+
+    expect(publish).toHaveBeenLastCalledWith(
+      busSubjects.maintenanceEvent(),
+      expect.objectContaining({ runId: RUN, outcome: 'manual' }),
+    );
+  });
+
+  it('says nothing of a backup cut the same way', async () => {
+    fakes.leftover = [{ id: RUN, kind: 'backup' }];
+    await serviceOf();
+
+    expect(publish).not.toHaveBeenCalledWith(busSubjects.maintenanceEvent(), expect.anything());
+  });
+});
+
+describe('after a restore', () => {
+  it('says what it is doing before the database is touched, without closing the door', async () => {
+    const service = await serviceOf();
+
+    await restoreWith(service, { isFirstRun: true });
+
+    expect(fakes.restored).toEqual([expect.objectContaining({ isFirstRun: true })]);
+    expect(publish).toHaveBeenCalledWith(
+      busSubjects.maintenanceEvent(),
+      expect.objectContaining({ state: 'normal', phase: 'downloading', outcome: null }),
+    );
+  });
+
+  it("goes on with the archive's keys, as the services it started again", async () => {
+    const service = await serviceOf();
+
+    fakes.restoreOutcome = {
+      outcome: 'restored',
+      message: null,
+      switchedAt: MADE,
+      instanceKeys: { secretsKey: OTHER_KEY, totpKey: null },
+    };
+    fakes.stored = storedWith(OTHER_KEY);
+    await restoreWith(service);
+
+    expect(
+      JSON.parse(openSecret({ $sealed: service.sealedKeyFile() }, Buffer.from(OTHER_KEY, 'hex'))),
+    ).toMatchObject({ keyId: BACKUP_KEY_ID });
+    await service.testLocation(testOf());
+    expect(fakes.opened).toContainEqual(expect.objectContaining({ password: 's3cret' }));
+  });
+
+  it('keeps its own keys when everything was put back', async () => {
+    const service = await serviceOf();
+
+    fakes.restoreOutcome = { outcome: 'rolled_back', message: 'No', switchedAt: null };
+    await restoreWith(service);
+    await service.testLocation(testOf());
+
+    expect(fakes.opened).toContainEqual(expect.objectContaining({ password: 's3cret' }));
   });
 });

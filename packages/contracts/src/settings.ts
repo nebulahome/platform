@@ -372,7 +372,8 @@ export const SETTINGS = [
     defaultValue: 30,
     description: 'Calls a minute one webhook takes; above it they get 429 and start nothing',
   },
-  // The calendar's place stays empty until the owner confirms it: the page asks the first time.
+  // The calendar's place: the first-run setup writes the one the house's position suggests, and
+  // where it suggests none the calendar's page asks.
   {
     key: 'calendar.country',
     schema: calendarPlaceSchema.shape.country.nullable(),

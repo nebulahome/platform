@@ -6,11 +6,12 @@
  * asserts where the person ends up - including the destination they were headed for, which is
  * the whole reason the redirect carries a query string at all.
  */
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { MemoryRouter, useLocation } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useSession, type SessionStatus } from '@/auth/session-store';
+import { resetFirstRun, useFirstRun } from '@/routes/first-run/store';
 import { SessionRoutes } from '@/routes/session-routes';
 
 /**
@@ -70,6 +71,9 @@ function address(): string {
 
 beforeEach(() => {
   globalThis.localStorage.clear();
+  resetFirstRun();
+  // jsdom draws nothing: the first run's sky stays empty.
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
 });
 
 describe('the address follows the session', () => {
@@ -108,6 +112,19 @@ describe('the address follows the session', () => {
     renderAt('/dashboards', 'setup-required');
 
     expect(address()).toBe('/setup');
+  });
+
+  it('keeps the first run on screen though its account has signed in, until one comes in', () => {
+    useFirstRun.setState({ isHeld: true, screen: 'ready' });
+    renderAt('/setup', 'signed-in');
+
+    expect(address()).toBe('/setup');
+
+    act(() => {
+      resetFirstRun();
+    });
+
+    expect(address()).toBe('/dashboards');
   });
 
   it('will not let anyone reach the code screen by typing its address', () => {

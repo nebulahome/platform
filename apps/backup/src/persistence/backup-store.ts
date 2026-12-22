@@ -612,16 +612,17 @@ export async function finishRun(
  *
  * @param db - The service's connection.
  * @param at - When.
- * @returns How many there were.
+ * @returns Them.
  */
-export async function interruptLeftoverRuns(db: Database, at: Date): Promise<number> {
-  const rows = await db
+export async function interruptLeftoverRuns(
+  db: Database,
+  at: Date,
+): Promise<{ readonly id: string; readonly kind: string }[]> {
+  return db
     .update(backupRuns)
     .set({ status: 'interrupted', finishedAt: at, error: 'The backup service stopped during it' })
     .where(eq(backupRuns.status, 'running'))
-    .returning({ id: backupRuns.id });
-
-  return rows.length;
+    .returning({ id: backupRuns.id, kind: backupRuns.kind });
 }
 
 /** What the last backups say about the next one. */

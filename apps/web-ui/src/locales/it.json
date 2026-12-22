@@ -46,10 +46,6 @@
     "sessionStore": {
       "thereIsNoSign": "Non c'è nessun accesso da completare"
     },
-    "setup": {
-      "subtitle": "Questa casa non ha ancora account. Il primo è il tuo, e possiede tutto.",
-      "title": "Configura Nebula Home"
-    },
     "signIn": {
       "accountDisabled": "Il tuo account è disattivato per questa casa. Chiedi aiuto al proprietario della casa.",
       "continueWith": "Continua con {{provider}}",
@@ -6102,36 +6098,94 @@
   "firstRun": {
     "account": {
       "language": "Lingua",
-      "languageHint": "La lingua della casa. Ognuno potrà poi scegliere la propria.",
       "name": "Il tuo nome",
-      "ownerNote": "Questo primo account è il proprietario: può fare tutto, anche aggiungere gli altri.",
       "password": "Password",
-      "subtitle": "Questa casa non ha ancora account. Il primo è il tuo.",
-      "title": "Crea il tuo account",
+      "subtitle": "Il primo è il proprietario: può fare tutto, anche aggiungere gli altri.",
+      "title": "Il tuo account",
       "username": "Nome utente",
-      "usernameHint": "Lettere minuscole, cifre, punto, trattino e trattino basso."
+      "usernameHint": "Lettere minuscole, cifre, punto, trattino e trattino basso.",
+      "usernameWrong": "Solo minuscole, cifre, punto e trattini"
     },
     "back": "Indietro",
     "continue": "Continua",
     "create": "Crea la mia casa",
     "home": {
+      "coordinates": "Coordinate",
       "imperial": "Imperiale",
       "latitude": "Latitudine",
+      "lineOffline": "Senza internet la mappa non c’è: basta il comune.",
+      "linePlaced": "Trascina la casa sul punto esatto e l’anello per il raggio.",
+      "lineSearch": "Cerca il comune, o tocca la mappa.",
       "longitude": "Longitudine",
       "metric": "Metrico",
       "name": "Nome della casa",
       "namePlaceholder": "Casa Rossi",
-      "positionNote": "Serve per alba e tramonto, meteo e fotovoltaico. Resta su questa macchina.",
-      "subtitle": "Un nome, dove si trova e come misuri le cose.",
+      "noTown": "Nessun comune: tocca la mappa",
+      "radius": "Raggio di casa",
       "timeZone": "Fuso orario",
       "title": "La tua casa",
-      "units": "Unità",
-      "useDevice": "Usa questo dispositivo"
+      "town": "Comune",
+      "townPlaceholder": "Cerca",
+      "towns": "Comuni",
+      "units": "Unità"
+    },
+    "ready": {
+      "enter": "Entra",
+      "line": "Ora puoi aggiungere i primi dispositivi.",
+      "title": "{{house}} è pronta"
+    },
+    "restore": {
+      "backup": "Backup",
+      "backupHint": "Il file .nhbk",
+      "damaged": "È rovinato o incompleto",
+      "key": "Chiave",
+      "keyFits": "Apre questo backup",
+      "keyHint": "Il file .json",
+      "line": "Trascina i due file, o toccali per sceglierli.",
+      "notBackup": "Questo non è un backup di Nebula",
+      "notKey": "Questa non è la chiave di un backup",
+      "otherBuild": "Fatto da un’altra build: questa macchina non può aprirlo",
+      "otherKey": "È di altri backup: serve quella che inizia con {{start}}",
+      "otherVersion": "È della {{theirs}}, questa macchina ha la {{ours}}: installa la prima, ripristina, poi aggiorna",
+      "title": "Ripristina da un backup",
+      "tooBig": "Pesa {{size}} e questa macchina ha posto per {{free}}"
+    },
+    "restored": {
+      "line": "Accedi con il nome utente e la password di prima.",
+      "title": "La casa è tornata"
+    },
+    "restoring": {
+      "doing": "Cosa sta facendo",
+      "inPlace": "Impostazioni e storico al loro posto",
+      "line": "Qualche minuto. Non spegnere la macchina.",
+      "opened": "Aperto con la sua chiave",
+      "restarted": "Casa riavviata",
+      "retry": "Riprova",
+      "stoppedHere": "Si è fermato qui",
+      "title": "Ripristino in corso",
+      "uploaded": "Caricato"
     },
     "stepOf": "Passo {{step}} di {{count}}",
     "steps": {
       "account": "Account",
-      "home": "Casa"
+      "cloud": "Cloud",
+      "file": "File",
+      "home": "Casa",
+      "restore": "Ripristino",
+      "signIn": "Accesso"
+    },
+    "stopped": {
+      "line": "Questa macchina è rimasta com’era.",
+      "title": "Ripristino interrotto"
+    },
+    "taken": "Questa casa è già stata configurata.",
+    "welcome": {
+      "line": "Bastano due passaggi.",
+      "new": "Nuova casa",
+      "newNote": "Si parte da zero",
+      "restore": "Ripristina",
+      "restoreNote": "Da un backup",
+      "title": "Cominciamo"
     }
   },
   "appWindows": {
@@ -6211,12 +6265,6 @@
     }
   },
   "home": {
-    "device": {
-      "denied": "La posizione non è stata condivisa. Scrivila a mano.",
-      "failed": "Il browser non è riuscito a capire dove si trova. Scrivi la posizione a mano.",
-      "insecure": "Il browser condivide la posizione solo in HTTPS o su questa macchina.",
-      "unsupported": "Questo browser non può condividere la posizione."
-    },
     "east": "E",
     "noPosition": "Nessuna posizione",
     "north": "N",
@@ -8562,7 +8610,7 @@
     "onlyNewest": "Qui ci sono solo i {{count}} più recenti."
   },
   "maintenance": {
-    "back": "Torna alle impostazioni",
+    "back": "Indietro",
     "failed": "Il ripristino non è riuscito.",
     "manual": "Anche il ripristino dello stato precedente non è riuscito: l'installazione va controllata.",
     "phase": "{{phase}}…",
@@ -10618,7 +10666,8 @@
     },
     "setupSteps": {
       "optional": "facoltativo",
-      "position": "Passo {{step}} di {{count}}"
+      "position": "Passo {{step}} di {{count}}",
+      "unavailable": "non ancora disponibile"
     },
     "statTile": {
       "only": "Solo questo"

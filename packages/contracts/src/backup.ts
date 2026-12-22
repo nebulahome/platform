@@ -913,6 +913,46 @@ export const backupRestoreRequestSchema = z.strictObject({
 /** Restoring an archive. */
 export type BackupRestoreRequest = z.output<typeof backupRestoreRequestSchema>;
 
+/** The longest plain header an archive starts with: what tells what it is, without the key. */
+export const BACKUP_HEADER_MAX_BYTES = 73 + 64 * 1024;
+
+/** The first bytes of an archive, in base64: all of its header, whatever follows. */
+export const backupInspectRequestSchema = z.strictObject({
+  head: z.base64().max(4 * Math.ceil(BACKUP_HEADER_MAX_BYTES / 3)),
+});
+
+/** What an archive says of itself, and whether this machine could restore it. */
+export const backupInspectionSchema = backupArchiveSchema
+  .pick({ madeAt: true, sections: true, platformVersion: true, restorable: true })
+  .extend({
+    /** The id of the key it was made with: the key file that opens it says the same. */
+    keyId: z.string(),
+  });
+
+/** What an archive says of itself, and whether this machine could restore it. */
+export type BackupInspection = z.output<typeof backupInspectionSchema>;
+
+/**
+ * What `POST /backup/first-run/check` answers, to the first run: the same, the version this machine
+ * runs, and the largest file it can take in now.
+ */
+export const backupFirstRunCheckSchema = backupInspectionSchema.extend({
+  machineVersion: z.string(),
+  maxUploadBytes: z.number(),
+});
+
+/** What `POST /backup/first-run/check` answers. */
+export type BackupFirstRunCheck = z.output<typeof backupFirstRunCheckSchema>;
+
+/** What `PUT /backup/first-run/archive` answers: the name the file has on this machine. */
+export const backupFirstRunArchiveSchema = z.object({ name: z.string().min(1).max(255) });
+
+/** Restoring an uploaded archive on a machine without an account: nobody to ask a password. */
+export const backupFirstRunRestoreSchema = backupRestoreRequestSchema.pick({
+  archiveName: true,
+  keyFile: true,
+});
+
 // ---------------------------------------------------------------------------------------------
 // Maintenance
 // ---------------------------------------------------------------------------------------------
@@ -923,6 +963,9 @@ export const RESTORE_OUTCOMES = ['restored', 'failed', 'rolled_back', 'manual'] 
 /**
  * The installation's maintenance state: normal, or being restored - and how the last restore
  * ended. Published by `backup` on every change; `api` answers 503 while it is `restoring`.
+ *
+ * A restore that only reads yet - fetching the archive, checking it, backing up what is here -
+ * leaves the state `normal`, with the run, its phase and no outcome.
  */
 export const maintenanceStateSchema = z.object({
   state: z.enum(['normal', 'restoring']),
@@ -968,6 +1011,7 @@ export const BACKUP_METHODS = {
   ingestUpload: 'ingest_upload',
   deleteArchive: 'delete_archive',
   keepArchive: 'keep_archive',
+  inspect: 'inspect',
   restore: 'restore',
   key: 'key',
 } as const;
@@ -1024,6 +1068,12 @@ export const backupIngestUploadRequestSchema = z.strictObject({
 
   /** Its name in the transfers folder: never a path. */
   tempName: z.string().regex(/^[0-9a-f-]{36}\.nhbk$/u),
+
+  /**
+   * Whether it takes the place of one of the same name: a first run sends again a file that came
+   * cut short, and there is nobody yet who could delete the first.
+   */
+  isReplacing: z.boolean().default(false),
   requestedBy: requesterSchema,
 });
 
@@ -1062,5 +1112,8 @@ export const backupRestoreBusRequestSchema = z.strictObject({
   archiveName: z.string().min(1).max(255),
   sealedKeyFile: z.string().max(8192).optional(),
   takeSafetyBackup: z.boolean(),
+
+  /** Whether there is no account here yet: the archive's backup settings are then the house's. */
+  isFirstRun: z.boolean().default(false),
   requestedBy: requesterSchema,
 });

@@ -91,15 +91,21 @@ export type ListRowProps = {
   /**
    * `divided`, the default: a line above each row but the first, as in a panel. `lit`: no lines,
    * a compact row that lights under the pointer (`.row-lit`), in a dialog's list; its trailing
-   * controls can show on hover with `group-hover/row:`.
+   * controls can show on hover with `group-hover/row:`. `card`: a card of its own with a large
+   * well, for a row that starts something, alone or beside one other - its edge lights and its
+   * chevron moves on under the pointer.
    */
-  readonly look?: 'divided' | 'lit';
+  readonly look?: 'divided' | 'lit' | 'card';
 };
 
 /** The classes every row shares, whether it is a link or not, by its look. */
 const ROW = {
   divided: 'flex min-w-0 items-center gap-4.5 border-t border-border py-3.5 first:border-t-0',
   lit: 'row-lit group/row flex min-h-13 min-w-0 items-center gap-3 rounded-tile py-1 pr-1 pl-1.5',
+  card:
+    'reveal press group/row flex w-full min-w-0 items-center gap-4 rounded-dialog border ' +
+    'border-border-strong bg-glass p-5 text-left backdrop-blur-xl hover:border-primary/70 ' +
+    'focus-visible:border-primary/70',
 } as const;
 
 /**
@@ -124,24 +130,40 @@ export function ListRow(props: ListRowProps) {
     look = 'divided',
   } = props;
   const detailId = useId();
+  const isCard = look === 'card';
   const opensInPlace = onToggle !== undefined;
 
   const parts = (
     <>
-      <span className={cn('flex min-w-0 grow items-center', look === 'lit' ? 'gap-3' : 'gap-3.5')}>
+      <span
+        className={cn(
+          'flex min-w-0 grow items-center',
+          look === 'lit' ? 'gap-3' : isCard ? 'gap-4' : 'gap-3.5',
+        )}
+      >
         {lead}
-        {icon === undefined ? null : <IconWell>{icon}</IconWell>}
+        {icon === undefined ? null : (
+          <IconWell {...(isCard ? { size: 48, tone: 'primary' } : {})}>{icon}</IconWell>
+        )}
         <span className="flex min-w-0 flex-col gap-0.5">
           <span
             className={cn(
-              'text-ui font-medium text-foreground',
+              isCard ? 'text-title font-semibold' : 'text-ui font-medium',
+              'text-foreground',
               opensInPlace ? 'break-words' : 'truncate',
             )}
           >
             {title}
           </span>
           {subtitle === undefined ? null : (
-            <span className="truncate text-ui-sm text-foreground-subtle">{subtitle}</span>
+            <span
+              className={cn(
+                'truncate',
+                isCard ? 'text-ui text-foreground-muted' : 'text-ui-sm text-foreground-subtle',
+              )}
+            >
+              {subtitle}
+            </span>
           )}
         </span>
       </span>
@@ -160,6 +182,7 @@ export function ListRow(props: ListRowProps) {
               className={cn(
                 'text-foreground-subtle transition-transform duration-200 motion-reduce:transition-none',
                 isOpen && 'rotate-90',
+                isCard && 'group-hover/row:translate-x-1 group-focus-visible/row:translate-x-1',
               )}
             />
           ) : null}
@@ -192,7 +215,7 @@ export function ListRow(props: ListRowProps) {
   }
 
   if (wrap !== undefined) {
-    return wrap(cn(ROW[look], 'transition-colors hover:text-foreground'), parts);
+    return wrap(cn(ROW[look], !isCard && 'transition-colors hover:text-foreground'), parts);
   }
 
   return <div className={ROW[look]}>{parts}</div>;

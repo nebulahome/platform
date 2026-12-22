@@ -9,7 +9,12 @@
 import { z } from 'zod';
 
 import { authenticatedResponseSchema } from './api-auth.js';
-import { latitudeSchema, longitudeSchema } from './areas.js';
+import {
+  HOUSE_RADIUS_DEFAULT,
+  houseRadiusSchema,
+  latitudeSchema,
+  longitudeSchema,
+} from './areas.js';
 import { timeZoneSchema } from './backup.js';
 import { DEFAULT_LOCALE, supportedLocaleSchema } from './locale.js';
 import { TEMPERATURE_UNITS, UNIT_SYSTEMS } from './sensor-classes.js';
@@ -36,16 +41,18 @@ export const setupStatusSchema = z.object({
 export type SetupStatus = z.output<typeof setupStatusSchema>;
 
 /**
- * The house, as the first-run setup asks for it: what it is called, where it stands, the time it
- * keeps and how temperatures are shown.
+ * The house, as the first-run setup asks for it: what it is called, where it stands and how far
+ * round it reaches, the time it keeps and how temperatures are shown.
  *
- * Where it stands is what the sun is worked out from - sunrise, sunset and the sun entities - so
- * the setup asks for it up front rather than leaving it to be found later on the areas page.
+ * Where it stands is what the sun is worked out from - sunrise, sunset and the sun entities - and,
+ * in Italy, whose holidays the calendar keeps: so the setup asks for it up front rather than
+ * leaving it to be found later on the areas page.
  */
 export const setupHomeSchema = z.object({
   name: tagNameSchema,
   latitude: latitudeSchema,
   longitude: longitudeSchema,
+  radius: houseRadiusSchema.default(HOUSE_RADIUS_DEFAULT),
   timeZone: timeZoneSchema,
   temperatureUnit: z.enum(TEMPERATURE_UNITS),
   unitSystem: z.enum(UNIT_SYSTEMS),
@@ -53,6 +60,51 @@ export const setupHomeSchema = z.object({
 
 /** The house, as the first-run setup asks for it. */
 export type SetupHome = z.output<typeof setupHomeSchema>;
+
+/** How many towns `GET /api/v1/setup/towns` answers at most. */
+export const SETUP_TOWN_LIMIT = 8;
+
+/** What `GET /api/v1/setup/towns` accepts: words, or a position. */
+export const setupTownsQuerySchema = z
+  .object({
+    /** The towns called so. */
+    q: z.string().trim().min(2).max(80).optional(),
+
+    /** The town the position is in, with `longitude`. */
+    latitude: z.coerce.number().pipe(latitudeSchema).optional(),
+    longitude: z.coerce.number().pipe(longitudeSchema).optional(),
+  })
+  .refine(
+    ({ q, latitude, longitude }) =>
+      q === undefined
+        ? latitude !== undefined && longitude !== undefined
+        : latitude === undefined && longitude === undefined,
+    { message: 'Either words, or a position' },
+  );
+
+/** A town the first-run setup offers to place the house in. Italy's only. */
+export const setupTownSchema = z.object({
+  name: z.string(),
+
+  /** Its province's two letters. */
+  province: z.string(),
+
+  /** Its region's name. */
+  region: z.string(),
+  latitude: latitudeSchema,
+  longitude: longitudeSchema,
+});
+
+/** A town the first-run setup offers to place the house in. */
+export type SetupTown = z.output<typeof setupTownSchema>;
+
+/** What `GET /api/v1/setup/towns` answers: the best match first, none for a position far from any. */
+export const setupTownsSchema = z.object({
+  items: z.array(setupTownSchema).max(SETUP_TOWN_LIMIT),
+});
+
+/** What `GET /api/v1/setup/towns` answers. */
+export type SetupTowns = z.output<typeof setupTownsSchema>;
 
 /** What `POST /api/v1/setup` accepts. */
 export const setupRequestSchema = z.object({

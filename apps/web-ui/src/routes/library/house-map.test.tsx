@@ -5,13 +5,16 @@
  * the glue: a click on the map becomes a position, a position becomes a mark, and the map is
  * taken down with the component.
  */
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { HouseMap, radiusFromDistance, stepRadius } from './house-map';
 
 /** The handlers the fake map was given, by event. */
 const handlers = new Map<string, (event: { latlng: { lat: number; lng: number } }) => void>();
+
+/** The handlers the tile layer was given, by event. */
+const tiles = vi.hoisted(() => new Map<string, () => void>());
 
 const fakeMap = {
   setView: vi.fn(),
@@ -106,9 +109,13 @@ vi.mock('leaflet', () => {
     /**
      * Listens to the layer.
      *
+     * @param event - What it says.
+     * @param handler - Who hears it.
      * @returns The layer.
      */
-    public on(): this {
+    public on(event: string, handler: () => void): this {
+      tiles.set(event, handler);
+
       return this;
     }
   }
@@ -288,6 +295,53 @@ describe('HouseMap', () => {
     expect(fakeMap.zoomIn).toHaveBeenCalledOnce();
     expect(fakeMap.zoomOut).toHaveBeenCalledOnce();
     expect(fakeMap.flyToBounds).toHaveBeenCalledOnce();
+  });
+
+  it('draws the ring itself while its handle is held, and hands the radius over when let go', () => {
+    const onRadiusChange = vi.fn();
+
+    render(
+      <HouseMap
+        value={{ latitude: 45.3452, longitude: 10.7368 }}
+        onChange={vi.fn()}
+        radius={100}
+        onRadiusChange={onRadiusChange}
+      />,
+    );
+    fakeCircle.setRadius.mockClear();
+
+    const knob = markers[1];
+
+    knob?.handlers.get('dragstart')?.();
+    knob?.handlers.get('drag')?.();
+    knob?.handlers.get('drag')?.();
+
+    // The fake's points are all in one place: the ring is held at its smallest.
+    expect(fakeCircle.setRadius).toHaveBeenLastCalledWith(10);
+    expect(knob?.element.getAttribute('aria-valuenow')).toBe('10');
+    expect(onRadiusChange).not.toHaveBeenCalled();
+
+    knob?.handlers.get('dragend')?.();
+
+    expect(onRadiusChange).toHaveBeenCalledOnce();
+    expect(onRadiusChange).toHaveBeenCalledWith(10);
+  });
+
+  it('says when no tile could be had, and not when one came', () => {
+    const onUnavailable = vi.fn();
+
+    render(<HouseMap value={null} onChange={vi.fn()} onUnavailable={onUnavailable} />);
+    act(() => {
+      tiles.get('tileload')?.();
+      tiles.get('load')?.();
+    });
+    expect(onUnavailable).not.toHaveBeenCalled();
+
+    render(<HouseMap value={null} onChange={vi.fn()} onUnavailable={onUnavailable} />);
+    act(() => {
+      tiles.get('load')?.();
+    });
+    expect(onUnavailable).toHaveBeenCalledOnce();
   });
 
   it('draws no handle on a static map', () => {

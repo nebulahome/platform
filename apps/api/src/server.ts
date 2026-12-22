@@ -103,10 +103,14 @@ const PUBLIC_PATHS = new Set([
   '/api/v1/auth/sso/callback',
   '/api/v1/auth/sso/complete',
 
-  // Both halves of the first-boot flow. They refuse themselves once an account exists, which
-  // is a check they have to make anyway - a credential requirement here would mean needing an
-  // account in order to create the first one.
+  // The first-boot flow: the account and the house, or a restore. They refuse themselves once an
+  // account exists, which is a check they have to make anyway - a credential requirement here would
+  // mean needing an account in order to create the first one.
   '/api/v1/setup',
+  '/api/v1/setup/towns',
+  '/api/v1/backup/first-run/check',
+  '/api/v1/backup/first-run/archive',
+  '/api/v1/backup/first-run/restore',
 
   // Whether a restore is running: the screen that waits on one has nobody signed in.
   '/api/v1/system/maintenance',
@@ -172,6 +176,12 @@ const BACKUP_DOWNLOAD_PATH = new RegExp(
   `^/api/${CURRENT_API_VERSION}/backup/downloads/[A-Za-z0-9_-]{43}$`,
   'u',
 );
+
+/**
+ * The map's tiles: let in without a credential for the first run, which their route refuses once
+ * there is an account (`routes/map.ts`). One that comes with a credential is checked like any other.
+ */
+const MAP_TILE_PATH = new RegExp(`^/api/${CURRENT_API_VERSION}/map/tiles/`, 'u');
 
 /**
  * The public paths that learn who is calling after the door: a refresh by its token, a socket by its first
@@ -354,9 +364,11 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
       const verdict = context.firewallGate.screen(request.ip);
       if (verdict === 'blocked') refuse(request, 'rule');
 
-      if (isPublicPath(request.url)) {
+      const credential = readBearer(request.headers.authorization);
+      const path = request.url.split('?')[0] ?? '';
+
+      if (isPublicPath(path) || (credential === undefined && MAP_TILE_PATH.test(path))) {
         if (verdict === 'country') {
-          const path = request.url.split('?')[0] ?? '';
           if (!LATE_IDENTITY_PATHS.some((late) => late.test(path))) refuse(request, 'country');
           request.firewallCountry = true;
         }
@@ -364,7 +376,6 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
       }
 
       // A country not admitted with no credential at all: nothing could make it trusted.
-      const credential = readBearer(request.headers.authorization);
       if (verdict === 'country' && credential === undefined) refuse(request, 'country');
 
       request.identity = await context.authenticator.authenticate(credential, request.ip);
@@ -372,8 +383,6 @@ export async function buildServer(context: ApiContext): Promise<FastifyInstance>
       if (verdict === 'country' && !context.firewallGate.isTrusted(request.identity)) {
         refuse(request, 'country');
       }
-
-      const path = request.url.split('?')[0] ?? '';
 
       if (
         request.identity.credential === 'session' &&
