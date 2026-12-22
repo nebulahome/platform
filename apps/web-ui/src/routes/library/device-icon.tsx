@@ -24,8 +24,8 @@ import { AppIcon, CatalogueIcon, cn, type UiIconId } from '@nebulahome/ui';
 
 import { signalled } from '@/lib/signalled';
 import { fetchIcons, fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
-import { BROKER_GLYPHS } from '@/routes/library/brokers-page';
-import { VendorLogo } from '@/routes/library/vendor-card';
+import { BROKER_GLYPHS } from '@/routes/library/broker-mark';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 
 /** The catalogue's answer for the icons some devices carry, by id. */
 export type DeviceIcons = ReadonlyMap<string, IconView>;

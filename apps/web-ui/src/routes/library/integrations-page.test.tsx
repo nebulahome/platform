@@ -21,7 +21,7 @@ import {
   fetchVendors,
 } from '@/library/api';
 import { searchIntegrationCatalogue } from '@/library/integration-catalogue-api';
-import { aConnection } from '@/testing/fixtures';
+import { aConnection, aDevice } from '@/testing/fixtures';
 
 import { IntegrationsPage } from './integrations-page';
 
@@ -183,6 +183,16 @@ function renderPage(
   );
 }
 
+/**
+ * The tile a vendor's link covers.
+ *
+ * @param name - The vendor.
+ * @returns The tile.
+ */
+function tileOf(name: string): HTMLElement {
+  return screen.getByRole('link', { name }).closest('li') as HTMLElement;
+}
+
 describe('the integrations grid', () => {
   it('shows one card per vendor, each linking to its page, with what came in through it', async () => {
     vi.mocked(fetchVendors).mockResolvedValue([
@@ -216,9 +226,9 @@ describe('the integrations grid', () => {
     expect(screen.getByRole('link', { name: 'Bambu Lab' }).getAttribute('href')).toBe(
       '/integrations/bambu-lab',
     );
-    expect(screen.getByRole('link', { name: 'Shelly' }).textContent).toContain('2 devices');
-    // Devices only: an entity count beside it wrapped the foot onto a second line.
-    expect(screen.getByRole('link', { name: 'Bambu Lab' }).textContent).not.toContain('entities');
+    expect(tileOf('Shelly').textContent).toContain('2 devices');
+    // Devices only: an entity count beside it wrapped the line onto a second one.
+    expect(tileOf('Bambu Lab').textContent).not.toContain('entities');
   });
 
   it('marks a vendor that needs the internet, and one that still needs setting up', async () => {
@@ -230,7 +240,7 @@ describe('the integrations grid', () => {
     await waitFor(() => {
       expect(screen.getByRole('img', { name: 'Needs the internet' })).toBeTruthy();
     });
-    expect(screen.getByRole('link', { name: 'Tuya' }).textContent).toContain('Needs setup');
+    expect(tileOf('Tuya').textContent).toContain('Needs setup');
   });
 
   it('narrows the grid from the search in the header', async () => {
@@ -309,7 +319,55 @@ describe('the integrations grid', () => {
   });
 });
 
+describe('what an integration is missing', () => {
+  it('is given from its tile, in a dialog over the page', async () => {
+    vi.mocked(fetchVendors).mockResolvedValue([vendor({ needsSetup: true, deviceCount: 0 })]);
+    renderPage(['integration:configure']);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Set up' }));
+
+    expect(await screen.findByRole('heading', { name: 'Set up Shelly' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Integrations' })).toBeTruthy();
+  });
+
+  it('is only said to somebody who may not give it', async () => {
+    vi.mocked(fetchVendors).mockResolvedValue([vendor({ needsSetup: true, deviceCount: 0 })]);
+    renderPage(['integration:read']);
+
+    expect(await screen.findByText('Needs setup')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set up' })).toBeNull();
+  });
+
+  it('is its first device once nothing else is, and none after it', async () => {
+    vi.mocked(fetchVendors).mockResolvedValue([
+      vendor({ deviceCount: 0 }),
+      vendor({ id: 'sonoff', name: 'Sonoff', deviceCount: 0 }),
+    ]);
+    // The vendor's own count is a while behind: what the devices say goes.
+    vi.mocked(fetchDevices).mockResolvedValue([aDevice({ vendorId: 'shelly' })]);
+    renderPage(['device:read', 'device:write']);
+
+    await waitFor(() => {
+      expect(tileOf('Shelly').textContent).toContain('1 device');
+    });
+    expect(screen.getAllByRole('button', { name: 'Add a device' })).toHaveLength(1);
+    expect(tileOf('Sonoff').textContent).toContain('Add a device');
+  });
+});
+
 describe('the devices found on the network', () => {
+  it('are not counted once set aside, on the tile or beside the title', async () => {
+    vi.mocked(fetchVendors).mockResolvedValue([vendor({})]);
+    vi.mocked(fetchDiscovered).mockResolvedValue([
+      FOUND,
+      { ...FOUND, id: 'fedcba9876543210', isDismissed: true },
+    ]);
+    renderPage(['device:read']);
+
+    expect(await screen.findByTitle('1 found on the network')).toBeTruthy();
+    expect(screen.getByText(/1 found on the network/u)).toBeTruthy();
+  });
+
   it('are counted on their vendor card, and left to the vendor page to adopt', async () => {
     vi.mocked(fetchVendors).mockResolvedValue([vendor({})]);
     vi.mocked(fetchDiscovered).mockResolvedValue([FOUND]);
@@ -342,6 +400,6 @@ describe('the devices found on the network', () => {
     });
 
     expect(fetchDiscovered).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'Shelly' }).textContent).not.toContain('found');
+    expect(screen.queryByTitle(/found on the network/u)).toBeNull();
   });
 });

@@ -10,7 +10,7 @@
  * The tiles move as on the Areas page (`useFlip`): the first time they appear they fade up one
  * after another, and a search narrowing the grid slides the ones left into their new places.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { TAG_COLORS, type TagColor } from '@nebulahome/contracts';
@@ -32,6 +32,7 @@ import { text } from '@/i18n/messages';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { byTagName, TAG_SUGGESTIONS } from '@/lib/tag-icons';
 import { useListState, type ListCodec } from '@/lib/use-list-state';
+import { usePulse } from '@/lib/use-pulse';
 import { DeviceIcon, useCatalogueIcons } from '@/routes/library/device-icon';
 import { LibraryPage } from '@/routes/library/library-page';
 import { tagContentsView } from '@/routes/library/tags/tag-contents-view';
@@ -67,7 +68,7 @@ const TAGS_CODEC: ListCodec<{ readonly q: string }> = {
 /** The New tag tile's sample glyphs, dropped into its slots under the pointer. */
 const NEW_TAG_SLOTS = ['lightbulb', 'thermometer', 'plug', 'blinds'] as const;
 
-/** How long a tile's ring plays after a change, and a little more. */
+/** How long this page's ring plays, slower than a room's, and a little more. */
 const PULSE_MS = 1200;
 
 /** How long a tile takes to slide into its new place, as on the Areas page. */
@@ -93,7 +94,7 @@ export function TagsPage() {
   ]);
   const [{ q }, setFilter] = useListState(TAGS_CODEC);
   const [opening, setOpening] = useState<TagsOpening | null>(null);
-  const [pulsed, setPulsed] = useState<string | null>(null);
+  const [pulsed, setPulsed] = usePulse(PULSE_MS);
   const grid = useRef<HTMLDivElement>(null);
 
   useFlip(grid, MOVE_MS);
@@ -103,21 +104,6 @@ export function TagsPage() {
 
     return isTagShown(tag, carriers, q) ? [{ tag, carriers }] : [];
   });
-
-  // The ring plays once; cleared after it, so the next change to the same tag plays it again.
-  useEffect(() => {
-    if (pulsed === null) {
-      return undefined;
-    }
-
-    const timer = globalThis.setTimeout(() => {
-      setPulsed(null);
-    }, PULSE_MS);
-
-    return () => {
-      globalThis.clearTimeout(timer);
-    };
-  }, [pulsed]);
 
   /**
    * Opens the New tag form.

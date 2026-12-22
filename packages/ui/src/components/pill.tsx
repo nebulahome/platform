@@ -7,6 +7,9 @@
  *
  * As the boards draw it, the word takes the tone too, and the three states that matter - success,
  * warning, danger - sit on their soft ground; neutral is `foreground-muted`: idle, stopped.
+ *
+ * Bare, it has no ground and no frame: the dot and the word as a line of text, under a tile's name.
+ * There only what needs looking at takes its colour, and a line too long for its place is cut.
  */
 import { cva } from 'class-variance-authority';
 import type { ReactNode } from 'react';
@@ -23,6 +26,12 @@ const WORD_CLASSES = {
   accent: 'bg-foreground/4 text-primary',
   cyan: 'bg-foreground/4 text-cyan',
 } as const;
+
+/** The word of a bare pill, for the tones that need looking at. */
+const BARE_WORD_CLASSES: Readonly<Partial<Record<DotTone, string>>> = {
+  warning: 'text-warning',
+  danger: 'text-danger',
+};
 
 const pill = cva(
   'inline-flex shrink-0 items-center gap-1.5 rounded-pill border border-border-strong ' +
@@ -52,6 +61,12 @@ export type PillProps = {
   /** How tall it sits; defaults to `medium`. */
   readonly size?: PillSize;
 
+  /** `pill`, the default: framed, on its ground. `bare`: a line of text with its dot. */
+  readonly look?: 'pill' | 'bare';
+
+  /** Whether the dot pulses: something is being done. */
+  readonly isBusy?: boolean;
+
   /** The status, in words. */
   readonly children: ReactNode;
 
@@ -66,11 +81,35 @@ export type PillProps = {
  * @returns The pill.
  */
 export function Pill(props: PillProps) {
-  const { tone = 'neutral', size = 'medium', children, className } = props;
+  const {
+    tone = 'neutral',
+    size = 'medium',
+    look = 'pill',
+    isBusy = false,
+    children,
+    className,
+  } = props;
+  const dot = (
+    <span
+      aria-hidden="true"
+      className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT[tone], isBusy && 'animate-pulse')}
+    />
+  );
 
-  return (
+  return look === 'bare' ? (
+    <span
+      className={cn(
+        'flex min-w-0 items-center gap-1.75',
+        BARE_WORD_CLASSES[tone] ?? 'text-foreground-muted',
+        className,
+      )}
+    >
+      {dot}
+      <span className="truncate">{children}</span>
+    </span>
+  ) : (
     <span className={cn(pill({ size }), WORD_CLASSES[tone], className)}>
-      <span aria-hidden="true" className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT[tone])} />
+      {dot}
       {children}
     </span>
   );

@@ -37,8 +37,8 @@ import {
 import { ThreadLogo } from '@/components/brand-logos';
 import { relativeTime } from '@/lib/format-time';
 import { fetchThreadDataset, fetchThreadNetworkKey } from '@/library/thread-api';
+import { BrokerMark } from '@/routes/library/broker-mark';
 import { EmptyLine, MutationErrors } from '@/routes/library/broker-parts';
-import { BrokerMark } from '@/routes/library/brokers-page';
 import { devicePath } from '@/routes/library/device/device-path';
 import { threadRoleName } from '@/routes/library/device/transport-facts';
 

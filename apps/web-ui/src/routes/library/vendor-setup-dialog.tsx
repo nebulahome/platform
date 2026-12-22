@@ -13,10 +13,11 @@
 import { useTranslation } from 'react-i18next';
 
 import type { IntegrationVendorView } from '@nebulahome/contracts';
-import { Button, FormMessage, Modal } from '@nebulahome/ui';
+import { Button, FormMessage, Modal, ModalActions } from '@nebulahome/ui';
 
 import { useVendorSetup, type VendorSetup } from '@/library/use-vendor-setup';
 import { SetupForm } from '@/routes/library/setup-form';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 
 /** What the dialog needs. */
 export type VendorSetupDialogProps = {
@@ -81,22 +82,31 @@ export function VendorSetupDialog(props: VendorSetupDialogProps) {
     <Modal
       isOpen={vendor !== null}
       onClose={onClose}
+      layout="card"
+      size="form"
+      isSheetOnPhone
+      lead={vendor === null ? undefined : <VendorLogo vendor={vendor} size={40} />}
       title={t('library.vendorSetupDialog.setUp', 'Set up {{name}}', { name: vendor?.name ?? '' })}
-      description={t(
-        'library.vendorSetupDialog.whatEveryDeviceOf',
-        'What every device of this vendor shares. Each device is asked only for its own address.',
-      )}
       footer={
-        <>
-          <Button variant="ghost" onClick={onClose}>
-            {t('common.cancel', 'Cancel')}
-          </Button>
+        <ModalActions
+          start={
+            <Button variant="ghost" onClick={onClose}>
+              {t('common.cancel', 'Cancel')}
+            </Button>
+          }
+        >
           <Button isBusy={form.isSaving} disabled={form.isSaving} onClick={form.submit}>
             {t('common.save', 'Save')}
           </Button>
-        </>
+        </ModalActions>
       }
     >
+      <p className="text-ui text-foreground-muted">
+        {t(
+          'library.vendorSetupDialog.whatEveryDeviceOf',
+          'What every device of this vendor shares. Each device is asked only for its own address.',
+        )}
+      </p>
       <fieldset disabled={form.isSaving} className="contents">
         <VendorSetupFields form={form} />
       </fieldset>

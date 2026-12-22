@@ -65,7 +65,7 @@ import type { TypeSettingsProps } from '@/routes/dashboard/settings/type-setting
 import type { DashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { EntityTile } from '@/routes/library/entity-tile';
 import { NameIconField } from '@/routes/library/name-icon-field';
-import { VendorLogo } from '@/routes/library/vendor-card';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 
 /** What the panel needs. */
 export type CardSettingsProps = {

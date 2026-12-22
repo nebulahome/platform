@@ -20,7 +20,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Facet, Menu, NoMatches, SelectField, TILE_GRID } from '@nebulahome/ui';
+import type { ContainerSummary } from '@nebulahome/contracts';
+import {
+  AddTile,
+  AppIcon,
+  Button,
+  Facet,
+  GROUP_TILE_GRID,
+  Menu,
+  NoMatches,
+  SelectField,
+  type MenuItem,
+  type UiIconId,
+} from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { CONTAINER_QUERY_KEYS, dismissInstall, fetchContainers } from '@/containers/api';
@@ -32,10 +44,13 @@ import {
   type ContainerOwnerChoice,
   type ContainerRunState,
 } from '@/containers/container-filters';
-import { containerTiles } from '@/containers/container-groups';
+import { containerTiles, type ComposeGroup } from '@/containers/container-groups';
+import { useComposeControl, useContainerControl } from '@/containers/use-container-control';
+import { useContainerOwners } from '@/containers/use-container-owners';
 import { defineMessage, type Message, text, translate, withLabels } from '@/i18n/messages';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
+import { usePulse } from '@/lib/use-pulse';
 import { ComposeEditorDialog } from '@/routes/containers/compose-editor-dialog';
 import { ComposeCard, ContainerCard, InstallCard } from '@/routes/containers/container-card';
 import { DockerUnavailable } from '@/routes/containers/container-parts';
@@ -65,10 +80,16 @@ const OWNER_OPTIONS: readonly { readonly value: ContainerOwnerChoice; readonly l
     { value: 'system', label: defineMessage('containers.containers.platform', 'The platform') },
     {
       value: 'integration',
-      label: defineMessage('containers.containers.integration', 'An integration'),
+      label: defineMessage(
+        'containers.containers.integrationOrPackage',
+        'An integration or a package',
+      ),
     },
     { value: 'other', label: defineMessage('containers.containers.you', 'You') },
   ];
+
+/** What there is to add, drawn in the last tile's empty slots. */
+const ADD_GLYPHS: readonly UiIconId[] = ['container', 'layers', 'database', 'server', 'terminal'];
 
 /**
  * Renders the containers page.
@@ -81,6 +102,7 @@ export function ContainersPage() {
   const queryClient = useQueryClient();
   const can = useSession((state) => state.can);
   const canInstall = can('container:install');
+  const canControl = can('container:control');
   const [isInstalling, setInstalling] = useState(false);
   const [isComposing, setComposing] = useState(false);
   const containers = useQuery({
@@ -100,6 +122,13 @@ export function ContainersPage() {
     },
   });
 
+  const [pulsed, pulse] = usePulse();
+  const ownerOfContainer = useContainerOwners();
+  const control = useContainerControl((done) => {
+    pulse(done.container.name);
+  });
+  const composeControl = useComposeControl();
+
   const [filter, setFilter] = useListState(CONTAINER_FILTER_CODEC);
   const docker = containers.data?.docker;
   const items = containers.data?.items ?? [];
@@ -108,6 +137,12 @@ export function ContainersPage() {
     containers.data?.composeOperations ?? [],
     containers.data?.installs ?? [],
     filter,
+  );
+  // Containers, as the total is: a project's tile stands for all of its own.
+  const shownCount = tiles.reduce(
+    (sum, tile) =>
+      sum + (tile.kind === 'compose' ? tile.containers.length : Number(tile.kind === 'container')),
+    0,
   );
   const narrowed = Number(filter.runs.length > 0) + Number(filter.owner !== 'any');
   const isDockerUp = docker?.isAvailable === true;
@@ -139,6 +174,69 @@ export function ContainersPage() {
     });
   };
 
+  /**
+   * What starts a stopped container, where it may be: not one an integration or a package runs,
+   * which starts it itself.
+   *
+   * @param container - The container.
+   * @returns What starts it, or undefined.
+   */
+  const startOf = (container: ContainerSummary): (() => void) | undefined =>
+    canControl &&
+    container.refusal === null &&
+    (container.state === 'exited' || container.state === 'created')
+      ? () => {
+          control.mutate({ container, action: 'start' });
+        }
+      : undefined;
+
+  /**
+   * What starts a compose project, where it may be: one deployed from here.
+   *
+   * @param group - The project.
+   * @returns What starts it, or undefined.
+   */
+  const startOfProject = (group: ComposeGroup): (() => void) | undefined =>
+    canControl && group.isEditable && !group.isSystem
+      ? () => {
+          composeControl.mutate({ project: group.project, action: 'start' });
+        }
+      : undefined;
+
+  // The two ways to add one, from the header and from the last tile.
+  const ways: MenuItem[] = [
+    {
+      label: t('containers.containers.image', 'Image'),
+      description: t(
+        'containers.containers.oneContainerFromA',
+        'One container from a registry image',
+      ),
+      icon: 'container',
+      /** Opens the install of one image. */
+      onSelect: () => {
+        setInstalling(true);
+      },
+    },
+    {
+      label: t('containers.containers.compose', 'Compose'),
+      description: hasCompose
+        ? t(
+            'containers.containers.severalContainersFromA',
+            'Several containers from a compose file',
+          )
+        : t(
+            'containers.containers.dockerComposeIsNot',
+            'docker compose is not installed where NebulaHome runs',
+          ),
+      icon: 'layers',
+      disabled: !hasCompose,
+      /** Opens a new compose project. */
+      onSelect: () => {
+        setComposing(true);
+      },
+    },
+  ];
+
   return (
     <>
       <LibraryPage
@@ -151,7 +249,7 @@ export function ContainersPage() {
           })
         }
         count={containers.isPending ? undefined : items.length}
-        shownCount={tiles.length}
+        shownCount={shownCount}
         summary={
           isDockerUp
             ? [
@@ -209,38 +307,7 @@ export function ContainersPage() {
                   <Menu
                     width="wide"
                     className="shrink-0"
-                    items={[
-                      {
-                        label: t('containers.containers.image', 'Image'),
-                        description: t(
-                          'containers.containers.oneContainerFromA',
-                          'One container from a registry image',
-                        ),
-                        icon: 'container',
-                        /** Opens the install of one image. */
-                        onSelect: () => {
-                          setInstalling(true);
-                        },
-                      },
-                      {
-                        label: t('containers.containers.compose', 'Compose'),
-                        description: hasCompose
-                          ? t(
-                              'containers.containers.severalContainersFromA',
-                              'Several containers from a compose file',
-                            )
-                          : t(
-                              'containers.containers.dockerComposeIsNot',
-                              'docker compose is not installed where NebulaHome runs',
-                            ),
-                        icon: 'layers',
-                        disabled: !hasCompose,
-                        /** Opens a new compose project. */
-                        onSelect: () => {
-                          setComposing(true);
-                        },
-                      },
-                    ]}
+                    items={ways}
                     trigger={({ isOpen, toggle, buttonRef }) => (
                       <Button
                         ref={buttonRef}
@@ -286,12 +353,28 @@ export function ContainersPage() {
         ) : null}
 
         {tiles.length === 0 ? null : (
-          <ul className={TILE_GRID}>
+          <ul className={GROUP_TILE_GRID}>
             {tiles.map((tile) =>
               tile.kind === 'compose' ? (
-                <ComposeCard key={`compose:${tile.project}`} group={tile} />
+                <ComposeCard
+                  key={`compose:${tile.project}`}
+                  group={tile}
+                  onStart={startOfProject(tile)}
+                  isStarting={
+                    composeControl.isPending && composeControl.variables.project === tile.project
+                  }
+                />
               ) : tile.kind === 'container' ? (
-                <ContainerCard key={tile.container.id} container={tile.container} />
+                <ContainerCard
+                  key={tile.container.id}
+                  container={tile.container}
+                  owner={ownerOfContainer(tile.container)}
+                  onStart={startOf(tile.container)}
+                  isStarting={
+                    control.isPending && control.variables.container.name === tile.container.name
+                  }
+                  isHighlighted={pulsed === tile.container.name}
+                />
               ) : (
                 <InstallCard
                   key={`install:${tile.install.name}`}
@@ -311,6 +394,29 @@ export function ContainersPage() {
                 />
               ),
             )}
+            {canAdd ? (
+              <li className="grid min-w-0 list-none">
+                <Menu
+                  width="wide"
+                  align="start"
+                  className="grid min-w-0"
+                  items={ways}
+                  trigger={({ isOpen, toggle, buttonRef }) => (
+                    <AddTile
+                      ref={buttonRef}
+                      aria-haspopup="menu"
+                      aria-expanded={isOpen}
+                      label={t('containers.containers.add', 'Add a container')}
+                      note={t('containers.containers.addNote', 'An image or a compose file')}
+                      slots={ADD_GLYPHS.map((glyph) => (
+                        <AppIcon key={glyph} id={glyph} size={15} />
+                      ))}
+                      onPress={toggle}
+                    />
+                  )}
+                />
+              </li>
+            ) : null}
           </ul>
         )}
       </LibraryPage>

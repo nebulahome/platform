@@ -30,8 +30,8 @@ import {
   parseInfraredImport,
   testInfraredCode,
 } from '@/library/infrared-api';
+import { BrokerMark } from '@/routes/library/broker-mark';
 import { MutationErrors } from '@/routes/library/broker-parts';
-import { BrokerMark } from '@/routes/library/brokers-page';
 
 import { ProtocolPill } from './infrared-parts';
 

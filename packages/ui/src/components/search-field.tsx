@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 
 import { cn } from '../lib/cn.js';
 import { controlFace } from '../lib/control-face.js';
+import { PHONE_QUERY } from '../lib/phone-query.js';
 
 import { AppIcon } from './app-icon.js';
 import { FieldShell } from './field-shell.js';
@@ -54,7 +55,29 @@ export type SearchFieldProps = {
    * under it. Only inside a `Modal layout="card"` body (its padding is what the offsets cancel).
    */
   readonly isSticky?: boolean;
+
+  /** Takes the focus when it appears, or when the dialog it is in opens; not on a phone. */
+  readonly isAutoFocused?: boolean;
 };
+
+/**
+ * Gives a box the focus as it appears.
+ *
+ * A dialog is on the page before it opens, and opening it moves the focus to its first control -
+ * unless one carries the `autofocus` attribute, which React does not write. So the attribute is
+ * for the opening, and `focus` for a box that appears in a dialog already open. Not on a phone,
+ * where the keyboard would cover what there is to choose from.
+ *
+ * @param element - The box, as it is mounted.
+ */
+function focusOnceShown(element: HTMLInputElement | null): void {
+  if (element === null || globalThis.matchMedia(PHONE_QUERY).matches) {
+    return;
+  }
+
+  element.setAttribute('autofocus', '');
+  element.focus({ preventScroll: true });
+}
 
 /**
  * Renders the search box.
@@ -76,6 +99,7 @@ export function SearchField(props: SearchFieldProps) {
     look = 'pill',
     size = 'large',
     isSticky = false,
+    isAutoFocused = false,
   } = props;
   const isBox = look === 'box';
 
@@ -94,6 +118,7 @@ export function SearchField(props: SearchFieldProps) {
               className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-foreground-subtle"
             />
             <input
+              ref={isAutoFocused ? focusOnceShown : undefined}
               id={ids.id}
               type="search"
               value={value}

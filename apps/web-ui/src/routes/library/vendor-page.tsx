@@ -24,11 +24,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useParams } from 'react-router';
 
-import {
-  INGRESS_PREFIX,
-  type DiscoveredDevice,
-  type IntegrationState,
-} from '@nebulahome/contracts';
+import { INGRESS_PREFIX, type IntegrationState } from '@nebulahome/contracts';
 import { AppIcon, Button, DetailHero, HeroFact, Pill, TabPanel, Tabs, toast } from '@nebulahome/ui';
 
 import { useAppWindows } from '@/app-windows/app-windows-store';
@@ -43,19 +39,18 @@ import { useTab } from '@/lib/use-tab';
 import { fetchDevices, fetchDiscovered, fetchVendor, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { addableConnections, connectionIcon, connectionLabel } from '@/library/connections';
 import { addsDevicesByItself } from '@/library/vendor-health';
-import { vendorStatusOf } from '@/library/vendor-status';
-import { AddDeviceWizard } from '@/routes/library/add-device/add-device-wizard';
+import { vendorStatusOf, type VendorStep } from '@/library/vendor-status';
 import { BackLink, DetailFrame } from '@/routes/library/detail-page';
 import { DeviceDialog, type DeviceDialogTarget } from '@/routes/library/device-dialog';
 import { useNetworkScan, type ScanOutcome } from '@/routes/library/use-network-scan';
-import { VendorLogo } from '@/routes/library/vendor-card';
 import { VendorConfiguration } from '@/routes/library/vendor-configuration';
 import { VendorDevicesTab } from '@/routes/library/vendor-devices-tab';
 import { VendorFound } from '@/routes/library/vendor-found';
 import { VendorInstallMenu } from '@/routes/library/vendor-install-actions';
+import { VendorLogo } from '@/routes/library/vendor-logo';
 import { VendorOverview } from '@/routes/library/vendor-overview';
 import { PairingButton, usePairing } from '@/routes/library/vendor-pairing';
-import { VendorSetupDialog } from '@/routes/library/vendor-setup-dialog';
+import { VendorStepDialog } from '@/routes/library/vendor-step-dialog';
 
 /** The tabs of the page; the first is the page itself. */
 const TABS = ['overview', 'devices', 'found', 'configuration'] as const;
@@ -113,9 +108,9 @@ export function VendorPage() {
   const canWrite = can('device:write');
   const canCreateTags = can('tag:write');
   const [open, setOpen] = useState<DeviceDialogTarget | null>(null);
-  // The Add device wizard, open: from the button, or on a device found on the network.
-  const [adding, setAdding] = useState<{ readonly found?: DiscoveredDevice } | null>(null);
-  const [isSettingUp, setSettingUp] = useState(false);
+  // Open over the page: the Add device wizard, from the button or on a device found on the
+  // network, or the settings of a vendor set up from its container.
+  const [step, setStep] = useState<VendorStep | null>(null);
   const [isOpeningPage, setOpeningPage] = useState(false);
   const [tab, setTab] = useTab<VendorTab>(TABS);
   const network = useNetworkScan();
@@ -198,7 +193,6 @@ export function VendorPage() {
 
   /** Reads the vendor and its devices again, once its settings are written. */
   const afterSettings = (): void => {
-    setSettingUp(false);
     void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.vendors });
     void queryClient.invalidateQueries({ queryKey: LIBRARY_QUERY_KEYS.devices });
   };
@@ -213,7 +207,7 @@ export function VendorPage() {
       !found.needsSetup &&
       !found.needsPackage
     ) {
-      setAdding({});
+      setStep({ kind: 'add-device' });
     }
   });
 
@@ -231,7 +225,7 @@ export function VendorPage() {
               : undefined
         }
         onClick={() => {
-          setAdding({});
+          setStep({ kind: 'add-device' });
         }}
       >
         <AppIcon id="plus" size={14} />
@@ -462,7 +456,7 @@ export function VendorPage() {
                     ? {
                         /** Opens the vendor's settings, for a vendor set up from its container. */
                         onSetUp: () => {
-                          setSettingUp(true);
+                          setStep({ kind: 'set-up' });
                         },
                       }
                     : {})}
@@ -485,7 +479,7 @@ export function VendorPage() {
                     setTab('devices');
                   }}
                   onAdopt={(device) => {
-                    setAdding({ found: device });
+                    setStep({ kind: 'add-device', found: device });
                   }}
                 />
               </TabPanel>
@@ -551,25 +545,15 @@ export function VendorPage() {
         }}
       />
 
-      <AddDeviceWizard
-        // A fresh wizard each time it opens, so it starts at its first step.
-        key={adding === null ? 'add-shut' : (adding.found?.id ?? 'add-open')}
-        vendor={adding === null || found === undefined ? null : found}
-        {...(adding?.found === undefined ? {} : { found: adding.found })}
-        canCreateTags={canCreateTags}
-        onClose={() => {
-          setAdding(null);
-        }}
-      />
-
-      <VendorSetupDialog
-        key={isSettingUp ? 'setup-open' : 'setup-shut'}
-        vendor={isSettingUp && found !== undefined ? found : null}
-        onClose={() => {
-          setSettingUp(false);
-        }}
-        onSaved={afterSettings}
-      />
+      {step === null || found === undefined ? null : (
+        <VendorStepDialog
+          vendor={found}
+          step={step}
+          onClose={() => {
+            setStep(null);
+          }}
+        />
+      )}
     </>
   );
 }

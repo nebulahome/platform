@@ -25,6 +25,7 @@ import {
   queryWords,
   SearchField,
   toast,
+  PHONE_QUERY,
 } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
@@ -62,9 +63,6 @@ export type TagPickView = {
   /** The view Cancel goes back to. */
   readonly back?: TagsView;
 };
-
-/** Below this width the dialog is a sheet, and the keyboard is not raised for it. */
-const PHONE_QUERY = '(max-width: 639.98px)';
 
 /**
  * The ticks of a tag, as it stands.

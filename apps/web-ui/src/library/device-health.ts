@@ -223,7 +223,7 @@ export function deviceFirmwareHealth(
  * @returns The Integration card.
  */
 export function deviceIntegrationHealth(
-  device: Pick<DeviceView, 'origin' | 'driverName' | 'externalId' | 'name'>,
+  device: Pick<DeviceView, 'origin' | 'driverName' | 'externalId' | 'name' | 'transportConfig'>,
   vendor: IntegrationVendorView | undefined,
   vendorName: string,
 ): DeviceHealthLine {
@@ -267,7 +267,11 @@ export function deviceIntegrationHealth(
     };
   }
 
-  const status = vendorStatusOf(vendor);
+  // Of its accounts, only the one the device came with: another that ran out is not its trouble.
+  const status = vendorStatusOf({
+    ...vendor,
+    accounts: vendor.accounts.filter((each) => each.id === device.transportConfig['account']),
+  });
 
   return {
     tone: status.kind === 'running' || status.kind === 'idle' ? 'success' : 'warning',

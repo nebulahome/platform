@@ -25,30 +25,25 @@ import {
   PanelNote,
   StatusDot,
   Switch,
-  toast,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { Fact } from '@/components/fact';
 import {
   CONTAINER_QUERY_KEYS,
-  controlCompose,
   fetchCompose,
   fetchContainers,
   removeCompose,
 } from '@/containers/api';
 import { composeGroups, groupUsage } from '@/containers/container-groups';
+import { containerStanding } from '@/containers/container-health';
+import { useComposeControl } from '@/containers/use-container-control';
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { formatBytes, formatPercent } from '@/lib/format-bytes';
 import { ComposeEditorDialog } from '@/routes/containers/compose-editor-dialog';
 import { containerPath } from '@/routes/containers/container-card';
-import {
-  CONTAINER_TONES,
-  ContainerBadges,
-  ContainerTile,
-  dotOf,
-} from '@/routes/containers/container-parts';
+import { ContainerBadges, ContainerMark, StandingBadge } from '@/routes/containers/container-parts';
 import { LibraryPage } from '@/routes/library/library-page';
 import { MetaLine, Stat } from '@/routes/library/meta-line';
 
@@ -70,7 +65,7 @@ const OPERATION_LABELS: Readonly<Record<ComposeOperation['action'], Message>> = 
 /** The rows' columns, shared by the heading and every row so they line up. */
 const ROW_COLUMNS =
   'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 ' +
-  'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_96px_72px_88px]';
+  'md:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_8.5rem_4.5rem_5.5rem]';
 
 /**
  * One container of the project: the whole row leads to its page.
@@ -81,7 +76,7 @@ const ROW_COLUMNS =
  */
 function ContainerRow(props: { readonly container: ContainerSummary }) {
   const { container } = props;
-  const dot = dotOf(container);
+  const standing = containerStanding(container);
   const isRunning = container.state === 'running';
 
   return (
@@ -89,7 +84,7 @@ function ContainerRow(props: { readonly container: ContainerSummary }) {
       className={`${ROW_COLUMNS} relative border-b border-border px-5.5 py-3.5 transition-colors last:border-b-0 hover:bg-surface-raised has-[[data-row-link]:focus-visible]:shadow-focus has-[[data-row-link]:focus-visible]:ring-inset`}
     >
       <span className="flex min-w-0 items-center gap-3">
-        <StatusDot tone={dot.tone} title={dot.title} isBusy={dot.isBusy} />
+        <StatusDot tone={standing.tone} title={standing.label} isBusy={standing.isBusy} />
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className="flex min-w-0 items-center gap-2">
             <Link
@@ -113,9 +108,7 @@ function ContainerRow(props: { readonly container: ContainerSummary }) {
       </span>
 
       <span className="justify-self-end md:justify-self-start">
-        <Badge tone={CONTAINER_TONES[container.state]} size="small">
-          {container.state}
-        </Badge>
+        <StandingBadge container={container} />
       </span>
 
       <span className="hidden text-ui text-foreground-muted tabular md:block">
@@ -326,49 +319,7 @@ export function ComposePage() {
      */
     queryFn: async ({ signal }: { signal: AbortSignal }) => fetchCompose(project, signal),
   });
-  const control = useMutation({
-    /**
-     * Starts, stops, or pulls newer images for the whole project.
-     *
-     * @param action - What to do.
-     * @returns Once it is under way.
-     */
-    mutationFn: async (action: 'start' | 'stop' | 'pull') => controlCompose(project, action),
-
-    /**
-     * Says it is under way, and reads the list again: the operation shows there.
-     *
-     * @param unused - The server's answer.
-     * @param action - What was asked.
-     */
-    onSuccess: (unused, action) => {
-      toast.info({
-        title:
-          action === 'start'
-            ? t('containers.composePage.starting', '{{project}} is starting', { project })
-            : action === 'stop'
-              ? t('containers.composePage.stopping', '{{project}} is stopping', { project })
-              : t('containers.composePage.pulling', '{{project}} is pulling newer images', {
-                  project,
-                }),
-      });
-      void queryClient.invalidateQueries({ queryKey: CONTAINER_QUERY_KEYS.list });
-    },
-
-    /**
-     * Says why it did not start.
-     *
-     * @param error - What the server answered.
-     */
-    onError: (error) => {
-      toast.error({
-        title: t('containers.composePage.controlFailed', 'Couldn’t control {{project}}', {
-          project,
-        }),
-        message: toMessage(error),
-      });
-    },
-  });
+  const control = useComposeControl();
 
   const usage = group === undefined ? null : groupUsage(group);
   const operation = group?.operation ?? null;
@@ -397,9 +348,9 @@ export function ComposePage() {
                   <Button
                     variant="ghost"
                     disabled={isWorking || control.isPending}
-                    isBusy={control.isPending && control.variables === 'stop'}
+                    isBusy={control.isPending && control.variables.action === 'stop'}
                     onClick={() => {
-                      control.mutate('stop');
+                      control.mutate({ project, action: 'stop' });
                     }}
                   >
                     {t('containers.compose.stopAll', 'Stop all')}
@@ -408,9 +359,9 @@ export function ComposePage() {
                   <Button
                     variant="ghost"
                     disabled={isWorking || control.isPending}
-                    isBusy={control.isPending && control.variables === 'start'}
+                    isBusy={control.isPending && control.variables.action === 'start'}
                     onClick={() => {
-                      control.mutate('start');
+                      control.mutate({ project, action: 'start' });
                     }}
                   >
                     {t('containers.compose.startAll', 'Start all')}
@@ -422,13 +373,13 @@ export function ComposePage() {
                   <Button
                     variant="ghost"
                     disabled={isWorking || control.isPending}
-                    isBusy={control.isPending && control.variables === 'pull'}
+                    isBusy={control.isPending && control.variables.action === 'pull'}
                     title={t(
                       'containers.compose.pullTheNewestImages',
                       'Pull the newest images and make again what they changed',
                     )}
                     onClick={() => {
-                      control.mutate('pull');
+                      control.mutate({ project, action: 'pull' });
                     }}
                   >
                     {t('containers.compose.updateImages', 'Update images')}
@@ -475,7 +426,7 @@ export function ComposePage() {
         ) : (
           <>
             <section className="flex flex-wrap items-start gap-x-4.5 gap-y-4 rounded-panel border border-border bg-surface p-5.5 md:flex-nowrap">
-              <ContainerTile name={group.project} icon="layers" size={56} />
+              <ContainerMark name={group.project} icon="layers" size={56} />
 
               <div className="flex min-w-0 grow flex-col gap-2">
                 <div className="flex items-center gap-2.5">

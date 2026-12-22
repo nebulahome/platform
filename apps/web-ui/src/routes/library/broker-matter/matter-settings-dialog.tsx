@@ -15,8 +15,8 @@ import { AppIcon, Button, Modal, ModalActions, TextField } from '@nebulahome/ui'
 import { ThreadLogo } from '@/components/brand-logos';
 import { signalled } from '@/lib/signalled';
 import { BROKER_QUERY_KEYS, fetchMatterNetworks, saveMatterNetworks } from '@/library/brokers-api';
+import { BrokerMark } from '@/routes/library/broker-mark';
 import { MutationErrors } from '@/routes/library/broker-parts';
-import { BrokerMark } from '@/routes/library/brokers-page';
 
 /** What the dialog needs. */
 export type MatterSettingsDialogProps = {

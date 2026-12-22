@@ -25,6 +25,7 @@ import { AppIcon, Button, matchesQuery, NoMatches, SearchField, toast } from '@n
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
 import { useListState, type ListCodec } from '@/lib/use-list-state';
+import { usePulse } from '@/lib/use-pulse';
 import {
   createArea,
   fetchTileStatus,
@@ -59,9 +60,6 @@ import { useFlip } from '@/routes/library/use-flip';
 
 /** How often the map's state is read again while it is being fetched. */
 const TILE_POLL_MS = 3000;
-
-/** How long a tile's ring plays after a change, and a little more. */
-const PULSE_MS = 950;
 
 /** How long a move takes, and a sibling making room for a dragged tile. */
 const MOVE_MS = 360;
@@ -103,7 +101,7 @@ export function AreasPage() {
   const roomIcons = useCatalogueIcons(areas.map((area) => area.icon));
   const [{ q }, setFilter] = useListState(AREA_SEARCH_CODEC);
   const [opening, setOpening] = useState<AreasOpening | null>(null);
-  const [pulsed, setPulsed] = useState<string | null>(null);
+  const [pulsed, setPulsed] = usePulse();
   const [isPresetBusy, setPresetBusy] = useState(false);
   const body = useRef<HTMLDivElement>(null);
   const focusAfter = useRef<string | null>(null);
@@ -166,21 +164,6 @@ export function AreasPage() {
       cache(houseId);
     }
   }, [houseId, isIncomplete, isCaching, cache]);
-
-  // The ring plays once; cleared after it, so the next change to the same room plays it again.
-  useEffect(() => {
-    if (pulsed === null) {
-      return undefined;
-    }
-
-    const timer = globalThis.setTimeout(() => {
-      setPulsed(null);
-    }, PULSE_MS);
-
-    return () => {
-      globalThis.clearTimeout(timer);
-    };
-  }, [pulsed]);
 
   /**
    * Puts the rooms in an order: at once on the page, then on the hub, with Undo.

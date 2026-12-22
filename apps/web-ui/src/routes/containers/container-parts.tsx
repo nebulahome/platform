@@ -1,32 +1,17 @@
 /**
- * What the containers pages share: the tile a container or a project is drawn with, the dot that
- * says whether it runs, the badges a container carries, and the card that says Docker cannot be
- * seen.
+ * What the containers pages share: the mark a container or a project is drawn with, the badges a
+ * container carries, and the card that says Docker cannot be seen.
  */
 import { Trans, useTranslation } from 'react-i18next';
 
-import type { ContainerState, ContainerSummary, DockerStatus } from '@nebulahome/contracts';
-import {
-  AppIcon,
-  Badge,
-  Panel,
-  type BadgeTone,
-  type StatusDotTone,
-  type UiIconId,
-} from '@nebulahome/ui';
+import type { ContainerSummary, DockerStatus } from '@nebulahome/contracts';
+import { Badge, Logo, Panel, type UiIconId } from '@nebulahome/ui';
 
-import { translate } from '@/i18n/messages';
-
-/** What each state means to somebody reading the page. */
-export const CONTAINER_TONES: Readonly<Record<ContainerState, BadgeTone>> = {
-  created: 'neutral',
-  running: 'success',
-  paused: 'warning',
-  restarting: 'accent',
-  removing: 'warning',
-  exited: 'neutral',
-  dead: 'danger',
-};
+import { BrandMark } from '@/components/brand-mark';
+import { containerStanding } from '@/containers/container-health';
+import type { ContainerOwner } from '@/containers/use-container-owners';
+import { VendorLogo } from '@/routes/library/vendor-logo';
+import { PackageLogo } from '@/routes/packages/package-tile';
 
 /**
  * The tints a tile is drawn in, chosen by the name so a container keeps its colour: eight of the
@@ -59,91 +44,71 @@ export function tintOf(name: string): string {
   return TILE_COLORS[hash % TILE_COLORS.length] ?? TILE_COLORS[0];
 }
 
-/** What a tile needs. */
-type TileProps = {
-  /** What decides its colour. */
+/** What the mark needs. */
+type ContainerMarkProps = {
+  /** What decides its colour, for one with no logo to carry. */
   readonly name: string;
 
-  /** The icon in it. */
+  /** The glyph of one with no logo to carry. */
   readonly icon: UiIconId;
 
   /** The side of the square, in pixels. */
   readonly size: number;
+
+  /** The integration or the package that runs it, whose logo it carries. */
+  readonly owner?: ContainerOwner | null;
+
+  /** Whether it is the platform's own container: it carries the platform's mark. */
+  readonly isSelf?: boolean;
 };
 
 /**
- * The square a container or a project is recognised by, as a vendor's logo is: an icon on its
- * own tint, which follows the name.
+ * The square a container or a project is recognised by: the logo of what runs it, or a glyph on a
+ * tint which follows its name.
  *
- * @param props - See {@link TileProps}.
+ * @param props - See {@link ContainerMarkProps}.
  * @returns The square.
  */
-export function ContainerTile(props: TileProps) {
-  const { name, icon, size } = props;
-  const color = tintOf(name);
+export function ContainerMark(props: ContainerMarkProps) {
+  const { name, icon, size, owner = null, isSelf = false } = props;
 
-  return (
-    <span
-      aria-hidden="true"
-      className="flex shrink-0 items-center justify-center rounded-tile"
-      /* eslint-disable-next-line react/forbid-dom-props -- the size and the tint are values
-         chosen per container, which no class carries. */
-      style={{
-        width: size,
-        height: size,
-        backgroundColor: `color-mix(in srgb, ${color} 14%, transparent)`,
-        boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${color} 14%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.04)`,
-        color,
-      }}
-    >
-      <AppIcon id={icon} size={Math.round(size * 0.5)} />
-    </span>
-  );
+  if (isSelf) {
+    return (
+      <BrandMark name={name} size={size}>
+        <Logo size={Math.round(size * 0.6)} />
+      </BrandMark>
+    );
+  }
+
+  if (owner !== null) {
+    return owner.kind === 'vendor' ? (
+      <VendorLogo vendor={owner.vendor} size={size} />
+    ) : (
+      <PackageLogo found={owner.found} size={size} />
+    );
+  }
+
+  return <BrandMark name={name} size={size} icon={icon} color={tintOf(name)} />;
 }
 
 /**
- * How a container's dot reads.
+ * The colour of a container's mark, for what is washed in it.
  *
  * @param container - The container.
- * @returns Its tone, what it says, and whether it pulses.
+ * @param owner - What runs it, when something does.
+ * @returns The colour; null for the accent.
  */
-export function dotOf(container: ContainerSummary): {
-  readonly tone: StatusDotTone;
-  readonly title: string;
-  readonly isBusy: boolean;
-} {
-  if (container.update.isInstalling) {
-    return {
-      tone: 'accent',
-      title: translate('containers.containerParts.updating', 'Updating'),
-      isBusy: true,
-    };
+export function containerTintOf(
+  container: Pick<ContainerSummary, 'name' | 'isSelf'>,
+  owner: ContainerOwner | null,
+): string | null {
+  if (container.isSelf) {
+    return null;
   }
 
-  if (container.health === 'unhealthy') {
-    return {
-      tone: 'danger',
-      title: translate('containers.containerParts.runningUnhealthy', 'Running, unhealthy'),
-      isBusy: false,
-    };
-  }
-
-  if (container.state === 'running') {
-    return {
-      tone: 'success',
-      title:
-        container.health === 'starting'
-          ? translate('containers.containerParts.starting', 'Starting')
-          : translate('containers.containerParts.running', 'Running'),
-      isBusy: container.health === 'starting',
-    };
-  }
-
-  return {
-    tone: CONTAINER_TONES[container.state] === 'danger' ? 'danger' : 'neutral',
-    title: container.status === '' ? container.state : container.status,
-    isBusy: container.state === 'restarting',
-  };
+  return owner === null
+    ? tintOf(container.name)
+    : ((owner.kind === 'vendor' ? owner.vendor.color : owner.found.color) ?? null);
 }
 
 /**
@@ -179,6 +144,23 @@ export function DockerUnavailable(props: { readonly docker: DockerStatus }) {
 }
 
 /**
+ * How a container stands, as a badge.
+ *
+ * @param props - The container.
+ * @param props.container - It.
+ * @returns The badge.
+ */
+export function StandingBadge(props: { readonly container: ContainerSummary }) {
+  const { tone, label } = containerStanding(props.container);
+
+  return (
+    <Badge tone={tone} size="small">
+      {label}
+    </Badge>
+  );
+}
+
+/**
  * The line of badges a container carries.
  *
  * @param props - The container, and whether to leave its state out - a card says it with a dot.
@@ -196,16 +178,7 @@ export function ContainerBadges(props: {
 
   return (
     <span className="flex flex-wrap items-center gap-1.5">
-      {isStateShown ? (
-        <Badge tone={CONTAINER_TONES[container.state]} size="small">
-          {container.state}
-        </Badge>
-      ) : null}
-      {isStateShown && container.health === 'unhealthy' ? (
-        <Badge tone="danger" size="small">
-          {t('containers.containerParts.unhealthy', 'unhealthy')}
-        </Badge>
-      ) : null}
+      {isStateShown ? <StandingBadge container={container} /> : null}
       {container.isSelf ? (
         <Badge tone="accent" size="small">
           {t('containers.containerParts.core', 'Core')}
@@ -217,14 +190,12 @@ export function ContainerBadges(props: {
       ) : null}
       {container.managedBy !== null && !container.managedBy.isReleased ? (
         <Badge tone="neutral" size="small">
-          {t('containers.containerParts.integration', 'Integration')}
+          {container.managedBy.ownerKind === 'package'
+            ? t('containers.containerParts.package', 'Package')
+            : t('containers.containerParts.integration', 'Integration')}
         </Badge>
       ) : null}
-      {container.update.isInstalling ? (
-        <Badge tone="accent" size="small">
-          {t('containers.containerParts.updating', 'Updating')}
-        </Badge>
-      ) : container.update.isAvailable ? (
+      {container.update.isAvailable && !container.update.isInstalling ? (
         <Badge tone="accent" size="small">
           {t('containers.containerParts.update', 'Update')}
         </Badge>

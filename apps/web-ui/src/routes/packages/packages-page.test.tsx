@@ -105,11 +105,15 @@ describe('PackagesPage', () => {
   it('lists what is installed, where each stands, and the updates out', async () => {
     renderPage();
 
-    const tile = await screen.findByRole('link', { name: 'MQTT' });
+    const link = await screen.findByRole('link', { name: 'MQTT' });
+    const tile = link.closest('li') as HTMLElement;
 
     expect(within(tile).getByText('Running')).toBeTruthy();
     // An update out is a mark, named for whoever cannot see it.
     expect(await within(tile).findByTitle(/is out/u)).toBeTruthy();
+    // What it adds: a page, a card, a device.
+    expect(within(tile).getByTitle('A page of its own')).toBeTruthy();
+    expect(within(tile).getByTitle('1 card for the dashboards')).toBeTruthy();
     expect(screen.getByText(/1 update out/u)).toBeTruthy();
     // What the index offers is no list of its own here: only the updates are read from it.
     expect(screen.queryByText('Records the cameras.')).toBeNull();

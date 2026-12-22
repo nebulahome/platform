@@ -51,9 +51,9 @@ import {
   setUpThread,
   THREAD_QUERY_KEYS,
 } from '@/library/thread-api';
+import { BrokerMark } from '@/routes/library/broker-mark';
 import { TickingSteps } from '@/routes/library/broker-matter/matter-steps';
 import { MutationErrors, SettingGroup, SettingRow } from '@/routes/library/broker-parts';
-import { BrokerMark } from '@/routes/library/brokers-page';
 
 /** The channels a Thread network can be on. */
 const CHANNELS = Array.from({ length: 16 }, (unused, index) => index + 11);
