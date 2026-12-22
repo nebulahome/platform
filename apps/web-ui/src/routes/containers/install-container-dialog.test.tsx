@@ -69,6 +69,7 @@ beforeEach(() => {
         isOfficial: false,
       },
     ],
+    notice: null,
   });
 });
 
@@ -93,6 +94,24 @@ describe('InstallContainerDialog', () => {
       ports: [{ host: 8096, container: 8096, protocol: 'tcp' }],
       volumes: [{ kind: 'data', name: 'config', target: '/config', isReadOnly: false }],
     });
+  });
+
+  it('asks Docker Hub again when it did not answer, and lists what it then found', async () => {
+    vi.mocked(searchImages).mockResolvedValueOnce({
+      results: [],
+      notice: { state: 'unreachable', reason: 'Docker Hub cannot be reached' },
+    });
+    renderDialog();
+    type('jellyfin');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Docker Hub is not answering' }),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('button', { name: /^jellyfin\/jellyfin/u })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Docker Hub is not answering' })).toBeNull();
   });
 
   it('takes an image of another registry with the tag it was written with', async () => {

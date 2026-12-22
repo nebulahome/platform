@@ -76,7 +76,7 @@ beforeEach(() => {
   vi.mocked(searchCatalogue).mockResolvedValue({
     items: [aListing()],
     nextCursor: null,
-    hubError: null,
+    hubNotice: null,
   });
   vi.mocked(fetchAvailablePackages).mockResolvedValue({
     items: [
