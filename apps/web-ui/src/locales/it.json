@@ -495,8 +495,8 @@
       "label": "Intervallo desiderato",
       "line": "Scalda sotto, raffresca sopra",
       "low": "Scalda sotto",
-      "now": "ora {{value}} °C",
-      "reading": "Scalda sotto {{low}} °C e raffresca sopra {{high}} °C"
+      "now": "ora {{value}}",
+      "reading": "Scalda sotto {{low}} e raffresca sopra {{high}}"
     },
     "record": {
       "hint": "Fino a un'ora.",
@@ -562,7 +562,7 @@
     "target": {
       "label": "Temperatura desiderata",
       "line": "La temperatura da raggiungere",
-      "now": "ora {{value}} °C nella stanza"
+      "now": "ora {{value}} nella stanza"
     },
     "text": {
       "label": "Testo",
@@ -5583,7 +5583,7 @@
         "modeOff": "Spento",
         "modeTitle": "Modalità",
         "noRoomTemperature": "Nessuna temperatura della stanza",
-        "now": "Ora {{value}} {{unit}}",
+        "now": "Ora {{value}}",
         "off": "Spento",
         "percentValue": "{{value}} %",
         "preheating": "Preriscalda",
@@ -6417,7 +6417,7 @@
       "chooseRoom": "Scegli stanza",
       "clear": "Deseleziona",
       "clearSearch": "Cancella ricerca",
-      "climate": "{{degrees}} °C · {{humidity}}%",
+      "climate": "{{degrees}} · {{humidity}}%",
       "couldNotMakeFloors": "Non si sono potuti creare i piani",
       "couldNotMove": "Non si è potuto spostare {{who}}",
       "couldNotMoveRoom": "Non si è potuta spostare {{room}}",
@@ -6519,7 +6519,6 @@
       "storeyBelow": "Seminterrato {{number}}",
       "storeyGround": "Piano terra",
       "storeyWhere": "{{storey}}, {{where}}.",
-      "temperature": "{{degrees}} °C",
       "tickSeveral": "Spunta più dispositivi per metterli nella stessa stanza.",
       "toPut_many": "{{count}} dispositivi da mettere in una stanza",
       "toPut_one": "{{count}} dispositivo da mettere in una stanza",
@@ -8940,6 +8939,7 @@
         "rawNote": "Ogni lettura, così come è arrivata"
       },
       "sessionLifetime": "Durata della sessione",
+      "measurements": "Misure",
       "temperature": "Temperatura",
       "temperatureUnit": "Unità di temperatura",
       "unsaved_many": "{{count}} modifiche non salvate",
@@ -8976,6 +8976,7 @@
       "securitySessionLifetimeHours": "Per quanto tempo una sessione resta valida prima di chiedere un nuovo accesso",
       "systemAuditLogRetentionDays": "Per quanto tempo si tengono i registri di controllo. Null vuol dire per sempre",
       "uiDefaultTheme": "Il tema di chi non ne ha scelto uno",
+      "unitsSystem": "Le unità in cui si mostrano lunghezze, velocità, pioggia, pressioni, volumi e pesi",
       "unitsTemperature": "L'unità in cui si mostrano le temperature",
       "webhooksAllowInternet": "Tramite l'accesso remoto. Spento: i webhook segnati Internet rispondono 404 da fuori",
       "webhooksRatePerMinute": "Chiamate al minuto che un webhook accetta; oltre ricevono 429 e non avviano nulla",

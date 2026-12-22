@@ -55,7 +55,8 @@ const HOME = {
   latitude: 45.4642,
   longitude: 9.19,
   timeZone: 'Europe/Rome',
-  temperatureUnit: 'celsius',
+  temperatureUnit: 'fahrenheit',
+  unitSystem: 'imperial',
 };
 
 /**
@@ -143,13 +144,21 @@ describe('first-run setup', () => {
       }),
     ]);
     expect(settings.get('house.timezone')).toBe('Europe/Rome');
-    expect(settings.get('units.temperature')).toBe('celsius');
+    expect(settings.get('units.temperature')).toBe('fahrenheit');
+    expect(settings.get('units.system')).toBe('imperial');
     expect(houseSyncs.count).toBe(syncs + 1);
 
     // The language the first run was read in is the house's; the owner follows it.
     expect(settings.get('house.locale')).toBe('it');
     expect(owner?.locale).toBeNull();
-    expect(body).toMatchObject({ user: { locale: null, houseLocale: 'it' } });
+    // The units go with the language: neither setting is everyone's to read.
+    expect(body).toMatchObject({
+      user: {
+        locale: null,
+        houseLocale: 'it',
+        houseUnits: { temperature: 'fahrenheit', system: 'imperial' },
+      },
+    });
   });
 
   it('tells the sign-in screen the house language', async () => {

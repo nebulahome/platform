@@ -15,10 +15,10 @@ import { useTranslation } from 'react-i18next';
 import type { DashboardRoomCard } from '@nebulahome/contracts';
 import { AppIcon, cn, Pill, Switch, type UiIconId } from '@nebulahome/ui';
 
-import { numberFormat } from '@/i18n/formatters';
 import { text, translate } from '@/i18n/messages';
 import { paramsOf, powerCommand } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
+import { temperatureChange, temperatureText } from '@/library/reading-format';
 import { BigValue } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { RoundButton } from '@/routes/dashboard/cards/control-parts';
@@ -58,16 +58,6 @@ export type RoomCardProps = {
   /** What the page read for its cards. */
   readonly data: DashboardData;
 };
-
-/**
- * Writes a temperature as a card does: one decimal.
- *
- * @param value - The temperature.
- * @returns "21.4".
- */
-function degrees(value: number): string {
-  return numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value);
-}
 
 /**
  * Whether a room's thermostat is at work: heating, cooling, drying.
@@ -176,32 +166,32 @@ function RoomFace(props: RoomCardProps) {
     (averagePosition(room.blinds) ?? 0) > 0 ||
     room.speaker?.state.media_player?.playback === 'playing' ||
     isWorking(room);
-  const unit = thermometer?.entity.unitOfMeasurement ?? '°C';
   const points = history?.points ?? [];
   const change =
     history === undefined ? null : changeInLastHour(points, temperature, history.window.to);
+  const moved = change === null ? null : temperatureChange(change);
   const trend =
     change === null
       ? null
-      : change > 0
-        ? t('dashboard.cards.sensorCard.upShort', '▲ {{change}} in 1 h', {
-            change: degrees(Math.abs(change)),
-          })
-        : change < 0
-          ? t('dashboard.cards.sensorCard.downShort', '▼ {{change}} in 1 h', {
-              change: degrees(Math.abs(change)),
+      : moved === null
+        ? t('dashboard.cards.sensorCard.steadyShort', 'Steady in 1 h')
+        : change > 0
+          ? t('dashboard.cards.sensorCard.upShort', '▲ {{change}} in 1 h', {
+              change: moved.figure,
             })
-          : t('dashboard.cards.sensorCard.steadyShort', 'Steady in 1 h');
+          : t('dashboard.cards.sensorCard.downShort', '▼ {{change}} in 1 h', {
+              change: moved.figure,
+            });
   const heating =
     thermostat === undefined || look === null
       ? null
       : isWorking(room)
         ? t('dashboard.cards.roomCard.actionTo', '{{action}} to {{target}}', {
             action: text(look.word),
-            target: `${degrees(thermostat.targetTemperature)}°`,
+            target: `${temperatureText(thermostat.targetTemperature).figure}°`,
           })
         : t('dashboard.cards.roomCard.target', 'Target {{target}}', {
-            target: `${degrees(thermostat.targetTemperature)}°`,
+            target: `${temperatureText(thermostat.targetTemperature).figure}°`,
           });
   const head = (
     <OverviewHead
@@ -230,7 +220,11 @@ function RoomFace(props: RoomCardProps) {
    */
   const figure = (size: 26 | 36) =>
     temperature === undefined ? null : (
-      <BigValue value={degrees(temperature)} unit={unit} size={size} />
+      <BigValue
+        value={temperatureText(temperature).figure}
+        unit={temperatureText(temperature).unit ?? undefined}
+        size={size}
+      />
     );
   /**
    * The humidity, with what follows it on its line.
@@ -517,7 +511,7 @@ function RoomRow(props: RoomRowProps) {
     },
     heating: {
       label: t('dashboard.cards.roomCard.heating', 'Heating'),
-      value: thermostat === undefined ? '' : `${degrees(target.shown)}°`,
+      value: thermostat === undefined ? '' : `${temperatureText(target.shown).figure}°`,
       control: (
         <div className="flex shrink-0 gap-1.5">
           <RoundButton

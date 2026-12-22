@@ -53,6 +53,10 @@ const DESCRIPTIONS: Readonly<Record<string, Message>> = {
     'settings.descriptions.unitsTemperature',
     'Unit temperatures are displayed in',
   ),
+  'units.system': defineMessage(
+    'settings.descriptions.unitsSystem',
+    'Units that lengths, speeds, rain, pressures, volumes and weights are displayed in',
+  ),
   'house.timezone': defineMessage(
     'settings.descriptions.houseTimezone',
     'The time zone the house keeps: time triggers, time windows and days are read in it',

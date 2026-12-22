@@ -18,6 +18,7 @@ import { AppIcon, ChoiceCards, cn, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
+import { temperatureText } from '@/library/reading-format';
 import { OptionList } from '@/routes/library/entity/sheet/parts/option-list';
 import {
   LevelSteps,
@@ -349,7 +350,6 @@ export function ClimateBody(props: SheetBodyProps) {
     return null;
   }
 
-  const unit = entity.unitOfMeasurement ?? '°C';
   const step = params.temperatureStep;
   const isRange =
     params.hasTargetRange &&
@@ -360,8 +360,10 @@ export function ClimateBody(props: SheetBodyProps) {
   const action = climateLookOf(climate);
   const isOff = mode === 'off';
   const tone: SheetTone = isOff ? 'muted' : action.tone;
-  const decimals = step < 1 ? 1 : 0;
-  const [whole, fraction] = target.shown.toFixed(decimals).split('.');
+  const { figure, unit } = temperatureText(target.shown);
+  // The decimal is written small, with the reader's own mark before it.
+  const point = figure.search(/\D\d+$/u);
+  const [whole, fraction] = [figure.slice(0, point), figure.slice(point)];
   const isSending = commander.busy.has('thermostat');
   const modes = params.supportedModes;
   const actionWord =
@@ -442,7 +444,7 @@ export function ClimateBody(props: SheetBodyProps) {
   const nowLine =
     now === null
       ? t('entity.sheet.climate.noRoomTemperature', 'No room temperature')
-      : t('entity.sheet.climate.now', 'Now {{value}} {{unit}}', { value: now.toFixed(1), unit });
+      : t('entity.sheet.climate.now', 'Now {{value}}', { value: temperatureText(now).text });
   const humidityLine =
     climate.humidity === undefined
       ? null
@@ -521,11 +523,11 @@ export function ClimateBody(props: SheetBodyProps) {
           {isRange ? (
             <span className="flex items-baseline gap-2 select-text">
               <span className="text-[44px] font-medium tracking-[-0.04em] text-heat tabular">
-                {climate.targetTemperatureLow}
+                {temperatureText(climate.targetTemperatureLow ?? 0).figure}
               </span>
               <span className="text-[22px] text-foreground-subtle">–</span>
               <span className="text-[44px] font-medium tracking-[-0.04em] text-cyan tabular">
-                {climate.targetTemperatureHigh}
+                {temperatureText(climate.targetTemperatureHigh ?? 0).figure}
               </span>
               <span className="text-title text-foreground-subtle">{unit}</span>
             </span>
@@ -534,11 +536,9 @@ export function ClimateBody(props: SheetBodyProps) {
               <span className="text-[64px] leading-none font-medium tracking-[-0.05em] tabular">
                 {whole}
               </span>
-              {fraction === undefined ? null : (
-                <span className="mt-1 text-[26px] font-medium text-foreground-muted tabular">
-                  .{fraction}
-                </span>
-              )}
+              <span className="mt-1 text-[26px] font-medium text-foreground-muted tabular">
+                {fraction}
+              </span>
               <span className="mt-2 ml-1 text-subhead text-foreground-subtle">{unit}</span>
             </span>
           )}
@@ -565,10 +565,13 @@ export function ClimateBody(props: SheetBodyProps) {
                       : t('entity.sheet.climate.coolTo', 'Cool to')}
                   </span>
                   <span className={cn('font-mono', end === 'low' ? 'text-heat' : 'text-cyan')}>
-                    {(end === 'low'
-                      ? climate.targetTemperatureLow
-                      : climate.targetTemperatureHigh
-                    )?.toFixed(1)}
+                    {
+                      temperatureText(
+                        (end === 'low'
+                          ? climate.targetTemperatureLow
+                          : climate.targetTemperatureHigh) ?? 0,
+                      ).figure
+                    }
                   </span>
                 </span>
                 <div className="flex justify-between">

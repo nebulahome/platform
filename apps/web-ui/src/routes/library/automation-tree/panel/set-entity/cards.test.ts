@@ -247,7 +247,7 @@ describe('the words of a card', () => {
 
   it('says a range, a volume step and a seek', () => {
     expect(cardValue('range', { command: 'set_target_range', low: 19, high: 24 }, context)).toBe(
-      '19–24 °C',
+      '19.0–24.0 °C',
     );
     expect(
       cardSummary({ capability: 'media_player', params: { command: 'volume_down' } }, context),

@@ -269,6 +269,7 @@ export function FirstRunForm() {
             longitude: position.longitude,
             timeZone: draft.timeZone,
             temperatureUnit: draft.units === 'imperial' ? 'fahrenheit' : 'celsius',
+            unitSystem: draft.units,
           },
         });
         reset();

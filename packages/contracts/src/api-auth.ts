@@ -17,6 +17,7 @@ import {
   ssoProviderKindSchema,
 } from './auth.js';
 import { supportedLocaleSchema } from './locale.js';
+import { houseUnitsSchema } from './sensor-classes.js';
 import { timestampSchema } from './timestamp.js';
 
 /** What `POST /api/v1/auth/login` accepts. */
@@ -144,6 +145,9 @@ export const sessionUserSchema = z.object({
    * `locale` is null, and the setting itself is not theirs to read.
    */
   houseLocale: supportedLocaleSchema,
+
+  /** The units the house reads in, sent with them for the same reason; metric when left out. */
+  houseUnits: houseUnitsSchema.optional(),
 
   /** Their IANA time zone. */
   timezone: z.string(),

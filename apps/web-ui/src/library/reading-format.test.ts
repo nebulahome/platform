@@ -3,12 +3,17 @@
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { HouseUnits, SessionUser } from '@nebulahome/contracts';
+
+import { useSession } from '@/auth/session-store';
 import { applyLanguage } from '@/i18n/language';
 
 import {
   formatChange,
   formatReading,
+  houseUnits,
   readingUnit,
+  temperatureChange,
   temperatureText,
   type ReadingEntity,
 } from './reading-format';
@@ -135,6 +140,62 @@ describe('formatChange', () => {
 describe('temperatureText', () => {
   it('writes a temperature of the house', () => {
     expect(temperatureText(21.5)).toEqual({ figure: '21.5', unit: '°C', text: '21.5 °C' });
+  });
+});
+
+/**
+ * Signs somebody in, in a house that reads in some units.
+ *
+ * @param units - The units.
+ */
+function signInTo(units: HouseUnits | undefined): void {
+  const user: Partial<SessionUser> = { houseUnits: units };
+
+  useSession.setState({ user: user as SessionUser });
+}
+
+describe('in a house of other units', () => {
+  afterEach(() => {
+    useSession.setState({ user: undefined });
+  });
+
+  it('is metric until the session says otherwise', () => {
+    expect(houseUnits()).toEqual({ temperature: 'celsius', system: 'metric' });
+    signInTo(undefined);
+    expect(houseUnits()).toEqual({ temperature: 'celsius', system: 'metric' });
+  });
+
+  it('reads degrees Fahrenheit, a difference apart from a temperature', () => {
+    signInTo({ temperature: 'fahrenheit', system: 'metric' });
+
+    expect(formatReading(21, TEMPERATURE).text).toBe('69.8 °F');
+    expect(temperatureText(21.5).text).toBe('70.7 °F');
+    expect(formatChange(0.5, TEMPERATURE)?.text).toBe('0.9 °F');
+    expect(temperatureChange(-0.5)?.text).toBe('0.9 °F');
+
+    // The two choices are apart: this house drives in kilometres.
+    expect(formatReading(10, sensor('wind_speed', 'm/s')).text).toBe('36.0 km/h');
+  });
+
+  it('reads imperial measures, and what has none of its own as everywhere', () => {
+    signInTo({ temperature: 'celsius', system: 'imperial' });
+
+    expect(formatReading(100_000, sensor('atmospheric_pressure', 'Pa')).text).toBe('29.53 inHg');
+    expect(formatReading(10, sensor('wind_speed', 'm/s')).text).toBe('22.4 mph');
+    expect(formatReading(0.004, sensor('water', 'm³')).text).toBe('1.1 gal');
+    expect(formatReading(1234, POWER).text).toBe('1.2 kW');
+    expect(formatReading(21, TEMPERATURE).text).toBe('21.0 °C');
+  });
+
+  it('forgets a unit fixed under the other system, and keeps one an integration forces', () => {
+    signInTo({ temperature: 'celsius', system: 'imperial' });
+
+    const range = sensor('distance', 'm', { displayUnit: 'km' });
+
+    expect(formatReading(1000, range).text).toBe('3,280.8 ft');
+    expect(
+      formatReading(1000, sensor('distance', 'm', { declaredDisplay: { unit: 'km' } })).text,
+    ).toBe('1.0 km');
   });
 });
 

@@ -9,8 +9,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { EntityView, StateHistoryPoint } from '@nebulahome/contracts';
+import type { EntityView, SessionUser, StateHistoryPoint } from '@nebulahome/contracts';
 
+import { useSession } from '@/auth/session-store';
 import type * as LibraryApi from '@/library/api';
 import { capabilityStateOf } from '@/library/entity-control';
 import { EntitySheet, type EntitySheetProps } from '@/routes/library/entity/sheet/entity-sheet';
@@ -311,6 +312,51 @@ describe('the entity dialog', () => {
     update({ reportedAt: Date.now() + 1000 });
 
     expect(screen.getByRole('button', { name: 'Rose' })).toBeTruthy();
+  });
+
+  it('shows a target in the unit of the house, and still sends it in degrees Celsius', () => {
+    const send = vi.fn();
+
+    const user: Partial<SessionUser> = {
+      houseUnits: { temperature: 'fahrenheit', system: 'imperial' },
+    };
+
+    useSession.setState({ user: user as SessionUser });
+    show(
+      anEntity({
+        entityId: 'climate.living_room',
+        name: 'Living room',
+        capabilities: [
+          {
+            capability: 'thermostat',
+            params: {
+              minTemperature: 5,
+              maxTemperature: 35,
+              temperatureStep: 0.5,
+              supportedModes: ['off', 'heat'],
+            },
+          },
+        ],
+        state: {
+          thermostat: {
+            currentTemperature: 20,
+            targetTemperature: 21,
+            mode: 'heat',
+            action: 'heating',
+          },
+        },
+      }),
+      [],
+      { commander: { send, busy: new Set(), problem: null } },
+    );
+
+    expect(screen.getByText('Now 68.0 °F')).toBeTruthy();
+    expect(screen.getByText('69').parentElement?.textContent).toBe('69.8°F');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Higher' }));
+    expect(send).toHaveBeenCalledWith('thermostat', { command: 'set_target', temperature: 21.5 });
+
+    useSession.setState({ user: undefined });
   });
 
   it('sends the colour temperature a keyboard left the slider at', () => {

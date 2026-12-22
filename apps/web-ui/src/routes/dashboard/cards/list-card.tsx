@@ -13,11 +13,12 @@ import { Link } from 'react-router';
 import { membersOf, type DashboardListCard, type EntityView } from '@nebulahome/contracts';
 import { AppIcon, cn, Switch } from '@nebulahome/ui';
 
-import { collator, numberFormat } from '@/i18n/formatters';
+import { collator } from '@/i18n/formatters';
 import { capabilityStateOf, hasCapability, paramsOf, powerCommand } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
 import { readingOf } from '@/library/entity-reading';
 import { buildEntityTree } from '@/library/entity-tree';
+import { temperatureText } from '@/library/reading-format';
 import { forHowLong, NoAnswer } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { RoundButton } from '@/routes/dashboard/cards/control-parts';
@@ -42,13 +43,13 @@ export type ListCardProps = {
 };
 
 /**
- * Writes a temperature as a card does: one decimal and a degree sign.
+ * Writes a temperature as a card does: with a bare degree sign.
  *
  * @param value - The temperature.
  * @returns "21.5°".
  */
 function degrees(value: number): string {
-  return `${numberFormat({ minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(value)}°`;
+  return `${temperatureText(value).figure}°`;
 }
 
 /** Maximum number of rows shown on a list card before a `+N more` line. */

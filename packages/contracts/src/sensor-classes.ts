@@ -74,6 +74,21 @@ export const UNIT_SYSTEMS = ['metric', 'imperial'] as const;
 /** A system of units a house reads in. */
 export type UnitSystem = (typeof UNIT_SYSTEMS)[number];
 
+/** The units a house reads temperatures in. */
+export const TEMPERATURE_UNITS = ['celsius', 'fahrenheit'] as const;
+
+/**
+ * The units a house reads in: `units.temperature` and `units.system`. Two choices rather than one,
+ * because a British house reads degrees Celsius and miles.
+ */
+export const houseUnitsSchema = z.object({
+  temperature: z.enum(TEMPERATURE_UNITS),
+  system: z.enum(UNIT_SYSTEMS),
+});
+
+/** The units a house reads in. */
+export type HouseUnits = z.output<typeof houseUnitsSchema>;
+
 /** One sensor class in the catalogue. */
 export const sensorClassSchema = z
   .object({

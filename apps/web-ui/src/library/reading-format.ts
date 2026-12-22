@@ -17,10 +17,11 @@ import {
   shownUnitsOf,
   toCanonical,
   type EntityView,
+  type HouseUnits,
   type SensorClass,
-  type UnitSystem,
 } from '@nebulahome/contracts';
 
+import { useSession } from '@/auth/session-store';
 import { numberFormat } from '@/i18n/formatters';
 
 /** What the way a reading is written depends on. */
@@ -39,12 +40,6 @@ export type ReadingText = {
 
   /** Both: "1.5 GB", "62%". */
   readonly text: string;
-};
-
-/** The units a house reads in. */
-export type HouseUnits = {
-  readonly temperature: 'celsius' | 'fahrenheit';
-  readonly system: UnitSystem;
 };
 
 /** How many decimals a unit is written with. */
@@ -67,13 +62,17 @@ const PRICE_PER_KWH = /\/\s*k?Wh$/u;
 /** A temperature kept in the unit the platform keeps temperatures in. */
 const CELSIUS: ReadingEntity = { deviceClass: 'temperature', unitOfMeasurement: '°C' };
 
+/** The units of a house that has not said, or before anybody is signed in. */
+const METRIC: HouseUnits = { temperature: 'celsius', system: 'metric' };
+
 /**
- * The units the house reads in.
+ * The units the house reads in, which come with whoever is signed in: the settings themselves are
+ * not everyone's to read.
  *
  * @returns Its temperature unit and its system of units.
  */
 export function houseUnits(): HouseUnits {
-  return { temperature: 'celsius', system: 'metric' };
+  return useSession.getState().user?.houseUnits ?? METRIC;
 }
 
 /**
@@ -314,9 +313,22 @@ export function formatChange(change: number, entity: ReadingEntity): ReadingText
  * Writes a temperature kept in °C that is not an entity's own reading: a thermostat's room and
  * target, a room's average, the end of a dial.
  *
+ * Only what is written: a control that moves a target still moves it, and sends it, in °C and in
+ * the device's own steps.
+ *
  * @param celsius - The temperature.
  * @returns "21.5" and "°C", or "70.7" and "°F".
  */
 export function temperatureText(celsius: number): ReadingText {
   return formatReading(celsius, CELSIUS);
+}
+
+/**
+ * Writes how far a temperature moved, or the step a target moves by: 0.5 °C is 0.9 °F, not 32.9.
+ *
+ * @param celsius - The difference, whatever its sign.
+ * @returns It without its sign; null when it rounds to nothing.
+ */
+export function temperatureChange(celsius: number): ReadingText | null {
+  return formatChange(celsius, CELSIUS);
 }

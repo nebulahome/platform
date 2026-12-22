@@ -23,6 +23,7 @@ import {
   type TimeWindow,
 } from '@/library/history-series';
 import { activeStats, durationText } from '@/library/history-stats';
+import { temperatureText } from '@/library/reading-format';
 import { timeCapabilityOf } from '@/library/time-values';
 import type { StatTile } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import type { SheetRange } from '@/routes/library/entity/sheet/sheet-types';
@@ -342,11 +343,14 @@ function usualValue(points: readonly LinePoint[]): number | null {
  * @returns "60%", "21.5°", "12 min".
  */
 export function withUnit(value: number, unit: string): string {
+  // The only degrees here are a thermostat's target.
+  if (unit === '°') {
+    return `${temperatureText(value).figure}°`;
+  }
+
   const rounded = Number(value.toFixed(1));
 
-  return unit === '%' || unit === '°'
-    ? `${String(rounded)}${unit}`
-    : `${String(rounded)} ${unit}`.trim();
+  return unit === '%' ? `${String(rounded)}%` : `${String(rounded)} ${unit}`.trim();
 }
 
 /**

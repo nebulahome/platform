@@ -40,7 +40,7 @@ import { syncHouseOnCore } from '../services/automations-core.js';
 import { syncCalendarsOnCore } from '../services/calendar-core.js';
 import { createPersonalCalendar } from '../services/calendar-store.js';
 import { chooseFreeKey, keyPrefixOf } from '../services/keys.js';
-import { readHouseLocale } from '../services/settings.js';
+import { readHousePreferences } from '../services/settings.js';
 
 /**
  * The advisory lock the setup transaction takes.
@@ -100,8 +100,9 @@ async function writeHome(tx: Transaction, home: SetupHome, userId: string): Prom
   for (const [key, value] of [
     ['house.timezone', home.timeZone],
     ['units.temperature', home.temperatureUnit],
+    ['units.system', home.unitSystem],
   ] as const) {
-    // Two statements, one after the other, on the one connection a transaction holds.
+    // One statement after the other, on the one connection a transaction holds.
     // eslint-disable-next-line no-await-in-loop -- see above
     await tx
       .update(schema.system.settings)
@@ -150,7 +151,7 @@ export function registerSetupRoutes(environment: RouteEnvironment, context: ApiC
     async (): Promise<SetupStatus> =>
       setupStatusSchema.parse({
         isRequired: await isSetupRequired(context.db),
-        locale: await readHouseLocale(context.db),
+        locale: (await readHousePreferences(context.db)).houseLocale,
       }),
   );
 
@@ -338,6 +339,14 @@ export function registerSetupRoutes(environment: RouteEnvironment, context: ApiC
           permissions,
           locale: null,
           houseLocale: route.body.locale,
+          ...(route.body.home === undefined
+            ? {}
+            : {
+                houseUnits: {
+                  temperature: route.body.home.temperatureUnit,
+                  system: route.body.home.unitSystem,
+                },
+              }),
           timezone: user.timezone,
           isTwoFactorEnabled: false,
           mustChangePassword: false,

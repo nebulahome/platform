@@ -168,6 +168,14 @@ export const SETTINGS_INDEX: readonly SettingEntry[] = [
     icon: 'thermometer',
   },
   {
+    id: 'units.system',
+    path: '/settings/data/retention',
+    section: SECTIONS.installation,
+    title: defineMessage('settings.data.measurements', 'Measurements'),
+    note: 'catalogue',
+    icon: 'gauge',
+  },
+  {
     id: 'ui.default_theme',
     path: '/settings/data/retention',
     section: SECTIONS.installation,
