@@ -32,7 +32,7 @@ describe('readPreferences', () => {
     expect(readPreferences()).toEqual(DEFAULT_PREFERENCES);
   });
 
-  it('reads back what was stored', () => {
+  it('reads back what was stored, but the start page older builds kept', () => {
     globalThis.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
@@ -49,12 +49,21 @@ describe('readPreferences', () => {
     expect(readPreferences()).toEqual({
       theme: 'dark',
       motion: 'reduced',
-      startPage: '/devices',
       sidebar: 'collapsed',
       foldedSections: ['system'],
       calendarPanel: 'closed',
       hiddenCalendars: ['a-calendar'],
+      pinnedPages: [],
     });
+  });
+
+  it('keeps the pinned pages in their order, once each, and drops what is not an address', () => {
+    globalThis.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ pinnedPages: ['/tags', 7, '/devices', '/tags', null, 'x'.repeat(200)] }),
+    );
+
+    expect(readPreferences().pinnedPages).toEqual(['/tags', '/devices']);
   });
 
   it('keeps only the sidebar sections it knows as folded, once each', () => {
@@ -70,17 +79,17 @@ describe('readPreferences', () => {
     // An older build with a fourth theme should cost that one preference, not all of them.
     globalThis.localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ theme: 'sepia', startPage: '/scenes' }),
+      JSON.stringify({ theme: 'sepia', motion: 'reduced' }),
     );
 
     expect(readPreferences()).toEqual({
       theme: 'system',
-      motion: 'system',
-      startPage: '/scenes',
+      motion: 'reduced',
       sidebar: 'expanded',
       foldedSections: [],
       calendarPanel: 'open',
       hiddenCalendars: [],
+      pinnedPages: [],
     });
   });
 
@@ -103,22 +112,13 @@ describe('readPreferences', () => {
 
     expect(readPreferences()).toEqual(DEFAULT_PREFERENCES);
   });
-
-  it('refuses a start page that is not one of the rail destinations', () => {
-    globalThis.localStorage.setItem(STORAGE_KEY, JSON.stringify({ startPage: '/etc/passwd' }));
-
-    expect(readPreferences().startPage).toBe(DEFAULT_PREFERENCES.startPage);
-  });
 });
 
 describe('applyPreferences', () => {
   it('marks the root with a chosen theme', () => {
     const root = globalThis.document.createElement('html');
 
-    applyPreferences(
-      { ...DEFAULT_PREFERENCES, theme: 'light', motion: 'reduced', startPage: '/devices' },
-      root,
-    );
+    applyPreferences({ ...DEFAULT_PREFERENCES, theme: 'light', motion: 'reduced' }, root);
 
     expect(root.getAttribute('data-theme')).toBe('light');
     expect(root.getAttribute('data-motion')).toBe('reduced');
@@ -130,7 +130,7 @@ describe('applyPreferences', () => {
     root.setAttribute('data-theme', 'dark');
     root.setAttribute('data-motion', 'full');
 
-    applyPreferences({ ...DEFAULT_PREFERENCES, startPage: '/devices', sidebar: 'collapsed' }, root);
+    applyPreferences({ ...DEFAULT_PREFERENCES, sidebar: 'collapsed' }, root);
 
     expect(root.hasAttribute('data-theme')).toBe(false);
     expect(root.hasAttribute('data-motion')).toBe(false);
@@ -148,10 +148,10 @@ describe('the preferences store', () => {
 
   it('leaves the preferences it was not asked about alone', () => {
     usePreferences.getState().set({ theme: 'light' });
-    usePreferences.getState().set({ startPage: '/scenes' });
+    usePreferences.getState().set({ pinnedPages: ['/scenes'] });
 
     expect(usePreferences.getState().theme).toBe('light');
-    expect(usePreferences.getState().startPage).toBe('/scenes');
+    expect(usePreferences.getState().pinnedPages).toEqual(['/scenes']);
   });
 
   it('keeps working when storage refuses the write', () => {

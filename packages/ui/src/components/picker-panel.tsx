@@ -139,6 +139,9 @@ export type PickerPanelProps = PickerSearch & {
   /** Its width in pixels; the anchor's width when left out. */
   readonly width?: number | undefined;
 
+  /** Which side of the anchor it opens on: `above` when what is under it must stay in sight. */
+  readonly side?: 'below' | 'above';
+
   /**
    * The row lit when the panel opens, is searched or comes back from its form (a tag just made);
    * by default the chosen row (single) or none (multiple).
@@ -201,6 +204,7 @@ export function PickerPanel(props: PickerPanelProps) {
     footer,
     form,
     width,
+    side = 'below',
     startValue,
     onSearchKeyDown,
     noteLayout = 'inline',
@@ -684,6 +688,7 @@ export function PickerPanel(props: PickerPanelProps) {
       onClose={onClose}
       label={label}
       hasExit
+      side={side}
       {...(width === undefined ? {} : { width })}
       // Rows light up in the raised surface, so the panel is the plain one (the mockups' look).
       className={cn('bg-surface', isForm && 'overflow-visible')}

@@ -146,6 +146,13 @@ describe('the address follows the session', () => {
     expect(address()).toBe('/dashboards');
   });
 
+  it('opens on the dashboards somebody who was headed nowhere', () => {
+    // The root goes there by its route, which the intro holds back here.
+    renderAt('/sign-in', 'signed-in');
+
+    expect(address()).toBe('/dashboards');
+  });
+
   it('leaves a signed-in person where they are', () => {
     renderAt('/devices', 'signed-in');
 

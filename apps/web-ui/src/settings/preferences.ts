@@ -61,20 +61,6 @@ export const CALENDAR_PANEL_CHOICES = ['open', 'closed'] as const;
 /** Whether the calendar's side panel is shown. */
 export type CalendarPanelChoice = (typeof CALENDAR_PANEL_CHOICES)[number];
 
-/** Where signing in leaves you. */
-export const START_PAGES = [
-  '/dashboards',
-  '/automations',
-  '/scenes',
-  '/devices',
-  '/aliases',
-  '/tags',
-  '/packages',
-] as const;
-
-/** Where signing in leaves you. */
-export type StartPage = (typeof START_PAGES)[number];
-
 /** Everything this browser remembers. */
 export type Preferences = {
   /** Which palette. `system` follows the operating system. */
@@ -82,9 +68,6 @@ export type Preferences = {
 
   /** How much movement. `system` follows the operating system. */
   readonly motion: MotionChoice;
-
-  /** Which page opens when you sign in. */
-  readonly startPage: StartPage;
 
   /** How wide the sidebar is. */
   readonly sidebar: SidebarChoice;
@@ -97,17 +80,20 @@ export type Preferences = {
 
   /** The calendars switched off on the calendar page, by id. */
   readonly hiddenCalendars: readonly string[];
+
+  /** The pages pinned under Dashboards on the sidebar, by address, in their order. */
+  readonly pinnedPages: readonly string[];
 };
 
 /** What a browser that has never been told anything uses. */
 export const DEFAULT_PREFERENCES: Preferences = {
   theme: 'system',
   motion: 'system',
-  startPage: '/dashboards',
   sidebar: 'expanded',
   foldedSections: [],
   calendarPanel: 'open',
   hiddenCalendars: [],
+  pinnedPages: [],
 };
 
 /** The key the whole set is filed under. One key, so a read is one parse and one guard. */
@@ -159,7 +145,6 @@ export function readPreferences(): Preferences {
   return {
     theme: oneOf(THEME_CHOICES, record['theme'], DEFAULT_PREFERENCES.theme),
     motion: oneOf(MOTION_CHOICES, record['motion'], DEFAULT_PREFERENCES.motion),
-    startPage: oneOf(START_PAGES, record['startPage'], DEFAULT_PREFERENCES.startPage),
     sidebar: oneOf(SIDEBAR_CHOICES, record['sidebar'], DEFAULT_PREFERENCES.sidebar),
     foldedSections: SIDEBAR_SECTIONS.filter(
       (section) =>
@@ -175,6 +160,11 @@ export function readPreferences(): Preferences {
           .filter((id): id is string => typeof id === 'string' && id.length <= 64)
           .slice(0, 200)
       : DEFAULT_PREFERENCES.hiddenCalendars,
+    pinnedPages: Array.isArray(record['pinnedPages'])
+      ? [...new Set(record['pinnedPages'])]
+          .filter((to): to is string => typeof to === 'string' && to.length <= 128)
+          .slice(0, 100)
+      : DEFAULT_PREFERENCES.pinnedPages,
   };
 }
 
@@ -246,18 +236,16 @@ export const usePreferences = create<PreferencesState>((set, get) => ({
    * @param changes - What to change.
    */
   set: (changes: Partial<Preferences>): void => {
-    const { theme, motion, startPage, sidebar, foldedSections, calendarPanel, hiddenCalendars } = {
-      ...get(),
-      ...changes,
-    };
+    const { theme, motion, sidebar, foldedSections, calendarPanel, hiddenCalendars, pinnedPages } =
+      { ...get(), ...changes };
     const next: Preferences = {
       theme,
       motion,
-      startPage,
       sidebar,
       foldedSections,
       calendarPanel,
       hiddenCalendars,
+      pinnedPages,
     };
 
     set(next);
