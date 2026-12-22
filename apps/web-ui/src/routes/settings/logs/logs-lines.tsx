@@ -31,7 +31,7 @@ export type LogsLinesProps = {
  */
 function readOf(line: LogLineView): ReadLine {
   const json = {
-    ...(line.device === null ? {} : { instanceId: line.device.slug }),
+    ...(line.device === null ? {} : { instanceId: line.device.id }),
     ...line.context,
     ...(line.traceId === null ? {} : { traceId: line.traceId }),
   };

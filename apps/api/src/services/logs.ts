@@ -78,7 +78,7 @@ const VIEW_LEVEL = sql`CASE WHEN l.level >= 50 THEN 'error' WHEN l.level >= 40 T
 /** The columns of a line. The time as Postgres wrote it: two lines can share a millisecond. */
 const LINE = sql`
   l.time::text AS at, l.id, ${VIEW_LEVEL} AS level, l.source_kind, l.source_id, l.instance_id,
-  l.message, l.trace_id, l.context, d.id AS device_id, d.name AS device_name
+  l.message, l.trace_id, l.context, d.name AS device_name
 `;
 
 /** The lines, each with the device it names. */
@@ -87,7 +87,6 @@ const FROM_LINES = sql`history.logs l LEFT JOIN registry.devices d ON d.slug = l
 /** The device a row names. */
 type DeviceColumns = {
   readonly instance_id: string | null;
-  readonly device_id: string | null;
   readonly device_name: string | null;
 };
 
@@ -103,7 +102,6 @@ type LineRow = {
   readonly message: string;
   readonly trace_id: string | null;
   readonly context: unknown;
-  readonly device_id: string | null;
   readonly device_name: string | null;
 };
 
@@ -239,7 +237,11 @@ function moment(date: Date): SQL {
 function deviceOf(row: DeviceColumns): LogDevice | null {
   return row.instance_id === null
     ? null
-    : { slug: row.instance_id, id: row.device_id, name: row.device_name ?? row.instance_id };
+    : {
+        id: row.instance_id,
+        name: row.device_name ?? row.instance_id,
+        exists: row.device_name !== null,
+      };
 }
 
 /**
@@ -340,7 +342,7 @@ export async function readLogLines(
  */
 function carriedBy(line: LogLineView): Record<string, unknown> {
   return {
-    ...(line.device === null ? {} : { instanceId: line.device.slug }),
+    ...(line.device === null ? {} : { instanceId: line.device.id }),
     ...line.context,
     ...(line.traceId === null ? {} : { traceId: line.traceId }),
   };
@@ -443,7 +445,7 @@ async function readProblems(db: Database, conditions: readonly SQL[]): Promise<L
       readonly last_at: string;
     }
   >(sql`
-    SELECT p.*, d.id AS device_id, d.name AS device_name
+    SELECT p.*, d.name AS device_name
     FROM (
       SELECT l.fingerprint, ${VIEW_LEVEL} AS level, l.source_kind, l.source_id, l.instance_id,
         last(l.message, l.time) AS message, count(*)::int AS count,

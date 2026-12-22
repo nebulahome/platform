@@ -17,7 +17,7 @@ import type { DashboardEntityCard, EntityView, IconView } from '@nebulahome/cont
 import { AppIcon, Button, IconWell, toast } from '@nebulahome/ui';
 
 import { allowedSizes, cardKindOf, snapSize, type EntityCardKind } from '@/dashboard/card-sizes';
-import { toMessage } from '@/lib/error-message';
+import { whyFailed } from '@/lib/error-message';
 import { LIBRARY_QUERY_KEYS, updateEntity } from '@/library/api';
 import { capabilityStateOf, hasCapability, powerCommand } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
@@ -226,7 +226,7 @@ function DisabledCard(props: {
     onError: (error) => {
       toast.error({
         title: t('dashboard.cards.entityCard.couldNotEnable', 'Could not enable it'),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
   });

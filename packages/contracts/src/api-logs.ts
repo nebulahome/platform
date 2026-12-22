@@ -78,12 +78,12 @@ export type LogsQuery = z.output<typeof logsQuerySchema>;
 
 /** The device a line is about, as it is called now. */
 export const logDeviceSchema = z.object({
-  /** The name it has in the log, which no rename changes. */
-  slug: z.string(),
-
-  /** Its id; null when the house no longer has it. */
-  id: z.uuid().nullable(),
+  /** Its public id: its slug, which no rename changes. */
+  id: z.string(),
   name: z.string(),
+
+  /** Whether the house still has it. */
+  exists: z.boolean(),
 });
 
 /** The device a line is about. */
@@ -210,3 +210,17 @@ export const logRecordingReplySchema = logPolicySchema.pick({ recording: true })
 
 /** The recording that runs, or null. */
 export type LogRecordingReply = z.output<typeof logRecordingReplySchema>;
+
+/** `POST /logs/browser`: what went wrong in the interface, in somebody's browser. */
+export const browserCrashSchema = z.strictObject({
+  message: z.string().min(1).max(2_000),
+
+  /** Where in the code. */
+  stack: z.string().max(8_000).optional(),
+
+  /** The page, without what follows its address: that can name a device or carry a secret. */
+  path: z.string().max(500),
+});
+
+/** `POST /logs/browser`. */
+export type BrowserCrash = z.output<typeof browserCrashSchema>;

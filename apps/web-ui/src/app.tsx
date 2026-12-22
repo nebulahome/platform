@@ -11,6 +11,7 @@ import { BrowserRouter } from 'react-router';
 import { Toaster } from '@nebulahome/ui';
 
 import { CatalogueIcons } from '@/components/catalogue-icons';
+import { CrashBoundary } from '@/components/crash-boundary';
 import { MaintenanceOverlay } from '@/components/maintenance-overlay';
 import { PlatformOverlay, PlatformStage } from '@/components/platform-overlay';
 import { queryClient } from '@/lib/query-client';
@@ -26,9 +27,11 @@ export function App() {
     <QueryClientProvider client={queryClient}>
       <CatalogueIcons>
         <PlatformStage>
-          <BrowserRouter>
-            <SessionRoutes />
-          </BrowserRouter>
+          <CrashBoundary>
+            <BrowserRouter>
+              <SessionRoutes />
+            </BrowserRouter>
+          </CrashBoundary>
         </PlatformStage>
         <PlatformOverlay />
         <MaintenanceOverlay />

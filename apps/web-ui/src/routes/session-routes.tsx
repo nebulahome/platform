@@ -30,6 +30,7 @@ import { SetupSteps } from '@nebulahome/ui';
 
 import { useSession, type SessionStatus } from '@/auth/session-store';
 import { defineMessage, text, type Message } from '@/i18n/messages';
+import { setPathOpener } from '@/lib/open-path';
 import { AuthLayout } from '@/routes/auth-layout';
 import { ChangePasswordFooter, ChangePasswordForm } from '@/routes/change-password';
 import {
@@ -422,6 +423,13 @@ function useAddressFollowsSession(
 ): void {
   const navigate = useNavigate();
   const location = useLocation();
+
+  // What is drawn outside the router - a toast - opens a page through it all the same.
+  useEffect(() => {
+    setPathOpener((path) => {
+      void navigate(path);
+    });
+  }, [navigate]);
 
   useEffect(() => {
     if (status === 'starting') {

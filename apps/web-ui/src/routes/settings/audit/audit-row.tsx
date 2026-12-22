@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import type { AuditEntryView } from '@nebulahome/contracts';
 import { AppIcon, buttonFace, IconWell, ListRow } from '@nebulahome/ui';
 
+import { useSession } from '@/auth/session-store';
 import { Avatar } from '@/components/avatar';
 import { Fact } from '@/components/fact';
 import { absoluteTime, clockText } from '@/lib/format-time';
@@ -18,6 +19,19 @@ import {
   whereFrom,
   whoOf,
 } from '@/routes/settings/audit/audit-text';
+
+/** How far back the Logs page looks at most, in milliseconds. */
+const LOG_REACH_MS = 14 * 24 * 60 * 60 * 1000;
+
+/**
+ * Whether the log may still have lines of a moment.
+ *
+ * @param time - The moment.
+ * @returns False when it is older than the page looks.
+ */
+function isLogKept(time: Date): boolean {
+  return Date.now() - time.getTime() < LOG_REACH_MS;
+}
 
 /** What a row needs. */
 export type AuditRowProps = {
@@ -69,6 +83,7 @@ export function AuditRow(props: AuditRowProps) {
   const from = whereFrom(entry);
   const line = auditLine(entry);
   const path = thingPath(entry);
+  const canReadLog = useSession((state) => state.can('logs:read'));
 
   return (
     <ListRow
@@ -126,15 +141,22 @@ export function AuditRow(props: AuditRowProps) {
             </span>
           </Fact>
         </dl>
-        {path === null ? null : (
-          <Link
-            to={path}
-            className={`${buttonFace({ variant: 'ghost', size: 'compact' })} self-start`}
-          >
-            <AppIcon id="arrow-up-right" size={14} />
-            {t('audit.open', 'Open {{name}}', { name: entry.resource.name ?? entry.resource.id })}
-          </Link>
-        )}
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {path === null ? null : (
+            <Link to={path} className={buttonFace({ variant: 'ghost', size: 'compact' })}>
+              <AppIcon id="arrow-up-right" size={14} />
+              {t('audit.open', 'Open {{name}}', { name: entry.resource.name ?? entry.resource.id })}
+            </Link>
+          )}
+          {canReadLog && entry.traceId !== null && isLogKept(entry.time) ? (
+            <Link
+              to={`/settings/system/logs?view=lines&period=14d&trace=${encodeURIComponent(entry.traceId)}`}
+              className={buttonFace({ variant: 'ghost', size: 'compact' })}
+            >
+              {t('logs.see', 'See the log')}
+            </Link>
+          ) : null}
+        </div>
       </div>
     </ListRow>
   );

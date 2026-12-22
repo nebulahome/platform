@@ -86,7 +86,8 @@ type AuditRow = {
 const NAMES = sql`
   SELECT 'user' AS type, id::text AS id, display_name AS name FROM auth.users
   UNION ALL SELECT 'role', id::text, name FROM auth.roles
-  UNION ALL SELECT 'device', id::text, name FROM registry.devices
+  -- A device's public id is its slug; one no integration reaches has none, and keeps its own.
+  UNION ALL SELECT 'device', coalesce(slug, id::text), name FROM registry.devices
   UNION ALL SELECT 'entity', entity_id, name FROM registry.entities
   UNION ALL SELECT 'area', id::text, name FROM registry.areas
   UNION ALL SELECT 'tag', id::text, name FROM registry.tags
@@ -106,7 +107,7 @@ const NAMES = sql`
   UNION ALL SELECT 'modbus', id::text, name FROM registry.modbus_devices
   UNION ALL SELECT 'modbus', id::text, document ->> 'name' FROM registry.modbus_templates
     WHERE document ->> 'name' IS NOT NULL
-  UNION ALL SELECT 'bluetooth', id::text, name FROM registry.devices
+  UNION ALL SELECT 'bluetooth', coalesce(slug, id::text), name FROM registry.devices
   UNION ALL SELECT 'backup_location', id::text, name FROM system.backup_locations
   UNION ALL SELECT 'package', id, coalesce(manifest ->> 'name', id) FROM system.packages
 `;

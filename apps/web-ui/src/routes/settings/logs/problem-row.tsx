@@ -99,7 +99,7 @@ function factsOf(line: LogLineView, reason: string | null): [string, string][] {
  */
 function asText(problem: LogProblem, detail: LogProblemDetail, nameOf: NameSource): string {
   return [
-    `${problem.message} (${nameOf(problem.source)}${problem.device === null ? '' : `, ${problem.device.slug}`}) ×${String(problem.count)}`,
+    `${problem.message} (${nameOf(problem.source)}${problem.device === null ? '' : `, ${problem.device.id}`}) ×${String(problem.count)}`,
     `${problem.firstAt.toISOString()} - ${problem.lastAt.toISOString()}`,
     '',
     ...detail.steps.map(
@@ -219,9 +219,9 @@ function ProblemDetail(props: ProblemRowProps) {
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        {device?.id == null ? null : (
+        {device?.exists !== true ? null : (
           <Link
-            to={`/devices/${device.id}`}
+            to={`/devices/${encodeURIComponent(device.id)}`}
             className={buttonFace({ variant: 'ghost', size: 'compact' })}
           >
             <AppIcon id="arrow-up-right" size={14} />

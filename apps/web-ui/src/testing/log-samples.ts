@@ -28,12 +28,8 @@ const CORE: LogSource = { kind: 'service', id: 'core' };
 const ENERGY: LogSource = { kind: 'package', id: 'energy' };
 
 /** The devices of the sample. */
-const RELAY = {
-  slug: 'garage-relay',
-  id: '00000000-0000-4000-8000-0000000000d1',
-  name: 'Garage relay',
-};
-const DOOR = { slug: 'front-door', id: '00000000-0000-4000-8000-0000000000d2', name: 'Front door' };
+const RELAY = { id: 'garage-relay', name: 'Garage relay', exists: true };
+const DOOR = { id: 'front-door', name: 'Front door', exists: true };
 
 /**
  * A moment before now.

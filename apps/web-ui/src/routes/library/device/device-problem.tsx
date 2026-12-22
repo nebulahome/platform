@@ -9,10 +9,12 @@
  */
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
 
 import type { DeviceView } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, Panel } from '@nebulahome/ui';
+import { AppIcon, Button, buttonFace, cn, Panel } from '@nebulahome/ui';
 
+import { useSession } from '@/auth/session-store';
 import { translate } from '@/i18n/messages';
 
 /** How long a message may be before it is folded to its first lines. */
@@ -54,6 +56,27 @@ function wordsFor(state: DeviceView['state']): { readonly title: string; readonl
 }
 
 /**
+ * The way to what was written about a device, for who may read it.
+ *
+ * @param props - The device.
+ * @param props.device - The device.
+ * @returns The link, or nothing.
+ */
+function LogLink(props: { readonly device: DeviceView }) {
+  const { t } = useTranslation();
+  const canRead = useSession((state) => state.can('logs:read'));
+
+  return canRead ? (
+    <Link
+      to={`/settings/system/logs?view=lines&instance=${encodeURIComponent(props.device.id)}`}
+      className={`${buttonFace({ variant: 'ghost', size: 'compact' })} self-start`}
+    >
+      {t('logs.see', 'See the log')}
+    </Link>
+  ) : null;
+}
+
+/**
  * Renders the card, or nothing for a device with nothing wrong.
  *
  * @param props - The device.
@@ -92,6 +115,7 @@ export function DeviceProblem(props: { readonly device: DeviceView }) {
           >
             {device.lastError}
           </p>
+          <LogLink device={device} />
           {isLong ? (
             <Button
               variant="ghost"

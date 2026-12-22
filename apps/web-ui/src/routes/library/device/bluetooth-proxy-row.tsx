@@ -15,7 +15,7 @@ import { Link } from 'react-router';
 import { Card, Switch, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { toMessage } from '@/lib/error-message';
+import { whyFailed } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import {
   BLUETOOTH_QUERY_KEYS,
@@ -103,7 +103,7 @@ export function BluetoothProxyRow(props: BluetoothProxyRowProps) {
     onError: (error) => {
       toast.error({
         title: t('brokers.bluetooth.stopFailed', 'Couldn’t remove the script'),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
   });

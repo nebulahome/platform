@@ -8578,7 +8578,8 @@
       "start": "Avvia",
       "running": "Registrazione di ogni passaggio di {{name}} fino alle {{time}}",
       "offer": "Registra ogni passaggio di {{name}}",
-      "why": "Per 30 minuti, per vedere cosa fa subito prima del problema. Poi si ferma da solo."
+      "why": "Per 30 minuti, per vedere cosa fa subito prima del problema. Poi si ferma da solo.",
+      "menu": "Registra ogni passaggio per 30 min"
     },
     "settings": {
       "title": "Impostazioni dei log",
@@ -8619,7 +8620,8 @@
     },
     "mostOften_one": "Più spesso: {{what}} ({{count}} volta)",
     "mostOften_many": "Più spesso: {{what}} ({{count}} volte)",
-    "mostOften_other": "Più spesso: {{what}} ({{count}} volte)"
+    "mostOften_other": "Più spesso: {{what}} ({{count}} volte)",
+    "see": "Vedi il log"
   },
   "maintenance": {
     "back": "Torna alle impostazioni",
@@ -12750,5 +12752,10 @@
     "when": "Quando",
     "who": "Chi",
     "withToken": "{{name}}, con un token di accesso"
+  },
+  "crash": {
+    "title": "Questa pagina non si può mostrare",
+    "text": "Qualcosa nell'interfaccia non ha funzionato. La casa continua a funzionare. È stato annotato nei log.",
+    "reload": "Ricarica"
   }
 }

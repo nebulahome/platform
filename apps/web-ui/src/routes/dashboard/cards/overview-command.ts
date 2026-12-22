@@ -14,7 +14,7 @@ import type { CapabilityName, JsonObject } from '@nebulahome/contracts';
 import { toast } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
-import { toMessage } from '@/lib/error-message';
+import { whyFailed } from '@/lib/error-message';
 import { commandEntity, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { useLive } from '@/live/live-store';
 
@@ -77,7 +77,7 @@ export function useGroupCommand(): GroupCommand {
               defaultValue_one: '{{count}} did not take the command',
               defaultValue_other: '{{count}} did not take the command',
             }),
-            message: toMessage(refused[0].reason),
+            ...whyFailed(refused[0].reason),
           });
         }
 

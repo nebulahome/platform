@@ -6,6 +6,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
 import {
+  browserCrashSchema,
   logFilterSchema,
   logLineViewSchema,
   logProblemDetailSchema,
@@ -36,6 +37,9 @@ import {
   readLogSummary,
   readLogTail,
 } from '../services/logs.js';
+
+/** How much one person's browser may write: a page that fails without end must not fill the log. */
+const BROWSER_LIMIT = { max: 10, timeWindow: 60_000 };
 
 /** `/logs/problems/:fingerprint`. */
 const problemParamsSchema = z.object({ fingerprint: z.string().regex(/^[0-9a-f]{32}$/u) });
@@ -226,6 +230,41 @@ export function registerLogRoutes(environment: RouteEnvironment, context: ApiCon
       }
 
       return { recording: null };
+    },
+  );
+
+  defineRoute(
+    environment,
+    {
+      method: 'POST',
+      url: '/logs/browser',
+      summary: 'Write down what went wrong in the interface',
+      tag: 'System',
+      permission: null,
+      body: browserCrashSchema,
+      successStatus: 204,
+      rateLimit: BROWSER_LIMIT,
+    },
+
+    /**
+     * Writes one line: it reaches the log as any service's does.
+     *
+     * @param route - What went wrong and whose browser it was.
+     */
+    async (route): Promise<void> => {
+      await Promise.resolve();
+
+      const { message, ...where } = route.body;
+
+      context.logger.error(
+        {
+          source: 'browser',
+          ...where,
+          userId: route.identity.userId,
+          userAgent: route.request.headers['user-agent']?.slice(0, 500),
+        },
+        message,
+      );
     },
   );
 

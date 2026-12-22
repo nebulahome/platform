@@ -67,6 +67,21 @@ describe('a line of our own', () => {
     });
   });
 
+  it('tells what a browser said from the service it said it to', () => {
+    const [record] = parseLines(
+      'api',
+      raw(
+        '{"level":"error","service":"api","source":"browser","path":"/devices","msg":"TypeError"}',
+      ),
+    );
+
+    expect(record).toMatchObject({
+      sourceKind: 'browser',
+      sourceId: 'web-ui',
+      context: { path: '/devices' },
+    });
+  });
+
   it('does not believe a clock an hour out, and takes the secrets out', () => {
     const [record] = parseLines(
       'core',

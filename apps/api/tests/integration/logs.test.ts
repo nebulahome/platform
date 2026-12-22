@@ -19,8 +19,10 @@ import type {
 } from '@nebulahome/contracts';
 import { createDatabase, schema } from '@nebulahome/db';
 
+import { readAuditName } from '@/services/audit-trail.js';
 import { writeSettings } from '@/services/settings.js';
 import { bearer, buildTestServer, stopHub } from '@/testing/hub-harness.js';
+import { integrationDevice } from '@/testing/integration-devices.js';
 
 const DATABASE_URL = 'postgres://nebula:nebula@localhost:5432/nebula';
 
@@ -89,6 +91,14 @@ const saidIn = (text: string): string => (JSON.parse(text) as { msg: string }).m
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'logs-test' });
   server = await buildTestServer(true, database.db);
+  await database.db.insert(schema.registry.devices).values(
+    integrationDevice({
+      slug: `${run}-lamp`,
+      kind: 'shelly/switch-pm',
+      transport: 'shelly/rpc',
+      name: 'Hall lamp',
+    }),
+  );
   await write(
     { secondsAgo: 7200, level: 50, message: 'Socket did not open', fingerprint: socket },
     {
@@ -130,6 +140,9 @@ afterAll(async () => {
 
   await database.db.delete(logs).where(inArray(logs.sourceId, [vendor, other]));
   await database.db
+    .delete(schema.registry.devices)
+    .where(eq(schema.registry.devices.slug, `${run}-lamp`));
+  await database.db
     .delete(schema.system.auditLog)
     .where(eq(schema.system.auditLog.traceId, traceId));
   await database.close();
@@ -155,9 +168,9 @@ describe('GET /logs/summary', () => {
       [socket, 'Socket did not open now', 2, 'error'],
     ]);
     expect(summary.problems[0]?.device).toEqual({
-      slug: `${run}-lamp`,
-      id: null,
-      name: `${run}-lamp`,
+      id: `${run}-lamp`,
+      name: 'Hall lamp',
+      exists: true,
     });
     expect(summary.counts).toEqual({ error: 2, warning: 1, info: 2, debug: 1 });
     expect(summary.bars).toHaveLength(24);
@@ -317,6 +330,31 @@ describe('how long lines are kept', () => {
     await writeSettings(database.db, new Map([['history.logs.retention_days', 21]]), null);
     expect(await days()).toBe('21 days');
   });
+});
+
+it('takes what went wrong in a browser from whoever is signed in, and ten a minute at most', async () => {
+  const say = async (authorization?: string): Promise<number> =>
+    (
+      await server.inject({
+        method: 'POST',
+        url: '/api/v1/logs/browser',
+        ...(authorization === undefined ? {} : { headers: { authorization } }),
+        payload: { message: 'TypeError: x is undefined', path: '/devices' },
+      })
+    ).statusCode;
+  const someone = await bearer();
+
+  expect(await say()).toBe(401);
+  expect(await say(someone)).toBe(204);
+
+  const rest = await Promise.all(Array.from({ length: 12 }, async () => say(someone)));
+
+  expect(rest.filter((status) => status === 204).length).toBeLessThan(11);
+  expect(rest).toContain(429);
+});
+
+it('knows a device by its public id, in the log and in the audit trail', async () => {
+  expect(await readAuditName(database.db, 'device', `${run}-lamp`)).toBe('Hall lamp');
 });
 
 it('is closed to who may not read it', async () => {

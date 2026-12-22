@@ -11,10 +11,12 @@
  * (RULES.md 1); what this interface says itself - an unreachable server, a failure with no answer
  * at all - it says in the language the person reads.
  */
-import { toast } from '@nebulahome/ui';
+import { toast, type ToastMessage } from '@nebulahome/ui';
 
+import { useSession } from '@/auth/session-store';
 import { translate } from '@/i18n/messages';
 import { isApiError } from '@/lib/api-error';
+import { openPath } from '@/lib/open-path';
 
 /**
  * Reads a failure as a sentence.
@@ -36,6 +38,33 @@ export function toMessage(error: unknown): string {
 }
 
 /**
+ * Why something did not happen, for a toast: the reason and, for who may read the log, the way to
+ * what the platform wrote about it.
+ *
+ * @param error - Whatever was thrown.
+ * @returns The toast's message and its action.
+ */
+export function whyFailed(error: unknown): Pick<ToastMessage, 'message' | 'action'> {
+  const trace = isApiError(error) ? error.traceId : '';
+
+  return {
+    message: toMessage(error),
+    ...(trace === '' || !useSession.getState().can('logs:read')
+      ? {}
+      : {
+          action: {
+            label: translate('logs.see', 'See the log'),
+
+            /** Opens every line of the request that failed. */
+            onSelect: () => {
+              openPath(`/settings/system/logs?view=lines&trace=${encodeURIComponent(trace)}`);
+            },
+          },
+        }),
+  };
+}
+
+/**
  * A mutation's failure handler that says why something did not happen, in a toast.
  *
  * @param title - What did not happen.
@@ -43,6 +72,6 @@ export function toMessage(error: unknown): string {
  */
 export function toastFailure(title: string): (error: Error) => void {
   return (error) => {
-    toast.error({ title, message: toMessage(error) });
+    toast.error({ title, ...whyFailed(error) });
   };
 }

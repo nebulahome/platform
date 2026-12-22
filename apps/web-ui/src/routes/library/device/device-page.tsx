@@ -64,7 +64,7 @@ import { navPageOf } from '@/components/sidebar';
 import { text, translate } from '@/i18n/messages';
 import { useCameFrom } from '@/lib/back-trail';
 import { deviceWebPageOf } from '@/lib/device-web-page';
-import { toMessage } from '@/lib/error-message';
+import { whyFailed } from '@/lib/error-message';
 import { useTab } from '@/lib/use-tab';
 import { deleteDevice, LIBRARY_QUERY_KEYS, updateDevice } from '@/library/api';
 import { connectionOf } from '@/library/connections';
@@ -675,7 +675,7 @@ export function DevicePage() {
     onError: (failure: unknown): void => {
       toast.error({
         title: t('device.device.notChanged', 'The device could not be changed'),
-        message: toMessage(failure),
+        ...whyFailed(failure),
       });
     },
   });
@@ -705,7 +705,7 @@ export function DevicePage() {
       setRemoving(false);
       toast.error({
         title: t('device.device.notRemoved', 'The device could not be removed'),
-        message: toMessage(failure),
+        ...whyFailed(failure),
       });
     },
   });

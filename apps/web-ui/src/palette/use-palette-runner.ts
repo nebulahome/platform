@@ -14,7 +14,7 @@ import { useNavigate } from 'react-router';
 import { toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
-import { toMessage } from '@/lib/error-message';
+import { whyFailed } from '@/lib/error-message';
 import { applyScene, LIBRARY_QUERY_KEYS, updateAutomation } from '@/library/api';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
 import { usePaletteStore } from '@/palette/palette-store';
@@ -104,7 +104,7 @@ export function usePaletteRunner(): (command: PaletteCommand) => void {
     onError: (error) => {
       toast.error({
         title: t('library.automations.notChanged', 'The automation was not changed'),
-        message: toMessage(error),
+        ...whyFailed(error),
       });
     },
     /** Reads the automations again, whatever happened. */
