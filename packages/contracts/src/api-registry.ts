@@ -12,13 +12,12 @@ import {
   AUTOMATION_RECENT_RUNS,
   automationLastRunSchema,
   automationRecentRunSchema,
+  sceneLastRunSchema,
 } from './api-history.js';
 import { automationPausedReasonSchema } from './auth.js';
 import { automationDefinitionSchema } from './automation-definition.js';
-import { capabilityStateSchema } from './capabilities.js';
 import { connectionIdSchema } from './connections.js';
 import { entityIdSchema } from './entity-id.js';
-import { ConflictError } from './errors.js';
 import { iconIdSchema } from './icons.js';
 import { integrationAccountViewSchema } from './integration-accounts.js';
 import {
@@ -30,6 +29,7 @@ import {
 import { jsonObjectSchema } from './json.js';
 import { deviceLinkViewSchema, suggestedLinkSchema } from './links.js';
 import { onFailureSchema } from './on-failure.js';
+import { MAX_SCENE_MEMBERS, sceneMembersSchema } from './scene-members.js';
 import { managedStatusSchema } from './supervisor.js';
 import { TAGS_PER_ROW_MAXIMUM } from './tags.js';
 import { timestampSchema } from './timestamp.js';
@@ -380,59 +380,7 @@ export const deviceUpdateSchema = z
 /** What changing a device accepts. */
 export type DeviceUpdate = z.output<typeof deviceUpdateSchema>;
 
-/** One entity's target state inside a scene. */
-export const sceneMemberSchema = z.object({
-  entityId: entityIdSchema,
-
-  /** The name the interface shows, so a scene reads without a second request. */
-  entityName: z.string(),
-
-  /** What this entity should be set to. */
-  targetState: jsonObjectSchema,
-});
-
-/** One entity's target state inside a scene. */
-export type SceneMember = z.output<typeof sceneMemberSchema>;
-
-/**
- * A member whose entity did not exist when the scene was written - typically one brought in from
- * a file. It is kept by address, with what it was going to set, until somebody picks the entity
- * it stands for; a scene holding any cannot be applied. The target state is not checked against
- * capabilities, since there is no entity to check it against yet.
- */
-export const sceneUnresolvedMemberSchema = z.object({
-  entityId: entityIdSchema,
-  targetState: jsonObjectSchema,
-});
-
-/** A member whose entity did not exist when the scene was written. */
-export type SceneUnresolvedMember = z.output<typeof sceneUnresolvedMemberSchema>;
-
-/**
- * Refuses to apply a scene that still has members waiting for an entity: half a scene is not the
- * scene somebody saved. Shared by the API, which answers the Apply button, and `core`, which
- * applies a scene for an automation.
- *
- * @param unresolvedMembers - The scene's stored list.
- * @throws {ConflictError} When it is not empty.
- */
-export function assertSceneResolved(unresolvedMembers: unknown): void {
-  if (Array.isArray(unresolvedMembers) && unresolvedMembers.length > 0) {
-    const addresses = unresolvedMembers
-      .map((member: unknown) =>
-        typeof member === 'object' && member !== null && 'entityId' in member
-          ? String(member.entityId)
-          : '?',
-      )
-      .join(', ');
-
-    throw new ConflictError(`The scene names entities that do not exist: ${addresses}`, {
-      details: { unresolved: unresolvedMembers.length },
-    });
-  }
-}
-
-/** A saved set of entity states. */
+/** A scene: what to set, and on what. */
 export const sceneViewSchema = z.object({
   id: z.uuid(),
   key: z.string(),
@@ -440,31 +388,28 @@ export const sceneViewSchema = z.object({
   icon: z.string().nullable(),
   areaKey: z.string().nullable(),
 
-  /** What happens when one member fails to apply. */
+  /** What happens when one entity does not take what it is sent. */
   onFailure: onFailureSchema,
 
   /** What it sets. */
-  members: z.array(sceneMemberSchema),
+  members: sceneMembersSchema,
 
-  /** Members waiting for an entity; while there is any the scene cannot be applied. */
-  unresolvedMembers: z.array(sceneUnresolvedMemberSchema),
+  /** What it names and the house does not have; while there is any, it cannot be applied. */
+  missing: z.object({
+    entities: z.array(z.string()),
+    areas: z.array(z.string()),
+    tags: z.array(z.string()),
+  }),
+
+  /** What it sets now, its rooms and tags resolved: how many entities of each domain. */
+  counts: z.array(z.object({ domain: z.string(), count: z.int().min(1) })),
+
+  /** The last time it was applied. */
+  lastRun: sceneLastRunSchema.nullable(),
 });
 
-/** A saved set of entity states. */
+/** A scene. */
 export type SceneView = z.output<typeof sceneViewSchema>;
-
-/**
- * One entity to set when a scene is created or rewritten.
- *
- * `entityId` is the address (`light.kitchen`); the row stores the registry uuid behind it.
- */
-export const sceneMemberInputSchema = z.object({
-  entityId: entityIdSchema,
-  targetState: capabilityStateSchema,
-});
-
-/** One entity to set when a scene is created or rewritten. */
-export type SceneMemberInput = z.output<typeof sceneMemberInputSchema>;
 
 /** How an automation handles a second trigger while it is still running. */
 export const AUTOMATION_MODES = ['single', 'restart', 'queued', 'parallel'] as const;
@@ -486,9 +431,8 @@ export const libraryKeySchema = z
 /**
  * What creating a scene needs.
  *
- * Members are validated as writable target states here; resolving them to rows and checking
- * each entity actually declares those capabilities is the service's job, because that needs
- * the registry.
+ * Whether each member is one a scene can hold is checked here; whether the entities have what it
+ * sets is the service's to check, because that needs the registry.
  */
 export const sceneCreateSchema = z.object({
   key: libraryKeySchema,
@@ -496,8 +440,7 @@ export const sceneCreateSchema = z.object({
   icon: z.string().trim().min(1).max(64).nullable().optional(),
   areaId: z.uuid().nullable().optional(),
   onFailure: onFailureSchema.default('partial'),
-  members: z.array(sceneMemberInputSchema).max(200).default([]),
-  unresolvedMembers: z.array(sceneUnresolvedMemberSchema).max(200).default([]),
+  members: sceneMembersSchema.default([]),
 });
 
 /** What creating a scene needs. */
@@ -516,8 +459,7 @@ export const sceneUpdateSchema = z
     icon: z.string().trim().min(1).max(64).nullable(),
     areaId: z.uuid().nullable(),
     onFailure: onFailureSchema,
-    members: z.array(sceneMemberInputSchema).max(200),
-    unresolvedMembers: z.array(sceneUnresolvedMemberSchema).max(200),
+    members: sceneMembersSchema,
   })
   .partial()
   .refine((body) => Object.keys(body).length > 0, {
@@ -527,31 +469,19 @@ export const sceneUpdateSchema = z
 /** What changing a scene accepts. */
 export type SceneUpdate = z.output<typeof sceneUpdateSchema>;
 
-/** How one member of a scene fared when it was applied. */
-export const sceneApplyMemberResultSchema = z.object({
-  entityId: entityIdSchema,
-  ok: z.boolean(),
-  error: z.string().nullable(),
-});
-
-/** How one member of a scene fared when it was applied. */
-export type SceneApplyMemberResult = z.output<typeof sceneApplyMemberResultSchema>;
-
 /**
- * What applying a scene produced.
+ * Trying some members of a scene as the editor holds them, saved or not.
  *
- * Per-entity outcomes rather than a single success: one lamp that did not answer must not
- * hide that the others did, and a rollback is recorded on the members it touched.
+ * All the members travel, since which of them sets an entity depends on the others; only those in
+ * `only`, by key, are sent.
  */
-export const sceneApplyResultSchema = z.object({
-  sceneId: z.uuid(),
-  applied: z.int().min(0),
-  failed: z.int().min(0),
-  members: z.array(sceneApplyMemberResultSchema),
+export const sceneTryRequestSchema = z.strictObject({
+  members: sceneMembersSchema,
+  only: z.array(z.string().min(1).max(200)).min(1).max(MAX_SCENE_MEMBERS),
 });
 
-/** What applying a scene produced. */
-export type SceneApplyResult = z.output<typeof sceneApplyResultSchema>;
+/** Trying some members of a scene. */
+export type SceneTryRequest = z.output<typeof sceneTryRequestSchema>;
 
 /** Minimal account metadata for the user who created an automation. */
 export const automationCreatorSchema = z.object({

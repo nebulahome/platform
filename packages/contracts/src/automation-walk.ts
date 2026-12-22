@@ -14,7 +14,7 @@ import {
 } from './automation-conditions.js';
 import type { AutomationDefinition } from './automation-definition.js';
 import type { AutomationTrigger } from './automation-triggers.js';
-import type { Target } from './target.js';
+import type { Target, TargetHouse } from './target.js';
 
 /** Which part of the document a block belongs to. */
 export type BlockFamily = 'trigger' | 'condition' | 'action';
@@ -326,6 +326,38 @@ export type ReferenceChecks = {
   /** Whether a tag key exists. */
   tag(key: string): boolean;
 };
+
+/**
+ * What a house has, to ask of a document's references.
+ *
+ * @param house - The house.
+ * @returns The predicates {@link missingOf} takes.
+ */
+export function houseChecks(house: TargetHouse): ReferenceChecks {
+  return {
+    /**
+     * Whether the house has an entity.
+     *
+     * @param id - Its address.
+     * @returns True when it does.
+     */
+    entity: (id) => house.entities.has(id),
+    /**
+     * Whether the house has an area.
+     *
+     * @param key - Its key.
+     * @returns True when it does.
+     */
+    area: (key) => house.areas.has(key),
+    /**
+     * Whether the house has a tag.
+     *
+     * @param key - Its key.
+     * @returns True when it does.
+     */
+    tag: (key) => house.tagKeys.has(key),
+  };
+}
 
 /** Optional rename maps for entities, areas, and tags. */
 export type ReferenceRenames = {

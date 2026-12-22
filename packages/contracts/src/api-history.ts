@@ -288,6 +288,68 @@ export const automationRunSchema = z.object({
 /** One recorded automation run. */
 export type AutomationRun = z.output<typeof automationRunSchema>;
 
+/**
+ * How applying a scene ended: everything it sets took it (`applied`), some did and some did not
+ * (`partial`), what had changed was put back because some did not (`rolled_back`), nothing did
+ * (`failed`).
+ */
+export const SCENE_RUN_RESULTS = ['applied', 'partial', 'rolled_back', 'failed'] as const;
+
+/** How applying a scene ended. */
+export type SceneRunResult = (typeof SCENE_RUN_RESULTS)[number];
+
+/** How one entity of a scene fared. */
+export const sceneEntityOutcomeSchema = z.object({
+  entityId: z.string().min(3).max(255),
+
+  /** The member that set it, by its key (`sceneMemberKey`): its own, or a room's or a tag's. */
+  member: z.string().min(1).max(200),
+
+  /** `skipped` when it can do nothing the member sets, which is not a failure. */
+  result: z.enum(['ok', 'failed', 'skipped', 'rolled_back']),
+  detail: z.string().max(200).optional(),
+
+  /** Why it failed. */
+  error: z.string().max(500).optional(),
+});
+
+/** How one entity of a scene fared. */
+export type SceneEntityOutcome = z.output<typeof sceneEntityOutcomeSchema>;
+
+/** How applying a scene went, entity by entity. */
+export const sceneOutcomeSchema = z.object({
+  result: z.enum(SCENE_RUN_RESULTS),
+  durationMs: z.int().min(0),
+  entities: z.array(sceneEntityOutcomeSchema),
+});
+
+/** How applying a scene went. */
+export type SceneOutcome = z.output<typeof sceneOutcomeSchema>;
+
+/** One time a scene was applied. */
+export const sceneRunSchema = sceneOutcomeSchema.extend({
+  id: z.uuid(),
+  sceneId: z.uuid(),
+
+  /** When it was applied. */
+  time: timestampSchema,
+
+  /** What applied it: somebody (`manual`), an automation, an alias. */
+  startedBy: automationRunTriggerSchema,
+
+  /** Their name; null when they are gone. */
+  startedByName: z.string().nullable(),
+});
+
+/** One time a scene was applied. */
+export type SceneRun = z.output<typeof sceneRunSchema>;
+
+/** The last time a scene was applied, as a list row shows it. */
+export const sceneLastRunSchema = sceneRunSchema.pick({ id: true, time: true, result: true });
+
+/** The last time a scene was applied. */
+export type SceneLastRun = z.output<typeof sceneLastRunSchema>;
+
 /** The latest run of an automation, as a list row shows it. */
 export const automationLastRunSchema = z.object({
   id: z.uuid(),

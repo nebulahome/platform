@@ -137,6 +137,7 @@ export const AUDIT_ACTIONS = [
   'role.delete',
   'role.update',
   'scene.apply',
+  'scene.try',
   'scene.create',
   'scene.delete',
   'scene.update',
