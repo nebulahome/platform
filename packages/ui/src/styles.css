@@ -833,6 +833,25 @@
     transform: rotate(90deg);
   }
 
+  /* As a row, open: lit while its menu is, the plus a cross. */
+  .add-tile-row[aria-expanded='true'] {
+    border-color: color-mix(in srgb, var(--color-primary) 55%, transparent);
+  }
+
+  .add-tile-row[aria-expanded='true'] .add-tile-plus {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    color: var(--color-primary-foreground);
+  }
+
+  .add-tile-row[aria-expanded='true'] .add-tile-plus > svg {
+    transform: rotate(135deg);
+  }
+
+  .add-tile-row[aria-expanded='true'] .add-tile-label {
+    color: var(--color-foreground);
+  }
+
   .add-tile-aside {
     color: var(--color-border-strong);
     transition: color 260ms cubic-bezier(0.16, 1, 0.3, 1) 120ms;

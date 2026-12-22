@@ -5,10 +5,12 @@
  * in the response. Those messages are written for developers and routinely name a table, a
  * column or a path, none of which an unauthenticated caller should learn from a 500.
  */
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
 import {
+  AdapterError,
   ConflictError,
   DeviceUnavailableError,
   ERROR_CODES,
@@ -17,8 +19,10 @@ import {
   UpstreamError,
   ValidationError,
 } from '@nebulahome/contracts';
+import type { PlatformLogger } from '@nebulahome/logging';
 
 import {
+  createErrorHandler,
   handleNotFound,
   loggedPath,
   toErrorBody,
@@ -38,6 +42,30 @@ describe('loggedPath', () => {
       '/api/v1/backup/downloads/***',
     );
     expect(loggedPath(`/api/v1/${'a'.repeat(400)}`)).toHaveLength(300);
+  });
+});
+
+describe('createErrorHandler', () => {
+  it.each([
+    [new Error('relation does not exist'), 'error'],
+    [new DeviceUnavailableError('Nobody is listening'), 'warn'],
+    [new AdapterError('The printer refused'), 'warn'],
+    [new NotFoundError('No such device'), 'debug'],
+  ])('logs %s as what it is', (error, level) => {
+    const logged: string[] = [];
+    const logger = Object.fromEntries(
+      ['error', 'warn', 'debug'].map((each) => [each, (): number => logged.push(each)]),
+    );
+    const request: Partial<FastifyRequest> = { url: '/api/v1/devices', traceId: 'trace' };
+    const reply = { status: () => reply, send: () => reply };
+
+    createErrorHandler(logger as unknown as PlatformLogger)(
+      error,
+      request as FastifyRequest,
+      reply as unknown as FastifyReply,
+    );
+
+    expect(logged).toEqual([level]);
   });
 });
 

@@ -45,6 +45,9 @@ function at(minutes: number): Date {
 }
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let server: FastifyInstance;
 
 /** The entities' rows, whose history is removed with them. */
@@ -76,6 +79,11 @@ async function read(
 beforeAll(async () => {
   database = createDatabase({
     connectionString: DATABASE_URL,
+    applicationName: 'api-activity-test',
+  });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
     applicationName: 'api-activity-test',
   });
 
@@ -171,7 +179,7 @@ beforeAll(async () => {
     },
   });
 
-  server = await buildTestServer(true, database.db);
+  server = await buildTestServer(true, asService.db);
 });
 
 afterAll(async () => {
@@ -185,6 +193,7 @@ afterAll(async () => {
     .delete(schema.system.auditLog)
     .where(eq(schema.system.auditLog.resourceId, instanceId));
   await eraseIntegrationDevices(database.db, [instanceId]);
+  await asService.close();
   await database.close();
 });
 
@@ -306,7 +315,7 @@ describe('the activity of a target', () => {
 
     expect(
       (
-        await scopedActivityEntities(database.db, {
+        await scopedActivityEntities(asService.db, {
           kind: 'area',
           areaKey: roomA,
           exclude: [],
@@ -315,7 +324,7 @@ describe('the activity of a target', () => {
     ).toEqual([relayId]);
     expect(
       (
-        await scopedActivityEntities(database.db, {
+        await scopedActivityEntities(asService.db, {
           kind: 'area',
           areaKey: floorKey,
           exclude: [],
@@ -324,7 +333,7 @@ describe('the activity of a target', () => {
     ).toEqual([relayId]);
     expect(
       (
-        await scopedActivityEntities(database.db, {
+        await scopedActivityEntities(asService.db, {
           kind: 'area',
           areaKey: floorKey,
           exclude: [relayId],
@@ -333,7 +342,7 @@ describe('the activity of a target', () => {
     ).toEqual([]);
     expect(
       (
-        await scopedActivityEntities(database.db, {
+        await scopedActivityEntities(asService.db, {
           kind: 'tag',
           tagKey,
           exclude: [],
@@ -342,14 +351,14 @@ describe('the activity of a target', () => {
     ).toEqual([relayId]);
     expect(
       (
-        await scopedActivityEntities(database.db, {
+        await scopedActivityEntities(asService.db, {
           kind: 'entities',
           entityIds: [relayId, meterId],
         })
       ).map((entity) => entity.view.entityId),
     ).toEqual([meterId, relayId].sort());
     expect(
-      await scopedActivityEntities(database.db, {
+      await scopedActivityEntities(asService.db, {
         kind: 'area',
         areaKey: 'no_such_area',
         exclude: [],

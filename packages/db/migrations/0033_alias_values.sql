@@ -1,4 +1,4 @@
--- 0032_alias_values.sql
+-- 0033_alias_values.sql
 --
 -- What the Stored parts of an alias hold leaves its setup: `parts` is what a person edits and saves,
 -- `stored_values` what every command changes. Saving a setup can no longer put an old value back.

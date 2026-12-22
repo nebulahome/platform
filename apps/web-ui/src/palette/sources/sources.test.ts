@@ -103,7 +103,19 @@ describe('pageItems and actionItems', () => {
     expect(paths).toContain('/dashboards');
     expect(paths).not.toContain('/devices');
     expect(paths).not.toContain('/brokers/matter');
+    expect(paths).not.toContain('/calendar');
     expect(actionItems(can).map((item) => item.refId)).toEqual(['new-automation', 'sign-out']);
+  });
+});
+
+describe('pageItems', () => {
+  it('offers the calendar to a guest, who may read it and not the devices', () => {
+    const can = holding(['calendar:read']);
+    const paths = pageItems({ settings: [], dashboards: [], areas: [], can }).map(
+      (item) => item.refId,
+    );
+
+    expect(paths).toEqual(['/dashboards', '/calendar']);
   });
 });
 

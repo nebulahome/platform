@@ -164,10 +164,31 @@ async function ask(
   }
 
   if (!response.ok) {
-    throw new UpstreamError(`GitHub answered ${String(response.status)}`, {
-      details: { status: response.status },
-    });
+    const resetsAt = limitResetOf(response);
+
+    throw new UpstreamError(
+      resetsAt === null
+        ? `GitHub answered ${String(response.status)}`
+        : `GitHub answered ${String(response.status)}: too many requests came from this network's address, and it takes more from ${resetsAt} on`,
+      { details: { status: response.status, ...(resetsAt === null ? {} : { resetsAt }) } },
+    );
   }
 
   return response.json();
+}
+
+/**
+ * When GitHub takes requests again from an address that made too many. It counts everything behind
+ * one public address together, sixty an hour without an account: this house asks a few times a day,
+ * and whatever else is on its network can use up the rest.
+ *
+ * @param response - The refusal.
+ * @returns When, in ISO 8601; null when it refused for something else.
+ */
+function limitResetOf(response: Response): string | null {
+  const resetsAt = Number(response.headers.get('x-ratelimit-reset'));
+
+  return response.headers.get('x-ratelimit-remaining') === '0' && resetsAt > 0
+    ? new Date(resetsAt * 1000).toISOString()
+    : null;
 }

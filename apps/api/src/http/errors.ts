@@ -177,10 +177,12 @@ export function createErrorHandler(
   return (error: unknown, request: FastifyRequest, reply: FastifyReply): void => {
     const shape = toErrorShape(error);
 
-    // A 5xx is a bug or an outage and needs the stack; a 4xx is a caller doing something the API
-    // already told them not to do, and logging a stack for each one buries the real failures.
+    // A 500 is ours to fix. The other 5xx say that something else did not do its part - a printer
+    // that refuses, a service still starting, the internet away - and the caller was told which. A
+    // 4xx is a caller doing something the API already told them not to do, and logging a stack for
+    // each one buries the real failures.
     if (shape.status >= INTERNAL_STATUS) {
-      logger.error(
+      logger[shape.status === INTERNAL_STATUS ? 'error' : 'warn'](
         {
           err: error,
           status: shape.status,

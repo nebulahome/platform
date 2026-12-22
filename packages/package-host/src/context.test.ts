@@ -672,7 +672,7 @@ describe("a package's context", () => {
     });
 
     const unanswered = expect(made.context.containers.status()).rejects.toThrow(
-      `No reply on ${subject} within 5000ms`,
+      `Nobody is listening on ${subject}`,
     );
 
     await vi.advanceTimersByTimeAsync(5000);

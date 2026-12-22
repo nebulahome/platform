@@ -21,7 +21,7 @@ import type { Database } from './client.js';
  * this whole mechanism exists to catch, so a mismatch names both numbers rather than saying
  * only that something is wrong.
  */
-export const EXPECTED_SCHEMA_VERSION = 32;
+export const EXPECTED_SCHEMA_VERSION = 33;
 
 /** What `system.v_schema_version` reports. */
 export type SchemaVersion = {
@@ -46,20 +46,26 @@ const NEVER_MIGRATED: SchemaVersion = { version: 0, appliedAt: null, latestHash:
  */
 const UNDEFINED_TABLE = '42P01';
 
+/**
+ * PostgreSQL's `invalid_parameter_value`: the role the connection asked for does not exist
+ * (`createDatabase`'s `role`). The migrations create the roles too, so the answer is the same.
+ */
+const UNKNOWN_ROLE = '22023';
+
 /** How far down a chain of causes to look for the driver's error. Wrapping is one level deep. */
 const MAXIMUM_CAUSE_DEPTH = 5;
 
 /**
- * Says whether a failure is PostgreSQL reporting that a relation does not exist.
+ * Says whether a failure is PostgreSQL reporting something only the migrations create as missing.
  *
  * The driver's error arrives wrapped - drizzle throws its own `DrizzleQueryError` with the
  * `PostgresError` as `cause` - so the chain is walked rather than the top checked. Bounded,
  * because a cause chain is whatever somebody constructed and nothing stops it being a cycle.
  *
  * @param error - Whatever was thrown.
- * @returns True when the code `42P01` is anywhere in the chain.
+ * @returns True when one of the two codes is anywhere in the chain.
  */
-function isUndefinedTable(error: unknown): boolean {
+function isNeverMigrated(error: unknown): boolean {
   let current: unknown = error;
 
   for (let depth = 0; depth < MAXIMUM_CAUSE_DEPTH; depth += 1) {
@@ -67,7 +73,7 @@ function isUndefinedTable(error: unknown): boolean {
       return false;
     }
 
-    if ('code' in current && current.code === UNDEFINED_TABLE) {
+    if ('code' in current && (current.code === UNDEFINED_TABLE || current.code === UNKNOWN_ROLE)) {
       return true;
     }
 
@@ -102,7 +108,7 @@ export async function readSchemaVersion(db: Database): Promise<SchemaVersion> {
       latest_hash: string | null;
     }>(sql`SELECT version, applied_at, latest_hash FROM system.v_schema_version`);
   } catch (error: unknown) {
-    if (isUndefinedTable(error)) {
+    if (isNeverMigrated(error)) {
       return NEVER_MIGRATED;
     }
 

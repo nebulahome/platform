@@ -120,7 +120,11 @@ async function register(
 
 beforeAll(async () => {
   const logger = silent();
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'core-reg-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_core',
+    applicationName: 'core-reg-test',
+  });
   bus = await connectBus({
     url: NATS_URL,
     name: 'core-registration',

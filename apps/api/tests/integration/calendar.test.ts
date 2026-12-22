@@ -97,7 +97,11 @@ async function calendarsFor(userId: string): Promise<CalendarView[]> {
 }
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-calendar' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-calendar',
+  });
 
   const roles = await database.db
     .select({ id: schema.auth.roles.id, key: schema.auth.roles.key })

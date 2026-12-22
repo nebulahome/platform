@@ -48,6 +48,9 @@ const relay = parseEntityId(`switch.imp_${suffix}_relay`);
 const all = [imported, live, single, relay];
 
 let database: { db: Database; close: () => Promise<void> };
+
+/** What `core` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: { db: Database; close: () => Promise<void> };
 let bus: BusConnection;
 let caller: BusClient;
 let serving: { unsubscribe: () => void }[];
@@ -188,6 +191,11 @@ beforeAll(async () => {
     connectionString: DATABASE_URL,
     applicationName: 'core-import-test',
   });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_core',
+    applicationName: 'core-import-test',
+  });
   bus = await connectBus({
     url: NATS_URL,
     name: 'core-history-import',
@@ -211,13 +219,13 @@ beforeAll(async () => {
   serving = [
     ...startRegistrationService({
       client: core,
-      db: database.db,
+      db: asService.db,
       directory,
       registry: new EntityRegistry(),
-      stateCache: createStateCacheWriter({ db: database.db, logger, batchSize: 1000 }),
+      stateCache: createStateCacheWriter({ db: asService.db, logger, batchSize: 1000 }),
       logger,
     }),
-    startHistoryImportService({ client: core, db: database.db, directory, logger }),
+    startHistoryImportService({ client: core, db: asService.db, directory, logger }),
   ];
   caller = new BusClient({
     transport: bus.transport,
@@ -260,6 +268,7 @@ afterAll(async () => {
     .where(eq(schema.registry.devices.slug, instanceId));
 
   await bus.close();
+  await asService.close();
   await database.close();
 });
 

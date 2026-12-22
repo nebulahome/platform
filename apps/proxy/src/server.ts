@@ -14,6 +14,7 @@
  * unanswered.
  */
 import http from 'node:http';
+import type { ServerHttp2Session } from 'node:http2';
 import type { Server, Socket } from 'node:net';
 import { PassThrough, Readable } from 'node:stream';
 
@@ -131,6 +132,53 @@ function redirectPlainHttp(server: Server): void {
   });
 }
 
+/**
+ * How long the connections still open are given once the server closes: enough for an answer under
+ * way, and far less than the process is given to end (main.ts).
+ */
+const CLOSE_GRACE_MS = 2000;
+
+/**
+ * Has the server close in a bounded time. Closing waits for every connection to end, and some never
+ * do by themselves: a camera's stream, the WebSocket of a tablet gone to sleep, the connection a
+ * browser opens ahead and does not use. After the grace, whatever is still open is cut.
+ *
+ * An HTTP/2 connection is told at once to end with what it is answering, as Node does by itself with
+ * one of HTTP/1.1, and with these from version 24: until then every page open over HTTPS held it.
+ *
+ * @param server - The server, before it listens.
+ */
+function boundClose(server: FastifyInstance): void {
+  const sockets = new Set<Socket>();
+  const sessions = new Set<ServerHttp2Session>();
+
+  server.server.on('session', (session: ServerHttp2Session) => {
+    sessions.add(session);
+    session.once('close', () => {
+      sessions.delete(session);
+    });
+  });
+  server.server.on('connection', (socket: Socket) => {
+    sockets.add(socket);
+    socket.once('close', () => {
+      sockets.delete(socket);
+    });
+  });
+
+  server.addHook('preClose', (done) => {
+    for (const session of sessions) {
+      session.close();
+    }
+
+    setTimeout(() => {
+      for (const socket of sockets) {
+        socket.destroy();
+      }
+    }, CLOSE_GRACE_MS).unref();
+    done();
+  });
+}
+
 /** What the server needs. */
 export type ProxyServerOptions = {
   /** The built web-ui. */
@@ -217,6 +265,9 @@ export async function buildProxyServer(options: ProxyServerOptions): Promise<Fas
   if (https !== undefined) {
     redirectPlainHttp(server.server);
   }
+
+  // After the redirect, which puts its own listener in place of every other.
+  boundClose(server);
 
   await server.register(helmet, {
     contentSecurityPolicy: CONTENT_SECURITY_POLICY,

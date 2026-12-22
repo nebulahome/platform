@@ -56,7 +56,11 @@ async function change(
 }
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-display' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-display',
+  });
 
   const [device] = await database.db
     .insert(schema.registry.devices)

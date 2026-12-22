@@ -96,6 +96,13 @@ export const runtimeEnvSchema = z.object({
 /** Variables read by the services that hold a database connection. */
 export const databaseEnvSchema = z.object({
   DATABASE_URL: urlWithScheme(['postgres:', 'postgresql:']),
+
+  /**
+   * Whether each service holds the privileges of its own role alone, which is the default
+   * everywhere. `superuser` lets every service do everything: the owner's way out of a house where
+   * a grant is missing, until the release that brings it.
+   */
+  NEBULA_DB_ROLES: z.enum(['per-service', 'superuser']).default('per-service'),
 });
 
 /** Variables read by every service that attaches to the message bus. */

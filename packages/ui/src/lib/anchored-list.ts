@@ -78,16 +78,22 @@ function settledRect(element: HTMLElement): {
  *
  * @param element - The control the list belongs to.
  * @param maxListHeight - The tallest the list may get; a popover is taller than a dropdown.
+ * @param roomAbove - Set, the list opens upward whenever it has this much room there, whatever room
+ * there is below: a control with something under it that must stay in sight.
  * @returns The placement, in viewport coordinates.
  */
 export function placeUnder(
   element: HTMLElement,
   maxListHeight: number = MAX_LIST_HEIGHT,
+  roomAbove?: number,
 ): Placement {
   const rect = settledRect(element);
   const below = globalThis.innerHeight - rect.bottom - GAP;
   const above = rect.top - GAP;
-  const opensUpward = below < ROOM_NEEDED && above > below;
+  const opensUpward =
+    roomAbove === undefined
+      ? below < ROOM_NEEDED && above > below
+      : above >= roomAbove || above > below;
 
   const room = opensUpward ? above : below;
 

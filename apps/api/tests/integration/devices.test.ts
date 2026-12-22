@@ -64,6 +64,9 @@ const powerEntityId = `sensor.${instanceId.replaceAll('-', '_')}_power`;
 const lastUpdated = new Date('2026-09-17T15:06:40.500Z');
 
 let database: ReturnType<typeof createDatabase>;
+
+/** What `api` works with, as the role it has in a house; `database`, the superuser, does the rest. */
+let asService: ReturnType<typeof createDatabase>;
 let context: DevicesContext;
 let server: FastifyInstance;
 
@@ -168,12 +171,17 @@ async function patch(payload: Record<string, unknown>): Promise<{ status: number
 
 beforeAll(async () => {
   database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-dev-test' });
+  asService = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-dev-test',
+  });
   await insertDevice(database.db);
 
   // No bus: the hub is away, so the driver's name falls back to its id, which is not what is
   // under test here. The catalogue knows the one icon the device carries.
   context = {
-    db: database.db,
+    db: asService.db,
     bus: undefined,
     secretsKey: SECRETS_KEY,
     logger: silent(),
@@ -182,7 +190,7 @@ beforeAll(async () => {
     icons: { has: (id: string): boolean => id === 'printer' },
   };
 
-  server = await buildTestServer(true, database.db);
+  server = await buildTestServer(true, asService.db);
 });
 
 afterAll(async () => {
@@ -190,6 +198,7 @@ afterAll(async () => {
   await server.close();
 
   await eraseIntegrationDevices(database.db, [instanceId]);
+  await asService.close();
   await database.close();
 });
 

@@ -88,7 +88,11 @@ describe('calendars in core', () => {
   let glassModelId: string;
 
   beforeAll(async () => {
-    database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'core-calendar' });
+    database = createDatabase({
+      connectionString: DATABASE_URL,
+      role: 'nebula_core',
+      applicationName: 'core-calendar',
+    });
     harness = createCoreHarness();
     server = createServer((request, response) => {
       switch (request.url) {

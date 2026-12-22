@@ -79,6 +79,20 @@ describe('readSchemaVersion', () => {
     await expect(readSchemaVersion(db)).resolves.toMatchObject({ version: 0 });
   });
 
+  it('reads a cluster without the roles, which the migrations create, as version zero', async () => {
+    const db = databaseThat(async () =>
+      Promise.reject(
+        new DrizzleQueryError(
+          QUERY,
+          [],
+          postgresError('22023', 'role "nebula_core" does not exist'),
+        ),
+      ),
+    );
+
+    await expect(readSchemaVersion(db)).resolves.toMatchObject({ version: 0 });
+  });
+
   it('does not mistake any other failure for an empty database', async () => {
     // A refused password is not "version zero". Reporting it as one would send somebody to run
     // migrations against a database they cannot even sign in to.

@@ -36,7 +36,11 @@ async function kept(): Promise<string[]> {
 }
 
 beforeAll(() => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'hub-dismissed' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_hub',
+    applicationName: 'hub-dismissed',
+  });
   store = createDismissalStore(database.db);
 });
 

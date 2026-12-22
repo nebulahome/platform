@@ -106,7 +106,11 @@ async function listed(): Promise<AreaView[]> {
 }
 
 beforeAll(async () => {
-  database = createDatabase({ connectionString: DATABASE_URL, applicationName: 'api-areas-test' });
+  database = createDatabase({
+    connectionString: DATABASE_URL,
+    role: 'nebula_api',
+    applicationName: 'api-areas-test',
+  });
 
   const [device] = await database.db
     .insert(schema.registry.devices)

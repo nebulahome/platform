@@ -1067,6 +1067,12 @@ export type BlockGripProps = {
 
   /** Which block it moves, for the drag to find it and the focus to come back to it. */
   readonly blockId?: string;
+
+  /** What its hover says; how a block moves when left out. */
+  readonly hint?: string;
+
+  /** `large` for a row dragged by a finger too: 36px. */
+  readonly size?: 'medium' | 'large';
 };
 
 /**
@@ -1077,20 +1083,25 @@ export type BlockGripProps = {
  */
 export function BlockGrip(props: BlockGripProps) {
   const { t } = useTranslation();
-  const { label, onPointerDown, onKeyDown, blockId } = props;
+  const { label, onPointerDown, onKeyDown, blockId, hint, size = 'medium' } = props;
 
   return (
     <button
       type="button"
       aria-label={label}
       data-grip={blockId}
-      title={t(
-        'ui.block.dragHint',
-        'Drag to move it, here or into another block - or the arrow keys',
-      )}
+      title={
+        hint ??
+        t('ui.block.dragHint', 'Drag to move it, here or into another block - or the arrow keys')
+      }
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
-      className="flex size-6 shrink-0 cursor-grab touch-none items-center justify-center rounded-field text-border-strong transition-colors hover:text-foreground-subtle focus-visible:shadow-focus focus-visible:outline-none active:cursor-grabbing"
+      className={cn(
+        'flex shrink-0 cursor-grab touch-none items-center justify-center rounded-field transition-colors focus-visible:shadow-focus focus-visible:outline-none active:cursor-grabbing',
+        size === 'large'
+          ? 'size-9 text-foreground-subtle hover:text-foreground'
+          : 'size-6 text-border-strong hover:text-foreground-subtle',
+      )}
     >
       <AppIcon id="grip-vertical" size={15} />
     </button>

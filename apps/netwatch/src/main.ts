@@ -61,6 +61,7 @@ async function start(): Promise<void> {
       : createDatabase({
           connectionString: config.DATABASE_URL,
           applicationName: SERVICE_NAME,
+          role: config.NEBULA_DB_ROLES === 'superuser' ? undefined : 'nebula_netwatch',
           maxConnections: 2,
         });
   const layout = resolveDataLayout(config);
