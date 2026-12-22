@@ -320,6 +320,7 @@ export {
 export { TextArea, type TextAreaProps } from './components/text-area.js';
 export { TextField, type TextFieldProps } from './components/text-field.js';
 export {
+  clearToasts,
   dismissToast,
   toast,
   Toaster,

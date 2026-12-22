@@ -17,7 +17,7 @@ import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_SCENE_MEMBERS, sceneViewSchema, type SceneView } from '@nebulahome/contracts';
-import { toast, Toaster } from '@nebulahome/ui';
+import { clearToasts, Toaster } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { blockIdOf } from '@/lib/block-ids';
@@ -171,6 +171,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Those of the test before would keep these waiting.
+  clearToasts();
   client = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity } },
   });
@@ -554,8 +556,6 @@ describe('the keys and the ear', () => {
 
 describe('leaving with changes that cannot be saved', () => {
   it('goes back to the page, where it says why', async () => {
-    const warning = vi.spyOn(toast, 'warning');
-
     openEditor('new');
     fireEvent.click(screen.getByRole('button', { name: 'Details' }));
     fireEvent.change(screen.getByRole('textbox', { name: 'Name' }), {
@@ -567,7 +567,7 @@ describe('leaving with changes that cannot be saved', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).toBeNull();
     });
-    expect(warning).toHaveBeenCalledWith(expect.objectContaining({ title: 'Add an entity first' }));
+    expect(await screen.findByText('Add an entity first')).toBeTruthy();
   });
 });
 
