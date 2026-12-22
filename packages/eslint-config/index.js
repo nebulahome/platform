@@ -13,6 +13,19 @@ import unicorn from 'eslint-plugin-unicorn';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
+/** What `no-restricted-syntax` refuses everywhere. A config that adds to it repeats these: ESLint replaces. */
+export const RESTRICTED_SYNTAX = [
+  {
+    selector: 'TSEnumDeclaration',
+    message:
+      'Use a const object plus a union type instead of an enum (RULES.md 3.2). Enums emit runtime code and their numeric form accepts any number.',
+  },
+  {
+    selector: 'TSModuleDeclaration[kind="namespace"]',
+    message: 'Use ES modules, not namespaces (RULES.md 3.2).',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: ['**/dist/**', '**/build/**', '**/coverage/**', '**/.turbo/**', '**/node_modules/**'],
@@ -58,18 +71,7 @@ export default tseslint.config(
         'error',
         { prefer: 'type-imports', fixStyle: 'inline-type-imports' },
       ],
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'TSEnumDeclaration',
-          message:
-            'Use a const object plus a union type instead of an enum (RULES.md 3.2). Enums emit runtime code and their numeric form accepts any number.',
-        },
-        {
-          selector: 'TSModuleDeclaration[kind="namespace"]',
-          message: 'Use ES modules, not namespaces (RULES.md 3.2).',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...RESTRICTED_SYNTAX],
       'import-x/no-default-export': 'error',
 
       // --- RULES.md 4: every function is documented ------------------------------------
