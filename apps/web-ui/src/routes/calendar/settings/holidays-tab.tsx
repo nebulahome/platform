@@ -27,6 +27,7 @@ import {
   DateField,
   EmptyState,
   IconButton,
+  Loading,
   Pill,
   SelectField,
   TAG_FILL_CLASSES,
@@ -37,8 +38,10 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchAutomationHouse, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { CALENDAR_QUERY_KEYS, fetchHolidays } from '@/routes/calendar/api';
@@ -92,6 +95,7 @@ export function HolidaysTab(props: HolidaysTabProps) {
   const canWrite = can('calendar:manage') && can('settings:write');
   const place = useHolidayPlace();
   const [year, setYear] = useState(() => new Date().getFullYear());
+  const [isRead, setRead] = useState(false);
   const [isPicking, setPicking] = useState(false);
   const [editing, setEditing] = useState<CalendarHoliday | 'new' | null>(null);
   const [patronDraft, setPatronDraft] = useState<{ name: string; day: string | null } | null>(null);
@@ -172,7 +176,6 @@ export function HolidaysTab(props: HolidaysTabProps) {
     suggestion.data?.country === place.country &&
     suggestion.data.region === place.region &&
     suggestion.data.town === place.town;
-  const list = holidays.data ?? [];
   const hidden = new Set(place.hiddenHolidays);
   const dayOffCalendars = calendars.filter((calendar) => calendar.isDayOff);
 
@@ -205,10 +208,19 @@ export function HolidaysTab(props: HolidaysTabProps) {
     );
   };
 
+  // One wait for all of it, the first time only: a country picked then reads its regions, and the
+  // tab stays.
+  if (!isRead) {
+    if (isWaiting(place.settings, house, countries, regions, towns, holidays)) {
+      return <Loading />;
+    }
+
+    setRead(true);
+  }
+
   // Nowhere yet, and the house has no position to suggest one from (CAL-States).
   if (
-    place.canRead &&
-    !place.isPending &&
+    place.settings.data !== undefined &&
     place.country === null &&
     house.data?.position === null &&
     !isPicking
@@ -248,8 +260,10 @@ export function HolidaysTab(props: HolidaysTabProps) {
   }
 
   const typed = patronDraft;
+  // Whether the town's saint is in our list is known once the towns are.
   const patronCard =
-    place.town === null ? null : patronDraft !== null ||
+    place.town === null ||
+    (place.patron === null && towns.data === undefined) ? null : patronDraft !== null ||
       (listedPatron === null && place.patron === null) ? (
       <div className="flex flex-col gap-3 rounded-inner border border-warning-line bg-warning-soft p-3.5">
         <span className="flex items-center gap-2.5 text-ui">
@@ -359,150 +373,166 @@ export function HolidaysTab(props: HolidaysTabProps) {
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[27.5rem_minmax(0,1fr)]">
       {place.canRead ? (
-        <div className="flex flex-col gap-5">
-          <Card as="section" edge="lit" className="flex flex-col gap-4.5 p-5">
-            <span className="flex flex-col gap-1">
-              <span className="text-subhead font-medium">
-                {t('calendar.holidays.where', 'Where')}
-              </span>
-              <span className="text-caption text-foreground-subtle">
-                {t(
-                  'calendar.holidays.whereLine',
-                  'National holidays, the region’s, and the town’s patron saint.',
-                )}
-              </span>
-            </span>
-            <div className="grid grid-cols-2 gap-3">
-              <SelectField
-                label={t('calendar.holidays.country', 'Country')}
-                disabled={!canWrite}
-                options={[
-                  ...(place.country === null
-                    ? [{ value: '', label: t('calendar.holidays.pick', 'Pick one') }]
-                    : []),
-                  ...(countries.data?.countries ?? []).map((one) => ({
-                    value: one.code,
-                    label: one.name,
-                  })),
-                ]}
-                value={place.country ?? ''}
-                onChange={(country) => {
-                  save.mutate({
-                    'calendar.country': country,
-                    'calendar.region': null,
-                    'calendar.town': null,
-                    'calendar.patron': null,
-                  });
-                }}
-              />
-              <SelectField
-                label={t('calendar.holidays.region', 'Region')}
-                disabled={!canWrite || place.country === null}
-                options={[
-                  { value: '', label: t('calendar.holidays.noRegion', 'None') },
-                  ...(regions.data?.regions ?? []).map((one) => ({
-                    value: one.code,
-                    label: one.name,
-                  })),
-                ]}
-                value={place.region ?? ''}
-                onChange={(region) => {
-                  save.mutate({
-                    'calendar.region': region === '' ? null : region,
-                    'calendar.town': null,
-                    'calendar.patron': null,
-                  });
-                }}
-              />
-            </div>
-            {place.region === null || (towns.data?.towns.length ?? 0) === 0 ? null : (
-              <SelectField
-                label={t('calendar.holidays.town', 'Town')}
-                disabled={!canWrite}
-                options={[
-                  { value: '', label: t('calendar.holidays.noTown', 'None') },
-                  ...(towns.data?.towns ?? []).map((one) => ({
-                    value: one.town,
-                    label: one.province === null ? one.name : `${one.name} (${one.province})`,
-                  })),
-                ]}
-                value={place.town ?? ''}
-                hint={
-                  isSuggested ? (
-                    <span className="inline-flex items-center gap-1.5">
-                      <AppIcon id="map-pin" size={13} />
-                      {t('calendar.holidays.suggested', 'Suggested from the house’s position')}
-                      {' · '}
-                      <button
-                        type="button"
-                        className="text-primary hover:text-primary-hover"
-                        onClick={() => {
-                          void navigate('/areas');
-                        }}
-                      >
-                        {t('calendar.holidays.changePosition', 'change the position')}
-                      </button>
-                    </span>
-                  ) : undefined
-                }
-                onChange={(value) => {
-                  setPatronDraft(null);
-                  save.mutate({
-                    'calendar.town': value === '' ? null : value,
-                    'calendar.patron': null,
-                  });
-                }}
-              />
-            )}
-            {patronCard}
-          </Card>
-
-          <Card as="section" edge="lit" className="flex flex-col gap-3.5 p-5">
-            <span className="flex flex-col gap-1">
-              <span className="text-subhead font-medium">
-                {t('calendar.holidays.daysOff', 'Days off')}
-              </span>
-              <span className="text-caption text-foreground-subtle">
-                {t(
-                  'calendar.holidays.daysOffLine',
-                  'With the holidays and the calendars marked as Day off, they decide the entities Working today and Working tomorrow.',
-                )}
-              </span>
-            </span>
-            <WeekdayPicker
-              label={t('calendar.holidays.weekend', 'Weekend days')}
-              disabled={!canWrite}
-              value={place.weekendDays.flatMap((index) => DAYS_OF_WEEK[index] ?? [])}
-              onChange={(days) => {
-                save.mutate({
-                  'calendar.weekend_days': days.map((day) => DAYS_OF_WEEK.indexOf(day)),
-                });
-              }}
-            />
-            <span className="flex flex-wrap items-center gap-2 text-caption text-foreground-subtle">
-              {t('calendar.holidays.alsoCounting', 'Also counting:')}
-              {dayOffCalendars.map((calendar) => (
-                <span
-                  key={calendar.id}
-                  className={cn(
-                    'inline-flex h-6 items-center gap-1.5 rounded-pill border px-2.5 font-medium',
-                    TAG_TINT_CLASSES[calendar.color],
-                  )}
-                >
-                  <span className={cn('size-1.5 rounded-full', TAG_FILL_CLASSES[calendar.color])} />
-                  {calendar.name}
+        <Loaded query={place.settings}>
+          {() => (
+            <div className="flex flex-col gap-5">
+              <Card as="section" edge="lit" className="flex flex-col gap-4.5 p-5">
+                <span className="flex flex-col gap-1">
+                  <span className="text-subhead font-medium">
+                    {t('calendar.holidays.where', 'Where')}
+                  </span>
+                  <span className="text-caption text-foreground-subtle">
+                    {t(
+                      'calendar.holidays.whereLine',
+                      'National holidays, the region’s, and the town’s patron saint.',
+                    )}
+                  </span>
                 </span>
-              ))}
-              <button
-                type="button"
-                className="text-primary hover:text-primary-hover"
-                onClick={onOpenCalendars}
-              >
-                {t('calendar.holidays.changeInCalendars', 'change in the calendars')}
-              </button>
-            </span>
-          </Card>
-        </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <SelectField
+                    label={t('calendar.holidays.country', 'Country')}
+                    disabled={!canWrite || countries.data === undefined}
+                    error={countries.error === null ? undefined : toMessage(countries.error)}
+                    options={[
+                      ...(place.country === null
+                        ? [{ value: '', label: t('calendar.holidays.pick', 'Pick one') }]
+                        : []),
+                      ...(countries.data?.countries ?? []).map((one) => ({
+                        value: one.code,
+                        label: one.name,
+                      })),
+                    ]}
+                    value={place.country ?? ''}
+                    onChange={(country) => {
+                      save.mutate({
+                        'calendar.country': country,
+                        'calendar.region': null,
+                        'calendar.town': null,
+                        'calendar.patron': null,
+                      });
+                    }}
+                  />
+                  <SelectField
+                    label={t('calendar.holidays.region', 'Region')}
+                    disabled={!canWrite || place.country === null || regions.data === undefined}
+                    error={regions.error === null ? undefined : toMessage(regions.error)}
+                    options={[
+                      { value: '', label: t('calendar.holidays.noRegion', 'None') },
+                      ...(regions.data?.regions ?? []).map((one) => ({
+                        value: one.code,
+                        label: one.name,
+                      })),
+                    ]}
+                    value={place.region ?? ''}
+                    onChange={(region) => {
+                      save.mutate({
+                        'calendar.region': region === '' ? null : region,
+                        'calendar.town': null,
+                        'calendar.patron': null,
+                      });
+                    }}
+                  />
+                </div>
+                <Loaded query={towns} size="line">
+                  {(read) =>
+                    read.towns.length === 0 ? null : (
+                      <SelectField
+                        label={t('calendar.holidays.town', 'Town')}
+                        disabled={!canWrite}
+                        options={[
+                          { value: '', label: t('calendar.holidays.noTown', 'None') },
+                          ...read.towns.map((one) => ({
+                            value: one.town,
+                            label:
+                              one.province === null ? one.name : `${one.name} (${one.province})`,
+                          })),
+                        ]}
+                        value={place.town ?? ''}
+                        hint={
+                          isSuggested ? (
+                            <span className="inline-flex items-center gap-1.5">
+                              <AppIcon id="map-pin" size={13} />
+                              {t(
+                                'calendar.holidays.suggested',
+                                'Suggested from the house’s position',
+                              )}
+                              {' · '}
+                              <button
+                                type="button"
+                                className="text-primary hover:text-primary-hover"
+                                onClick={() => {
+                                  void navigate('/areas');
+                                }}
+                              >
+                                {t('calendar.holidays.changePosition', 'change the position')}
+                              </button>
+                            </span>
+                          ) : undefined
+                        }
+                        onChange={(value) => {
+                          setPatronDraft(null);
+                          save.mutate({
+                            'calendar.town': value === '' ? null : value,
+                            'calendar.patron': null,
+                          });
+                        }}
+                      />
+                    )
+                  }
+                </Loaded>
+                {patronCard}
+              </Card>
+
+              <Card as="section" edge="lit" className="flex flex-col gap-3.5 p-5">
+                <span className="flex flex-col gap-1">
+                  <span className="text-subhead font-medium">
+                    {t('calendar.holidays.daysOff', 'Days off')}
+                  </span>
+                  <span className="text-caption text-foreground-subtle">
+                    {t(
+                      'calendar.holidays.daysOffLine',
+                      'With the holidays and the calendars marked as Day off, they decide the entities Working today and Working tomorrow.',
+                    )}
+                  </span>
+                </span>
+                <WeekdayPicker
+                  label={t('calendar.holidays.weekend', 'Weekend days')}
+                  disabled={!canWrite}
+                  value={place.weekendDays.flatMap((index) => DAYS_OF_WEEK[index] ?? [])}
+                  onChange={(days) => {
+                    save.mutate({
+                      'calendar.weekend_days': days.map((day) => DAYS_OF_WEEK.indexOf(day)),
+                    });
+                  }}
+                />
+                <span className="flex flex-wrap items-center gap-2 text-caption text-foreground-subtle">
+                  {t('calendar.holidays.alsoCounting', 'Also counting:')}
+                  {dayOffCalendars.map((calendar) => (
+                    <span
+                      key={calendar.id}
+                      className={cn(
+                        'inline-flex h-6 items-center gap-1.5 rounded-pill border px-2.5 font-medium',
+                        TAG_TINT_CLASSES[calendar.color],
+                      )}
+                    >
+                      <span
+                        className={cn('size-1.5 rounded-full', TAG_FILL_CLASSES[calendar.color])}
+                      />
+                      {calendar.name}
+                    </span>
+                  ))}
+                  <button
+                    type="button"
+                    className="text-primary hover:text-primary-hover"
+                    onClick={onOpenCalendars}
+                  >
+                    {t('calendar.holidays.changeInCalendars', 'change in the calendars')}
+                  </button>
+                </span>
+              </Card>
+            </div>
+          )}
+        </Loaded>
       ) : null}
 
       <Card as="section" edge="lit" className="flex flex-col overflow-hidden">
@@ -511,12 +541,14 @@ export function HolidaysTab(props: HolidaysTabProps) {
             <span className="text-subhead font-medium">
               {t('calendar.holidays.inYear', 'Holidays in {{year}}', { year })}
             </span>
-            <span className="font-mono text-mono-caption text-foreground-subtle">
-              {t('calendar.holidays.counted', '{{count}} · {{hidden}} hidden', {
-                count: list.filter((holiday) => !holiday.isHidden).length,
-                hidden: list.filter((holiday) => holiday.isHidden).length,
-              })}
-            </span>
+            {holidays.data === undefined ? null : (
+              <span className="font-mono text-mono-caption text-foreground-subtle">
+                {t('calendar.holidays.counted', '{{count}} · {{hidden}} hidden', {
+                  count: holidays.data.filter((holiday) => !holiday.isHidden).length,
+                  hidden: holidays.data.filter((holiday) => holiday.isHidden).length,
+                })}
+              </span>
+            )}
           </span>
           <span className="flex gap-0.5">
             <IconButton
@@ -537,107 +569,113 @@ export function HolidaysTab(props: HolidaysTabProps) {
             </IconButton>
           </span>
         </div>
-        <ul className="border-t border-border">
-          {holidays.isPending ? (
-            <li className="px-5 py-4 text-ui-sm text-foreground-subtle">
-              {t('library.detail.reading', 'Reading…')}
-            </li>
-          ) : list.length === 0 ? (
-            <li className="px-5 py-4 text-ui-sm text-foreground-subtle">
-              {t('calendar.holidays.none', 'No holidays in {{year}} at this place.', { year })}
-            </li>
-          ) : (
-            list.map((holiday) => {
-              const weekday = (new Date(`${holiday.date}T12:00:00Z`).getUTCDay() + 6) % 7;
-              const isWeekend = place.weekendDays.includes(weekday);
+        {holidays.data === undefined ? (
+          <div className="border-t border-border px-5 py-4">
+            <Loaded query={holidays}>{() => null}</Loaded>
+          </div>
+        ) : (
+          <ul className="border-t border-border">
+            {holidays.data.length === 0 ? (
+              <li className="px-5 py-4 text-ui-sm text-foreground-subtle">
+                {t('calendar.holidays.none', 'No holidays in {{year}} at this place.', { year })}
+              </li>
+            ) : (
+              holidays.data.map((holiday) => {
+                const weekday = (new Date(`${holiday.date}T12:00:00Z`).getUTCDay() + 6) % 7;
+                const isWeekend = place.weekendDays.includes(weekday);
 
-              return (
-                <li
-                  key={`${holiday.key}-${holiday.date}`}
-                  className={cn(
-                    'grid h-11.5 grid-cols-[5.75rem_minmax(0,1fr)_auto_2rem] items-center gap-3 border-t border-border pr-3 pl-5 first:border-t-0',
-                    holiday.isHidden && 'opacity-55',
-                  )}
-                >
-                  <span
+                return (
+                  <li
+                    key={`${holiday.key}-${holiday.date}`}
                     className={cn(
-                      'font-mono text-mono-caption',
-                      isWeekend ? 'text-foreground-subtle' : 'text-foreground-muted',
+                      'grid h-11.5 grid-cols-[5.75rem_minmax(0,1fr)_auto_2rem] items-center gap-3 border-t border-border pr-3 pl-5 first:border-t-0',
+                      holiday.isHidden && 'opacity-55',
                     )}
                   >
-                    {dayWords(holiday.date, 'short')}
-                  </span>
-                  <span
-                    className={cn(
-                      'truncate text-ui',
-                      holiday.isHidden && 'line-through',
-                      isWeekend && 'text-foreground-muted',
-                    )}
-                  >
-                    {holiday.name}
-                    {isWeekend ? (
-                      <span className="text-caption text-foreground-subtle">
-                        {' · '}
-                        {t('calendar.holidays.onWeekday', 'on a {{weekday}}', {
-                          weekday: dateTimeFormat({ weekday: 'long', timeZone: 'UTC' }).format(
-                            Date.parse(`${holiday.date}T12:00:00Z`),
-                          ),
-                        })}
-                      </span>
-                    ) : null}
-                  </span>
-                  {holiday.isHidden ? (
-                    <Pill>{t('calendar.holidays.hidden', 'Hidden')}</Pill>
-                  ) : holiday.kind === 'patron' ? (
-                    <Pill tone="danger">{t('calendar.holidays.patron', 'Patron')}</Pill>
-                  ) : holiday.kind === 'manual' ? (
-                    <Pill tone="accent">{t('calendar.holidays.addedByHand', 'Added by hand')}</Pill>
-                  ) : (
-                    <span className="text-caption text-foreground-subtle">
-                      {holiday.kind === 'national'
-                        ? t('calendar.holidays.national', 'National')
-                        : t('calendar.holidays.regional', 'Regional')}
+                    <span
+                      className={cn(
+                        'font-mono text-mono-caption',
+                        isWeekend ? 'text-foreground-subtle' : 'text-foreground-muted',
+                      )}
+                    >
+                      {dayWords(holiday.date, 'short')}
                     </span>
-                  )}
-                  {!canWrite ? (
-                    <span />
-                  ) : holiday.kind === 'manual' && holiday.eventId !== null ? (
-                    <IconButton
-                      label={t('calendar.holidays.edit', 'Edit')}
-                      onClick={() => {
-                        setEditing(holiday);
-                      }}
+                    <span
+                      className={cn(
+                        'truncate text-ui',
+                        holiday.isHidden && 'line-through',
+                        isWeekend && 'text-foreground-muted',
+                      )}
                     >
-                      <AppIcon id="pencil" size={15} />
-                    </IconButton>
-                  ) : (
-                    <IconButton
-                      label={
-                        holiday.isHidden
-                          ? t('calendar.holidays.showAgain', 'Show again')
-                          : t('calendar.holidays.hide', 'Hide')
-                      }
-                      className={holiday.isHidden ? 'text-primary' : undefined}
-                      onClick={() => {
-                        const next = new Set(hidden);
-
-                        if (holiday.isHidden) {
-                          next.delete(holiday.key);
-                        } else {
-                          next.add(holiday.key);
+                      {holiday.name}
+                      {isWeekend ? (
+                        <span className="text-caption text-foreground-subtle">
+                          {' · '}
+                          {t('calendar.holidays.onWeekday', 'on a {{weekday}}', {
+                            weekday: dateTimeFormat({ weekday: 'long', timeZone: 'UTC' }).format(
+                              Date.parse(`${holiday.date}T12:00:00Z`),
+                            ),
+                          })}
+                        </span>
+                      ) : null}
+                    </span>
+                    {holiday.isHidden ? (
+                      <Pill>{t('calendar.holidays.hidden', 'Hidden')}</Pill>
+                    ) : holiday.kind === 'patron' ? (
+                      <Pill tone="danger">{t('calendar.holidays.patron', 'Patron')}</Pill>
+                    ) : holiday.kind === 'manual' ? (
+                      <Pill tone="accent">
+                        {t('calendar.holidays.addedByHand', 'Added by hand')}
+                      </Pill>
+                    ) : (
+                      <span className="text-caption text-foreground-subtle">
+                        {holiday.kind === 'national'
+                          ? t('calendar.holidays.national', 'National')
+                          : t('calendar.holidays.regional', 'Regional')}
+                      </span>
+                    )}
+                    {!canWrite ? (
+                      <span />
+                    ) : holiday.kind === 'manual' && holiday.eventId !== null ? (
+                      <IconButton
+                        label={t('calendar.holidays.edit', 'Edit')}
+                        onClick={() => {
+                          setEditing(holiday);
+                        }}
+                      >
+                        <AppIcon id="pencil" size={15} />
+                      </IconButton>
+                    ) : (
+                      <IconButton
+                        // The ones already hidden are saved with it: unread, they would be lost.
+                        disabled={place.settings.data === undefined}
+                        label={
+                          holiday.isHidden
+                            ? t('calendar.holidays.showAgain', 'Show again')
+                            : t('calendar.holidays.hide', 'Hide')
                         }
+                        className={holiday.isHidden ? 'text-primary' : undefined}
+                        onClick={() => {
+                          const next = new Set(hidden);
 
-                        save.mutate({ 'calendar.hidden_holidays': [...next] });
-                      }}
-                    >
-                      <AppIcon id={holiday.isHidden ? 'eye' : 'eye-off'} size={15} />
-                    </IconButton>
-                  )}
-                </li>
-              );
-            })
-          )}
-        </ul>
+                          if (holiday.isHidden) {
+                            next.delete(holiday.key);
+                          } else {
+                            next.add(holiday.key);
+                          }
+
+                          save.mutate({ 'calendar.hidden_holidays': [...next] });
+                        }}
+                      >
+                        <AppIcon id={holiday.isHidden ? 'eye' : 'eye-off'} size={15} />
+                      </IconButton>
+                    )}
+                  </li>
+                );
+              })
+            )}
+          </ul>
+        )}
         <div className="flex items-center justify-between gap-3 border-t border-border px-4 py-3">
           {canWrite && holidaysCalendar !== undefined ? (
             <Button

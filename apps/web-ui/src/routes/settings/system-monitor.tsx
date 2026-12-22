@@ -10,7 +10,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { Panel, PanelNote } from '@nebulahome/ui';
+import { Loading, Panel, PanelNote } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { formatBytes } from '@/lib/format-bytes';
@@ -34,14 +34,13 @@ export function SystemMonitor() {
   if (monitor.isPending) {
     return (
       <SettingsPage path="/settings/system/monitor">
-        <p className="text-ui text-foreground-subtle">
-          {t('system.reading', 'Reading the machine…')}
-        </p>
+        <Loading size="page" />
       </SettingsPage>
     );
   }
 
-  if (monitor.isError) {
+  // A later reading that failed leaves the last one on screen, marked as old.
+  if (monitor.isLoadingError) {
     return (
       <SettingsPage path="/settings/system/monitor">
         <Panel title={t('system.title', 'System monitor')}>

@@ -10,12 +10,13 @@ import type { ReactNode, Ref, RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { IconView } from '@nebulahome/contracts';
+import { Loading } from '@nebulahome/ui';
 
 import { defineMessage, text } from '@/i18n/messages';
+import { PaletteFailedGroup } from '@/palette/palette-failed-group';
 import type { PaletteLayout } from '@/palette/palette-layout';
 import { PaletteLineOption } from '@/palette/palette-line-option';
 import { PaletteRow } from '@/palette/palette-row';
-import { PaletteWaitingGroup } from '@/palette/palette-waiting-group';
 import type { PaletteSectionId } from '@/palette/rank';
 import { ROWS_EXPANDED } from '@/palette/rank';
 import { usePaletteHighlight } from '@/palette/use-palette-highlight';
@@ -203,13 +204,19 @@ export function PaletteList(props: PaletteListProps) {
             );
           })}
 
-          {waiting.map((source) => (
-            <PaletteWaitingGroup
-              key={source.group}
-              label={text(LABELS[source.group])}
-              source={source}
-            />
-          ))}
+          {waiting.map((source) =>
+            source.isError ? (
+              <PaletteFailedGroup
+                key={source.group}
+                label={text(LABELS[source.group])}
+                source={source}
+              />
+            ) : null,
+          )}
+
+          {waiting.some((source) => !source.isError) ? (
+            <Loading size="line" className="px-3 pt-3" />
+          ) : null}
 
           {isEmpty ? (
             <p className="flex h-10 items-center px-3 pt-2 text-ui-sm text-foreground-subtle">

@@ -165,9 +165,13 @@ export function threadMapOf(
 
 /** What the tab needs. */
 export type ThreadNetworkViewProps = {
-  readonly devices: readonly ThreadDevice[] | undefined;
+  readonly devices: readonly ThreadDevice[];
   readonly borderRouters: readonly ThreadBorderRouter[];
   readonly roomOf: (areaId: string | null) => string | null;
+
+  /** Whether they are still being read, and why they could not be. */
+  readonly isWaiting: boolean;
+  readonly problem: string | undefined;
 };
 
 /**
@@ -179,7 +183,7 @@ export type ThreadNetworkViewProps = {
 export function ThreadNetworkView(props: ThreadNetworkViewProps) {
   const { t } = useTranslation();
   const laid = useMemo(
-    () => threadMapOf(props.devices ?? [], props.borderRouters),
+    () => threadMapOf(props.devices, props.borderRouters),
     [props.devices, props.borderRouters],
   );
   const links = useMemo(
@@ -193,11 +197,10 @@ export function ThreadNetworkView(props: ThreadNetworkViewProps) {
       links={links}
       layoutKey="thread"
       label={t('brokers.thread.map.label', 'The Thread mesh')}
-      emptyText={
-        props.devices === undefined
-          ? t('brokers.thread.map.reading', 'Reading the mesh…')
-          : t('brokers.thread.map.empty', 'No device on the network yet.')
-      }
+      emptyText={t('brokers.thread.map.empty', 'No device on the network yet.')}
+      isWaiting={props.isWaiting}
+      waitLabel={t('brokers.thread.map.reading', 'Reading the mesh…')}
+      problem={props.problem}
       shapeOf={(point, isSelected) => <PointShape point={point} isSelected={isSelected} />}
       labelOf={(point) => <PointLabel point={point} />}
       cardOf={(point) =>

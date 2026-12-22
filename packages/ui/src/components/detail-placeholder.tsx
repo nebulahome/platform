@@ -1,8 +1,7 @@
 /**
- * A line where a page's content would be, while it is read, when there is nothing to show, or
- * when it cannot be read: a dashed outline standing in for the rows, the way every other "nothing
- * here yet" is drawn. It is the same height whatever it says, so a page that turns out to be empty
- * does not move when the answer arrives.
+ * A line where a page's content would be, when there is nothing to show or when it cannot be read: a
+ * dashed outline standing in for the rows, the way every other "nothing here yet" is drawn. While it
+ * is read, it is `Loading`.
  */
 import type { ReactNode } from 'react';
 
@@ -13,7 +12,7 @@ export type DetailPlaceholderProps = {
   /** The sentence. */
   readonly children: ReactNode;
 
-  /** Whether it reports a failure rather than a wait. */
+  /** Whether it reports a failure. */
   readonly isProblem?: boolean;
 };
 

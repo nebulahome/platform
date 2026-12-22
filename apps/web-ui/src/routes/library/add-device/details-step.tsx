@@ -174,8 +174,11 @@ export function DetailsStep(props: DetailsStepProps) {
   const { t } = useTranslation();
   const { vendor, models, details, onChange, errors } = props;
   const isInTheHouse = props.slug !== undefined;
-  const { tree } = useAreas();
-  const hasNoRoom = tree === null || tree.floors.every((floor) => floor.rooms.length === 0);
+  const { tree, isPending, isError } = useAreas();
+  const hasNoRoom =
+    !isPending &&
+    !isError &&
+    (tree === null || tree.floors.every((floor) => floor.rooms.length === 0));
   const devices = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.devices,
     queryFn: signalled(fetchDevices),

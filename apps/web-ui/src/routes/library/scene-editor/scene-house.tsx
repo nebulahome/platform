@@ -30,7 +30,7 @@ import {
 import { useAreas } from '@/routes/library/use-areas';
 
 /** The house, and what is asked of it. */
-export type SceneHouse = Omit<TargetDirectory, 'readings'> & {
+export type SceneHouse = Omit<TargetDirectory, 'readings' | 'isWaiting'> & {
   readonly entityOf: (entityId: string) => EntityView | undefined;
   readonly deviceOf: (entity: EntityView) => DeviceView | undefined;
   readonly areaOf: (areaKey: string) => AreaView | undefined;
@@ -54,7 +54,7 @@ export type SceneHouse = Omit<TargetDirectory, 'readings'> & {
  * @returns The house.
  */
 export function sceneHouseOf(
-  directory: Omit<TargetDirectory, 'readings'>,
+  directory: Omit<TargetDirectory, 'readings' | 'isWaiting'>,
   isUnread = directory.isPending,
 ): SceneHouse {
   const { entities, devices, areas, tags, house } = directory;

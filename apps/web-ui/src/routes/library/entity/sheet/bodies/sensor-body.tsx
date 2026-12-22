@@ -17,7 +17,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { StateHistoryPoint } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Loading, type UiIconId } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
 import { shortTime } from '@/lib/format-time';
@@ -29,9 +29,8 @@ import { durationText } from '@/library/history-stats';
 import { formatChange, formatReading, readingUnit } from '@/library/reading-format';
 import {
   BandChart,
-  ChartLoading,
   LineChart,
-  StatsLoading,
+  StatsPlace,
   StretchChart,
   TotalBars,
 } from '@/routes/library/entity/sheet/charts';
@@ -335,7 +334,7 @@ export function SensorBody(props: SheetBodyProps) {
           onRange={history.onRange}
         >
           {history.isLoading === true ? (
-            <ChartLoading className="h-32" />
+            <Loading className="h-32" />
           ) : isTotal ? (
             <>
               <TotalBars
@@ -365,7 +364,7 @@ export function SensorBody(props: SheetBodyProps) {
             />
           )}
           {history.isLoading === true ? (
-            <StatsLoading />
+            <StatsPlace />
           ) : stats.length === 0 ? null : (
             <StatTiles stats={stats} />
           )}
@@ -449,7 +448,7 @@ export function SensorBody(props: SheetBodyProps) {
         </div>
         <HistoryCard range={history.range} ranges={SHEET_RANGES} onRange={history.onRange}>
           {history.isLoading === true ? (
-            <ChartLoading className="h-9" />
+            <Loading size="line" className="flex h-9 justify-center" />
           ) : (
             <StretchChart
               key={history.range}
@@ -742,7 +741,7 @@ export function BinaryBody(props: SheetBodyProps) {
       </div>
       <HistoryCard range={history.range} ranges={SHEET_RANGES} onRange={history.onRange}>
         {history.isLoading === true ? (
-          <ChartLoading className="h-12" />
+          <Loading size="line" className="flex h-12 justify-center" />
         ) : (
           <BandChart
             key={history.range}
@@ -756,7 +755,7 @@ export function BinaryBody(props: SheetBodyProps) {
           />
         )}
         <EndLabels labels={axisLabels(history.window, history.range)} />
-        {history.isLoading === true ? <StatsLoading /> : <StatTiles stats={stats} />}
+        {history.isLoading === true ? <StatsPlace /> : <StatTiles stats={stats} />}
       </HistoryCard>
     </div>
   );

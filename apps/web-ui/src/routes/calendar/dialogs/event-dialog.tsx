@@ -25,6 +25,7 @@ import {
   ChoiceChips,
   cn,
   DateField,
+  Loading,
   Modal,
   ModalActions,
   ModalMark,
@@ -36,6 +37,7 @@ import {
 } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { clockOf, momentOf, uses12Hours } from '@/library/time-values';
 import { NameIconField } from '@/routes/library/name-icon-field';
@@ -204,12 +206,12 @@ export function EventDialog(props: EventDialogProps) {
   const endsTooSoon = draft.isAllDay
     ? draft.endDay < draft.startDay
     : Date.parse(endsAt) < Date.parse(startsAt);
-  const isWaiting = seriesId !== null && !hasRule;
+  const isReading = isWaiting(series);
   const canSave =
     draft.title.trim() !== '' &&
     draft.calendarId !== '' &&
     !endsTooSoon &&
-    !isWaiting &&
+    !isReading &&
     series.error === null;
 
   /** The event's fields, as the API takes them. */
@@ -522,10 +524,8 @@ export function EventDialog(props: EventDialogProps) {
           </div>
         </div>
 
-        {isWaiting ? (
-          <span className="text-caption text-foreground-subtle">
-            {t('common.loading', 'Loading…')}
-          </span>
+        {isReading ? (
+          <Loading size="line" />
         ) : series.error === null ? (
           <RepeatFields
             start={draft.startDay}

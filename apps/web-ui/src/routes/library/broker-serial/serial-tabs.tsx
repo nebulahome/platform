@@ -120,7 +120,9 @@ export function HolderTag(props: { readonly holder: SerialHolder | null }) {
 /** What Overview needs. */
 export type SerialOverviewProps = {
   readonly status: SerialStatus;
-  readonly ports: readonly SerialPort[];
+
+  /** Every port; undefined when they could not be read. */
+  readonly ports: readonly SerialPort[] | undefined;
 
   /** Opens Use with… on a port; absent when the person may not. */
   readonly onUse?: ((port: SerialPort) => void) | undefined;
@@ -140,7 +142,8 @@ export type SerialOverviewProps = {
  */
 export function SerialOverview(props: SerialOverviewProps) {
   const { t } = useTranslation();
-  const { status, ports, onUse, onIgnore } = props;
+  const { status, onUse, onIgnore } = props;
+  const ports = props.ports ?? [];
   const unplugged = ports.filter((port) => !port.isConnected).length;
   const suggested = ports.filter(
     (port) => port.holder === null && port.isConnected && !port.isIgnored && port.claims.length > 0,
@@ -230,7 +233,7 @@ export function SerialOverview(props: SerialOverviewProps) {
         />
       </HealthStrip>
 
-      {status.access !== 'ok' && ports.length === 0 ? (
+      {status.access !== 'ok' && props.ports?.length === 0 ? (
         <NoAccess isDesktop={status.access === 'desktop'} />
       ) : null}
 

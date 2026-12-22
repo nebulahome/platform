@@ -8,7 +8,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardActionsCard, EntityView, SceneRun, SceneView } from '@nebulahome/contracts';
-import { AppIcon, cn, UI_ICON_IDS, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Spinner, UI_ICON_IDS, type UiIconId } from '@nebulahome/ui';
 
 import { applyScene } from '@/library/api';
 import { capabilityStateOf, hasCapability, powerCommand } from '@/library/entity-control';
@@ -244,12 +244,9 @@ function ButtonGlyph(props: {
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        'inline-flex transition-colors duration-200',
-        isBusy ? 'animate-spin text-cyan' : color,
-      )}
+      className={cn('inline-flex transition-colors duration-200', isBusy ? 'text-cyan' : color)}
     >
-      <AppIcon id={isBusy ? 'loader-circle' : icon} size={18} />
+      {isBusy ? <Spinner size={18} /> : <AppIcon id={icon} size={18} />}
     </span>
   );
 }

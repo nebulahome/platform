@@ -18,8 +18,11 @@ import type { CalendarBook } from './use-calendars';
 export type SidePanelProps = {
   readonly book: CalendarBook;
 
-  /** Every occurrence from today on, for the Today card. */
-  readonly ahead: readonly CalendarOccurrence[];
+  /** Every occurrence from today on, for the Today card, once read. */
+  readonly ahead: readonly CalendarOccurrence[] | undefined;
+
+  /** What the Today card says in their place until then. */
+  readonly wait: ReactNode;
   readonly onOpen: (occurrence: CalendarOccurrence, anchor: HTMLElement) => void;
   readonly onShowDay: (day: string) => void;
   readonly onHiddenChange: (hidden: readonly string[]) => void;
@@ -32,11 +35,17 @@ export type SidePanelProps = {
  * @returns The panel.
  */
 export function SidePanel(props: SidePanelProps) {
-  const { book, ahead, onOpen, onShowDay, onHiddenChange } = props;
+  const { book, ahead, wait, onOpen, onShowDay, onHiddenChange } = props;
 
   return (
     <aside className="flex w-70 flex-col gap-4">
-      <TodayCard book={book} occurrences={ahead} onOpen={onOpen} onShowDay={onShowDay} />
+      <TodayCard
+        book={book}
+        occurrences={ahead}
+        wait={wait}
+        onOpen={onOpen}
+        onShowDay={onShowDay}
+      />
       <CalendarList book={book} onHiddenChange={onHiddenChange} />
     </aside>
   );

@@ -22,6 +22,9 @@ export type CardCalendars = {
   /** The coming times, as read; undefined while they are. */
   readonly occurrences: readonly CalendarOccurrence[] | undefined;
 
+  /** Why the coming times could not be read, when they could not. */
+  readonly error: unknown;
+
   /** The house's zone: the calendar's clock. */
   readonly zone: string;
 
@@ -74,10 +77,17 @@ export function useCardCalendars(days: number): CardCalendars {
   });
 
   return sample === null
-    ? { calendars: calendars.data ?? NO_CALENDARS, occurrences: occurrences.data, zone, now }
+    ? {
+        calendars: calendars.data ?? NO_CALENDARS,
+        occurrences: occurrences.data,
+        error: occurrences.error,
+        zone,
+        now,
+      }
     : {
         calendars: sample.calendars ?? NO_CALENDARS,
         occurrences: sample.occurrences ?? [],
+        error: null,
         zone,
         now,
       };

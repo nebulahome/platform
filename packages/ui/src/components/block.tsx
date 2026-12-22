@@ -34,6 +34,7 @@ import { BlockShell, type BlockShellState } from './block-shell.js';
 import { IconButton } from './icon-button.js';
 import { Menu, type MenuItem } from './menu.js';
 import { Segmented } from './segmented.js';
+import { Spinner } from './spinner.js';
 
 /** What a block is, which is the colour it is drawn in. */
 export type BlockLane = 'when' | 'if' | 'then' | 'control';
@@ -650,12 +651,7 @@ export function BlockStatus(props: BlockStatusProps) {
         STATUS_TONES[tone],
       )}
     >
-      {tone === 'running' ? (
-        <span
-          aria-hidden="true"
-          className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent"
-        />
-      ) : null}
+      {tone === 'running' ? <Spinner size={13} /> : null}
       {children}
     </span>
   );

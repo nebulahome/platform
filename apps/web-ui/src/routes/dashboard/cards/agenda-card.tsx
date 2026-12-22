@@ -8,10 +8,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { CalendarOccurrence, DashboardAgendaCard } from '@nebulahome/contracts';
-import { cn, GroupLabel, TAG_FILL_CLASSES } from '@nebulahome/ui';
+import { cn, GroupLabel, Loading, TAG_FILL_CLASSES } from '@nebulahome/ui';
 
 import { kindName } from '@/dashboard/card-options';
 import { dateTimeFormat } from '@/i18n/formatters';
+import { toMessage } from '@/lib/error-message';
 import { daysOf, startOf, endOf, timesOf, untilStart } from '@/library/calendar-words';
 import { clockOf, formatClock, wallOf } from '@/library/time-values';
 import { ModelToken } from '@/routes/calendar/model-token';
@@ -57,7 +58,7 @@ function noon(day: string): number {
 export function AgendaCard(props: AgendaCardProps) {
   const { t } = useTranslation();
   const { card } = props;
-  const { calendars, occurrences, zone, now } = useCardCalendars(AHEAD_DAYS);
+  const { calendars, occurrences, error, zone, now } = useCardCalendars(AHEAD_DAYS);
   const byId = new Map(calendars.map((calendar) => [calendar.id, calendar]));
   const models = new Map(
     calendars.flatMap((calendar) => calendar.models.map((model) => [model.id, model] as const)),
@@ -277,11 +278,11 @@ export function AgendaCard(props: AgendaCardProps) {
       />
 
       {occurrences === undefined ? (
-        <div className="mt-3 flex flex-col gap-2.5" aria-hidden="true">
-          {Array.from({ length: 4 }, (unused, index) => (
-            <span key={index} className="h-4 animate-pulse rounded-chip bg-surface-raised" />
-          ))}
-        </div>
+        error === null ? (
+          <Loading size="line" className="grow justify-center" />
+        ) : (
+          <CardEmpty>{toMessage(error)}</CardEmpty>
+        )
       ) : rows.length === 0 ? (
         <CardEmpty>{t('dashboard.cards.agendaCard.nothing', 'Nothing planned')}</CardEmpty>
       ) : isWide && !isLarge ? (

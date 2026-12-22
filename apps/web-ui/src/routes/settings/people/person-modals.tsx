@@ -22,6 +22,7 @@ import {
   ChoiceCards,
   CopyButton,
   FormMessage,
+  Loading,
   Modal,
   ModalActions,
   ModalMark,
@@ -32,7 +33,9 @@ import {
 } from '@nebulahome/ui';
 
 import { Avatar } from '@/components/avatar';
+import { Loaded, type LoadedProps } from '@/components/loaded';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { roleName } from '@/lib/role-names';
 import { signalled } from '@/lib/signalled';
 import { invalidatePeopleQueries, isSsoUser } from '@/routes/settings/people/people-helpers';
@@ -55,6 +58,9 @@ type BaseModalProps = {
   readonly user: UserView;
   readonly onClose: () => void;
 };
+
+/** The accounts to choose from, as they are read. */
+type CandidatesQuery = LoadedProps<readonly UserView[]>['query'];
 
 /** Props accepted by {@link ResetPasswordModal}. */
 export type ResetPasswordModalProps = BaseModalProps & {
@@ -404,7 +410,8 @@ export function LinkSsoModal(props: LinkSsoModalProps) {
   ];
 
   const effectiveId = selectedIdentityId !== '' ? selectedIdentityId : (options[0]?.value ?? '');
-  const isLoading = approvalsQuery.isPending || relinkQuery.isPending;
+  const isReading = isWaiting(approvalsQuery, relinkQuery);
+  const readError = approvalsQuery.error ?? relinkQuery.error;
 
   /** Resets local draft and closes. */
   const handleClose = (): void => {
@@ -485,7 +492,7 @@ export function LinkSsoModal(props: LinkSsoModalProps) {
           </Button>
           <Button
             isBusy={confirm.isPending}
-            disabled={effectiveId === '' || isLoading}
+            disabled={effectiveId === '' || isReading}
             onClick={handleLink}
           >
             <AppIcon id="link" size={15} />
@@ -495,16 +502,19 @@ export function LinkSsoModal(props: LinkSsoModalProps) {
       }
     >
       <div className="flex flex-col gap-4">
-        {isLoading ? (
-          <p className="text-ui-sm text-foreground-subtle">{t('people.loading', 'Loading…')}</p>
+        {isReading ? (
+          <Loading />
         ) : options.length === 0 ? (
-          <Note tone="neutral">
-            {t(
-              'people.link.empty',
-              'No unlinked SSO identities are waiting right now. Have the person sign in once with {{provider}} to appear here.',
-              { provider: providerLabel },
-            )}
-          </Note>
+          // What could not be read may have had one waiting.
+          readError === null ? (
+            <Note tone="neutral">
+              {t(
+                'people.link.empty',
+                'No unlinked SSO identities are waiting right now. Have the person sign in once with {{provider}} to appear here.',
+                { provider: providerLabel },
+              )}
+            </Note>
+          ) : null
         ) : (
           <>
             <SelectField
@@ -548,6 +558,7 @@ export function LinkSsoModal(props: LinkSsoModalProps) {
           </>
         )}
 
+        {readError === null ? null : <FormMessage>{toMessage(readError)}</FormMessage>}
         {error === null ? null : <FormMessage>{error}</FormMessage>}
       </div>
     </Modal>
@@ -556,7 +567,7 @@ export function LinkSsoModal(props: LinkSsoModalProps) {
 
 /** Props accepted by {@link TransferAutomationsModal}. */
 export type TransferAutomationsModalProps = BaseModalProps & {
-  readonly candidates: readonly UserView[];
+  readonly candidates: CandidatesQuery;
   readonly scope: 'paused' | 'all';
   readonly automationCount: number;
 };
@@ -575,7 +586,7 @@ export function TransferAutomationsModal(props: TransferAutomationsModalProps) {
   const [targetUserId, setTargetUserId] = useState('');
   const [error, setError] = useState<string | null>(null);
 
-  const eligible = candidates.filter(
+  const eligible = (candidates.data ?? []).filter(
     (entry) => entry.id !== user.id && entry.isActive && entry.role !== 'service',
   );
   const effectiveTarget =
@@ -685,21 +696,25 @@ export function TransferAutomationsModal(props: TransferAutomationsModalProps) {
               )}
         </p>
 
-        {eligible.length === 0 ? (
-          <Note tone="warning">
-            {t('people.transfer.noTargets', 'No other active accounts are available.')}
-          </Note>
-        ) : (
-          <SelectField
-            label={t('people.transfer.newOwner', 'New owner')}
-            value={effectiveTarget}
-            options={eligible.map((entry) => ({
-              value: entry.id,
-              label: `${entry.displayName} (@${entry.username})`,
-            }))}
-            onChange={setTargetUserId}
-          />
-        )}
+        <Loaded query={candidates}>
+          {() =>
+            eligible.length === 0 ? (
+              <Note tone="warning">
+                {t('people.transfer.noTargets', 'No other active accounts are available.')}
+              </Note>
+            ) : (
+              <SelectField
+                label={t('people.transfer.newOwner', 'New owner')}
+                value={effectiveTarget}
+                options={eligible.map((entry) => ({
+                  value: entry.id,
+                  label: `${entry.displayName} (@${entry.username})`,
+                }))}
+                onChange={setTargetUserId}
+              />
+            )
+          }
+        </Loaded>
 
         {error === null ? null : <FormMessage>{error}</FormMessage>}
       </div>
@@ -709,7 +724,7 @@ export function TransferAutomationsModal(props: TransferAutomationsModalProps) {
 
 /** Props accepted by {@link MergeUserModal}. */
 export type MergeUserModalProps = BaseModalProps & {
-  readonly candidates: readonly UserView[];
+  readonly candidates: CandidatesQuery;
   readonly providerLabel: string;
   readonly confirm: UsePasswordConfirmResult;
   readonly onMerged: (winnerUserId: string) => void;
@@ -730,7 +745,7 @@ export function MergeUserModal(props: MergeUserModalProps) {
   const [keepCurrent, setKeepCurrent] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const eligible = candidates.filter(
+  const eligible = (candidates.data ?? []).filter(
     (entry) => entry.id !== user.id && entry.role !== 'owner' && entry.role !== 'service',
   );
   const effectiveOther =
@@ -864,161 +879,166 @@ export function MergeUserModal(props: MergeUserModalProps) {
       }
     >
       <div className="flex flex-col gap-4">
-        {eligible.length === 0 ? (
-          <Note tone="neutral">
-            {t('people.merge.noCandidates', 'No other eligible accounts exist to merge with.')}
-          </Note>
-        ) : (
-          <>
-            <SelectField
-              label={t('people.merge.otherAccount', 'Merge with account')}
-              value={effectiveOther?.id ?? ''}
-              options={eligible.map((entry) => ({
-                value: entry.id,
-                label: `${entry.displayName} (@${entry.username})`,
-              }))}
-              onChange={(nextId) => {
-                setOtherUserId(nextId);
-                setError(null);
-              }}
-            />
+        <Loaded query={candidates}>
+          {() =>
+            eligible.length === 0 ? (
+              <Note tone="neutral">
+                {t('people.merge.noCandidates', 'No other eligible accounts exist to merge with.')}
+              </Note>
+            ) : (
+              <>
+                <SelectField
+                  label={t('people.merge.otherAccount', 'Merge with account')}
+                  value={effectiveOther?.id ?? ''}
+                  options={eligible.map((entry) => ({
+                    value: entry.id,
+                    label: `${entry.displayName} (@${entry.username})`,
+                  }))}
+                  onChange={(nextId) => {
+                    setOtherUserId(nextId);
+                    setError(null);
+                  }}
+                />
 
-            {effectiveOther === undefined ? null : (
-              <div className="flex flex-col gap-2">
-                <span className="text-caption font-medium text-foreground-muted">
-                  {t(
-                    'people.merge.winnerLabel',
-                    'Keep profile, 2FA, and per-user permissions from',
-                  )}
-                </span>
-                <ChoiceCards label={t('people.merge.winnerChoice', 'Account to keep')}>
-                  <ChoiceCard
-                    isChosen={keepCurrent}
-                    onSelect={() => {
-                      setKeepCurrent(true);
-                    }}
-                  >
-                    <Avatar
-                      displayName={user.displayName}
-                      tone="auto"
-                      toneSeed={user.id}
-                      isDecorative
-                    />
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="flex flex-wrap items-center gap-2 text-ui font-medium text-foreground">
-                        <span>
-                          {t('people.merge.keepHandle', 'Keep @{{username}}', {
-                            username: user.username,
-                          })}
-                        </span>
-                        <Badge tone={currentIsSso ? 'accent' : 'neutral'} size="small">
-                          {currentIsSso ? providerLabel : t('people.merge.localBadge', 'Local')}
-                        </Badge>
-                      </span>
-                      <span className="truncate text-caption text-foreground-subtle">
-                        {user.displayName}
-                        {' - '}
-                        {user.email ?? t('people.approvals.noEmail', 'No email')}
-                        {' - '}
-                        {roleName(user.role)}
-                      </span>
+                {effectiveOther === undefined ? null : (
+                  <div className="flex flex-col gap-2">
+                    <span className="text-caption font-medium text-foreground-muted">
+                      {t(
+                        'people.merge.winnerLabel',
+                        'Keep profile, 2FA, and per-user permissions from',
+                      )}
                     </span>
-                  </ChoiceCard>
-
-                  <ChoiceCard
-                    isChosen={!keepCurrent}
-                    onSelect={() => {
-                      setKeepCurrent(false);
-                    }}
-                  >
-                    <Avatar
-                      displayName={effectiveOther.displayName}
-                      tone="auto"
-                      toneSeed={effectiveOther.id}
-                      isDim
-                      isDecorative
-                    />
-                    <span className="flex min-w-0 flex-col gap-0.5">
-                      <span className="flex flex-wrap items-center gap-2 text-ui font-medium text-foreground">
-                        <span>
-                          {t('people.merge.keepHandle', 'Keep @{{username}}', {
-                            username: effectiveOther.username,
-                          })}
+                    <ChoiceCards label={t('people.merge.winnerChoice', 'Account to keep')}>
+                      <ChoiceCard
+                        isChosen={keepCurrent}
+                        onSelect={() => {
+                          setKeepCurrent(true);
+                        }}
+                      >
+                        <Avatar
+                          displayName={user.displayName}
+                          tone="auto"
+                          toneSeed={user.id}
+                          isDecorative
+                        />
+                        <span className="flex min-w-0 flex-col gap-0.5">
+                          <span className="flex flex-wrap items-center gap-2 text-ui font-medium text-foreground">
+                            <span>
+                              {t('people.merge.keepHandle', 'Keep @{{username}}', {
+                                username: user.username,
+                              })}
+                            </span>
+                            <Badge tone={currentIsSso ? 'accent' : 'neutral'} size="small">
+                              {currentIsSso ? providerLabel : t('people.merge.localBadge', 'Local')}
+                            </Badge>
+                          </span>
+                          <span className="truncate text-caption text-foreground-subtle">
+                            {user.displayName}
+                            {' - '}
+                            {user.email ?? t('people.approvals.noEmail', 'No email')}
+                            {' - '}
+                            {roleName(user.role)}
+                          </span>
                         </span>
-                        <Badge tone={otherIsSso ? 'accent' : 'neutral'} size="small">
-                          {otherIsSso ? providerLabel : t('people.merge.localBadge', 'Local')}
-                        </Badge>
-                      </span>
-                      <span className="truncate text-caption text-foreground-subtle">
-                        {effectiveOther.displayName}
-                        {' - '}
-                        {effectiveOther.email ?? t('people.approvals.noEmail', 'No email')}
-                        {' - '}
-                        {roleName(effectiveOther.role)}
-                      </span>
-                    </span>
-                  </ChoiceCard>
-                </ChoiceCards>
-              </div>
-            )}
+                      </ChoiceCard>
 
-            {previewQuery.isPending ? (
-              <p className="text-ui-sm text-foreground-subtle">
-                {t('people.merge.loadingPreview', 'Calculating moved resources...')}
-              </p>
-            ) : previewQuery.isError ? (
-              <FormMessage>{toMessage(previewQuery.error)}</FormMessage>
-            ) : preview === undefined ? null : (
-              <Card className="flex flex-col gap-2 bg-surface-raised p-4">
-                <span className="font-mono text-label tracking-wider text-foreground-subtle uppercase">
-                  {t('people.merge.afterHeading', 'After merging')}
-                </span>
-                <ul className="list-disc space-y-1.5 pl-5 text-ui-sm text-foreground-muted">
-                  <li>
-                    {t(
-                      'people.merge.summaryWinner',
-                      'One account survives: @{{winner}} ({{name}}).',
-                      {
-                        winner: winnerSummary?.username ?? '',
-                        name: winnerSummary?.displayName ?? '',
-                      },
-                    )}
-                  </li>
-                  <li>
-                    {t(
-                      'people.merge.summaryResources',
-                      'Moves from @{{loser}}: {{automations}} automations, {{calendars}} calendars, {{dashboards}} dashboards, {{accessTokens}} access tokens, {{firewallRules}} firewall rules, {{scenes}} scenes, {{aliases}} aliases.',
-                      {
-                        loser: loserSummary?.username ?? '',
-                        automations: preview.loserResources.automations,
-                        calendars: preview.loserResources.calendars,
-                        dashboards: preview.loserResources.dashboards,
-                        accessTokens: preview.loserResources.accessTokens,
-                        firewallRules: preview.loserResources.firewallRules,
-                        scenes: preview.loserResources.scenes,
-                        aliases: preview.loserResources.aliases,
-                      },
-                    )}
-                  </li>
-                  <li>
-                    {t(
-                      'people.merge.summaryPermissions',
-                      'Per-user permissions and 2FA come strictly from @{{winner}}.',
-                      { winner: winnerSummary?.username ?? '' },
-                    )}
-                  </li>
-                  <li>
-                    {t(
-                      'people.merge.summaryAudit',
-                      '@{{loser}} is soft-deleted and signed out; audit history stays untouched.',
-                      { loser: loserSummary?.username ?? '' },
-                    )}
-                  </li>
-                </ul>
-              </Card>
-            )}
-          </>
-        )}
+                      <ChoiceCard
+                        isChosen={!keepCurrent}
+                        onSelect={() => {
+                          setKeepCurrent(false);
+                        }}
+                      >
+                        <Avatar
+                          displayName={effectiveOther.displayName}
+                          tone="auto"
+                          toneSeed={effectiveOther.id}
+                          isDim
+                          isDecorative
+                        />
+                        <span className="flex min-w-0 flex-col gap-0.5">
+                          <span className="flex flex-wrap items-center gap-2 text-ui font-medium text-foreground">
+                            <span>
+                              {t('people.merge.keepHandle', 'Keep @{{username}}', {
+                                username: effectiveOther.username,
+                              })}
+                            </span>
+                            <Badge tone={otherIsSso ? 'accent' : 'neutral'} size="small">
+                              {otherIsSso ? providerLabel : t('people.merge.localBadge', 'Local')}
+                            </Badge>
+                          </span>
+                          <span className="truncate text-caption text-foreground-subtle">
+                            {effectiveOther.displayName}
+                            {' - '}
+                            {effectiveOther.email ?? t('people.approvals.noEmail', 'No email')}
+                            {' - '}
+                            {roleName(effectiveOther.role)}
+                          </span>
+                        </span>
+                      </ChoiceCard>
+                    </ChoiceCards>
+                  </div>
+                )}
+
+                {previewQuery.isPending ? (
+                  <Loading
+                    size="line"
+                    label={t('people.merge.loadingPreview', 'Calculating moved resources...')}
+                  />
+                ) : previewQuery.isError ? (
+                  <FormMessage>{toMessage(previewQuery.error)}</FormMessage>
+                ) : preview === undefined ? null : (
+                  <Card className="flex flex-col gap-2 bg-surface-raised p-4">
+                    <span className="font-mono text-label tracking-wider text-foreground-subtle uppercase">
+                      {t('people.merge.afterHeading', 'After merging')}
+                    </span>
+                    <ul className="list-disc space-y-1.5 pl-5 text-ui-sm text-foreground-muted">
+                      <li>
+                        {t(
+                          'people.merge.summaryWinner',
+                          'One account survives: @{{winner}} ({{name}}).',
+                          {
+                            winner: winnerSummary?.username ?? '',
+                            name: winnerSummary?.displayName ?? '',
+                          },
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'people.merge.summaryResources',
+                          'Moves from @{{loser}}: {{automations}} automations, {{calendars}} calendars, {{dashboards}} dashboards, {{accessTokens}} access tokens, {{firewallRules}} firewall rules, {{scenes}} scenes, {{aliases}} aliases.',
+                          {
+                            loser: loserSummary?.username ?? '',
+                            automations: preview.loserResources.automations,
+                            calendars: preview.loserResources.calendars,
+                            dashboards: preview.loserResources.dashboards,
+                            accessTokens: preview.loserResources.accessTokens,
+                            firewallRules: preview.loserResources.firewallRules,
+                            scenes: preview.loserResources.scenes,
+                            aliases: preview.loserResources.aliases,
+                          },
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'people.merge.summaryPermissions',
+                          'Per-user permissions and 2FA come strictly from @{{winner}}.',
+                          { winner: winnerSummary?.username ?? '' },
+                        )}
+                      </li>
+                      <li>
+                        {t(
+                          'people.merge.summaryAudit',
+                          '@{{loser}} is soft-deleted and signed out; audit history stays untouched.',
+                          { loser: loserSummary?.username ?? '' },
+                        )}
+                      </li>
+                    </ul>
+                  </Card>
+                )}
+              </>
+            )
+          }
+        </Loaded>
 
         {error === null ? null : <FormMessage>{error}</FormMessage>}
       </div>

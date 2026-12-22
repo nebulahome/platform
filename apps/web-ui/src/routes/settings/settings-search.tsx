@@ -24,6 +24,7 @@ import { PERMISSION_GROUPS, permissionLabel } from '@/lib/permission-labels';
 import { foldForSearch } from '@/lib/search-text';
 import { SETTINGS_INDEX } from '@/routes/settings/settings-index';
 import type { SettingsGroup } from '@/routes/settings/settings-tree';
+import { usePreloadActive } from '@/routes/use-preload';
 import { settingDescription } from '@/settings/setting-descriptions';
 
 /** The longest list the popover shows. */
@@ -161,6 +162,9 @@ export function SettingsSearch(props: SettingsSearchProps) {
 
   const shown = isOpen && folded !== '';
   const current = Math.min(active, Math.max(0, results.length - 1));
+
+  usePreloadActive(shown ? results[current]?.to : undefined);
+
   const groups = [
     { kind: 'pages', label: t('settings.search.pages', 'Pages') },
     { kind: 'settings', label: t('settings.search.settings', 'Settings') },

@@ -34,6 +34,14 @@ describe('picker kit motion', () => {
     expect(styles).toContain(`:root:not([data-motion='full']) .animate-${name},`);
   });
 
+  // Tailwind's `animate-*` are in its utilities layer: from any layer under it these rules lose.
+  it("says less motion in no layer, or the animations' own rules win", () => {
+    const before = styles.slice(0, styles.indexOf("[data-motion='reduced'] .animate-orbit,"));
+    const code = before.replaceAll(/\/\*[\s\S]*?\*\//gu, '');
+
+    expect(code.split('{')).toHaveLength(code.split('}').length);
+  });
+
   it('rings a tile for as long, and as bright, as the page says', () => {
     expect(theme).toContain('--animate-tile-pulse: tile-pulse var(--pulse-ms, 900ms)');
     expect(theme).toContain('calc(var(--pulse-alpha, 0.6) * 100%)');

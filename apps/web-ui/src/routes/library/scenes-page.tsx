@@ -35,6 +35,7 @@ import { useSession } from '@/auth/session-store';
 import { NO_AREA } from '@/lib/area-tree';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { toMessage, whyFailed } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { useListState } from '@/lib/use-list-state';
 import { usePaging } from '@/lib/use-paging';
@@ -422,6 +423,7 @@ export function ScenesPage() {
                 <Button
                   size="compact"
                   className="shrink-0"
+                  data-opens="/scenes/new"
                   onClick={() => {
                     void navigate('/scenes/new');
                   }}
@@ -463,7 +465,7 @@ export function ScenesPage() {
           </LibraryImportFlow>
         ) : undefined
       }
-      isPending={scenes.isPending}
+      isPending={scenes.isPending || isWaiting(entities)}
       error={scenes.error ?? undefined}
       isEmpty={items.length === 0}
       empty={
@@ -477,6 +479,7 @@ export function ScenesPage() {
           action={
             canWrite ? (
               <Button
+                data-opens="/scenes/new"
                 onClick={() => {
                   void navigate('/scenes/new');
                 }}

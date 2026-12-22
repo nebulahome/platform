@@ -8,6 +8,7 @@ import { QueryClient } from '@tanstack/react-query';
 
 import { useSession } from '@/auth/session-store';
 import { DASHBOARD_QUERY_KEYS } from '@/dashboard/api';
+import { keepFailures } from '@/lib/keep-failures';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { SETTINGS_QUERY_KEYS } from '@/settings/api';
 
@@ -60,6 +61,8 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+keepFailures(queryClient);
 
 for (const queryKey of KEPT_FRESH_KEYS) {
   queryClient.setQueryDefaults(queryKey, { staleTime: KEPT_FRESH_STALE_MS });

@@ -26,8 +26,10 @@ import {
   toast,
 } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { useInstalledPackages } from '@/extensions/use-packages';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { codeEntityReads, typeLabel, typeOf } from '@/library/alias-model';
 import {
@@ -193,9 +195,6 @@ export function DeleteAliasDialog(props: {
       });
     },
   });
-  const usedBy = detail.data?.usedBy;
-  const count = usedBy === undefined ? 0 : usedByCount(usedBy);
-
   return (
     <Modal
       isOpen={alias !== null}
@@ -213,6 +212,7 @@ export function DeleteAliasDialog(props: {
           <Button
             variant="danger"
             isBusy={remove.isPending}
+            disabled={isWaiting(detail)}
             onClick={() => {
               remove.mutate();
             }}
@@ -223,28 +223,28 @@ export function DeleteAliasDialog(props: {
         </ModalActions>
       }
     >
-      {usedBy === undefined || count === 0 ? (
-        <p className="text-ui-sm text-foreground-muted">
-          {detail.isPending
-            ? t('library.detail.reading', 'Reading…')
-            : t('library.aliases.nothingUsesIt', 'Nothing uses it.')}
-        </p>
-      ) : (
-        <div className="flex flex-col gap-2">
-          <span className="text-ui-sm text-foreground-muted">
-            {t(
-              'library.aliases.stopsWorking',
-              'Stops working until pointed elsewhere · {{count}}',
-              {
-                count,
-              },
-            )}
-          </span>
-          <InsetList>
-            <UsedByRows usedBy={usedBy} />
-          </InsetList>
-        </div>
-      )}
+      <Loaded query={detail}>
+        {({ usedBy }) =>
+          usedByCount(usedBy) === 0 ? (
+            <p className="text-ui-sm text-foreground-muted">
+              {t('library.aliases.nothingUsesIt', 'Nothing uses it.')}
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <span className="text-ui-sm text-foreground-muted">
+                {t(
+                  'library.aliases.stopsWorking',
+                  'Stops working until pointed elsewhere · {{count}}',
+                  { count: usedByCount(usedBy) },
+                )}
+              </span>
+              <InsetList>
+                <UsedByRows usedBy={usedBy} />
+              </InsetList>
+            </div>
+          )
+        }
+      </Loaded>
     </Modal>
   );
 }

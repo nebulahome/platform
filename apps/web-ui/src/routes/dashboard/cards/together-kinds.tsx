@@ -11,7 +11,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, IconButton, Pill } from '@nebulahome/ui';
+import { AppIcon, cn, IconButton, Pill, Spinner } from '@nebulahome/ui';
 
 import { defineMessage, text, translate } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
@@ -542,9 +542,7 @@ export function TogetherLocks(props: { readonly view: TogetherView }) {
     if (command.sending === 'lock') {
       return (
         <span className={cn(BUTTON, height, 'text-foreground-muted')}>
-          <span className="inline-flex shrink-0 animate-spin text-cyan">
-            <AppIcon id="loader-circle" size={14} />
-          </span>
+          <Spinner size={14} className="text-cyan" />
           {t('dashboard.cards.lockCard.locking', 'Locking…')}
         </span>
       );

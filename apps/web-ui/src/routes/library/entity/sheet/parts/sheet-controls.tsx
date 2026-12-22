@@ -9,7 +9,7 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
-import { AppIcon, ChoiceCards, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, ChoiceCards, cn, GroupLabel, Spinner, type UiIconId } from '@nebulahome/ui';
 
 import { clockText } from '@/lib/format-time';
 import { usePicked } from '@/routes/library/entity/sheet/parts/option-list';
@@ -116,13 +116,7 @@ export function PowerTarget(props: PowerTargetProps) {
         />
       )}
       {props.isSending === true ? (
-        <span
-          role="status"
-          aria-label={t('entity.sheet.sending', 'Sending')}
-          className="entity-spin flex"
-        >
-          <AppIcon id="loader-circle" size={48} strokeWidth={1.6} />
-        </span>
+        <Spinner size={48} strokeWidth={1.6} label={t('entity.sheet.sending', 'Sending')} />
       ) : (
         <AppIcon id={props.icon ?? 'power'} size={48} strokeWidth={1.6} />
       )}
@@ -189,13 +183,7 @@ export function RockerSwitch(props: PowerTargetProps) {
         )}
       >
         {isSending ? (
-          <span
-            role="status"
-            aria-label={t('entity.sheet.sending', 'Sending')}
-            className="entity-spin flex"
-          >
-            <AppIcon id="loader-circle" size={26} />
-          </span>
+          <Spinner size={26} label={t('entity.sheet.sending', 'Sending')} />
         ) : (
           <span key={String(isOn)} className="entity-pop flex">
             <AppIcon

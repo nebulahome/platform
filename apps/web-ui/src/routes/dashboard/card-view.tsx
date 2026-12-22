@@ -5,10 +5,13 @@ import type { DashboardCard, DashboardLeafCard } from '@nebulahome/contracts';
 
 import { kindName } from '@/dashboard/card-options';
 import { translate } from '@/i18n/messages';
+import { toMessage } from '@/lib/error-message';
 import { ActionsCard } from '@/routes/dashboard/cards/actions-card';
 import { ActivityCard } from '@/routes/dashboard/cards/activity-card';
 import { AgendaCard } from '@/routes/dashboard/cards/agenda-card';
 import { AutomationCard } from '@/routes/dashboard/cards/automation-card';
+import { CardEmpty } from '@/routes/dashboard/cards/card-kit';
+import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { ClockCard } from '@/routes/dashboard/cards/clock-card';
 import { CompareCard } from '@/routes/dashboard/cards/compare-card';
 import { EnergyCard } from '@/routes/dashboard/cards/energy/energy-card';
@@ -31,6 +34,30 @@ export type CardViewProps = {
   readonly isEditing?: boolean;
 };
 
+/** The cards that are nothing without the house's entities; the others have a read of their own, or none. */
+const ENTITY_CARDS: ReadonlySet<DashboardCard['type']> = new Set([
+  'entity',
+  'energy',
+  'together',
+  'summary',
+  'room',
+  'list',
+  'compare',
+  'activity',
+]);
+
+/**
+ * Whether a card has something to show without the house's entities.
+ *
+ * @param card - The card.
+ * @returns False for one that cannot say anything true without them.
+ */
+function drawsWithoutEntities(card: DashboardLeafCard): boolean {
+  return card.type === 'actions'
+    ? card.items.every((item) => item.kind === 'scene')
+    : !ENTITY_CARDS.has(card.type);
+}
+
 /**
  * Renders a card that is not a container.
  *
@@ -39,6 +66,15 @@ export type CardViewProps = {
  */
 export function CardView(props: CardViewProps) {
   const { card, data, isEditing = false } = props;
+
+  // Not "removed", nor empty: nobody knows what the house has.
+  if (data.error != null && !drawsWithoutEntities(card)) {
+    return (
+      <CardFrame label={cardTitle(card, data)} tone="faint">
+        <CardEmpty>{toMessage(data.error)}</CardEmpty>
+      </CardFrame>
+    );
+  }
 
   switch (card.type) {
     case 'entity':

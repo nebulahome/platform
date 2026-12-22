@@ -21,19 +21,28 @@ export const PICTURE_QUERY_KEYS = {
   entityImage: ['entity-image'] as const,
 };
 
+/** An image entity's picture. */
+export type EntityImage = {
+  /** The picture's address, or null before there is one. */
+  readonly address: string | null;
+
+  /** Whether there is no picture because it could not be fetched. */
+  readonly hasFailed: boolean;
+};
+
 /**
  * Fetches one revision of an image entity's picture.
  *
  * @param entityId - The entity.
  * @param revision - Which picture; null before the entity has one.
  * @param contentType - What it is, which the request accepts.
- * @returns The picture's address, or null before there is one.
+ * @returns See {@link EntityImage}.
  */
 export function useEntityImage(
   entityId: string,
   revision: string | null,
   contentType: string,
-): string | null {
+): EntityImage {
   const picture = useQuery({
     queryKey: [...PICTURE_QUERY_KEYS.entityImage, entityId, revision],
     enabled: revision !== null,
@@ -76,5 +85,5 @@ export function useEntityImage(
     [address],
   );
 
-  return address;
+  return { address, hasFailed: address === null && picture.isError };
 }

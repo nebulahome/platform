@@ -35,6 +35,7 @@ import {
   Icon,
   IconButton,
   IconField,
+  Loading,
   Modal,
   NameIconField,
   Panel,
@@ -388,6 +389,21 @@ function StatusDotDemo() {
         <StatusDot tone="accent" title="Pairing" isBusy />
       </Example>
     </>
+  );
+}
+
+/**
+ * Loading: in the place of a panel's content, with words, and in a line.
+ *
+ * @returns The examples.
+ */
+function LoadingDemo() {
+  return (
+    <Example label="panel · with a label · line" isFields>
+      <Loading />
+      <Loading label="Asking the printer…" />
+      <Loading size="line" label="Asking the printer…" />
+    </Example>
   );
 }
 
@@ -1433,6 +1449,12 @@ const COMPONENTS: Record<ComponentName, Entry | ShownWith<ComponentName>> = {
     about: 'How far something has come; `null` pulses the whole bar.',
     code: '<ProgressBar percent={40} label="Downloading" />',
     demo: ProgressBarDemo,
+  },
+  Loading: {
+    since: '2.2',
+    about: 'Content being read for the first time; nothing shows for 200 ms, then the mark.',
+    code: '{isLoading ? <Loading /> : <Tracks tracks={data} />}',
+    demo: LoadingDemo,
   },
   Hint: {
     since: '1.0',

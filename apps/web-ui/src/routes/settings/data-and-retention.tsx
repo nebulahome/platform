@@ -33,6 +33,7 @@ import {
   cn,
   ConfirmDialog,
   FormMessage,
+  Loading,
   SaveBar,
   Segmented,
   SelectField,
@@ -224,9 +225,7 @@ export function DataAndRetention() {
   if (isPending) {
     return (
       <SettingsPage path="/settings/data/retention">
-        <p className="text-ui text-foreground-subtle">
-          {t('settings.data.reading', 'Reading the settings…')}
-        </p>
+        <Loading size="page" />
       </SettingsPage>
     );
   }

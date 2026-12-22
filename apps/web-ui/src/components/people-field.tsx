@@ -9,7 +9,7 @@
 import { useId, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, CheckMark, cn } from '@nebulahome/ui';
+import { AppIcon, CheckMark, cn, Loading } from '@nebulahome/ui';
 
 import { Avatar } from '@/components/avatar';
 
@@ -96,9 +96,7 @@ export function PeopleField<TPerson extends Person>(props: PeopleFieldProps<TPer
 
       <div className="flex max-h-56 flex-col gap-1 overflow-y-auto rounded-field border border-border bg-surface-high p-2">
         {isPending ? (
-          <p className="px-2 py-1.5 text-caption text-foreground-subtle">
-            {t('peopleField.reading', 'Reading…')}
-          </p>
+          <Loading size="line" className="px-2 py-1.5" />
         ) : people.length === 0 ? (
           <p className="px-2 py-1.5 text-caption text-foreground-subtle">
             {t('peopleField.nobody', 'Nobody to show it to.')}

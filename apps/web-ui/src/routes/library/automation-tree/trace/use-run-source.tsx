@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { AutomationRun } from '@nebulahome/contracts';
 
+import { isWaiting } from '@/lib/is-waiting';
 import { runOutcome } from '@/lib/run-outcome';
 import { triggerLine } from '@/routes/library/automation/last-runs';
 import { RunDetail } from '@/routes/library/automation-tree/panel/run-detail';
@@ -26,7 +27,8 @@ export function useAutomationRunSource(automationId: string | undefined): RunSou
 
   return {
     runs,
-    isPending: query.isPending,
+    isPending: isWaiting(query),
+    error: query.data === undefined ? query.error : null,
     isFetching: query.isFetching,
     hasMore: query.hasNextPage,
     isLoadingMore: query.isFetchingNextPage,

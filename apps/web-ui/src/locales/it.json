@@ -237,7 +237,6 @@
       "lastRuns": "Ultime esecuzioni",
       "noStepsRecorded": "Nessun passo registrato.",
       "notRunYetIt": "Non ancora eseguita. Parte quando scatta un'attivazione o da Esegui ora.",
-      "reading": "Caricamento…",
       "runByHand": "Esecuzione manuale",
       "startedByAnotherAutomation": "Avviata da un'altra automazione",
       "then": "Allora",
@@ -1723,7 +1722,6 @@
       "empty": "Qui dentro non ci sono cartelle.",
       "notWritable": "Qui non si possono scrivere backup: scegli una cartella su un disco tuo, fuori dalla directory dei dati e dalle cartelle di sistema.",
       "note": "Sulla macchina su cui gira NebulaHome. Nel container, un disco dell'host compare una volta montato al suo interno.",
-      "reading": "Lettura della cartella…",
       "title": "Scegli una cartella",
       "truncated": "Sono elencate solo le prime {{count}} cartelle.",
       "use": "Usa questa cartella",
@@ -1851,7 +1849,6 @@
       "days": "{{count}} giorni indietro",
       "week": "una settimana indietro"
     },
-    "reading": "Lettura dei backup…",
     "recentRuns": "Esecuzioni recenti",
     "restore": "Ripristina",
     "restoreDialog": {
@@ -2394,7 +2391,8 @@
         "pronto": "Pronto",
         "editTitle": "Telecomando",
         "save": "Salva",
-        "renameTitle": "Rinomina {{name}}"
+        "renameTitle": "Rinomina {{name}}",
+        "remote": "Telecomando"
       }
     },
     "matter": {
@@ -2997,7 +2995,6 @@
       "prefixHint": "homeassistant, a meno che il firmware non ne usi un altro.",
       "reaches": "Raggiunge",
       "reachesLine": "{{label}} · raggiunge {{reach}}",
-      "reading": "Lettura…",
       "refused": "Rifiutato",
       "removeClientFailed": "Impossibile rimuovere il client",
       "removeMappingFailed": "Impossibile rimuovere la mappatura",
@@ -3803,7 +3800,6 @@
     "download": "Scarica",
     "edit": "Modifica",
     "keepIt": "Tienilo",
-    "loading": "Caricamento…",
     "nothingWrong": "Non è andato storto niente.",
     "off": "Disattivo",
     "on": "Attivo",
@@ -3848,7 +3844,6 @@
       "lastDeployment": "Ultimo deploy",
       "madeBy": "Creato da",
       "noProjectCalled": "Nessun progetto compose si chiama {{project}}.",
-      "opening": "Apertura…",
       "platform": "La piattaforma",
       "platformItselfAndWhat": "La piattaforma stessa e quello che esegue accanto: mostrati e misurati, mai fermati da qui.",
       "project": "Progetto",
@@ -3887,10 +3882,8 @@
       "lineLine": "riga {{line}}",
       "lowerCaseLettersDigits": "Lettere minuscole, cifre, trattini e trattini bassi",
       "media": "media",
-      "openingTheEditor": "Apertura dell'editor…",
       "paste": "Incolla",
       "projectName": "Nome del progetto",
-      "readingTheFile": "Lettura del file…",
       "servicesFound": "Servizi trovati",
       "showTheEnvFile": "Mostra il file .env",
       "thatIsThePlatform": "Quello è il progetto della piattaforma",
@@ -4356,7 +4349,6 @@
         "isStopped": "{{name}} è fermo.",
         "isSwitchedOff": "{{name}} è disattivato.",
         "isWaitingForA": "{{name}} aspetta un pacchetto di cui ha bisogno.",
-        "loadingTitle": "Caricamento di {{title}}…",
         "nameCouldNotDraw": "{{name}} non è riuscito a disegnare questa scheda: {{message}}",
         "nameVersionNoLonger": "{{name}} {{version}} non ha più questa scheda.",
         "packageSCardWhich": "La scheda di un pacchetto, che il tuo ruolo non mostra."
@@ -4492,7 +4484,6 @@
       "picture": {
         "updated": "{{kind}} · aggiornata {{when}}",
         "nothingYet": "Ancora nessuna immagine",
-        "loading": "Caricamento dell’immagine…",
         "open": "Apri"
       },
       "number": {
@@ -4808,7 +4799,6 @@
       "noDashboardIsAssigned": "Una dashboard è una pagina di schede per ciò che vuoi avere a portata di mano. Creane una in Configurazione e assegnala a te.",
       "noDashboardIsAssigned2": "Una dashboard è una pagina di schede per ciò che vuoi avere a portata di mano. Chi gestisce le dashboard di questa casa può assegnartene una.",
       "nothingOnNameYet": "Ancora niente su {{name}}.",
-      "reading": "Lettura…",
       "noDashboardAssignedYet": "Non ti è ancora assegnata nessuna dashboard",
       "addDashboard": "Aggiungi dashboard"
     },
@@ -4855,7 +4845,6 @@
       "layout": "Disposizione",
       "newGroup": "Nuovo gruppo",
       "nobodySeesItYet": "Ancora nessuno la vede: assegnala in Configura dashboard",
-      "reading": "Lettura…",
       "saveFailed": "Impossibile salvare {{name}}",
       "saved": "{{name}} salvata",
       "thereIsNoDashboard": "Non c'è nessuna dashboard con quell'id.",
@@ -5195,7 +5184,6 @@
     "activityPanel": {
       "activity": "Attività",
       "nothingHasChangedYet": "Non è ancora cambiato niente. Interruttori, porte, modalità e il dispositivo che va offline compaiono qui mentre accadono; le letture sono disegnate nella pagina di ogni entità.",
-      "reading": "Lettura…",
       "showEarlier": "Mostra i precedenti"
     },
     "device": {
@@ -5250,7 +5238,8 @@
       "disabled": "{{name}} disattivato",
       "enabled": "{{name}} attivato",
       "notChanged": "Impossibile modificare il dispositivo",
-      "notRemoved": "Impossibile rimuovere il dispositivo"
+      "notRemoved": "Impossibile rimuovere il dispositivo",
+      "device": "Dispositivo"
     },
     "deviceProblem": {
       "deviceIsNotWorking": "Il dispositivo non funziona. L'ultima cosa che ha detto l'hub:",
@@ -5501,7 +5490,6 @@
         "nothingReportedYet": "Ancora niente di riferito."
       },
       "imageControl": {
-        "loadingThePicture": "Caricamento dell'immagine…",
         "nothingDrawnYet": "Ancora niente di disegnato.",
         "picture": "Immagine",
         "showItFullSize": "Mostrala a grandezza piena"
@@ -5751,8 +5739,7 @@
         "close": "Chiudi lo storico",
         "activity": "Attività",
         "changes": "{{count}} modifiche",
-        "noData": "Nessun dato",
-        "loading": "Lettura della cronologia"
+        "noData": "Nessun dato"
       },
       "kind": {
         "binarySensor": "Sensore binario",
@@ -6011,7 +5998,6 @@
       },
       "image": {
         "nothingYet": "Ancora niente da mostrare.",
-        "loading": "Carico l’immagine…",
         "none": "Ancora nessuna immagine",
         "drawnAt": "Disegnata alle {{time}}",
         "fullScreen": "Schermo intero"
@@ -6078,7 +6064,6 @@
       "kind": "Tipo",
       "nothingChosenYet": "Ancora niente di scelto.",
       "nothingMatchesTryFewer": "Non corrisponde niente. Prova con meno parole, o un altro tipo.",
-      "reading": "Lettura…",
       "searchByNameRoom": "Cerca per nome, stanza o dispositivo…",
       "thereIsNothingHere": "Qui non c'è ancora niente da scegliere.",
       "useThisOne": "Usa questa",
@@ -6540,7 +6525,6 @@
       "alsoMatch": "Anche <0>{{who}}</0>, senza stanza, corrispondono.",
       "alsoMatches": "Anche <0>{{who}}</0>, senza stanza, corrisponde.",
       "areas": "Aree",
-      "areasCouldNotBe": "Le aree non si sono potute leggere",
       "basement": "Seminterrato",
       "below": "sotto {{name}}",
       "between": "tra {{below}} e {{above}}",
@@ -6803,8 +6787,7 @@
       "writeWhatHasTo": "Inserisci una condizione usando i nomi qui sotto."
     },
     "detail": {
-      "breadcrumb": "Percorso",
-      "reading": "Lettura…"
+      "breadcrumb": "Percorso"
     },
     "deviceActivity": {
       "cameBackOnline": "È tornato online",
@@ -7127,7 +7110,6 @@
     },
     "library": {
       "couldNotRead": "Lettura non riuscita",
-      "reading": "Caricamento…",
       "shownOf": "{{shown}} di {{counted}}"
     },
     "matterTag": "Matter",
@@ -7561,7 +7543,6 @@
       "openDevices": "Apri Dispositivi",
       "password": "Password",
       "pickPage": "Seleziona tutte le righe della pagina",
-      "reading": "Lettura…",
       "seen": "Visto",
       "selected": "selezionati",
       "underModelName": "{{names}} sono in Dispositivi con il nome del modello. Lì puoi dare loro un nome e una stanza.",
@@ -7820,7 +7801,6 @@
       "system": "Sistema",
       "chooseAnIcon": "Scegli un'icona",
       "searchIcons": "Cerca icone",
-      "looking": "Cerco…",
       "catalogueCouldNotBe": "Impossibile leggere il catalogo.",
       "nothingMatches": "Nessun risultato.",
       "escToClose": "Esc per chiudere"
@@ -8477,7 +8457,6 @@
     "onlyAsked": "Riletto solo quando lo chiedi",
     "paused": "In pausa dove hai scorso; le nuove righe vengono comunque lette",
     "readAgain": "Rileggi il log",
-    "reading": "Lettura…",
     "search": "Cerca nel log…",
     "shownOf_many": "{{shown}} di {{count}} righe",
     "shownOf_one": "{{shown}} di {{count}} riga",
@@ -8732,7 +8711,6 @@
     "packageApp": {
       "details": "Dettagli",
       "itsPageIsDrawn": "La sua pagina viene disegnata mentre è in esecuzione.",
-      "loadingName": "Caricamento di {{name}}…",
       "nameCouldNotDraw": "{{name}} non è riuscito a disegnare la sua pagina: {{message}}",
       "nameHasNoPage": "{{name}} non ha una pagina sua.",
       "packageidPackageIsNot": "Il pacchetto {{packageId}} non è installato.",
@@ -8997,7 +8975,6 @@
         "week": "Una settimana",
         "year": "Un anno"
       },
-      "reading": "Lettura delle impostazioni…",
       "rows": {
         "audit": "Registro di controllo",
         "automationTraces": "Tracce delle automazioni",
@@ -9857,7 +9834,6 @@
       "firstPassword": "Prima password",
       "inviteNote": "Accede con la password che imposti qui, e la deve cambiare la prima volta.",
       "inviteTitle": "Invita qualcuno",
-      "reading": "Lettura degli account…",
       "refused": "Rifiutato",
       "role": "Ruolo",
       "signIn": "Accesso",
@@ -9900,7 +9876,6 @@
       "people_many": "{{count}} persone",
       "people_one": "{{count}} persona",
       "people_other": "{{count}} persone",
-      "reading": "Lettura dei ruoli…",
       "nameNeeded": "Un ruolo ha bisogno di un nome.",
       "newFrom": "Nuovo ruolo da {{name}}",
       "editTitle": "Modifica {{name}}",
@@ -9965,7 +9940,6 @@
     },
     "sessions": {
       "browserOn": "{{browser}} su {{system}}",
-      "reading": "Lettura delle tue sessioni…",
       "revoke": "Revoca",
       "revokeFailed": "Impossibile revocare la sessione",
       "revoked": "Sessione revocata",
@@ -10000,7 +9974,6 @@
       "newNote": "Questa è l'unica volta in cui il segreto esiste in forma leggibile. Copialo ora.",
       "newTitle": "Il tuo nuovo token",
       "purpose": "A cosa serve",
-      "reading": "Lettura dei tuoi token…",
       "revokeFailed": "Impossibile revocare il token",
       "revoked": "Token revocato",
       "search": "Cerca token…",
@@ -10387,7 +10360,6 @@
       "maps": "Riquadri della mappa"
     },
     "processor": "Processore",
-    "reading": "Lettura della macchina…",
     "received": "ricevuti",
     "sent": "inviati",
     "title": "Monitor di sistema",
@@ -10638,6 +10610,9 @@
       "unlink": "Scollega",
       "unlinkNamed": "Scollega: {{transports}}"
     },
+    "loading": {
+      "label": "Caricamento…"
+    },
     "modal": {
       "close": "Chiudi"
     },
@@ -10835,7 +10810,6 @@
     "dismissUpdate": "Chiudi",
     "integrations": "Integrazioni",
     "lastRound": "Ultimi aggiornamenti",
-    "loading": "Lettura degli aggiornamenti…",
     "nebulaHome": "Nebula Home",
     "noNotes": "Nessuna nota.",
     "notRead": "Non è stato possibile leggere tutto",
@@ -11594,7 +11568,6 @@
   },
   "peopleField": {
     "nobody": "Nessuno a cui mostrarla.",
-    "reading": "Lettura…",
     "you": "(tu)"
   },
   "firewall": {
@@ -11916,7 +11889,6 @@
       "result": "Esito",
       "size": "Dimensione",
       "took": "Durata",
-      "loading": "Lettura delle richieste…",
       "empty": "Nessuna richiesta corrisponde.",
       "footer": "{{shown}} di {{total}} · le richieste si tengono 7 giorni, i totali 1 anno",
       "more": "Mostra altre",
@@ -12108,7 +12080,6 @@
     }
   },
   "people": {
-    "loading": "Caricamento…",
     "approvals": {
       "allClear": "Tutto in ordine",
       "allGroups": "Tutti i gruppi",
@@ -12233,7 +12204,6 @@
       "linkAction": "Collega…",
       "linkedPill": "Collegato",
       "linkedTo": "collegato a {{provider}}",
-      "loadingSubtitle": "Caricamento dettagli account…",
       "loadingTitle": "Account",
       "localAccount": "account locale",
       "localActiveNote": "Password locale Nebula.",

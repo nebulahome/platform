@@ -20,6 +20,7 @@ import {
   Card,
   IconButton,
   IconWell,
+  Loading,
   NoMatches,
   Note,
   SearchField,
@@ -39,6 +40,7 @@ import { Avatar } from '@/components/avatar';
 import { FilterPicker } from '@/components/filter-picker';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { useDebounced } from '@/lib/use-debounced';
 import { useListState } from '@/lib/use-list-state';
 import { byDay } from '@/library/device-activity';
@@ -238,9 +240,7 @@ export function AuditPage() {
 
       {list.isError ? <Note tone="danger">{toMessage(list.error)}</Note> : null}
 
-      {list.isPending ? (
-        <p className="text-ui text-foreground-subtle">{t('common.loading', 'Loading…')}</p>
-      ) : null}
+      {isWaiting(list) ? <Loading size="page" /> : null}
 
       {list.isSuccess && days.length === 0 ? (
         <Card>

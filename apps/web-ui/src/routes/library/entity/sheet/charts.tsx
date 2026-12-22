@@ -694,14 +694,14 @@ export function LineChart(props: LineChartProps) {
 }
 
 /**
- * The place of the three figures under a chart while its history is read, as tall as they will
- * be, so the dialog keeps its height as they arrive.
+ * The place of the three figures under a chart while its history is read: empty, as tall as they will
+ * be, so the dialog keeps its height as they arrive. The mark in the chart's place speaks for both.
  *
  * @param props - How they are drawn.
  * @param props.isBoxed - Whether each figure is boxed, as under a drawer's chart.
- * @returns The placeholders.
+ * @returns The place.
  */
-export function StatsLoading(props: { readonly isBoxed?: boolean }) {
+export function StatsPlace(props: { readonly isBoxed?: boolean }) {
   return (
     <div aria-hidden="true" className="grid grid-cols-3 gap-2">
       {['first', 'second', 'third'].map((place) => (
@@ -712,36 +712,11 @@ export function StatsLoading(props: { readonly isBoxed?: boolean }) {
             props.isBoxed === true && 'rounded-inner border border-border bg-well p-3',
           )}
         >
-          <span className="entity-loading h-3.5 w-3/5 rounded-chip" />
-          <span className="entity-loading h-5.5 w-4/5 rounded-chip" />
+          <span className="h-3.5" />
+          <span className="h-5.5" />
         </div>
       ))}
     </div>
-  );
-}
-
-/** What the place of a chart being read needs. */
-export type ChartLoadingProps = {
-  /** Its height, as a class: the chart's own. */
-  readonly className: string;
-};
-
-/**
- * The place of a chart while its history is read: as tall as the chart will be, with a light
- * passing over it, so the dialog does not draw an empty chart and then jump.
- *
- * @param props - See {@link ChartLoadingProps}.
- * @returns The placeholder.
- */
-export function ChartLoading(props: ChartLoadingProps) {
-  const { t } = useTranslation();
-
-  return (
-    <div
-      role="status"
-      aria-label={t('entity.sheet.history.loading', 'Reading the history')}
-      className={cn('entity-loading rounded-tile', props.className)}
-    />
   );
 }
 

@@ -6,7 +6,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, FormMessage } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, Spinner } from '@nebulahome/ui';
 
 import { InsetList, InsetRow } from '@/routes/library/inset-list';
 import type { Pairing } from '@/routes/library/pairing/use-pairing';
@@ -43,7 +43,7 @@ function StatusLine(props: {
       ) : props.state === 'needs' ? (
         <AppIcon id="key" size={16} className="shrink-0 text-warning" />
       ) : (
-        <AppIcon id="loader-circle" size={16} className="shrink-0 animate-spin text-primary" />
+        <Spinner size={16} className="text-primary" />
       )}
       <span className="text-ui text-foreground">{props.children}</span>
     </InsetRow>

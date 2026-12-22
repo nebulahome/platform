@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import type { AutomationRun, TraceStep } from '@nebulahome/contracts';
 import { Panel } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { StepList, type StepTone } from '@/components/step-list';
 import { translate } from '@/i18n/messages';
 import { runOutcome } from '@/lib/run-outcome';
@@ -55,24 +56,24 @@ export function LastRuns(props: LastRunsProps) {
   return (
     <Panel title={t('automation.lastRuns.lastRuns', 'Last runs')}>
       <div className="flex flex-col border-t border-border">
-        {runs.isPending ? (
-          <p className="px-5.5 py-4 text-ui-sm text-foreground-subtle">
-            {t('automation.lastRuns.reading', 'Loading…')}
-          </p>
-        ) : runs.data === undefined || runs.data.items.length === 0 ? (
-          <p className="px-5.5 py-4 text-ui-sm text-foreground-subtle">
-            {t(
-              'automation.lastRuns.notRunYetIt',
-              'Not run yet. Runs when a trigger fires or from Run now.',
-            )}
-          </p>
-        ) : (
-          <ul className="flex flex-col">
-            {runs.data.items.map((run) => (
-              <OpeningRun key={run.id} run={run} />
-            ))}
-          </ul>
-        )}
+        <Loaded query={runs}>
+          {({ items }) =>
+            items.length === 0 ? (
+              <p className="px-5.5 py-4 text-ui-sm text-foreground-subtle">
+                {t(
+                  'automation.lastRuns.notRunYetIt',
+                  'Not run yet. Runs when a trigger fires or from Run now.',
+                )}
+              </p>
+            ) : (
+              <ul className="flex flex-col">
+                {items.map((run) => (
+                  <OpeningRun key={run.id} run={run} />
+                ))}
+              </ul>
+            )
+          }
+        </Loaded>
       </div>
     </Panel>
   );

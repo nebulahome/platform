@@ -10,14 +10,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import type { AutomationView, DashboardAutomationCard } from '@nebulahome/contracts';
-import { AppIcon, cn, Switch, toast } from '@nebulahome/ui';
+import { AppIcon, cn, Loading, Switch, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { kindName } from '@/dashboard/card-options';
 import { NO_AUTOMATION } from '@/dashboard/new-cards';
 import { text, translate } from '@/i18n/messages';
 import { SUN_EVENTS } from '@/lib/block-summary';
-import { whyFailed } from '@/lib/error-message';
+import { toMessage, whyFailed } from '@/lib/error-message';
 import { runMoment } from '@/lib/format-time';
 import { clockText, startOfDay } from '@/lib/format-time';
 import { LIBRARY_QUERY_KEYS, triggerAutomation, updateAutomation } from '@/library/api';
@@ -116,7 +116,7 @@ export function AutomationCard(props: AutomationCardProps) {
   const can = useSession((state) => state.can);
 
   const { card } = props;
-  const automations = useAutomationList();
+  const { automations, isWaiting, error } = useAutomationList();
   const house = useHouseClock();
   const automation = automations.find((each) => each.id === card.automationId);
   const title = card.title ?? automation?.name ?? kindName('automation');
@@ -192,9 +192,14 @@ export function AutomationCard(props: AutomationCardProps) {
           subtitle={
             card.automationId === NO_AUTOMATION
               ? t('dashboard.cards.automationCard.noneYet', 'No automation yet')
-              : t('dashboard.cards.automationCard.gone', 'Not there any more')
+              : isWaiting
+                ? undefined
+                : error === null
+                  ? t('dashboard.cards.automationCard.gone', 'Not there any more')
+                  : toMessage(error)
           }
         />
+        {isWaiting ? <Loading size="line" className="grow justify-center" /> : null}
       </CardFrame>
     );
   }

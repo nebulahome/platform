@@ -7,7 +7,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DeviceView } from '@nebulahome/contracts';
-import { AppIcon, IconWell, Pill } from '@nebulahome/ui';
+import { AppIcon, IconWell, Pill, Spinner } from '@nebulahome/ui';
 
 import { InsetList, InsetRow } from '@/routes/library/inset-list';
 
@@ -100,7 +100,7 @@ export function WaitingRow(props: { readonly children: ReactNode }) {
   return (
     <InsetRow>
       <span role="status" className="flex items-center gap-2.5 text-ui-sm text-foreground-muted">
-        <AppIcon id="loader-circle" size={14} className="animate-spin text-primary" />
+        <Spinner className="text-primary" />
         {props.children}
       </span>
     </InsetRow>

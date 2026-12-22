@@ -33,6 +33,7 @@ import {
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { absoluteTime, relativeTime } from '@/lib/format-time';
@@ -242,84 +243,75 @@ export function TokensPanel() {
             </Button>
           </span>
         }
+        isBare={tokens.isLoadingError}
       >
-        {tokens.isPending ? (
-          <p className="py-4 text-ui text-foreground-subtle">
-            {t('settings.tokens.reading', 'Reading your tokens…')}
-          </p>
-        ) : null}
-
-        {tokens.isError ? (
-          <p role="alert" className="py-4 text-ui text-danger">
-            {toMessage(tokens.error)}
-          </p>
-        ) : null}
-
-        {tokens.isSuccess && tokens.data.length === 0 ? (
-          <p className="py-4 text-ui text-foreground-muted">
-            {t(
-              'settings.tokens.empty',
-              'None yet. A token is how a script signs in without your password.',
-            )}
-          </p>
-        ) : null}
-
-        {all.length > 0 && shown.length === 0 ? (
-          <div className="py-4">
-            <NoMatches
-              query={filter.search}
-              onClear={() => {
-                setFilter(OPEN_SEARCH_AND_FACET);
-              }}
-            />
-          </div>
-        ) : null}
-
-        {shown.map((token) => (
-          <SettingsRow
-            key={token.id}
-            title={token.name}
-            note={
-              <>
-                <span className="font-mono">{token.tokenPrefix}…</span>
-                {' · '}
-                {token.permissions.map((permission) => permission.key).join(', ')}
-                {' · '}
-                {token.lastUsedAt === null ? (
-                  t('settings.tokens.neverUsedLower', 'never used')
-                ) : (
-                  <span title={absoluteTime(token.lastUsedAt)}>
-                    {t('settings.tokens.lastUsed', 'last used {{when}}', {
-                      when: relativeTime(token.lastUsedAt),
-                    })}
-                  </span>
+        <Loaded query={tokens}>
+          {(list) =>
+            list.length === 0 ? (
+              <p className="py-4 text-ui text-foreground-muted">
+                {t(
+                  'settings.tokens.empty',
+                  'None yet. A token is how a script signs in without your password.',
                 )}
-                {token.expiresAt === null
-                  ? ` · ${t('settings.tokens.neverExpiresLower', 'never expires')}`
-                  : ''}
-              </>
-            }
-            control={
-              <span className="flex items-center gap-3">
-                <TrustedSwitch
-                  kind="token"
-                  id={token.id}
-                  isTrusted={token.trusted}
-                  listKey={SETTINGS_QUERY_KEYS.accessTokens}
-                />
-                <Button
-                  variant="danger"
-                  size="compact"
-                  onClick={() => {
-                    revoke(token.id);
+              </p>
+            ) : shown.length === 0 ? (
+              <div className="py-4">
+                <NoMatches
+                  query={filter.search}
+                  onClear={() => {
+                    setFilter(OPEN_SEARCH_AND_FACET);
                   }}
-                >
-                  {t('settings.sessions.revoke', 'Revoke')}
-                </Button>
-              </span>
-            }
-          />
-        ))}
+                />
+              </div>
+            ) : (
+              shown.map((token) => (
+                <SettingsRow
+                  key={token.id}
+                  title={token.name}
+                  note={
+                    <>
+                      <span className="font-mono">{token.tokenPrefix}…</span>
+                      {' · '}
+                      {token.permissions.map((permission) => permission.key).join(', ')}
+                      {' · '}
+                      {token.lastUsedAt === null ? (
+                        t('settings.tokens.neverUsedLower', 'never used')
+                      ) : (
+                        <span title={absoluteTime(token.lastUsedAt)}>
+                          {t('settings.tokens.lastUsed', 'last used {{when}}', {
+                            when: relativeTime(token.lastUsedAt),
+                          })}
+                        </span>
+                      )}
+                      {token.expiresAt === null
+                        ? ` · ${t('settings.tokens.neverExpiresLower', 'never expires')}`
+                        : ''}
+                    </>
+                  }
+                  control={
+                    <span className="flex items-center gap-3">
+                      <TrustedSwitch
+                        kind="token"
+                        id={token.id}
+                        isTrusted={token.trusted}
+                        listKey={SETTINGS_QUERY_KEYS.accessTokens}
+                      />
+                      <Button
+                        variant="danger"
+                        size="compact"
+                        onClick={() => {
+                          revoke(token.id);
+                        }}
+                      >
+                        {t('settings.sessions.revoke', 'Revoke')}
+                      </Button>
+                    </span>
+                  }
+                />
+              ))
+            )
+          }
+        </Loaded>
       </SettingsSection>
 
       <Modal

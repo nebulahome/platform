@@ -3,14 +3,22 @@
  *
  * The header names where the thing is the way the navigation does - Devices, then the device,
  * then the entity - each step a link back, the last one the thing itself; its controls sit on the
- * right, the settings button among them. Under it the page scrolls, and while the thing is being
- * read, or cannot be, a dashed outline says so where the content would be.
+ * right, the settings button among them. Under it the page scrolls; where the content would be, the
+ * mark turns while the thing is read, and a dashed outline says why when it cannot be.
  */
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import { AppIcon, cn, DetailPlaceholder, HERO_BACK, PAGE_CRUMB, PageHeader } from '@nebulahome/ui';
+import {
+  AppIcon,
+  cn,
+  DetailPlaceholder,
+  HERO_BACK,
+  Loading,
+  PAGE_CRUMB,
+  PageHeader,
+} from '@nebulahome/ui';
 
 import { BACK_STATE } from '@/lib/back-trail';
 import { toMessage } from '@/lib/error-message';
@@ -130,16 +138,14 @@ export type DetailFrameProps = {
 };
 
 /**
- * The frame a detail page sits in: the hero, then the open tab's panel - or, while the thing is
- * read or when it cannot be, a line saying so where the panel would be. One column, 32px gutters,
+ * The frame a detail page sits in: the hero, then the open tab's panel - or, where the panel would
+ * be, the mark while the thing is read, and a line saying why when it cannot be. One column, 32px gutters,
  * as wide as the window, the page scrolling under the rail.
  *
  * @param props - See {@link DetailFrameProps}.
  * @returns The page.
  */
 export function DetailFrame(props: DetailFrameProps) {
-  const { t } = useTranslation();
-
   const { hero, isPending = false, error, problem, children, isFilled = false } = props;
 
   return (
@@ -149,10 +155,15 @@ export function DetailFrame(props: DetailFrameProps) {
         isFilled ? 'flex flex-col pb-7' : 'pb-10',
       )}
     >
-      <div className={cn('flex flex-col gap-5', isFilled ? 'min-h-0 grow' : undefined)}>
+      <div
+        className={cn(
+          'flex flex-col gap-5',
+          isFilled ? 'min-h-0 grow' : isPending ? 'min-h-full' : undefined,
+        )}
+      >
         {hero}
         {isPending ? (
-          <DetailPlaceholder>{t('library.detail.reading', 'Reading…')}</DetailPlaceholder>
+          <Loading size="page" />
         ) : problem !== undefined ? (
           <DetailPlaceholder isProblem>{problem}</DetailPlaceholder>
         ) : error === undefined || error === null ? (

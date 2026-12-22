@@ -17,6 +17,7 @@ import type { MqttStatus } from '@nebulahome/contracts';
 import { AppIcon, Button, HeroFact, TabPanel, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
@@ -159,7 +160,6 @@ export function MqttBrokerPage() {
   });
 
   const found = status.data;
-  const heard = devices.data ?? [];
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
 
   return (
@@ -218,17 +218,17 @@ export function MqttBrokerPage() {
           {
             id: 'devices',
             label: t('brokers.mqtt.devices', 'Devices'),
-            count: heard.filter((device) => !device.isRemoved).length,
+            count: devices.data?.filter((device) => !device.isRemoved).length,
           },
           {
             id: 'clients',
             label: t('brokers.mqtt.clients', 'Clients'),
-            count: clients.data?.items.length ?? 0,
+            count: clients.data?.items.length,
           },
           {
             id: 'mappings',
             label: t('brokers.mqtt.mappings', 'Mappings'),
-            count: mappings.data?.length ?? 0,
+            count: mappings.data?.length,
           },
           { id: 'topics', label: t('brokers.mqtt.topics', 'Topics') },
         ],
@@ -258,46 +258,52 @@ export function MqttBrokerPage() {
 
           {tab === 'devices' ? (
             <TabPanel idPrefix="mqtt" id="devices">
-              <div className="flex flex-col gap-3.5">
-                <MqttDevices
-                  devices={heard}
-                  vendorNames={vendorNames}
-                  isRestoring={restore.isPending}
-                  {...(canWrite
-                    ? {
-                        /**
-                         * Adds a device back into the house.
-                         *
-                         * @param deviceKey - The device.
-                         */
-                        onRestore: (deviceKey: string) => {
-                          restore.mutate(deviceKey);
-                        },
-                      }
-                    : {})}
-                />
-              </div>
+              <Loaded query={devices}>
+                {(heard) => (
+                  <MqttDevices
+                    devices={heard}
+                    vendorNames={vendorNames}
+                    isRestoring={restore.isPending}
+                    {...(canWrite
+                      ? {
+                          /**
+                           * Adds a device back into the house.
+                           *
+                           * @param deviceKey - The device.
+                           */
+                          onRestore: (deviceKey: string) => {
+                            restore.mutate(deviceKey);
+                          },
+                        }
+                      : {})}
+                  />
+                )}
+              </Loaded>
             </TabPanel>
           ) : null}
 
           {tab === 'clients' ? (
             <TabPanel idPrefix="mqtt" id="clients">
-              <MqttClients
-                items={clients.data?.items ?? []}
-                anonymous={clients.data?.anonymous ?? []}
-                {...(canConfigure
-                  ? {
-                      /**
-                       * Removes a device's client.
-                       *
-                       * @param username - Which.
-                       */
-                      onRemove: (username: string) => {
-                        removeClient.mutate(username);
-                      },
-                    }
-                  : {})}
-              />
+              <Loaded query={clients}>
+                {(list) => (
+                  <MqttClients
+                    items={list.items}
+                    anonymous={list.anonymous}
+                    {...(canConfigure
+                      ? {
+                          /**
+                           * Removes a device's client.
+                           *
+                           * @param username - Which.
+                           */
+                          onRemove: (username: string) => {
+                            removeClient.mutate(username);
+                          },
+                        }
+                      : {})}
+                  />
+                )}
+              </Loaded>
             </TabPanel>
           ) : null}
 
@@ -316,21 +322,25 @@ export function MqttBrokerPage() {
                     {t('brokers.mqtt.mapTopic', 'Map a topic')}
                   </Button>
                 ) : null}
-                <MqttMappings
-                  mappings={mappings.data ?? []}
-                  {...(canDelete
-                    ? {
-                        /**
-                         * Removes a mapping and its device.
-                         *
-                         * @param id - Which.
-                         */
-                        onRemove: (id: string) => {
-                          removeMapping.mutate(id);
-                        },
-                      }
-                    : {})}
-                />
+                <Loaded query={mappings}>
+                  {(list) => (
+                    <MqttMappings
+                      mappings={list}
+                      {...(canDelete
+                        ? {
+                            /**
+                             * Removes a mapping and its device.
+                             *
+                             * @param id - Which.
+                             */
+                            onRemove: (id: string) => {
+                              removeMapping.mutate(id);
+                            },
+                          }
+                        : {})}
+                    />
+                  )}
+                </Loaded>
               </div>
             </TabPanel>
           ) : null}

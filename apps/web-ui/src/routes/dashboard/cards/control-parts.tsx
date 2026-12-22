@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from 'react';
 
-import { AppIcon, cn, ConfirmDialog, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, ConfirmDialog, Spinner, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { cardTime } from '@/routes/dashboard/cards/entity-model';
@@ -85,9 +85,7 @@ export function RoundButton(props: RoundButtonProps) {
       onClick={onPress}
     >
       {isBusy ? (
-        <span className="inline-flex animate-spin">
-          <AppIcon id="loader-circle" size={ROUND[size].glyph} />
-        </span>
+        <Spinner size={ROUND[size].glyph} />
       ) : (
         <AppIcon id={icon} size={ROUND[size].glyph} />
       )}

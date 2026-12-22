@@ -10,6 +10,8 @@
  * and `#6E7BFF`. In the dark theme they resolve to almost exactly those values; in the light one
  * a white ring on a white card would be an invisible logo.
  */
+import { useId } from 'react';
+
 import { cn } from '../lib/cn.js';
 
 /** What the mark needs to be drawn. */
@@ -18,7 +20,7 @@ export type LogoProps = {
   readonly size?: number;
 
   /**
-   * Turns the mark, once every 1.6 seconds.
+   * Turns the mark, once every 1.2 seconds: something is being read (`Loading`).
    *
    * The whole mark turns, not the outer body on its own: the ring's notch has to travel with the
    * body that sits in it, or the logo comes apart instead of spinning.
@@ -47,6 +49,8 @@ export type LogoProps = {
 export function Logo(props: LogoProps) {
   const { size = 28, isSpinning = false, isWorking = false, tone = 'primary', className } = props;
   const body = tone === 'danger' ? 'fill-danger' : 'fill-primary';
+  // Its own: a page has several marks, and a mask is found by its id in the whole document.
+  const mask = useId();
 
   return (
     <svg
@@ -60,7 +64,7 @@ export function Logo(props: LogoProps) {
       className={cn('shrink-0 overflow-visible', className)}
     >
       <defs>
-        <mask id="nebula-orbit">
+        <mask id={mask}>
           <rect width="120" height="120" fill="#000" />
           <circle cx="60" cy="60" r="52" fill="none" stroke="#fff" strokeWidth="7" />
           <circle cx="96.8" cy="23.2" r="18" fill="#000" />
@@ -86,7 +90,7 @@ export function Logo(props: LogoProps) {
           isWorking && 'animate-orbit-work',
         )}
       >
-        <rect width="120" height="120" mask="url(#nebula-orbit)" className="fill-foreground" />
+        <rect width="120" height="120" mask={`url(#${mask})`} className="fill-foreground" />
         <circle cx="96.8" cy="23.2" r="11.5" className={body} />
       </g>
     </svg>

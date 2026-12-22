@@ -12,6 +12,7 @@ import type { ApiPackage } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
 import { fetchPackages, PACKAGE_QUERY_KEYS } from '@/extensions/api';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 
 /** No packages, the same each time: a new empty list per render would undo the memos built on it. */
@@ -45,7 +46,7 @@ export function useInstalledPackages(): InstalledPackages {
   return {
     packages: query.data ?? NO_PACKAGES,
     canRead,
-    isPending: canRead && query.isPending,
+    isPending: isWaiting(query),
     error: query.error,
   };
 }

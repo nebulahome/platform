@@ -21,6 +21,7 @@ import type {
 } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import {
   fetchDevice,
@@ -88,10 +89,13 @@ export type DevicePageData = {
   /** The view, once the device has been read and found. */
   readonly view: DevicePageView | undefined;
 
+  /** Its name, which is known before the rest of it; undefined until the devices are read. */
+  readonly name: string | undefined;
+
   /** Whether the first read is still in flight. */
   readonly isPending: boolean;
 
-  /** Why the read failed. */
+  /** Why the devices could not be read; once there is a view, why its entities could not. */
   readonly error: unknown;
 
   /** Whether the devices were read and none has the id. */
@@ -176,12 +180,14 @@ export function useDevicePage(deviceId: string): DevicePageData {
     ...[parent, ...parts].map((each) => each?.icon ?? null),
   ]);
 
-  if (device === undefined) {
+  // Its health is worked out from its entities and its vendor: said of none, it would be untrue.
+  if (device === undefined || isWaiting(entities, vendors)) {
     return {
       view: undefined,
-      isPending: devices.isPending,
+      name: device?.name,
+      isPending: devices.isPending || device !== undefined,
       error: devices.error,
-      isMissing: devices.isSuccess,
+      isMissing: devices.isSuccess && device === undefined,
     };
   }
 
@@ -236,6 +242,7 @@ export function useDevicePage(deviceId: string): DevicePageData {
       parent,
       parts,
     },
+    name: device.name,
     isPending: false,
     error: entities.error,
     isMissing: false,

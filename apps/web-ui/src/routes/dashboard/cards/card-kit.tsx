@@ -10,7 +10,7 @@
 import { useRef, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, cn, Switch, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, Spinner, Switch, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { powerCommand } from '@/library/entity-control';
@@ -600,9 +600,7 @@ export function CommandNote(props: {
 
   return (
     <span className="inline-flex min-w-0 animate-fade-in items-center gap-1.5 text-caption text-cyan">
-      <span className="inline-flex shrink-0 animate-spin">
-        <AppIcon id="loader-circle" size={13} />
-      </span>
+      <Spinner size={13} />
       <span className="truncate">{sending}</span>
     </span>
   );

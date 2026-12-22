@@ -17,6 +17,7 @@ import type {
   FigureProps,
   HintProps,
   IconButtonProps,
+  LoadingProps,
   ModalProps,
   PanelNoteProps,
   PanelProps,
@@ -46,6 +47,7 @@ describe('the facade props', () => {
     expectTypeOf<FigureProps>().toExtend<ComponentProps<typeof Ui.Figure>>();
     expectTypeOf<StatusDotProps>().toExtend<ComponentProps<typeof Ui.StatusDot>>();
     expectTypeOf<ProgressBarProps>().toExtend<ComponentProps<typeof Ui.ProgressBar>>();
+    expectTypeOf<LoadingProps>().toExtend<ComponentProps<typeof Ui.Loading>>();
     expectTypeOf<HintProps>().toExtend<ComponentProps<typeof Ui.Hint>>();
     expectTypeOf<TextFieldProps>().toExtend<ComponentProps<typeof Ui.TextField>>();
     expectTypeOf<SelectFieldProps>().toExtend<ComponentProps<typeof Ui.SelectField>>();

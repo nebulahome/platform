@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { daysBetween, type CalendarSearchMatch } from '@nebulahome/contracts';
 import { AppIcon, cn, GroupLabel, Popover } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { relativeTimeFormat } from '@/i18n/formatters';
 import { signalled } from '@/lib/signalled';
 import { useDebounced } from '@/lib/use-debounced';
@@ -196,8 +197,7 @@ export function SearchResults(props: SearchResultsProps) {
     );
   };
 
-  const comingUp = found.data?.comingUp ?? [];
-  const past = found.data?.past ?? [];
+  const { comingUp = [], past = [] } = found.data ?? {};
   /**
    * A group's heading.
    *
@@ -227,10 +227,12 @@ export function SearchResults(props: SearchResultsProps) {
         aria-label={t('calendar.search.results', 'Search results')}
         className="flex flex-col gap-0.5 overflow-y-auto p-2.5"
       >
-        {found.isPending ? (
-          <span className="px-3.5 py-4 text-ui-sm text-foreground-subtle">
-            {t('common.loading', 'Loading…')}
-          </span>
+        {found.data === undefined ? (
+          <div className="px-3.5 py-4">
+            <Loaded query={found} size="line">
+              {() => null}
+            </Loaded>
+          </div>
         ) : matches.length === 0 ? (
           <div className="flex flex-col items-center gap-2 px-4 pt-6.5 pb-5.5 text-center">
             <AppIcon id="search-x" size={22} className="text-foreground-muted" />

@@ -12,7 +12,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { DiskUsage } from '@nebulahome/contracts';
-import { cn, Panel, PanelNote, SegmentBar } from '@nebulahome/ui';
+import { cn, Loading, Panel, PanelNote, SegmentBar } from '@nebulahome/ui';
 
 import { formatBytes, formatPercent, formatShare } from '@/lib/format-bytes';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
@@ -153,14 +153,18 @@ export function SystemDiskCard(props: SystemDiskCardProps) {
         </ul>
       </div>
 
-      {disk.measuredAt === null || isPartlyElsewhere(disk) ? (
+      {disk.measuredAt === null ? (
+        <Loading
+          size="line"
+          label={t('system.counting', 'Counting what is on the disk…')}
+          className="flex border-t border-border px-5.5 py-3"
+        />
+      ) : isPartlyElsewhere(disk) ? (
         <PanelNote>
-          {disk.measuredAt === null
-            ? t('system.counting', 'Counting what is on the disk…')
-            : t(
-                'system.partlyElsewhere',
-                'Part of what NebulaHome keeps is on another disk - the database, when it runs in Docker - so the bar is a little longer than this volume.',
-              )}
+          {t(
+            'system.partlyElsewhere',
+            'Part of what NebulaHome keeps is on another disk - the database, when it runs in Docker - so the bar is a little longer than this volume.',
+          )}
         </PanelNote>
       ) : null}
     </Panel>

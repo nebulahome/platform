@@ -11,6 +11,7 @@ import type { UiIconId } from '../icons/ui-set.js';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
+import { Spinner } from './spinner.js';
 
 /** What the row of tiles needs. */
 export type ActionTilesProps = {
@@ -94,11 +95,7 @@ export function ActionTile(props: ActionTileProps) {
       )}
     >
       {isBusy ? (
-        <AppIcon
-          id="loader-circle"
-          size={18}
-          className="animate-[spin_0.9s_linear_infinite] text-cyan"
-        />
+        <Spinner size={18} className="text-cyan" />
       ) : (
         <AppIcon id={icon} size={18} className="text-[var(--lane,var(--color-primary))]" />
       )}

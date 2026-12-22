@@ -7,13 +7,17 @@
  * blocks follow it; a file that is not stays as typed, the blocks keep the last valid one, and the
  * line the parser stopped at is marked.
  */
-import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, Card, cn, copyText } from '@nebulahome/ui';
+import { AppIcon, Button, Card, cn, copyText, Loading } from '@nebulahome/ui';
+
+import { loadable } from '@/lib/loadable';
 
 /** The editor, loaded when a file is first shown. */
-const TemplateFileEditor = lazy(async () => import('./template-file-editor'));
+const TemplateFileEditor = loadable(
+  async () => (await import('./template-file-editor')).default,
+  () => <Loading className="h-130" />,
+);
 
 /** What the file view needs. */
 export type TemplateFileProps = {
@@ -94,16 +98,14 @@ export function TemplateFile(props: TemplateFileProps) {
           {t('brokers.modbus.copy', 'Copy')}
         </Button>
       </div>
-      <Suspense fallback={<div className="h-130" />}>
-        <TemplateFileEditor
-          label={props.fileName}
-          value={props.text}
-          onChange={props.onChange}
-          minHeight="max(32.5rem, calc(100vh - 13rem))"
-          maxHeight="max(32.5rem, calc(100vh - 13rem))"
-          problems={error === null ? [] : [{ line, message: error }]}
-        />
-      </Suspense>
+      <TemplateFileEditor
+        label={props.fileName}
+        value={props.text}
+        onChange={props.onChange}
+        minHeight="max(32.5rem, calc(100vh - 13rem))"
+        maxHeight="max(32.5rem, calc(100vh - 13rem))"
+        problems={error === null ? [] : [{ line, message: error }]}
+      />
       <div
         className={cn(
           'flex items-center gap-2 border-t border-border px-4 py-2 text-ui-sm',

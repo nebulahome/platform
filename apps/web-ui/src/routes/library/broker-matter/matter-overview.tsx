@@ -42,7 +42,9 @@ const RECENT = 2;
 /** What the tab needs. */
 export type MatterOverviewProps = {
   readonly status: MatterStatus;
-  readonly rows: readonly MatterRow[];
+
+  /** The fabric's devices; undefined when they could not be read. */
+  readonly rows: readonly MatterRow[] | undefined;
   readonly icons: DeviceIcons;
   readonly vendors: ReadonlyMap<string, IntegrationVendorView>;
 
@@ -74,7 +76,7 @@ export function MatterOverview(props: MatterOverviewProps) {
   const now = new Date();
   const state = brokerStateOf(status.state);
   const vendorNames = new Map([...vendors].map(([id, vendor]) => [id, vendor.name]));
-  const all = everyRow(rows).filter((row) => !row.device.isRemoved);
+  const all = everyRow(rows ?? []).filter((row) => !row.device.isRemoved);
   const online = all.filter((row) => row.node.isAvailable);
   const silent = all.filter((row) => !row.node.isAvailable);
   const linked = all.filter((row) => row.view?.linked != null);
@@ -133,10 +135,14 @@ export function MatterOverview(props: MatterOverviewProps) {
         <HealthCard
           label={t('brokers.matter.devices', 'Devices')}
           tone={all.length === 0 ? 'neutral' : silent.length === 0 ? 'success' : 'warning'}
-          value={t('brokers.matter.onlineOfTotal', '{{online}} of {{total}} online', {
-            online: online.length,
-            total: all.length,
-          })}
+          value={
+            rows === undefined
+              ? '—'
+              : t('brokers.matter.onlineOfTotal', '{{online}} of {{total}} online', {
+                  online: online.length,
+                  total: all.length,
+                })
+          }
           detail={silentLine}
           action={
             all.length === 0
@@ -165,11 +171,15 @@ export function MatterOverview(props: MatterOverviewProps) {
         <HealthCard
           label={t('brokers.matter.linked', 'Linked')}
           tone={linked.length === 0 ? 'neutral' : 'success'}
-          value={t('brokers.matter.linkedCount', {
-            count: linked.length,
-            defaultValue_one: '{{count}} device',
-            defaultValue_other: '{{count}} devices',
-          })}
+          value={
+            rows === undefined
+              ? '—'
+              : t('brokers.matter.linkedCount', {
+                  count: linked.length,
+                  defaultValue_one: '{{count}} device',
+                  defaultValue_other: '{{count}} devices',
+                })
+          }
           detail={
             others.length === 0
               ? undefined
@@ -180,42 +190,44 @@ export function MatterOverview(props: MatterOverviewProps) {
         />
       </HealthStrip>
 
-      <Section title={t('brokers.matter.recentlyAdded', 'Recently added')}>
-        {recent.length === 0 ? (
-          <EmptyLine>
-            {t(
-              'brokers.matter.noNodes',
-              'No Matter device yet. Add one with the code its app shares.',
-            )}
-          </EmptyLine>
-        ) : (
-          <RowList>
-            {recent.map((row) => (
-              <MatterDeviceRow
-                key={row.key}
-                row={row}
-                icons={icons}
-                vendorNames={vendorNames}
-                {...(row.node.commissionedAt === null
-                  ? {}
-                  : {
-                      after: t('brokers.matter.addedWhen', 'added {{when}}', {
-                        when: relativeTime(row.node.commissionedAt, now),
-                      }),
-                    })}
-              />
-            ))}
-            <button type="button" className={ROW_LIST_MORE} onClick={onSeeDevices}>
-              {t('brokers.matter.allDevices', {
-                count: all.length,
-                defaultValue_one: 'The {{count}} device',
-                defaultValue_other: 'All {{count}} devices',
-              })}
-              <AppIcon id="chevron-right" size={14} />
-            </button>
-          </RowList>
-        )}
-      </Section>
+      {rows === undefined ? null : (
+        <Section title={t('brokers.matter.recentlyAdded', 'Recently added')}>
+          {recent.length === 0 ? (
+            <EmptyLine>
+              {t(
+                'brokers.matter.noNodes',
+                'No Matter device yet. Add one with the code its app shares.',
+              )}
+            </EmptyLine>
+          ) : (
+            <RowList>
+              {recent.map((row) => (
+                <MatterDeviceRow
+                  key={row.key}
+                  row={row}
+                  icons={icons}
+                  vendorNames={vendorNames}
+                  {...(row.node.commissionedAt === null
+                    ? {}
+                    : {
+                        after: t('brokers.matter.addedWhen', 'added {{when}}', {
+                          when: relativeTime(row.node.commissionedAt, now),
+                        }),
+                      })}
+                />
+              ))}
+              <button type="button" className={ROW_LIST_MORE} onClick={onSeeDevices}>
+                {t('brokers.matter.allDevices', {
+                  count: all.length,
+                  defaultValue_one: 'The {{count}} device',
+                  defaultValue_other: 'All {{count}} devices',
+                })}
+                <AppIcon id="chevron-right" size={14} />
+              </button>
+            </RowList>
+          )}
+        </Section>
+      )}
 
       <Section title={t('brokers.matter.about', 'About')}>
         <FactGrid

@@ -22,16 +22,19 @@
  * been created has nothing to animate from. One frame, changing children, is what lets the mark
  * travel instead of jumping.
  */
-import { Fragment, lazy, useEffect, type ReactNode } from 'react';
+import { Fragment, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
 import { useSession, type SessionStatus } from '@/auth/session-store';
+import { WaitOver } from '@/components/wait-over';
 import { defineMessage, text, type Message } from '@/i18n/messages';
+import { loadable } from '@/lib/loadable';
 import { setPathOpener } from '@/lib/open-path';
 import { AuthLayout } from '@/routes/auth-layout';
 import { ChangePasswordFooter, ChangePasswordForm } from '@/routes/change-password';
 import { FirstRun, useFirstRunFrame } from '@/routes/first-run';
+import { knowPages } from '@/routes/pages';
 import { DEFAULT_DESTINATION, RETURN_TO_PARAM, safeReturnTo } from '@/routes/return-to';
 import { RequiresOwner, RequiresPermission } from '@/routes/settings/requires-permission';
 import { DEFAULT_SETTINGS_PAGE } from '@/routes/settings/settings-tree';
@@ -47,266 +50,179 @@ import {
 import { TwoFactorFooter, TwoFactorForm } from '@/routes/two-factor';
 import { useIntroHold } from '@/routes/use-intro-hold';
 
-// Every page is read when it is first opened, so signing in does not wait for all of them; the
-// shell holds the one place that waits (see `shell.tsx`).
-const ComposePage = lazy(async () =>
-  import('@/routes/containers/compose-page').then((module) => ({ default: module.ComposePage })),
+// Every page's code is read when it is first opened, or ahead of it (`use-preload.ts`), so signing in
+// does not wait for all of them.
+const ComposePage = loadable(
+  async () => (await import('@/routes/containers/compose-page')).ComposePage,
 );
-const ContainerPage = lazy(async () =>
-  import('@/routes/containers/container-page').then((module) => ({
-    default: module.ContainerPage,
-  })),
+const ContainerPage = loadable(
+  async () => (await import('@/routes/containers/container-page')).ContainerPage,
 );
-const ContainersPage = lazy(async () =>
-  import('@/routes/containers/containers-page').then((module) => ({
-    default: module.ContainersPage,
-  })),
+const ContainersPage = loadable(
+  async () => (await import('@/routes/containers/containers-page')).ContainersPage,
 );
-const DashboardEditorPage = lazy(async () =>
-  import('@/routes/dashboard/dashboard-editor-page').then((module) => ({
-    default: module.DashboardEditorPage,
-  })),
+const DashboardEditorPage = loadable(
+  async () => (await import('@/routes/dashboard/dashboard-editor-page')).DashboardEditorPage,
 );
-const DashboardPage = lazy(async () =>
-  import('@/routes/dashboard/dashboard-page').then((module) => ({ default: module.DashboardPage })),
+const DashboardPage = loadable(
+  async () => (await import('@/routes/dashboard/dashboard-page')).DashboardPage,
 );
-const CalendarPage = lazy(async () =>
-  import('@/routes/calendar/calendar-page').then((module) => ({ default: module.CalendarPage })),
+const CalendarPage = loadable(
+  async () => (await import('@/routes/calendar/calendar-page')).CalendarPage,
 );
-const CalendarSettingsPage = lazy(async () =>
-  import('@/routes/calendar/settings/calendar-settings-page').then((module) => ({
-    default: module.CalendarSettingsPage,
-  })),
+const CalendarSettingsPage = loadable(
+  async () =>
+    (await import('@/routes/calendar/settings/calendar-settings-page')).CalendarSettingsPage,
 );
-const DashboardsManagePage = lazy(async () =>
-  import('@/routes/dashboard/dashboards-manage-page').then((module) => ({
-    default: module.DashboardsManagePage,
-  })),
+const DashboardsManagePage = loadable(
+  async () => (await import('@/routes/dashboard/dashboards-manage-page')).DashboardsManagePage,
 );
-const AliasPage = lazy(async () =>
-  import('@/routes/library/aliases/alias-page').then((module) => ({ default: module.AliasPage })),
+const AliasPage = loadable(
+  async () => (await import('@/routes/library/aliases/alias-page')).AliasPage,
 );
-const AliasesPage = lazy(async () =>
-  import('@/routes/library/aliases/aliases-page').then((module) => ({
-    default: module.AliasesPage,
-  })),
+const AliasesPage = loadable(
+  async () => (await import('@/routes/library/aliases/aliases-page')).AliasesPage,
 );
-const AreasPage = lazy(async () =>
-  import('@/routes/library/areas-page').then((module) => ({ default: module.AreasPage })),
+const AreasPage = loadable(async () => (await import('@/routes/library/areas-page')).AreasPage);
+const TreeEditorPage = loadable(
+  async () => (await import('@/routes/library/automation-tree/tree-editor-page')).TreeEditorPage,
+  // It opens over the list, which stays: its wait is laid over it, not beside it.
+  () => <WaitOver />,
 );
-const TreeEditorPage = lazy(async () =>
-  import('@/routes/library/automation-tree/tree-editor-page').then((module) => ({
-    default: module.TreeEditorPage,
-  })),
+const AutomationsPage = loadable(
+  async () => (await import('@/routes/library/automations-page')).AutomationsPage,
 );
-const AutomationsPage = lazy(async () =>
-  import('@/routes/library/automations-page').then((module) => ({
-    default: module.AutomationsPage,
-  })),
+const BluetoothBrokerPage = loadable(
+  async () => (await import('@/routes/library/broker-bluetooth-page')).BluetoothBrokerPage,
 );
-const BluetoothBrokerPage = lazy(async () =>
-  import('@/routes/library/broker-bluetooth-page').then((module) => ({
-    default: module.BluetoothBrokerPage,
-  })),
+const InfraredRemotePage = loadable(
+  async () => (await import('@/routes/library/broker-infrared/remote-page')).InfraredRemotePage,
 );
-const InfraredRemotePage = lazy(async () =>
-  import('@/routes/library/broker-infrared/remote-page').then((module) => ({
-    default: module.InfraredRemotePage,
-  })),
+const InfraredBrokerPage = loadable(
+  async () => (await import('@/routes/library/broker-infrared-page')).InfraredBrokerPage,
 );
-const InfraredBrokerPage = lazy(async () =>
-  import('@/routes/library/broker-infrared-page').then((module) => ({
-    default: module.InfraredBrokerPage,
-  })),
+const MatterBrokerPage = loadable(
+  async () => (await import('@/routes/library/broker-matter-page')).MatterBrokerPage,
 );
-const MatterBrokerPage = lazy(async () =>
-  import('@/routes/library/broker-matter-page').then((module) => ({
-    default: module.MatterBrokerPage,
-  })),
+const ModbusTemplatePage = loadable(
+  async () =>
+    (await import('@/routes/library/broker-modbus/template-editor/template-page'))
+      .ModbusTemplatePage,
 );
-const ModbusTemplatePage = lazy(async () =>
-  import('@/routes/library/broker-modbus/template-editor/template-page').then((module) => ({
-    default: module.ModbusTemplatePage,
-  })),
+const ModbusBrokerPage = loadable(
+  async () => (await import('@/routes/library/broker-modbus-page')).ModbusBrokerPage,
 );
-const ModbusBrokerPage = lazy(async () =>
-  import('@/routes/library/broker-modbus-page').then((module) => ({
-    default: module.ModbusBrokerPage,
-  })),
+const MqttBrokerPage = loadable(
+  async () => (await import('@/routes/library/broker-mqtt-page')).MqttBrokerPage,
 );
-const MqttBrokerPage = lazy(async () =>
-  import('@/routes/library/broker-mqtt-page').then((module) => ({
-    default: module.MqttBrokerPage,
-  })),
+const SerialBrokerPage = loadable(
+  async () => (await import('@/routes/library/broker-serial-page')).SerialBrokerPage,
 );
-const SerialBrokerPage = lazy(async () =>
-  import('@/routes/library/broker-serial-page').then((module) => ({
-    default: module.SerialBrokerPage,
-  })),
+const ThreadBrokerPage = loadable(
+  async () => (await import('@/routes/library/broker-thread-page')).ThreadBrokerPage,
 );
-const ThreadBrokerPage = lazy(async () =>
-  import('@/routes/library/broker-thread-page').then((module) => ({
-    default: module.ThreadBrokerPage,
-  })),
+const BrokersPage = loadable(
+  async () => (await import('@/routes/library/brokers-page')).BrokersPage,
 );
-const BrokersPage = lazy(async () =>
-  import('@/routes/library/brokers-page').then((module) => ({ default: module.BrokersPage })),
+const DevicePage = loadable(
+  async () => (await import('@/routes/library/device/device-page')).DevicePage,
 );
-const DevicePage = lazy(async () =>
-  import('@/routes/library/device/device-page').then((module) => ({ default: module.DevicePage })),
+const DevicesPage = loadable(
+  async () => (await import('@/routes/library/devices-page')).DevicesPage,
 );
-const DevicesPage = lazy(async () =>
-  import('@/routes/library/devices-page').then((module) => ({ default: module.DevicesPage })),
+const IntegrationsPage = loadable(
+  async () => (await import('@/routes/library/integrations-page')).IntegrationsPage,
 );
-const IntegrationsPage = lazy(async () =>
-  import('@/routes/library/integrations-page').then((module) => ({
-    default: module.IntegrationsPage,
-  })),
+const SceneEditorPage = loadable(
+  async () => (await import('@/routes/library/scene-editor/scene-editor-page')).SceneEditorPage,
 );
-const SceneEditorPage = lazy(async () =>
-  import('@/routes/library/scene-editor/scene-editor-page').then((module) => ({
-    default: module.SceneEditorPage,
-  })),
+const ScenesPage = loadable(async () => (await import('@/routes/library/scenes-page')).ScenesPage);
+const TagsPage = loadable(async () => (await import('@/routes/library/tags-page')).TagsPage);
+const VendorPage = loadable(async () => (await import('@/routes/library/vendor-page')).VendorPage);
+const PackageAppPage = loadable(
+  async () => (await import('@/routes/packages/package-app-page')).PackageAppPage,
 );
-const ScenesPage = lazy(async () =>
-  import('@/routes/library/scenes-page').then((module) => ({ default: module.ScenesPage })),
+const PackagePage = loadable(
+  async () => (await import('@/routes/packages/package-page')).PackagePage,
 );
-const TagsPage = lazy(async () =>
-  import('@/routes/library/tags-page').then((module) => ({ default: module.TagsPage })),
+const PackagesPage = loadable(
+  async () => (await import('@/routes/packages/packages-page')).PackagesPage,
 );
-const VendorPage = lazy(async () =>
-  import('@/routes/library/vendor-page').then((module) => ({ default: module.VendorPage })),
+const AccountSettings = loadable(
+  async () => (await import('@/routes/settings/account-settings')).AccountSettings,
 );
-const PackageAppPage = lazy(async () =>
-  import('@/routes/packages/package-app-page').then((module) => ({
-    default: module.PackageAppPage,
-  })),
+const BackupSettings = loadable(
+  async () => (await import('@/routes/settings/backup-settings')).BackupSettings,
 );
-const PackagePage = lazy(async () =>
-  import('@/routes/packages/package-page').then((module) => ({ default: module.PackagePage })),
+const DataAndRetention = loadable(
+  async () => (await import('@/routes/settings/data-and-retention')).DataAndRetention,
 );
-const PackagesPage = lazy(async () =>
-  import('@/routes/packages/packages-page').then((module) => ({ default: module.PackagesPage })),
+const IconsPanel = loadable(async () => (await import('@/routes/settings/icons-panel')).IconsPanel);
+const InterfaceSettings = loadable(
+  async () => (await import('@/routes/settings/interface-settings')).InterfaceSettings,
 );
-const AccountSettings = lazy(async () =>
-  import('@/routes/settings/account-settings').then((module) => ({
-    default: module.AccountSettings,
-  })),
+const PeoplePanel = loadable(
+  async () => (await import('@/routes/settings/people-panel')).PeoplePanel,
 );
-const BackupSettings = lazy(async () =>
-  import('@/routes/settings/backup-settings').then((module) => ({
-    default: module.BackupSettings,
-  })),
+const ApprovalsQueuePage = loadable(
+  async () => (await import('@/routes/settings/people/approvals-queue')).ApprovalsQueuePage,
 );
-const DataAndRetention = lazy(async () =>
-  import('@/routes/settings/data-and-retention').then((module) => ({
-    default: module.DataAndRetention,
-  })),
+const DeclinedPage = loadable(
+  async () => (await import('@/routes/settings/people/declined-page')).DeclinedPage,
 );
-const IconsPanel = lazy(async () =>
-  import('@/routes/settings/icons-panel').then((module) => ({ default: module.IconsPanel })),
+const PersonDetailPage = loadable(
+  async () => (await import('@/routes/settings/people/person-detail-page')).PersonDetailPage,
 );
-const InterfaceSettings = lazy(async () =>
-  import('@/routes/settings/interface-settings').then((module) => ({
-    default: module.InterfaceSettings,
-  })),
+const RolesPanel = loadable(async () => (await import('@/routes/settings/roles-panel')).RolesPanel);
+const SsoAccessPage = loadable(
+  async () => (await import('@/routes/settings/sso/sso-access-page')).SsoAccessPage,
 );
-const PeoplePanel = lazy(async () =>
-  import('@/routes/settings/people-panel').then((module) => ({ default: module.PeoplePanel })),
+const LogsPage = loadable(async () => (await import('@/routes/settings/logs/logs-page')).LogsPage);
+const LogSettingsPage = loadable(
+  async () => (await import('@/routes/settings/logs/log-settings-page')).LogSettingsPage,
 );
-const ApprovalsQueuePage = lazy(async () =>
-  import('@/routes/settings/people/approvals-queue').then((module) => ({
-    default: module.ApprovalsQueuePage,
-  })),
+const AuditPage = loadable(
+  async () => (await import('@/routes/settings/audit/audit-page')).AuditPage,
 );
-const DeclinedPage = lazy(async () =>
-  import('@/routes/settings/people/declined-page').then((module) => ({
-    default: module.DeclinedPage,
-  })),
+const SsoActivityPage = loadable(
+  async () => (await import('@/routes/settings/sso/sso-activity-page')).SsoActivityPage,
 );
-const PersonDetailPage = lazy(async () =>
-  import('@/routes/settings/people/person-detail-page').then((module) => ({
-    default: module.PersonDetailPage,
-  })),
+const SsoConnectionPage = loadable(
+  async () => (await import('@/routes/settings/sso/sso-connection-page')).SsoConnectionPage,
 );
-const RolesPanel = lazy(async () =>
-  import('@/routes/settings/roles-panel').then((module) => ({ default: module.RolesPanel })),
+const SsoPage = loadable(async () => (await import('@/routes/settings/sso/sso-page')).SsoPage);
+const SsoRolesPage = loadable(
+  async () => (await import('@/routes/settings/sso/sso-roles-page')).SsoRolesPage,
 );
-const SsoAccessPage = lazy(async () =>
-  import('@/routes/settings/sso/sso-access-page').then((module) => ({
-    default: module.SsoAccessPage,
-  })),
+const SsoWizardPage = loadable(
+  async () => (await import('@/routes/settings/sso/wizard/sso-wizard-page')).SsoWizardPage,
 );
-const LogsPage = lazy(async () =>
-  import('@/routes/settings/logs/logs-page').then((module) => ({ default: module.LogsPage })),
+const SettingsLayout = loadable(
+  async () => (await import('@/routes/settings/settings-layout')).SettingsLayout,
 );
-const LogSettingsPage = lazy(async () =>
-  import('@/routes/settings/logs/log-settings-page').then((module) => ({
-    default: module.LogSettingsPage,
-  })),
+const SoftwareSettings = loadable(
+  async () => (await import('@/routes/settings/software-settings')).SoftwareSettings,
 );
-const AuditPage = lazy(async () =>
-  import('@/routes/settings/audit/audit-page').then((module) => ({ default: module.AuditPage })),
+const SystemMonitor = loadable(
+  async () => (await import('@/routes/settings/system-monitor')).SystemMonitor,
 );
-const SsoActivityPage = lazy(async () =>
-  import('@/routes/settings/sso/sso-activity-page').then((module) => ({
-    default: module.SsoActivityPage,
-  })),
+const WebhookCalls = loadable(
+  async () => (await import('@/routes/settings/webhooks-settings')).WebhookCalls,
 );
-const SsoConnectionPage = lazy(async () =>
-  import('@/routes/settings/sso/sso-connection-page').then((module) => ({
-    default: module.SsoConnectionPage,
-  })),
+const FirewallPage = loadable(
+  async () => (await import('@/routes/firewall/firewall-page')).FirewallPage,
 );
-const SsoPage = lazy(async () =>
-  import('@/routes/settings/sso/sso-page').then((module) => ({ default: module.SsoPage })),
+const AddressesPage = loadable(
+  async () => (await import('@/routes/firewall/addresses-page')).AddressesPage,
 );
-const SsoRolesPage = lazy(async () =>
-  import('@/routes/settings/sso/sso-roles-page').then((module) => ({
-    default: module.SsoRolesPage,
-  })),
+const RequestsPage = loadable(
+  async () => (await import('@/routes/firewall/requests-page')).RequestsPage,
 );
-const SsoWizardPage = lazy(async () =>
-  import('@/routes/settings/sso/wizard/sso-wizard-page').then((module) => ({
-    default: module.SsoWizardPage,
-  })),
+const FirewallSettings = loadable(
+  async () => (await import('@/routes/settings/firewall-settings')).FirewallSettings,
 );
-const SettingsLayout = lazy(async () =>
-  import('@/routes/settings/settings-layout').then((module) => ({
-    default: module.SettingsLayout,
-  })),
-);
-const SoftwareSettings = lazy(async () =>
-  import('@/routes/settings/software-settings').then((module) => ({
-    default: module.SoftwareSettings,
-  })),
-);
-const SystemMonitor = lazy(async () =>
-  import('@/routes/settings/system-monitor').then((module) => ({ default: module.SystemMonitor })),
-);
-const WebhookCalls = lazy(async () =>
-  import('@/routes/settings/webhooks-settings').then((module) => ({
-    default: module.WebhookCalls,
-  })),
-);
-const FirewallPage = lazy(async () =>
-  import('@/routes/firewall/firewall-page').then((module) => ({ default: module.FirewallPage })),
-);
-const AddressesPage = lazy(async () =>
-  import('@/routes/firewall/addresses-page').then((module) => ({ default: module.AddressesPage })),
-);
-const RequestsPage = lazy(async () =>
-  import('@/routes/firewall/requests-page').then((module) => ({ default: module.RequestsPage })),
-);
-const FirewallSettings = lazy(async () =>
-  import('@/routes/settings/firewall-settings').then((module) => ({
-    default: module.FirewallSettings,
-  })),
-);
-const WebhooksSettings = lazy(async () =>
-  import('@/routes/settings/webhooks-settings').then((module) => ({
-    default: module.WebhooksSettings,
-  })),
+const WebhooksSettings = loadable(
+  async () => (await import('@/routes/settings/webhooks-settings')).WebhooksSettings,
 );
 
 /** A status that means nobody is signed in yet. */
@@ -491,7 +407,7 @@ export function SessionRoutes() {
   // What is drawn below is drawn again whole when the language changes, keyed by it: a label
   // worked out once and kept - in a memo, a table, a query's selection - cannot then stay in the
   // language before. This component itself is not, so the session is not decided twice.
-  const { t, i18n } = useTranslation();
+  const { i18n } = useTranslation();
 
   // The account the first run made signs in at once; its last screen stays until somebody comes in.
   const shown: SessionStatus = firstRun === null ? status : 'setup-required';
@@ -538,483 +454,498 @@ export function SessionRoutes() {
     );
   }
 
-  return (
-    <Routes key={i18n.language}>
-      <Route element={<Shell />}>
-        <Route index element={<Navigate to={DEFAULT_DESTINATION} replace />} />
-        <Route path="/dashboards" element={<DashboardPage />} />
-        <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
-        <Route
-          path="/calendar"
-          element={
-            <RequiresPermission permission="calendar:read" section={t('nav.calendar', 'Calendar')}>
-              <CalendarPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/calendar/settings"
-          element={
-            <RequiresPermission permission="calendar:read" section={t('nav.calendar', 'Calendar')}>
-              <CalendarSettingsPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/configuration/dashboards"
-          element={
-            <RequiresPermission
-              permission="dashboard:manage"
-              section={t('nav.dashboards', 'Dashboards')}
-            >
-              <DashboardsManagePage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/configuration/dashboards/:dashboardId/edit"
-          element={
-            <RequiresPermission
-              permission="dashboard:manage"
-              section={t('nav.dashboards', 'Dashboards')}
-            >
-              <DashboardEditorPage />
-            </RequiresPermission>
-          }
-        />
-        {/* The editor opens over the list, which stays mounted under it (AT1). */}
-        <Route path="/automations" element={<AutomationsPage />}>
-          <Route path="new" element={<TreeEditorPage />} />
-          <Route path=":automationId" element={<TreeEditorPage />} />
-        </Route>
-        <Route path="/scenes" element={<ScenesPage />} />
-        <Route path="/scenes/new" element={<SceneEditorPage />} />
-        <Route path="/scenes/:sceneId" element={<SceneEditorPage />} />
-        <Route path="/devices" element={<DevicesPage />} />
-        <Route path="/devices/:deviceId" element={<DevicePage />} />
-        <Route path="/aliases" element={<AliasesPage />} />
-        <Route path="/aliases/new" element={<AliasesPage isCreating />} />
-        <Route path="/aliases/:aliasId" element={<AliasPage />} />
-        <Route
-          path="/tags"
-          element={
-            <RequiresPermission permission="tag:read" section={t('nav.tags', 'Tags')}>
-              <TagsPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/areas"
-          element={
-            <RequiresPermission permission="area:read" section={t('nav.areas', 'Areas')}>
-              <AreasPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/integrations"
-          element={
-            <RequiresPermission
-              permission="integration:read"
-              section={t('nav.integrations', 'Integrations')}
-            >
-              <IntegrationsPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/integrations/:vendorId"
-          element={
-            <RequiresPermission
-              permission="integration:read"
-              section={t('nav.integrations', 'Integrations')}
-            >
-              <VendorPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <BrokersPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers/matter"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <MatterBrokerPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers/mqtt"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <MqttBrokerPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers/modbus"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <ModbusBrokerPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers/modbus/templates/:templateId"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <ModbusTemplatePage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers/infrared"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <InfraredBrokerPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers/infrared/remotes/:remoteId"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <InfraredRemotePage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers/serial"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <SerialBrokerPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers/bluetooth"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <BluetoothBrokerPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/brokers/thread"
-          element={
-            <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
-              <ThreadBrokerPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/packages"
-          element={
-            <RequiresPermission permission="package:read" section={t('nav.packages', 'Packages')}>
-              <PackagesPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/packages/:packageId"
-          element={
-            <RequiresPermission permission="package:read" section={t('nav.packages', 'Packages')}>
-              <PackagePage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/packages/:packageId/app/*"
-          element={
-            <RequiresPermission permission="package:read" section={t('nav.packages', 'Packages')}>
-              <PackageAppPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/containers"
-          element={
-            <RequiresPermission
-              permission="container:read"
-              section={t('nav.containers', 'Containers')}
-            >
-              <ContainersPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/containers/compose/:project"
-          element={
-            <RequiresPermission
-              permission="container:read"
-              section={t('nav.containers', 'Containers')}
-            >
-              <ComposePage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/containers/:name"
-          element={
-            <RequiresPermission
-              permission="container:read"
-              section={t('nav.containers', 'Containers')}
-            >
-              <ContainerPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/firewall"
-          element={
-            <RequiresPermission permission="firewall:read" section={t('nav.firewall', 'Firewall')}>
-              <FirewallPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/firewall/addresses"
-          element={
-            <RequiresPermission permission="firewall:read" section={t('nav.firewall', 'Firewall')}>
-              <AddressesPage />
-            </RequiresPermission>
-          }
-        />
-        <Route
-          path="/firewall/addresses/:ip"
-          element={
-            <RequiresPermission permission="firewall:read" section={t('nav.firewall', 'Firewall')}>
-              <RequestsPage />
-            </RequiresPermission>
-          }
-        />
+  return <Pages key={i18n.language} />;
+}
 
-        <Route path="/settings" element={<SettingsLayout />}>
-          <Route index element={<Navigate to={DEFAULT_SETTINGS_PAGE} replace />} />
-          <Route path="account" element={<AccountSettings />} />
-          <Route path="interface" element={<InterfaceSettings />} />
-          <Route
-            path="people/users"
-            element={
-              <RequiresPermission
-                permission="user:read"
-                section={t('settings.sections.users', 'Users')}
-              >
-                <PeoplePanel />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="people/users/approvals"
-            element={
-              <RequiresOwner section={t('people.approvals.title', 'Approvals')}>
-                <ApprovalsQueuePage />
-              </RequiresOwner>
-            }
-          />
-          <Route
-            path="people/users/declined"
-            element={
-              <RequiresOwner section={t('people.declined.title', 'Declined')}>
-                <DeclinedPage />
-              </RequiresOwner>
-            }
-          />
-          <Route
-            path="people/users/:userId"
-            element={
-              <RequiresPermission
-                permission="user:read"
-                section={t('settings.sections.users', 'Users')}
-              >
-                <PersonDetailPage />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="people/roles"
-            element={
-              <RequiresPermission
-                permission="user:read"
-                section={t('settings.sections.roles', 'Roles')}
-              >
-                <RolesPanel />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="people/audit"
-            element={
-              <RequiresPermission permission="audit:read" section={t('audit.title', 'Audit trail')}>
-                <AuditPage />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="people/sso"
-            element={
-              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
-                <SsoPage />
-              </RequiresOwner>
-            }
-          />
-          <Route
-            path="people/sso/setup"
-            element={
-              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
-                <SsoWizardPage />
-              </RequiresOwner>
-            }
-          />
-          <Route
-            path="people/sso/connection"
-            element={
-              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
-                <SsoConnectionPage />
-              </RequiresOwner>
-            }
-          />
-          <Route
-            path="people/sso/access"
-            element={
-              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
-                <SsoAccessPage />
-              </RequiresOwner>
-            }
-          />
-          <Route
-            path="people/sso/roles"
-            element={
-              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
-                <SsoRolesPage />
-              </RequiresOwner>
-            }
-          />
-          <Route
-            path="people/sso/activity"
-            element={
-              <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
-                <SsoActivityPage />
-              </RequiresOwner>
-            }
-          />
-          <Route
-            path="system/monitor"
-            element={
-              <RequiresPermission
-                permission="system:read"
-                section={t('settings.sections.monitor', 'Monitor')}
-              >
-                <SystemMonitor />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="system/logs"
-            element={
-              <RequiresPermission permission="logs:read" section={t('logs.title', 'Logs')}>
-                <LogsPage />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="system/logs/settings"
-            element={
-              <RequiresPermission
-                permission="settings:read"
-                section={t('logs.settings.title', 'Log settings')}
-              >
-                <LogSettingsPage />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="system/software"
-            element={
-              <RequiresPermission
-                permission="system:read"
-                section={t('settings.sections.software', 'Software')}
-              >
-                <SoftwareSettings />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="system/backup"
-            element={
-              <RequiresPermission
-                permission="settings:read"
-                section={t('settings.sections.backup', 'Backup')}
-              >
-                <BackupSettings />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="data/retention"
-            element={
-              <RequiresPermission
-                permission="settings:read"
-                section={t('settings.sections.retention', 'Retention')}
-              >
-                <DataAndRetention />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="network/webhooks"
-            element={
-              <RequiresPermission
-                permission="settings:read"
-                section={t('settings.sections.webhooks', 'Webhooks')}
-              >
-                <WebhooksSettings />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="network/firewall"
-            element={
-              <RequiresPermission
-                permission="firewall:read"
-                section={t('settings.sections.firewall', 'Firewall')}
-              >
-                <FirewallSettings />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="network/webhooks/calls"
-            element={
-              <RequiresPermission
-                permission="settings:read"
-                section={t('settings.sections.webhooks', 'Webhooks')}
-              >
-                <WebhookCalls />
-              </RequiresPermission>
-            }
-          />
-          <Route
-            path="customise/icons"
-            element={
-              <RequiresPermission
-                permission="settings:read"
-                section={t('settings.sections.icons', 'Icons')}
-              >
-                <IconsPanel />
-              </RequiresPermission>
-            }
-          />
-          <Route path="*" element={<Navigate to={DEFAULT_SETTINGS_PAGE} replace />} />
-        </Route>
-        <Route path="*" element={<PagePlaceholder />} />
+/**
+ * Every page, in the shell, at its address.
+ *
+ * @returns The page the address names.
+ */
+function Pages() {
+  const { t } = useTranslation();
+  const pages = (
+    <Route element={<Shell />}>
+      <Route index element={<Navigate to={DEFAULT_DESTINATION} replace />} />
+      <Route path="/dashboards" element={<DashboardPage />} />
+      <Route path="/dashboards/:dashboardId" element={<DashboardPage />} />
+      <Route
+        path="/calendar"
+        element={
+          <RequiresPermission permission="calendar:read" section={t('nav.calendar', 'Calendar')}>
+            <CalendarPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/calendar/settings"
+        element={
+          <RequiresPermission permission="calendar:read" section={t('nav.calendar', 'Calendar')}>
+            <CalendarSettingsPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/configuration/dashboards"
+        element={
+          <RequiresPermission
+            permission="dashboard:manage"
+            section={t('nav.dashboards', 'Dashboards')}
+          >
+            <DashboardsManagePage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/configuration/dashboards/:dashboardId/edit"
+        element={
+          <RequiresPermission
+            permission="dashboard:manage"
+            section={t('nav.dashboards', 'Dashboards')}
+          >
+            <DashboardEditorPage />
+          </RequiresPermission>
+        }
+      />
+      {/* The editor opens over the list, which stays mounted under it (AT1). */}
+      <Route path="/automations" element={<AutomationsPage />}>
+        <Route path="new" element={<TreeEditorPage />} />
+        <Route path=":automationId" element={<TreeEditorPage />} />
       </Route>
-    </Routes>
+      <Route path="/scenes" element={<ScenesPage />} />
+      <Route path="/scenes/new" element={<SceneEditorPage />} />
+      <Route path="/scenes/:sceneId" element={<SceneEditorPage />} />
+      <Route path="/devices" element={<DevicesPage />} />
+      <Route path="/devices/:deviceId" element={<DevicePage />} />
+      <Route path="/aliases" element={<AliasesPage />} />
+      <Route path="/aliases/new" element={<AliasesPage isCreating />} />
+      <Route path="/aliases/:aliasId" element={<AliasPage />} />
+      <Route
+        path="/tags"
+        element={
+          <RequiresPermission permission="tag:read" section={t('nav.tags', 'Tags')}>
+            <TagsPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/areas"
+        element={
+          <RequiresPermission permission="area:read" section={t('nav.areas', 'Areas')}>
+            <AreasPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/integrations"
+        element={
+          <RequiresPermission
+            permission="integration:read"
+            section={t('nav.integrations', 'Integrations')}
+          >
+            <IntegrationsPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/integrations/:vendorId"
+        element={
+          <RequiresPermission
+            permission="integration:read"
+            section={t('nav.integrations', 'Integrations')}
+          >
+            <VendorPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <BrokersPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers/matter"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <MatterBrokerPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers/mqtt"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <MqttBrokerPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers/modbus"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <ModbusBrokerPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers/modbus/templates/:templateId"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <ModbusTemplatePage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers/infrared"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <InfraredBrokerPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers/infrared/remotes/:remoteId"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <InfraredRemotePage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers/serial"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <SerialBrokerPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers/bluetooth"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <BluetoothBrokerPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/brokers/thread"
+        element={
+          <RequiresPermission permission="device:read" section={t('nav.brokers', 'Brokers')}>
+            <ThreadBrokerPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/packages"
+        element={
+          <RequiresPermission permission="package:read" section={t('nav.packages', 'Packages')}>
+            <PackagesPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/packages/:packageId"
+        element={
+          <RequiresPermission permission="package:read" section={t('nav.packages', 'Packages')}>
+            <PackagePage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/packages/:packageId/app/*"
+        element={
+          <RequiresPermission permission="package:read" section={t('nav.packages', 'Packages')}>
+            <PackageAppPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/containers"
+        element={
+          <RequiresPermission
+            permission="container:read"
+            section={t('nav.containers', 'Containers')}
+          >
+            <ContainersPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/containers/compose/:project"
+        element={
+          <RequiresPermission
+            permission="container:read"
+            section={t('nav.containers', 'Containers')}
+          >
+            <ComposePage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/containers/:name"
+        element={
+          <RequiresPermission
+            permission="container:read"
+            section={t('nav.containers', 'Containers')}
+          >
+            <ContainerPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/firewall"
+        element={
+          <RequiresPermission permission="firewall:read" section={t('nav.firewall', 'Firewall')}>
+            <FirewallPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/firewall/addresses"
+        element={
+          <RequiresPermission permission="firewall:read" section={t('nav.firewall', 'Firewall')}>
+            <AddressesPage />
+          </RequiresPermission>
+        }
+      />
+      <Route
+        path="/firewall/addresses/:ip"
+        element={
+          <RequiresPermission permission="firewall:read" section={t('nav.firewall', 'Firewall')}>
+            <RequestsPage />
+          </RequiresPermission>
+        }
+      />
+
+      <Route path="/settings" element={<SettingsLayout />}>
+        <Route index element={<Navigate to={DEFAULT_SETTINGS_PAGE} replace />} />
+        <Route path="account" element={<AccountSettings />} />
+        <Route path="interface" element={<InterfaceSettings />} />
+        <Route
+          path="people/users"
+          element={
+            <RequiresPermission
+              permission="user:read"
+              section={t('settings.sections.users', 'Users')}
+            >
+              <PeoplePanel />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="people/users/approvals"
+          element={
+            <RequiresOwner section={t('people.approvals.title', 'Approvals')}>
+              <ApprovalsQueuePage />
+            </RequiresOwner>
+          }
+        />
+        <Route
+          path="people/users/declined"
+          element={
+            <RequiresOwner section={t('people.declined.title', 'Declined')}>
+              <DeclinedPage />
+            </RequiresOwner>
+          }
+        />
+        <Route
+          path="people/users/:userId"
+          element={
+            <RequiresPermission
+              permission="user:read"
+              section={t('settings.sections.users', 'Users')}
+            >
+              <PersonDetailPage />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="people/roles"
+          element={
+            <RequiresPermission
+              permission="user:read"
+              section={t('settings.sections.roles', 'Roles')}
+            >
+              <RolesPanel />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="people/audit"
+          element={
+            <RequiresPermission permission="audit:read" section={t('audit.title', 'Audit trail')}>
+              <AuditPage />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="people/sso"
+          element={
+            <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+              <SsoPage />
+            </RequiresOwner>
+          }
+        />
+        <Route
+          path="people/sso/setup"
+          element={
+            <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+              <SsoWizardPage />
+            </RequiresOwner>
+          }
+        />
+        <Route
+          path="people/sso/connection"
+          element={
+            <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+              <SsoConnectionPage />
+            </RequiresOwner>
+          }
+        />
+        <Route
+          path="people/sso/access"
+          element={
+            <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+              <SsoAccessPage />
+            </RequiresOwner>
+          }
+        />
+        <Route
+          path="people/sso/roles"
+          element={
+            <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+              <SsoRolesPage />
+            </RequiresOwner>
+          }
+        />
+        <Route
+          path="people/sso/activity"
+          element={
+            <RequiresOwner section={t('settings.sso.label', 'Single sign-on')}>
+              <SsoActivityPage />
+            </RequiresOwner>
+          }
+        />
+        <Route
+          path="system/monitor"
+          element={
+            <RequiresPermission
+              permission="system:read"
+              section={t('settings.sections.monitor', 'Monitor')}
+            >
+              <SystemMonitor />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="system/logs"
+          element={
+            <RequiresPermission permission="logs:read" section={t('logs.title', 'Logs')}>
+              <LogsPage />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="system/logs/settings"
+          element={
+            <RequiresPermission
+              permission="settings:read"
+              section={t('logs.settings.title', 'Log settings')}
+            >
+              <LogSettingsPage />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="system/software"
+          element={
+            <RequiresPermission
+              permission="system:read"
+              section={t('settings.sections.software', 'Software')}
+            >
+              <SoftwareSettings />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="system/backup"
+          element={
+            <RequiresPermission
+              permission="settings:read"
+              section={t('settings.sections.backup', 'Backup')}
+            >
+              <BackupSettings />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="data/retention"
+          element={
+            <RequiresPermission
+              permission="settings:read"
+              section={t('settings.sections.retention', 'Retention')}
+            >
+              <DataAndRetention />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="network/webhooks"
+          element={
+            <RequiresPermission
+              permission="settings:read"
+              section={t('settings.sections.webhooks', 'Webhooks')}
+            >
+              <WebhooksSettings />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="network/firewall"
+          element={
+            <RequiresPermission
+              permission="firewall:read"
+              section={t('settings.sections.firewall', 'Firewall')}
+            >
+              <FirewallSettings />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="network/webhooks/calls"
+          element={
+            <RequiresPermission
+              permission="settings:read"
+              section={t('settings.sections.webhooks', 'Webhooks')}
+            >
+              <WebhookCalls />
+            </RequiresPermission>
+          }
+        />
+        <Route
+          path="customise/icons"
+          element={
+            <RequiresPermission
+              permission="settings:read"
+              section={t('settings.sections.icons', 'Icons')}
+            >
+              <IconsPanel />
+            </RequiresPermission>
+          }
+        />
+        <Route path="*" element={<Navigate to={DEFAULT_SETTINGS_PAGE} replace />} />
+      </Route>
+      <Route path="*" element={<PagePlaceholder />} />
+    </Route>
   );
+
+  // Asked which page an address opens before it is opened, to read it ahead.
+  useEffect(() => {
+    knowPages(pages);
+  });
+
+  return <Routes>{pages}</Routes>;
 }

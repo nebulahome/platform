@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate, useParams } from 'react-router';
 
 import type { DashboardView } from '@nebulahome/contracts';
-import { AppIcon, Button, EmptyState } from '@nebulahome/ui';
+import { AppIcon, Button, DetailPlaceholder, EmptyState, Loading } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { DASHBOARD_QUERY_KEYS, fetchDashboards } from '@/dashboard/api';
@@ -106,15 +106,16 @@ export function DashboardPage() {
         : read,
     [read, canManage, current, navigate],
   );
+  const managePath =
+    current === undefined
+      ? DASHBOARDS_CONFIGURATION_PATH
+      : `${DASHBOARDS_CONFIGURATION_PATH}/${current.id}/edit`;
   const manageLink = canManage ? (
     <Button
       variant="ghost"
+      data-opens={managePath}
       onClick={() => {
-        void navigate(
-          current === undefined
-            ? DASHBOARDS_CONFIGURATION_PATH
-            : `${DASHBOARDS_CONFIGURATION_PATH}/${current.id}/edit`,
-        );
+        void navigate(managePath);
       }}
     >
       <AppIcon id="pencil" size={14} />
@@ -124,14 +125,14 @@ export function DashboardPage() {
     </Button>
   ) : undefined;
 
-  if (dashboards.isPending || dashboards.error !== null) {
+  if (dashboards.data === undefined) {
     return (
       <Frame>
-        <PageMessage>
-          {dashboards.error === null
-            ? t('dashboard.dashboard.reading', 'Reading…')
-            : toMessage(dashboards.error)}
-        </PageMessage>
+        {dashboards.error === null ? (
+          <Loading size="page" />
+        ) : (
+          <DetailPlaceholder isProblem>{toMessage(dashboards.error)}</DetailPlaceholder>
+        )}
       </Frame>
     );
   }
@@ -271,11 +272,13 @@ function OpenDashboard(props: OpenDashboardProps) {
       tools={tools}
     >
       {dashboard.layout.cards.length === 0 ? (
-        <PageMessage>
+        <DetailPlaceholder>
           {t('dashboard.dashboard.nothingOnNameYet', 'Nothing on {{name}} yet.', {
             name: dashboard.name,
           })}
-        </PageMessage>
+        </DetailPlaceholder>
+      ) : data.isPending ? (
+        <Loading size="page" />
       ) : (
         <DashboardGrid layout={dashboard.layout} data={data} editor={null} />
       )}
@@ -325,34 +328,6 @@ export function Frame(props: FrameProps) {
       {/* The scrollbar's room kept whether or not it is drawn: the grid is measured from this
           width, and a scrollbar appearing would narrow it and slide every card. */}
       <div className="page-scroll flex min-h-0 grow flex-col pt-5 pb-7">{children}</div>
-    </div>
-  );
-}
-
-/** What a message in place of the grid needs. */
-type PageMessageProps = {
-  readonly children: ReactNode;
-
-  /** What the person can do about it. */
-  readonly action?: ReactNode;
-};
-
-/**
- * Renders what the page says where the grid would be: still reading, nothing yet, or a failure.
- *
- * @param props - See {@link PageMessageProps}.
- * @returns The message.
- */
-export function PageMessage(props: PageMessageProps) {
-  const { children, action } = props;
-
-  return (
-    <div
-      role="status"
-      className="flex flex-col items-center gap-4 rounded-panel border border-dashed border-border-strong px-6 py-10 text-center"
-    >
-      <p className="mx-auto max-w-md text-ui text-foreground-muted">{children}</p>
-      {action}
     </div>
   );
 }

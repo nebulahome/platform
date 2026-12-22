@@ -8,14 +8,14 @@
 import { useTranslation } from 'react-i18next';
 
 import type { StateHistoryPoint } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Loading, type UiIconId } from '@nebulahome/ui';
 
 import { humanise } from '@/lib/command-choices';
 import { clockText, shortTime } from '@/lib/format-time';
 import { paramsOf } from '@/library/entity-control';
 import { durationText } from '@/library/history-stats';
 import { HistoryCard } from '@/routes/library/entity/sheet/bodies/sensor-body';
-import { ChartLoading, MarkChart } from '@/routes/library/entity/sheet/charts';
+import { MarkChart } from '@/routes/library/entity/sheet/charts';
 import { axisLabels, timesText } from '@/routes/library/entity/sheet/history';
 import { EndLabels, MonoLabel } from '@/routes/library/entity/sheet/parts/sheet-parts';
 import { SHEET_RANGES, type SheetBodyProps } from '@/routes/library/entity/sheet/sheet-types';
@@ -147,7 +147,7 @@ export function EventBody(props: SheetBodyProps) {
       </div>
       <HistoryCard range={history.range} ranges={SHEET_RANGES} onRange={history.onRange}>
         {history.isLoading === true ? (
-          <ChartLoading className="h-10" />
+          <Loading size="line" className="flex h-10 justify-center" />
         ) : (
           <MarkChart
             key={history.range}

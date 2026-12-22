@@ -26,6 +26,7 @@ import {
   ConfirmDialog,
   FormMessage,
   IconWell,
+  Loading,
   Note,
   Pill,
   Segmented,
@@ -39,6 +40,7 @@ import { useSession } from '@/auth/session-store';
 import { Avatar } from '@/components/avatar';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { roleDescription, roleName } from '@/lib/role-names';
 import { signalled } from '@/lib/signalled';
 import {
@@ -244,13 +246,13 @@ export function PersonDetailPage() {
       <SettingsPage
         path="/settings/people/users"
         sub={{
-          title: t('people.detail.loadingTitle', 'Account'),
-          description: t('people.detail.loadingSubtitle', 'Loading account details…'),
+          title:
+            usersQuery.data?.find((person) => person.id === userId)?.displayName ??
+            t('people.detail.loadingTitle', 'Account'),
+          description: '',
         }}
       >
-        <p className="py-8 text-center text-ui-sm text-foreground-subtle">
-          {t('people.loading', 'Loading…')}
-        </p>
+        <Loading size="page" />
       </SettingsPage>
     );
   }
@@ -271,13 +273,16 @@ export function PersonDetailPage() {
 
   const user = userQuery.data;
   const roles = rolesQuery.data ?? [];
-  const allUsers = usersQuery.data ?? [];
   const providerLabel = providerLabelOf(
     overviewQuery.data,
     t('settings.sso.defaultProvider', 'Identity provider'),
   );
   const providerKind = overviewQuery.data?.provider?.kind ?? null;
-  const hybridEnabled = overviewQuery.data?.provider?.allowLocalCredentials === true;
+  // The house's policy, which only the owner may read; undefined while nobody can say.
+  const hybridEnabled =
+    overviewQuery.data === undefined
+      ? undefined
+      : overviewQuery.data.provider?.allowLocalCredentials === true;
 
   const source = userSignInSource(user);
   const isSso = isSsoUser(user);
@@ -313,7 +318,7 @@ export function PersonDetailPage() {
   const profileChanged =
     (trimmedDraftName !== '' && trimmedDraftName !== user.displayName) ||
     trimmedDraftEmail !== (user.email ?? '');
-  const selfSessions = selfSessionsQuery.data ?? [];
+  const selfSessions = selfSessionsQuery.data;
 
   /** Confirms and removes a hybrid SSO user's local backup password. */
   const handleRemoveHybridPassword = (): void => {
@@ -598,12 +603,17 @@ export function PersonDetailPage() {
                     'Backup password blocked while this account is turned off.',
                   )
               : source === 'sso'
-                ? hybridEnabled
-                  ? t(
-                      'people.detail.hybridNotSetNote',
-                      'Not set · can be added in Account & security after a fresh SSO sign-in.',
-                    )
-                  : t('people.detail.hybridDisabledNote', 'Disabled by house SSO password policy.')
+                ? hybridEnabled === undefined
+                  ? undefined
+                  : hybridEnabled
+                    ? t(
+                        'people.detail.hybridNotSetNote',
+                        'Not set · can be added in Account & security after a fresh SSO sign-in.',
+                      )
+                    : t(
+                        'people.detail.hybridDisabledNote',
+                        'Disabled by house SSO password policy.',
+                      )
                 : isTargetOwner
                   ? t(
                       'people.detail.ownerPwNote',
@@ -619,11 +629,13 @@ export function PersonDetailPage() {
           control={
             <>
               {source === 'sso' ? (
-                <Chip size="small" tone="quiet">
-                  {hybridEnabled
-                    ? t('people.detail.notSetPill', 'Not set')
-                    : t('settings.people.disabled', 'Disabled')}
-                </Chip>
+                hybridEnabled === undefined ? null : (
+                  <Chip size="small" tone="quiet">
+                    {hybridEnabled
+                      ? t('people.detail.notSetPill', 'Not set')
+                      : t('settings.people.disabled', 'Disabled')}
+                  </Chip>
+                )
               ) : isOffDir ? (
                 <Pill size="small" tone="warning">
                   {t('people.detail.blockedPill', 'Blocked')}
@@ -792,6 +804,8 @@ export function PersonDetailPage() {
               <SelectField
                 label={t('settings.people.role', 'Role')}
                 isLabelHidden
+                // A group of the provider may be what decides it: not known yet.
+                disabled={isWaiting(rolesQuery, overviewQuery, ssoRolesQuery)}
                 value={user.role}
                 options={roles.map((entry) => ({
                   value: entry.key,
@@ -926,7 +940,7 @@ export function PersonDetailPage() {
               </IconWell>
             }
             title={
-              isSelf
+              isSelf && selfSessions !== undefined
                 ? t('people.detail.devicesSignedIn', {
                     count: selfSessions.length,
                     defaultValue_one: '{{count}} device signed in',
@@ -1087,7 +1101,7 @@ export function PersonDetailPage() {
       <TransferAutomationsModal
         isOpen={modal === 'transfer-paused'}
         user={user}
-        candidates={allUsers}
+        candidates={usersQuery}
         scope="paused"
         automationCount={pausedCount}
         onClose={() => {
@@ -1098,7 +1112,7 @@ export function PersonDetailPage() {
       <TransferAutomationsModal
         isOpen={modal === 'transfer-all'}
         user={user}
-        candidates={allUsers}
+        candidates={usersQuery}
         scope="all"
         automationCount={activeAutomationCount}
         onClose={() => {
@@ -1109,7 +1123,7 @@ export function PersonDetailPage() {
       <MergeUserModal
         isOpen={modal === 'merge'}
         user={user}
-        candidates={allUsers}
+        candidates={usersQuery}
         providerLabel={providerLabel}
         confirm={confirm}
         onClose={() => {

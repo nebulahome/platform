@@ -63,6 +63,9 @@ export type EnergyModel = {
 
   /** Whether any of the card's meters has a past this person may read. */
   readonly canReadDay: boolean;
+
+  /** Whether a meter's day could not be read, so the day's figures will not come. */
+  readonly hasDayFailed: boolean;
 };
 
 /**
@@ -223,5 +226,6 @@ export function useEnergy(
         )
       : undefined,
     canReadDay: readable.length > 0,
+    hasDayFailed: days.some((day) => day.data === undefined && day.isError),
   };
 }

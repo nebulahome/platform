@@ -11,7 +11,7 @@
  */
 
 /** The version of the contract the SDKs' forwarders are written against: `<major>.<minor>`. */
-export const UI_CONTRACT_VERSION = '2.2';
+export const UI_CONTRACT_VERSION = '2.3';
 
 /**
  * The first version of this major: what every member lent from the start needs. A member added
@@ -27,7 +27,7 @@ export const UI_COMPONENTS_MODULE = '@nebulahome/ui/components@2';
 
 /** What the interface puts on `globalThis`. */
 export type NebulaGlobal = {
-  /** The contract version the interface implements, `2.2`. */
+  /** The contract version the interface implements, `2.3`. */
   readonly contract: string;
 
   /** What it lends, by module key: React, its DOM renderer and JSX runtime, and the contract's. */

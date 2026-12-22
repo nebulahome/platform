@@ -12,6 +12,7 @@ import type { FirewallAddressDetail } from '@nebulahome/contracts';
 import { AppIcon, Button, Modal, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { FIREWALL_QUERY_KEYS, fetchFirewallAddress } from '@/firewall/api';
 import { shortAddress } from '@/firewall/firewall-text';
 import { toMessage } from '@/lib/error-message';
@@ -157,12 +158,12 @@ function AddressDialog(props: { readonly address: string; readonly onClose: () =
     queryFn: async ({ signal }) => fetchFirewallAddress(props.address, signal),
     refetchInterval: 15_000,
   });
-  const detail = query.data;
+  const known = query.data;
 
-  if (detail !== undefined && isBlocking) {
+  if (known !== undefined && isBlocking) {
     return (
       <BlockDialog
-        detail={detail}
+        detail={known}
         onClose={() => {
           setBlocking(false);
         }}
@@ -170,7 +171,7 @@ function AddressDialog(props: { readonly address: string; readonly onClose: () =
     );
   }
 
-  const isStopped = detail?.status.state === 'rule' || detail?.status.state === 'auto';
+  const isStopped = known?.status.state === 'rule' || known?.status.state === 'auto';
   return (
     <Modal
       isOpen
@@ -185,11 +186,14 @@ function AddressDialog(props: { readonly address: string; readonly onClose: () =
               : 'inline-flex size-11 items-center justify-center rounded-tile bg-primary/12 text-primary'
           }
         >
-          <AppIcon id={isStopped ? 'shield-x' : 'shield-check'} className="size-5" />
+          <AppIcon
+            id={known === undefined ? 'shield' : isStopped ? 'shield-x' : 'shield-check'}
+            className="size-5"
+          />
         </span>
       }
       title={shortAddress(props.address)}
-      description={detail === undefined ? '' : addressFacts(detail)}
+      description={known === undefined ? '' : addressFacts(known)}
       footer={
         <div className="flex w-full items-center justify-between gap-3">
           <Button
@@ -207,112 +211,111 @@ function AddressDialog(props: { readonly address: string; readonly onClose: () =
         </div>
       }
     >
-      {query.error === null || detail !== undefined ? null : (
-        <p className="text-ui-sm text-danger">{toMessage(query.error)}</p>
-      )}
-      {detail === undefined ? null : (
-        <div className="flex flex-col gap-5">
-          <AddressStatusCard
-            detail={detail}
-            canWrite={can('firewall:write')}
-            onBlock={() => {
-              setBlocking(true);
-            }}
-          />
+      <Loaded query={query}>
+        {(detail) => (
+          <div className="flex flex-col gap-5">
+            <AddressStatusCard
+              detail={detail}
+              canWrite={can('firewall:write')}
+              onBlock={() => {
+                setBlocking(true);
+              }}
+            />
 
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <Fact
-              label={t('firewall.address.firstSeen', 'First seen')}
-              value={detail.firstAt === null ? '–' : clockText(detail.firstAt)}
-              {...(detail.firstAt === null ? {} : { sub: relativeTime(detail.firstAt) })}
-            />
-            <Fact
-              label={t('firewall.address.lastSeen', 'Last seen')}
-              value={detail.lastAt === null ? '–' : relativeTime(detail.lastAt)}
-            />
-            <Fact
-              label={t('firewall.address.requests', 'Requests')}
-              value={shortCount(detail.requests)}
-              sub={t('firewall.address.stoppedCount', '{{n}} stopped', {
-                n: shortCount(detail.stopped),
-              })}
-            />
-            <Fact
-              label={t('firewall.address.ports', 'Ports')}
-              value={detail.ports.length === 0 ? '–' : detail.ports.join(' · ')}
-            />
-          </div>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              <Fact
+                label={t('firewall.address.firstSeen', 'First seen')}
+                value={detail.firstAt === null ? '–' : clockText(detail.firstAt)}
+                {...(detail.firstAt === null ? {} : { sub: relativeTime(detail.firstAt) })}
+              />
+              <Fact
+                label={t('firewall.address.lastSeen', 'Last seen')}
+                value={detail.lastAt === null ? '–' : relativeTime(detail.lastAt)}
+              />
+              <Fact
+                label={t('firewall.address.requests', 'Requests')}
+                value={shortCount(detail.requests)}
+                sub={t('firewall.address.stoppedCount', '{{n}} stopped', {
+                  n: shortCount(detail.stopped),
+                })}
+              />
+              <Fact
+                label={t('firewall.address.ports', 'Ports')}
+                value={detail.ports.length === 0 ? '–' : detail.ports.join(' · ')}
+              />
+            </div>
 
-          <div className="flex flex-col gap-2">
-            <span className="text-ui-sm text-foreground-muted">
-              {t('firewall.address.bars', 'Every 5 minutes, the last 2 hours')}
-            </span>
-            <AddressBars bars={detail.bars} />
-          </div>
+            <div className="flex flex-col gap-2">
+              <span className="text-ui-sm text-foreground-muted">
+                {t('firewall.address.bars', 'Every 5 minutes, the last 2 hours')}
+              </span>
+              <AddressBars bars={detail.bars} />
+            </div>
 
-          <div className="flex flex-col gap-2">
-            <span className="text-ui-sm text-foreground-muted">
-              {t('firewall.address.latest', 'Latest requests')}
-            </span>
-            <div className="overflow-hidden rounded-card border border-border">
-              {detail.latest.length === 0 ? (
-                <p className="m-0 px-4 py-3 text-ui-sm text-foreground-subtle">
-                  {t('firewall.address.noRequests', 'No request to the API in the last 7 days.')}
-                </p>
-              ) : (
-                <div className="divide-y divide-border">
-                  {detail.latest.map((item) => (
-                    <RequestItemLine
-                      key={`${item.kind}-${String(item.time.getTime())}`}
-                      item={item}
-                    />
-                  ))}
-                </div>
-              )}
+            <div className="flex flex-col gap-2">
+              <span className="text-ui-sm text-foreground-muted">
+                {t('firewall.address.latest', 'Latest requests')}
+              </span>
+              <div className="overflow-hidden rounded-card border border-border">
+                {detail.latest.length === 0 ? (
+                  <p className="m-0 px-4 py-3 text-ui-sm text-foreground-subtle">
+                    {t('firewall.address.noRequests', 'No request to the API in the last 7 days.')}
+                  </p>
+                ) : (
+                  <div className="divide-y divide-border">
+                    {detail.latest.map((item) => (
+                      <RequestItemLine
+                        key={`${item.kind}-${String(item.time.getTime())}`}
+                        item={item}
+                      />
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  className="flex w-full items-center gap-2.5 border-t border-border px-4 py-3 text-left text-ui-sm text-primary hover:bg-surface-raised"
+                  onClick={() => {
+                    void navigate(`/firewall/addresses/${encodeURIComponent(detail.remote)}`);
+                  }}
+                >
+                  <AppIcon id="list" className="size-4" />
+                  <span className="flex-1">
+                    {t('firewall.address.allRequests', 'All {{n}} requests', {
+                      n: shortCount(detail.requests + detail.stopped),
+                    })}
+                  </span>
+                  <AppIcon id="chevron-right" className="size-4" />
+                </button>
+              </div>
+            </div>
+
+            {detail.network === null || detail.network.others === 0 ? null : (
               <button
                 type="button"
-                className="flex w-full items-center gap-2.5 border-t border-border px-4 py-3 text-left text-ui-sm text-primary hover:bg-surface-raised"
+                className="flex items-center gap-2.5 rounded-card border border-border px-4 py-3 text-left text-ui-sm text-foreground-muted hover:bg-surface-raised"
                 onClick={() => {
-                  void navigate(`/firewall/addresses/${encodeURIComponent(detail.remote)}`);
+                  if (detail.network !== null) {
+                    void navigate(`/firewall/addresses?asn=${String(detail.network.asn)}`);
+                  }
                 }}
               >
-                <AppIcon id="list" className="size-4" />
+                <AppIcon id="network" className="size-4" />
                 <span className="flex-1">
-                  {t('firewall.address.allRequests', 'All {{n}} requests', {
-                    n: shortCount(detail.requests + detail.stopped),
-                  })}
+                  {t(
+                    'firewall.address.moreOfNetwork',
+                    '{{n}} more addresses of {{org}} tried today',
+                    {
+                      n: detail.network.others,
+                      org: detail.network.org,
+                    },
+                  )}
                 </span>
                 <AppIcon id="chevron-right" className="size-4" />
               </button>
-            </div>
+            )}
           </div>
-
-          {detail.network === null || detail.network.others === 0 ? null : (
-            <button
-              type="button"
-              className="flex items-center gap-2.5 rounded-card border border-border px-4 py-3 text-left text-ui-sm text-foreground-muted hover:bg-surface-raised"
-              onClick={() => {
-                if (detail.network !== null) {
-                  void navigate(`/firewall/addresses?asn=${String(detail.network.asn)}`);
-                }
-              }}
-            >
-              <AppIcon id="network" className="size-4" />
-              <span className="flex-1">
-                {t(
-                  'firewall.address.moreOfNetwork',
-                  '{{n}} more addresses of {{org}} tried today',
-                  {
-                    n: detail.network.others,
-                    org: detail.network.org,
-                  },
-                )}
-              </span>
-              <AppIcon id="chevron-right" className="size-4" />
-            </button>
-          )}
-        </div>
-      )}
+        )}
+      </Loaded>
     </Modal>
   );
 }

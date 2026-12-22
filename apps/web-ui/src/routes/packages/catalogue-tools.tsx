@@ -18,8 +18,8 @@ export type StateFacetProps<TState extends string> = {
   /** The states ticked. */
   readonly chosen: readonly TState[];
 
-  /** How many items are in each state. */
-  readonly counts: ReadonlyMap<TState, number>;
+  /** How many items are in each state; undefined until they are read. */
+  readonly counts: ReadonlyMap<TState, number> | undefined;
 
   /** A state's name. */
   readonly label: (state: TState) => string;
@@ -59,14 +59,14 @@ export function StateFacet<TState extends string>(props: StateFacetProps<TState>
           <Checkbox
             key={state}
             // A state no item is in stays offered, quieter: one may yet get there.
-            className={cn(!counts.has(state) && 'opacity-45')}
+            className={cn(counts?.has(state) === false && 'opacity-45')}
             label={
               <span className="flex items-center gap-2">
                 <span aria-hidden="true" className={cn('size-1.5 rounded-full', dot(state))} />
                 {label(state)}
               </span>
             }
-            count={counts.get(state) ?? 0}
+            {...(counts === undefined ? {} : { count: counts.get(state) ?? 0 })}
             isChecked={chosen.includes(state)}
             onChange={(isChecked) => {
               onToggle(state, isChecked);

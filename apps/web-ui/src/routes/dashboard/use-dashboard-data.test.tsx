@@ -36,6 +36,7 @@ vi.mock('@/routes/library/entity-picker/use-entity-directory', () => ({
     icons: new Map(),
     readings: {},
     isPending: false,
+    isWaiting: false,
     error: null,
   }),
 }));

@@ -32,6 +32,7 @@ import { collator } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { DOCS_LINKS } from '@/lib/docs-links';
 import { relativeTime } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { matchesQuery } from '@/lib/search-text';
 import { signalled } from '@/lib/signalled';
 import { nonDefault, useListState, type ListCodec } from '@/lib/use-list-state';
@@ -306,7 +307,7 @@ export function DashboardsManagePage() {
         }
         // With nothing to search, New dashboard stands alone.
         action={all.length === 0 ? newButton : undefined}
-        isPending={dashboards.isPending}
+        isPending={dashboards.isPending || isWaiting(assignees)}
         error={dashboards.error}
         isEmpty={all.length === 0}
         empty={
@@ -399,6 +400,7 @@ export function DashboardsManagePage() {
                           'Edit the layout of {{name}}',
                           { name: dashboard.name },
                         )}
+                        data-opens={dashboardEditorPath(dashboard.id)}
                         onClick={() => {
                           void navigate(dashboardEditorPath(dashboard.id));
                         }}

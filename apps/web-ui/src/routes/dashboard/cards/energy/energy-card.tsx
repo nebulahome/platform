@@ -10,10 +10,11 @@
  * the house, so the house keeps the height; on the square card in a column beside it, where the
  * card is wide enough.
  */
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { DashboardEnergyCard } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Loading, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
 import { formatEnergy, formatPower, mainSource, type EnergyHeadline } from '@/lib/energy-flow';
@@ -130,7 +131,7 @@ function sceneLabel(model: EnergyModel): string {
 type DayLineProps = {
   readonly icon: UiIconId;
   readonly title: string;
-  readonly detail: string;
+  readonly detail: ReactNode;
 
   /** Whether the figure may take a second line, in the narrow column beside the house. */
   readonly wraps?: boolean;
@@ -221,12 +222,18 @@ export function EnergyCard(props: EnergyCardProps) {
    * @param words - Says the figure, from the day.
    * @returns The line.
    */
-  const dayDetail = (words: (value: NonNullable<typeof today>) => string): string =>
-    today === undefined
-      ? model.canReadDay
-        ? 'Reading…'
-        : t('dashboard.energy.energyCard.needsAccessToHistory', 'Needs access to history')
-      : words(today);
+  const dayDetail = (words: (value: NonNullable<typeof today>) => string): ReactNode =>
+    today === undefined ? (
+      model.hasDayFailed ? (
+        t('library.library.couldNotRead', 'Could not read')
+      ) : model.canReadDay ? (
+        <Loading size="line" />
+      ) : (
+        t('dashboard.energy.energyCard.needsAccessToHistory', 'Needs access to history')
+      )
+    ) : (
+      words(today)
+    );
   const dayLines = (
     <>
       <DayLine

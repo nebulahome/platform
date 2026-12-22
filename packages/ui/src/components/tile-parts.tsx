@@ -9,6 +9,7 @@ import type { UiIconId } from '../icons/ui-set.js';
 import { cn } from '../lib/cn.js';
 
 import { AppIcon } from './app-icon.js';
+import { Spinner } from './spinner.js';
 
 /** What a chip needs. */
 export type TileChipProps = {
@@ -102,16 +103,18 @@ export function TileAction(props: TileActionProps) {
         isLabelShown && 'gap-1.5 pr-2.5 pl-2 text-caption font-medium whitespace-nowrap',
       )}
     >
-      <AppIcon
-        id={isBusy ? 'loader-circle' : icon}
-        size={isLabelShown ? 14 : 15}
-        className={cn(
-          isBusy
-            ? 'animate-spin'
-            : icon === 'plus' &&
-                'transition-transform duration-320 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/add:rotate-90',
-        )}
-      />
+      {isBusy ? (
+        <Spinner size={isLabelShown ? 14 : 15} />
+      ) : (
+        <AppIcon
+          id={icon}
+          size={isLabelShown ? 14 : 15}
+          className={cn(
+            icon === 'plus' &&
+              'transition-transform duration-320 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/add:rotate-90',
+          )}
+        />
+      )}
       {isShortened ? (
         <>
           <span className="max-sm:hidden">{label}</span>

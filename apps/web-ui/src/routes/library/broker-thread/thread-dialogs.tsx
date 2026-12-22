@@ -12,7 +12,7 @@
  * stay on the old one), whether Matter uses it, and the border router's Restart and Remove
  * (confirmed: devices lose their way to the house).
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -26,6 +26,7 @@ import {
   cn,
   GroupLabel,
   IconWell,
+  Loading,
   Modal,
   ModalActions,
   Note,
@@ -39,6 +40,8 @@ import {
 } from '@nebulahome/ui';
 
 import { ThreadLogo } from '@/components/brand-logos';
+import { Loaded } from '@/components/loaded';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { BROKER_QUERY_KEYS } from '@/library/brokers-api';
 import {
@@ -252,27 +255,30 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
               label={t('brokers.thread.setup.freePorts', 'Free serial ports')}
               className="gap-2.5"
             >
-              {radioList.length === 0 ? (
-                <p className="text-ui-sm text-foreground-subtle">
-                  {t(
-                    'brokers.thread.setup.noRadio',
-                    'No free serial port: plug in a SkyConnect, ZBT-1 or another OpenThread RCP radio.',
-                  )}
-                </p>
-              ) : (
-                radioList.map((radio) => (
-                  <RadioChoice
-                    key={radio.portId}
-                    radio={radio}
-                    isChosen={firstPort === radio.portId}
-                    onSelect={() => {
-                      setBorder(radio.portId);
-                    }}
-                    check={firstPort === radio.portId ? check.data : undefined}
-                    isChecking={firstPort === radio.portId && check.isFetching}
-                  />
-                ))
-              )}
+              <Loaded query={radios}>
+                {(list) =>
+                  list.length === 0 ? (
+                    <p className="text-ui-sm text-foreground-subtle">
+                      {t(
+                        'brokers.thread.setup.noRadio',
+                        'No free serial port: plug in a SkyConnect, ZBT-1 or another OpenThread RCP radio.',
+                      )}
+                    </p>
+                  ) : (
+                    list.map((radio) => (
+                      <RadioChoice
+                        key={radio.portId}
+                        radio={radio}
+                        isChosen={firstPort === radio.portId}
+                        onSelect={() => {
+                          setBorder(radio.portId);
+                        }}
+                        check={check}
+                      />
+                    ))
+                  )
+                }
+              </Loaded>
               <GroupLabel className="mt-1">{t('brokers.thread.setup.or', 'Or')}</GroupLabel>
               <ChoiceCard
                 isChosen={isExternal}
@@ -485,19 +491,18 @@ export function ThreadSetupDialog(props: ThreadSetupDialogProps) {
  * @param props.radio - The port.
  * @param props.isChosen - Whether it is chosen.
  * @param props.onSelect - Chooses it.
- * @param props.check - What its firmware is, once asked.
- * @param props.isChecking - Whether it is being asked.
+ * @param props.check - The asking of the chosen port's firmware.
  * @returns The card.
  */
 function RadioChoice(props: {
   readonly radio: ThreadRadio;
   readonly isChosen: boolean;
   readonly onSelect: () => void;
-  readonly check: Awaited<ReturnType<typeof checkThreadRadio>> | undefined;
-  readonly isChecking: boolean;
+  readonly check: UseQueryResult<Awaited<ReturnType<typeof checkThreadRadio>>>;
 }) {
   const { t } = useTranslation();
-  const { radio, check } = props;
+  const { radio } = props;
+  const { data: found, error } = props.check;
 
   return (
     <ChoiceCard
@@ -521,20 +526,21 @@ function RadioChoice(props: {
           {radio.path.replace(/^\/dev\/serial\/by-id\//u, '')}
         </span>
         {props.isChosen ? (
-          props.isChecking ? (
-            <span className="text-caption text-foreground-subtle">
-              {t('brokers.thread.setup.checking', 'Checking its firmware…')}
-            </span>
-          ) : check?.firmware === 'openthread-rcp' ? (
+          isWaiting(props.check) ? (
+            <Loading
+              size="line"
+              label={t('brokers.thread.setup.checking', 'Checking its firmware…')}
+            />
+          ) : found?.firmware === 'openthread-rcp' ? (
             <span className="flex items-center gap-1.5 text-caption text-success">
               <AppIcon id="check" size={13} />
               {t('brokers.thread.setup.rcpOk', 'OpenThread RCP · {{version}} · ok', {
-                version: check.version ?? '',
+                version: found.version ?? '',
               })}
             </span>
-          ) : check?.firmware === 'unknown' ? (
+          ) : found?.firmware === 'unknown' || (found === undefined && error !== null) ? (
             <span className="text-caption text-warning">
-              {check.error ?? t('brokers.thread.setup.unknown', 'Its firmware could not be asked')}
+              {found?.error ?? t('brokers.thread.setup.unknown', 'Its firmware could not be asked')}
             </span>
           ) : null
         ) : null}

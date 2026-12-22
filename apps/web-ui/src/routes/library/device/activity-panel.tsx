@@ -14,7 +14,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, GroupLabel, Panel, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, cn, GroupLabel, Loading, Panel, type UiIconId } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { absoluteTime } from '@/lib/format-time';
@@ -83,9 +83,7 @@ export function ActivityPanel(props: ActivityPanelProps) {
           {toMessage(activity.error)}
         </p>
       ) : lines === undefined ? (
-        <p className="px-4 py-3.5 text-ui text-foreground-muted">
-          {t('device.activityPanel.reading', 'Reading…')}
-        </p>
+        <Loading />
       ) : lines.length === 0 ? (
         <p className="px-4 py-3.5 text-ui text-foreground-muted">
           {t(

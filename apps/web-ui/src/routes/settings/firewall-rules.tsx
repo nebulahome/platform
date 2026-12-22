@@ -29,7 +29,6 @@ import { useSession } from '@/auth/session-store';
 import {
   FIREWALL_QUERY_KEYS,
   checkFirewallRule,
-  fetchFirewallRules,
   updateFirewallRule,
   type RuleDraft,
 } from '@/firewall/api';
@@ -37,27 +36,14 @@ import { toMessage } from '@/lib/error-message';
 import { shortCount } from '@/lib/format-count';
 import { durationText, shortTime } from '@/lib/format-time';
 import { regionName } from '@/lib/region-names';
-import { signalled } from '@/lib/signalled';
 import { useDebounced } from '@/lib/use-debounced';
 import { ruleTargetText, useFirewallActions } from '@/routes/firewall/firewall-actions';
 
-import { SettingsSection } from './settings-ui';
+import { SettingsSection, UnreadSection } from './settings-ui';
+import { useFirewallReads } from './use-firewall-reads';
 
 /** The filter chips. */
 type Filter = 'all' | 'block' | 'allow' | 'auto';
-
-/**
- * The rules in force.
- *
- * @returns The query.
- */
-export function useFirewallRules() {
-  return useQuery<FirewallRule[]>({
-    queryKey: FIREWALL_QUERY_KEYS.rules,
-    queryFn: signalled(fetchFirewallRules),
-    refetchInterval: 30_000,
-  });
-}
 
 /**
  * The ring of a rule that ends: how much of its time is left.
@@ -143,15 +129,24 @@ export function FirewallRules() {
   const highlighted = params.get('rule');
   const [filter, setFilter] = useState<Filter>('all');
   const [editing, setEditing] = useState<FirewallRule | 'new' | null>(null);
-  const query = useFirewallRules();
+  const { isReading, rules: query } = useFirewallReads();
   const rules = query.data ?? [];
+  const label = t('settings.firewall.rules', 'Rules');
   const shown = filter === 'all' ? rules : rules.filter((rule) => rule.kind === filter);
   const highlightRef = useRef<HTMLDivElement | null>(null);
   const now = useNow(60_000);
 
   useEffect(() => {
     highlightRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
-  }, [highlighted, query.data]);
+  }, [highlighted, query.data, isReading]);
+
+  if (isReading) {
+    return null;
+  }
+
+  if (query.data === undefined) {
+    return <UnreadSection label={label} query={query} />;
+  }
 
   const counts: [Filter, string, number][] = [
     ['all', t('settings.firewall.rulesAll', 'All'), rules.length],
@@ -228,7 +223,7 @@ export function FirewallRules() {
 
   return (
     <SettingsSection
-      label={t('settings.firewall.rules', 'Rules')}
+      label={label}
       action={
         canWrite ? (
           <Button

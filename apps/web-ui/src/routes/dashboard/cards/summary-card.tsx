@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DashboardSummaryCard, SummarySubject } from '@nebulahome/contracts';
-import { AppIcon, Button, buttonFace, cn, Modal, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, Button, buttonFace, cn, Modal, Spinner, type UiIconId } from '@nebulahome/ui';
 
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { powerCommand } from '@/library/entity-control';
@@ -349,11 +349,7 @@ function CountFace(props: CountFaceProps) {
         );
       }}
     >
-      {group.sending === null ? null : (
-        <span className="inline-flex animate-spin">
-          <AppIcon id="loader-circle" size={13} />
-        </span>
-      )}
+      {group.sending === null ? null : <Spinner size={13} />}
       {t('dashboard.cards.summaryCard.allOffAction', 'All off')}
     </Button>
   ) : what === 'updates' ? (

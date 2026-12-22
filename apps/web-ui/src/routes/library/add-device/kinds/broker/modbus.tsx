@@ -26,14 +26,17 @@ import {
   AppIcon,
   Button,
   Callout,
+  Loading,
   RadioGroup,
   Segmented,
   SelectField,
   TextField,
 } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { updateDevice } from '@/library/api';
 import {
@@ -320,59 +323,68 @@ export function ModbusFlow(props: BrokerFlowProps) {
         </Callout>
       )}
 
-      <RadioGroup<Way>
-        label={t('brokers.modbus.readWith', 'Read with')}
-        value={way}
-        onChange={setWay}
-        options={[
-          { value: 'template', label: t('brokers.modbus.useTemplate', 'Use a template') },
-          {
-            value: 'new',
-            label: t('brokers.modbus.newTemplateWay', 'Start a new template'),
-            note: t(
-              'brokers.modbus.newTemplateLine',
-              'Opens the editor, reading from this device as you map it.',
-            ),
-          },
-        ]}
-      />
+      {/* Which of the two it starts on depends on whether there is a template. */}
+      {isWaiting(templatesQuery) ? (
+        <Loading />
+      ) : (
+        <RadioGroup<Way>
+          label={t('brokers.modbus.readWith', 'Read with')}
+          value={way}
+          onChange={setWay}
+          options={[
+            { value: 'template', label: t('brokers.modbus.useTemplate', 'Use a template') },
+            {
+              value: 'new',
+              label: t('brokers.modbus.newTemplateWay', 'Start a new template'),
+              note: t(
+                'brokers.modbus.newTemplateLine',
+                'Opens the editor, reading from this device as you map it.',
+              ),
+            },
+          ]}
+        />
+      )}
 
-      {way === 'template' ? (
-        <div className="flex flex-col gap-2">
-          <SelectField
-            label={t('brokers.modbus.templateLabel', 'Template')}
-            value={template}
-            options={[
-              ...templates
-                .filter((each) => each.vendorId === null)
-                .map((each) => ({
-                  value: each.id,
-                  label: each.document.name,
-                  group: t('brokers.modbus.yours', 'Yours'),
-                })),
-              ...templates
-                .filter((each) => each.vendorId !== null)
-                .map((each) => ({
-                  value: each.id,
-                  label: each.document.name,
-                  group: each.vendorName ?? each.vendorId ?? '',
-                })),
-            ]}
-            onChange={setTemplate}
-          />
-          {test.data === undefined ? null : (
-            <span className="text-ui-sm text-foreground-muted">
-              {t(
-                'brokers.modbus.testRead',
-                'Test read: {{answered}} of {{total}} entities answered',
-                {
-                  answered,
-                  total: test.data.values.length,
-                },
+      {way === 'template' && !isWaiting(templatesQuery) ? (
+        <Loaded query={templatesQuery}>
+          {() => (
+            <div className="flex flex-col gap-2">
+              <SelectField
+                label={t('brokers.modbus.templateLabel', 'Template')}
+                value={template}
+                options={[
+                  ...templates
+                    .filter((each) => each.vendorId === null)
+                    .map((each) => ({
+                      value: each.id,
+                      label: each.document.name,
+                      group: t('brokers.modbus.yours', 'Yours'),
+                    })),
+                  ...templates
+                    .filter((each) => each.vendorId !== null)
+                    .map((each) => ({
+                      value: each.id,
+                      label: each.document.name,
+                      group: each.vendorName ?? each.vendorId ?? '',
+                    })),
+                ]}
+                onChange={setTemplate}
+              />
+              {test.data === undefined ? null : (
+                <span className="text-ui-sm text-foreground-muted">
+                  {t(
+                    'brokers.modbus.testRead',
+                    'Test read: {{answered}} of {{total}} entities answered',
+                    {
+                      answered,
+                      total: test.data.values.length,
+                    },
+                  )}
+                </span>
               )}
-            </span>
+            </div>
           )}
-        </div>
+        </Loaded>
       ) : null}
 
       <StepFooter

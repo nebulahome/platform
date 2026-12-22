@@ -10,13 +10,13 @@
  * A person's phone battery is an entity of its own on the same device, which the card is not
  * given: it is not drawn here.
  */
-import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppIcon, cn, useNow } from '@nebulahome/ui';
 
 import { Avatar } from '@/components/avatar';
 import { numberFormat } from '@/i18n/formatters';
+import { loadable } from '@/lib/loadable';
 import { durationText } from '@/library/history-stats';
 import {
   BigValue,
@@ -30,16 +30,13 @@ import { cardTime, sizeKey, type EntityCardModel } from '@/routes/dashboard/card
 import { MINUTE_MS } from '@/routes/dashboard/cards/time-card';
 
 /**
- * The house's map, loaded when a square person card first draws one: the rest of the dashboard
- * does without Leaflet.
- *
- * @returns The map's module, as `lazy` takes it.
+ * The house's map, read when a square person card first draws one: the rest of the dashboard does
+ * without Leaflet. Nothing in its place until then, as without tiles: the card has said the rest.
  */
-const HouseMap = lazy(async () => {
-  const module = await import('@/routes/library/house-map');
-
-  return { default: module.HouseMap };
-});
+const HouseMap = loadable(
+  async () => (await import('@/routes/library/house-map')).HouseMap,
+  () => null,
+);
 
 /**
  * Renders one fact under the place: what it is, and its value.
@@ -239,13 +236,11 @@ export function PersonCard(props: { readonly model: EntityCardModel }) {
           <div className="relative w-62.5 shrink-0 overflow-hidden rounded-tile border border-border bg-sheet">
             {hasPosition ? (
               // Without tiles - no network, a preview - the map is its plain dark ground.
-              <Suspense fallback={null}>
-                <HouseMap
-                  value={{ latitude: location.latitude ?? 0, longitude: location.longitude ?? 0 }}
-                  className="absolute inset-0 h-full rounded-none border-0 bg-transparent [&_.house-map-controls]:hidden [&_.leaflet-control-attribution]:text-[9px]"
-                  onChange={() => undefined}
-                />
-              </Suspense>
+              <HouseMap
+                value={{ latitude: location.latitude ?? 0, longitude: location.longitude ?? 0 }}
+                className="absolute inset-0 h-full rounded-none border-0 bg-transparent [&_.house-map-controls]:hidden [&_.leaflet-control-attribution]:text-[9px]"
+                onChange={() => undefined}
+              />
             ) : null}
             {distance === null ? null : (
               <span className="absolute bottom-2 left-2 z-[1000] inline-flex h-5.5 items-center gap-1.5 rounded-pill bg-canvas/70 px-2 text-label tracking-normal text-foreground-muted">

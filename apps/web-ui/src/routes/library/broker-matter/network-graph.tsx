@@ -57,10 +57,14 @@ export const LINK_STYLES: Record<LinkLook, CSSProperties> = {
 
 /** What the tab needs. */
 export type NetworkGraphProps = {
-  /** The fabric's network; undefined while it is read. */
+  /** The fabric's network; undefined until it is read, or when it could not be. */
   readonly network: MatterNetwork | undefined;
   readonly rows: readonly MatterRow[];
   readonly icons: DeviceIcons;
+
+  /** Whether they are still being read, and why they could not be. */
+  readonly isWaiting?: boolean;
+  readonly problem?: string | undefined;
 };
 
 /**
@@ -94,14 +98,13 @@ export function NetworkGraph(props: NetworkGraphProps) {
       links={links}
       layoutKey={filter}
       label={t('brokers.matter.map.label', 'The Matter network')}
-      emptyText={
-        network === undefined
-          ? t('brokers.matter.map.reading', 'Reading the network…')
-          : t(
-              'brokers.matter.map.empty',
-              'No node has said how it is connected yet. Its routes show here once it does.',
-            )
-      }
+      emptyText={t(
+        'brokers.matter.map.empty',
+        'No node has said how it is connected yet. Its routes show here once it does.',
+      )}
+      isWaiting={props.isWaiting}
+      waitLabel={t('brokers.matter.map.reading', 'Reading the network…')}
+      problem={props.problem}
       shapeOf={(point, isSelected) => (
         <PointShape point={point} icons={icons} isSelected={isSelected} />
       )}

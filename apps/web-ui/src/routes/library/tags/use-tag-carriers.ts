@@ -380,6 +380,9 @@ export type TagData = {
 
   /** The roles, when the viewer may read them; none otherwise. */
   readonly roles: readonly RoleView[];
+
+  /** Whether the devices or the entities have a first answer to come: what carries a tag is not known. */
+  readonly isWaiting: boolean;
 };
 
 /**
@@ -452,6 +455,7 @@ export function useTagCarriers(tags: readonly TagView[]): TagData {
   return {
     house,
     icons: directory.icons,
+    isWaiting: directory.isWaiting,
     roles: canReadRoles ? (roles.data ?? NO_ROLES) : NO_ROLES,
   };
 }

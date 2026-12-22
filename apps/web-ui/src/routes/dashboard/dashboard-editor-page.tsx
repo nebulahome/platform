@@ -25,7 +25,7 @@ import {
   type DashboardLayout,
   type DashboardView,
 } from '@nebulahome/contracts';
-import { toast } from '@nebulahome/ui';
+import { DetailPlaceholder, Loading, toast } from '@nebulahome/ui';
 
 import {
   DASHBOARD_QUERY_KEYS,
@@ -43,13 +43,14 @@ import {
 import { listFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
 import { signalled } from '@/lib/signalled';
+import { useWasRead } from '@/lib/use-was-read';
 import { AddCardDialog } from '@/routes/dashboard/add-card-dialog';
 import { CardSettings } from '@/routes/dashboard/card-settings';
 import { cardTitle } from '@/routes/dashboard/card-view';
 import { cardCopy, useDashboardClipboard } from '@/routes/dashboard/dashboard-clipboard';
 import { isDraftDirty, useDashboardDraft } from '@/routes/dashboard/dashboard-draft';
 import { DashboardGrid } from '@/routes/dashboard/dashboard-grid';
-import { DASHBOARDS_CONFIGURATION_PATH, PageMessage } from '@/routes/dashboard/dashboard-page';
+import { DASHBOARDS_CONFIGURATION_PATH } from '@/routes/dashboard/dashboard-page';
 import { EditingHeader, type PreviewScreen } from '@/routes/dashboard/editing-header';
 import { useDashboardData } from '@/routes/dashboard/use-dashboard-data';
 import { PREVIEW_WIDTHS, WidthPreview, type PreviewFrame } from '@/routes/dashboard/width-preview';
@@ -71,8 +72,15 @@ export function DashboardEditorPage() {
   });
 
   const dashboard = dashboards.data?.find((candidate) => candidate.id === dashboardId);
+  // The same reads the editor makes: begun before them, it would size the cards of unknown entities.
+  const house = useDashboardData(dashboard?.layout);
+  // The draft is begun from the layout as the server has it now, not as it was at the last visit.
+  const wasRead = useWasRead(dashboards);
+  const isReading =
+    (!wasRead && dashboards.fetchStatus !== 'idle') || (dashboard !== undefined && house.isPending);
+  const error = wasRead ? house.error : dashboards.error;
 
-  if (dashboard === undefined) {
+  if (dashboard === undefined || isReading || error != null) {
     return (
       <div className="flex min-h-0 grow flex-col">
         <DetailHeader
@@ -84,18 +92,20 @@ export function DashboardEditorPage() {
           ]}
           title={t('dashboard.dashboardEditor.layout', 'Layout')}
         />
-        <div className="p-6">
-          <PageMessage>
-            {dashboards.isPending
-              ? t('dashboard.dashboardEditor.reading', 'Reading…')
-              : dashboards.error === null
+        {isReading ? (
+          <Loading size="page" />
+        ) : (
+          <div className="p-6">
+            <DetailPlaceholder isProblem>
+              {error == null
                 ? t(
                     'dashboard.dashboardEditor.thereIsNoDashboard',
                     'There is no dashboard with that id.',
                   )
-                : toMessage(dashboards.error)}
-          </PageMessage>
-        </div>
+                : toMessage(error)}
+            </DetailPlaceholder>
+          </div>
+        )}
       </div>
     );
   }

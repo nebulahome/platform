@@ -175,7 +175,9 @@ describe('the brokers in the Add device wizard', () => {
     renderWizard({ broker: 'matter' }, onClose);
 
     expect(screen.getByRole('dialog', { name: 'Add a device' })).toBeTruthy();
-    fireEvent.change(screen.getByLabelText('Setup code'), { target: { value: '3497-011-2332' } });
+    fireEvent.change(await screen.findByLabelText('Setup code'), {
+      target: { value: '3497-011-2332' },
+    });
     fireEvent.click(screen.getByRole('button', { name: /Pair/u }));
     await nameAndAdd('Desk lamp');
 

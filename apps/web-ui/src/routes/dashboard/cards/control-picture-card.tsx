@@ -8,7 +8,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, Modal } from '@nebulahome/ui';
+import { AppIcon, cn, Loading, Modal } from '@nebulahome/ui';
 
 import { relativeTime } from '@/lib/format-time';
 import { useEntityImage } from '@/library/use-entity-image';
@@ -32,7 +32,7 @@ export function PictureCard(props: { readonly model: EntityCardModel }) {
   const { entity, state, title, changedAt } = model;
   const image = state.image;
   const sample = useCardSample();
-  const fetched = useEntityImage(
+  const { address: fetched, hasFailed } = useEntityImage(
     entity.entityId,
     sample === null ? (image?.revision ?? null) : null,
     image?.contentType ?? 'image/svg+xml',
@@ -52,13 +52,17 @@ export function PictureCard(props: { readonly model: EntityCardModel }) {
 
   return (
     <CardFrame label={title} className="p-0">
-      {address === null ? (
+      {address === null && image !== undefined && !hasFailed && sample === null ? (
+        <div className="absolute inset-0 flex -translate-y-4 items-center justify-center">
+          <Loading size="line" />
+        </div>
+      ) : address === null ? (
         <div className="absolute inset-0 flex -translate-y-4 flex-col items-center justify-center gap-2 text-foreground-subtle">
           <AppIcon id="image" size={36} />
           <Caption>
             {image === undefined
               ? t('dashboard.cards.picture.nothingYet', 'Nothing drawn yet')
-              : t('dashboard.cards.picture.loading', 'Loading the picture…')}
+              : t('library.library.couldNotRead', 'Could not read')}
           </Caption>
         </div>
       ) : (

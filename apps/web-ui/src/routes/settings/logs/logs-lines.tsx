@@ -5,10 +5,11 @@ import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 
 import type { LogLineView } from '@nebulahome/contracts';
-import { Button, Card, NoMatches, Note } from '@nebulahome/ui';
+import { Button, Card, Loading, NoMatches, Note } from '@nebulahome/ui';
 
 import { LogRow } from '@/components/log-row';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import type { ReadLine } from '@/lib/log-lines';
 import { byDay } from '@/library/device-activity';
 import { fetchLogLines, LOG_QUERY_KEYS, type LogSelection } from '@/logs/api';
@@ -22,6 +23,9 @@ const SOON_MS = 2_000;
 /** What the list needs. */
 export type LogsLinesProps = {
   readonly selection: LogSelection;
+
+  /** Whether the graph above is still being read: the two are one view, and wait once. */
+  readonly isGraphWaiting: boolean;
 
   /** Shows everything again; absent when nothing is left out. */
   readonly onClear?: (() => void) | undefined;
@@ -89,7 +93,7 @@ function hasOnlyNewest(query: {
  */
 export function LogsLines(props: LogsLinesProps) {
   const { t } = useTranslation();
-  const { selection, onClear } = props;
+  const { selection, isGraphWaiting, onClear } = props;
   const nameOf = useSourceNames();
   const list = useInfiniteQuery({
     queryKey: [...LOG_QUERY_KEYS.lines, selection],
@@ -127,8 +131,8 @@ export function LogsLines(props: LogsLinesProps) {
     refetchInterval: (query) => refreshAfter(query.state.data?.pages, selection.trace !== ''),
   });
 
-  if (list.isPending) {
-    return <p className="text-ui text-foreground-subtle">{t('common.loading', 'Loading…')}</p>;
+  if (isGraphWaiting || isWaiting(list)) {
+    return <Loading size="page" />;
   }
 
   // A page that failed takes none of the lines already here with it.

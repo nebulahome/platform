@@ -134,6 +134,7 @@ export function changesOf(before: AliasDraft, after: AliasDraft): AliasUpdate {
 export function AliasPage() {
   const { t } = useTranslation();
   const { aliasId = '' } = useParams();
+  const queryClient = useQueryClient();
   const detail = useQuery({
     queryKey: [...LIBRARY_QUERY_KEYS.aliases, aliasId],
     /**
@@ -147,12 +148,17 @@ export function AliasPage() {
   });
 
   if (detail.data === undefined) {
+    // Its name, from the list the rail has read, while the rest of it is.
+    const known = queryClient
+      .getQueryData<readonly AliasView[]>(LIBRARY_QUERY_KEYS.aliases)
+      ?.find((each) => each.id === aliasId);
+
     return (
       <DetailFrame
         hero={
           <DetailHero
             back={<BackLink to="/aliases">{t('library.aliases.aliases', 'Aliases')}</BackLink>}
-            title={t('library.aliasPage.alias', 'Alias')}
+            title={known?.name ?? t('library.aliasPage.alias', 'Alias')}
           />
         }
         isPending={detail.isPending}

@@ -26,7 +26,7 @@ import type {
   PackageState,
 } from '@nebulahome/contracts';
 import type { CardProps } from '@nebulahome/package-sdk/ui';
-import { AppIcon, Button } from '@nebulahome/ui';
+import { AppIcon, Button, Loading } from '@nebulahome/ui';
 
 import { ExtensionSlot, type ExtensionSlotProps } from '@/extensions/extension-slot';
 import { integrationExtensionOf } from '@/extensions/loader';
@@ -301,7 +301,11 @@ export function ExtensionCard(props: ExtensionCardProps) {
   }
 
   if (isPending) {
-    return <Placeholder title={title} icon={icon} note={t('common.loading', 'Loading…')} />;
+    return (
+      <CardFrame label={title}>
+        <Loading size="line" className="h-full w-full justify-center" />
+      </CardFrame>
+    );
   }
 
   if (why !== null || found === undefined || declared === undefined) {
@@ -355,11 +359,7 @@ export function ExtensionCard(props: ExtensionCardProps) {
             isPreview,
           },
         }}
-        loading={
-          <span className="sr-only">
-            {t('dashboard.cards.extensionCard.loadingTitle', 'Loading {{title}}…', { title })}
-          </span>
-        }
+        loading={<Loading size="line" className="h-full w-full justify-center" />}
         renderProblem={(message) => (
           <p role="alert" className="line-clamp-4 text-caption text-danger">
             {t(

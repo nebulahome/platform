@@ -33,6 +33,7 @@ import { AppIcon, Button, Panel, useNow } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { commandEntity, fetchEntity, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { useLive } from '@/live/live-store';
 
@@ -135,6 +136,8 @@ export function usePairing(
     live?.attributes ?? entity.data?.attributes ?? null,
   );
   const isAvailable = live?.isAvailable ?? entity.data?.isAvailable ?? false;
+  // Not known yet is not out of reach: nothing to press, and nothing to say.
+  const isReading = live === undefined && isWaiting(entity);
 
   const press = useMutation({
     /**
@@ -167,19 +170,21 @@ export function usePairing(
             '{{name}} has not been added yet: it is, as soon as NebulaHome hears it',
             { name: vendor?.name ?? t('library.vendorPairing.bridge', 'The bridge') },
           )
-        : !isAvailable
-          ? t('library.vendorPairing.cannotBeReached', '{{name}} cannot be reached now', {
-              name: device.name,
-            })
-          : !can('entity:control')
-            ? t('library.vendorPairing.youMayNotControl', 'You may not control devices')
-            : null;
+        : isReading
+          ? null
+          : !isAvailable
+            ? t('library.vendorPairing.cannotBeReached', '{{name}} cannot be reached now', {
+                name: device.name,
+              })
+            : !can('entity:control')
+              ? t('library.vendorPairing.youMayNotControl', 'You may not control devices')
+              : null;
 
   return {
     entityId,
     isOpen,
     closesAt,
-    canPress: entityId !== null && reason === null,
+    canPress: entityId !== null && !isReading && reason === null,
     reason,
     isBusy: press.isPending,
     problem: press.error === null ? null : toMessage(press.error),

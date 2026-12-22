@@ -107,7 +107,7 @@ export function SerialPortFields(props: SerialPortFieldsProps) {
         }}
         error={props.error}
         hint={
-          offered.length === 0 && !ports.isPending
+          offered.length === 0 && ports.data !== undefined
             ? t(
                 'library.serialPort.none',
                 'No free port: plug the cable in, or free one on the Serial page.',

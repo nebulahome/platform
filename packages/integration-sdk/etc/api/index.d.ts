@@ -934,11 +934,11 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
+    token: "token";
     password: "password";
     username: "username";
     host: "host";
     port: "port";
-    token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
@@ -963,11 +963,11 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
+    token: "token";
     password: "password";
     username: "username";
     host: "host";
     port: "port";
-    token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
@@ -995,11 +995,11 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
+    token: "token";
     password: "password";
     username: "username";
     host: "host";
     port: "port";
-    token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
@@ -1021,11 +1021,11 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
+    token: "token";
     password: "password";
     username: "username";
     host: "host";
     port: "port";
-    token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
@@ -1051,11 +1051,11 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
+    token: "token";
     password: "password";
     username: "username";
     host: "host";
     port: "port";
-    token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
@@ -1081,11 +1081,11 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
+    token: "token";
     password: "password";
     username: "username";
     host: "host";
     port: "port";
-    token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
@@ -1132,11 +1132,11 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
+    token: "token";
     password: "password";
     username: "username";
     host: "host";
     port: "port";
-    token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
@@ -1160,11 +1160,11 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
+    token: "token";
     password: "password";
     username: "username";
     host: "host";
     port: "port";
-    token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";
@@ -1186,11 +1186,11 @@ declare const setupFieldSchema: z.ZodDiscriminatedUnion<[z.ZodObject<{
   use: z.ZodOptional<z.ZodEnum<{
     latitude: "latitude";
     longitude: "longitude";
+    token: "token";
     password: "password";
     username: "username";
     host: "host";
     port: "port";
-    token: "token";
     apiKey: "apiKey";
     serial: "serial";
     unitId: "unitId";

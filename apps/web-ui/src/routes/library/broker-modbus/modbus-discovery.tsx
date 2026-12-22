@@ -22,7 +22,9 @@ import { gatewaysOf, UnitTag } from './modbus-parts';
 /** What the tab needs. */
 export type ModbusDiscoveryProps = {
   readonly status: ModbusStatus;
-  readonly found: readonly ModbusFound[];
+
+  /** The servers found; undefined when they could not be read. */
+  readonly found: readonly ModbusFound[] | undefined;
   readonly ignored: readonly { readonly host: string; readonly port: number; readonly at: Date }[];
   readonly devices: readonly ModbusDevice[];
 
@@ -125,78 +127,80 @@ export function ModbusDiscovery(props: ModbusDiscoveryProps) {
         )}
       </Card>
 
-      <Section title={t('brokers.modbus.new', 'New')}>
-        {found.length === 0 ? (
-          <EmptyLine>{t('brokers.modbus.nothingNew', 'Nothing new on the network.')}</EmptyLine>
-        ) : (
-          <RowList>
-            {found.map((server) => {
-              const [claim, other] = server.claims;
-              const only = other === undefined ? claim : undefined;
+      {found === undefined ? null : (
+        <Section title={t('brokers.modbus.new', 'New')}>
+          {found.length === 0 ? (
+            <EmptyLine>{t('brokers.modbus.nothingNew', 'Nothing new on the network.')}</EmptyLine>
+          ) : (
+            <RowList>
+              {found.map((server) => {
+                const [claim, other] = server.claims;
+                const only = other === undefined ? claim : undefined;
 
-              return (
-                <li
-                  key={`${server.host}:${String(server.port)}`}
-                  className="flex flex-wrap items-center gap-3 px-5 py-3.5"
-                >
-                  <IconWell size={32}>
-                    <AppIcon id="server" size={16} />
-                  </IconWell>
-                  <span className="flex min-w-0 grow basis-60 flex-col gap-0.5">
-                    <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-ui font-medium text-foreground">
-                        {only?.model ??
-                          only?.vendorName ??
-                          t('brokers.modbus.unknown', 'Unknown device')}
+                return (
+                  <li
+                    key={`${server.host}:${String(server.port)}`}
+                    className="flex flex-wrap items-center gap-3 px-5 py-3.5"
+                  >
+                    <IconWell size={32}>
+                      <AppIcon id="server" size={16} />
+                    </IconWell>
+                    <span className="flex min-w-0 grow basis-60 flex-col gap-0.5">
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-ui font-medium text-foreground">
+                          {only?.model ??
+                            only?.vendorName ??
+                            t('brokers.modbus.unknown', 'Unknown device')}
+                        </span>
+                        <span className="font-mono text-mono-caption text-foreground-muted">
+                          {server.host}:{server.port}
+                        </span>
                       </span>
-                      <span className="font-mono text-mono-caption text-foreground-muted">
-                        {server.host}:{server.port}
+                      <span className="text-ui-sm text-foreground-muted">
+                        {only === undefined
+                          ? server.claims.length > 1
+                            ? t('brokers.modbus.several', 'Recognised by several: {{vendors}}', {
+                                vendors: server.claims.map((each) => each.vendorName).join(', '),
+                              })
+                            : t('brokers.modbus.nobody', 'Nobody recognises it')
+                          : t('brokers.modbus.claimedBy', 'Recognised by {{vendor}}', {
+                              vendor: only.vendorName,
+                            })}
                       </span>
                     </span>
-                    <span className="text-ui-sm text-foreground-muted">
-                      {only === undefined
-                        ? server.claims.length > 1
-                          ? t('brokers.modbus.several', 'Recognised by several: {{vendors}}', {
-                              vendors: server.claims.map((each) => each.vendorName).join(', '),
-                            })
-                          : t('brokers.modbus.nobody', 'Nobody recognises it')
-                        : t('brokers.modbus.claimedBy', 'Recognised by {{vendor}}', {
-                            vendor: only.vendorName,
-                          })}
-                    </span>
-                  </span>
-                  {onIgnore === undefined ? null : (
-                    <Button
-                      variant="bare"
-                      size="compact"
-                      onClick={() => {
-                        onIgnore(server.host, server.port, true);
-                      }}
-                    >
-                      {t('brokers.modbus.ignore', 'Ignore')}
-                    </Button>
-                  )}
-                  {onAdd === undefined ? null : (
-                    <Button
-                      variant="ghost"
-                      size="compact"
-                      onClick={() => {
-                        onAdd(server);
-                      }}
-                    >
-                      {only?.kind == null
-                        ? t('brokers.modbus.createDevice', 'Create device')
-                        : t('brokers.modbus.addWith', 'Add with {{vendor}}', {
-                            vendor: only.vendorName,
-                          })}
-                    </Button>
-                  )}
-                </li>
-              );
-            })}
-          </RowList>
-        )}
-      </Section>
+                    {onIgnore === undefined ? null : (
+                      <Button
+                        variant="bare"
+                        size="compact"
+                        onClick={() => {
+                          onIgnore(server.host, server.port, true);
+                        }}
+                      >
+                        {t('brokers.modbus.ignore', 'Ignore')}
+                      </Button>
+                    )}
+                    {onAdd === undefined ? null : (
+                      <Button
+                        variant="ghost"
+                        size="compact"
+                        onClick={() => {
+                          onAdd(server);
+                        }}
+                      >
+                        {only?.kind == null
+                          ? t('brokers.modbus.createDevice', 'Create device')
+                          : t('brokers.modbus.addWith', 'Add with {{vendor}}', {
+                              vendor: only.vendorName,
+                            })}
+                      </Button>
+                    )}
+                  </li>
+                );
+              })}
+            </RowList>
+          )}
+        </Section>
+      )}
 
       {devices.length === 0 ? null : (
         <Section title={t('brokers.modbus.alreadyAdded', 'Already added')}>

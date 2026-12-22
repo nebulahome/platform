@@ -184,9 +184,14 @@ export function bluetoothMapOf(
 
 /** What the tab needs. */
 export type BluetoothMapViewProps = {
+  /** Who hears what; undefined until it is read, or when it could not be. */
   readonly map: BluetoothMap | undefined;
   readonly devices: readonly BluetoothDevice[];
   readonly roomOf: (areaId: string | null) => string | null;
+
+  /** Whether they are still being read, and why they could not be. */
+  readonly isWaiting: boolean;
+  readonly problem: string | undefined;
 
   /** Opens Add proxy; absent when the person may not. */
   readonly onAddProxy?: (() => void) | undefined;
@@ -227,11 +232,10 @@ export function BluetoothMapView(props: BluetoothMapViewProps) {
         links={links}
         layoutKey="all"
         label={t('brokers.bluetooth.map.label', 'Who hears what')}
-        emptyText={
-          map === undefined
-            ? t('brokers.bluetooth.map.reading', 'Reading who hears what…')
-            : t('brokers.bluetooth.map.empty', 'No scanner hears anything yet.')
-        }
+        emptyText={t('brokers.bluetooth.map.empty', 'No scanner hears anything yet.')}
+        isWaiting={props.isWaiting}
+        waitLabel={t('brokers.bluetooth.map.reading', 'Reading who hears what…')}
+        problem={props.problem}
         onSelect={(id) => {
           setSelected(id);
         }}

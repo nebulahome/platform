@@ -5,8 +5,9 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { Button, CanvasPanelHead, FieldShell, Segmented, useNow } from '@nebulahome/ui';
+import { Button, CanvasPanelHead, FieldShell, Loading, Segmented, useNow } from '@nebulahome/ui';
 
+import { toMessage } from '@/lib/error-message';
 import { runDay } from '@/lib/format-time';
 import {
   NEWEST_RUN,
@@ -168,8 +169,10 @@ export function HistoryPanelBody<TRun extends EditorRun>(props: HistoryPanelProp
         {source.notSaved !== undefined ? (
           <p className="p-4.5 text-ui-sm text-foreground-subtle">{source.notSaved}</p>
         ) : source.isPending ? (
-          <p className="p-4.5 text-ui-sm text-foreground-subtle">
-            {t('library.library.reading', 'Loading…')}
+          <Loading />
+        ) : source.error != null ? (
+          <p role="alert" className="p-4.5 text-ui-sm text-danger">
+            {toMessage(source.error)}
           </p>
         ) : shown.length === 0 ? (
           <p className="p-4.5 text-ui-sm text-foreground-subtle">

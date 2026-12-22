@@ -24,6 +24,7 @@ import { Badge, Button, FormMessage, Modal, Panel, Switch, type BadgeTone } from
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { deleteDevice, LIBRARY_QUERY_KEYS, signOutOfAccount } from '@/library/api';
 import type { VendorStep } from '@/library/vendor-status';
 import { RemovalBody, useRemovalPreview } from '@/routes/library/device-removal';
@@ -316,7 +317,7 @@ export function VendorAccounts(props: VendorAccountsProps) {
             <Button
               variant="danger"
               isBusy={remove.isPending}
-              disabled={isBlocked || (alsoDevices && preview.isLoading)}
+              disabled={isBlocked || isWaiting(preview)}
               onClick={() => {
                 if (removing !== null) {
                   remove.mutate({ account: removing, withDevices: alsoDevices });
@@ -362,7 +363,7 @@ export function VendorAccounts(props: VendorAccountsProps) {
               </p>
             </div>
           )}
-          <RemovalBody removal={removal} asked={asked} />
+          <RemovalBody removal={removal} preview={preview} asked={asked} />
           {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
         </div>
       </Modal>

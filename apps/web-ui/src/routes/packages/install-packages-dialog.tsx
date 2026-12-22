@@ -25,6 +25,7 @@ import { usePackageUpdate } from '@/extensions/use-package-update';
 import { text } from '@/i18n/messages';
 import { toMessage } from '@/lib/error-message';
 import { BUNDLE_ACTION_ICONS, bundleActionOf, packageEffects } from '@/lib/install-effects';
+import { isWaiting } from '@/lib/is-waiting';
 import { trustRequiredOf } from '@/lib/trust';
 import { useTrustPrompt } from '@/routes/library/trust-prompt';
 import { PACKAGE_CATEGORY_LABELS } from '@/routes/packages/package-tile';
@@ -93,7 +94,7 @@ export function InstallPackagesDialog(props: InstallPackagesDialogProps) {
   const itemOf = (listing: PackageListing) => {
     const action = bundleActionOf(listing, others.length);
     const job = action.kind === 'install' ? install : update;
-    const isPlanning = isInstallable && plan.isPending;
+    const isPlanning = isWaiting(plan);
 
     return {
       id: listing.id,

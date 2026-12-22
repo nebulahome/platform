@@ -16,6 +16,7 @@ import type { SessionAuthMethod } from '@nebulahome/contracts';
 import { AppIcon, Button, Chip, Pill, toast } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { Loaded } from '@/components/loaded';
 import { toMessage } from '@/lib/error-message';
 import { absoluteTime, relativeTime } from '@/lib/format-time';
 import { signalled } from '@/lib/signalled';
@@ -89,67 +90,63 @@ export function SessionsPanel() {
           {t('settings.sessions.signOutEverywhere', 'Sign out everywhere')}
         </Button>
       }
+      isBare={sessions.isLoadingError}
     >
-      {sessions.isPending ? (
-        <p className="py-4 text-ui text-foreground-subtle">
-          {t('settings.sessions.reading', 'Reading your sessions…')}
-        </p>
-      ) : null}
-
-      {sessions.isError ? (
-        <p role="alert" className="py-4 text-ui text-danger">
-          {toMessage(sessions.error)}
-        </p>
-      ) : null}
-
-      {(sessions.data ?? []).map((entry) => (
-        <SettingsRow
-          key={entry.id}
-          leading={
-            <RowIcon>
-              <AppIcon id="globe" size={16} />
-            </RowIcon>
-          }
-          title={
-            <>
-              <span>{describeUserAgent(entry.userAgent)}</span>
-              {entry.authMethod === undefined ? null : (
-                <Chip size="small" tone={entry.authMethod === 'password' ? 'neutral' : 'primary'}>
-                  {authMethodLabel(entry.authMethod)}
-                </Chip>
-              )}
-            </>
-          }
-          note={
-            <span title={absoluteTime(entry.lastSeenAt)}>
-              {entry.ipAddress ?? '—'} · {relativeTime(entry.lastSeenAt)}
-            </span>
-          }
-          control={
-            <span className="flex items-center gap-3">
-              <TrustedSwitch
-                kind="session"
-                id={entry.id}
-                isTrusted={entry.trusted}
-                listKey={SETTINGS_QUERY_KEYS.sessions}
-              />
-              {entry.isCurrent ? (
-                <Pill tone="success">{t('settings.sessions.thisDevice', 'This device')}</Pill>
-              ) : (
-                <Button
-                  variant="danger"
-                  size="compact"
-                  onClick={() => {
-                    revoke(entry.id);
-                  }}
-                >
-                  {t('settings.sessions.signOut', 'Sign out')}
-                </Button>
-              )}
-            </span>
-          }
-        />
-      ))}
+      <Loaded query={sessions}>
+        {(list) =>
+          list.map((entry) => (
+            <SettingsRow
+              key={entry.id}
+              leading={
+                <RowIcon>
+                  <AppIcon id="globe" size={16} />
+                </RowIcon>
+              }
+              title={
+                <>
+                  <span>{describeUserAgent(entry.userAgent)}</span>
+                  {entry.authMethod === undefined ? null : (
+                    <Chip
+                      size="small"
+                      tone={entry.authMethod === 'password' ? 'neutral' : 'primary'}
+                    >
+                      {authMethodLabel(entry.authMethod)}
+                    </Chip>
+                  )}
+                </>
+              }
+              note={
+                <span title={absoluteTime(entry.lastSeenAt)}>
+                  {entry.ipAddress ?? '—'} · {relativeTime(entry.lastSeenAt)}
+                </span>
+              }
+              control={
+                <span className="flex items-center gap-3">
+                  <TrustedSwitch
+                    kind="session"
+                    id={entry.id}
+                    isTrusted={entry.trusted}
+                    listKey={SETTINGS_QUERY_KEYS.sessions}
+                  />
+                  {entry.isCurrent ? (
+                    <Pill tone="success">{t('settings.sessions.thisDevice', 'This device')}</Pill>
+                  ) : (
+                    <Button
+                      variant="danger"
+                      size="compact"
+                      onClick={() => {
+                        revoke(entry.id);
+                      }}
+                    >
+                      {t('settings.sessions.signOut', 'Sign out')}
+                    </Button>
+                  )}
+                </span>
+              }
+            />
+          ))
+        }
+      </Loaded>
     </SettingsSection>
   );
 }

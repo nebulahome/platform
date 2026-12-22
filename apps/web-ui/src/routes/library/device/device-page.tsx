@@ -40,6 +40,7 @@ import {
   buttonFace,
   CountTag,
   DetailHero,
+  DetailPlaceholder,
   EmptyNote,
   FactGrid,
   HealthCard,
@@ -64,7 +65,7 @@ import { navPageOf } from '@/components/sidebar';
 import { text, translate } from '@/i18n/messages';
 import { useCameFrom } from '@/lib/back-trail';
 import { deviceWebPageOf } from '@/lib/device-web-page';
-import { whyFailed } from '@/lib/error-message';
+import { toMessage, whyFailed } from '@/lib/error-message';
 import { useTab } from '@/lib/use-tab';
 import { deleteDevice, LIBRARY_QUERY_KEYS, updateDevice } from '@/library/api';
 import { connectionOf } from '@/library/connections';
@@ -618,7 +619,7 @@ export function DevicePage() {
   const navigate = useNavigate();
   const cameFrom = useCameFrom();
   const queryClient = useQueryClient();
-  const { view, isPending, error, isMissing } = useDevicePage(deviceId);
+  const { view, name, isPending, error, isMissing } = useDevicePage(deviceId);
   const [isSettingsOpen, setSettingsOpen] = useState(false);
   const [isConnectionOpen, setConnectionOpen] = useState(false);
   const [isRemoving, setRemoving] = useState(false);
@@ -882,7 +883,7 @@ export function DevicePage() {
                 </HeroMark>
               )
             }
-            title={view?.device.name ?? deviceId}
+            title={name ?? t('device.device.device', 'Device')}
             description={
               view === undefined
                 ? undefined
@@ -1065,7 +1066,9 @@ export function DevicePage() {
             {/* A device with nothing to show but its problem shows only that: the problem
                     is why there are no entities. */}
             {view.lines.length === 0 ? (
-              view.device.lastError !== null ? null : (
+              view.device.lastError !== null ? null : error !== null ? (
+                <DetailPlaceholder isProblem>{toMessage(error)}</DetailPlaceholder>
+              ) : (
                 <EmptyNote>
                   {t(
                     'device.device.noEntitiesYetThey',

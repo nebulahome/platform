@@ -11,6 +11,7 @@ import type { CalendarView } from '@nebulahome/contracts';
 import { Card, cn, GroupLabel } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { CalendarRow, CALENDAR_ROW_GRID } from '@/routes/calendar/settings/calendar-row';
 import {
@@ -63,7 +64,7 @@ export function CalendarsTab(props: CalendarsTabProps) {
           key={calendar.id}
           calendar={calendar}
           people={people.data ?? []}
-          isPeoplePending={canReadPeople && people.isPending}
+          isPeoplePending={isWaiting(people)}
           isOpen={openId === calendar.id}
           onToggle={() => {
             setParams(

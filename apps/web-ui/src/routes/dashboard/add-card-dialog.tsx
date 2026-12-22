@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import type { DashboardCard, EntityView, SceneView, TogetherDomain } from '@nebulahome/contracts';
-import { AppIcon, cn, GroupLabel, Modal } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, Loading, Modal } from '@nebulahome/ui';
 
 import { kindDescription, kindName } from '@/dashboard/card-options';
 import {
@@ -53,6 +53,7 @@ import {
 import { useInstalledPackages } from '@/extensions/use-packages';
 import { useInstalledVendors } from '@/extensions/use-vendors';
 import { defineMessage, text, type Message } from '@/i18n/messages';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { deviceFieldOf, deviceMatches, withCardVendor } from '@/library/device-match';
@@ -647,13 +648,17 @@ export function AddCardDialog(props: AddCardDialogProps) {
   }
   const [query, setQuery] = useState('');
   const searchRef = useRef<HTMLInputElement>(null);
-  const { packages } = useInstalledPackages();
-  const { vendors } = useInstalledVendors(hasOpened);
+  const { packages, isPending: arePackagesPending } = useInstalledPackages();
+  const { vendors, isPending: areVendorsPending } = useInstalledVendors(hasOpened);
   const devices = useQuery({
     queryKey: LIBRARY_QUERY_KEYS.devices,
     queryFn: signalled(fetchDevices),
     enabled: hasOpened,
   });
+
+  // Until then the cards packages and integrations bring are missing: nothing is counted, nor said
+  // not to be there.
+  const isReading = arePackagesPending || areVendorsPending || isWaiting(devices);
 
   // The dialog opens on its search: typing is the quickest way to a card. After the native dialog
   // has put the focus on its first control.
@@ -921,7 +926,7 @@ export function AddCardDialog(props: AddCardDialogProps) {
                     >
                       {each.label}
                       <span className="font-mono text-label text-foreground-subtle">
-                        {countOf(each.id)}
+                        {each.id === 'all' && isReading ? null : countOf(each.id)}
                       </span>
                     </button>
                   ))}
@@ -953,6 +958,7 @@ export function AddCardDialog(props: AddCardDialogProps) {
                     </TileGroup>
                   );
                 })}
+                {isReading ? <Loading /> : null}
                 {hiddenCount > 0 && (category === 'integrations' || category === 'all') ? (
                   <p className="mb-4.5 flex items-start gap-2.5 rounded-card border border-border bg-surface px-3.5 py-3 text-ui-sm text-foreground-muted">
                     <AppIcon id="info" size={15} className="mt-0.5 shrink-0" />
@@ -978,7 +984,9 @@ export function AddCardDialog(props: AddCardDialogProps) {
             </div>
           ) : (
             <div className="min-h-0 grow animate-fade-in overflow-y-auto px-3.5 pb-3">
-              {found.length === 0 && matchingTiles.length === 0 ? (
+              {isReading ? (
+                <Loading />
+              ) : found.length === 0 && matchingTiles.length === 0 ? (
                 <p className="px-3.5 py-8 text-center text-ui-sm text-foreground-subtle">
                   {t('dashboard.addCardDialog.nothingFound', 'Nothing matches “{{query}}”', {
                     query: query.trim(),
@@ -1067,7 +1075,7 @@ export function AddCardDialog(props: AddCardDialogProps) {
           <div className="flex h-14 shrink-0 items-center gap-3 border-t border-border px-7 text-ui-sm text-foreground-muted">
             <AppIcon id="info" size={15} />
             <span className="min-w-0 grow truncate">{help}</span>
-            <span className="shrink-0">{total}</span>
+            {isReading ? null : <span className="shrink-0">{total}</span>}
           </div>
         </div>
       ) : null}

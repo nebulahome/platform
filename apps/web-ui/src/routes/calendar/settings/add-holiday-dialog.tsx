@@ -20,6 +20,7 @@ import {
   toast,
 } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { dateTimeFormat } from '@/i18n/formatters';
 import { toMessage } from '@/lib/error-message';
 import {
@@ -89,7 +90,8 @@ export function AddHolidayDialog(props: AddHolidayDialogProps) {
     queryFn: async ({ signal }: { signal: AbortSignal }) => fetchEvent(eventId ?? '', signal),
     enabled: eventId !== null,
   });
-  const yearly = isYearly ?? (event.data === undefined ? true : event.data.repeat !== null);
+  // Unknown until its event is read: a default would be saved over its own.
+  const yearly = isYearly ?? (event.data === undefined ? undefined : event.data.repeat !== null);
   const first = `${String(year)}-${pad(month)}-${pad(Number(day))}`;
   const isDay =
     /^\d{1,2}$/u.test(day) &&
@@ -122,7 +124,7 @@ export function AddHolidayDialog(props: AddHolidayDialogProps) {
         isAllDay: true,
         startsOn: first,
         endsOn: first,
-        repeat: yearly ? YEARLY : null,
+        repeat: yearly === true ? YEARLY : null,
       };
 
       return eventId === null
@@ -202,7 +204,7 @@ export function AddHolidayDialog(props: AddHolidayDialogProps) {
             </Button>
             <Button
               isBusy={save.isPending}
-              disabled={name.trim() === '' || !isDay}
+              disabled={name.trim() === '' || !isDay || yearly === undefined}
               onClick={() => {
                 save.mutate();
               }}
@@ -249,11 +251,17 @@ export function AddHolidayDialog(props: AddHolidayDialogProps) {
           title={t('calendar.holidays.everyYear', 'Every year')}
           line={t('calendar.holidays.onlyInYear', 'Off: only in {{year}}.', { year })}
         >
-          <Switch
-            label={t('calendar.holidays.everyYear', 'Every year')}
-            isOn={yearly}
-            onChange={setYearly}
-          />
+          {yearly === undefined ? (
+            <Loaded query={event} size="line">
+              {() => null}
+            </Loaded>
+          ) : (
+            <Switch
+              label={t('calendar.holidays.everyYear', 'Every year')}
+              isOn={yearly}
+              onChange={setYearly}
+            />
+          )}
         </WellRow>
         <WellRow
           title={t('calendar.settings.dayOff', 'Day off')}

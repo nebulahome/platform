@@ -18,7 +18,7 @@ import type {
   IntegrationVendorView,
   JsonObject,
 } from '@nebulahome/contracts';
-import { AppIcon, FormMessage, toast } from '@nebulahome/ui';
+import { FormMessage, Spinner, toast } from '@nebulahome/ui';
 
 import { ContinueButton, StepFooter, StepHead } from '@/components/wizard-parts';
 import { translate } from '@/i18n/messages';
@@ -390,7 +390,7 @@ export function AddedDetails(props: AddedDetailsProps) {
           title={t('library.addDevice.nameAndRoom', 'Name and room')}
         />
         <p role="status" className="flex items-center gap-2.5 text-ui-sm text-foreground-muted">
-          <AppIcon id="loader-circle" size={14} className="animate-spin text-primary" />
+          <Spinner className="text-primary" />
           {t('library.addDevice.broker.readingDevice', 'Reading the device just added')}
         </p>
         <StepFooter host={props.footer}>

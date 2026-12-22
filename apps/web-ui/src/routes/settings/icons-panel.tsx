@@ -23,6 +23,7 @@ import {
   Button,
   CatalogueIcon,
   FormMessage,
+  Loading,
   NoMatches,
   SearchField,
   Segmented,
@@ -195,7 +196,7 @@ export function IconsPanel() {
       ) : null}
 
       {icons.isPending ? (
-        <p className="text-ui text-foreground-muted">{t('common.loading', 'Loading…')}</p>
+        <Loading size="page" />
       ) : icons.error !== null ? (
         <FormMessage>
           {t('settings.icons.unreadable', 'The catalogue could not be read.')}

@@ -23,6 +23,7 @@ import {
   FormMessage,
   IconWell,
   ListRow,
+  Loading,
   Note,
   Pill,
   RowList,
@@ -169,9 +170,7 @@ export function SsoPage() {
   if (overviewQuery.isPending) {
     return (
       <SettingsPage path="/settings/people/sso">
-        <p className="py-8 text-center text-ui-sm text-foreground-subtle">
-          {t('common.loading', 'Loading…')}
-        </p>
+        <Loading size="page" />
       </SettingsPage>
     );
   }
