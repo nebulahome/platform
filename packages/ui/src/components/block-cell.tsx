@@ -133,7 +133,8 @@ export function BlockCell(props: BlockCellProps) {
           <span className="flex w-full items-baseline gap-1.75">
             <span
               className={cn(
-                'min-w-0 truncate font-medium',
+                // Whole while there is room: the count gives way first, and the dot keeps its own.
+                'max-w-[calc(100%-0.875rem)] shrink-0 truncate font-medium',
                 isNameMono ? 'font-mono text-mono-caption' : 'text-ui',
                 isMuted ? 'text-foreground-muted' : 'text-foreground',
               )}
@@ -141,8 +142,7 @@ export function BlockCell(props: BlockCellProps) {
               {name}
             </span>
             {count === undefined ? null : (
-              // It gives way before the name does.
-              <span className="min-w-0 shrink-[1000] truncate text-caption text-foreground-subtle tabular-nums">
+              <span className="min-w-0 truncate text-caption text-foreground-subtle tabular-nums">
                 {count}
               </span>
             )}

@@ -471,6 +471,9 @@ export type CanvasPanelHeadProps = {
 
   /** A control before the close button, for what the panel shows: History's period. */
   readonly aside?: ReactNode;
+
+  /** `large`: a bigger name, over a wash of the lane's colour that fades into the panel. */
+  readonly size?: 'medium' | 'large';
 };
 
 /**
@@ -480,10 +483,23 @@ export type CanvasPanelHeadProps = {
  * @returns The head.
  */
 export function CanvasPanelHead(props: CanvasPanelHeadProps) {
-  const { glyph, kind, title, onClose, closeLabel, aside } = props;
+  const { glyph, kind, title, onClose, closeLabel, aside, size = 'medium' } = props;
+  const isLarge = size === 'large';
 
   return (
-    <div className="flex shrink-0 items-center gap-3 pt-3.5 pr-3 pb-3 pl-4.5">
+    <div
+      className={cn(
+        'flex shrink-0 items-center gap-3',
+        isLarge ? 'pt-4 pr-2.5 pb-2.5 pl-4' : 'pt-3.5 pr-3 pb-3 pl-4.5',
+      )}
+    >
+      {isLarge ? (
+        // Under all the panel holds, over its own ground.
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 rounded-t-[inherit] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--lane)_17%,transparent),transparent)] transition-colors"
+        />
+      ) : null}
       {glyph}
       <div className="flex min-w-0 grow flex-col gap-0.5">
         {kind === undefined ? null : (
@@ -494,7 +510,11 @@ export function CanvasPanelHead(props: CanvasPanelHeadProps) {
         <h2
           className={cn(
             'line-clamp-2 font-medium text-foreground',
-            kind === undefined ? 'text-subhead' : 'text-[15px]/[1.35] tracking-[-0.01em]',
+            isLarge
+              ? 'text-[17px]/[1.35] tracking-[-0.015em]'
+              : kind === undefined
+                ? 'text-subhead'
+                : 'text-[15px]/[1.35] tracking-[-0.01em]',
           )}
         >
           {title}
@@ -519,6 +539,12 @@ export type CanvasPanelSectionProps = {
   /** A plain line under its fields, for what they cannot say themselves. */
   readonly note?: ReactNode;
 
+  /**
+   * Its title in small capitals with the lane's mark and a hairline over it (`ruled`, the default),
+   * or a quiet title over a box of rows, which has edges of its own (`plain`).
+   */
+  readonly look?: 'ruled' | 'plain';
+
   /** Its fields. */
   readonly children: ReactNode;
 };
@@ -531,7 +557,31 @@ export type CanvasPanelSectionProps = {
  * @returns The section.
  */
 export function CanvasPanelSection(props: CanvasPanelSectionProps) {
-  const { title, aside, note, children } = props;
+  const { title, aside, note, look = 'ruled', children } = props;
+
+  if (look === 'plain') {
+    return (
+      // The panel keeps the scrollbar's room at its right: the box stands as far from one edge as
+      // from the other.
+      <section
+        aria-label={title}
+        className="flex flex-col gap-2 pt-1 pr-[calc(0.875rem-var(--scrollbar-size))] pb-4.5 pl-3.5"
+      >
+        {title === undefined ? null : (
+          <h3 className="flex items-center gap-2 px-1 text-ui-sm font-medium text-foreground-muted">
+            {title}
+            {aside === undefined ? null : (
+              <span className="ml-auto font-normal text-foreground-subtle">{aside}</span>
+            )}
+          </h3>
+        )}
+        {children}
+        {note === undefined ? null : (
+          <p className="px-1 text-[12.5px]/[1.45] text-foreground-subtle">{note}</p>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section
