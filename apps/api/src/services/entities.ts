@@ -19,6 +19,7 @@ import {
   containerDeviceId,
   CORE_LINK_SOURCES_METHOD,
   CORE_SERVICE,
+  displayUnitsOf,
   effectiveDomainOf,
   ENTITY_STATE_CLASSES,
   entityViewSchema,
@@ -29,6 +30,7 @@ import {
   NotFoundError,
   parseEntityId,
   shownAsOptions,
+  UNIT_SYSTEMS,
   ValidationError,
   type CapabilityName,
   type EntityLinkView,
@@ -76,6 +78,10 @@ type EntityRow = {
   deviceClass: string | null;
   stateClass: string | null;
   displayPrecision: number | null;
+
+  /** How the owner reads it, when not in its class's own way. */
+  displayUnit: string | null;
+  displayDecimals: number | null;
   isEnabled: boolean;
   isHidden: boolean;
   searchAliases: string[] | null;
@@ -145,6 +151,8 @@ const ENTITY_COLUMNS = {
   deviceClass: schema.registry.entities.deviceClass,
   stateClass: schema.registry.entities.stateClass,
   displayPrecision: schema.registry.entities.displayPrecision,
+  displayUnit: schema.registry.entities.displayUnit,
+  displayDecimals: schema.registry.entities.displayDecimals,
   isEnabled: schema.registry.entities.isEnabled,
   isHidden: schema.registry.entities.isHidden,
   searchAliases: schema.registry.entities.searchAliases,
@@ -419,6 +427,8 @@ function toView(
         : { domain: row.domain ?? row.entityId.split('.')[0], deviceClass: row.deviceClass },
     stateClass: stateClassOf(row.stateClass),
     displayPrecision: row.displayPrecision,
+    displayUnit: row.displayUnit,
+    displayDecimals: row.displayDecimals,
     isEnabled: row.isEnabled,
     isHidden: row.isHidden,
     capabilities: declared.map((entry) => ({
@@ -953,6 +963,51 @@ export async function withSources(
 }
 
 /**
+ * Checks that a reading can be shown as asked. Null - the class's own way - always can.
+ *
+ * @param entity - The entity.
+ * @param body - What to change.
+ * @throws {ValidationError} When it reads no number, the unit is not one of its class's, or it is
+ * an alias, whose decimals are set on the alias itself.
+ */
+function checkDisplay(entity: EntityView, body: EntityUpdate): void {
+  const unit = body.displayUnit ?? null;
+  const decimals = body.displayDecimals ?? null;
+
+  /**
+   * Refuses the change.
+   *
+   * @param path - The field at fault.
+   * @param message - What is wrong with it.
+   * @throws {ValidationError} Always.
+   */
+  const refuse = (path: 'displayUnit' | 'displayDecimals', message: string): never => {
+    throw new ValidationError(message, { details: { issues: [{ path, message }] } });
+  };
+
+  if (unit === null && decimals === null) {
+    return;
+  }
+
+  if (!entity.capabilities.some((each) => each.capability === 'sensor_numeric')) {
+    refuse(unit === null ? 'displayDecimals' : 'displayUnit', 'Not a numeric reading');
+  }
+
+  if (
+    unit !== null &&
+    !UNIT_SYSTEMS.some((system) =>
+      displayUnitsOf(entity.deviceClass, entity.unitOfMeasurement, system).includes(unit),
+    )
+  ) {
+    refuse('displayUnit', 'Not a unit of this reading');
+  }
+
+  if (decimals !== null && entity.entityId.startsWith('alias.')) {
+    refuse('displayDecimals', "An alias's decimals are set on the alias");
+  }
+}
+
+/**
  * Changes what a person calls an entity, what it is drawn as, and the tags on it.
  *
  * The identifier is not among what can change: it is what automations and history name the
@@ -964,8 +1019,9 @@ export async function withSources(
  * @param detail - The entity as found, with the row the change addresses.
  * @param body - What to change.
  * @returns The entity as it now stands.
- * @throws {ValidationError} When the icon is not in the catalogue, a tag id names no tag, or a
- * calendar is asked of an entity that is no time or date.
+ * @throws {ValidationError} When the icon is not in the catalogue, a tag id names no tag, a
+ * calendar is asked of an entity that is no time or date, or a unit or decimals of one that is
+ * no numeric sensor.
  */
 export async function updateEntity(
   db: Database,
@@ -985,6 +1041,8 @@ export async function updateEntity(
       details: { issues: [{ path: 'calendarId', message: 'Not a time or a date' }] },
     });
   }
+
+  checkDisplay(detail.view, body);
 
   if (
     body.transport !== undefined &&
@@ -1023,7 +1081,9 @@ export async function updateEntity(
       body.transport !== undefined ||
       body.shownAs !== undefined ||
       body.isEnabled !== undefined ||
-      body.calendarId !== undefined
+      body.calendarId !== undefined ||
+      body.displayUnit !== undefined ||
+      body.displayDecimals !== undefined
     ) {
       await tx
         .update(schema.registry.entities)
@@ -1033,6 +1093,8 @@ export async function updateEntity(
           ...(body.transport === undefined ? {} : { transport: body.transport }),
           ...(body.isEnabled === undefined ? {} : { isEnabled: body.isEnabled }),
           ...(body.calendarId === undefined ? {} : { calendarId: body.calendarId }),
+          ...(body.displayUnit === undefined ? {} : { displayUnit: body.displayUnit }),
+          ...(body.displayDecimals === undefined ? {} : { displayDecimals: body.displayDecimals }),
           ...(body.shownAs === undefined
             ? {}
             : {

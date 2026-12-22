@@ -280,6 +280,16 @@ describe('changing an alias', () => {
     expect(JSON.stringify(history.body)).toContain('current_temperature');
   });
 
+  it('keeps its precision as the decimals its owner reads it with', async () => {
+    const { status } = await call(AUTHOR, 'PATCH', `/aliases/${double.id}`, {
+      display: { deviceClass: 'power', unit: 'W', precision: 2 },
+    });
+    const entity = await call(AUTHOR, 'GET', `/entities/${double.entityId}`);
+
+    expect(status).toBe(200);
+    expect(entity.body).toMatchObject({ displayDecimals: 2, displayPrecision: null });
+  });
+
   it('shows what it reads and what uses it', async () => {
     const { status, body } = await call(AUTHOR, 'GET', `/aliases/${thermostat.id}`);
     const detail = aliasDetailSchema.parse(body);
