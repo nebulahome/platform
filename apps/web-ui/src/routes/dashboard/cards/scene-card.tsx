@@ -3,7 +3,7 @@
  *
  * One press applies it: every member is sent to what the scene stores, as ordinary commands. The
  * tile is its name, what it sets ("6 lights · 2 blinds") and the round play button, with a mark
- * for each of its first members; the strip puts the marks and Apply at the right. The card says it
+ * for each of the first entities it sets; the strip puts the marks and Apply at the right. The card says it
  * is applying while it waits, and a toast says how it went - every member, or how many did not
  * answer. A scene that is gone gets a card that says so; a person who may not apply scenes, or a
  * scene still waiting for an entity, gets no button that would only be refused.
@@ -12,13 +12,19 @@ import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { DashboardSceneCard, SceneApplyResult, SceneView } from '@nebulahome/contracts';
+import {
+  ownersOf,
+  type DashboardSceneCard,
+  type SceneRun,
+  type SceneView,
+} from '@nebulahome/contracts';
 import { AppIcon, cn, UI_ICON_IDS, type UiIconId } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { applyScene } from '@/library/api';
 import { entityKindOf } from '@/library/entity-kind';
 import { toastSceneApplied, toastSceneFailed } from '@/library/scene-apply-toast';
+import { sceneEntityCount, sceneMissingCount } from '@/library/scene-counts';
 import { Caption, CardHeadFrame } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { RoundButton } from '@/routes/dashboard/cards/control-parts';
@@ -57,14 +63,6 @@ export type SceneCardProps = {
  * @returns The words.
  */
 function membersText(scene: SceneView): string {
-  const counts = new Map<string, number>();
-
-  scene.members.forEach((member) => {
-    const domain = member.entityId.split('.')[0] ?? '';
-
-    counts.set(domain, (counts.get(domain) ?? 0) + 1);
-  });
-
   /**
    * A count of one kind, in words.
    *
@@ -96,24 +94,24 @@ function membersText(scene: SceneView): string {
         return null;
     }
   };
-  const parts = [...counts].map(([domain, count]) => words(domain, count));
+  const parts = scene.counts.map(({ domain, count }) => words(domain, count));
 
   return parts.length > 0 && parts.length <= 2 && parts.every((part) => part !== null)
     ? parts.join(' · ')
     : translate('dashboard.cards.sceneCard.entities', {
-        count: scene.members.length,
+        count: sceneEntityCount(scene),
         defaultValue_one: '{{count}} entity',
         defaultValue_other: '{{count}} entities',
       });
 }
 
 /**
- * Renders the marks of a scene's first members: each a round chip with its kind's glyph in its
+ * Renders the marks of the first entities a scene sets: each a round chip with its kind's glyph in its
  * kind's colour, overlapping the one before; "+3" for the rest.
  *
  * @param props - The scene and how many to draw.
  * @param props.scene - The scene.
- * @param props.data - What the page read, for the members' kinds.
+ * @param props.data - What the page read, for the entities and their kinds.
  * @param props.shown - How many marks there is room for.
  * @param props.isLarge - 28 px marks on a strip, 24 px on a tile.
  * @returns The marks.
@@ -125,12 +123,13 @@ function MemberMarks(props: {
   readonly isLarge: boolean;
 }) {
   const { scene, data, shown, isLarge } = props;
-  const rest = scene.members.length - shown;
+  const entityIds = [...ownersOf(scene.members, data.house).keys()];
+  const rest = entityIds.length - shown;
 
   return (
     <div aria-hidden="true" className="flex shrink-0 items-center">
-      {scene.members.slice(0, shown).map((member, index) => {
-        const entity = data.entityById.get(member.entityId);
+      {entityIds.slice(0, shown).map((entityId, index) => {
+        const entity = data.entityById.get(entityId);
         const kind = entity === undefined ? undefined : entityKindOf(entity);
         const color =
           kind === undefined
@@ -139,7 +138,7 @@ function MemberMarks(props: {
 
         return (
           <span
-            key={member.entityId}
+            key={entityId}
             className={cn(
               'flex shrink-0 items-center justify-center rounded-full border-2 border-surface bg-surface-raised',
               isLarge ? 'size-7' : 'size-6',
@@ -179,7 +178,7 @@ export function SceneCard(props: SceneCardProps) {
      *
      * @returns What the server reported.
      */
-    mutationFn: async (): Promise<SceneApplyResult> => applyScene(card.sceneId),
+    mutationFn: async (): Promise<SceneRun> => applyScene(card.sceneId),
 
     /**
      * Says how it went.
@@ -188,7 +187,20 @@ export function SceneCard(props: SceneCardProps) {
      */
     onSuccess: (result) => {
       setAppliedAt(new Date());
-      toastSceneApplied(result, title);
+      toastSceneApplied(result, title, {
+        /**
+         * Names an entity.
+         *
+         * @param entityId - Its address.
+         * @returns Its name.
+         */
+        nameOf: (entityId) => data.entityById.get(entityId)?.name ?? entityId,
+
+        /** Applies it again. */
+        onRetry: () => {
+          apply.mutate();
+        },
+      });
     },
 
     /**
@@ -204,7 +216,7 @@ export function SceneCard(props: SceneCardProps) {
   const iconId = card.icon ?? scene?.icon ?? null;
   const icon = iconId === null ? undefined : data.icons.get(iconId);
   const glyph: UiIconId = isUiIcon(iconId) ? iconId : 'sparkles';
-  const isWaiting = scene !== undefined && scene.unresolvedMembers.length > 0;
+  const isWaiting = scene !== undefined && sceneMissingCount(scene) > 0;
   const canApply = scene !== undefined && data.canApplyScenes && !isWaiting;
   const applied =
     appliedAt === null

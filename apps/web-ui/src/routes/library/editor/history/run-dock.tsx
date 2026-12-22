@@ -3,7 +3,7 @@
  * started it and how long it took, older and newer runs either side of the last runs' strip, and
  * Exit. It sits at the bottom, centred in the free room between what stands at the bottom left (a
  * tree's zoom island) and the panel; where it would touch either, the strip folds away and the
- * arrows stay.
+ * arrows stay. On a phone it stands on the bar, as wide.
  */
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,7 @@ import {
   Island,
   IslandDivider,
   RunStrip,
+  useIsPhone,
 } from '@nebulahome/ui';
 
 import { formatDuration } from '@/lib/duration';
@@ -54,6 +55,7 @@ export function RunDock<TRun extends EditorRun>(props: {
     (state) => state.selectedId !== null || state.overlay !== null,
   );
   const panelWidth = useEditorShell((state) => state.panelWidth);
+  const isPhone = useIsPhone();
   const dock = useRef<HTMLDivElement>(null);
   const fullWidth = useRef(0);
   const [isSlim, setSlim] = useState(false);
@@ -129,12 +131,18 @@ export function RunDock<TRun extends EditorRun>(props: {
       ref={dock}
       /* eslint-disable-next-line react/forbid-dom-props -- a centre measured from what stands
          beside it each time either moves: a value no class can carry (RULES.md 15.3). */
-      style={left === null ? undefined : { left }}
+      style={left === null || isPhone ? undefined : { left }}
       className={cn(
-        'absolute bottom-4 z-10 -translate-x-1/2',
-        left === null
-          ? 'left-1/2'
-          : 'transition-[left] duration-420 ease-[cubic-bezier(0.16,1,0.3,1)]',
+        'absolute z-10',
+        isPhone
+          ? // Above the bar, as wide.
+            'right-2.5 bottom-20.5 left-[calc(var(--rail-inset,0px)+10px)]'
+          : 'bottom-4 -translate-x-1/2',
+        isPhone
+          ? undefined
+          : left === null
+            ? 'left-1/2'
+            : 'transition-[left] duration-420 ease-[cubic-bezier(0.16,1,0.3,1)]',
       )}
     >
       <Island
@@ -154,11 +162,11 @@ export function RunDock<TRun extends EditorRun>(props: {
             size={15}
           />
         </IconWell>
-        <span className="flex min-w-0 flex-col pr-2.5 pl-1.5">
-          <b className="text-ui-sm font-medium whitespace-nowrap">
+        <span className="flex min-w-0 grow flex-col pr-2.5 pl-1.5">
+          <b className="truncate text-ui-sm font-medium">
             {outcome.label} · {runDayTime(run.time)}
           </b>
-          <small className="text-caption whitespace-nowrap text-foreground-subtle">
+          <small className="truncate text-caption text-foreground-subtle">
             {source.lineOf(run)}
             {run.durationMs === null ? '' : ` · ${formatDuration(run.durationMs)}`}
           </small>
@@ -174,7 +182,7 @@ export function RunDock<TRun extends EditorRun>(props: {
         >
           <AppIcon id="chevron-left" size={16} />
         </IconButton>
-        {isSlim ? null : (
+        {isSlim || isPhone ? null : (
           <RunStrip
             size="dock"
             label={t('editor.trace.lastRuns', 'Last runs')}
@@ -214,7 +222,7 @@ export function RunDock<TRun extends EditorRun>(props: {
           }}
         >
           <AppIcon id="x" size={14} />
-          {t('editor.trace.exit', 'Exit')}
+          <span className="max-sm:sr-only">{t('editor.trace.exit', 'Exit')}</span>
         </Button>
       </Island>
     </div>

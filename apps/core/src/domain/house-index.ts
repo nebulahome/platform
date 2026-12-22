@@ -7,8 +7,11 @@
  * never overwrite a newer snapshot.
  */
 import {
+  houseChecks,
   membersOf as resolveMembersOf,
+  missingOf,
   targetHouseOf,
+  type References,
   type Target,
   type TargetHouse,
 } from '@nebulahome/contracts';
@@ -162,4 +165,26 @@ export class HouseIndex {
   #shouldContinueReload(): boolean {
     return this.#reloadQueued && !this.#isStopped;
   }
+}
+
+/**
+ * What a document names and the house does not have, in words for a refusal.
+ *
+ * @param references - What it names.
+ * @param house - The house.
+ * @param hasEntity - Whether an entity is registered.
+ * @returns `light.gone, area attic`; empty when nothing is missing.
+ */
+export function missingWords(
+  references: References,
+  house: TargetHouse,
+  hasEntity: (entityId: string) => boolean,
+): string {
+  const missing = missingOf(references, { ...houseChecks(house), entity: hasEntity });
+
+  return [
+    ...missing.entities,
+    ...missing.areas.map((key) => `area ${key}`),
+    ...missing.tags.map((key) => `tag ${key}`),
+  ].join(', ');
 }

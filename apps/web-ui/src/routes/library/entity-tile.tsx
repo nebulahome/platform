@@ -41,6 +41,7 @@ const SIZES = {
   medium: { box: 'size-8 rounded-field', glyph: 16 },
   well: { box: 'size-9 rounded-field', glyph: 18 },
   cell: { box: 'size-9.5 rounded-tile', glyph: 18 },
+  head: { box: 'size-10.5 rounded-tile', glyph: 20 },
   large: { box: 'size-12 rounded-tile', glyph: 22 },
 } as const;
 

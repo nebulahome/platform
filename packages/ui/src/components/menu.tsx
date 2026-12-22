@@ -108,6 +108,9 @@ export type MenuProps = {
   readonly heading?: string;
 };
 
+/** How far a menu keeps from the viewport's edges. */
+const VIEWPORT_MARGIN = 8;
+
 /** The tallest a menu gets before its choices scroll: room for six described ones. */
 const MAX_MENU_HEIGHT = 420;
 
@@ -132,6 +135,22 @@ export function Menu(props: MenuProps) {
 
   // Where the list is mounted, read off the button as it opens: the dialog it is in, or the body.
   const [host, setHost] = useState<HTMLElement | null>(null);
+
+  // How far the list is moved along to stay in the window: a button near one edge of a phone.
+  const [shift, setShift] = useState(0);
+
+  useLayoutEffect(() => {
+    const box = isOpen ? listRef.current?.getBoundingClientRect() : undefined;
+    const right = globalThis.document.documentElement.clientWidth - VIEWPORT_MARGIN;
+
+    setShift(
+      box === undefined
+        ? 0
+        : box.left < VIEWPORT_MARGIN
+          ? VIEWPORT_MARGIN - box.left
+          : Math.min(0, right - box.right),
+    );
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -233,9 +252,10 @@ export function Menu(props: MenuProps) {
                   ? {
                       right:
                         globalThis.document.documentElement.clientWidth -
-                        (placement.left + placement.width),
+                        (placement.left + placement.width) -
+                        shift,
                     }
-                  : { left: placement.left }),
+                  : { left: placement.left + shift }),
                 ...(placement.top === undefined ? {} : { top: placement.top }),
                 ...(placement.bottom === undefined ? {} : { bottom: placement.bottom }),
               }}
@@ -366,9 +386,6 @@ export type ContextMenuProps = {
   /** Called when it closes: a choice, Escape, a press outside. */
   readonly onClose: () => void;
 };
-
-/** How far a context menu keeps from the viewport's edges. */
-const VIEWPORT_MARGIN = 8;
 
 /**
  * A menu opened at a point rather than under a button: what a right-click, Shift+F10 or the Menu

@@ -8,8 +8,13 @@
  */
 import { z } from 'zod';
 
-import { AUTOMATION_RUN_RESULTS, traceStepSchema } from './api-history.js';
-import { sceneApplyMemberResultSchema, sceneApplyResultSchema } from './api-registry.js';
+import {
+  AUTOMATION_RUN_RESULTS,
+  automationRunTriggerSchema,
+  sceneOutcomeSchema,
+  traceStepSchema,
+} from './api-history.js';
+import { sceneTryRequestSchema } from './api-registry.js';
 import { WEBHOOK_CALL_OUTCOMES } from './api-webhooks.js';
 import {
   automationActionSchema,
@@ -21,6 +26,7 @@ import { capabilityNameSchema } from './capabilities.js';
 import { entityIdSchema } from './entity-id.js';
 import { changeContextSchema } from './entity-state.js';
 import { jsonObjectSchema } from './json.js';
+import { MAX_SCENE_ENTITIES } from './scene-members.js';
 import { timestampSchema } from './timestamp.js';
 
 /** Takes in an automation the API has just written or changed. */
@@ -141,24 +147,19 @@ export const triggerAutomationReplySchema = z.object({
 /** What became of a request to run. */
 export type TriggerAutomationReply = z.output<typeof triggerAutomationReplySchema>;
 
-/** A member the caller may not command, so `core` sends it nothing. */
-export const sceneSkipSchema = z.object({
-  entityId: entityIdSchema,
-  reason: z.string().min(1).max(200),
-});
-
-/** A member to leave alone. */
-export type SceneSkip = z.output<typeof sceneSkipSchema>;
-
 /**
- * Asks `core` to apply a scene.
+ * Asks `core` to apply a scene: a saved one, which its history then records, or members being
+ * edited, tried once and recorded nowhere.
  *
- * The API checks who may command which member and hands over the ones they may not as `skip`;
- * `core` knows nothing of people. `deadlineMs` bounds the whole apply, rollback included.
+ * `core` knows nothing of people: the API says which entities whoever asks may command, and `core`
+ * sends nothing to any other - also one that came into a room of the scene in between. An
+ * automation, which commands what it likes, does not go through here. `deadlineMs` bounds the
+ * apply; a rollback after it has its own time.
  */
 export const applySceneRequestSchema = z.strictObject({
-  sceneId: z.uuid(),
-  skip: z.array(sceneSkipSchema).max(200).default([]),
+  scene: z.union([z.strictObject({ id: z.uuid() }), sceneTryRequestSchema]),
+  mayControl: z.array(entityIdSchema).max(MAX_SCENE_ENTITIES),
+  startedBy: automationRunTriggerSchema,
   context: changeContextSchema,
   deadlineMs: z.int().min(1_000).max(600_000),
 });
@@ -166,8 +167,9 @@ export const applySceneRequestSchema = z.strictObject({
 /** Asks `core` to apply a scene. */
 export type ApplySceneRequest = z.output<typeof applySceneRequestSchema>;
 
-/** One command `core` sent to a member and the member's adapter accepted. */
+/** One command `core` sent to an entity and the entity's adapter accepted. */
 export const sceneSentCommandSchema = z.object({
+  entityId: entityIdSchema,
   capability: capabilityNameSchema,
   command: jsonObjectSchema,
 });
@@ -176,13 +178,15 @@ export const sceneSentCommandSchema = z.object({
 export type SceneSentCommand = z.output<typeof sceneSentCommandSchema>;
 
 /**
- * How the apply went, with what was sent to each member - so the API can audit a lock moved by
- * a scene as it audits one moved by hand.
+ * How the apply went, with what was sent - so the API can audit a lock moved by a scene as it
+ * audits one moved by hand.
  */
-export const applySceneReplySchema = sceneApplyResultSchema.extend({
-  members: z.array(
-    sceneApplyMemberResultSchema.extend({ sent: z.array(sceneSentCommandSchema).max(50) }),
-  ),
+export const applySceneReplySchema = z.object({
+  /** The run recorded; null for members only tried. */
+  runId: z.uuid().nullable(),
+  time: timestampSchema,
+  outcome: sceneOutcomeSchema,
+  sent: z.array(sceneSentCommandSchema),
 });
 
 /** How the apply went. */

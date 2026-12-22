@@ -45,7 +45,9 @@ const ANNOUNCED_FAILURES = new Set(['sso.provider_down', 'sso.unreachable']);
 /** Actions under those prefixes that change nothing another page lists. */
 const UNCHANGING = new Set([
   'entity.command',
+  // `core` says it, whoever applies one.
   'scene.apply',
+  'scene.try',
   'automation.trigger',
   'area.map.fetch',
   'user.password_change',

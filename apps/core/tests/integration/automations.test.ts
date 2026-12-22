@@ -263,15 +263,19 @@ describe('automations in a running core', () => {
 
     const [scene] = await database.db
       .insert(schema.registry.scenes)
-      .values({ key: `lamp_off_${suffix}`, name: 'Lamp off' })
+      .values({
+        key: `lamp_off_${suffix}`,
+        name: 'Lamp off',
+        members: [
+          {
+            target: { kind: 'entity', entityId: lamp },
+            commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
+          },
+        ],
+      })
       .returning({ id: schema.registry.scenes.id });
 
     sceneId = scene?.id ?? '';
-    await database.db.insert(schema.registry.sceneEntities).values({
-      sceneId,
-      entityId: fixture.rowIds.get(lamp) ?? '',
-      targetState: { on_off: { isOn: false } },
-    });
 
     await insertAutomation('applies_scene', {
       triggers: [{ type: 'manual' }],
@@ -282,7 +286,12 @@ describe('automations in a running core', () => {
       .values({
         key: `half_${suffix}`,
         name: 'Half',
-        unresolvedMembers: [{ entityId: 'light.gone', targetState: {} }],
+        members: [
+          {
+            target: { kind: 'entity', entityId: 'light.gone' },
+            commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+          },
+        ],
       })
       .returning({ id: schema.registry.scenes.id });
 
@@ -492,24 +501,75 @@ describe('automations in a running core', () => {
       entityId: lamp,
       command: { command: 'turn_off' },
     });
+
+    const kept = await database.db
+      .select()
+      .from(schema.history.sceneRuns)
+      .where(eq(schema.history.sceneRuns.sceneId, sceneId));
+
+    expect(kept).toMatchObject([
+      {
+        result: 'applied',
+        startedBy: { kind: 'automation', automationId: ids['applies_scene'] },
+        entities: [{ entityId: lamp, member: lamp, result: 'ok' }],
+      },
+    ]);
   });
 
-  it('applies a scene for the API, leaving alone what it is told to skip', async () => {
+  it('applies a scene for the API, sending nothing to what may not be controlled', async () => {
+    const before = adapter.received.length;
     const reply = await caller.request(
       busSubjects.service(CORE_SERVICE, CORE_APPLY_SCENE_METHOD),
       {
-        sceneId,
-        skip: [{ entityId: lamp, reason: 'You may not control this entity' }],
+        scene: { id: sceneId },
+        mayControl: [],
+        startedBy: { kind: 'manual' },
         context: { type: 'scene', id: sceneId },
         deadlineMs: 10_000,
       },
       applySceneReplySchema,
     );
 
+    expect(reply.runId).not.toBeNull();
     expect(reply).toMatchObject({
-      applied: 0,
-      failed: 1,
-      members: [{ entityId: lamp, error: 'You may not control this entity', sent: [] }],
+      outcome: {
+        result: 'failed',
+        entities: [{ entityId: lamp, error: 'You may not control this entity' }],
+      },
+      sent: [],
+    });
+    expect(adapter.received).toHaveLength(before);
+  });
+
+  it('tries a member being edited, and keeps no record of it', async () => {
+    const reply = await caller.request(
+      busSubjects.service(CORE_SERVICE, CORE_APPLY_SCENE_METHOD),
+      {
+        scene: {
+          members: [
+            {
+              target: { kind: 'entity', entityId: lamp },
+              commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+            },
+            {
+              target: { kind: 'entity', entityId: 'light.gone' },
+              commands: [{ capability: 'on_off', params: { command: 'turn_on' } }],
+            },
+          ],
+          only: [lamp],
+        },
+        mayControl: [lamp],
+        startedBy: { kind: 'manual' },
+        context: { type: 'user' },
+        deadlineMs: 10_000,
+      },
+      applySceneReplySchema,
+    );
+
+    expect(reply).toMatchObject({
+      runId: null,
+      outcome: { result: 'applied' },
+      sent: [{ entityId: lamp, capability: 'on_off', command: { command: 'turn_on' } }],
     });
   });
 
@@ -532,7 +592,7 @@ describe('automations in a running core', () => {
     expect(runs[0]?.error).toMatch(/do not exist/);
   });
 
-  it('does not apply a scene that still has members waiting for an entity', async () => {
+  it('does not apply a scene that names an entity the house does not have', async () => {
     await caller.request(
       busSubjects.service(CORE_SERVICE, CORE_TRIGGER_AUTOMATION_METHOD),
       { automationId: ids['applies_half_scene'] },

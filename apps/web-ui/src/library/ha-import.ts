@@ -11,11 +11,17 @@
  * The conversion is pure: it does not look at the house. The import flow does that next.
  */
 import {
+  captureCommands,
   EVENT_TYPE_MAXIMUM_LENGTH,
+  MAX_SCENE_MEMBERS,
+  sceneTargetSchema,
   TARGET_DOMAINS,
   type AutomationMode,
+  type CapabilityState,
+  type CommandStep,
   type JsonObject,
   type JsonValue,
+  type SceneMember,
 } from '@nebulahome/contracts';
 
 import { translate } from '@/i18n/messages';
@@ -37,12 +43,6 @@ export type ImportedAutomation = {
   readonly definition: JsonObject;
 };
 
-/** One member of a scene as a file brings it in: by address, with what it sets. */
-export type ImportedSceneMember = {
-  readonly entityId: string;
-  readonly targetState: JsonObject;
-};
-
 /** A scene as a file brings it in. */
 export type ImportedScene = {
   readonly key: string;
@@ -50,7 +50,7 @@ export type ImportedScene = {
   readonly icon: string | null;
   readonly areaKey: string | null;
   readonly onFailure: 'partial' | 'rollback';
-  readonly members: readonly ImportedSceneMember[];
+  readonly members: readonly SceneMember[];
 };
 
 /** Something the port left out or changed, for the person to know. */
@@ -2381,13 +2381,13 @@ export function convertHaAutomations(
 }
 
 /**
- * What one entity of a Home Assistant scene is set to, as a target state.
+ * What one entity of a Home Assistant scene is set to, as the state it would report here.
  *
  * @param entityId - The entity.
  * @param value - Its state, or its state and attributes.
- * @returns The target state; empty when nothing of it reads.
+ * @returns The state; empty when nothing of it reads.
  */
-function targetStateOf(entityId: string, value: unknown): JsonObject {
+function stateOf(entityId: string, value: unknown): JsonObject {
   const attributes: Raw = isRaw(value) ? value : { state: value };
   const state = textOf(attributes['state']).toLowerCase();
   const domain = entityId.slice(0, entityId.indexOf('.'));
@@ -2459,6 +2459,25 @@ function targetStateOf(entityId: string, value: unknown): JsonObject {
 }
 
 /**
+ * The commands that bring an entity to what a Home Assistant scene sets it to.
+ *
+ * @param entityId - The entity.
+ * @param value - Its state, or its state and attributes.
+ * @returns The commands; none when nothing of it reads.
+ */
+function sceneCommandsOf(entityId: string, value: unknown): CommandStep[] {
+  // Written above with only what a command is read from: not a whole state, which says more.
+  const state = stateOf(entityId, value) as CapabilityState;
+  const hasPosition = isRaw(value) && typeof value['current_position'] === 'number';
+
+  return captureCommands(
+    state,
+    // A cover said only to be open or closed may have no position to be sent to.
+    (capability) => (capability === 'cover' && !hasPosition ? { hasPosition } : undefined),
+  );
+}
+
+/**
  * Home Assistant scenes as this platform's.
  *
  * @param list - The scenes as read.
@@ -2485,13 +2504,14 @@ export function convertHaScenes(
         : translate('haImport.sceneNumber', 'Scene {{number}}', { number: String(index + 1) });
     const book = new Notebook(name, notes, hints, devices);
     const entities = isRaw(raw['entities']) ? raw['entities'] : {};
-    const members: ImportedSceneMember[] = [];
+    const members: SceneMember[] = [];
 
     for (const [address, value] of Object.entries(entities)) {
       const entityId = address.trim().toLowerCase();
-      const targetState = targetStateOf(entityId, value);
+      const target = sceneTargetSchema.safeParse({ kind: 'entity', entityId });
+      const commands = target.success ? sceneCommandsOf(entityId, value) : [];
 
-      if (Object.keys(targetState).length === 0) {
+      if (!target.success || commands.length === 0) {
         book.add(
           translate(
             'haImport.memberUnread',
@@ -2505,7 +2525,7 @@ export function convertHaScenes(
         continue;
       }
 
-      members.push({ entityId, targetState });
+      members.push({ target: target.data, commands: commands as SceneMember['commands'] });
     }
 
     items.push({
@@ -2514,7 +2534,7 @@ export function convertHaScenes(
       icon: null,
       areaKey: null,
       onFailure: 'partial',
-      members: members.slice(0, 200),
+      members: members.slice(0, MAX_SCENE_MEMBERS),
     });
   }
 

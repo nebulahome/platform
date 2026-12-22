@@ -30,7 +30,7 @@ const EVENING = {
   areaKey: 'lounge',
   onFailure: 'partial',
   members: [],
-  unresolvedMembers: [],
+  missing: { entities: [], areas: [], tags: [] },
 } as unknown as SceneView;
 
 describe('matchesSceneFilter', () => {
@@ -69,7 +69,7 @@ describe('matchesSceneFilter', () => {
   it('keeps only the scenes with members waiting for an entity when asked', () => {
     const waiting = {
       ...EVENING,
-      unresolvedMembers: [{ entityId: 'light.gone' }],
+      missing: { entities: ['light.gone'], areas: [], tags: [] },
     } as unknown as SceneView;
 
     expect(matchesSceneFilter(EVENING, { ...OPEN_SCENE_FILTER, isWaiting: true })).toBe(false);

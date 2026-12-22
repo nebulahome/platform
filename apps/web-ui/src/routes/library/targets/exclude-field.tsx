@@ -4,6 +4,9 @@
  * Up to four members render inline as dashed strike-through chips; five or more open a searchable
  * dropdown grouped by room in house-tree order, with "Not in a room" last and no heading when all
  * members share one room. Ids no longer among the current members are dropped on the next change.
+ *
+ * Each is named by its device, which is what a person knows it by, with the entity's own name
+ * under it when it says something else.
  */
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -32,7 +35,7 @@ type RoomBucket = {
 };
 
 /**
- * Flattens device groups while attaching each entity's device name as subline note.
+ * Flattens device groups while attaching each entity's device name.
  *
  * @param groups - Device groups produced by {@link buildEntityTree}.
  * @returns Flat list of entities with their owning device name.
@@ -158,7 +161,7 @@ export function ExcludeField(props: ExcludeFieldProps) {
 
       return {
         value: entityId,
-        label: entity.name,
+        label: deviceName ?? entity.name,
         leading: (
           <EntityTile
             icon={entity.icon === null ? undefined : icons.get(entity.icon)}
@@ -171,7 +174,7 @@ export function ExcludeField(props: ExcludeFieldProps) {
         title: isExcluded
           ? t('automationPanels.exclude.excluded', 'Excluded. Press to put it back.')
           : t('automationPanels.exclude.press', 'Press to exclude'),
-        ...(deviceName === undefined ? {} : { note: deviceName }),
+        ...(deviceName === undefined || deviceName === entity.name ? {} : { note: entity.name }),
         ...(reading === undefined ? {} : { meta: reading.text }),
         ...(bucket.heading === undefined ? {} : { group: bucket.heading }),
       };

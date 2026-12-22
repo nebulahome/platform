@@ -172,8 +172,10 @@ const IntegrationsPage = lazy(async () =>
     default: module.IntegrationsPage,
   })),
 );
-const ScenePage = lazy(async () =>
-  import('@/routes/library/scene-page').then((module) => ({ default: module.ScenePage })),
+const SceneEditorPage = lazy(async () =>
+  import('@/routes/library/scene-editor/scene-editor-page').then((module) => ({
+    default: module.SceneEditorPage,
+  })),
 );
 const ScenesPage = lazy(async () =>
   import('@/routes/library/scenes-page').then((module) => ({ default: module.ScenesPage })),
@@ -621,8 +623,8 @@ export function SessionRoutes() {
           <Route path=":automationId" element={<TreeEditorPage />} />
         </Route>
         <Route path="/scenes" element={<ScenesPage />} />
-        <Route path="/scenes/new" element={<ScenePage />} />
-        <Route path="/scenes/:sceneId" element={<ScenePage />} />
+        <Route path="/scenes/new" element={<SceneEditorPage />} />
+        <Route path="/scenes/:sceneId" element={<SceneEditorPage />} />
         <Route path="/devices" element={<DevicesPage />} />
         <Route path="/devices/:deviceId" element={<DevicePage />} />
         <Route path="/aliases" element={<AliasesPage />} />

@@ -167,6 +167,28 @@ export const aliasActionRuns = historySchema.table(
 );
 
 /**
+ * The times a scene was applied, by somebody, an automation or an alias: one row each, with how
+ * every entity it set fared. Kept 30 days, as the runs of the automations are.
+ */
+export const sceneRuns = historySchema.table(
+  'scene_runs',
+  {
+    time: timestamp('time', { withTimezone: true }).notNull(),
+    id: uuid('id').notNull().defaultRandom(),
+    sceneId: uuid('scene_id').notNull(),
+
+    /** What applied it, validated against `automationRunTriggerSchema`. */
+    startedBy: jsonb('started_by').notNull(),
+    result: text('result').notNull(),
+    durationMs: integer('duration_ms').notNull(),
+
+    /** How each entity fared, validated against `sceneEntityOutcomeSchema`. */
+    entities: jsonb('entities').notNull().default([]),
+  },
+  (table) => [index('scene_runs_scene_id_time_idx').on(table.sceneId, table.time.desc())],
+);
+
+/**
  * Every call a webhook address received, and what it was answered. Written by `core`, which
  * decides the answer; the body is never kept, and secret header values are hidden.
  */

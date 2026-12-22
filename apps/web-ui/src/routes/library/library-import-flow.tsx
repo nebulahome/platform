@@ -9,10 +9,10 @@
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { ReferenceRenames } from '@nebulahome/contracts';
+import type { ReferenceChecks, ReferenceRenames } from '@nebulahome/contracts';
 import { Modal, toast } from '@nebulahome/ui';
 
-import type { ImportedAutomation, ImportNote } from '@/library/ha-import';
+import type { ImportedAutomation, ImportedScene, ImportNote } from '@/library/ha-import';
 import { readLibraryFile, type LibraryImport } from '@/library/library-file';
 import {
   missingOfAutomations,
@@ -20,7 +20,6 @@ import {
   renameReferences,
   resolveScenes,
   type MissingReferences,
-  type ResolvedScene,
 } from '@/library/library-import';
 import { ResolveEntitiesDialog } from '@/routes/library/resolve-entities-dialog';
 import { useTargetDirectory } from '@/routes/library/targets/use-target-directory';
@@ -28,7 +27,7 @@ import { useTargetDirectory } from '@/routes/library/targets/use-target-director
 /** What an import hands over once the entities are pointed. */
 export type ImportResult =
   | { readonly kind: 'automations'; readonly items: readonly ImportedAutomation[] }
-  | { readonly kind: 'scenes'; readonly items: readonly ResolvedScene[] };
+  | { readonly kind: 'scenes'; readonly items: readonly ImportedScene[] };
 
 /** What the flow needs. */
 export type LibraryImportFlowProps = {
@@ -103,26 +102,29 @@ export function LibraryImportFlow(props: LibraryImportFlowProps) {
    * @param file - The file, narrowed to what will be imported.
    */
   const resolve = (file: LibraryImport): void => {
-    const found: MissingReferences =
+    const checks: ReferenceChecks = {
+      entity: has,
+
+      /**
+       * Reports whether an area key exists in the house.
+       *
+       * @param areaKey - Area key.
+       * @returns True when present.
+       */
+      area: (areaKey) => directory.house.areas.has(areaKey),
+
+      /**
+       * Reports whether a tag key exists in the house.
+       *
+       * @param tagKey - Tag key.
+       * @returns True when present.
+       */
+      tag: (tagKey) => directory.house.tagKeys.has(tagKey),
+    };
+    const found =
       file.kind === 'automations'
-        ? missingOfAutomations(file.items, {
-            entity: has,
-            /**
-             * Reports whether an area key exists in the house.
-             *
-             * @param areaKey - Area key.
-             * @returns True when present.
-             */
-            area: (areaKey) => directory.house.areas.has(areaKey),
-            /**
-             * Reports whether a tag key exists in the house.
-             *
-             * @param tagKey - Tag key.
-             * @returns True when present.
-             */
-            tag: (tagKey) => directory.house.tagKeys.has(tagKey),
-          })
-        : { entities: missingOfScenes(file.items, has), areas: [], tags: [] };
+        ? missingOfAutomations(file.items, checks)
+        : missingOfScenes(file.items, checks);
     const missing: MissingReferences = {
       entities: found.entities.map((entry) => {
         const hint = file.hints[entry.entityId];
@@ -216,7 +218,7 @@ export function LibraryImportFlow(props: LibraryImportFlowProps) {
           ? { kind: 'automations', items: renameReferences(file.items, renames) }
           : {
               kind: 'scenes',
-              items: resolveScenes(file.items, renames.entities ?? new Map(), entityOf),
+              items: resolveScenes(file.items, renames, entityOf),
             },
       );
       setStep({ at: 'idle' });

@@ -15,7 +15,12 @@ import { and, eq, sql } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { sceneApplyResultSchema, sceneViewSchema } from '@nebulahome/contracts';
+import {
+  pageSchema,
+  sceneOutcomeSchema,
+  sceneRunSchema,
+  sceneViewSchema,
+} from '@nebulahome/contracts';
 import { createDatabase, schema, type Database } from '@nebulahome/db';
 
 import { bearerFor, buildTestServer, commanded, stopHub } from '@/testing/hub-harness.js';
@@ -157,77 +162,114 @@ afterAll(async () => {
   await database.close();
 });
 
+/** Commands for a switch and a lock. */
+const ON = [{ capability: 'on_off', params: { command: 'turn_on' } }];
+const OFF = [{ capability: 'on_off', params: { command: 'turn_off' } }];
+const LOCK = [{ capability: 'lock', params: { command: 'lock' } }];
+
+/**
+ * A member that is one entity.
+ *
+ * @param entityId - The entity.
+ * @param commands - What to set.
+ * @returns The member.
+ */
+const one = (entityId: string, commands: readonly unknown[]) => ({
+  target: { kind: 'entity', entityId },
+  commands,
+});
+
+/** Everybody's right to write scenes. */
+const WRITE = [{ key: 'scene:write', scope: '*' }];
+
 describe('saving a scene', () => {
-  it('refuses an entity listed twice, naming it, rather than failing on the join table', async () => {
-    const { status, body } = await call([{ key: 'scene:write', scope: '*' }], 'POST', '/scenes', {
+  it('refuses an entity listed twice, and commands a scene cannot send', async () => {
+    const twice = await call(WRITE, 'POST', '/scenes', {
       key: `${slug}_twice`,
       name: 'Twice',
-      members: [
-        { entityId: porchEntityId, targetState: { on_off: { isOn: true } } },
-        { entityId: porchEntityId, targetState: { on_off: { isOn: false } } },
-      ],
+      members: [one(porchEntityId, ON), one(porchEntityId, OFF)],
+    });
+    const toggles = await call(WRITE, 'POST', '/scenes', {
+      key: `${slug}_toggles`,
+      name: 'Toggles',
+      members: [one(porchEntityId, [{ capability: 'on_off', params: { command: 'toggle' } }])],
+    });
+
+    expect(twice.status).toBe(400);
+    expect(JSON.stringify(twice.body)).toContain(porchEntityId);
+    expect(toggles.status).toBe(400);
+    expect(JSON.stringify(toggles.body)).toContain('toggle');
+  });
+
+  it('refuses what an entity cannot do at all', async () => {
+    const { status, body } = await call(WRITE, 'POST', '/scenes', {
+      key: `${slug}_cannot`,
+      name: 'Cannot',
+      members: [one(doorEntityId, ON)],
     });
 
     expect(status).toBe(400);
-    expect(JSON.stringify(body)).toContain(porchEntityId);
+    expect(JSON.stringify(body)).toContain('on_off');
   });
 
-  it('keeps a scene whose members are a switch and a lock', async () => {
-    const { status, body } = await call([{ key: 'scene:write', scope: '*' }], 'POST', '/scenes', {
+  it('keeps an entity and a tag, and says how much it sets now', async () => {
+    const { status, body } = await call(WRITE, 'POST', '/scenes', {
       key: `${slug}_evening`,
       name: 'Evening',
       members: [
-        { entityId: porchEntityId, targetState: { on_off: { isOn: true } } },
-        { entityId: doorEntityId, targetState: { lock: { lockState: 'locked' } } },
+        { target: { kind: 'tag', tagKey, domain: 'switch' }, commands: ON },
+        one(doorEntityId, LOCK),
       ],
     });
 
     expect(status).toBe(201);
+
     const created = sceneViewSchema.parse(body);
-    expect(created.onFailure).toBe('partial');
+
+    expect(created).toMatchObject({
+      onFailure: 'partial',
+      missing: { entities: [], areas: [], tags: [] },
+      counts: [
+        { domain: 'lock', count: 1 },
+        { domain: 'switch', count: 1 },
+      ],
+      lastRun: null,
+    });
     sceneId = created.id;
   });
 
-  it('stores and updates onFailure', async () => {
-    const created = await call([{ key: 'scene:write', scope: '*' }], 'POST', '/scenes', {
-      key: `${slug}_rollback`,
-      name: 'Rollback',
-      onFailure: 'rollback',
-      members: [{ entityId: porchEntityId, targetState: { on_off: { isOn: true } } }],
-    });
-
-    expect(created.status).toBe(201);
-    const scene = sceneViewSchema.parse(created.body);
-    expect(scene.onFailure).toBe('rollback');
-
-    const updated = await call(
-      [{ key: 'scene:write', scope: '*' }],
-      'PATCH',
-      `/scenes/${scene.id}`,
-      { onFailure: 'partial' },
-    );
+  it('reads it back alone, and stores and updates onFailure', async () => {
+    const updated = await call(WRITE, 'PATCH', `/scenes/${sceneId}`, { onFailure: 'rollback' });
+    const read = await call([{ key: 'scene:read', scope: '*' }], 'GET', `/scenes/${sceneId}`);
 
     expect(updated.status).toBe(200);
-    expect(sceneViewSchema.parse(updated.body).onFailure).toBe('partial');
+    expect(sceneViewSchema.parse(read.body)).toEqual(sceneViewSchema.parse(updated.body));
+    expect(sceneViewSchema.parse(read.body).onFailure).toBe('rollback');
+    await call(WRITE, 'PATCH', `/scenes/${sceneId}`, { onFailure: 'partial' });
   });
 });
 
-describe('a scene with members waiting for an entity', () => {
-  it('keeps them, and will not apply until they are resolved', async () => {
-    const created = await call([{ key: 'scene:write', scope: '*' }], 'POST', '/scenes', {
+describe('a scene that names something the house does not have', () => {
+  it('is kept, says what, and is not applied', async () => {
+    const created = await call(WRITE, 'POST', '/scenes', {
       key: `${slug}_imported`,
       name: 'Imported',
-      members: [{ entityId: porchEntityId, targetState: { on_off: { isOn: true } } }],
-      unresolvedMembers: [{ entityId: 'light.not_here', targetState: { on_off: { isOn: true } } }],
+      members: [
+        one(porchEntityId, ON),
+        one('light.not_here', ON),
+        { target: { kind: 'area', areaKey: `attic_${slug}`, domain: 'light' }, commands: ON },
+      ],
     });
 
     expect(created.status).toBe(201);
 
     const scene = sceneViewSchema.parse(created.body);
 
-    expect(scene.unresolvedMembers).toEqual([
-      { entityId: 'light.not_here', targetState: { on_off: { isOn: true } } },
-    ]);
+    expect(scene.missing).toEqual({
+      entities: ['light.not_here'],
+      areas: [`attic_${slug}`],
+      tags: [],
+    });
 
     const applied = await call(
       [
@@ -244,7 +286,7 @@ describe('a scene with members waiting for an entity', () => {
 });
 
 describe('applying a scene', () => {
-  it('commands only the members the caller may control, and says which it did not', async () => {
+  it('commands only the entities the caller may control, one reached through a tag too', async () => {
     commanded.length = 0;
 
     const { status, body } = await call(
@@ -258,36 +300,44 @@ describe('applying a scene', () => {
 
     expect(status).toBe(200);
 
-    const result = sceneApplyResultSchema.parse(body);
-
     // The porch switch falls under the tag through its device; the door does not.
-    expect(result.applied).toBe(1);
-    expect(result.members).toEqual(
-      expect.arrayContaining([
-        { entityId: porchEntityId, ok: true, error: null },
-        { entityId: doorEntityId, ok: false, error: 'You may not control this entity' },
-      ]),
-    );
+    expect(sceneRunSchema.parse(body)).toMatchObject({
+      result: 'partial',
+      startedBy: { kind: 'manual', userId },
+      startedByName: 'Scene tester',
+      entities: [
+        { entityId: porchEntityId, member: `tag:${tagKey}:switch`, result: 'ok' },
+        {
+          entityId: doorEntityId,
+          member: doorEntityId,
+          result: 'failed',
+          error: 'You may not control this entity',
+        },
+      ],
+    });
     expect(commanded).toEqual([
       { entityId: porchEntityId, capability: 'on_off', command: 'turn_on' },
     ]);
   });
 
-  it('records a lock it sends in the audit log, as a lock sent by hand is', async () => {
+  it('does not command an entity of a tag for somebody who may not control it', async () => {
     commanded.length = 0;
 
     const { status, body } = await call(
       [
         { key: 'scene:apply', scope: '*' },
-        { key: 'entity:control', scope: '*' },
+        { key: 'entity:control', scope: `entity.${doorEntityId}` },
       ],
       'POST',
       `/scenes/${sceneId}/apply`,
     );
 
     expect(status).toBe(200);
-    expect(sceneApplyResultSchema.parse(body).applied).toBe(2);
+    expect(sceneRunSchema.parse(body).entities[0]).toMatchObject({ result: 'failed' });
+    expect(commanded).toEqual([{ entityId: doorEntityId, capability: 'lock', command: 'lock' }]);
+  });
 
+  it('records a lock it sends in the audit log, as a lock sent by hand is', async () => {
     const entries = await database.db
       .select({ details: schema.system.auditLog.details })
       .from(schema.system.auditLog)
@@ -301,5 +351,75 @@ describe('applying a scene', () => {
     expect(entries.map((entry) => entry.details)).toEqual([
       { capability: 'lock', command: 'lock', sceneId },
     ]);
+  });
+});
+
+describe('trying part of a scene being edited', () => {
+  const members = [
+    { target: { kind: 'tag', tagKey, domain: 'switch' }, commands: OFF },
+    one(porchEntityId, ON),
+  ];
+  const control = { key: 'entity:control', scope: '*' };
+  const apply = { key: 'scene:apply', scope: '*' };
+
+  it('takes the right to write scenes and the right to apply them', async () => {
+    const payload = { members, only: [porchEntityId] };
+
+    expect((await call([apply, control], 'POST', '/scenes/try', payload)).status).toBe(403);
+    expect((await call([...WRITE, control], 'POST', '/scenes/try', payload)).status).toBe(403);
+  });
+
+  it('sends an entity what its closest member says, and saves nothing', async () => {
+    commanded.length = 0;
+
+    const { status, body } = await call([...WRITE, apply, control], 'POST', '/scenes/try', {
+      members,
+      only: [porchEntityId],
+    });
+
+    expect(status).toBe(200);
+    expect(sceneOutcomeSchema.parse(body).result).toBe('applied');
+    expect(commanded).toEqual([
+      { entityId: porchEntityId, capability: 'on_off', command: 'turn_on' },
+    ]);
+  });
+});
+
+describe('the times a scene was applied', () => {
+  it('are read newest first, a page at a time, each with who applied it', async () => {
+    const at = (minute: number) => new Date(Date.UTC(2026, 11, 1, 20, minute));
+
+    await database.db.insert(schema.history.sceneRuns).values(
+      [1, 2, 3].map((minute) => ({
+        time: at(minute),
+        sceneId,
+        startedBy:
+          minute === 2
+            ? { kind: 'automation', automationId: randomUUID() }
+            : { kind: 'manual', userId },
+        result: 'applied',
+        durationMs: 800,
+      })),
+    );
+
+    const read = [{ key: 'scene:read', scope: '*' }];
+    const page = pageSchema(sceneRunSchema);
+    const first = page.parse((await call(read, 'GET', `/scenes/${sceneId}/runs?limit=2`)).body);
+    const next = page.parse(
+      (await call(read, 'GET', `/scenes/${sceneId}/runs?limit=2&cursor=${first.nextCursor ?? ''}`))
+        .body,
+    );
+    const view = await call(read, 'GET', `/scenes/${sceneId}`);
+
+    expect(first.items.map((run) => [run.time, run.startedByName])).toEqual([
+      [at(3), 'Scene tester'],
+      [at(2), null],
+    ]);
+    expect(next.items.map((run) => run.time)).toEqual([at(1)]);
+    expect(sceneViewSchema.parse(view.body).lastRun?.time).toEqual(at(3));
+
+    await database.db
+      .delete(schema.history.sceneRuns)
+      .where(eq(schema.history.sceneRuns.sceneId, sceneId));
   });
 });

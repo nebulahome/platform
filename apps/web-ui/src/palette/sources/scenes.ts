@@ -5,9 +5,11 @@
  */
 import type { SceneView } from '@nebulahome/contracts';
 
-import { defineMessage, text, translate } from '@/i18n/messages';
+import { defineMessage, text } from '@/i18n/messages';
+import { sceneEntityCount, sceneMissingCount } from '@/library/scene-counts';
 import type { PaletteItem } from '@/palette/palette-types';
 import { goTo, HINTS, makeItem } from '@/palette/sources/make-item';
+import { countWords } from '@/routes/library/targets/target-words';
 
 const KIND = defineMessage('palette.kinds.scene', 'Scene');
 
@@ -27,22 +29,13 @@ export function sceneItems(
   return scenes.map((scene) => {
     const area = scene.areaKey === null ? undefined : areaNames.get(scene.areaKey);
     const open = goTo(`/scenes/${scene.id}`);
-    const isApplied = canApply && scene.unresolvedMembers.length === 0;
+    const isApplied = canApply && sceneMissingCount(scene) === 0;
 
     return makeItem({
       group: 'scenes',
       refId: scene.id,
       title: scene.name,
-      secondary: [
-        area,
-        translate('palette.members', {
-          count: scene.members.length,
-          defaultValue_one: '{{count}} member',
-          defaultValue_other: '{{count}} members',
-        }),
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      secondary: [area, countWords(sceneEntityCount(scene))].filter(Boolean).join(' · '),
       kindLabel: text(KIND),
       exactIds: [scene.id],
       icon: { kind: 'catalogue', iconId: scene.icon, fallback: 'layers' },

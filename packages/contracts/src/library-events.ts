@@ -19,6 +19,8 @@ export const LIBRARY_KINDS = [
 
   /** A device's own settings, and what it is linked to. */
   'devices',
+
+  /** The scenes, and when each was last applied. */
   'scenes',
 
   /** Derived entities, and whether their formula works. */

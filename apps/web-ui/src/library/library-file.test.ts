@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import { automationDefinitionSchema, renameReferences } from '@nebulahome/contracts';
 
+import { GUESTS } from '@/testing/scene-samples';
+
 import { durationMsOf } from './ha-import';
 import { automationsFile, readLibraryFile, scenesFile } from './library-file';
 
@@ -387,7 +389,7 @@ describe('readLibraryFile with what Home Assistant names by device, area and zon
 });
 
 describe('readLibraryFile with Home Assistant scenes', () => {
-  it('reads each entity into a target state', async () => {
+  it('reads each entity into the commands that bring it there', async () => {
     const reading = await readLibraryFile(
       `
 - id: '1'
@@ -417,18 +419,28 @@ describe('readLibraryFile with Home Assistant scenes', () => {
       onFailure: 'partial',
       members: [
         {
-          entityId: 'light.tv',
-          targetState: {
-            on_off: { isOn: true },
-            level: { level: 50 },
-            color_hs: { hue: 0, saturation: 100 },
-          },
+          target: { kind: 'entity', entityId: 'light.tv' },
+          commands: [
+            { capability: 'on_off', params: { command: 'turn_on' } },
+            { capability: 'level', params: { command: 'set_level', level: 50 } },
+            { capability: 'color_hs', params: { command: 'set_color', hue: 0, saturation: 100 } },
+          ],
         },
-        { entityId: 'switch.fan', targetState: { on_off: { isOn: false } } },
-        { entityId: 'cover.blind', targetState: { cover: { position: 0 } } },
         {
-          entityId: 'media_player.kitchen',
-          targetState: { media_player: { playback: 'playing', volume: 25, isMuted: false } },
+          target: { kind: 'entity', entityId: 'switch.fan' },
+          commands: [{ capability: 'on_off', params: { command: 'turn_off' } }],
+        },
+        {
+          target: { kind: 'entity', entityId: 'cover.blind' },
+          commands: [{ capability: 'cover', params: { command: 'close' } }],
+        },
+        {
+          target: { kind: 'entity', entityId: 'media_player.kitchen' },
+          commands: [
+            { capability: 'media_player', params: { command: 'play' } },
+            { capability: 'media_player', params: { command: 'set_volume', volume: 25 } },
+            { capability: 'media_player', params: { command: 'set_mute', isMuted: false } },
+          ],
         },
       ],
     });
@@ -465,24 +477,30 @@ describe('our own files', () => {
     expect(reading.ok && reading.file.items[0]).toMatchObject({ key: 'porch_2', name: 'Porch' });
   });
 
-  it('writes a scene with its waiting members as members', async () => {
-    const file = scenesFile([
-      {
-        id: '00000000-0000-4000-8000-000000000000',
-        key: 'evening',
-        name: 'Evening',
-        icon: null,
-        areaKey: null,
-        onFailure: 'partial',
-        members: [],
-        unresolvedMembers: [{ entityId: 'light.gone' as never, targetState: {} }],
-      },
-    ]);
+  it('writes a scene as it is, what the house lacks included', async () => {
+    const file = scenesFile([GUESTS]);
     const reading = await readLibraryFile(JSON.stringify(file), NONE);
 
     expect(
       reading.ok && reading.file.kind === 'scenes' ? reading.file.items[0]?.members : [],
-    ).toEqual([{ entityId: 'light.gone', targetState: {} }]);
+    ).toEqual(GUESTS.members);
+  });
+
+  it('leaves out a scene that does not read, and says so', async () => {
+    const reading = await readLibraryFile(
+      JSON.stringify({
+        format: 'nebula-home/scenes',
+        version: 2,
+        scenes: [
+          { key: 'odd', name: 'Odd', members: [{ target: { kind: 'planet' }, commands: [] }] },
+          ...(scenesFile([GUESTS])['scenes'] as unknown[]),
+        ],
+      }),
+      NONE,
+    );
+
+    expect(reading.ok && reading.file.items.map((item) => item.key)).toEqual(['guests']);
+    expect(reading.ok && reading.file.notes).toHaveLength(1);
   });
 
   it('refuses any version other than 2, and one that is something else', async () => {

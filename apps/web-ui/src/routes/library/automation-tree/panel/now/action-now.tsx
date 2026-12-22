@@ -14,6 +14,7 @@ import { formatDuration } from '@/lib/duration';
 import { runDayTime } from '@/lib/format-time';
 import { runOutcome } from '@/lib/run-outcome';
 import { fetchAutomationRuns, LIBRARY_QUERY_KEYS } from '@/library/api';
+import { sceneEntityCount } from '@/library/scene-counts';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { faceOf } from '@/routes/library/automation-tree/block-face';
@@ -90,7 +91,7 @@ export function ActionNow(props: { readonly action: AutomationAction }) {
           icon={<AppIcon id="layers" size={19} />}
           label={t('automationPanels.now.itSets', 'It sets')}
           value={t('automationPanels.scene.count', {
-            count: scene.members.length,
+            count: sceneEntityCount(scene),
             defaultValue_one: '{{count}} entity',
             defaultValue_other: '{{count}} entities',
           })}

@@ -1,37 +1,45 @@
 /**
- * Applying a scene from the API: who may command which member is checked here, and `core`'s
- * scene engine does the rest (ARCHITECTURE.md 6.2).
+ * Applying a scene from the API, and trying a part of one being edited: who may command which
+ * entity is checked here, and `core`'s scene engine does the rest (ARCHITECTURE.md 6.2).
  *
  * Holding `scene:apply` is permission to press the button, not a way around what each entity
- * allows: a member the caller may not control (`entity:control` on it) is handed to `core` as
- * skipped, and `core` sends it nothing. `core` answers with what it sent each member, so a lock
- * moved by a scene is audited as `entity.command` like one moved by hand, with the scene it came
- * from.
+ * allows: the entities the caller may control (`entity:control` on each), named by the scene or
+ * reached through a room or a tag, are listed for `core`, which sends to no other - also one that
+ * entered the room a moment ago. `core` answers with what it sent, so a lock moved by a scene is
+ * audited as `entity.command` like one moved by hand, with the scene it came from.
  */
-import { eq, sql } from 'drizzle-orm';
+import { randomUUID } from 'node:crypto';
+
+import { eq } from 'drizzle-orm';
 
 import type { BusClient } from '@nebulahome/bus';
 import {
   applySceneReplySchema,
   busSubjects,
   commandNameOf,
+  ConflictError,
   CORE_APPLY_SCENE_METHOD,
   CORE_SERVICE,
+  MAX_SCENE_ENTITIES,
   NotFoundError,
-  assertSceneResolved,
-  parseEntityId,
-  sceneApplyResultSchema,
+  ownersOf,
+  sceneMembersSchema,
+  targetHouseFromRows,
+  type ApplySceneReply,
+  type ApplySceneRequest,
   type CapabilityName,
   type Identity,
-  type SceneApplyResult,
-  type SceneSkip,
+  type SceneMember,
+  type SceneOutcome,
+  type SceneRun,
+  type SceneTryRequest,
 } from '@nebulahome/contracts';
-import { schema, type Database } from '@nebulahome/db';
+import { readTargetHouseRows, schema, type Database } from '@nebulahome/db';
 
 import { entityScopes, isPermitted } from '../auth/permissions.js';
 
 import { isAuditedCapability } from './commands.js';
-import { readTagKeys } from './entities.js';
+import { nameRuns } from './scenes.js';
 
 /**
  * How much longer than the apply's own deadline the API waits for `core`'s answer: the ten
@@ -64,50 +72,65 @@ export type ApplySceneOptions = {
   ) => Promise<void>;
 };
 
-/** One member as the permission check reads it. */
-type MemberRow = {
-  readonly rowId: string;
-  readonly entityId: string;
-  readonly deviceId: string | null;
-  readonly areaKey: string | null;
-};
-
 /**
- * Reads a scene's members, with what the permission check needs.
+ * Asks `core` to send a scene's commands to what the caller may control.
  *
  * @param db - The database.
- * @param sceneId - Which scene.
- * @returns The members.
+ * @param members - The scene's members.
+ * @param request - Which scene, or which part of one being edited, and the commands' cause.
+ * @param options - The bus, who asked, how long it may take, and where audited commands go.
+ * @returns How each entity fared.
+ * @throws {ConflictError} When the scene sets more entities than one may.
  */
-async function readMembers(db: Database, sceneId: string): Promise<MemberRow[]> {
-  return db
-    .select({
-      rowId: schema.registry.entities.id,
-      entityId: schema.registry.entities.entityId,
-      deviceId: schema.registry.entities.deviceId,
-      areaKey: schema.registry.areas.key,
-    })
-    .from(schema.registry.sceneEntities)
-    .innerJoin(
-      schema.registry.entities,
-      eq(schema.registry.entities.id, schema.registry.sceneEntities.entityId),
-    )
-    .leftJoin(
-      schema.registry.devices,
-      eq(schema.registry.devices.id, schema.registry.entities.deviceId),
-    )
-    .leftJoin(
-      schema.registry.areas,
-      eq(
-        schema.registry.areas.id,
-        sql`coalesce(${schema.registry.entities.areaId}, ${schema.registry.devices.areaId})`,
-      ),
-    )
-    .where(eq(schema.registry.sceneEntities.sceneId, sceneId));
+async function askCore(
+  db: Database,
+  members: readonly SceneMember[],
+  request: Pick<ApplySceneRequest, 'scene' | 'context'>,
+  options: ApplySceneOptions,
+): Promise<ApplySceneReply> {
+  const { client, identity, deadlineMs, traceId, recordCommand } = options;
+  const house = targetHouseFromRows(await readTargetHouseRows(db));
+  const mayControl = [...ownersOf(members, house).keys()].filter((entityId) => {
+    const entity = house.entities.get(entityId);
+
+    return isPermitted(
+      identity.permissions,
+      'entity:control',
+      entityScopes(entityId, entity?.areaKey ?? null, entity?.tagKeys ?? []),
+    );
+  });
+
+  if (mayControl.length > MAX_SCENE_ENTITIES) {
+    throw new ConflictError(
+      `The scene sets ${String(mayControl.length)} entities; it may set at most ${String(MAX_SCENE_ENTITIES)}`,
+    );
+  }
+
+  const reply = await client.request(
+    busSubjects.service(CORE_SERVICE, CORE_APPLY_SCENE_METHOD),
+    {
+      ...request,
+      mayControl,
+      startedBy: { kind: 'manual', userId: identity.userId },
+      deadlineMs,
+    },
+    applySceneReplySchema,
+    { traceId, timeoutMs: deadlineMs + ANSWER_MARGIN_MS },
+  );
+
+  for (const { entityId, capability, command } of reply.sent) {
+    if (isAuditedCapability(capability)) {
+      // In order, as each was sent.
+      // eslint-disable-next-line no-await-in-loop -- see above
+      await recordCommand(entityId, capability, commandNameOf(command));
+    }
+  }
+
+  return reply;
 }
 
 /**
- * Applies a scene: the members the caller may command, through `core`.
+ * Applies a scene, through `core`.
  *
  * Does not wait for devices to converge - an acknowledgement means the adapter accepted the
  * command, not that the device has reached its target.
@@ -115,21 +138,18 @@ async function readMembers(db: Database, sceneId: string): Promise<MemberRow[]> 
  * @param db - The database.
  * @param sceneId - Which scene.
  * @param options - The bus, who asked, how long it may take, and where audited commands go.
- * @returns Per-member outcomes.
+ * @returns The run, as the scene's history has it.
  * @throws {NotFoundError} When no scene has that id.
- * @throws {ConflictError} When it still has members waiting for an entity.
+ * @throws {ConflictError} When it names something the house does not have.
  * @throws {DeviceUnavailableError} When `core` does not answer in time.
  */
 export async function applyScene(
   db: Database,
   sceneId: string,
   options: ApplySceneOptions,
-): Promise<SceneApplyResult> {
+): Promise<SceneRun> {
   const [scene] = await db
-    .select({
-      id: schema.registry.scenes.id,
-      unresolvedMembers: schema.registry.scenes.unresolvedMembers,
-    })
+    .select({ members: schema.registry.scenes.members })
     .from(schema.registry.scenes)
     .where(eq(schema.registry.scenes.id, sceneId))
     .limit(1);
@@ -138,54 +158,52 @@ export async function applyScene(
     throw new NotFoundError('No scene has that id', { details: { id: sceneId } });
   }
 
-  assertSceneResolved(scene.unresolvedMembers);
-
-  const rows = await readMembers(db, sceneId);
-  const tags = await readTagKeys(db, rows);
-  const skip: SceneSkip[] = rows
-    .filter(
-      (row) =>
-        !isPermitted(
-          options.identity.permissions,
-          'entity:control',
-          entityScopes(row.entityId, row.areaKey, tags.get(row.rowId) ?? []),
-        ),
-    )
-    .map((row) => ({
-      entityId: parseEntityId(row.entityId),
-      reason: 'You may not control this entity',
-    }));
-
-  const reply = await options.client.request(
-    busSubjects.service(CORE_SERVICE, CORE_APPLY_SCENE_METHOD),
-    {
-      sceneId,
-      skip,
-      context: { type: 'scene', id: sceneId },
-      deadlineMs: options.deadlineMs,
-    },
-    applySceneReplySchema,
-    { traceId: options.traceId, timeoutMs: options.deadlineMs + ANSWER_MARGIN_MS },
+  const { runId, time, outcome } = await askCore(
+    db,
+    sceneMembersSchema.parse(scene.members),
+    { scene: { id: sceneId }, context: { type: 'scene', id: sceneId } },
+    options,
   );
+  const [run] = await nameRuns(db, [
+    {
+      ...outcome,
+      // `core` always gives one for a saved scene.
+      id: runId ?? randomUUID(),
+      sceneId,
+      time,
+      startedBy: { kind: 'manual', userId: options.identity.userId },
+    },
+  ]);
 
-  for (const member of reply.members) {
-    for (const sent of member.sent) {
-      if (isAuditedCapability(sent.capability)) {
-        // In order, as each was sent.
-        // eslint-disable-next-line no-await-in-loop -- see above
-        await options.recordCommand(member.entityId, sent.capability, commandNameOf(sent.command));
-      }
-    }
+  if (run === undefined) {
+    throw new NotFoundError('No scene has that id', { details: { id: sceneId } });
   }
 
-  return sceneApplyResultSchema.parse({
-    sceneId: reply.sceneId,
-    applied: reply.applied,
-    failed: reply.failed,
-    members: reply.members.map((member) => ({
-      entityId: member.entityId,
-      ok: member.ok,
-      error: member.error,
-    })),
-  });
+  return run;
+}
+
+/**
+ * Tries some members of a scene as the editor holds them: the commands go out on behalf of who
+ * asked, nothing is saved, and no history keeps it.
+ *
+ * @param db - The database.
+ * @param body - The scene's members, and which to try.
+ * @param options - The bus, who asked, how long it may take, and where audited commands go.
+ * @returns How each entity fared.
+ * @throws {ConflictError} When a member names something the house does not have.
+ * @throws {DeviceUnavailableError} When `core` does not answer in time.
+ */
+export async function tryScene(
+  db: Database,
+  body: SceneTryRequest,
+  options: ApplySceneOptions,
+): Promise<SceneOutcome> {
+  const { outcome } = await askCore(
+    db,
+    body.members,
+    { scene: body, context: { type: 'user', id: options.identity.userId } },
+    options,
+  );
+
+  return outcome;
 }

@@ -276,6 +276,9 @@ function commandStepSchemaOf(formulas: boolean) {
     });
 }
 
+/** One command with plain params: of an automation's Set entity block, of a scene. */
+export const commandStepSchema = commandStepSchemaOf(false);
+
 /**
  * The schema of an action, with or without formulas in command params.
  *

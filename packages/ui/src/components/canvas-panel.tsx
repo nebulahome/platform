@@ -21,6 +21,7 @@ import {
 
 import { cn } from '../lib/cn.js';
 import { isMotionReduced, playMotion } from '../lib/motion.js';
+import { useIsPhone } from '../lib/phone.js';
 
 import { AppIcon } from './app-icon.js';
 import { GroupLabel } from './group-label.js';
@@ -49,6 +50,25 @@ const RESIZE_MIN_CANVAS_ROOM = 280;
 
 /** How much one arrow press resizes the panel. */
 const RESIZE_KEY_STEP = 16;
+
+/** The panel on a phone: a sheet from the bottom, half the page tall or nearly all of it. */
+export type CanvasPanelSheet = {
+  /** Closes the panel: the handle dragged down. */
+  readonly onClose: () => void;
+
+  /** What the handle says while the sheet is half the page, and while it is tall. */
+  readonly growLabel: string;
+  readonly shrinkLabel: string;
+};
+
+/** How tall the sheet opens, a CSS length: what is under it keeps this much room. */
+export const SHEET_HEIGHT = '52dvh';
+
+/** How far the handle is dragged for the sheet to grow, shrink or close. */
+const SHEET_DRAG = 56;
+
+/** Less than this and the handle was pressed, not dragged. */
+const SHEET_SLOP = 6;
 
 /** What the panel needs. */
 export type CanvasPanelProps = {
@@ -90,6 +110,9 @@ export type CanvasPanelProps = {
 
   /** Optional left-edge resize handle configuration. */
   readonly resize?: CanvasPanelResize;
+
+  /** Makes it a sheet from the bottom on a phone, which its width and resizing do not touch. */
+  readonly sheet?: CanvasPanelSheet;
 };
 
 /** How long the last view takes to dissolve, and a bar to glide to its new value. */
@@ -251,6 +274,68 @@ function PanelView(props: {
 }
 
 /**
+ * The handle at the top of the sheet: pressed, the sheet grows or shrinks; dragged, it follows.
+ *
+ * @param props - What it says and does.
+ * @param props.label - What a press does.
+ * @param props.isTall - Whether the sheet is tall now.
+ * @param props.onPull - Called as it is dragged, with how far: down is positive.
+ * @param props.onRelease - Called when let go, with how far; 0 for a press from the keys.
+ * @returns The handle.
+ */
+function SheetHandle(props: {
+  readonly label: string;
+  readonly isTall: boolean;
+  readonly onPull: (by: number) => void;
+  readonly onRelease: (by: number) => void;
+}) {
+  const { label, isTall, onPull, onRelease } = props;
+  const from = useRef<number | null>(null);
+
+  /**
+   * Lets the handle go.
+   *
+   * @param event - The pointer.
+   */
+  const release = (event: PointerEvent<HTMLButtonElement>): void => {
+    if (from.current !== null) {
+      const by = event.type === 'pointercancel' ? SHEET_SLOP : event.clientY - from.current;
+
+      from.current = null;
+      onRelease(by);
+    }
+  };
+
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-expanded={isTall}
+      className="absolute inset-x-0 top-0 z-10 flex h-7 touch-none justify-center pt-2 focus-visible:outline-none [&:focus-visible>span]:bg-primary"
+      onPointerDown={(event) => {
+        from.current = event.clientY;
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerMove={(event) => {
+        if (from.current !== null) {
+          onPull(event.clientY - from.current);
+        }
+      }}
+      onPointerUp={release}
+      onPointerCancel={release}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onRelease(0);
+        }
+      }}
+    >
+      <span aria-hidden="true" className="h-1.25 w-10 rounded-pill bg-border-strong" />
+    </button>
+  );
+}
+
+/**
  * Renders the panel.
  *
  * @param props - See {@link CanvasPanelProps}.
@@ -269,12 +354,31 @@ export function CanvasPanel(props: CanvasPanelProps) {
     resize,
     swap = 'rise',
     tint,
+    sheet,
   } = props;
+  const isPhone = useIsPhone();
+  const isSheet = sheet !== undefined && isPhone;
+  const [isTall, setTall] = useState(false);
+
+  // How far the sheet's handle is from where it was taken: down is positive.
+  const [pull, setPull] = useState(0);
   const style: CSSProperties & Record<`--${string}`, string> = {
-    ...(width === undefined ? {} : { width }),
+    ...(isSheet
+      ? {
+          height: `calc(${isTall ? '100% - 56px' : SHEET_HEIGHT} + ${String(Math.max(0, -pull))}px)`,
+          '--sheet-pull': `${String(Math.max(0, pull))}px`,
+        }
+      : width === undefined
+        ? {}
+        : { width }),
     ...(tint === undefined ? {} : { '--lane': tint }),
   };
   const [isDragging, setDragging] = useState(false);
+
+  // The next time it opens, it opens half the page tall.
+  if (!isOpen && isTall) {
+    setTall(false);
+  }
   const dragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
 
   /**
@@ -389,15 +493,38 @@ export function CanvasPanel(props: CanvasPanelProps) {
       /* eslint-disable-next-line react/forbid-dom-props -- dynamic user-resized width, and a colour known only at run time. */
       style={style}
       className={cn(
-        'canvas-panel flex flex-col rounded-[18px] border border-border-strong bg-surface',
-        width === undefined ? 'w-90' : undefined,
+        'canvas-panel flex flex-col border border-border-strong bg-surface',
+        isSheet ? 'canvas-panel-sheet rounded-t-[22px] border-b-0' : 'rounded-[18px]',
+        width === undefined && !isSheet ? 'w-90' : undefined,
         'shadow-[var(--shadow-dialog),var(--shadow-edge)]',
         isOpen ? 'canvas-panel-open' : undefined,
-        isDragging ? 'transition-none!' : undefined,
+        isDragging || pull !== 0 ? 'transition-none!' : undefined,
         className,
       )}
     >
-      {resize === undefined ? null : (
+      {isSheet ? (
+        <SheetHandle
+          label={isTall ? sheet.shrinkLabel : sheet.growLabel}
+          isTall={isTall}
+          onPull={setPull}
+          onRelease={(by) => {
+            setPull(0);
+
+            if (Math.abs(by) < SHEET_SLOP) {
+              setTall(!isTall);
+            } else if (by < -SHEET_DRAG) {
+              setTall(true);
+            } else if (by > SHEET_DRAG) {
+              if (isTall) {
+                setTall(false);
+              } else {
+                sheet.onClose();
+              }
+            }
+          }}
+        />
+      ) : null}
+      {resize === undefined || isSheet ? null : (
         /* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex -- WAI-ARIA window splitter uses a focusable separator with arrow-key and pointer resizing. */
         <div
           role="separator"
@@ -430,7 +557,12 @@ export function CanvasPanel(props: CanvasPanelProps) {
           />
         </div>
       )}
-      <div className="relative flex min-h-0 grow flex-col overflow-hidden rounded-[inherit]">
+      <div
+        className={cn(
+          'relative flex min-h-0 grow flex-col overflow-hidden rounded-[inherit]',
+          isSheet && 'pt-3',
+        )}
+      >
         <PanelView key={viewKey} swap={swap} isOpen={isOpen}>
           {head}
           {/* The scrollbar's room is kept whether or not one is drawn: what the panel holds does not
@@ -471,6 +603,9 @@ export type CanvasPanelHeadProps = {
 
   /** A control before the close button, for what the panel shows: History's period. */
   readonly aside?: ReactNode;
+
+  /** `large`: a bigger name, over a wash of the lane's colour that fades into the panel. */
+  readonly size?: 'medium' | 'large';
 };
 
 /**
@@ -480,10 +615,23 @@ export type CanvasPanelHeadProps = {
  * @returns The head.
  */
 export function CanvasPanelHead(props: CanvasPanelHeadProps) {
-  const { glyph, kind, title, onClose, closeLabel, aside } = props;
+  const { glyph, kind, title, onClose, closeLabel, aside, size = 'medium' } = props;
+  const isLarge = size === 'large';
 
   return (
-    <div className="flex shrink-0 items-center gap-3 pt-3.5 pr-3 pb-3 pl-4.5">
+    <div
+      className={cn(
+        'flex shrink-0 items-center gap-3',
+        isLarge ? 'pt-4 pr-2.5 pb-2.5 pl-4' : 'pt-3.5 pr-3 pb-3 pl-4.5',
+      )}
+    >
+      {isLarge ? (
+        // Under all the panel holds, over its own ground.
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 -z-10 h-36 rounded-t-[inherit] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--lane)_17%,transparent),transparent)] transition-colors"
+        />
+      ) : null}
       {glyph}
       <div className="flex min-w-0 grow flex-col gap-0.5">
         {kind === undefined ? null : (
@@ -494,7 +642,11 @@ export function CanvasPanelHead(props: CanvasPanelHeadProps) {
         <h2
           className={cn(
             'line-clamp-2 font-medium text-foreground',
-            kind === undefined ? 'text-subhead' : 'text-[15px]/[1.35] tracking-[-0.01em]',
+            isLarge
+              ? 'text-[17px]/[1.35] tracking-[-0.015em]'
+              : kind === undefined
+                ? 'text-subhead'
+                : 'text-[15px]/[1.35] tracking-[-0.01em]',
           )}
         >
           {title}
@@ -519,6 +671,12 @@ export type CanvasPanelSectionProps = {
   /** A plain line under its fields, for what they cannot say themselves. */
   readonly note?: ReactNode;
 
+  /**
+   * Its title in small capitals with the lane's mark and a hairline over it (`ruled`, the default),
+   * or a quiet title over a box of rows, which has edges of its own (`plain`).
+   */
+  readonly look?: 'ruled' | 'plain';
+
   /** Its fields. */
   readonly children: ReactNode;
 };
@@ -531,7 +689,31 @@ export type CanvasPanelSectionProps = {
  * @returns The section.
  */
 export function CanvasPanelSection(props: CanvasPanelSectionProps) {
-  const { title, aside, note, children } = props;
+  const { title, aside, note, look = 'ruled', children } = props;
+
+  if (look === 'plain') {
+    return (
+      // The panel keeps the scrollbar's room at its right: the box stands as far from one edge as
+      // from the other.
+      <section
+        aria-label={title}
+        className="flex flex-col gap-2 pt-1 pr-[calc(0.875rem-var(--scrollbar-size))] pb-4.5 pl-3.5"
+      >
+        {title === undefined ? null : (
+          <h3 className="flex items-center gap-2 px-1 text-ui-sm font-medium text-foreground-muted">
+            {title}
+            {aside === undefined ? null : (
+              <span className="ml-auto font-normal text-foreground-subtle">{aside}</span>
+            )}
+          </h3>
+        )}
+        {children}
+        {note === undefined ? null : (
+          <p className="px-1 text-[12.5px]/[1.45] text-foreground-subtle">{note}</p>
+        )}
+      </section>
+    );
+  }
 
   return (
     <section

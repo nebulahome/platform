@@ -10,7 +10,7 @@
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, copyText, playMotion, toast } from '@nebulahome/ui';
+import { AppIcon, Button, copyText, playMotion, toast, useIsPhone } from '@nebulahome/ui';
 
 import { EditorFoot, EditorHead } from '@/routes/library/aliases/editor-frame';
 import { changedLines, formatCode, type CodeText } from '@/routes/library/editor/code/code-text';
@@ -88,6 +88,7 @@ function CodeCard(
     (state) => state.selectedId !== null || state.overlay !== null,
   );
   const panelWidth = useEditorShell((state) => state.panelWidth);
+  const isPhone = useIsPhone();
   const isPanelResizing = useEditorShell((state) => state.isPanelResizing);
   const isSaved = useEditorShell((state) => !isDirty(state));
   const setCodeText = useEditorShell((state) => state.setCodeText);
@@ -193,8 +194,8 @@ function CodeCard(
       inert={isLeaving}
       aria-label={t('editor.code.label', 'Code')}
       /* eslint-disable-next-line react/forbid-dom-props -- tracks the resizable panel width. */
-      style={{ right: isPanelOpen ? panelWidth + 32 : 16 }}
-      className={`absolute top-20 bottom-4 left-[calc(var(--rail-inset,0px)+16px)] z-6 flex motion-reduce:transition-none ${
+      style={{ right: isPanelOpen && !isPhone ? panelWidth + 32 : isPhone ? 10 : 16 }}
+      className={`absolute top-20 bottom-4 left-[calc(var(--rail-inset,0px)+16px)] z-6 flex motion-reduce:transition-none max-sm:bottom-22 max-sm:left-[calc(var(--rail-inset,0px)+10px)] ${
         isPanelResizing
           ? ''
           : 'transition-[right] duration-[420ms] ease-[cubic-bezier(0.16,1,0.3,1)]'

@@ -726,7 +726,7 @@ export function BlockCellSample() {
         glyph={<EntityTile icon={undefined} kind={LAMP} isActive={false} size="cell" />}
         words="Not in this house"
         isNameMono
-        isMissing
+        isWrong
       />
       <BlockCell
         {...cell('busy', 'Porch')}

@@ -215,6 +215,7 @@ export {
   type ModalProps,
 } from './components/modal.js';
 export { isMotionReduced, playMotion } from './lib/motion.js';
+export { useIsPhone } from './lib/phone.js';
 export { markMatch } from './lib/mark-match.js';
 export { pickedSummary, type PickedSummary } from './lib/picked-summary.js';
 export { foldForSearch, matchesQuery, queryWords } from './lib/search-text.js';
@@ -368,6 +369,8 @@ export {
   CanvasPanelSection,
   type CanvasPanelHeadProps,
   type CanvasPanelProps,
+  type CanvasPanelSheet,
+  SHEET_HEIGHT,
   type CanvasPanelSectionProps,
 } from './components/canvas-panel.js';
 export { Island, IslandDivider, type IslandProps } from './components/island.js';

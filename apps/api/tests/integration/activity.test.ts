@@ -260,7 +260,7 @@ describe('the activity of a target', () => {
     const { areas, devices, entities, entityTags, tags } = schema.registry;
     const [floor] = await database.db
       .insert(areas)
-      .values({ key: floorKey, name: floorKey, kind: 'floor' })
+      .values({ key: floorKey, name: floorKey, kind: 'floor', level: 199 })
       .returning({ id: areas.id });
     const made = await database.db
       .insert(areas)

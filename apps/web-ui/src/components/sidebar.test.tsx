@@ -86,7 +86,9 @@ function aScene(key: string): SceneView {
     icon: null,
     areaKey: null,
     onFailure: 'partial',
-    unresolvedMembers: [],
+    missing: { entities: [], areas: [], tags: [] },
+    counts: [],
+    lastRun: null,
     members: [],
   };
 }

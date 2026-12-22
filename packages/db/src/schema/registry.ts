@@ -874,7 +874,7 @@ export const aliasReads = registrySchema.table(
   ],
 );
 
-/** A named set of target states applied together. */
+/** What to set, and on what, applied together. */
 export const scenes = registrySchema.table(
   'scenes',
   {
@@ -886,32 +886,16 @@ export const scenes = registrySchema.table(
     onFailure: text('on_failure').$type<'partial' | 'rollback'>().notNull().default('partial'),
 
     /**
-     * Members whose entity did not exist when the scene was written, by address, validated
-     * against `sceneUnresolvedMemberSchema`. A scene holding any is not applied.
+     * What it sets: one entity each, or a place's or a tag's of one domain. One validated document
+     * (`sceneMembersSchema`), like an automation's definition: read and written whole, and naming
+     * entities by address, so one that goes is reported missing rather than forgotten.
      */
-    unresolvedMembers: jsonb('unresolved_members').notNull().default([]),
+    members: jsonb('members').notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
   },
   (table) => [index('scenes_area_id_idx').on(table.areaId)],
-);
-
-/** The target state one scene sets one entity to. */
-export const sceneEntities = registrySchema.table(
-  'scene_entities',
-  {
-    sceneId: uuid('scene_id')
-      .notNull()
-      .references(() => scenes.id, { onDelete: 'cascade' }),
-    entityId: uuid('entity_id')
-      .notNull()
-      .references(() => entities.id, { onDelete: 'cascade' }),
-
-    /** Validated against `capabilityStateSchema` in `@nebulahome/contracts`. */
-    targetState: jsonb('target_state').notNull(),
-  },
-  (table) => [index('scene_entities_entity_id_idx').on(table.entityId)],
 );
 
 /**
