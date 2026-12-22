@@ -55,7 +55,8 @@ nodb() { start nodb -e RATE=100; ready nodb || return
   inside nodb 's6-svc -d /run/service/postgres'; sleep 3; local before; before=$(output nodb | grep -c '"seq"'); sleep 10
   over "docker logs goes on without the database" "$(($(output nodb | grep -c '"seq"') - before))" 500
   inside nodb 's6-svc -u /run/service/postgres'; sleep 8; quiet nodb; tally nodb
-  expect "a short absence is no problem on the page" "$(sql nodb "SELECT count(*) FROM history.logs WHERE level >= 40 AND source_id IN ('logger', 'postgres') AND message NOT LIKE '%history.logs%'")" 0; }
+  # Left out: what ready() itself asked while the migrations were half done, which Postgres refused.
+  expect "a short absence is no problem on the page" "$(sql nodb "SELECT count(*) FROM history.logs WHERE level >= 40 AND source_id IN ('logger', 'postgres') AND coalesce(context->>'detail', '') NOT LIKE '%FROM history.logs WHERE source_id%'")" 0; }
 
 halt() { start halt -e RATE=500; ready halt || return
   inside halt 'touch /run/halt-now; s6-svc -u /run/service/crasher'
