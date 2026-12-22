@@ -504,83 +504,85 @@
   .recharts-wrapper :focus-visible {
     outline: none;
   }
+}
 
-  /*
-   * Someone who has asked for less motion has asked for it everywhere.
-   *
-   * The sky simply stops - it is decoration, and decoration is exactly what this
-   * setting is for. The orbit does not, because it is not decoration: it is the only thing on
-   * screen saying that something is happening. It becomes a pulse instead, which carries the
-   * same fact without anything travelling across the view.
-   *
-   * The arrival animations stop too, and stopping them is safe because every one of them eases
-   * out from a state the element is already in: with the animation gone the dropdown is simply
-   * there, which is what someone who asked for less motion wanted.
-   *
-   * Asked for in two ways, and the arrangement is the theme's: `data-motion` is a choice the
-   * person made in the interface and the media query is the default for someone who has not made
-   * one, so a choice beats a preference in both directions. Someone whose operating system asks
-   * for less motion everywhere can still turn it back on here, which a media query alone cannot
-   * express.
-   */
-  [data-motion='reduced'] .animate-sky-far,
-  [data-motion='reduced'] .animate-sky-near,
-  [data-motion='reduced'] .animate-sky-stars,
-  [data-motion='reduced'] .animate-rise,
-  [data-motion='reduced'] .animate-fade-in,
-  [data-motion='reduced'] .animate-nudge,
-  [data-motion='reduced'] .animate-breathe,
-  [data-motion='reduced'] .animate-ripple,
-  [data-motion='reduced'] .animate-glow,
-  [data-motion='reduced'] .animate-sweep,
-  [data-motion='reduced'] .animate-shimmer,
-  [data-motion='reduced'] .animate-enter,
-  [data-motion='reduced'] .animate-fall,
-  [data-motion='reduced'] .animate-icon-swap,
-  [data-motion='reduced'] .animate-chip-pop,
-  [data-motion='reduced'] .animate-tile-pulse,
-  [data-motion='reduced'] .animate-picker-in-right,
-  [data-motion='reduced'] .animate-picker-in-left,
-  [data-motion='reduced'] .animate-picker-swap,
-  [data-motion='reduced'] .animate-arrive {
+/*
+ * Someone who has asked for less motion has asked for it everywhere.
+ *
+ * The sky simply stops - it is decoration, and decoration is exactly what this
+ * setting is for. The orbit does not, because it is not decoration: it is the only thing on
+ * screen saying that something is happening. It becomes a pulse instead, which carries the
+ * same fact without anything travelling across the view.
+ *
+ * The arrival animations stop too, and stopping them is safe because every one of them eases
+ * out from a state the element is already in: with the animation gone the dropdown is simply
+ * there, which is what someone who asked for less motion wanted.
+ *
+ * Asked for in two ways, and the arrangement is the theme's: `data-motion` is a choice the
+ * person made in the interface and the media query is the default for someone who has not made
+ * one, so a choice beats a preference in both directions. Someone whose operating system asks
+ * for less motion everywhere can still turn it back on here, which a media query alone cannot
+ * express.
+ *
+ * In no layer: `animate-*` are Tailwind's utilities, and a rule in a layer under theirs never wins.
+ */
+[data-motion='reduced'] .animate-sky-far,
+[data-motion='reduced'] .animate-sky-near,
+[data-motion='reduced'] .animate-sky-stars,
+[data-motion='reduced'] .animate-rise,
+[data-motion='reduced'] .animate-fade-in,
+[data-motion='reduced'] .animate-nudge,
+[data-motion='reduced'] .animate-breathe,
+[data-motion='reduced'] .animate-ripple,
+[data-motion='reduced'] .animate-glow,
+[data-motion='reduced'] .animate-sweep,
+[data-motion='reduced'] .animate-shimmer,
+[data-motion='reduced'] .animate-enter,
+[data-motion='reduced'] .animate-fall,
+[data-motion='reduced'] .animate-icon-swap,
+[data-motion='reduced'] .animate-chip-pop,
+[data-motion='reduced'] .animate-tile-pulse,
+[data-motion='reduced'] .animate-picker-in-right,
+[data-motion='reduced'] .animate-picker-in-left,
+[data-motion='reduced'] .animate-picker-swap,
+[data-motion='reduced'] .animate-arrive {
+  animation: none;
+}
+
+[data-motion='reduced'] .animate-signal,
+[data-motion='reduced'] .animate-orbit,
+[data-motion='reduced'] .animate-orbit-work {
+  animation: reduced-pulse 1.8s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full']) .animate-sky-far,
+  :root:not([data-motion='full']) .animate-sky-near,
+  :root:not([data-motion='full']) .animate-sky-stars,
+  :root:not([data-motion='full']) .animate-rise,
+  :root:not([data-motion='full']) .animate-fade-in,
+  :root:not([data-motion='full']) .animate-nudge,
+  :root:not([data-motion='full']) .animate-breathe,
+  :root:not([data-motion='full']) .animate-ripple,
+  :root:not([data-motion='full']) .animate-glow,
+  :root:not([data-motion='full']) .animate-sweep,
+  :root:not([data-motion='full']) .animate-shimmer,
+  :root:not([data-motion='full']) .animate-enter,
+  :root:not([data-motion='full']) .animate-fall,
+  :root:not([data-motion='full']) .animate-icon-swap,
+  :root:not([data-motion='full']) .animate-chip-pop,
+  :root:not([data-motion='full']) .animate-tile-pulse,
+  :root:not([data-motion='full']) .animate-picker-in-right,
+  :root:not([data-motion='full']) .animate-picker-in-left,
+  :root:not([data-motion='full']) .animate-picker-swap,
+  :root:not([data-motion='full']) .animate-arrive {
     animation: none;
   }
 
-  [data-motion='reduced'] .animate-signal,
-  [data-motion='reduced'] .animate-orbit,
-  [data-motion='reduced'] .animate-orbit-work {
+  :root:not([data-motion='full']) .animate-signal,
+  :root:not([data-motion='full']) .animate-orbit,
+  :root:not([data-motion='full']) .animate-orbit-work {
     animation: reduced-pulse 1.8s ease-in-out infinite;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    :root:not([data-motion='full']) .animate-sky-far,
-    :root:not([data-motion='full']) .animate-sky-near,
-    :root:not([data-motion='full']) .animate-sky-stars,
-    :root:not([data-motion='full']) .animate-rise,
-    :root:not([data-motion='full']) .animate-fade-in,
-    :root:not([data-motion='full']) .animate-nudge,
-    :root:not([data-motion='full']) .animate-breathe,
-    :root:not([data-motion='full']) .animate-ripple,
-    :root:not([data-motion='full']) .animate-glow,
-    :root:not([data-motion='full']) .animate-sweep,
-    :root:not([data-motion='full']) .animate-shimmer,
-    :root:not([data-motion='full']) .animate-enter,
-    :root:not([data-motion='full']) .animate-fall,
-    :root:not([data-motion='full']) .animate-icon-swap,
-    :root:not([data-motion='full']) .animate-chip-pop,
-    :root:not([data-motion='full']) .animate-tile-pulse,
-    :root:not([data-motion='full']) .animate-picker-in-right,
-    :root:not([data-motion='full']) .animate-picker-in-left,
-    :root:not([data-motion='full']) .animate-picker-swap,
-    :root:not([data-motion='full']) .animate-arrive {
-      animation: none;
-    }
-
-    :root:not([data-motion='full']) .animate-signal,
-    :root:not([data-motion='full']) .animate-orbit,
-    :root:not([data-motion='full']) .animate-orbit-work {
-      animation: reduced-pulse 1.8s ease-in-out infinite;
-    }
   }
 }
 
