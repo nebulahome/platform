@@ -18,7 +18,7 @@ import { AppIcon, cn, Pill, Switch, type UiIconId } from '@nebulahome/ui';
 import { text, translate } from '@/i18n/messages';
 import { paramsOf, powerCommand } from '@/library/entity-control';
 import { entityKindOf } from '@/library/entity-kind';
-import { temperatureChange, temperatureText } from '@/library/reading-format';
+import { CELSIUS, formatChange, formatReading, temperatureText } from '@/library/reading-format';
 import { BigValue } from '@/routes/dashboard/cards/card-kit';
 import { CardFrame } from '@/routes/dashboard/cards/card-parts';
 import { RoundButton } from '@/routes/dashboard/cards/control-parts';
@@ -169,7 +169,9 @@ function RoomFace(props: RoomCardProps) {
   const points = history?.points ?? [];
   const change =
     history === undefined ? null : changeInLastHour(points, temperature, history.window.to);
-  const moved = change === null ? null : temperatureChange(change);
+  // Its thermometer's own reading, or its thermostat's.
+  const readAs = thermometer?.entity ?? CELSIUS;
+  const moved = change === null ? null : formatChange(change, readAs);
   const trend =
     change === null
       ? null
@@ -221,8 +223,8 @@ function RoomFace(props: RoomCardProps) {
   const figure = (size: 26 | 36) =>
     temperature === undefined ? null : (
       <BigValue
-        value={temperatureText(temperature).figure}
-        unit={temperatureText(temperature).unit ?? undefined}
+        value={formatReading(temperature, readAs).figure}
+        unit={formatReading(temperature, readAs).unit ?? undefined}
         size={size}
       />
     );

@@ -98,8 +98,9 @@ type CapabilityEntityInput = {
   /** How many decimals a number without a class is shown with. */
   readonly displayPrecision?: number;
   /**
-   * How its number is shown, where its class's usual unit or decimals would mislead:
-   * `{ unit: 'V', decimals: 3 }` for a battery cell. The owner can still change it.
+   * How a numeric sensor's number is shown, where its class's usual unit or decimals would
+   * mislead: `{ unit: 'V', decimals: 3 }` for a battery cell. The unit is its own or any of its
+   * class that converts; another is left out, with a warning. The owner can still change it.
    */
   readonly display?: {
     readonly unit?: string;

@@ -139,12 +139,24 @@ describe('describe', () => {
       ...PROFILE_JSON,
       entities: PROFILE_JSON.entities.map((entity) => ({
         ...entity,
+        deviceClass: 'voltage',
         display: { unit: 'V', decimals: 3 },
       })),
     });
     const described = createDeclarativeIntegration(manifest(), shown).describe(claim(), {});
 
     expect(described.entities[0]?.display).toEqual({ unit: 'V', decimals: 3 });
+
+    // The one who writes the profile hears of a unit that means nothing; a house never does.
+    expect(
+      integrationProfileSchema.safeParse({
+        ...PROFILE_JSON,
+        entities: PROFILE_JSON.entities.map((entity) => ({
+          ...entity,
+          display: { unit: 'volts' },
+        })),
+      }).success,
+    ).toBe(false);
     expect(integration().describe(claim(), {}).entities[0]).not.toHaveProperty('display');
   });
 

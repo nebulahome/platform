@@ -321,6 +321,11 @@ describe('useFormatReading', () => {
       format({ ...first, capabilities: { number: { min: 0, max: 6000, step: 1 } } }, 1500).text,
     ).toBe('1,500 W');
 
+    expect(
+      format.change({ ...first, capabilities: { number: { min: 0, max: 9000, step: 1 } } }, -1500)
+        ?.text,
+    ).toBe('1,500 W');
+
     // What an extension computes with stays as it is stored.
     expect([first.unitOfMeasurement, first.displayPrecision]).toEqual(['W', 0]);
   });

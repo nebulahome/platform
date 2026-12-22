@@ -23,6 +23,7 @@ import {
   type AliasTypeGroup,
   type AliasTypeId,
   type AliasDisplay,
+  type EntityView,
 } from '@nebulahome/contracts';
 import { UI_ICON_IDS, type StatusDotTone, type UiIconId } from '@nebulahome/ui';
 
@@ -221,17 +222,23 @@ export function readable(word: string): string {
   return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
+/** A number of no class and no unit. */
+const NO_CLASS: ReadingEntity = { deviceClass: null, unitOfMeasurement: null };
+
 /**
- * What an alias's number is written from: its Display section stands for the entity it is.
+ * What an alias's number is written from: its Display section, and the unit chosen in the settings
+ * of the entity it is.
  *
  * @param display - How the alias is shown.
- * @returns Its class, its unit and its decimals.
+ * @param entity - Its entity, once read.
+ * @returns Its class, its unit and what its owner chose.
  */
-function readingOfAlias(display: AliasDisplay | undefined): ReadingEntity {
+export function aliasReading(display: AliasDisplay, entity: EntityView | undefined): ReadingEntity {
   return {
-    deviceClass: display?.deviceClass ?? null,
-    unitOfMeasurement: display?.unit ?? null,
-    displayDecimals: display?.precision ?? null,
+    deviceClass: display.deviceClass,
+    unitOfMeasurement: display.unit,
+    displayDecimals: display.precision,
+    displayUnit: entity?.displayUnit ?? null,
   };
 }
 
@@ -240,10 +247,16 @@ function readingOfAlias(display: AliasDisplay | undefined): ReadingEntity {
  *
  * @param def - The part.
  * @param value - Its value.
- * @param display - How the alias is shown, for a reading without a unit of its own.
+ * @param reading - What the alias's own number is written from, for a part without a unit.
+ * @param write - How that number is written.
  * @returns The words, or a dash for none.
  */
-export function formatPartValue(def: AliasPartDef, value: unknown, display?: AliasDisplay): string {
+export function formatPartValue(
+  def: AliasPartDef,
+  value: unknown,
+  reading: ReadingEntity = NO_CLASS,
+  write: typeof formatReading = formatReading,
+): string {
   if (value === undefined || value === null) {
     return NO_READING;
   }
@@ -263,7 +276,7 @@ export function formatPartValue(def: AliasPartDef, value: unknown, display?: Ali
         return `${numberFormat({ maximumFractionDigits: 2 }).format(value)} ${def.unit}`;
       }
 
-      return formatReading(value, readingOfAlias(display)).text;
+      return write(value, reading).text;
     }
     case 'boolean': {
       if (def.key === 'on') {

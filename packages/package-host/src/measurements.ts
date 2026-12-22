@@ -60,8 +60,7 @@ export function measuredOf(entity: Omit<CapabilityEntityInput, 'domain' | 'objec
   ) {
     return {
       entity: Object.fromEntries(
-        // How it is shown goes with the class: without one there is no unit to show it in.
-        Object.entries(entity).filter(([key]) => key !== 'deviceClass' && key !== 'display'),
+        Object.entries(entity).filter(([key]) => key !== 'deviceClass'),
       ) as Measured['entity'],
     };
   }

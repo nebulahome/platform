@@ -35,8 +35,8 @@ import {
   LIBRARY_QUERY_KEYS,
 } from '@/library/api';
 import { capabilityStateOf, isPasswordText } from '@/library/entity-control';
-import { formatReading } from '@/library/reading-format';
 import { CALENDAR_QUERY_KEYS, fetchCalendars } from '@/routes/calendar/api';
+import { thresholdText } from '@/routes/library/automation/entity-match-fields';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { useTargetDirectory } from '@/routes/library/targets/use-target-directory';
 
@@ -253,14 +253,12 @@ export function EditorHouseProvider(props: { readonly children: ReactNode }) {
          *
          * @param entityId - The address.
          * @param value - The number.
-         * @returns It with its unit, or undefined for an entity that is no numeric sensor.
+         * @returns It with its unit, or undefined for an entity the house does not have.
          */
-        reading: (entityId, value) => {
+        threshold: (entityId, value) => {
           const entity = byId.get(entityId);
 
-          return entity?.capabilities.some((each) => each.capability === 'sensor_numeric') === true
-            ? formatReading(value, entity).text
-            : undefined;
+          return entity === undefined ? undefined : thresholdText(value, entity);
         },
         /**
          * A calendar's name.

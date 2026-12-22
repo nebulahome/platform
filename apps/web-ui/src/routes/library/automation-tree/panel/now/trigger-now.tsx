@@ -30,7 +30,7 @@ import { formatDuration } from '@/lib/duration';
 import { clockText, runDayTime } from '@/lib/format-time';
 import { cancelAutomationTest, fetchWebhooks, testAutomationBlock } from '@/library/api';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { comparedText } from '@/routes/library/automation/entity-match-fields';
+import { readingText, thresholdText } from '@/routes/library/automation/entity-match-fields';
 import { stateLabel } from '@/routes/library/automation/state-choices';
 import { clockWords, SunArc } from '@/routes/library/automation-tree/panel/fields/sun-arc';
 import {
@@ -222,7 +222,7 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
                 'Triggers when it {{cross}} {{value}}{{hold}}.',
                 {
                   cross: text(CROSSINGS[operator]),
-                  value: comparedText(value, resolved.entity),
+                  value: thresholdText(value, resolved.entity),
                   hold:
                     hold === null
                       ? ''
@@ -307,13 +307,13 @@ export function TriggerNow(props: { readonly trigger: AutomationTrigger }) {
             tone="lane"
             icon={<AppIcon id="gauge" size={19} />}
             label={t('automationPanels.now.rightNow', 'Right now')}
-            value={reading === undefined ? '—' : comparedText(reading, entity)}
+            value={reading === undefined ? '—' : readingText(reading, entity)}
             note={t(
               'automationPanels.now.crossNote',
               'Triggers when it {{cross}} {{value}}{{hold}}.',
               {
                 cross: text(CROSSINGS[operator]),
-                value: comparedText(value, entity),
+                value: thresholdText(value, entity),
                 hold:
                   hold === null
                     ? ''

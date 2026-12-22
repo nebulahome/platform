@@ -10,7 +10,8 @@ has 2.1.0, and says so in its manifest (`"sdk": "^2.1.0"`).
 
 - **`display` on an entity:** `{ unit?, decimals? }` has its number shown that way, where the usual unit
   or decimals of its class would mislead: `{ unit: 'V', decimals: 3 }` for a battery cell. The unit is
-  any of the class that converts. The owner can still choose another, in the settings of the entity.
+  its own or any of its class that converts; another is left out, with a warning in the log. The owner
+  can still choose another, in the settings of the entity.
 - **`displayPrecision`** counts only for a number without a class: the platform has the decimals of
   every class, so the same quantity reads the same whoever reports it. Use `display` to insist.
 - **`useFormatReading()`** in `/ui` (interface contract 2.2): writes a reading as the whole interface

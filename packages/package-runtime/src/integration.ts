@@ -105,7 +105,10 @@ export type EntityDescriptor = {
   readonly stateClass?: EntityStateClass;
   readonly displayPrecision?: number;
 
-  /** How its number is shown, where its class's usual unit or decimals would mislead. */
+  /**
+   * How a numeric sensor's number is shown, where its class's usual unit or decimals would
+   * mislead. The unit is its own or any of its class that converts; another is left out.
+   */
   readonly display?: EntityDisplay;
 
   /** What links it to the same reading reached another way. */

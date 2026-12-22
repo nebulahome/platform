@@ -10,7 +10,11 @@ import type { ReadingBarProps } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { readingUnit } from '@/library/reading-format';
-import { comparedText, readingOf } from '@/routes/library/automation/entity-match-fields';
+import {
+  readingOf,
+  readingText,
+  thresholdText,
+} from '@/routes/library/automation/entity-match-fields';
 
 /** The units a 0–100 scale is meant for. */
 const PERCENT = '%';
@@ -43,7 +47,8 @@ export function readingBarOf(
   value: number,
   reading: number | null,
 ): ReadingBarProps {
-  const unit = readingOf(entity)?.unit ?? '';
+  const compared = readingOf(entity);
+  const unit = compared?.unit ?? '';
   const isPercent = unit === PERCENT;
   const low = isPercent ? 0 : Math.min(0, value, reading ?? value);
   const high = isPercent ? 100 : Math.max(value, reading ?? value) * 1.25;
@@ -53,16 +58,10 @@ export function readingBarOf(
   // One unit for the whole bar, the one its far end reads best in. The places stay in the stored
   // number: only what is written changes.
   const shown =
-    entity === undefined ? undefined : readingUnit(Math.max(Math.abs(min), Math.abs(max)), entity);
-  /**
-   * Writes a number of the bar.
-   *
-   * @param each - The number.
-   * @returns It, to a tenth at most where it has no decimals of its own.
-   */
-  const write = (each: number): string =>
-    comparedText(Math.round(each * 1000) / 1000, entity, shown);
-  const said = write(value);
+    compared?.readAs === undefined
+      ? undefined
+      : readingUnit(Math.max(Math.abs(min), Math.abs(max)), compared.readAs);
+  const said = thresholdText(value, entity, shown);
   const zones: ReadingBarProps['zones'] =
     operator === 'lt' || operator === 'lte'
       ? [{ from: min, to: value, tone: 'lane' }]
@@ -80,7 +79,7 @@ export function readingBarOf(
       'automationPanels.now.readingBar',
       'Reads {{reading}}; threshold is {{line}}',
       {
-        reading: reading === null ? '—' : write(reading),
+        reading: reading === null ? '—' : readingText(reading, entity, shown),
         line: said,
       },
     ),
@@ -90,6 +89,6 @@ export function readingBarOf(
     reading,
     line: { at: value, text: said },
     zones,
-    ends: [write(min), write(max)],
+    ends: [thresholdText(min, entity, shown), thresholdText(max, entity, shown)],
   };
 }

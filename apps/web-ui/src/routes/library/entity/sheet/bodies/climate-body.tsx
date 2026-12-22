@@ -500,10 +500,12 @@ export function ClimateBody(props: SheetBodyProps) {
           label={
             isRange
               ? t('entity.sheet.climate.keepBetweenAria', 'Keep between {{low}} and {{high}}', {
-                  low: climate.targetTemperatureLow,
-                  high: climate.targetTemperatureHigh,
+                  low: temperatureText(climate.targetTemperatureLow ?? 0).text,
+                  high: temperatureText(climate.targetTemperatureHigh ?? 0).text,
                 })
-              : t('entity.sheet.climate.setTo', 'Set to {{target}}', { target: target.shown })
+              : t('entity.sheet.climate.setTo', 'Set to {{target}}', {
+                  target: temperatureText(target.shown).text,
+                })
           }
         />
         <div className="absolute inset-x-0 top-0 flex h-62 flex-col items-center justify-center gap-0.5">

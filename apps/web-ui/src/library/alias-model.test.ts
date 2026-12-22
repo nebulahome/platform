@@ -87,15 +87,14 @@ describe('a part in a state', () => {
     expect(
       formatPartValue(defOf('sensor', 'value'), 21.456, {
         deviceClass: 'temperature',
-        unit: '°C',
-        precision: null,
+        unitOfMeasurement: '°C',
       }),
     ).toBe('21.5 °C');
     expect(
       formatPartValue(defOf('sensor', 'value'), 21.456, {
         deviceClass: 'temperature',
-        unit: '°C',
-        precision: 2,
+        unitOfMeasurement: '°C',
+        displayDecimals: 2,
       }),
     ).toBe('21.46 °C');
     expect(formatPartValue(defOf('sensor', 'value'), null)).toBe('—');

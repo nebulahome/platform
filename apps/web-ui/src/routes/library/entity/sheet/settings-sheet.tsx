@@ -199,6 +199,11 @@ export function SettingsSheet(props: SettingsSheetProps) {
           ...choice,
         });
   const asDeclared = t('entity.sheet.settings.asDeclared', 'As its integration says');
+  // Its decimals were said of its unit: in another, they are the usual ones.
+  const declared = entity.declaredDisplay;
+  const hasDeclaredDecimals =
+    declared?.decimals !== undefined &&
+    (declared.unit === undefined || declared.unit === preview({ displayDecimals: null })?.unit);
 
   /** Hands what changed over, and puts the sheet away. */
   const save = (): void => {
@@ -328,9 +333,9 @@ export function SettingsSheet(props: SettingsSheetProps) {
               label={t('entity.sheet.settings.decimals', 'Decimals')}
               autoLabel={t('entity.sheet.settings.auto', 'Auto')}
               autoNote={
-                entity.declaredDisplay?.decimals === undefined
-                  ? t('entity.sheet.settings.decimalsAutoNote', 'The usual ones for this reading')
-                  : asDeclared
+                hasDeclaredDecimals
+                  ? asDeclared
+                  : t('entity.sheet.settings.decimalsAutoNote', 'The usual ones for this reading')
               }
               value={displayDecimals}
               onChange={setDisplayDecimals}

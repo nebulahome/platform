@@ -17,7 +17,7 @@ import {
   type AliasView,
   type StateHistoryPoint,
   type TraceStep,
-  type AliasDisplay,
+  type EntityView,
 } from '@nebulahome/contracts';
 import { AppIcon, Button, Card, Modal, Segmented, SelectField } from '@nebulahome/ui';
 
@@ -26,13 +26,14 @@ import { translate } from '@/i18n/messages';
 import { commandLabel } from '@/lib/command-choices';
 import { formatDuration } from '@/lib/duration';
 import { clockText } from '@/lib/format-time';
-import { formatPartValue, partLabel, partValueOf } from '@/library/alias-model';
+import { aliasReading, formatPartValue, partLabel, partValueOf } from '@/library/alias-model';
 import {
   fetchAliasActionRuns,
   fetchAliasSetupHistory,
   fetchStateHistory,
   LIBRARY_QUERY_KEYS,
 } from '@/library/api';
+import { formatThreshold, type ReadingEntity } from '@/library/reading-format';
 import { useCauseNames } from '@/library/use-cause-names';
 import { ChangeLine } from '@/routes/library/aliases/change-line';
 import { InsetList, InsetRow } from '@/routes/library/inset-list';
@@ -65,18 +66,18 @@ const COLUMNS =
  *
  * @param points - The alias's changes, oldest first.
  * @param defs - Its parts.
- * @param display - How it is shown.
+ * @param reading - What its own number is written from.
  * @param originOf - Who caused a change, in words.
  * @returns The rows.
  */
 export function valueRows(
   points: readonly StateHistoryPoint[],
   defs: readonly AliasPartDef[],
-  display: AliasDisplay,
+  reading: ReadingEntity,
   originOf: (point: StateHistoryPoint) => string,
 ): Row[] {
   const rows: Row[] = [];
-  const previous = new Map<string, string>();
+  const previous = new Map<string, { readonly kept: unknown; readonly said: string }>();
 
   for (const point of points) {
     for (const def of defs) {
@@ -90,15 +91,18 @@ export function valueRows(
         continue;
       }
 
-      const now = formatPartValue(def, value, display);
+      // A change is told by the value, to the hundredth, and written to the digit: between 1234
+      // and 1249 W, "1.2 kW" has not moved.
+      const kept = typeof value === 'number' ? Math.round(value * 100) / 100 : value;
+      const now = { kept, said: formatPartValue(def, kept, reading, formatThreshold) };
       const was = previous.get(def.key);
 
-      if (was !== undefined && was !== now) {
+      if (was !== undefined && was.said !== now.said) {
         rows.push({
           at: point.time,
           kind: 'value',
           part: partLabel(def),
-          change: `${was} → ${now}`,
+          change: `${was.said} → ${now.said}`,
           origin: originOf(point),
         });
       }
@@ -165,13 +169,13 @@ function setupWords(changes: readonly AliasChange[], action: AliasSetupChange['a
  *
  * @param run - The run.
  * @param defs - The alias's parts.
- * @param display - How it is shown.
+ * @param reading - What its own number is written from.
  * @returns The words.
  */
 function runWords(
   run: AliasActionRun,
   defs: readonly AliasPartDef[],
-  display: AliasDisplay,
+  reading: ReadingEntity,
 ): string {
   const def = defs.find((each) => each.key === run.part);
   const command = run.when.kind === 'command' ? run.when.command['command'] : undefined;
@@ -180,7 +184,7 @@ function runWords(
       ? commandLabel(typeof command === 'string' ? command : '')
       : def === undefined
         ? `${wordOf(run.when.from)} → ${wordOf(run.when.to)}`
-        : `${formatPartValue(def, run.when.from, display)} → ${formatPartValue(def, run.when.to, display)}`;
+        : `${formatPartValue(def, run.when.from, reading, formatThreshold)} → ${formatPartValue(def, run.when.to, reading, formatThreshold)}`;
   const took = run.durationMs === null ? '' : ` · ${formatDuration(run.durationMs)}`;
 
   return run.result === 'success' ? `${started}${took}` : `${started} · ${run.error ?? run.result}`;
@@ -192,14 +196,17 @@ function runWords(
  * @param props - The alias and its parts.
  * @param props.alias - The alias.
  * @param props.defs - Its parts.
+ * @param props.entity - Its entity, once read.
  * @returns The tab.
  */
 export function AliasHistoryTab(props: {
   readonly alias: AliasView;
   readonly defs: readonly AliasPartDef[];
+  readonly entity: EntityView | undefined;
 }) {
   const { t } = useTranslation();
-  const { alias, defs } = props;
+  const { alias, defs, entity } = props;
+  const reading = aliasReading(alias.display, entity);
   const [show, setShow] = useState<'all' | 'values' | 'actions' | 'setup'>('all');
   const [days, setDays] = useState<(typeof PERIODS)[number]>(7);
   const [diff, setDiff] = useState<Row | null>(null);
@@ -253,7 +260,7 @@ export function AliasHistoryTab(props: {
   const rows: Row[] = [
     ...(show === 'setup' || show === 'actions'
       ? []
-      : valueRows(values.data ?? [], defs, alias.display, (point) => {
+      : valueRows(values.data ?? [], defs, reading, (point) => {
           if (point.context?.type === 'alias') {
             const fn = Object.values(alias.parts).find((part) => part.from === 'code');
 
@@ -271,7 +278,7 @@ export function AliasHistoryTab(props: {
             at: run.time,
             kind: 'action',
             part: def === undefined ? run.part : partLabel(def),
-            change: runWords(run, defs, alias.display),
+            change: runWords(run, defs, reading),
             origin: run.origin.name ?? causeName({ type: 'alias' }).label,
             run,
           };

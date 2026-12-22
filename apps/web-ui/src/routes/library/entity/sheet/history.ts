@@ -51,7 +51,7 @@ export type DrawerContent =
       readonly domain: readonly [number, number];
       readonly stats: readonly StatTile[];
       readonly label: string;
-      readonly unit: string;
+      readonly write: (value: number) => string;
     };
 
 /** The words of a band's figures: how long it was on, how often it turned on, when last. */
@@ -342,15 +342,12 @@ function usualValue(points: readonly LinePoint[]): number | null {
  * @param unit - Its unit.
  * @returns "60%", "21.5°", "12 min".
  */
-export function withUnit(value: number, unit: string): string {
-  // The only degrees here are a thermostat's target.
-  if (unit === '°') {
-    return `${temperatureText(value).figure}°`;
-  }
-
+function withUnit(value: number, unit: string): string {
   const rounded = Number(value.toFixed(1));
 
-  return unit === '%' ? `${String(rounded)}%` : `${String(rounded)} ${unit}`.trim();
+  return unit === '%' || unit === '°'
+    ? `${String(rounded)}${unit}`
+    : `${String(rounded)} ${unit}`.trim();
 }
 
 /**
@@ -381,6 +378,16 @@ export function drawerContentOf(
   }
 
   if (main !== null) {
+    /**
+     * Writes one of its numbers: a thermostat's target in the degrees of the house.
+     *
+     * @param value - The number.
+     * @returns "60%", "21.5°".
+     */
+    const write = (value: number): string =>
+      hasCapability(entity, 'thermostat')
+        ? `${temperatureText(value).figure}°`
+        : withUnit(value, main.unit);
     const line = numericSeries(points, [main], window, entity.state).flatMap((point) => {
       const value = point['f0'];
 
@@ -401,7 +408,7 @@ export function drawerContentOf(
             domain: main.domain,
             stats: [],
             label: main.label,
-            unit: main.unit,
+            write,
           };
     }
 
@@ -416,25 +423,22 @@ export function drawerContentOf(
               label: translate('entity.sheet.history.usual', 'Usual {{what}}', {
                 what: main.label.toLowerCase(),
               }),
-              value: usual === null ? '—' : withUnit(usual, main.unit),
+              value: usual === null ? '—' : write(usual),
             },
             turnedOn,
           ]
         : [
             {
               label: translate('entity.sheet.history.lowest', 'Lowest'),
-              value: withUnit(Math.min(...values), main.unit),
+              value: write(Math.min(...values)),
             },
             {
               label: translate('entity.sheet.history.average', 'Average'),
-              value: withUnit(
-                values.reduce((sum, value) => sum + value, 0) / values.length,
-                main.unit,
-              ),
+              value: write(values.reduce((sum, value) => sum + value, 0) / values.length),
             },
             {
               label: translate('entity.sheet.history.highest', 'Highest'),
-              value: withUnit(Math.max(...values), main.unit),
+              value: write(Math.max(...values)),
             },
           ];
 
@@ -444,7 +448,7 @@ export function drawerContentOf(
       domain: main.domain,
       stats,
       label: main.label,
-      unit: main.unit,
+      write,
     };
   }
 

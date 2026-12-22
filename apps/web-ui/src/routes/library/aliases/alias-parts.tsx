@@ -59,6 +59,7 @@ import {
   sourceLabel,
   uiIcon,
 } from '@/library/alias-model';
+import type { ReadingEntity } from '@/library/reading-format';
 import { useEditPreview } from '@/library/use-alias-preview';
 import { useCauseNames } from '@/library/use-cause-names';
 import { AddMenu } from '@/routes/library/aliases/add-menu';
@@ -183,8 +184,8 @@ export type AliasPartsProps = {
   /** The alias's state now. */
   readonly state: unknown;
 
-  /** How the alias is shown, for a reading. */
-  readonly display: AliasDisplay;
+  /** What the alias's own number is written from. */
+  readonly reading: ReadingEntity;
 
   /** The alias's changes over the window, oldest first; undefined while read. */
   readonly history: readonly StateHistoryPoint[] | undefined;
@@ -390,7 +391,7 @@ type PartRowProps = AliasPartsProps & {
  */
 function PartRow(props: PartRowProps) {
   const { t } = useTranslation();
-  const { def, parts, saved, state, display, history, window, isOpen, isNew, onToggle } = props;
+  const { def, parts, saved, state, reading, history, window, isOpen, isNew, onToggle } = props;
   const config = parts[def.key];
   const was = saved[def.key];
   const isEdited = JSON.stringify(config) !== JSON.stringify(was);
@@ -491,12 +492,12 @@ function PartRow(props: PartRowProps) {
           {def.kind === 'number' || def.kind === 'boolean' || def.kind === 'enum' ? (
             <PartChart track={track} marks={marks} window={window} edited={preview} />
           ) : (
-            <NoValues>{formatPartValue(def, now, display)}</NoValues>
+            <NoValues>{formatPartValue(def, now, reading)}</NoValues>
           )}
         </div>
         <span className="flex min-w-0 flex-col items-end">
           <span className="max-w-full truncate text-ui font-medium text-foreground tabular">
-            {formatPartValue(def, now, display)}
+            {formatPartValue(def, now, reading)}
           </span>
           {isEdited && !isNew ? (
             <span className="text-caption text-warning">
@@ -811,7 +812,7 @@ function StoredValue(
   },
 ) {
   const { t } = useTranslation();
-  const { def, config, set, display } = props;
+  const { def, config, set, reading } = props;
   const value = config.value ?? (def.initial as never);
   const label = t('library.aliasPage.value', 'Value');
 
@@ -830,7 +831,7 @@ function StoredValue(
                   : value
                 : undefined
             }
-            suffix={isMireds ? 'K' : (def.unit ?? display.unit ?? undefined)}
+            suffix={isMireds ? 'K' : (def.unit ?? reading.unitOfMeasurement ?? undefined)}
             onChange={(next) => {
               set({
                 ...config,

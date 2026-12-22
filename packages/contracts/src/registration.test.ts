@@ -233,15 +233,15 @@ describe('sensor class registration', () => {
     ).toBe('total_increasing');
   });
 
-  it('takes how a reading is shown, in any unit of its class that converts', () => {
+  it('keeps how a reading is shown, and drops what means nothing rather than the device', () => {
     /**
-     * Whether a cell's voltage registers, shown a way.
+     * What is kept of the way a cell's voltage is shown.
      *
      * @param display - How it is shown.
-     * @returns True when it is taken.
+     * @returns What registers.
      */
-    const takes = (display: Record<string, unknown>): boolean =>
-      registerDeviceRequestSchema.safeParse({
+    const kept = (display: Record<string, unknown>): unknown =>
+      registerDeviceRequestSchema.parse({
         ...request(),
         entities: [
           {
@@ -254,14 +254,13 @@ describe('sensor class registration', () => {
             display,
           },
         ],
-      }).success;
+      }).entities[0]?.display;
 
-    expect(takes({ unit: 'V', decimals: 3 })).toBe(true);
-    expect(takes({ unit: 'kV' })).toBe(true);
-    expect(takes({ decimals: 0 })).toBe(true);
-    expect(takes({ unit: 'A' })).toBe(false);
-    expect(takes({ decimals: 7 })).toBe(false);
-    expect(takes({})).toBe(false);
+    expect(kept({ unit: 'V', decimals: 3 })).toEqual({ unit: 'V', decimals: 3 });
+    expect(kept({ unit: 'kV' })).toEqual({ unit: 'kV' });
+    expect(kept({ decimals: 0 })).toEqual({ decimals: 0 });
+    expect(kept({ unit: 'volts', decimals: 3 })).toBeUndefined();
+    expect(() => kept({ decimals: 7 })).toThrow();
   });
 
   it('lets binary and classless sensors through without a catalogue unit', () => {

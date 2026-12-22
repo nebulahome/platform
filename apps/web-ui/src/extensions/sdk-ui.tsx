@@ -108,9 +108,11 @@ import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { commandEntity, fetchDevices, fetchEntities, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { NO_READING } from '@/library/entity-reading';
 import {
+  CELSIUS,
   formatChange,
   formatReading,
   formatSetting,
+  settingChange,
   type ReadingEntity,
   type ReadingText,
 } from '@/library/reading-format';
@@ -743,9 +745,6 @@ function useLocale(): Locale {
   };
 }
 
-/** A thermostat's numbers, whatever its row says: temperatures, kept in °C. */
-const THERMOSTAT: ReadingEntity = { deviceClass: 'temperature', unitOfMeasurement: '°C' };
-
 /**
  * Writes the readings of entities as the interface does.
  *
@@ -760,8 +759,9 @@ function useFormatReading(): FormatReading {
     queryFn: signalled(fetchEntities),
   }).data;
 
-  // Drawn again when the house changes its units: the writer reads them itself.
-  useSession((state) => state.user?.houseUnits);
+  // The writer reads the house's units itself: it is a new one when they change.
+  const temperature = useSession((state) => state.user?.houseUnits?.temperature);
+  const system = useSession((state) => state.user?.houseUnits?.system);
 
   return useMemo(() => {
     const byId = new Map((entities ?? []).map((entity) => [String(entity.entityId), entity]));
@@ -776,7 +776,7 @@ function useFormatReading(): FormatReading {
     const readAs = (entity: EntityView): ReadingEntity =>
       entity.capabilities.thermostat === undefined
         ? (byId.get(entity.entityId) ?? entity)
-        : THERMOSTAT;
+        : CELSIUS;
 
     /**
      * Writes a number of an entity.
@@ -808,9 +808,13 @@ function useFormatReading(): FormatReading {
        * @param change - The difference.
        * @returns It, or null when it rounds to nothing.
        */
-      change: (entity: EntityView, change: number) => formatChange(change, readAs(entity)),
+      change: (entity: EntityView, change: number) =>
+        entity.capabilities.number === undefined
+          ? formatChange(change, readAs(entity))
+          : settingChange(change, entity),
     });
-  }, [entities]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the units are read when it writes
+  }, [entities, temperature, system]);
 }
 
 /**

@@ -73,7 +73,7 @@ describe('the sentence a closed block reads', () => {
         // The house says the number as it reads it.
         {
           ...NAMES,
-          reading: (entityId, value) =>
+          threshold: (entityId, value) =>
             entityId === lux ? `${String(value / 1e9)} GB` : undefined,
         },
       ),

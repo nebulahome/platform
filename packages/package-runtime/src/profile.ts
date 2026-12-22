@@ -25,6 +25,7 @@ import { z } from 'zod';
 
 import {
   bluetoothProxyProfileSchema,
+  canDisplay,
   CAPABILITIES,
   CAPABILITY_DEFINITIONS,
   ENTITY_DOMAINS,
@@ -356,6 +357,14 @@ export const entityProfileSchema = z
         code: 'custom',
         path: ['image'],
         message: 'Only an image has a picture',
+      });
+    }
+
+    if (!canDisplay(entity)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['display', 'unit'],
+        message: `${entity.key} cannot be shown in ${entity.display?.unit ?? ''}`,
       });
     }
 

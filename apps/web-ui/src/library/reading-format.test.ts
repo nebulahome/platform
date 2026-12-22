@@ -11,6 +11,7 @@ import { applyLanguage } from '@/i18n/language';
 import {
   formatChange,
   formatReading,
+  formatThreshold,
   houseUnits,
   readingUnit,
   temperatureChange,
@@ -104,6 +105,11 @@ describe('formatReading', () => {
     ).toBe('14.5 psi');
   });
 
+  it('takes what is left of a subtraction for nothing', () => {
+    expect(formatReading(5.55e-17, POWER).text).toBe('0 mW');
+    expect(formatReading(5, { ...DATA, displayUnit: 'GB' }).text).toBe('0.0 GB');
+  });
+
   it('goes back to the closest unit when the one chosen no longer means anything', () => {
     expect(formatReading(1234, { ...POWER, displayUnit: 'kWh' }).text).toBe('1.2 kW');
     expect(formatReading(5, sensor(null, 'W', { displayUnit: 'kW' })).text).toBe('5 W');
@@ -121,6 +127,15 @@ describe('formatReading', () => {
       '1.2 kW',
       '3.4 kW',
     ]);
+  });
+});
+
+describe('formatThreshold', () => {
+  it('converts a number a person set, and keeps its digits', () => {
+    expect(formatThreshold(1250, POWER).text).toBe('1.25 kW');
+    expect(formatThreshold(2_000_000_000, DATA).text).toBe('2 GB');
+    expect(formatThreshold(22, TEMPERATURE).text).toBe('22 °C');
+    expect(formatThreshold(1250, { ...POWER, displayDecimals: 0 }).text).toBe('1.25 kW');
   });
 });
 

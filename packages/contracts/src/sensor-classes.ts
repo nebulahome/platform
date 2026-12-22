@@ -185,15 +185,11 @@ export const sensorClassSchema = z
  * How an integration or a package has its entity's number shown, where the class's own way would
  * mislead: a battery cell's volts to the thousandth. The owner can still change it.
  */
-export const entityDisplaySchema = z
-  .strictObject({
-    /** Any unit of the entity's class that converts. */
-    unit: z.string().min(1).max(32).optional(),
-    decimals: z.int().min(0).max(6).optional(),
-  })
-  .refine((display) => display.unit !== undefined || display.decimals !== undefined, {
-    message: 'Says a unit, decimals or both',
-  });
+export const entityDisplaySchema = z.strictObject({
+  /** Any unit of the entity's class that converts. */
+  unit: z.string().min(1).max(32).optional(),
+  decimals: z.int().min(0).max(6).optional(),
+});
 
 /** How an integration or a package has its entity's number shown. */
 export type EntityDisplay = z.output<typeof entityDisplaySchema>;
@@ -445,6 +441,30 @@ export function fromCanonical(
   }
 
   return undefined;
+}
+
+/**
+ * Whether an entity can be shown as its integration or package asks: in its own unit, or in any of
+ * its class that converts.
+ *
+ * @param entity - The fields under check.
+ * @param entity.deviceClass - Its class, when there is one.
+ * @param entity.unitOfMeasurement - The unit it declares.
+ * @param entity.display - How it asks to be shown.
+ * @returns True when it can, or asks for no unit.
+ */
+export function canDisplay(entity: {
+  readonly deviceClass?: string | undefined;
+  readonly unitOfMeasurement?: string | undefined;
+  readonly display?: { readonly unit?: string | undefined } | undefined;
+}): boolean {
+  const unit = entity.display?.unit;
+
+  return (
+    unit === undefined ||
+    unit === entity.unitOfMeasurement ||
+    fromCanonical(entity.deviceClass ?? '', 1, unit) !== undefined
+  );
 }
 
 /**

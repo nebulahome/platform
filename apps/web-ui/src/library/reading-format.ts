@@ -59,8 +59,8 @@ const MOST_DECIMALS = 6;
 /** A price of a kilowatt-hour, which two decimals would flatten. */
 const PRICE_PER_KWH = /\/\s*k?Wh$/u;
 
-/** A temperature kept in the unit the platform keeps temperatures in. */
-const CELSIUS: ReadingEntity = { deviceClass: 'temperature', unitOfMeasurement: '°C' };
+/** A temperature kept in the unit the platform keeps temperatures in: a thermostat's. */
+export const CELSIUS: ReadingEntity = { deviceClass: 'temperature', unitOfMeasurement: '°C' };
 
 /** The units of a house that has not said, or before anybody is signed in. */
 const METRIC: HouseUnits = { temperature: 'celsius', system: 'metric' };
@@ -267,9 +267,9 @@ function written(value: number, entity: ReadingEntity, unit: string | null): Rea
   // zero is a point on the scale - so 0.04 °C is 0.0 °C.
   const hasFloor = entry === undefined || findSensorUnit(entry, unit ?? '')?.convert === undefined;
   const isLost = !isChosen && hasFloor && value !== 0 && Number(value.toFixed(count)) === 0;
-  const decimals = isLost
-    ? Math.min(MOST_DECIMALS, Math.ceil(-Math.log10(Math.abs(value))))
-    : count;
+  const needed = isLost ? Math.ceil(-Math.log10(Math.abs(value))) : count;
+  // Past the sixth place it is nothing after all: what is left of 0.3 - 0.2 - 0.1.
+  const decimals = needed > MOST_DECIMALS ? count : needed;
   const figure = numberFormat({
     minimumFractionDigits: isPadded ? decimals : 0,
     maximumFractionDigits: decimals,
@@ -311,6 +311,41 @@ export function formatSetting(value: number, entity: ReadingEntity): ReadingText
   const figure = numberFormat({ maximumFractionDigits: 2 }).format(value);
 
   return withUnit(figure, storedUnitOf(entity));
+}
+
+/**
+ * Writes a number a person set to compare a reading with: in the unit the reading is read in, and
+ * to the digit, because a threshold of 1250 W is 1.25 kW and not 1.3.
+ *
+ * @param value - The number, as the entity stores it.
+ * @param entity - The entity.
+ * @param unit - The unit to write it in; the one it reads best in by default.
+ * @returns "1.25 kW", "2 GB".
+ */
+export function formatThreshold(
+  value: number,
+  entity: ReadingEntity,
+  unit: string | null = readingUnit(value, entity),
+): ReadingText {
+  const shown = converted(value, entity, unit);
+
+  return withUnit(
+    numberFormat({ maximumFractionDigits: MOST_DECIMALS }).format(shown ?? value),
+    shown === undefined ? storedUnitOf(entity) : unit,
+  );
+}
+
+/**
+ * Writes how far a number a person sets moved: in its own unit, as the number is.
+ *
+ * @param change - The difference, whatever its sign.
+ * @param entity - The entity.
+ * @returns It without its sign; null when it rounds to nothing.
+ */
+export function settingChange(change: number, entity: ReadingEntity): ReadingText | null {
+  const size = Math.abs(change);
+
+  return Number(size.toFixed(2)) === 0 ? null : formatSetting(size, entity);
 }
 
 /**
