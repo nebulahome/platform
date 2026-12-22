@@ -240,7 +240,7 @@ function AutomationLab() {
   }, [kind, rowKey, isDisabled, isMissing, place, offset]);
   const names = 'entityId' in lab.block;
   const trace =
-    runNote === 'none' ? null : traceOf(labRun(kind.family, kind.value, runNote), 0, lab.draft);
+    runNote === 'none' ? null : traceOf(labRun(kind.family, kind.value, runNote), lab.draft);
 
   // The house the editor reads, before the stage reads it.
   useLayoutEffect(() => {

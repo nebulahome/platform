@@ -3,6 +3,7 @@
  * and by data what the styles draw; and the rows of an editor's panel beside it.
  */
 import { fireEvent, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -185,6 +186,19 @@ describe('CanvasPanel, from one block to another', () => {
     (animate.mock.results[0]?.value as unknown as EventTarget).dispatchEvent(new Event('finish'));
 
     expect(container.querySelector('[data-leaving]')).toBeNull();
+  });
+
+  it('pictures the last view, not the next, though development mounts each twice', () => {
+    Object.defineProperty(HTMLElement.prototype, 'animate', { value: animate, configurable: true });
+
+    const { container, rerender } = render(<StrictMode>{panel('one')}</StrictMode>);
+
+    rerender(<StrictMode>{panel('two')}</StrictMode>);
+    rerender(<StrictMode>{panel('three')}</StrictMode>);
+
+    const pictures = [...container.querySelectorAll('[data-leaving]')];
+
+    expect(pictures.map((picture) => picture.querySelector('b')?.textContent)).toEqual(['two']);
   });
 
   it('leaves none while the panel is shut, or where nothing can move', () => {

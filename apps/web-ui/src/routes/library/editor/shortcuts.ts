@@ -1,25 +1,36 @@
 /**
- * The editor's keys (Appendix C §4.3).
+ * The keys every editor of the library has (Appendix C §4.3).
  *
- * Escape lets the selection go, or closes the panel, unless a dialog or a menu takes it. Ctrl or ⌘
- * with S saves, even from a field. Outside a field, in the tree: Ctrl+Z undoes, Ctrl+Shift+Z and
- * Ctrl+Y redo; with a block selected Ctrl+D duplicates it and Delete or Backspace removes it; +, -,
- * 0 and 1 zoom in, out, to 100 % and to the whole tree; Ctrl+C copies the selected block and
- * Ctrl+V pastes the copied one after it.
+ * Escape lets the selection go, or closes the panel, unless a dialog or a menu takes it, or the
+ * editor does something of its own with it. Ctrl or ⌘ with S saves, even from a field. Outside a
+ * field, with the document drawn: Ctrl+Z undoes, Ctrl+Shift+Z and Ctrl+Y redo; with a block
+ * selected Ctrl+D duplicates it, Delete or Backspace removes it, Ctrl+C copies it and Ctrl+V pastes
+ * the copied one after it, where the editor does these; +, -, 0 and 1 zoom, where it zooms.
  */
 import { useEffect, useRef } from 'react';
 
-import { isDirty, useEditorStore } from '@/routes/library/automation-tree/editor-store';
-import { ZOOM, type TreeView } from '@/routes/library/automation-tree/tree-view';
+import { isDirty, useEditorShellStore } from '@/routes/library/editor/document-store';
 
 /** What the keys do that the store does not. */
 export type EditorKeys = {
-  readonly view: TreeView;
   readonly onSave: () => void;
-  readonly onDuplicate: (id: string) => void;
-  readonly onRemove: (id: string) => void;
-  readonly onCopy: (id: string) => void;
-  readonly onPaste: (id: string) => void;
+
+  /** What Escape does before it closes the panel; true when it did something. */
+  readonly onEscape?: () => boolean;
+
+  /** What is done to the selected block. */
+  readonly onDuplicate?: (id: string) => void;
+  readonly onRemove?: (id: string) => void;
+  readonly onCopy?: (id: string) => void;
+  readonly onPaste?: (id: string) => void;
+
+  /** In, out, to its own size, to the whole of it. */
+  readonly zoom?: {
+    readonly in: () => void;
+    readonly out: () => void;
+    readonly reset: () => void;
+    readonly fit: () => void;
+  };
 };
 
 /**
@@ -50,7 +61,7 @@ function isSomethingOpen(): boolean {
  * @param keys - What they do.
  */
 export function useEditorShortcuts(keys: EditorKeys): void {
-  const store = useEditorStore();
+  const store = useEditorShellStore();
   const latest = useRef(keys);
 
   useEffect(() => {
@@ -65,12 +76,12 @@ export function useEditorShortcuts(keys: EditorKeys): void {
      */
     const onKey = (event: KeyboardEvent): void => {
       const state = store.getState();
-      const { view, onSave, onDuplicate, onRemove, onCopy, onPaste } = latest.current;
+      const { onSave, onEscape, onDuplicate, onRemove, onCopy, onPaste, zoom } = latest.current;
       const isMod = event.ctrlKey || event.metaKey;
       const key = event.key.toLowerCase();
 
       if (event.key === 'Escape') {
-        if (isSomethingOpen()) {
+        if (isSomethingOpen() || onEscape?.() === true) {
           return;
         }
 
@@ -93,7 +104,7 @@ export function useEditorShortcuts(keys: EditorKeys): void {
         return;
       }
 
-      if (isInField(event.target) || isSomethingOpen() || state.view !== 'tree') {
+      if (isInField(event.target) || isSomethingOpen() || state.view === 'code') {
         return;
       }
 
@@ -118,45 +129,49 @@ export function useEditorShortcuts(keys: EditorKeys): void {
 
       const selected = state.selectedId;
 
-      if (selected !== null && isMod && key === 'c') {
+      if (selected !== null && isMod && key === 'c' && onCopy !== undefined) {
         onCopy(selected);
 
         return;
       }
 
-      if (selected !== null && isMod && key === 'v') {
+      if (selected !== null && isMod && key === 'v' && onPaste !== undefined) {
         event.preventDefault();
         onPaste(selected);
 
         return;
       }
 
-      if (selected !== null && isMod && key === 'd') {
+      if (selected !== null && isMod && key === 'd' && onDuplicate !== undefined) {
         event.preventDefault();
         onDuplicate(selected);
 
         return;
       }
 
-      if (selected !== null && (event.key === 'Delete' || event.key === 'Backspace')) {
+      if (
+        selected !== null &&
+        (event.key === 'Delete' || event.key === 'Backspace') &&
+        onRemove !== undefined
+      ) {
         event.preventDefault();
         onRemove(selected);
 
         return;
       }
 
-      if (isMod || event.altKey) {
+      if (isMod || event.altKey || zoom === undefined) {
         return;
       }
 
       if (event.key === '+' || event.key === '=') {
-        view.zoomBy(ZOOM.step);
+        zoom.in();
       } else if (event.key === '-') {
-        view.zoomBy(1 / ZOOM.step);
+        zoom.out();
       } else if (event.key === '0') {
-        view.zoomTo(1);
+        zoom.reset();
       } else if (event.key === '1') {
-        view.fit();
+        zoom.fit();
       }
     };
 

@@ -4,12 +4,8 @@ import type { AutomationAction } from '@nebulahome/contracts';
 
 import { blockIdOf } from '@/lib/block-ids';
 import { emptyDraft, type AutomationDraft } from '@/library/automation-draft';
-import {
-  changedLines,
-  definitionToCode,
-  formatCode,
-  readCode,
-} from '@/routes/library/automation-tree/code/code-json';
+import { definitionToCode, readCode } from '@/routes/library/automation-tree/code/code-json';
+import { changedLines, formatCode } from '@/routes/library/editor/code/code-text';
 
 /**
  * A draft with a trigger, a condition and an If holding a wait.

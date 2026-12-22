@@ -2,12 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { blockIdOf } from '@/lib/block-ids';
 import { emptyDraft, type AutomationDraft } from '@/library/automation-draft';
-import {
-  createEditorStore,
-  isDirty,
-  PANEL_WIDTH,
-  UNDO_STEPS,
-} from '@/routes/library/automation-tree/editor-store';
+import { createEditorStore, PANEL_WIDTH } from '@/routes/library/automation-tree/editor-store';
+import { isDirty, UNDO_STEPS } from '@/routes/library/editor/document-store';
 
 beforeEach(() => {
   globalThis.sessionStorage.clear();
@@ -63,21 +59,29 @@ describe('the editor store', () => {
     expect(isDirty(store.getState())).toBe(false);
   });
 
+  it('has something to save while code is not applied, and a discard lets it go', () => {
+    const store = createEditorStore(emptyDraft());
+
+    store.getState().setCodeText('{');
+    expect(isDirty(store.getState())).toBe(true);
+    store.getState().discard();
+    expect(isDirty(store.getState())).toBe(false);
+    expect(store.getState().past).toEqual([]);
+  });
+
   it('opens dirty when the saved version is another', () => {
     const store = createEditorStore({ ...emptyDraft(), name: 'Goodnight' }, emptyDraft());
 
     expect(isDirty(store.getState())).toBe(true);
   });
 
-  it('clears tests on an edit, and keeps the selection unless told or gone', () => {
+  it('keeps the selection through an edit, unless told or gone', () => {
     const trigger = { type: 'manual' as const };
     const id = blockIdOf(trigger);
     const store = createEditorStore({ ...emptyDraft(), triggers: [trigger] });
 
     store.getState().select(id);
-    store.getState().setTests(new Map([[id, 'worked']]), null);
     store.getState().edit(rename('a'), { born: ['block-2'] });
-    expect(store.getState().tests.size).toBe(0);
     expect(store.getState().selectedId).toBe(id);
     expect(store.getState().born.has('block-2')).toBe(true);
     store.getState().edit(rename('b'), { select: null });

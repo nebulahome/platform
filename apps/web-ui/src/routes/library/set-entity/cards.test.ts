@@ -12,7 +12,6 @@ import {
   cardsFor,
   cardSummary,
   cardValue,
-  colourName,
   fitParams,
   readMinutesAndSeconds,
   type CardContext,
@@ -279,16 +278,6 @@ describe('the words of a card', () => {
     expect(
       cardValue('datetime', { command: 'set_value', value: '2026-12-18T10:30:00+01:00' }, context),
     ).toBe('2026-12-18 10:30');
-  });
-});
-
-describe('colourName', () => {
-  it('names hues, pale ones and white', () => {
-    expect(colourName(0, 100)).toBe('Red');
-    expect(colourName(230, 100)).toBe('Blue');
-    expect(colourName(355, 100)).toBe('Red');
-    expect(colourName(230, 30)).toBe('Pale blue');
-    expect(colourName(230, 5)).toBe('White');
   });
 });
 

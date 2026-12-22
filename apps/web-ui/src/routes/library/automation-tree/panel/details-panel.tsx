@@ -8,13 +8,7 @@
 import { useTranslation } from 'react-i18next';
 
 import { AUTOMATION_MODES, type AutomationMode } from '@nebulahome/contracts';
-import {
-  CanvasPanelHead,
-  CanvasPanelSection,
-  FieldShell,
-  Segmented,
-  TextArea,
-} from '@nebulahome/ui';
+import { CanvasPanelSection, FieldShell, Segmented, TextArea } from '@nebulahome/ui';
 
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import type { AutomationDraft } from '@/library/automation-draft';
@@ -54,26 +48,6 @@ const MODES: Readonly<Record<AutomationMode, { readonly label: Message; readonly
       note: defineMessage('automationTree.details.parallelNote', 'Runs both at the same time.'),
     },
   };
-
-/**
- * Details' head.
- *
- * @returns The head.
- */
-export function DetailsPanelHead() {
-  const { t } = useTranslation();
-  const openOverlay = useEditor((state) => state.openOverlay);
-
-  return (
-    <CanvasPanelHead
-      title={t('automationTree.details.title', 'Details')}
-      closeLabel={t('automationTree.panel.close', 'Close (Esc)')}
-      onClose={() => {
-        openOverlay(null);
-      }}
-    />
-  );
-}
 
 /**
  * Details' body.

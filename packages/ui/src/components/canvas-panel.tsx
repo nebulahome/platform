@@ -13,6 +13,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
@@ -81,6 +82,9 @@ export type CanvasPanelProps = {
   /** Where it sits over the canvas: position classes only. */
   readonly className?: string;
 
+  /** Its colour (`--lane`), when no class can carry it: a lamp's own. */
+  readonly tint?: string;
+
   /** Optional explicit width in pixels; defaults to the kit width (`w-90`). */
   readonly width?: number;
 
@@ -91,6 +95,9 @@ export type CanvasPanelProps = {
 /** How long the last view takes to dissolve, and a bar to glide to its new value. */
 const DISSOLVE_MS = 320;
 const GLIDE_MS = 520;
+
+/** Which view each picture was taken of. */
+const PICTURED = new WeakMap<HTMLElement, HTMLElement>();
 
 /**
  * Leaves a picture of a view over the one that takes its place, and fades it away. A copy, not the
@@ -115,7 +122,7 @@ function dissolve(view: HTMLElement): void {
     named.removeAttribute('id');
   }
 
-  view.parentElement.querySelector(':scope > [data-leaving]')?.remove();
+  PICTURED.set(picture, view);
   view.parentElement.append(picture);
 
   const body = picture.querySelector('[data-panel-body]');
@@ -140,14 +147,36 @@ function dissolve(view: HTMLElement): void {
 }
 
 /**
+ * The picture the last view left, the older ones and any of the view itself taken away: in
+ * development React puts every view in twice, and takes a picture of it in between.
+ *
+ * @param view - The view just put in.
+ * @returns The picture, when there is one.
+ */
+function lastPicture(view: HTMLElement): HTMLElement | undefined {
+  const pictures = [
+    ...(view.parentElement?.querySelectorAll<HTMLElement>(':scope > [data-leaving]') ?? []),
+  ];
+  const last = pictures.findLast((picture) => PICTURED.get(picture) !== view);
+
+  for (const picture of pictures) {
+    if (picture !== last) {
+      picture.remove();
+    }
+  }
+
+  return last;
+}
+
+/**
  * Moves each bar of a new view from where the same bar stood in the last.
  *
  * @param view - The view just put in.
  */
 function glideBars(view: HTMLElement): void {
-  const last = view.parentElement?.querySelector(':scope > [data-leaving]');
+  const last = lastPicture(view);
 
-  if (last === null || last === undefined) {
+  if (last === undefined) {
     return;
   }
 
@@ -239,7 +268,12 @@ export function CanvasPanel(props: CanvasPanelProps) {
     width,
     resize,
     swap = 'rise',
+    tint,
   } = props;
+  const style: CSSProperties & Record<`--${string}`, string> = {
+    ...(width === undefined ? {} : { width }),
+    ...(tint === undefined ? {} : { '--lane': tint }),
+  };
   const [isDragging, setDragging] = useState(false);
   const dragRef = useRef<{ pointerId: number; startX: number; startWidth: number } | null>(null);
 
@@ -352,8 +386,8 @@ export function CanvasPanel(props: CanvasPanelProps) {
       aria-label={label}
       aria-hidden={!isOpen}
       inert={!isOpen}
-      /* eslint-disable-next-line react/forbid-dom-props -- dynamic user-resized width. */
-      style={width === undefined ? undefined : { width }}
+      /* eslint-disable-next-line react/forbid-dom-props -- dynamic user-resized width, and a colour known only at run time. */
+      style={style}
       className={cn(
         'canvas-panel flex flex-col rounded-[18px] border border-border-strong bg-surface',
         width === undefined ? 'w-90' : undefined,

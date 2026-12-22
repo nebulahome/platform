@@ -22,10 +22,10 @@ import { faceOf } from '@/routes/library/automation-tree/block-face';
 import { isBlockDisabled } from '@/routes/library/automation-tree/document-ops';
 import { useEditor } from '@/routes/library/automation-tree/editor-store';
 import { useTests } from '@/routes/library/automation-tree/test/test-store';
-import { useRunTrace } from '@/routes/library/automation-tree/trace/use-run-trace';
 import { useTreeActions } from '@/routes/library/automation-tree/tree-context';
 import { FAR_ZOOM } from '@/routes/library/automation-tree/tree-view';
 import { useIsEdited } from '@/routes/library/automation-tree/unsaved-changes';
+import { useRunTrace } from '@/routes/library/editor/history/run-trace';
 
 /** What a block on the tree needs. */
 export type TreeBlockProps = {

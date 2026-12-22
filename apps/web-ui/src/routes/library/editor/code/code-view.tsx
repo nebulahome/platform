@@ -1,40 +1,58 @@
 /**
- * The Code view (developer mode): the automation's definition as JSON, editable, in a card over
- * the canvas (Appendix C §13.3).
+ * The Code view (developer mode): an editor's document as JSON, editable, in a card over the
+ * canvas (Appendix C §13.3).
  *
  * A head names the file and says whether the text holds, with Format and Copy; the editor shows
- * the selected block as a band; a row says how the text stands against the tree, and a bar in
- * mono where the caret is and whether the automation is saved. The edited text is kept in the
- * store, applied when the person goes back to the tree (`useViewSwitch`).
+ * the selected block as a band; a row says how the text stands against the document, and a bar in
+ * mono where the caret is and whether it is saved. The edited text is kept in the store, applied
+ * when the person goes back to the drawn view or saves (`useCodeSwitch`).
  */
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { AppIcon, Button, copyText, playMotion, toast } from '@nebulahome/ui';
 
-import { toKey } from '@/library/automation-draft';
 import { EditorFoot, EditorHead } from '@/routes/library/aliases/editor-frame';
-import {
-  changedLines,
-  definitionToCode,
-  formatCode,
-  readCode,
-} from '@/routes/library/automation-tree/code/code-json';
-import { isDirty, useEditor } from '@/routes/library/automation-tree/editor-store';
+import { changedLines, formatCode, type CodeText } from '@/routes/library/editor/code/code-text';
+import { isDirty, useEditorShell } from '@/routes/library/editor/document-store';
 
-const CodeEditor = lazy(async () => import('@/routes/library/automation-tree/code/code-editor'));
+const CodeEditor = lazy(async () => import('@/routes/library/editor/code/code-editor'));
 
 /** How long the card takes to leave, and how long it is given before it is let go anyway. */
 const LEAVE_MS = 200;
 
+/** What the view needs. */
+export type CodeViewProps = {
+  /** Writes the document as it now is: a new function for each version of it. */
+  readonly toCode: () => CodeText;
+
+  /** Whether edited text holds, and what is wrong with it. */
+  readonly check: (
+    text: string,
+  ) => { readonly ok: true } | { readonly ok: false; readonly message: string };
+
+  /** The file's name: `evening.json`. */
+  readonly fileName: string;
+
+  /** What the text is, to a screen reader: "Automation as JSON". */
+  readonly label: string;
+
+  /** "3 lines changed · applied on return to Tree", for a number of lines. */
+  readonly changedWords: (count: number) => string;
+
+  /** "Matches tree". */
+  readonly sameWords: string;
+};
+
 /**
- * The Code view, while the editor shows the code, and while it leaves for the tree.
+ * The Code view, while the editor shows the code, and while it leaves for the canvas.
  *
- * @returns The view, or nothing while the tree is shown.
+ * @param props - See {@link CodeViewProps}.
+ * @returns The view, or nothing while the canvas is shown.
  */
-export function CodeView() {
-  const isCode = useEditor((state) => state.view === 'code');
-  // Kept a moment after the tree is back, so the card can leave (adjusted in render, RULES.md 15.2).
+export function CodeView(props: CodeViewProps) {
+  const isCode = useEditorShell((state) => state.view === 'code');
+  // Kept a moment after the canvas is back, so the card can leave (adjusted in render, RULES.md 15.2).
   const [isShown, setShown] = useState(isCode);
   const onLeft = useCallback(() => {
     setShown(false);
@@ -44,38 +62,44 @@ export function CodeView() {
     setShown(true);
   }
 
-  return isShown ? <CodeCard isLeaving={!isCode} onLeft={onLeft} /> : null;
+  return isShown ? <CodeCard {...props} isLeaving={!isCode} onLeft={onLeft} /> : null;
 }
 
 /**
  * The card: head, editor, result row and status bar.
  *
- * @param props - Whether it is leaving, and what to call once it has.
- * @param props.isLeaving - The tree is back: the card fades and drops away.
- * @param props.onLeft - Called once it is gone.
+ * @param props - What the view needs, whether it is leaving, and what to call once it has.
  * @returns The card.
  */
-function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => void }) {
-  const { isLeaving, onLeft } = props;
+function CodeCard(
+  props: CodeViewProps & {
+    /** The canvas is back: the card fades and drops away. */
+    readonly isLeaving: boolean;
+
+    /** Called once it is gone. */
+    readonly onLeft: () => void;
+  },
+) {
+  const { toCode, check, fileName, label, changedWords, sameWords, isLeaving, onLeft } = props;
   const { t } = useTranslation();
-  const draft = useEditor((state) => state.draft);
-  const codeText = useEditor((state) => state.codeText);
-  const selectedId = useEditor((state) => state.selectedId);
-  const isPanelOpen = useEditor((state) => state.selectedId !== null || state.overlay !== null);
-  const panelWidth = useEditor((state) => state.panelWidth);
-  const isPanelResizing = useEditor((state) => state.isPanelResizing);
-  const isSaved = useEditor((state) => !isDirty(state) && state.codeText === null);
-  const setCodeText = useEditor((state) => state.setCodeText);
+  const codeText = useEditorShell((state) => state.codeText);
+  const selectedId = useEditorShell((state) => state.selectedId);
+  const isPanelOpen = useEditorShell(
+    (state) => state.selectedId !== null || state.overlay !== null,
+  );
+  const panelWidth = useEditorShell((state) => state.panelWidth);
+  const isPanelResizing = useEditorShell((state) => state.isPanelResizing);
+  const isSaved = useEditorShell((state) => !isDirty(state));
+  const setCodeText = useEditorShell((state) => state.setCodeText);
   const [cursor, setCursor] = useState({ line: 1, column: 1 });
   const card = useRef<HTMLElement>(null);
 
-  const own = useMemo(() => definitionToCode(draft), [draft]);
+  const own = useMemo(() => toCode(), [toCode]);
   const text = codeText ?? own.text;
-  const read = useMemo(() => readCode(text), [text]);
+  const read = useMemo(() => check(text), [check, text]);
   const changed = codeText === null ? 0 : changedLines(codeText, own.text);
-  // The band only while the text is the tree's own: its lines are known only then.
+  // The band only while the text is the document's own: its lines are known only then.
   const lines = codeText === null && selectedId !== null ? own.lines.get(selectedId) : undefined;
-  const fileName = `${draft.key || toKey(draft.name) || 'automation'}.json`;
 
   useLayoutEffect(() => {
     if (card.current !== null) {
@@ -126,7 +150,7 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
   }, [isLeaving, onLeft]);
 
   /**
-   * Keeps edited text, or lets it go when it is the tree's own again.
+   * Keeps edited text, or lets it go when it is the document's own again.
    *
    * @param next - The text.
    */
@@ -140,7 +164,7 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
       change(formatCode(text));
     } catch (error) {
       toast.error({
-        title: t('automationTree.code.fixFirst', 'Fix the code first'),
+        title: t('editor.code.fixFirst', 'Fix the code first'),
         message: error instanceof Error ? error.message : String(error),
       });
     }
@@ -151,13 +175,13 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
     void copyText(text).then((isCopied) => {
       if (isCopied) {
         toast.success({
-          title: t('automationTree.code.copied', 'Copied'),
-          message: t('automationTree.code.copiedNote', 'JSON copied to clipboard.'),
+          title: t('editor.code.copied', 'Copied'),
+          message: t('editor.code.copiedNote', 'JSON copied to clipboard.'),
         });
       } else {
         toast.warning({
-          title: t('automationTree.code.copyRefused', 'Clipboard access blocked'),
-          message: t('automationTree.code.copyRefusedNote', 'Select and copy the text manually.'),
+          title: t('editor.code.copyRefused', 'Clipboard access blocked'),
+          message: t('editor.code.copyRefusedNote', 'Select and copy the text manually.'),
         });
       }
     });
@@ -167,7 +191,7 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
     <section
       ref={card}
       inert={isLeaving}
-      aria-label={t('automationTree.code.label', 'Code')}
+      aria-label={t('editor.code.label', 'Code')}
       /* eslint-disable-next-line react/forbid-dom-props -- tracks the resizable panel width. */
       style={{ right: isPanelOpen ? panelWidth + 32 : 16 }}
       className={`absolute top-20 bottom-4 left-[calc(var(--rail-inset,0px)+16px)] z-6 flex motion-reduce:transition-none ${
@@ -189,17 +213,15 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
             }`}
           >
             <AppIcon id={read.ok ? 'check' : 'circle-x'} size={14} />
-            {read.ok
-              ? t('automationTree.code.valid', 'Valid')
-              : t('automationTree.code.problem', 'Problem')}
+            {read.ok ? t('editor.code.valid', 'Valid') : t('editor.code.problem', 'Problem')}
           </span>
           <Button variant="bare" size="compact" onClick={format}>
             <AppIcon id="wand-sparkles" size={14} />
-            {t('automationTree.code.format', 'Format')}
+            {t('editor.code.format', 'Format')}
           </Button>
           <Button variant="ghost" size="compact" onClick={copy}>
             <AppIcon id="copy" size={14} />
-            {t('automationTree.code.copy', 'Copy')}
+            {t('editor.code.copy', 'Copy')}
           </Button>
         </EditorHead>
 
@@ -207,7 +229,7 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
           <CodeEditor
             value={text}
             onChange={change}
-            label={t('automationTree.code.editorLabel', 'Automation as JSON')}
+            label={label}
             band={lines === undefined ? null : [lines[0] + 1, lines[1] + 1]}
             onCursor={(line, column) => {
               setCursor({ line, column });
@@ -228,16 +250,12 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
           ) : changed > 0 ? (
             <>
               <AppIcon id="pencil" size={14} className="shrink-0 text-warning" />
-              {t('automationTree.code.changed', {
-                count: changed,
-                defaultValue_one: '{{count}} line changed · applied on return to Tree',
-                defaultValue_other: '{{count}} lines changed · applied on return to Tree',
-              })}
+              {changedWords(changed)}
             </>
           ) : (
             <>
               <AppIcon id="check" size={14} className="shrink-0 text-success" />
-              {t('automationTree.code.same', 'Matches tree')}
+              {sameWords}
             </>
           )}
         </div>
@@ -249,19 +267,15 @@ function CodeCard(props: { readonly isLeaving: boolean; readonly onLeft: () => v
             }`}
           >
             <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-            {read.ok
-              ? t('automationTree.code.valid', 'Valid')
-              : t('automationTree.code.problem', 'Problem')}
+            {read.ok ? t('editor.code.valid', 'Valid') : t('editor.code.problem', 'Problem')}
           </span>
           <span className="uppercase">
-            {t('automationTree.code.position', 'Ln {{line}}, Col {{column}}', cursor)}
+            {t('editor.code.position', 'Ln {{line}}, Col {{column}}', cursor)}
           </span>
-          <span className="uppercase">{t('automationTree.code.json', 'JSON')}</span>
+          <span className="uppercase">{t('editor.code.json', 'JSON')}</span>
           <span className="grow" />
           <span className={`uppercase ${isSaved ? '' : 'text-warning'}`}>
-            {isSaved
-              ? t('automationTree.code.saved', 'Saved')
-              : t('automationTree.code.unsaved', 'Unsaved')}
+            {isSaved ? t('editor.code.saved', 'Saved') : t('editor.code.unsaved', 'Unsaved')}
           </span>
         </EditorFoot>
       </div>

@@ -36,7 +36,7 @@ import { BlockNow } from '@/routes/library/automation-tree/panel/now/block-now';
 import { SectionsOf } from '@/routes/library/automation-tree/panel/sections/sections-of';
 import { TestNote } from '@/routes/library/automation-tree/test/test-note';
 import { useTests } from '@/routes/library/automation-tree/test/test-store';
-import { RunNote } from '@/routes/library/automation-tree/trace/run-note';
+import { RunNote } from '@/routes/library/editor/history/run-note';
 import { unavailableReason } from '@/routes/library/editor-choices';
 
 /**
@@ -125,7 +125,7 @@ export function BlockPanelHead(props: { readonly id: string }) {
       }
       kind={face.kind}
       title={face.summary}
-      closeLabel={t('automationTree.panel.close', 'Close (Esc)')}
+      closeLabel={t('editor.panel.close', 'Close (Esc)')}
       onClose={() => {
         select(null);
       }}

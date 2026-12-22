@@ -7,19 +7,18 @@
  * run starts and ends.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { AutomationRun, TraceStep } from '@nebulahome/contracts';
-import { AppIcon, cn, Collapse, Panel, StatusDot } from '@nebulahome/ui';
+import { Panel } from '@nebulahome/ui';
 
 import { StepList, type StepTone } from '@/components/step-list';
 import { translate } from '@/i18n/messages';
-import { formatDuration } from '@/lib/duration';
-import { absoluteTime, runMoment } from '@/lib/format-time';
 import { runOutcome } from '@/lib/run-outcome';
 import { fetchAutomationRuns, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
+import { RunRow } from '@/routes/library/editor/history/run-row';
 import { labelForKind } from '@/routes/library/editor-choices';
 
 /** How many runs the card shows. */
@@ -70,7 +69,7 @@ export function LastRuns(props: LastRunsProps) {
         ) : (
           <ul className="flex flex-col">
             {runs.data.items.map((run) => (
-              <RunRow key={run.id} run={run} />
+              <OpeningRun key={run.id} run={run} />
             ))}
           </ul>
         )}
@@ -79,75 +78,30 @@ export function LastRuns(props: LastRunsProps) {
   );
 }
 
-/** What a run's row needs. */
-export type RunRowProps = {
-  readonly run: AutomationRun;
-
-  /** Whether it is open, when its list keeps one open (History); its own otherwise. */
-  readonly isOpen?: boolean;
-
-  /** Opens or closes it, when its list keeps one open. */
-  readonly onToggle?: () => void;
-
-  /** What it opens into; its trace by default. */
-  readonly children?: ReactNode;
-};
-
 /**
  * One run, which opens into its trace.
  *
- * @param props - See {@link RunRowProps}.
+ * @param props - The run.
+ * @param props.run - The run.
  * @returns The row.
  */
-export function RunRow(props: RunRowProps) {
-  const { run, children, onToggle } = props;
-  const [isOwnOpen, setOwnOpen] = useState(false);
-  const isOpen = props.isOpen ?? isOwnOpen;
-  const outcome = runOutcome(run.result);
+function OpeningRun(props: { readonly run: AutomationRun }) {
+  const { run } = props;
+  const [isOpen, setOpen] = useState(false);
 
   return (
-    <li className="border-b border-border last:border-b-0">
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        title={absoluteTime(run.time)}
-        onClick={() => {
-          if (onToggle === undefined) {
-            setOwnOpen((open) => !open);
-          } else {
-            onToggle();
-          }
-        }}
-        className="flex w-full items-center gap-2.5 px-5.5 py-3 text-left transition-colors hover:bg-surface-raised focus-visible:bg-surface-raised focus-visible:outline-none"
-      >
-        <StatusDot isBare tone={outcome.tone} title={outcome.word} />
-        <span className="flex min-w-0 grow flex-col">
-          <span
-            className={cn(
-              'text-ui-sm',
-              outcome.tone === 'danger' ? 'text-danger' : 'text-foreground',
-            )}
-          >
-            {outcome.word} {runMoment(run.time)}
-          </span>
-          <span className="truncate text-caption text-foreground-subtle">
-            {run.error ?? triggerLine(run)}
-          </span>
-        </span>
-        <span className="shrink-0 font-mono text-mono-caption text-foreground-subtle">
-          {run.durationMs === null ? '' : formatDuration(run.durationMs)}
-        </span>
-        <AppIcon
-          id="chevron-right"
-          size={13}
-          className={cn(
-            'shrink-0 text-foreground-subtle transition-transform duration-200',
-            isOpen && 'rotate-90',
-          )}
-        />
-      </button>
-      <Collapse isOpen={isOpen}>{children ?? <Trace steps={run.trace} />}</Collapse>
-    </li>
+    <RunRow
+      time={run.time}
+      outcome={runOutcome(run.result)}
+      line={run.error ?? triggerLine(run)}
+      durationMs={run.durationMs}
+      isOpen={isOpen}
+      onToggle={() => {
+        setOpen(!isOpen);
+      }}
+    >
+      <Trace steps={run.trace} />
+    </RunRow>
   );
 }
 
