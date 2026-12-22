@@ -25,18 +25,19 @@ import {
 import {
   cn,
   ConfirmDialog,
-  DetailPlaceholder,
   isMotionReduced,
+  Loading,
+  type MenuItem,
   Refusal,
   toast,
   useIsPhone,
-  type MenuItem,
 } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { translate } from '@/i18n/messages';
 import { blockIdOf } from '@/lib/block-ids';
 import { toMessage, whyFailed } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { keepFocus } from '@/lib/keep-focus';
 import {
   createScene,
@@ -163,8 +164,9 @@ function SceneLoader(props: { readonly sceneId: string | undefined; readonly edi
   });
   const existing = useSceneQuery(sceneId);
 
-  // Seeded once, from a read that is not under way (RULES.md 15.2: derived in render).
-  if (store === null && existing.data !== undefined && !existing.isFetching) {
+  // Seeded once, from a read that is over and went well (RULES.md 15.2: derived in render): when the
+  // fresh one fails, or waits for the network, what is in the cache is an old copy to write back.
+  if (store === null && existing.isSuccess && existing.fetchStatus === 'idle') {
     setStore(createSceneStore(draftFromScene(existing.data)));
   }
 
@@ -183,7 +185,7 @@ function SceneLoader(props: { readonly sceneId: string | undefined; readonly edi
             {existing.isError ? (
               <Refusal>{toMessage(existing.error)}</Refusal>
             ) : (
-              <DetailPlaceholder>{t('library.library.reading', 'Loading…')}</DetailPlaceholder>
+              <Loading size="page" />
             )}
           </div>
         ) : (
@@ -935,7 +937,7 @@ function DeleteDialog(props: {
 }) {
   const { isOpen, isBusy, sceneId, name, onClose, onConfirm } = props;
   const { t } = useTranslation();
-  const { data } = useQuery({
+  const using = useQuery({
     queryKey: [...LIBRARY_QUERY_KEYS.scenes, sceneId ?? 'new', 'users'],
     enabled: isOpen && sceneId !== undefined,
 
@@ -948,22 +950,32 @@ function DeleteDialog(props: {
      */
     queryFn: async ({ signal }: { signal: AbortSignal }) => fetchSceneUsers(sceneId ?? '', signal),
   });
+  const { data, error } = using;
   const users = data === undefined ? [] : [...data.automations, ...data.aliases];
+  const isReading = isWaiting(using);
 
   return (
     <ConfirmDialog
       isOpen={isOpen}
       onClose={onClose}
       title={t('library.automations.deleteName', 'Delete {{name}}?', { name })}
+      // Nothing is said of what will fail before it is known, nor can it be deleted.
+      isDisabled={isReading}
       description={
-        users.length === 0
-          ? t('sceneEditor.delete.note', 'What it set stays as it is. This cannot be undone.')
-          : t('sceneEditor.delete.used', {
-              count: users.length,
-              names: namesText(users),
-              defaultValue_one: '{{names}} applies it, and will fail at that step.',
-              defaultValue_other: '{{names}} apply it, and will fail at that step.',
-            })
+        isReading ? (
+          <Loading size="line" />
+        ) : data === undefined && error !== null ? (
+          toMessage(error)
+        ) : users.length === 0 ? (
+          t('sceneEditor.delete.note', 'What it set stays as it is. This cannot be undone.')
+        ) : (
+          t('sceneEditor.delete.used', {
+            count: users.length,
+            names: namesText(users),
+            defaultValue_one: '{{names}} applies it, and will fail at that step.',
+            defaultValue_other: '{{names}} apply it, and will fail at that step.',
+          })
+        )
       }
       confirmLabel={t('common.delete', 'Delete')}
       isBusy={isBusy}

@@ -8,10 +8,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { DashboardsManagePage } from '@/routes/dashboard/dashboards-manage-page';
+import { DeleteAliasDialog } from '@/routes/library/aliases/alias-dialogs';
 import { AreasPage } from '@/routes/library/areas-page';
+import { TreeEditorPage } from '@/routes/library/automation-tree/tree-editor-page';
 import { ModbusTemplatePage } from '@/routes/library/broker-modbus/template-editor/template-page';
 import { DevicePage } from '@/routes/library/device/device-page';
 import { DevicesPage } from '@/routes/library/devices-page';
+import { EntityDialog } from '@/routes/library/entity/entity-dialog';
+import { SceneEditorPage } from '@/routes/library/scene-editor/scene-editor-page';
 import { TagsPage } from '@/routes/library/tags-page';
 import { VendorPage } from '@/routes/library/vendor-page';
 import { aVendor } from '@/testing/fixtures';
@@ -44,6 +48,13 @@ describe('before its answers are here', () => {
     expect(screen.getByText('1 device')).toBeTruthy();
     expect(screen.queryByText(/0 entities/u)).toBeNull();
     expect(screen.getByText('Loading…')).toBeTruthy();
+  });
+
+  it('devices that may not be read are not counted as none', async () => {
+    renderHeld(<DevicesPage />, { refuses: ['/devices'] });
+
+    expect(await screen.findByText('You are not allowed to do that')).toBeTruthy();
+    expect(screen.queryByText(/0 devices/u)).toBeNull();
   });
 
   it('a device goes by its name, and does not say it has no entities', async () => {
@@ -98,7 +109,8 @@ describe('before its answers are here', () => {
     await waitFor(() => {
       expect(cache.isFetching()).toBe(1);
     });
-    expect(screen.getByText('Loading…')).toBeTruthy();
+    // The New dashboard dialog, shut, waits for the same people.
+    expect(screen.getAllByText('Loading…').length).toBeGreaterThan(0);
     expect(screen.queryByText('Nobody')).toBeNull();
   });
 });
@@ -138,5 +150,64 @@ describe('when it could not be read', () => {
 
     expect(await screen.findByText('Kitchen')).toBeTruthy();
     expect(screen.queryByText('Loading…')).toBeNull();
+  });
+});
+
+describe('an editor over a copy the cache still has', () => {
+  const id = '00000000-0000-4000-8000-0000000000c1';
+  const old = { id, name: 'Old copy' };
+
+  it.each([
+    ['automation', LIBRARY_QUERY_KEYS.automations, '/automations', <TreeEditorPage key="page" />],
+    ['scene', LIBRARY_QUERY_KEYS.scenes, '/scenes', <SceneEditorPage key="page" />],
+  ] as const)(
+    'an %s does not open on it when the fresh one fails',
+    async (kind, key, path, page) => {
+      const { cache } = renderHeld(page, {
+        refuses: [`${path}/${id}`],
+        at: `${path}/${id}`,
+        route: `${path}/:${kind}Id`,
+      });
+
+      cache.setQueryData([...key, id], old);
+
+      expect(await screen.findByText('You are not allowed to do that')).toBeTruthy();
+      expect(screen.queryByDisplayValue('Old copy')).toBeNull();
+      expect(screen.queryByText('Old copy')).toBeNull();
+    },
+  );
+});
+
+describe('deleting an alias', () => {
+  const alias = { id: '00000000-0000-4000-8000-0000000000e1', name: 'Kitchen lights' };
+
+  it('waits to know what uses it', async () => {
+    renderHeld(<DeleteAliasDialog alias={alias} onClose={() => undefined} />, {
+      holds: [`/aliases/${alias.id}`],
+    });
+
+    expect(await screen.findByText('Loading…')).toBeTruthy();
+    expect(screen.queryByText('Nothing uses it.')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Delete' })).toHaveProperty('disabled', true);
+  });
+
+  it('says it could not be known, not that nothing uses it', async () => {
+    renderHeld(<DeleteAliasDialog alias={alias} onClose={() => undefined} />, {
+      refuses: [`/aliases/${alias.id}`],
+    });
+
+    expect(await screen.findByText('You are not allowed to do that')).toBeTruthy();
+    expect(screen.queryByText('Nothing uses it.')).toBeNull();
+  });
+});
+
+describe('opening an entity', () => {
+  it('waits over the page until it is read', async () => {
+    renderHeld(<EntityDialog entityId="light.lamp" onClose={() => undefined} />, {
+      holds: ['/entities/light.lamp'],
+    });
+
+    expect(await screen.findByText('Loading…')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

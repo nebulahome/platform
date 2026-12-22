@@ -9,7 +9,7 @@
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon } from '@nebulahome/ui';
+import { AppIcon, Loading } from '@nebulahome/ui';
 
 import { clockText } from '@/lib/format-time';
 import { useEntityImage } from '@/library/use-entity-image';
@@ -26,7 +26,7 @@ export function ImageBody(props: SheetBodyProps) {
   const { entity, state, disabled, now } = props;
   const image = state.image;
   const frame = useRef<HTMLDivElement>(null);
-  const address = useEntityImage(
+  const { address, hasFailed } = useEntityImage(
     entity.entityId,
     image?.revision ?? null,
     image?.contentType ?? 'image/svg+xml',
@@ -46,17 +46,17 @@ export function ImageBody(props: SheetBodyProps) {
         // eslint-disable-next-line react/forbid-dom-props -- the frame takes the picture's proportions
         style={{ aspectRatio: String(Math.min(2, Math.max(0.75, ratio))) }}
       >
-        {address === null ? (
+        {address === null && image !== undefined && !hasFailed ? (
+          <div className="absolute inset-0 flex items-center justify-center">
+            <Loading />
+          </div>
+        ) : address === null ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2.5 text-foreground-subtle">
-            <AppIcon
-              id={image === undefined ? 'image' : 'loader-circle'}
-              size={26}
-              className={image === undefined ? undefined : 'entity-spin'}
-            />
+            <AppIcon id="image" size={26} />
             <span className="text-ui-sm">
               {image === undefined
                 ? t('entity.sheet.image.nothingYet', 'Nothing drawn yet.')
-                : t('entity.sheet.image.loading', 'Loading the picture…')}
+                : t('library.library.couldNotRead', 'Could not read')}
             </span>
           </div>
         ) : (

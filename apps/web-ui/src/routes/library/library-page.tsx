@@ -154,7 +154,8 @@ export function LibraryPage(props: LibraryPageProps) {
             )
           }
           meta={
-            count === undefined || isShowingEmpty ? undefined : (
+            // Nothing is counted of a list that could not be read.
+            count === undefined || isShowingEmpty || (hasError && count === 0) ? undefined : (
               <>
                 {shownCount === undefined || shownCount === count
                   ? counted(count)

@@ -34,6 +34,7 @@ import { allCards, type SizesOf } from '@/dashboard/dashboard-layout';
 import { entityTitle } from '@/dashboard/entity-title';
 import { useInstalledPackages } from '@/extensions/use-packages';
 import { useInstalledVendors } from '@/extensions/use-vendors';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchScenes, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { entityScopesOf, isCommandable } from '@/library/entity-control';
@@ -102,8 +103,14 @@ export type DashboardData = {
   /** The sizes each card may take. */
   readonly sizesOf: SizesOf;
 
-  /** Whether the entities are still being read, so no card can yet say what it is. */
+  /**
+   * Whether the entities, the devices or the scenes have a first answer to come: until then no card
+   * can say what it is, nor that what it shows was removed.
+   */
   readonly isPending: boolean;
+
+  /** Why there are no entities, when they could not be read. */
+  readonly error?: unknown;
 };
 
 /**
@@ -199,7 +206,8 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
   );
   const chosen = useCatalogueIcons(wantedIcons);
   const icons = useMemo(() => new Map([...directory.icons, ...chosen]), [directory.icons, chosen]);
-  const isPending = directory.isPending;
+  const isPending = directory.isWaiting || isWaiting(scenes);
+  const error = directory.entities.length === 0 ? directory.error : null;
 
   const house = useMemo(
     () => targetHouseOfViews(directory.entities, directory.devices, directory.areas, tags),
@@ -285,6 +293,7 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
         return entity === undefined ? CARD_SIZES.missing.sizes : allowedSizes(entity);
       },
       isPending,
+      error,
     };
   }, [
     entityById,
@@ -299,6 +308,7 @@ export function useDashboardData(layout: DashboardLayout | undefined): Dashboard
     tags,
     can,
     isPending,
+    error,
   ]);
   const data = useMemo(
     (): DashboardData => ({ ...settled, readings: directory.readings }),

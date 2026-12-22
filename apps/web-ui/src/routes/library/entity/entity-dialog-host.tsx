@@ -7,12 +7,14 @@
  */
 import { useSearchParams } from 'react-router';
 
+import { WaitOver } from '@/components/wait-over';
 import { loadable } from '@/lib/loadable';
 import { ENTITY_PARAM, ENTITY_VIEW_PARAM } from '@/routes/library/entity/entity-path';
 
 /** The dialog, read when the first entity is opened. */
 const EntityDialog = loadable(
   async () => (await import('@/routes/library/entity/entity-dialog')).EntityDialog,
+  () => <WaitOver />,
 );
 
 /**

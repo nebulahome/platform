@@ -14,8 +14,9 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import type { EntityUpdate } from '@nebulahome/contracts';
-import { Modal, toast, useNow } from '@nebulahome/ui';
+import { FormMessage, Loading, Modal, toast, useNow } from '@nebulahome/ui';
 
+import { WaitOver } from '@/components/wait-over';
 import { toMessage } from '@/lib/error-message';
 import { LIBRARY_QUERY_KEYS, updateEntity } from '@/library/api';
 import { hasCapability } from '@/library/entity-control';
@@ -226,10 +227,10 @@ function LoadedEntityDialog(props: EntityDialogProps & { readonly view: EntityDi
 }
 
 /**
- * An entity's dialog: nothing while it is read, and put away with a word if it cannot be.
+ * An entity's dialog: a wait over the page while it is read, and put away with a word if it cannot be.
  *
  * @param props - See {@link EntityDialogProps}.
- * @returns The dialog, or nothing yet.
+ * @returns The dialog, or the wait for it.
  */
 export function EntityDialog(props: EntityDialogProps) {
   const { t } = useTranslation();
@@ -249,21 +250,30 @@ export function EntityDialog(props: EntityDialogProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- see above
   }, [isMissing]);
 
-  return view === undefined ? null : <LoadedEntityDialog {...props} view={view} />;
+  if (view === undefined) {
+    return isMissing ? null : <WaitOver />;
+  }
+
+  return <LoadedEntityDialog {...props} view={view} />;
 }
 
 /**
- * An entity's sheet drawn in the page, as an alias's Preview shows it: nothing while it is read.
+ * An entity's sheet drawn in the page, as an alias's Preview shows it: the mark while it is read, and
+ * why when it cannot be.
  *
  * @param props - The entity, and whether its controls are off.
  * @param props.entityId - The entity.
  * @param props.isDisabled - Whether its controls are off.
- * @returns The sheet, or nothing yet.
+ * @returns The sheet, or its wait.
  */
 export function EntityPreview(props: { readonly entityId: string; readonly isDisabled?: boolean }) {
-  const { view } = useEntityDialog(props.entityId);
+  const { view, error } = useEntityDialog(props.entityId);
 
-  return view === undefined ? null : (
+  if (view === undefined) {
+    return error === null ? <Loading /> : <FormMessage>{toMessage(error)}</FormMessage>;
+  }
+
+  return (
     <LoadedEntityDialog
       entityId={props.entityId}
       view={view}

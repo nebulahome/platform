@@ -38,7 +38,11 @@ export type RunSource<TRun extends EditorRun> = {
   /** The runs read so far, newest first. */
   readonly runs: readonly TRun[];
 
+  /** Whether the first ones are still to come. */
   readonly isPending: boolean;
+
+  /** Why there are none, when they could not be read. */
+  readonly error?: unknown;
 
   /** Whether they are being read, for the first time or again. */
   readonly isFetching: boolean;

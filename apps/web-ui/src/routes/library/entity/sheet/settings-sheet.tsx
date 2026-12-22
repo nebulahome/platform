@@ -391,6 +391,8 @@ export function SettingsSheet(props: SettingsSheetProps) {
                   <Switch
                     label={t('entity.sheet.settings.showInCalendar', 'Show in calendar')}
                     isOn={calendarId !== null}
+                    // No calendar to put it in: none is read yet, or none may be.
+                    disabled={shownCalendars.length === 0}
                     onChange={(isOn) => {
                       setCalendarId(
                         isOn

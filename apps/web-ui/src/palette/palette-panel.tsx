@@ -22,15 +22,11 @@ import { PaletteList } from '@/palette/palette-list';
 import { readRecents } from '@/palette/palette-recents';
 import { usePaletteStore } from '@/palette/palette-store';
 import type { PaletteGroupId } from '@/palette/palette-types';
-import { useAfter } from '@/palette/use-after';
 import { useClipboardRow } from '@/palette/use-clipboard-row';
 import { usePaletteItems } from '@/palette/use-palette-items';
 import { usePaletteKeys } from '@/palette/use-palette-keys';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { usePreloadActive } from '@/routes/use-preload';
-
-/** How long a list may take before the search glyph becomes a spinner. */
-const SLOW_LIST_MS = 150;
 
 /**
  * Renders the open palette.
@@ -80,11 +76,6 @@ export function PalettePanel() {
 
   usePreloadActive(command?.type === 'go' ? command.to : undefined);
 
-  const isLoading = useAfter(
-    sources.some((source) => source.isPending),
-    SLOW_LIST_MS,
-  );
-
   const keys = usePaletteKeys({
     layout,
     current,
@@ -112,11 +103,7 @@ export function PalettePanel() {
         <div aria-hidden="true" className="palette-light" />
 
         <label className="relative flex h-17 shrink-0 items-center gap-3.5 border-b border-foreground/7 pr-5 pl-5.5 text-foreground/50">
-          {isLoading ? (
-            <AppIcon id="loader-circle" size={20} className="animate-orbit text-primary" />
-          ) : (
-            <AppIcon id="search" size={20} />
-          )}
+          <AppIcon id="search" size={20} />
           <input
             type="text"
             role="combobox"

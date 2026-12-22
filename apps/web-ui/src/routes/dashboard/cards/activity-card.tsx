@@ -11,9 +11,10 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
 import { membersOf, type DashboardActivityCard } from '@nebulahome/contracts';
-import { AppIcon, cn, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, cn, Loading, type UiIconId } from '@nebulahome/ui';
 
 import { kindName } from '@/dashboard/card-options';
+import { toMessage } from '@/lib/error-message';
 import { clockText } from '@/lib/format-time';
 import { activityLinesOf, type ActivityLine, type ActivityTone } from '@/library/device-activity';
 import { Caption, CardEmpty } from '@/routes/dashboard/cards/card-kit';
@@ -81,7 +82,7 @@ export function ActivityCard(props: ActivityCardProps) {
   });
   const canRead = followed.some((entity) => data.canReadHistory(entity));
   // A few more than shown: a change several entities share becomes one line.
-  const entries = useActivityEntries(target, limit * 2, canRead);
+  const { entries, error } = useActivityEntries(target, limit * 2, canRead);
   const lines =
     entries === undefined
       ? undefined
@@ -119,11 +120,11 @@ export function ActivityCard(props: ActivityCardProps) {
           {t('dashboard.cards.activityCard.cannotRead', 'You may not read what happened here')}
         </CardEmpty>
       ) : lines === undefined ? (
-        <div className="mt-3 flex flex-col gap-2.5" aria-hidden="true">
-          {Array.from({ length: limit }, (unused, index) => (
-            <span key={index} className="h-4 animate-pulse rounded-chip bg-surface-raised" />
-          ))}
-        </div>
+        error === null ? (
+          <Loading size="line" className="grow justify-center" />
+        ) : (
+          <CardEmpty>{toMessage(error)}</CardEmpty>
+        )
       ) : lines.length === 0 ? (
         <CardEmpty>{t('dashboard.cards.activityCard.quiet', 'Nothing happened yet')}</CardEmpty>
       ) : (

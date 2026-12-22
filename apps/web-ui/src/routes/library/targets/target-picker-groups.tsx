@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { membersOf, type EntityView, type TargetChoice } from '@nebulahome/contracts';
-import { AppIcon, cn, GroupLabel, IconWell, matchesQuery } from '@nebulahome/ui';
+import { AppIcon, cn, GroupLabel, IconWell, Loading, matchesQuery } from '@nebulahome/ui';
 
 import { collator } from '@/i18n/formatters';
 import { buildAreaTree } from '@/lib/area-tree';
@@ -124,9 +124,7 @@ export function TargetPickerGroups(props: TargetPickerGroupsProps) {
   if (directory.isPending) {
     return (
       <div className="h-113 overflow-y-auto px-2.5 pb-2.5">
-        <p role="status" className="py-6 text-center text-ui text-foreground-muted">
-          {t('entityPicker.entityPicker.reading', 'Reading…')}
-        </p>
+        <Loading />
       </div>
     );
   }

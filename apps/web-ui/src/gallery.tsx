@@ -1749,7 +1749,7 @@ function Gallery() {
 
         <Section
           title="Sort header and placeholders"
-          note="A heading that sorts its column; the dashed line while a page reads; the panel when the read failed."
+          note="A heading that sorts its column; the panel when the read failed. Content being read is Loading, under Waiting."
         >
           <div role="row" className="flex w-full gap-8">
             <SortHeader
@@ -1762,9 +1762,6 @@ function Gallery() {
               label="Area"
               paging={{ sort: 'name', direction: 'asc', toggleSort: doNothing }}
             />
-          </div>
-          <div className="w-full">
-            <DetailPlaceholder>Reading…</DetailPlaceholder>
           </div>
           <div className="w-full">
             <DetailPlaceholder isProblem>The server did not answer.</DetailPlaceholder>

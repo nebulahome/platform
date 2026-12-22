@@ -7,7 +7,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, ChoiceCards, cn, GroupLabel, type UiIconId } from '@nebulahome/ui';
+import { AppIcon, ChoiceCards, cn, GroupLabel, Spinner, type UiIconId } from '@nebulahome/ui';
 
 import { TONE_FILL, TONE_TEXT, type SheetTone } from '@/routes/library/entity/sheet/tones';
 
@@ -199,12 +199,8 @@ export function SendingSpinner(props: SendingSpinnerProps) {
   const { t } = useTranslation();
 
   return (
-    <span
-      role="status"
-      aria-label={t('entity.sheet.sending', 'Sending')}
-      className={cn('entity-spin inline-flex animate-fade-in', TONE_TEXT[props.tone])}
-    >
-      <AppIcon id="loader-circle" size={props.size ?? 22} />
+    <span className={cn('inline-flex animate-fade-in', TONE_TEXT[props.tone])}>
+      <Spinner size={props.size ?? 22} label={t('entity.sheet.sending', 'Sending')} />
     </span>
   );
 }
@@ -365,11 +361,7 @@ export function BigSwitch(props: BigSwitchProps) {
         // eslint-disable-next-line react/forbid-dom-props -- its spinner in the lamp's colour too
         style={isPainted ? { color: color } : undefined}
       >
-        {isSending ? (
-          <span className="entity-spin flex">
-            <AppIcon id="loader-circle" size={size === 'large' ? 15 : 12} strokeWidth={2.4} />
-          </span>
-        ) : null}
+        {isSending ? <Spinner size={size === 'large' ? 15 : 12} strokeWidth={2.4} /> : null}
       </span>
     </button>
   );

@@ -6,7 +6,7 @@
 import type { Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon } from '@nebulahome/ui';
+import { Spinner } from '@nebulahome/ui';
 
 import { PaletteKey } from '@/palette/palette-key';
 
@@ -55,12 +55,7 @@ export function PaletteActionButton(props: PaletteActionButtonProps) {
       </span>
       {isWaiting ? (
         <span className="flex h-5.5 w-9.5 items-center justify-center text-foreground-muted">
-          <AppIcon
-            id="loader-circle"
-            size={13}
-            className="animate-orbit"
-            aria-label={t('palette.waiting', 'Waiting for the device')}
-          />
+          <Spinner size={13} label={t('palette.waiting', 'Waiting for the device')} />
         </span>
       ) : (
         <PaletteKey>{t('palette.keys.tab', 'Tab')}</PaletteKey>

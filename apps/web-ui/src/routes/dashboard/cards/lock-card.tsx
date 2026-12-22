@@ -13,7 +13,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, cn, HoldButton } from '@nebulahome/ui';
+import { AppIcon, cn, HoldButton, Spinner } from '@nebulahome/ui';
 
 import { defineMessage, text } from '@/i18n/messages';
 import { paramsOf } from '@/library/entity-control';
@@ -113,9 +113,7 @@ export function LockCard(props: { readonly model: EntityCardModel }) {
     if (going !== undefined) {
       return (
         <span className={cn(BUTTON, size, 'text-foreground-muted')}>
-          <span className="inline-flex shrink-0 animate-spin text-cyan">
-            <AppIcon id="loader-circle" size={14} />
-          </span>
+          <Spinner size={14} className="text-cyan" />
           {going === 'unlocking'
             ? t('dashboard.cards.lockCard.unlocking', 'Unlocking…')
             : going === 'locking'

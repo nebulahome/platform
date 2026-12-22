@@ -19,13 +19,15 @@ import {
   type TraceStep,
   type EntityView,
 } from '@nebulahome/contracts';
-import { AppIcon, Button, Card, Modal, Segmented, SelectField } from '@nebulahome/ui';
+import { AppIcon, Button, Card, Loading, Modal, Segmented, SelectField } from '@nebulahome/ui';
 
 import { dateTimeFormat } from '@/i18n/formatters';
 import { translate } from '@/i18n/messages';
 import { commandLabel } from '@/lib/command-choices';
 import { formatDuration } from '@/lib/duration';
+import { toMessage } from '@/lib/error-message';
 import { clockText } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { aliasReading, formatPartValue, partLabel, partValueOf } from '@/library/alias-model';
 import {
   fetchAliasActionRuns,
@@ -324,10 +326,10 @@ export function AliasHistoryTab(props: {
         ? t('library.aliasPage.yesterday', 'Yesterday')
         : day.format(at);
   const headings = [...new Set(rows.map((row) => dayOf(row.at)))];
-  const isPending =
-    (values.isFetching && values.isPending) ||
-    (setup.isFetching && setup.isPending) ||
-    (runs.isFetching && runs.isPending);
+  const isReading = isWaiting(values, setup, runs);
+  const failed = [values, setup, runs].find(
+    (query) => query.data === undefined && query.error !== null,
+  );
 
   return (
     <>
@@ -372,11 +374,13 @@ export function AliasHistoryTab(props: {
           <span>{t('library.aliasPage.change', 'Change')}</span>
           <span>{t('library.aliasPage.origin', 'Origin')}</span>
         </div>
-        {rows.length === 0 ? (
+        {rows.length === 0 && isReading ? (
+          <Loading />
+        ) : rows.length === 0 ? (
           <p className="px-4 py-4 text-ui-sm text-foreground-subtle">
-            {isPending
-              ? t('library.detail.reading', 'Reading…')
-              : t('library.aliasPage.nothingInPeriod', 'Nothing changed in this period.')}
+            {failed === undefined
+              ? t('library.aliasPage.nothingInPeriod', 'Nothing changed in this period.')
+              : toMessage(failed.error)}
           </p>
         ) : (
           headings.map((heading) => (

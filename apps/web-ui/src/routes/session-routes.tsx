@@ -26,9 +26,8 @@ import { Fragment, useEffect, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router';
 
-import { Loading } from '@nebulahome/ui';
-
 import { useSession, type SessionStatus } from '@/auth/session-store';
+import { WaitOver } from '@/components/wait-over';
 import { defineMessage, text, type Message } from '@/i18n/messages';
 import { loadable } from '@/lib/loadable';
 import { setPathOpener } from '@/lib/open-path';
@@ -89,11 +88,7 @@ const AreasPage = loadable(async () => (await import('@/routes/library/areas-pag
 const TreeEditorPage = loadable(
   async () => (await import('@/routes/library/automation-tree/tree-editor-page')).TreeEditorPage,
   // It opens over the list, which stays: its wait is laid over it, not beside it.
-  () => (
-    <div className="pointer-events-none absolute inset-0 flex animate-loading-in bg-veil">
-      <Loading size="page" />
-    </div>
-  ),
+  () => <WaitOver />,
 );
 const AutomationsPage = loadable(
   async () => (await import('@/routes/library/automations-page')).AutomationsPage,
