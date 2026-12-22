@@ -18,12 +18,7 @@ import path from 'node:path';
 import { ConflictError, ValidationError, type BackupPhase } from '@nebulahome/contracts';
 
 import { verifyArchive } from '../archive/archive.js';
-import {
-  headerFactsOf,
-  readHead,
-  startsLikeArchive,
-  type HeaderFacts,
-} from '../archive/header-facts.js';
+import { chosenFileFacts, readHead, type HeaderFacts } from '../archive/header-facts.js';
 import { MAX_HEADER_LENGTH } from '../archive/stream-cipher.js';
 import { archiveNameFor, parseArchiveName } from '../domain/archive-name.js';
 import {
@@ -91,21 +86,7 @@ async function readUploaded(file: string): Promise<HeaderFacts> {
     });
   }
 
-  // One that starts otherwise is not ours at all; one that is cut short is damaged.
-  if (!startsLikeArchive(head)) {
-    throw new ValidationError('This is not a Nebula backup', {
-      details: { reason: 'not-a-backup' },
-    });
-  }
-
-  try {
-    return headerFactsOf(head);
-  } catch (error: unknown) {
-    throw new ValidationError('The backup is damaged: its header cannot be read', {
-      cause: error,
-      details: { reason: 'unreadable' },
-    });
-  }
+  return chosenFileFacts(head);
 }
 
 /**

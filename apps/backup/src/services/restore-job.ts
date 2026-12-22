@@ -13,7 +13,9 @@
  * 4. The dump is restored into a new database, with TimescaleDB's pre- and post-restore around it.
  * 5. What belongs to this machine rather than to the archive is carried over into it from the
  *    live one: the backup locations, the backup settings and runs, the audit trail since the
- *    archive was made. Every session is revoked: the users are the archive's now.
+ *    archive was made. On a machine without an account the locations and the settings are the
+ *    archive's: it is the same house, moved. Every session is revoked: the users are the archive's
+ *    now.
  * 6. The services are stopped, the databases swapped by name, the data directory's folders
  *    swapped for the archive's, the instance keys put back as the archive has them.
  * 7. The services start again, rebuilding what they hold in memory from what they now find.
@@ -145,6 +147,12 @@ export type RestoreRequest = {
   /** The key file the owner uploaded, for an archive made with another installation's key. */
   readonly uploadedKey: BackupKeyFile | null;
   readonly takeSafetyBackup: boolean;
+
+  /**
+   * Whether this machine has no account yet: it has nothing of its own to keep, and the archive's
+   * backup locations and settings are the house's.
+   */
+  readonly isFirstRun: boolean;
 };
 
 /** How a restore ended. */
@@ -243,13 +251,18 @@ function resealLocation(row: JsonObject, from: Buffer, to: Buffer): JsonObject {
  * @param options - What the archive says of itself.
  * @param options.since - When it was made: the audit trail after it is kept.
  * @param options.reseal - Seals a location's password with the archive's key.
+ * @param options.isFirstRun - Whether the archive's own locations and settings stay.
  */
 async function reconcile(
   live: AdminSql,
   fresh: AdminSql,
-  options: { readonly since: string; readonly reseal: (row: JsonObject) => JsonObject },
+  options: {
+    readonly since: string;
+    readonly reseal: (row: JsonObject) => JsonObject;
+    readonly isFirstRun: boolean;
+  },
 ): Promise<void> {
-  const { since, reseal } = options;
+  const { since, reseal, isFirstRun } = options;
   const users = new Set(
     (await fresh<{ id: string }[]>`SELECT id::text FROM auth.users`).map((row) => row.id),
   );
@@ -292,16 +305,25 @@ async function reconcile(
     await transaction`DELETE FROM system.backup_runs`;
     // The catalog describes this machine's locations, not the archive's: replaced with them.
     await transaction`DELETE FROM system.backup_archives`;
-    await transaction`DELETE FROM system.backup_locations`;
-    await insertRows(
-      transaction,
-      'system.backup_locations',
-      rowsOf(locations).map((row) => ({
-        ...reseal(row),
-        created_by: keepUser(row['created_by']) as string | null,
-      })),
-    );
-    await insertRows(transaction, 'system.backup_archives', rowsOf(archives));
+
+    if (isFirstRun) {
+      // What the archive knows of them is what the other machine saw: each is looked at again.
+      await transaction`
+        UPDATE system.backup_locations
+        SET scanned_at = NULL, free_bytes = NULL, total_bytes = NULL, space_checked_at = NULL`;
+    } else {
+      await transaction`DELETE FROM system.backup_locations`;
+      await insertRows(
+        transaction,
+        'system.backup_locations',
+        rowsOf(locations).map((row) => ({
+          ...reseal(row),
+          created_by: keepUser(row['created_by']) as string | null,
+        })),
+      );
+      await insertRows(transaction, 'system.backup_archives', rowsOf(archives));
+    }
+
     await insertRows(
       transaction,
       'system.backup_runs',
@@ -311,7 +333,7 @@ async function reconcile(
       })),
     );
 
-    for (const setting of settings) {
+    for (const setting of isFirstRun ? [] : settings) {
       // eslint-disable-next-line no-await-in-loop -- four rows.
       await transaction`
         UPDATE system.settings
@@ -650,6 +672,7 @@ export async function restoreArchive(
 
       await reconcile(live, fresh, {
         since: manifest.createdAt,
+        isFirstRun: request.isFirstRun,
         /**
          * Seals a location's password with the archive's key, when it is another.
          *

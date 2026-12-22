@@ -271,6 +271,7 @@ const REQUEST = {
   archiveName: 'nebulahome-x.nhbk',
   uploadedKey: null,
   takeSafetyBackup: false,
+  isFirstRun: false,
 };
 
 describe('restoreArchive', () => {
@@ -478,6 +479,31 @@ describe('restoreArchive', () => {
     );
     expect(database.json).toContainEqual([location]);
     expect(database.json).toContainEqual([archive]);
+  });
+
+  it("leaves the archive's own locations and settings on a machine without an account", async () => {
+    const { context } = fakes();
+
+    database.answer = (query): unknown[] =>
+      query.includes('FROM system.backup_locations l')
+        ? [{ row: { id: 'this-machine' } }]
+        : query.includes('FROM system.backup_runs r')
+          ? [{ row: { id: 'this-restore', requested_by: null } }]
+          : query.includes("LIKE 'backup.%'")
+            ? [{ key: 'backup.enabled', value: false, updated_by: null }]
+            : [];
+
+    const result = await restoreArchive(context, { ...REQUEST, isFirstRun: true });
+
+    expect(result.outcome).toBe('restored');
+    expect(database.asked.some((q) => q.includes('DELETE FROM system.backup_locations'))).toBe(
+      false,
+    );
+    expect(database.asked.some((q) => q.startsWith('UPDATE system.settings'))).toBe(false);
+    // The catalog is of the other machine's disks, and the run in progress is of this one.
+    expect(database.asked).toContain('DELETE FROM system.backup_archives');
+    expect(database.asked.some((q) => q.includes('SET scanned_at = NULL'))).toBe(true);
+    expect(database.json).toContainEqual([{ id: 'this-restore', requested_by: null }]);
   });
 
   it("seals this machine's passwords with the archive's key, and says which one is lost", async () => {

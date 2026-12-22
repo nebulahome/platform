@@ -10,18 +10,15 @@
  * The work is the `backup` service's; these routes are its gateway (ARCHITECTURE.md 4).
  */
 import { randomUUID } from 'node:crypto';
-import { createReadStream, createWriteStream } from 'node:fs';
-import { mkdir, readdir, rename, rm } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
-import { Transform, type Readable } from 'node:stream';
-import { pipeline } from 'node:stream/promises';
 
 import { z } from 'zod';
 
-import { resolveDataLayout, roomIn } from '@nebulahome/config';
+import { resolveDataLayout } from '@nebulahome/config';
 import {
   BACKUP_METHODS,
-  ConflictError,
   NotFoundError,
   ValidationError,
   backupArchiveKeepSchema,
@@ -47,7 +44,7 @@ import {
   type BackupKeyFile,
   type BackupStatusView,
 } from '@nebulahome/contracts';
-import { openSecret, sealSecret } from '@nebulahome/db';
+import { openSecret } from '@nebulahome/db';
 
 import { requirePermission } from '../auth/permissions.js';
 import { confirmPassword } from '../auth/reauth.js';
@@ -57,6 +54,7 @@ import { requireSession } from '../http/guard.js';
 import { definePublicRoute, defineRoute, type RouteEnvironment } from '../http/route.js';
 import { auditOrigin } from '../services/audit.js';
 import { BackupDownloads } from '../services/backup-downloads.js';
+import { createUploadReceiver, registerUploadScope } from '../services/backup-upload.js';
 import {
   askBackup,
   BACKUP_REPLIES,
@@ -68,10 +66,12 @@ import {
   listBackupLocations,
   listBackupRuns,
   SCAN_TIMEOUT_MS,
+  sealedKeyFile,
   SLOW_TIMEOUT_MS,
   updateBackupLocation,
-  uploadTimeoutMs,
 } from '../services/backup.js';
+
+import { registerFirstRunBackupRoutes } from './backup-first-run.js';
 
 /** Which location a request is about. */
 const locationParamsSchema = z.object({ locationId: z.uuid() });
@@ -96,58 +96,6 @@ const ticketParamsSchema = z.object({ ticket: z.string().regex(/^[A-Za-z0-9_-]{4
 
 /** An upload's file name, as it was on the owner's computer. */
 const uploadQuerySchema = z.object({ name: z.string().min(1).max(255) });
-
-/**
- * A refusal with an HTTP status of its own, which the error handler keeps (`http/errors.ts`).
- *
- * @param statusCode - The status: 411, 413.
- * @param message - Why.
- * @returns The error to throw.
- */
-function httpError(statusCode: number, message: string): Error {
-  return Object.assign(new Error(message), { statusCode });
-}
-
-/**
- * Passes an upload's bytes on, and fails it the moment more arrive than it declared: the stream
- * parser has no body limit of its own.
- *
- * @param declared - The `Content-Length`.
- * @returns The stream.
- */
-function countingUpTo(declared: number): Transform {
-  let received = 0;
-
-  return new Transform({
-    /**
-     * Counts a piece and passes it on.
-     *
-     * @param chunk - The piece.
-     * @param encoding - Unused: bytes.
-     * @param callback - Passes it on, or fails the upload.
-     */
-    transform(chunk: Buffer, encoding, callback): void {
-      received += chunk.length;
-      callback(
-        received > declared ? httpError(400, 'More bytes arrived than the upload declared') : null,
-        chunk,
-      );
-    },
-
-    /**
-     * Fails an upload that stopped short of what it declared.
-     *
-     * @param callback - Ends the stream, or fails it.
-     */
-    flush(callback): void {
-      callback(
-        received < declared
-          ? httpError(400, 'The upload stopped before the end of the file')
-          : null,
-      );
-    },
-  });
-}
 
 /**
  * Registers the backup routes.
@@ -177,23 +125,7 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
   };
   const downloads = new BackupDownloads(release);
 
-  /**
-   * Whether an upload is being received: the backup service takes one at a time, and two side by
-   * side would each be let in by a disk with room for one.
-   */
-  let isReceiving = false;
-
-  /**
-   * How large a backup may be uploaded now: what the configuration allows, and what this machine's
-   * disk has room for - it is received here whole before it goes to its location.
-   *
-   * @returns The bytes.
-   */
-  const maxUploadBytes = async (): Promise<number> =>
-    Math.min(
-      context.config.BACKUP_UPLOAD_MAX_BYTES,
-      (await roomIn(dataDir)) ?? Number.POSITIVE_INFINITY,
-    );
+  const uploads = createUploadReceiver(context);
 
   downloads.start();
   environment.server.addHook('onReady', async () => {
@@ -240,7 +172,7 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
       return {
         ...status,
         key: { ...status.key, downloadedAt: await keyDownloadedAt(context.db, status.key.keyId) },
-        maxUploadBytes: await maxUploadBytes(),
+        maxUploadBytes: await uploads.maxBytes(),
       };
     },
   );
@@ -620,14 +552,7 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
     },
   );
 
-  // The upload's body is the archive itself, streamed: a scope of its own takes it as it comes,
-  // where the rest of the API parses JSON within the body limit.
-  void environment.server.register((scope, options, done) => {
-    scope.removeAllContentTypeParsers();
-    scope.addContentTypeParser('application/octet-stream', (request, payload, done) => {
-      done(null, payload);
-    });
-
+  registerUploadScope(environment.server, (scope) => {
     defineRoute(
       { ...environment, server: scope },
       {
@@ -642,8 +567,7 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
       },
 
       /**
-       * Writes the body to a file in the transfers folder, has the backup service check it and
-       * write it to the location, and removes the file whatever happened.
+       * Receives the file and writes it to the location.
        *
        * @param route - The location, the file's name, the bytes, and who uploads.
        * @returns The archive, as the catalog now knows it.
@@ -652,76 +576,27 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
         requirePermission(route.identity, 'backup:restore');
         requireSession(route.identity);
 
-        const declared = Number(route.request.headers['content-length']);
+        const archive = await uploads.receive({
+          request: route.request,
+          locationId: route.params.locationId,
+          fileName: route.query.name,
+          requestedBy: { id: route.identity.userId, username: route.identity.username },
+        });
 
-        if (!Number.isSafeInteger(declared) || declared <= 0) {
-          throw httpError(411, 'An upload needs a Content-Length');
-        }
+        await context.audit.record({
+          action: 'backup.archive_upload',
+          resourceType: 'backup_location',
+          resourceId: route.params.locationId,
+          result: 'success',
+          ...auditOrigin(route),
+          details: { archive: archive.name, bytes: archive.bytes },
+        });
 
-        if (declared > context.config.BACKUP_UPLOAD_MAX_BYTES) {
-          throw httpError(413, 'The file is larger than a backup upload may be');
-        }
-
-        if (declared > (await maxUploadBytes())) {
-          throw new ConflictError('This machine has not enough room to receive that file', {
-            details: { reason: 'no-room-here' },
-          });
-        }
-
-        if (isReceiving) {
-          throw new ConflictError('Another backup is being uploaded', {
-            details: { reason: 'busy' },
-          });
-        }
-
-        isReceiving = true;
-
-        const id = randomUUID();
-        const partial = path.join(layout.transfersIn, `${id}.part`);
-        const whole = path.join(layout.transfersIn, `${id}.nhbk`);
-
-        try {
-          await mkdir(layout.transfersIn, { recursive: true });
-          await pipeline(
-            route.request.body as Readable,
-            countingUpTo(declared),
-            createWriteStream(partial, { flags: 'wx' }),
-          );
-          await rename(partial, whole);
-
-          const archive = await askBackup(
-            { bus: context.bus, traceId: route.request.traceId },
-            BACKUP_METHODS.ingestUpload,
-            {
-              locationId: route.params.locationId,
-              fileName: route.query.name,
-              tempName: `${id}.nhbk`,
-              requestedBy: { id: route.identity.userId, username: route.identity.username },
-            },
-            BACKUP_REPLIES.archive,
-            uploadTimeoutMs(declared),
-          );
-
-          await context.audit.record({
-            action: 'backup.archive_upload',
-            resourceType: 'backup_location',
-            resourceId: route.params.locationId,
-            result: 'success',
-            ...auditOrigin(route),
-            details: { archive: archive.name, bytes: archive.bytes },
-          });
-
-          return archive;
-        } finally {
-          isReceiving = false;
-          await rm(partial, { force: true });
-          await rm(whole, { force: true });
-        }
+        return archive;
       },
     );
-
-    done();
   });
+  registerFirstRunBackupRoutes(environment, context, uploads);
 
   defineRoute(
     environment,
@@ -1014,36 +889,13 @@ export function registerBackupRoutes(environment: RouteEnvironment, context: Api
         { allowGrace: false },
       );
 
-      let sealedKeyFile: string | undefined;
-
-      if (route.body.keyFile !== undefined) {
-        let parsed: unknown;
-
-        try {
-          parsed = JSON.parse(route.body.keyFile);
-        } catch {
-          parsed = null;
-        }
-
-        const file = backupKeyFileSchema.safeParse(parsed);
-
-        if (!file.success) {
-          throw new ValidationError('That is not a NebulaHome backup key file', {
-            details: { issues: [{ path: 'keyFile', message: 'Not a backup key file' }] },
-          });
-        }
-
-        // Sealed before it crosses the bus, as the key leaves it.
-        sealedKeyFile = sealSecret(JSON.stringify(file.data), context.secretsKey).$sealed;
-      }
-
       const started = await askBackup(
         { bus: context.bus, traceId: route.request.traceId },
         BACKUP_METHODS.restore,
         {
           locationId: route.body.locationId,
           archiveName: route.body.archiveName,
-          ...(sealedKeyFile === undefined ? {} : { sealedKeyFile }),
+          ...sealedKeyFile(route.body.keyFile, context.secretsKey),
           takeSafetyBackup: route.body.takeSafetyBackup,
           requestedBy: { id: route.identity.userId, username: route.identity.username },
         },

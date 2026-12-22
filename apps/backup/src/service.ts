@@ -34,6 +34,7 @@ import {
   type BackupArchive,
   type BackupArchiveList,
   type BackupBrowseResult,
+  type BackupInspection,
   type BackupKeyFile,
   type BackupLocationTest,
   type BackupLocationTestResult,
@@ -78,6 +79,7 @@ import {
 import { takeBackup, destinationJson, type BackupJobOutcome } from './services/backup-job.js';
 import {
   archiveViews,
+  inspectArchive,
   listArchives,
   placeOf,
   unpluggedProblem,
@@ -1433,6 +1435,16 @@ export class BackupService {
   }
 
   /**
+   * Says what an archive is from its first bytes.
+   *
+   * @param head - Them, in base64.
+   * @returns What its header says, and whether this machine could restore it.
+   */
+  public async inspect(head: string): Promise<BackupInspection> {
+    return inspectArchive(this.#catalog, Buffer.from(head, 'base64'));
+  }
+
+  /**
    * The key file, sealed with the instance's secrets key, as it crosses the bus.
    *
    * @returns The sealed text.
@@ -1449,6 +1461,7 @@ export class BackupService {
    * @param request.archiveName - Its name.
    * @param request.sealedKeyFile - The uploaded key file, sealed, when it needs another key.
    * @param request.takeSafetyBackup - Whether to back up what is here now, first.
+   * @param request.isFirstRun - Whether there is no account here yet.
    * @param request.requestedBy - Who asked.
    * @returns The run's id.
    */
@@ -1457,6 +1470,7 @@ export class BackupService {
     readonly archiveName: string;
     readonly sealedKeyFile?: string | undefined;
     readonly takeSafetyBackup: boolean;
+    readonly isFirstRun: boolean;
     readonly requestedBy: { readonly id: string } | null;
   }): Promise<string> {
     if (!this.#s6Services.isAvailable()) {
@@ -1528,6 +1542,7 @@ export class BackupService {
     };
 
     this.#active = active;
+    this.#announce({ ...NORMAL, runId, phase: active.phase, percent: 0 });
     this.#logger.info({ runId, archive: request.archiveName }, 'Restore started');
 
     void this.#runRestore(active, {
@@ -1536,6 +1551,7 @@ export class BackupService {
       archiveName: request.archiveName,
       uploadedKey,
       takeSafetyBackup: request.takeSafetyBackup,
+      isFirstRun: request.isFirstRun,
     })
       .catch(async (error: unknown) => {
         const failed: RestoreOutcome = {
@@ -1668,8 +1684,8 @@ export class BackupService {
           },
         },
         /**
-         * Keeps the restore's progress, and announces maintenance once the database is about to
-         * change.
+         * Keeps the restore's progress and announces it: as maintenance once the database is about
+         * to change.
          *
          * @param phase - What it does now.
          * @param percent - How far along.
@@ -1678,15 +1694,13 @@ export class BackupService {
           active.phase = phase;
           active.bytesDone = percent ?? active.bytesDone;
 
-          if (MAINTENANCE_PHASES.includes(phase)) {
-            this.#announce({
-              ...NORMAL,
-              state: 'restoring',
-              runId: active.runId,
-              phase,
-              percent,
-            });
-          }
+          this.#announce({
+            ...NORMAL,
+            state: MAINTENANCE_PHASES.includes(phase) ? 'restoring' : 'normal',
+            runId: active.runId,
+            phase,
+            percent,
+          });
         },
         /**
          * Announces a maintenance state.
@@ -1744,6 +1758,14 @@ export class BackupService {
 
     // The other services read them as they started again: this one never stopped.
     this.#instanceKeys = result.instanceKeys ?? this.#instanceKeys;
+
+    if (result.outcome === 'restored') {
+      // The house's time zone, and on a first run the schedule and the locations, came with it.
+      this.#scanProblems.clear();
+      await this.reload().catch((error: unknown) => {
+        this.#logger.error({ err: error }, 'Could not rebuild the backup schedule');
+      });
+    }
 
     await recordRestore(this.#db, active.runId, result, this.#now()).catch((error: unknown) => {
       this.#logger.error({ err: error }, 'The restore was not recorded');

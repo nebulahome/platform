@@ -80,10 +80,12 @@ import {
   backupDeleteArchiveRequestSchema,
   backupEmptyRequestSchema,
   backupIngestUploadRequestSchema,
+  backupInspectRequestSchema,
   backupKeepArchiveRequestSchema,
   backupLocationRequestSchema,
   backupArchiveRequestSchema,
   backupReleaseDownloadRequestSchema,
+  backupRestoreBusRequestSchema,
   backupRunRequestSchema,
   backupScanRequestSchema,
   type BackupArchive,
@@ -1216,6 +1218,12 @@ export async function buildTestServer(
           payload: { ...request, text: existsSync(file) ? readFileSync(file, 'utf8') : null },
         });
 
+        if (request.fileName === 'already-here.nhbk') {
+          throw new ConflictError('That backup is already in this location', {
+            details: { reason: 'exists' },
+          });
+        }
+
         if (request.fileName === 'not-a-backup.nhbk') {
           throw new ValidationError('That is not a NebulaHome backup', {
             details: { reason: 'not-a-backup' },
@@ -1245,6 +1253,32 @@ export async function buildTestServer(
         backupRequests.push({ method: 'keep_archive', payload: request });
 
         return { ...BACKUP_ARCHIVE, isKept: request.isKept };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.inspect),
+      backupInspectRequestSchema,
+      (request: unknown) => {
+        const { madeAt, sections, platformVersion } = BACKUP_ARCHIVE;
+
+        backupRequests.push({ method: 'inspect', payload: request });
+
+        return {
+          madeAt,
+          sections,
+          platformVersion,
+          keyId: 'cd'.repeat(16),
+          restorable: 'needs-key' as const,
+        };
+      },
+    ),
+    backup.serve(
+      busSubjects.service(BACKUP_SERVICE, BACKUP_METHODS.restore),
+      backupRestoreBusRequestSchema,
+      (request: unknown): { runId: string } => {
+        backupRequests.push({ method: 'restore', payload: request });
+
+        return { runId: '22222222-2222-4222-8222-222222222222' };
       },
     ),
     backup.serve(

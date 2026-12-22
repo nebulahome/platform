@@ -1524,6 +1524,7 @@ async function restoreWith(
     locationId: LOCATION_ID,
     archiveName: NAME,
     takeSafetyBackup: false,
+    isFirstRun: false,
     requestedBy: null,
     ...request,
   });
@@ -1535,7 +1536,56 @@ async function restoreWith(
   });
 }
 
+describe('inspecting a file', () => {
+  it('says what it is from its first bytes, and that another machine made it', async () => {
+    const service = await serviceOf();
+    const theirs = 'cd'.repeat(16);
+    const head = (await archiveSaying({ platformVersion: '2026.11.0' }, theirs)).toString('base64');
+
+    expect(await service.inspect(head)).toEqual({
+      madeAt: MADE,
+      sections: ['configuration', 'history'],
+      platformVersion: '2026.11.0',
+      keyId: theirs,
+      restorable: 'needs-key',
+    });
+  });
+
+  it('says another build made it, whatever key it has', async () => {
+    const service = await serviceOf();
+    const head = await archiveSaying({ schema: { version: 27, latestHash: 'old' } });
+
+    expect(await service.inspect(head.toString('base64'))).toMatchObject({
+      restorable: 'schema-mismatch',
+    });
+  });
+
+  it('tells a file that is no backup from one cut short', async () => {
+    const service = await serviceOf();
+    const whole = await archiveSaying();
+
+    await expect(service.inspect(Buffer.from('PK a zip').toString('base64'))).rejects.toMatchObject(
+      { details: { reason: 'not-a-backup' } },
+    );
+    await expect(service.inspect(whole.subarray(0, 40).toString('base64'))).rejects.toMatchObject({
+      details: { reason: 'unreadable' },
+    });
+  });
+});
+
 describe('after a restore', () => {
+  it('says what it is doing before the database is touched, without closing the door', async () => {
+    const service = await serviceOf();
+
+    await restoreWith(service, { isFirstRun: true });
+
+    expect(fakes.restored).toEqual([expect.objectContaining({ isFirstRun: true })]);
+    expect(publish).toHaveBeenCalledWith(
+      busSubjects.maintenanceEvent(),
+      expect.objectContaining({ state: 'normal', phase: 'downloading', outcome: null }),
+    );
+  });
+
   it("goes on with the archive's keys, as the services it started again", async () => {
     const service = await serviceOf();
 

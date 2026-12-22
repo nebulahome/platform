@@ -10,11 +10,17 @@
  * catalog current as they go, so a scan is only the owner's "look again", and the first time a
  * location is listed, or listed where it moved to.
  */
-import { errorMessage, type BackupArchive, type BackupArchiveList } from '@nebulahome/contracts';
+import {
+  errorMessage,
+  type BackupArchive,
+  type BackupArchiveList,
+  type BackupInspection,
+} from '@nebulahome/contracts';
 import { readSchemaVersion, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import {
+  chosenFileFacts,
   headerFactsOf,
   readHead,
   restorabilityOf,
@@ -326,6 +332,35 @@ async function restoreContextOf(
       await admin?.end({ timeout: 5 });
     },
   };
+}
+
+/**
+ * Says what an archive is from its first bytes, before anybody sends the rest.
+ *
+ * @param context - See {@link CatalogContext}.
+ * @param head - Its first bytes.
+ * @returns What its header says, and whether this machine could restore it.
+ * @throws {ValidationError} When they are not an archive's (`not-a-backup`), or not whole
+ * (`unreadable`).
+ */
+export async function inspectArchive(
+  context: CatalogContext,
+  head: Buffer,
+): Promise<BackupInspection> {
+  const facts = chosenFileFacts(head);
+  const machine = await restoreContextOf(context);
+
+  try {
+    return {
+      madeAt: facts.madeAt,
+      sections: [...facts.sections],
+      platformVersion: facts.platformVersion,
+      keyId: facts.keyId,
+      restorable: await restorabilityOf({ isReadable: true, ...facts }, machine.restore),
+    };
+  } finally {
+    await machine.close();
+  }
 }
 
 /**

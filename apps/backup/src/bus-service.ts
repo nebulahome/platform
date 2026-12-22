@@ -15,6 +15,7 @@ import {
   backupDeleteArchiveRequestSchema,
   backupEmptyRequestSchema,
   backupIngestUploadRequestSchema,
+  backupInspectRequestSchema,
   backupKeepArchiveRequestSchema,
   backupLocationRequestSchema,
   backupReleaseDownloadRequestSchema,
@@ -119,6 +120,12 @@ export function serveBackup(client: BusClient, service: BackupService): BusSubsc
       subject(BACKUP_METHODS.keepArchive),
       backupKeepArchiveRequestSchema,
       async (request) => service.keepArchive(request),
+    ),
+    client.serve(
+      subject(BACKUP_METHODS.inspect),
+      backupInspectRequestSchema,
+      async (request) => service.inspect(request.head),
+      SIDE_BY_SIDE,
     ),
     client.serve(
       subject(BACKUP_METHODS.restore),

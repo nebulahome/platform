@@ -20,6 +20,8 @@ import {
   backupArchiveSchema,
   backupBrowseResultSchema,
   backupDeletedArchiveSchema,
+  backupInspectionSchema,
+  backupKeyFileSchema,
   backupKeyReplySchema,
   backupLocationTestResultSchema,
   backupPreparedDownloadSchema,
@@ -37,7 +39,7 @@ import {
   type BackupTargetView,
   type JsonObject,
 } from '@nebulahome/contracts';
-import { isSealed, schema, sealSecrets, type Database } from '@nebulahome/db';
+import { isSealed, schema, sealSecret, sealSecrets, type Database } from '@nebulahome/db';
 
 import { askService } from './ask-service.js';
 
@@ -111,10 +113,46 @@ export const BACKUP_REPLIES = {
   archive: backupArchiveSchema,
   preparedDownload: backupPreparedDownloadSchema,
   deletedArchive: backupDeletedArchiveSchema,
+  inspection: backupInspectionSchema,
   key: backupKeyReplySchema,
 } as const;
 
 export { DOWNLOAD_TIMEOUT_MS, QUICK_TIMEOUT_MS, SCAN_TIMEOUT_MS, SLOW_TIMEOUT_MS };
+
+/**
+ * A key file somebody chose, sealed as it crosses the bus: as the key leaves the backup service.
+ *
+ * @param text - What the file holds; nothing for an archive that opens without one.
+ * @param secretsKey - The instance's secrets key.
+ * @returns What a restore is asked with.
+ * @throws {ValidationError} When it is not a backup key file.
+ */
+export function sealedKeyFile(
+  text: string | undefined,
+  secretsKey: Buffer,
+): { sealedKeyFile?: string } {
+  if (text === undefined) {
+    return {};
+  }
+
+  let parsed: unknown;
+
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    parsed = null;
+  }
+
+  const file = backupKeyFileSchema.safeParse(parsed);
+
+  if (!file.success) {
+    throw new ValidationError('That is not a NebulaHome backup key file', {
+      details: { issues: [{ path: 'keyFile', message: 'Not a backup key file' }] },
+    });
+  }
+
+  return { sealedKeyFile: sealSecret(JSON.stringify(file.data), secretsKey).$sealed };
+}
 
 /**
  * A stored target as it is shown: the password replaced by whether there is one.
@@ -421,6 +459,26 @@ export async function backupLocationExists(db: Database, id: string): Promise<bo
     .where(eq(backupLocations.id, id));
 
   return row !== undefined;
+}
+
+/**
+ * The location every installation has: this machine's own folder.
+ *
+ * @param db - The database, or a transaction on it.
+ * @returns Its id.
+ * @throws {NotFoundError} When there is none, which the migrations never leave.
+ */
+export async function systemLocationId(db: Pick<Database, 'select'>): Promise<string> {
+  const [row] = await db
+    .select({ id: backupLocations.id })
+    .from(backupLocations)
+    .where(eq(backupLocations.kind, 'system'));
+
+  if (row === undefined) {
+    throw new NotFoundError('No such backup location');
+  }
+
+  return row.id;
 }
 
 /**

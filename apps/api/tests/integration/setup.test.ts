@@ -22,7 +22,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { applyMigrations, createDatabase, schema, type DatabaseHandle } from '@nebulahome/db';
 
-import { bearerFor, buildTestServer, houseSyncs, stopHub } from '@/testing/hub-harness.js';
+import {
+  backupRequests,
+  bearerFor,
+  buildTestServer,
+  houseSyncs,
+  stopHub,
+} from '@/testing/hub-harness.js';
+import { cachedTiles } from '@/testing/map-tiles.js';
 
 const ADMIN_URL = 'postgres://nebula:nebula@localhost:5432/postgres';
 const NAME = `nebula_setup_${randomUUID().slice(0, 8)}`;
@@ -54,6 +61,7 @@ const HOME = {
   name: 'Casa Rossi',
   latitude: 45.4642,
   longitude: 9.19,
+  radius: 32.5,
   timeZone: 'Europe/Rome',
   temperatureUnit: 'fahrenheit',
   unitSystem: 'imperial',
@@ -118,6 +126,87 @@ describe('first-run setup', () => {
     expect(users).toHaveLength(0);
   });
 
+  it('makes no account while the house is being restored: it would be lost at the switch', async () => {
+    const [run] = await database.db
+      .insert(schema.system.backupRuns)
+      .values({ kind: 'restore', trigger: 'manual', status: 'running', sections: [] })
+      .returning({ id: schema.system.backupRuns.id });
+    const { status, body } = await setUp({ ...OWNER, home: HOME });
+
+    // As `backup` marks it when it starts again after one that was cut.
+    await database.db
+      .update(schema.system.backupRuns)
+      .set({ status: 'interrupted' })
+      .where(eq(schema.system.backupRuns.id, run?.id ?? ''));
+
+    expect(status).toBe(409);
+    expect(body).toMatchObject({ error: { details: { reason: 'restoring' } } });
+    expect(await database.db.select().from(schema.auth.users)).toHaveLength(0);
+  });
+
+  it('takes a backup and its key with nobody signed in, and restores it', async () => {
+    /**
+     * Sends a file.
+     *
+     * @param name - Its name.
+     * @returns The answer.
+     */
+    const send = async (name: string): Promise<unknown> =>
+      (
+        await server.inject({
+          method: 'PUT',
+          url: `/api/v1/backup/first-run/archive?name=${name}`,
+          headers: { 'content-type': 'application/octet-stream' },
+          payload: Buffer.from('NHBACKUP'),
+        })
+      ).json();
+    const [machine] = await database.db
+      .select({ id: schema.system.backupLocations.id })
+      .from(schema.system.backupLocations)
+      .where(eq(schema.system.backupLocations.kind, 'system'));
+
+    expect(await send('mine.nhbk')).toEqual({ name: 'mine.nhbk' });
+    expect(backupRequests.at(-1)).toMatchObject({
+      method: 'ingest_upload',
+      payload: { locationId: machine?.id, requestedBy: null },
+    });
+    // Sent once already, by a try that stopped after: the same file.
+    expect(await send('already-here.nhbk')).toEqual({ name: 'already-here.nhbk' });
+
+    const keyFile = JSON.stringify({
+      format: 'nebulahome-backup-key',
+      version: 1,
+      keyId: 'cd'.repeat(16),
+      key: 'ef'.repeat(32),
+      createdAt: '2026-01-01T00:00:00.000Z',
+    });
+    const started = await server.inject({
+      method: 'POST',
+      url: '/api/v1/backup/first-run/restore',
+      payload: { archiveName: 'mine.nhbk', keyFile },
+    });
+    const wrong = await server.inject({
+      method: 'POST',
+      url: '/api/v1/backup/first-run/restore',
+      payload: { archiveName: 'mine.nhbk', keyFile: '{}' },
+    });
+
+    expect(started.statusCode).toBe(202);
+    expect(backupRequests.at(-1)).toMatchObject({
+      method: 'restore',
+      payload: {
+        locationId: machine?.id,
+        archiveName: 'mine.nhbk',
+        takeSafetyBackup: false,
+        isFirstRun: true,
+        requestedBy: null,
+      },
+    });
+    // Never in clear on the bus.
+    expect(JSON.stringify(backupRequests.at(-1))).not.toContain('ef'.repeat(32));
+    expect(wrong.statusCode).toBe(400);
+  });
+
   it('creates the owner and the house together, and tells core where it stands', async () => {
     const syncs = houseSyncs.count;
     const { status, body } = await setUp({ ...OWNER, home: HOME });
@@ -141,12 +230,19 @@ describe('first-run setup', () => {
         name: 'Casa Rossi',
         latitude: 45.4642,
         longitude: 9.19,
+        radius: 32.5,
       }),
     ]);
     expect(settings.get('house.timezone')).toBe('Europe/Rome');
     expect(settings.get('units.temperature')).toBe('fahrenheit');
     expect(settings.get('units.system')).toBe('imperial');
     expect(houseSyncs.count).toBe(syncs + 1);
+
+    // Whose holidays the calendar keeps comes from where the house stands, and so does the map.
+    expect(settings.get('calendar.country')).toBe('IT');
+    expect(settings.get('calendar.region')).toBe('25');
+    expect(settings.get('calendar.town')).toBe('Milano');
+    expect(cachedTiles.size).toBeGreaterThan(0);
 
     // The language the first run was read in is the house's; the owner follows it.
     expect(settings.get('house.locale')).toBe('it');
@@ -172,6 +268,20 @@ describe('first-run setup', () => {
 
     expect(status).toBe(409);
     expect(await database.db.select().from(schema.registry.areas)).toHaveLength(1);
+  });
+
+  it('closes the restore, the towns and the map with it', async () => {
+    const responses = await Promise.all([
+      server.inject({
+        method: 'POST',
+        url: '/api/v1/backup/first-run/restore',
+        payload: { archiveName: 'mine.nhbk' },
+      }),
+      server.inject({ method: 'GET', url: '/api/v1/setup/towns?q=milano' }),
+      server.inject({ method: 'GET', url: '/api/v1/map/tiles/3/4/2' }),
+    ]);
+
+    expect(responses.map((response) => response.statusCode)).toEqual([409, 409, 401]);
   });
 });
 

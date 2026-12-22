@@ -10,6 +10,7 @@ import type { Readable } from 'node:stream';
 import {
   BACKUP_ARCHIVE_MAGIC,
   BACKUP_SECTIONS,
+  ValidationError,
   type ARCHIVE_RESTORABILITY,
   type BackupSection,
 } from '@nebulahome/contracts';
@@ -150,6 +151,32 @@ export function headerFactsOf(bytes: Buffer): HeaderFacts {
       typeof publicData.timescaledbVersion === 'string' ? publicData.timescaledbVersion : null,
     unpackedBytes: typeof publicData.unpackedBytes === 'number' ? publicData.unpackedBytes : null,
   };
+}
+
+/**
+ * Reads the facts of a file somebody chose, which may be anything.
+ *
+ * @param head - Its first bytes.
+ * @returns What its header says.
+ * @throws {ValidationError} With `details.reason` `not-a-backup` for a file that is not an
+ * archive, and `unreadable` for one cut short or damaged.
+ */
+export function chosenFileFacts(head: Buffer): HeaderFacts {
+  // One that starts otherwise is not ours at all; one that is cut short is damaged.
+  if (!startsLikeArchive(head)) {
+    throw new ValidationError('This is not a Nebula backup', {
+      details: { reason: 'not-a-backup' },
+    });
+  }
+
+  try {
+    return headerFactsOf(head);
+  } catch (error: unknown) {
+    throw new ValidationError('The backup is damaged: its header cannot be read', {
+      cause: error,
+      details: { reason: 'unreadable' },
+    });
+  }
 }
 
 /**
