@@ -15,6 +15,9 @@
 import { carryBlockId } from '@/lib/block-ids';
 import type { AutomationDraft } from '@/library/automation-draft';
 
+/** What a tree of blocks is: an automation's, or an alias's action, which has no triggers. */
+export type TreeDraft = Pick<AutomationDraft, 'triggers' | 'if' | 'then'>;
+
 /** Which part of the document a list belongs to: only blocks of one family move between lists. */
 export type BlockFamily = 'trigger' | 'condition' | 'action';
 
@@ -127,7 +130,7 @@ function withValueAt(node: unknown, segments: readonly string[], replacement: un
  * @param path - The list.
  * @returns Its blocks, or undefined when the path names no list - an else not added yet.
  */
-export function getList(draft: AutomationDraft, path: string): readonly unknown[] | undefined {
+export function getList(draft: TreeDraft, path: string): readonly unknown[] | undefined {
   const value = valueAt(draft, segmentsOf(path));
 
   return Array.isArray(value) ? value : undefined;
@@ -141,12 +144,12 @@ export function getList(draft: AutomationDraft, path: string): readonly unknown[
  * @param items - Its blocks as they now are.
  * @returns The new draft.
  */
-export function setList(
-  draft: AutomationDraft,
+export function setList<TTree extends TreeDraft>(
+  draft: TTree,
   path: string,
   items: readonly unknown[],
-): AutomationDraft {
-  return withValueAt(draft, segmentsOf(path), items) as AutomationDraft;
+): TTree {
+  return withValueAt(draft, segmentsOf(path), items) as TTree;
 }
 
 /**
@@ -156,7 +159,7 @@ export function setList(
  * @param path - The block: a list and an index.
  * @returns The block, or undefined.
  */
-export function getBlock(draft: AutomationDraft, path: string): object | undefined {
+export function getBlock(draft: TreeDraft, path: string): object | undefined {
   const value = valueAt(draft, segmentsOf(path));
 
   return value !== null && typeof value === 'object' ? value : undefined;

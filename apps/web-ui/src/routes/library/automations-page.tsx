@@ -84,9 +84,9 @@ import {
   type EditorEntry,
   type MorphRect,
 } from '@/routes/library/automation-row';
-import { isMorphBox, useMorphHost } from '@/routes/library/automation-tree/morph';
 import { STARTERS, type StarterKey } from '@/routes/library/automation-tree/starters';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
+import { isMorphBox, useMorphHost } from '@/routes/library/editor/stage-morph';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
 import { TablePanel } from '@/routes/library/table-panel';

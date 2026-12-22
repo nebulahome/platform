@@ -82,13 +82,13 @@ import { EntityFormulaInput } from '@/routes/library/aliases/entity-formula-inpu
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
 import { HttpRequestFields } from '@/routes/library/automation/http-request-fields';
 import { useStepFormulas } from '@/routes/library/automation/step-formulas';
-import { CustomCommandFields } from '@/routes/library/automation-tree/panel/set-entity/custom-command-fields';
 import { DurationField } from '@/routes/library/duration-field';
 import { DomainField, pickDefaultDomain } from '@/routes/library/targets/domain-field';
 import { groupEntityOf, resolveTargetView } from '@/routes/library/targets/group-entity';
 import { OnFailureField } from '@/routes/library/targets/on-failure-field';
 import { PICK } from '@/routes/library/targets/pick';
 import { TargetField } from '@/routes/library/targets/target-field';
+import { CustomCommandFields } from '@/routes/library/tree/panel/set-entity/custom-command-fields';
 
 /** What the fields need. */
 export type ActionFieldsProps = {

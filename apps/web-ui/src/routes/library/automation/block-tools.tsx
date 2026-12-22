@@ -28,7 +28,7 @@ import { cancelAutomationTest, testAutomationBlock } from '@/library/api';
 import { withoutKey } from '@/library/automation-draft';
 import type { BlockFamily } from '@/library/block-path';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { targetOf } from '@/routes/library/automation-tree/test/test-target';
+import { targetOf } from '@/routes/library/tree/test/test-target';
 
 /** A block's own name and switch, which every block has. */
 type MetaBlock = { readonly name?: string | undefined; readonly isEnabled?: boolean | undefined };

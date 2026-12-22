@@ -3,7 +3,7 @@
  */
 import { useTranslation } from 'react-i18next';
 
-import { OneOf } from '@/routes/library/automation-tree/panel/fields/one-of';
+import { OneOf } from '@/routes/library/tree/panel/fields/one-of';
 
 /** How a group condition evaluates its members. */
 export type TargetMembersMode = 'all' | 'any';

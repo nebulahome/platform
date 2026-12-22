@@ -4,9 +4,9 @@ import type { AutomationAction } from '@nebulahome/contracts';
 
 import { blockIdOf } from '@/lib/block-ids';
 import { emptyDraft, type AutomationDraft } from '@/library/automation-draft';
-import { replaceBlock } from '@/routes/library/automation-tree/document-ops';
 import { createEditorStore } from '@/routes/library/automation-tree/editor-store';
 import { changesOf } from '@/routes/library/automation-tree/unsaved-changes';
+import { replaceBlock } from '@/routes/library/tree/document-ops';
 
 /**
  * A wait of so many seconds.

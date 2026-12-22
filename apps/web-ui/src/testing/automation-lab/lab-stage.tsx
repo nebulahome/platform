@@ -10,21 +10,18 @@ import { useLayoutEffect, useMemo, type ReactNode } from 'react';
 import { blockIdOf } from '@/lib/block-ids';
 import type { BlockFamily } from '@/library/block-path';
 import {
-  EditorStoreProvider,
   useEditor,
   useEditorStore,
   type EditorStore,
 } from '@/routes/library/automation-tree/editor-store';
-import { TreeBlock } from '@/routes/library/automation-tree/nodes/tree-block';
+import { EditorStoreProvider } from '@/routes/library/automation-tree/editor-store-provider';
 import { EditorPanel } from '@/routes/library/automation-tree/panel/editor-panel';
-import { useBlockTest } from '@/routes/library/automation-tree/test/use-block-test';
 import { useAutomationRunSource } from '@/routes/library/automation-tree/trace/use-run-source';
-import {
-  TreeActionsContext,
-  type TreeActions,
-} from '@/routes/library/automation-tree/tree-context';
-import { FAR_ZOOM } from '@/routes/library/automation-tree/tree-view';
 import { RunTraceContext, type RunTrace } from '@/routes/library/editor/history/run-trace';
+import { TreeBlock } from '@/routes/library/tree/nodes/tree-block';
+import { useBlockTest } from '@/routes/library/tree/test/use-block-test';
+import { TreeActionsContext, type TreeActions } from '@/routes/library/tree/tree-context';
+import { FAR_ZOOM } from '@/routes/library/tree/tree-view';
 
 /** What the stage needs. */
 export type LabStageProps = {
@@ -123,6 +120,7 @@ function LabViews() {
        * @returns Nothing.
        */
       setStartHeight: () => undefined,
+      test,
       /**
        * Nothing to bring into sight on a single block.
        *
@@ -130,7 +128,7 @@ function LabViews() {
        */
       show: () => undefined,
     }),
-    [store],
+    [store, test],
   );
   const [family, block]: [BlockFamily, object | undefined] =
     draft.triggers[0] !== undefined
@@ -174,7 +172,7 @@ function LabViews() {
             </div>
           </View>
         </div>
-        <EditorPanel source={source} onTest={test.run} />
+        <EditorPanel source={source} />
       </div>
     </TreeActionsContext.Provider>
   );

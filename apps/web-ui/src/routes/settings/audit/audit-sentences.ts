@@ -20,6 +20,11 @@ export const AUDIT_SENTENCES: Readonly<Record<SaidAction, Message>> = {
     'audit.actions.aliasImport',
     '{{who}} imported the alias {{thing}}',
   ),
+  'alias.set_value': defineMessage(
+    'audit.actions.aliasSetValue',
+    '{{who}} set a value of the alias {{thing}}',
+  ),
+  'alias.test': defineMessage('audit.actions.aliasTest', '{{who}} tried a step of an alias'),
   'alias.update': defineMessage('audit.actions.aliasUpdate', '{{who}} changed the alias {{thing}}'),
   'area.create': defineMessage('audit.actions.areaCreate', '{{who}} added the area {{thing}}'),
   'area.delete': defineMessage('audit.actions.areaDelete', '{{who}} removed the area {{thing}}'),
@@ -570,6 +575,10 @@ export const AUDIT_SPECIAL_SENTENCES = {
 /** What an action that was refused or failed says, for those that are written down then. */
 export const AUDIT_TRIED_SENTENCES: Readonly<Partial<Record<SaidAction, Message>>> = {
   'area.map.fetch': defineMessage('audit.tried.areaMapFetch', '{{who}} tried to download the map'),
+  'alias.test': defineMessage(
+    'audit.tried.aliasTest',
+    '{{who}} tried a step of an alias, and it failed',
+  ),
   'automation.test': defineMessage(
     'audit.tried.automationTest',
     '{{who}} tried a step of an automation, and it failed',

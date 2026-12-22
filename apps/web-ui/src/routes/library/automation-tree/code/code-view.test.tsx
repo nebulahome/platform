@@ -7,11 +7,8 @@ import { toast } from '@nebulahome/ui';
 import { emptyDraft, type AutomationDraft } from '@/library/automation-draft';
 import { TreeCodeView } from '@/routes/library/automation-tree/code/tree-code-view';
 import { useTreeCode } from '@/routes/library/automation-tree/code/use-tree-code';
-import {
-  createEditorStore,
-  EditorStoreProvider,
-  type EditorStore,
-} from '@/routes/library/automation-tree/editor-store';
+import { createEditorStore, type EditorStore } from '@/routes/library/automation-tree/editor-store';
+import { EditorStoreProvider } from '@/routes/library/automation-tree/editor-store-provider';
 
 /**
  * A draft with one trigger and one action.

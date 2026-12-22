@@ -111,13 +111,3 @@ export function useUnsavedChanges(): DraftChanges {
 
   return changesOf(draft, saved);
 }
-
-/**
- * Whether a block has changed since the last save, for its badge.
- *
- * @param id - The block.
- * @returns True when it changed or is new.
- */
-export function useIsEdited(id: string): boolean {
-  return useEditor((state) => changesOf(state.draft, state.savedDraft).changedIds.has(id));
-}

@@ -13,23 +13,14 @@
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ReactFlowProvider } from '@xyflow/react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate, useParams } from 'react-router';
 
 import { type AutomationView, type JsonObject } from '@nebulahome/contracts';
-import {
-  ConfirmDialog,
-  DetailPlaceholder,
-  isMotionReduced,
-  Refusal,
-  toast,
-  useIsPhone,
-  type MenuItem,
-} from '@nebulahome/ui';
+import { ConfirmDialog, DetailPlaceholder, Refusal, toast, type MenuItem } from '@nebulahome/ui';
 
 import { text } from '@/i18n/messages';
-import { blockIdOf } from '@/lib/block-ids';
 import { toMessage } from '@/lib/error-message';
 import {
   deleteAutomation,
@@ -38,86 +29,47 @@ import {
   updateAutomation,
 } from '@/library/api';
 import {
-  blankAction,
-  blankCondition,
-  blankTrigger,
   draftFrom,
   emptyDraft,
   toCreate,
   toKey,
   type AutomationDraft,
 } from '@/library/automation-draft';
-import { familyOfList, type BlockSlot } from '@/library/block-path';
 import { createWithFreeKey } from '@/library/create-automation';
 import { duplicateAutomation } from '@/library/duplicate-automation';
 import type { ImportedAutomation } from '@/library/ha-import';
 import { automationsFile, saveJsonFile } from '@/library/library-file';
 import { runNow } from '@/library/run-now';
 import { useRunningAutomations } from '@/live/use-running-automations';
-import { EditorHouseProvider, useEditorHouse } from '@/routes/library/automation/editor-house';
+import { EditorHouseProvider } from '@/routes/library/automation/editor-house';
 import type { EditorEntry } from '@/routes/library/automation-row';
-import { useBlockActions } from '@/routes/library/automation-tree/block-actions';
-import { faceOf } from '@/routes/library/automation-tree/block-face';
-import { useBlockClipboard } from '@/routes/library/automation-tree/clipboard';
 import { TreeCodeView } from '@/routes/library/automation-tree/code/tree-code-view';
 import { useTreeCode } from '@/routes/library/automation-tree/code/use-tree-code';
-import { BlockContextMenu, type MenuTarget } from '@/routes/library/automation-tree/context-menu';
-import {
-  carryDraftBlockIds,
-  copyOf,
-  findBlock,
-  insertAt,
-} from '@/routes/library/automation-tree/document-ops';
 import {
   createEditorStore,
-  EditorStoreProvider,
   useEditor,
   useEditorStore,
   type EditorStore,
 } from '@/routes/library/automation-tree/editor-store';
+import { EditorStoreProvider } from '@/routes/library/automation-tree/editor-store-provider';
 import { TreeActionsIsland } from '@/routes/library/automation-tree/islands/tree-actions-island';
 import { TreeIdentityIsland } from '@/routes/library/automation-tree/islands/tree-identity-island';
-import { ZoomIsland } from '@/routes/library/automation-tree/islands/zoom-island';
-import { layoutTree, START_HEIGHT_GUESS } from '@/routes/library/automation-tree/layout';
-import { StageMorphContext, useStage, useStageMorph } from '@/routes/library/automation-tree/morph';
 import { EditorPanel } from '@/routes/library/automation-tree/panel/editor-panel';
 import { STARTERS, type StarterKey } from '@/routes/library/automation-tree/starters';
-import { useBlockTest } from '@/routes/library/automation-tree/test/use-block-test';
 import { useAutomationRunSource } from '@/routes/library/automation-tree/trace/use-run-source';
-import { traceOf } from '@/routes/library/automation-tree/trace/use-run-trace';
-import { TreeCanvas } from '@/routes/library/automation-tree/tree-canvas';
-import {
-  TreeActionsContext,
-  type TreeActions,
-} from '@/routes/library/automation-tree/tree-context';
-import { useTreeView, VIEW_MS, ZOOM } from '@/routes/library/automation-tree/tree-view';
-import { BlockPickerDialog } from '@/routes/library/block-picker-dialog';
 import { isDirty, isSameDocument } from '@/routes/library/editor/document-store';
 import { RunDock } from '@/routes/library/editor/history/run-dock';
-import { RunTraceContext } from '@/routes/library/editor/history/run-trace';
 import { ImportDialog } from '@/routes/library/editor/import-dialog';
 import { useLeaveGuard } from '@/routes/library/editor/leave-guard';
-import { useEditorShortcuts } from '@/routes/library/editor/shortcuts';
+import { StageMorphContext, useStage, useStageMorph } from '@/routes/library/editor/stage-morph';
 import { undoAction } from '@/routes/library/editor/undo-action';
 import { useEditorKey, type KeptEditor } from '@/routes/library/editor/use-editor-key';
 import { useOneAtATime } from '@/routes/library/editor/use-one-at-a-time';
 import { useSavedNote } from '@/routes/library/editor/use-saved-note';
-import {
-  ACTION_CHOICE_GROUPS,
-  CONDITION_CHOICE_GROUPS,
-  TRIGGER_CHOICE_GROUPS,
-  type EditorChoiceGroup,
-} from '@/routes/library/editor-choices';
 import { LibraryImportFlow } from '@/routes/library/library-import-flow';
-
-/** What the picker's Paste choice is called among the kinds. */
-const PASTE = '__paste';
-
-/** How long after the view starts moving a block shown from the list of changes glows. */
-const GLOW_DELAY_MS = 380;
-
-/** The zoom a run is drawn at when the whole tree does not fit at 90 %. */
-const TRACE_ZOOM = 0.62;
+import { carryDraftBlockIds, findBlock } from '@/routes/library/tree/document-ops';
+import { traceOf } from '@/routes/library/tree/trace-of';
+import { TreeStage } from '@/routes/library/tree/tree-stage';
 
 /** How the editor was opened: from a row, from New automation or a starter. */
 type EntryState = Partial<EditorEntry> & { readonly starter?: StarterKey };
@@ -241,7 +193,7 @@ function EditorLoader(props: {
             )}
           </div>
         ) : (
-          <EditorStoreProvider store={store}>
+          <EditorStoreProvider store={store} automationId={automationId}>
             <ReactFlowProvider>
               <Editor automationId={automationId} saved={existing.data} editorKey={editorKey} />
             </ReactFlowProvider>
@@ -276,21 +228,13 @@ function Editor(props: EditorProps) {
   const queryClient = useQueryClient();
   const store = useEditorStore();
   const draft = useEditor((state) => state.draft);
-  const selectedId = useEditor((state) => state.selectedId);
-  const isPanelOpen = useEditor((state) => state.selectedId !== null || state.overlay !== null);
-  const panelWidth = useEditor((state) => state.panelWidth);
   const [automationId, setAutomationId] = useState(props.automationId);
   const isNew = automationId === undefined;
   const running = useRunningAutomations((state) =>
     automationId === undefined ? undefined : state.running.get(automationId),
   );
-  const [startHeight, setStartHeight] = useState<number | null>(null);
-  const [picking, setPicking] = useState<BlockSlot | null>(null);
-  const [menuTarget, setMenuTarget] = useState<MenuTarget | null>(null);
   const [imported, setImported] = useState<ImportedAutomation | null>(null);
   const [isImporting, setImporting] = useState(false);
-  const copied = useBlockClipboard((state) => state.copied);
-  const house = useEditorHouse();
   const [isSaving, setSaving] = useState(false);
   const [isJustSaved, showSaved] = useSavedNote();
   const identity = useRef<HTMLDivElement>(null);
@@ -299,182 +243,15 @@ function Editor(props: EditorProps) {
   const [isDeleting, setDeleting] = useState(false);
   const [isAskingDelete, setAskingDelete] = useState(false);
 
-  const layout = useMemo(
-    () => layoutTree(draft, startHeight ?? START_HEIGHT_GUESS),
-    [draft, startHeight],
-  );
-  const isPhone = useIsPhone();
-  // On a phone the panel is a sheet, which takes nothing from the tree's width.
-  const view = useTreeView(layout.bounds, isPanelOpen && !isPhone, panelWidth);
   const { switchView, applyCode } = useTreeCode();
 
-  // What the actions read when they run, not when they were made.
-  const latest = useRef({ layout, view });
-
-  useEffect(() => {
-    latest.current = { layout, view };
-  }, [layout, view]);
-
-  // The view starts once the start card is measured, and the tree under it laid out.
-  const isHome = useRef(false);
   const traceId = useEditor((state) => state.traceId);
-  const editorView = useEditor((state) => state.view);
   const source = useAutomationRunSource(automationId);
   const tracedRun = source.runs.find((run) => run.id === traceId);
   const trace = useMemo(
     () => (tracedRun === undefined ? null : traceOf(tracedRun, draft)),
     [tracedRun, draft],
   );
-
-  /**
-   * The view a run is drawn in: the whole tree when it fits at 90 %, else 62 % from its top.
-   */
-  const traceView = useCallback((): void => {
-    const free = view.area();
-
-    if (layout.bounds.height * ZOOM.home <= free.height) {
-      view.fit(VIEW_MS.reveal);
-    } else {
-      view.goTo(
-        free.x + free.width / 2,
-        free.y + 16 - layout.bounds.y * TRACE_ZOOM,
-        TRACE_ZOOM,
-        VIEW_MS.reveal,
-      );
-    }
-  }, [view, layout.bounds]);
-
-  useEffect(() => {
-    if (startHeight !== null && !isHome.current) {
-      view.home();
-      isHome.current = true;
-    }
-  }, [startHeight, view]);
-
-  // Drawing a run: nothing selected, History open beside it, the tree in view.
-  const wasTracing = useRef(false);
-
-  useEffect(() => {
-    const isTracing = traceId !== null;
-
-    if (isTracing && !wasTracing.current && startHeight !== null) {
-      store.getState().openOverlay(isPhone ? null : 'history');
-      traceView();
-    }
-
-    wasTracing.current = isTracing && startHeight !== null;
-  }, [traceId, startHeight, store, traceView, isPhone]);
-
-  // A block selected comes into sight: a node of the Then, or the start card holding the row.
-  useEffect(() => {
-    if (selectedId === null) {
-      return;
-    }
-
-    const node =
-      layout.nodes.find((each) => each.key === selectedId) ??
-      (findBlock(draft, selectedId)?.family === 'action'
-        ? undefined
-        : layout.nodes.find((each) => each.kind === 'start'));
-
-    if (node !== undefined) {
-      view.reveal(node);
-    }
-    // Only when the selection changes: an edit of the selected block does not move the view.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedId]);
-
-  const actions = useMemo(
-    (): TreeActions => ({
-      pick: setPicking,
-
-      /**
-       * Opens a block's menu.
-       *
-       * @param id - The block.
-       * @param at - Where.
-       */
-      menu: (id, at) => {
-        setMenuTarget({ id, at });
-      },
-
-      /**
-       * Selects a block.
-       *
-       * @param id - Its id.
-       */
-      open: (id) => {
-        store.getState().select(id);
-      },
-
-      /**
-       * Brings a block to the middle and makes it glow, once the view is on its way.
-       *
-       * @param id - Its id.
-       */
-      show: (id) => {
-        if (store.getState().view === 'code' && !switchView('canvas')) {
-          return;
-        }
-
-        const { layout: laid, view: moving } = latest.current;
-        const node =
-          laid.nodes.find((each) => each.key === id) ??
-          (findBlock(store.getState().draft, id)?.family === 'action'
-            ? undefined
-            : laid.nodes.find((each) => each.kind === 'start'));
-
-        if (node !== undefined) {
-          moving.reveal(node, { isCentred: true });
-        }
-
-        globalThis.setTimeout(
-          () => {
-            store.getState().glowAt(id);
-          },
-          isMotionReduced() ? 0 : GLOW_DELAY_MS,
-        );
-      },
-      /**
-       * Takes the start card's height.
-       *
-       * @param height - As drawn.
-       */
-      setStartHeight: (height) => {
-        setStartHeight((current) => (current === height ? current : height));
-      },
-    }),
-    [store, switchView],
-  );
-
-  /**
-   * Puts the block picked where the picker was opened.
-   *
-   * @param type - The kind picked.
-   */
-  const onPick = (type: string): void => {
-    if (picking === null) {
-      return;
-    }
-
-    const family = familyOfList(picking.list);
-    const block =
-      type === PASTE && copied !== null
-        ? copyOf(copied.block)
-        : family === 'trigger'
-          ? blankTrigger(type)
-          : family === 'condition'
-            ? blankCondition(type)
-            : blankAction(type);
-    const id = blockIdOf(block);
-    const slot = picking;
-
-    setPicking(null);
-    store.getState().edit((current) => insertAt(current, slot, block, family), {
-      born: [id],
-      select: id,
-    });
-  };
 
   /**
    * Validates the document and saves it: created the first time, changed after.
@@ -638,39 +415,7 @@ function Editor(props: EditorProps) {
       });
   };
 
-  const blockActions = useBlockActions();
-
   const stage = useStage();
-  const blockTest = useBlockTest();
-
-  useEditorShortcuts({
-    zoom: {
-      /** Closer. */
-      in: () => {
-        view.zoomBy(ZOOM.step);
-      },
-      /** Farther. */
-      out: () => {
-        view.zoomBy(1 / ZOOM.step);
-      },
-      /** At its own size. */
-      reset: () => {
-        view.zoomTo(1);
-      },
-      /** The whole tree. */
-      fit: () => {
-        view.fit();
-      },
-    },
-    /** Saves. */
-    onSave: () => {
-      void save();
-    },
-    onDuplicate: blockActions.duplicate,
-    onRemove: blockActions.remove,
-    onCopy: blockActions.copy,
-    onPaste: blockActions.pasteAfter,
-  });
 
   /** Goes back to the list, which shows the automation's row. */
   const guard = useLeaveGuard({
@@ -824,218 +569,143 @@ function Editor(props: EditorProps) {
   ];
 
   return (
-    <TreeActionsContext value={actions}>
-      <RunTraceContext value={trace}>
-        <div data-view={editorView} className="tree-stage-canvas absolute inset-0">
-          <TreeCanvas layout={layout} view={view} isMeasured={startHeight !== null} />
-        </div>
-        <TreeCodeView />
-        <TreeIdentityIsland
-          ref={identity}
-          lastRun={saved?.lastRun ?? null}
-          running={running}
-          isNew={isNew}
-          isSwitching={isSwitching}
-          onBack={back}
-          onSwitch={onSwitch}
-        />
-        <TreeActionsIsland
-          onView={switchView}
-          menu={menu.toSpliced(1, 0, {
-            label: t('automationTree.menu.import', 'Import…'),
-            description: t('automationTree.menu.importNote', 'Import a .json file'),
-            icon: 'upload',
-            /** Opens the Import dialog. */
-            onSelect: () => {
-              setImporting(true);
-            },
-          })}
-          isSaving={isSaving}
-          isRunning={running !== undefined}
-          isNew={isNew}
-          isJustSaved={isJustSaved}
-          identity={identity}
-          onSave={() => {
-            void save();
-          }}
-          onDiscard={discard}
-          onRunNow={() => {
-            void saveThenRun();
-          }}
-        />
-        <LibraryImportFlow
-          kind="automations"
-          isSingle
-          isQuiet
-          takenKeys={[]}
-          onImport={(result) => {
-            const [item] = result.kind === 'automations' ? result.items : [];
+    <TreeStage
+      trace={trace}
+      toCanvas={() => switchView('canvas')}
+      onSave={() => {
+        void save();
+      }}
+      zoomIsland={zoomIsland}
+    >
+      <TreeCodeView />
+      <TreeIdentityIsland
+        ref={identity}
+        lastRun={saved?.lastRun ?? null}
+        running={running}
+        isNew={isNew}
+        isSwitching={isSwitching}
+        onBack={back}
+        onSwitch={onSwitch}
+      />
+      <TreeActionsIsland
+        onView={switchView}
+        menu={menu.toSpliced(1, 0, {
+          label: t('automationTree.menu.import', 'Import…'),
+          description: t('automationTree.menu.importNote', 'Import a .json file'),
+          icon: 'upload',
+          /** Opens the Import dialog. */
+          onSelect: () => {
+            setImporting(true);
+          },
+        })}
+        isSaving={isSaving}
+        isRunning={running !== undefined}
+        isNew={isNew}
+        isJustSaved={isJustSaved}
+        identity={identity}
+        onSave={() => {
+          void save();
+        }}
+        onDiscard={discard}
+        onRunNow={() => {
+          void saveThenRun();
+        }}
+      />
+      <LibraryImportFlow
+        kind="automations"
+        isSingle
+        isQuiet
+        takenKeys={[]}
+        onImport={(result) => {
+          const [item] = result.kind === 'automations' ? result.items : [];
 
-            setImported(item ?? null);
-          }}
-        >
-          {(unused, readFile) => (
-            <ImportDialog
-              isOpen={isImporting}
-              {...importWords(imported, t)}
-              onFile={readFile}
-              onApply={(way) => {
-                if (imported === null || !applyCode()) {
-                  return null;
-                }
+          setImported(item ?? null);
+        }}
+      >
+        {(unused, readFile) => (
+          <ImportDialog
+            isOpen={isImporting}
+            {...importWords(imported, t)}
+            onFile={readFile}
+            onApply={(way) => {
+              if (imported === null || !applyCode()) {
+                return null;
+              }
 
-                const read = draftFrom(imported);
+              const read = draftFrom(imported);
 
-                store
-                  .getState()
-                  .edit(
-                    (current) =>
-                      way === 'append'
-                        ? { ...current, then: [...current.then, ...read.then] }
-                        : { ...current, triggers: read.triggers, if: read.if, then: read.then },
-                    { select: null },
-                  );
+              store
+                .getState()
+                .edit(
+                  (current) =>
+                    way === 'append'
+                      ? { ...current, then: [...current.then, ...read.then] }
+                      : { ...current, triggers: read.triggers, if: read.if, then: read.then },
+                  { select: null },
+                );
 
-                return way === 'append'
-                  ? t('automationTree.import.added', {
-                      count: read.then.length,
-                      defaultValue_one: 'Added {{count}} action at the end',
-                      defaultValue_other: 'Added {{count}} actions at the end',
-                    })
-                  : t('automationTree.import.imported', 'Imported');
-              }}
-              onClose={() => {
-                setImporting(false);
-                setImported(null);
-              }}
-            />
-          )}
-        </LibraryImportFlow>
-        {editorView === 'code' ? null : <ZoomIsland ref={zoomIsland} view={view} />}
-        <EditorPanel source={source} onTest={blockTest.run} />
-        <RunDock source={source} beside={zoomIsland} />
-        {guard.dialog}
-        <BlockContextMenu
-          target={menuTarget}
-          test={blockTest}
-          onClose={() => {
-            setMenuTarget(null);
-          }}
-        />
-        <BlockPickerDialog
-          isOpen={picking !== null}
-          onClose={() => {
-            setPicking(null);
-          }}
-          {...pickerWords(picking === null ? 'action' : familyOfList(picking.list), t, (family) =>
-            copied?.family !== family
-              ? null
-              : {
-                  title: t('automationTree.picker.paste', 'Paste'),
-                  lane: faceOf(copied.block, copied.family, house.names).lane,
-                  choices: [
-                    {
-                      value: PASTE,
-                      label: faceOf(copied.block, copied.family, house.names).kind,
-                      description: faceOf(copied.block, copied.family, house.names).summary,
-                      glyph: 'clipboard-paste',
-                    },
-                  ],
-                },
-          )}
-          onPick={onPick}
-        />
-        <ConfirmDialog
-          isOpen={isAskingDelete}
-          onClose={() => {
-            setAskingDelete(false);
-          }}
-          title={t('library.automations.deleteName', 'Delete {{name}}?', { name: draft.name })}
-          description={t(
-            'library.automations.itStopsRunningAt',
-            'Stops running immediately. Past runs remain in history until they expire.',
-          )}
-          confirmLabel={t('common.delete', 'Delete')}
-          isBusy={isDeleting}
-          onConfirm={() => {
-            if (automationId === undefined) {
-              return;
-            }
+              return way === 'append'
+                ? t('automationTree.import.added', {
+                    count: read.then.length,
+                    defaultValue_one: 'Added {{count}} action at the end',
+                    defaultValue_other: 'Added {{count}} actions at the end',
+                  })
+                : t('automationTree.import.imported', 'Imported');
+            }}
+            onClose={() => {
+              setImporting(false);
+              setImported(null);
+            }}
+          />
+        )}
+      </LibraryImportFlow>
+      <EditorPanel source={source} />
+      <RunDock source={source} beside={zoomIsland} />
+      {guard.dialog}
+      <ConfirmDialog
+        isOpen={isAskingDelete}
+        onClose={() => {
+          setAskingDelete(false);
+        }}
+        title={t('library.automations.deleteName', 'Delete {{name}}?', { name: draft.name })}
+        description={t(
+          'library.automations.itStopsRunningAt',
+          'Stops running immediately. Past runs remain in history until they expire.',
+        )}
+        confirmLabel={t('common.delete', 'Delete')}
+        isBusy={isDeleting}
+        onConfirm={() => {
+          if (automationId === undefined) {
+            return;
+          }
 
-            setDeleting(true);
-            deleteAutomation(automationId)
-              .then(async () => {
-                await queryClient.invalidateQueries({
-                  queryKey: LIBRARY_QUERY_KEYS.automations,
-                  exact: true,
-                });
-                toast.success({
-                  title: t('automationList.deleted', '{{name}} deleted', { name: draft.name }),
-                  message: t(
-                    'library.automations.itStopsRunningAtHistory',
-                    'Past runs remain in history until they expire.',
-                  ),
-                });
-                void navigate('/automations');
-              })
-              .catch((error: unknown) => {
-                setDeleting(false);
-                toast.error({
-                  title: t('automationTree.notDeleted', 'Could not delete automation'),
-                  message: toMessage(error),
-                });
+          setDeleting(true);
+          deleteAutomation(automationId)
+            .then(async () => {
+              await queryClient.invalidateQueries({
+                queryKey: LIBRARY_QUERY_KEYS.automations,
+                exact: true,
               });
-          }}
-        />
-      </RunTraceContext>
-    </TreeActionsContext>
+              toast.success({
+                title: t('automationList.deleted', '{{name}} deleted', { name: draft.name }),
+                message: t(
+                  'library.automations.itStopsRunningAtHistory',
+                  'Past runs remain in history until they expire.',
+                ),
+              });
+              void navigate('/automations');
+            })
+            .catch((error: unknown) => {
+              setDeleting(false);
+              toast.error({
+                title: t('automationTree.notDeleted', 'Could not delete automation'),
+                message: toMessage(error),
+              });
+            });
+        }}
+      />
+    </TreeStage>
   );
-}
-
-/**
- * The picker's words for a family.
- *
- * @param family - What it adds.
- * @param t - The translator.
- * @param pasteGroup - The Paste group for the family, when what was copied goes there.
- * @returns Its title, line and groups.
- */
-function pickerWords(
-  family: ReturnType<typeof familyOfList>,
-  t: ReturnType<typeof useTranslation>['t'],
-  pasteGroup: (family: ReturnType<typeof familyOfList>) => EditorChoiceGroup | null,
-): Pick<Parameters<typeof BlockPickerDialog>[0], 'title' | 'description' | 'groups'> {
-  const paste = pasteGroup(family);
-  /**
-   * The groups with Paste first, when there is something to paste.
-   *
-   * @param groups - The family's groups.
-   * @returns The groups to offer.
-   */
-  const withPaste = (groups: readonly EditorChoiceGroup[]): readonly EditorChoiceGroup[] =>
-    paste === null ? groups : [paste, ...groups];
-
-  if (family === 'trigger') {
-    return {
-      title: t('automation.triggerBlocks.addATrigger', 'Add a trigger'),
-      description: t('automationTree.picker.trigger', 'Starts this automation.'),
-      groups: withPaste(TRIGGER_CHOICE_GROUPS),
-    };
-  }
-
-  if (family === 'condition') {
-    return {
-      title: t('automationTree.picker.addCondition', 'Add a condition'),
-      description: t('automationTree.picker.condition', 'Must match before actions run.'),
-      groups: withPaste(CONDITION_CHOICE_GROUPS),
-    };
-  }
-
-  return {
-    title: t('automation.actionBlocks.addAnAction', 'Add an action'),
-    description: t('automationTree.picker.action', 'An action or control block.'),
-    groups: withPaste(ACTION_CHOICE_GROUPS),
-  };
 }
 
 /**

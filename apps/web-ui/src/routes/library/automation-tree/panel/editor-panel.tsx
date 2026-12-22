@@ -7,27 +7,24 @@ import type { AutomationRun } from '@nebulahome/contracts';
 import { laneClass } from '@nebulahome/ui';
 
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { faceOf } from '@/routes/library/automation-tree/block-face';
-import { findBlock } from '@/routes/library/automation-tree/document-ops';
 import { PANEL_WIDTH, useEditor } from '@/routes/library/automation-tree/editor-store';
+import { DetailsPanelBody } from '@/routes/library/automation-tree/panel/details-panel';
+import { DocumentPanel } from '@/routes/library/editor/document-panel';
+import { HistoryPanelBody, HistoryPanelFoot } from '@/routes/library/editor/history/history-panel';
+import type { RunSource } from '@/routes/library/editor/history/run-source';
+import { faceOf } from '@/routes/library/tree/block-face';
+import { findBlock } from '@/routes/library/tree/document-ops';
 import {
   BlockPanelBody,
   BlockPanelFoot,
   BlockPanelHead,
   BlockPanelTop,
-} from '@/routes/library/automation-tree/panel/block-panel';
-import { DetailsPanelBody } from '@/routes/library/automation-tree/panel/details-panel';
-import { DocumentPanel } from '@/routes/library/editor/document-panel';
-import { HistoryPanelBody, HistoryPanelFoot } from '@/routes/library/editor/history/history-panel';
-import type { RunSource } from '@/routes/library/editor/history/run-source';
+} from '@/routes/library/tree/panel/block-panel';
 
 /** What the panel needs. */
 export type EditorPanelProps = {
   /** The automation's runs, for History. */
   readonly source: RunSource<AutomationRun>;
-
-  /** Tests a block now; none while tests cannot run here. */
-  readonly onTest?: ((id: string) => void) | undefined;
 };
 
 /**
@@ -37,7 +34,7 @@ export type EditorPanelProps = {
  * @returns The panel.
  */
 export function EditorPanel(props: EditorPanelProps) {
-  const { source, onTest } = props;
+  const { source } = props;
   const { t } = useTranslation();
   const house = useEditorHouse();
   const selectedId = useEditor((state) => state.selectedId);
@@ -67,7 +64,7 @@ export function EditorPanel(props: EditorPanelProps) {
         head: (
           <>
             <BlockPanelHead id={id} />
-            <BlockPanelTop id={id} onTest={onTest} />
+            <BlockPanelTop id={id} />
           </>
         ),
         body: <BlockPanelBody id={id} />,

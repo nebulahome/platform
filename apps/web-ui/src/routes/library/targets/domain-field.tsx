@@ -9,8 +9,8 @@ import { useTranslation } from 'react-i18next';
 
 import type { EntityView } from '@nebulahome/contracts';
 
-import { OneOf, type ChoiceOption } from '@/routes/library/automation-tree/panel/fields/one-of';
 import { DOMAIN_ORDER, domainIcon, domainLabel } from '@/routes/library/targets/target-words';
+import { OneOf, type ChoiceOption } from '@/routes/library/tree/panel/fields/one-of';
 
 /**
  * Binding tie-break index for a domain, placing unknown domains after all known ones.

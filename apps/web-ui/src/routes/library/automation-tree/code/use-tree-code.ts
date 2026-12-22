@@ -6,13 +6,13 @@ import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { readCode } from '@/routes/library/automation-tree/code/code-json';
-import { carryDraftBlockIds } from '@/routes/library/automation-tree/document-ops';
 import { useEditorStore } from '@/routes/library/automation-tree/editor-store';
 import {
   useCodeSwitch,
   type CodeReading,
   type CodeSwitch,
 } from '@/routes/library/editor/code/use-code-switch';
+import { carryDraftBlockIds } from '@/routes/library/tree/document-ops';
 
 /**
  * Switches the automation editor between the tree and the code.

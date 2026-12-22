@@ -26,8 +26,8 @@ import { applyLanguage } from '@/i18n/language';
 import { blockIdOf } from '@/lib/block-ids';
 import { EditorHouseProvider } from '@/routes/library/automation/editor-house';
 import { createEditorStore } from '@/routes/library/automation-tree/editor-store';
-import { useTests } from '@/routes/library/automation-tree/test/test-store';
-import { traceOf } from '@/routes/library/automation-tree/trace/use-run-trace';
+import { useTests } from '@/routes/library/tree/test/test-store';
+import { traceOf } from '@/routes/library/tree/trace-of';
 import {
   LAB_PLACES,
   domainFor,

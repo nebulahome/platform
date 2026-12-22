@@ -297,6 +297,6 @@ describe('the tree editor', () => {
     await waitFor(() => {
       expect(screen.getAllByText('Done').length).toBeGreaterThan(0);
     });
-    expect(screen.getByRole('status').textContent).toContain('Exit');
+    expect((await screen.findByRole('status')).textContent).toContain('Exit');
   });
 });

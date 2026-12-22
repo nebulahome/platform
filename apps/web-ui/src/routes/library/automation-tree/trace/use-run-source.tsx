@@ -9,9 +9,9 @@ import type { AutomationRun } from '@nebulahome/contracts';
 
 import { runOutcome } from '@/lib/run-outcome';
 import { triggerLine } from '@/routes/library/automation/last-runs';
-import { RunDetail } from '@/routes/library/automation-tree/panel/run-detail';
-import { useAutomationRuns } from '@/routes/library/automation-tree/trace/use-run-trace';
+import { useAutomationRuns } from '@/routes/library/automation-tree/trace/use-automation-runs';
 import type { RunSource } from '@/routes/library/editor/history/run-source';
+import { RunDetail } from '@/routes/library/tree/panel/run-detail';
 
 /**
  * Reads the automation's runs.

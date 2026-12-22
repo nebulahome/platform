@@ -34,11 +34,11 @@ import {
   warmthGradient,
 } from '@/library/entity-control';
 import { temperatureText } from '@/library/reading-format';
-import { OneOf } from '@/routes/library/automation-tree/panel/fields/one-of';
 import { cardDef } from '@/routes/library/set-entity/cards';
 import { choiceLabel, choicesOf, settingLabel } from '@/routes/library/set-entity/setting-choices';
 import type { SettingValue } from '@/routes/library/set-entity/setting-value';
 import { numberIn, percent } from '@/routes/library/set-entity/setting-words';
+import { OneOf } from '@/routes/library/tree/panel/fields/one-of';
 
 /** What a row needs. */
 export type SettingRowProps = {

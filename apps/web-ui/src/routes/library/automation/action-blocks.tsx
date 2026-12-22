@@ -51,7 +51,6 @@ import { useBlockTools } from '@/routes/library/automation/block-tools';
 import { ConditionsField } from '@/routes/library/automation/condition-blocks';
 import { EditorBlock } from '@/routes/library/automation/editor-block';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { actionGlyph, triggerGlyph } from '@/routes/library/automation-tree/block-face';
 import { DurationField } from '@/routes/library/duration-field';
 import {
   ACTION_CHOICE_GROUPS,
@@ -61,6 +60,7 @@ import {
   unavailableReason,
 } from '@/routes/library/editor-choices';
 import { EntityField } from '@/routes/library/entity-field';
+import { actionGlyph, triggerGlyph } from '@/routes/library/tree/block-face';
 import { StateField, TriggerFields } from '@/routes/library/trigger-fields';
 
 /**
