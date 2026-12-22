@@ -11,7 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { FirewallLiveRow } from '@nebulahome/contracts';
-import { AppIcon, Button, cn, SortHeader, type SortState } from '@nebulahome/ui';
+import { AppIcon, Button, cn, Loading, SortHeader, type SortState } from '@nebulahome/ui';
 
 import { isContainer, serviceName, shortAddress } from '@/firewall/firewall-text';
 import {
@@ -117,6 +117,8 @@ export function ActivityCard(props: {
 }) {
   const { t } = useTranslation();
   const [state, setState] = useState<ActivityState>(props.initial ?? EMPTY_ACTIVITY);
+  // Not told by an empty list: a quiet house's is empty too, and the server sends it all the same.
+  const [isHere, setHere] = useState(props.initial !== undefined);
   const [sort, setSort] = useState<SortColumn>('arrival');
   const [direction, setDirection] = useState<'asc' | 'desc'>('desc');
   const [isAllShown, setAllShown] = useState(false);
@@ -126,7 +128,10 @@ export function ActivityCard(props: {
   const [now, setNow] = useState(clock());
 
   useLiveTopic('firewall', (message) => {
-    if (message.type === 'firewall_live') setState((current) => takeLive(current, message.live));
+    if (message.type === 'firewall_live') {
+      setState((current) => takeLive(current, message.live));
+      setHere(true);
+    }
   });
 
   // The bars slide and the "last" times age between messages.
@@ -203,6 +208,7 @@ export function ActivityCard(props: {
       right={
         <Button
           variant="ghost"
+          disabled={!isHere}
           onClick={() => {
             setState(setPaused(state, !state.isPaused));
           }}
@@ -227,73 +233,77 @@ export function ActivityCard(props: {
           })}
         </button>
       ) : null}
-      <div className="overflow-x-auto">
-        <div className="min-w-190">
-          <div className={cn('grid items-center gap-3.5 pt-3 pr-3 pb-2 pl-5', COLUMNS)}>
-            <span />
-            <SortHeader
-              column="address"
-              label={t('firewall.activity.address', 'Address')}
-              paging={paging}
-            />
-            <SortHeader
-              column="service"
-              label={t('firewall.activity.service', 'Service')}
-              paging={paging}
-            />
-            <SortHeader
-              column="recent"
-              label={t('firewall.activity.fiveMinutes', '5 min')}
-              paging={paging}
-            />
-            <SortHeader
-              column="data"
-              label={t('firewall.activity.data', 'Data')}
-              paging={paging}
-              className="text-right"
-            />
-            <SortHeader
-              column="last"
-              label={t('firewall.activity.last', 'Last')}
-              paging={paging}
-              className="text-right"
-            />
-            <span />
-          </div>
-          <div className="border-t border-border">
-            {shown.length === 0 ? (
-              <p className="px-5 py-8 text-center text-ui-sm text-foreground-subtle">
-                {all.length === 0
-                  ? t('firewall.activity.empty', 'Nothing in the last 5 minutes.')
-                  : t('firewall.activity.noMatch', 'No address matches.')}
-              </p>
-            ) : (
-              shown.map((row, index) => (
-                <ActivityRow key={row.remote} row={row} now={now} isFirst={index === 0} />
-              ))
-            )}
-            {more > 0 || isAllShown ? (
-              <button
-                type="button"
-                aria-expanded={isAllShown}
-                onClick={() => {
-                  setAllShown(!isAllShown);
-                }}
-                className="flex h-11 w-full items-center justify-center gap-2 border-t border-border text-ui-sm text-foreground-muted transition-colors hover:text-foreground"
-              >
-                {isAllShown
-                  ? t('firewall.activity.fewer', 'Fewer')
-                  : t('firewall.activity.more', {
-                      count: more,
-                      defaultValue_one: '{{count}} more address in the last 5 minutes',
-                      defaultValue_other: '{{count}} more addresses in the last 5 minutes',
-                    })}
-                <AppIcon id={isAllShown ? 'chevron-up' : 'chevron-down'} size={15} />
-              </button>
-            ) : null}
+      {!isHere ? (
+        <Loading />
+      ) : (
+        <div className="overflow-x-auto">
+          <div className="min-w-190">
+            <div className={cn('grid items-center gap-3.5 pt-3 pr-3 pb-2 pl-5', COLUMNS)}>
+              <span />
+              <SortHeader
+                column="address"
+                label={t('firewall.activity.address', 'Address')}
+                paging={paging}
+              />
+              <SortHeader
+                column="service"
+                label={t('firewall.activity.service', 'Service')}
+                paging={paging}
+              />
+              <SortHeader
+                column="recent"
+                label={t('firewall.activity.fiveMinutes', '5 min')}
+                paging={paging}
+              />
+              <SortHeader
+                column="data"
+                label={t('firewall.activity.data', 'Data')}
+                paging={paging}
+                className="text-right"
+              />
+              <SortHeader
+                column="last"
+                label={t('firewall.activity.last', 'Last')}
+                paging={paging}
+                className="text-right"
+              />
+              <span />
+            </div>
+            <div className="border-t border-border">
+              {shown.length === 0 ? (
+                <p className="px-5 py-8 text-center text-ui-sm text-foreground-subtle">
+                  {all.length === 0
+                    ? t('firewall.activity.empty', 'Nothing in the last 5 minutes.')
+                    : t('firewall.activity.noMatch', 'No address matches.')}
+                </p>
+              ) : (
+                shown.map((row, index) => (
+                  <ActivityRow key={row.remote} row={row} now={now} isFirst={index === 0} />
+                ))
+              )}
+              {more > 0 || isAllShown ? (
+                <button
+                  type="button"
+                  aria-expanded={isAllShown}
+                  onClick={() => {
+                    setAllShown(!isAllShown);
+                  }}
+                  className="flex h-11 w-full items-center justify-center gap-2 border-t border-border text-ui-sm text-foreground-muted transition-colors hover:text-foreground"
+                >
+                  {isAllShown
+                    ? t('firewall.activity.fewer', 'Fewer')
+                    : t('firewall.activity.more', {
+                        count: more,
+                        defaultValue_one: '{{count}} more address in the last 5 minutes',
+                        defaultValue_other: '{{count}} more addresses in the last 5 minutes',
+                      })}
+                  <AppIcon id={isAllShown ? 'chevron-up' : 'chevron-down'} size={15} />
+                </button>
+              ) : null}
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </FirewallCard>
   );
 }

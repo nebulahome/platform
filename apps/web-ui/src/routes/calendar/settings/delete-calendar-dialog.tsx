@@ -13,6 +13,7 @@ import {
   Button,
   Card,
   IconWell,
+  Loading,
   Modal,
   ModalActions,
   toast,
@@ -20,6 +21,7 @@ import {
 } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { CALENDAR_QUERY_KEYS } from '@/routes/calendar/api';
 import {
   CALENDAR_SETTINGS_KEYS,
@@ -28,6 +30,7 @@ import {
 } from '@/routes/calendar/settings/settings-api';
 import { AliasMark } from '@/routes/library/aliases/alias-new-dialog';
 import { UsedByRows } from '@/routes/library/aliases/used-by-rows';
+import { RemovalUnread } from '@/routes/library/device-removal';
 
 /** What the dialog needs. */
 export type DeleteCalendarDialogProps = {
@@ -149,7 +152,7 @@ export function DeleteCalendarDialog(props: DeleteCalendarDialogProps) {
           <Button
             variant="danger"
             isBusy={remove.isPending}
-            disabled={used === undefined}
+            disabled={isWaiting(usage)}
             onClick={() => {
               remove.mutate();
             }}
@@ -159,10 +162,10 @@ export function DeleteCalendarDialog(props: DeleteCalendarDialogProps) {
         </ModalActions>
       }
     >
-      {used === undefined ? (
-        <p className="text-ui-sm text-foreground-muted">
-          {usage.isError ? toMessage(usage.error) : t('library.detail.reading', 'Reading…')}
-        </p>
+      {isWaiting(usage) ? (
+        <Loading />
+      ) : used === undefined ? (
+        <RemovalUnread />
       ) : (
         <div className="flex flex-col gap-3">
           <span className="text-ui-sm text-foreground-muted">

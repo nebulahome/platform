@@ -103,7 +103,8 @@ export function packageRuntimeHealth(found: ApiPackageDetail): PackageHealthLine
  * Whether what the package needs is there and running.
  *
  * @param found - The package.
- * @param installed - Every package installed, for how each it needs stands.
+ * @param installed - Every package installed, for how each it needs stands; none while they are not
+ *   read, since this one is among them.
  * @returns The Needs card.
  */
 export function packageNeedsHealth(
@@ -118,8 +119,10 @@ export function packageNeedsHealth(
     };
   }
 
+  const isRead = installed.length > 0;
   const down = found.dependsOn.filter(
     (relation) =>
+      isRead &&
       relation.kind === 'package' &&
       installed.find((each) => each.id === relation.id)?.state !== 'running',
   );
@@ -142,10 +145,11 @@ export function packageNeedsHealth(
   }
 
   return {
-    tone: 'success',
+    tone: isRead ? 'success' : 'neutral',
     value: listed(found.dependsOn.map((each) => each.name)),
-    detail:
-      found.dependsOn.length === 1
+    detail: !isRead
+      ? ''
+      : found.dependsOn.length === 1
         ? translate('packages.packageHealth.running', 'Running')
         : translate('packages.packageHealth.allRunning', 'All running'),
   };
@@ -199,14 +203,15 @@ export function packageUsedByHealth(found: ApiPackageDetail): PackageHealthLine 
  * @param found - The package.
  * @param newer - The newer release the index offers, if one is.
  * @param hasNewBuild - Whether the local folder holds another build of this version.
- * @param isOffered - Whether the index or the folder offers this package at all.
+ * @param isOffered - Whether the index or the folder offers this package at all; null until they
+ *   have been read, or when they could not be.
  * @returns The Updates card.
  */
 export function packageUpdatesHealth(
   found: ApiPackageDetail,
   newer: string | undefined,
   hasNewBuild: boolean,
-  isOffered: boolean,
+  isOffered: boolean | null,
 ): PackageHealthLine {
   if (newer !== undefined) {
     return {
@@ -226,6 +231,14 @@ export function packageUpdatesHealth(
         'packages.packageHealth.anotherBuildOfThe',
         'Another build of the same version',
       ),
+    };
+  }
+
+  if (isOffered === null) {
+    return {
+      tone: 'neutral',
+      value: `v${found.version}`,
+      detail: translate('packages.packageHealth.installed', 'Installed'),
     };
   }
 

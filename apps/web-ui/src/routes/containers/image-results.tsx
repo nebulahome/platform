@@ -5,7 +5,7 @@
 import { useTranslation } from 'react-i18next';
 
 import type { HubNotice, ImageSearchResult } from '@nebulahome/contracts';
-import { Button, FormMessage, NoMatches, Segmented } from '@nebulahome/ui';
+import { Button, FormMessage, Loading, NoMatches, Segmented } from '@nebulahome/ui';
 
 import { CATALOGUE_ROWS, CatalogueGroup } from '@/components/catalogue/catalogue-results';
 import { CatalogueCount, CatalogueRow, Stars } from '@/components/catalogue/catalogue-row';
@@ -219,9 +219,10 @@ export function ImageResults(props: ImageResultsProps) {
           onRetry={onRetry}
         />
       ) : found === undefined ? (
-        <p role="status" className="py-16 text-center text-ui text-foreground-subtle">
-          {t('containers.installContainerDialog.askingDockerHub', 'Asking Docker Hub…')}
-        </p>
+        <Loading
+          label={t('containers.installContainerDialog.askingDockerHub', 'Asking Docker Hub…')}
+          className="py-16"
+        />
       ) : found.length === 0 ? (
         <NoMatches
           isInPanel

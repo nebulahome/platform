@@ -309,7 +309,12 @@ export function CalendarRow(props: CalendarRowProps) {
           <>
             <WellRow
               title={t('calendar.settings.whichHolidays', 'Which holidays')}
-              line={place.words ?? t('calendar.settings.noPlaceYet', 'No place chosen yet')}
+              line={
+                place.words ??
+                (place.settings.data === undefined
+                  ? ''
+                  : t('calendar.settings.noPlaceYet', 'No place chosen yet'))
+              }
             >
               <Button
                 variant="ghost"

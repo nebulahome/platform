@@ -11,7 +11,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { DOCKER_HUB, parseImageReference, type ImageSearchResult } from '@nebulahome/contracts';
-import { AppIcon, FormMessage } from '@nebulahome/ui';
+import { AppIcon, FormMessage, Loading } from '@nebulahome/ui';
 
 import { CatalogueAction } from '@/components/catalogue/catalogue-action';
 import { CatalogueDialog } from '@/components/catalogue/catalogue-dialog';
@@ -34,6 +34,7 @@ import {
 import { typedImageOf } from '@/containers/typed-image';
 import { toMessage } from '@/lib/error-message';
 import { shortCount } from '@/lib/format-count';
+import { isWaiting } from '@/lib/is-waiting';
 import { useDebounced } from '@/lib/use-debounced';
 import { ContainerMark, tintOf } from '@/routes/containers/container-parts';
 import { ImageResults, shortNameOf, type ImageSort } from '@/routes/containers/image-results';
@@ -176,7 +177,7 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
     }
   };
 
-  const isReading = declared.isPending && picked !== null;
+  const isReading = isWaiting(declared);
   const { registry } = parseImageReference(image);
   const isOnHub = registry === DOCKER_HUB;
   const name = shortNameOf(image);
@@ -306,12 +307,13 @@ export function InstallContainerDialog(props: InstallContainerDialogProps) {
                     tags={tags.data?.tags.map((tag) => tag.name) ?? []}
                     pending={
                       isReading ? (
-                        <p role="status" className="text-ui-sm text-foreground-muted">
-                          {t(
+                        <Loading
+                          size="line"
+                          label={t(
                             'containers.installContainerDialog.readingWhatTheImage',
                             'Reading what the image declares…',
                           )}
-                        </p>
+                        />
                       ) : null
                     }
                     onEdit={(change) => {

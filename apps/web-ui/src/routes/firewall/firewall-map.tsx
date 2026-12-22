@@ -27,6 +27,7 @@ import type {
 } from '@nebulahome/contracts';
 import { AppIcon, Card, cn, SearchField } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { fetchFirewallAddresses, FIREWALL_QUERY_KEYS } from '@/firewall/api';
 import { shortAddress } from '@/firewall/firewall-text';
 import {
@@ -1341,7 +1342,7 @@ const COUNTRY_ADDRESSES = 5;
  * @param props - The country.
  * @param props.country - ISO 3166-1 alpha-2.
  * @param props.period - The period shown.
- * @returns The rows, or nothing while they load.
+ * @returns The rows, or the wait for them.
  */
 function CountryAddresses(props: { readonly country: string; readonly period: FirewallPeriod }) {
   const { open } = useAddressParam();
@@ -1361,32 +1362,34 @@ function CountryAddresses(props: { readonly country: string; readonly period: Fi
       ),
     refetchInterval: 30_000,
   });
-  const items = query.data?.items ?? [];
-  if (items.length === 0) return null;
   return (
     <div className="mx-1.5 mt-2 flex flex-col gap-px">
-      {items.map((row) => (
-        <button
-          key={row.remote}
-          type="button"
-          onClick={() => {
-            open(row.remote);
-          }}
-          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 rounded-field px-2.5 py-1.75 text-left hover:bg-foreground/4"
-        >
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="truncate font-mono text-ui-sm text-foreground" title={row.remote}>
-              {shortAddress(row.remote)}
-            </span>
-            <span className="truncate text-micro text-foreground-subtle">
-              {row.person ?? row.org ?? ''}
-            </span>
-          </span>
-          <span className="font-mono text-caption text-foreground-muted">
-            {row.connections.toLocaleString()}
-          </span>
-        </button>
-      ))}
+      <Loaded query={query} size="line" className="px-2.5 py-1.75">
+        {({ items }) =>
+          items.map((row) => (
+            <button
+              key={row.remote}
+              type="button"
+              onClick={() => {
+                open(row.remote);
+              }}
+              className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2.5 rounded-field px-2.5 py-1.75 text-left hover:bg-foreground/4"
+            >
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span className="truncate font-mono text-ui-sm text-foreground" title={row.remote}>
+                  {shortAddress(row.remote)}
+                </span>
+                <span className="truncate text-micro text-foreground-subtle">
+                  {row.person ?? row.org ?? ''}
+                </span>
+              </span>
+              <span className="font-mono text-caption text-foreground-muted">
+                {row.connections.toLocaleString()}
+              </span>
+            </button>
+          ))
+        }
+      </Loaded>
     </div>
   );
 }

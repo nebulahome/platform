@@ -9,7 +9,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { AppIcon, Button, FormMessage, GroupLabel, NoMatches } from '@nebulahome/ui';
+import { AppIcon, Button, FormMessage, GroupLabel, Loading, NoMatches } from '@nebulahome/ui';
 
 import { toMessage } from '@/lib/error-message';
 import { relativeTime } from '@/lib/format-time';
@@ -215,9 +215,7 @@ export function CatalogueResults<T extends CatalogueListing>(props: CatalogueRes
       )}
 
       {isPending && error === null ? (
-        <p role="status" className="py-16 text-center text-ui text-foreground-subtle">
-          {t('catalogue.askingTheHub', 'Asking the Hub…')}
-        </p>
+        <Loading label={t('catalogue.askingTheHub', 'Asking the Hub…')} className="py-16" />
       ) : null}
 
       {!isPending && items.length === 0 && error === null && isHubSearched(hubNotice) ? (

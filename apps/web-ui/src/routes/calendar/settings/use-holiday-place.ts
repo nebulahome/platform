@@ -2,9 +2,9 @@
  * Where the house keeps its holidays, as the settings hold it (`calendar.*`) and as a person reads
  * it: "Italy, Lombardy, Milan".
  */
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
-import type { CalendarPatron, SettingView } from '@nebulahome/contracts';
+import type { CalendarPatron, SettingsResponse, SettingView } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
 import { signalled } from '@/lib/signalled';
@@ -25,9 +25,14 @@ export type HolidayPlace = {
   /** The place in words, "Italy, Lombardy, Milan"; null while unset or unread. */
   readonly words: string | null;
 
-  /** Whether the settings could be read at all: they need `settings:read`. */
+  /** Whether the settings may be read at all: they need `settings:read`. */
   readonly canRead: boolean;
-  readonly isPending: boolean;
+
+  /**
+   * The read of the settings. Until it has data the rest is what a house that chose nothing has:
+   * nothing to show as chosen, or to save from.
+   */
+  readonly settings: UseQueryResult<SettingsResponse>;
 };
 
 /**
@@ -76,6 +81,6 @@ export function useHolidayPlace(): HolidayPlace {
     hiddenHolidays: (valueOf(items, 'calendar.hidden_holidays') as string[] | undefined) ?? [],
     words: parts.length === 0 ? null : parts.join(', '),
     canRead,
-    isPending: canRead && settings.isPending,
+    settings,
   };
 }

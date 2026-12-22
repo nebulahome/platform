@@ -19,12 +19,15 @@ import {
   Button,
   Card,
   iconButtonFace,
+  Loading,
   PageHeader,
   SearchField,
   toast,
 } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { toMessage } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { useMediaQuery } from '@/lib/use-media-query';
 import { useReducedMotion } from '@/lib/use-reduced-motion';
 import { momentOf } from '@/library/time-values';
@@ -101,7 +104,7 @@ export function CalendarPage() {
 
   // The day comes from the address; today, in the house, until the calendars say where that is.
   const [shownIcons, setShownIcons] = useState<readonly (string | null)[]>([]);
-  const { book, error } = useCalendarBook(shownIcons);
+  const { book, calendars, isWaiting: isBookWaiting } = useCalendarBook(shownIcons);
 
   // "Open in the calendar" from a calendar's entity: that calendar alone, the others switched off
   // in the list as a tap would, so "Show all" brings them back.
@@ -135,6 +138,7 @@ export function CalendarPage() {
     { from: book.today, to: addDays(book.today, LOOK_AHEAD_DAYS) },
     isPanelOpen,
   );
+  const isFirstRead = isBookWaiting || isWaiting(read);
   const shown = useShown(read.data, book);
   const daysOff = useMemo(
     () => daysOffOf([...(read.data ?? []), ...(ahead.data ?? [])], book),
@@ -448,7 +452,6 @@ export function CalendarPage() {
     body = (
       <MonthView
         {...shared}
-        isLoading={read.isPending}
         canAdd={canAdd}
         onOpenDay={showDay}
         onNewEvent={(each) => {
@@ -469,7 +472,7 @@ export function CalendarPage() {
         <PageHeader
           title={t('calendar.page.title', 'Calendar')}
           meta={
-            view === 'year' || view === 'agenda'
+            view === 'year' || view === 'agenda' || calendars.data === undefined
               ? undefined
               : t('calendar.page.count', {
                   count: book.calendars.length,
@@ -552,15 +555,6 @@ export function CalendarPage() {
           }}
         />
 
-        {error === null ? null : (
-          <p
-            role="alert"
-            className="rounded-inner border border-danger/40 bg-danger-soft px-4 py-3 text-ui-sm text-danger"
-          >
-            {toMessage(error)}
-          </p>
-        )}
-
         {allOff ? (
           <Card className="flex items-center justify-between gap-3 px-4 py-3.5">
             <span className="flex items-center gap-2.5 text-ui-sm text-foreground-muted">
@@ -586,13 +580,27 @@ export function CalendarPage() {
         <div className="flex min-w-0 items-start gap-5">
           {/* Keyed by the view, so a view switched to fades up into place. */}
           <div key={view} className="calendar-view-in flex min-w-0 grow">
-            {body}
+            {isFirstRead ? (
+              <Loading size="page" />
+            ) : (
+              <Loaded<unknown> query={calendars.data === undefined ? calendars : read}>
+                {() => body}
+              </Loaded>
+            )}
           </div>
           {isNarrow || view === 'year' ? null : (
             <PanelSlot isOpen={isPanelOpen}>
               <SidePanel
                 book={book}
-                ahead={ahead.data ?? []}
+                // Whether it is a working day hangs on the calendars and the weekend too.
+                ahead={isBookWaiting || calendars.data === undefined ? undefined : ahead.data}
+                wait={
+                  isFirstRead ? null : (
+                    <Loaded<unknown> query={ahead} size="line" className="h-6">
+                      {() => null}
+                    </Loaded>
+                  )
+                }
                 onOpen={open}
                 onShowDay={(each) => {
                   go({ date: each });

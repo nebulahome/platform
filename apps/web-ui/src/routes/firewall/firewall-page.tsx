@@ -8,13 +8,14 @@
  * Activity. The filters live in the URL and narrow every part.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
 
 import type { FirewallOverview, FirewallPeriod, FirewallSummary } from '@nebulahome/contracts';
 import { PageHeader, SearchField, Segmented } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import { FIREWALL_QUERY_KEYS, fetchFirewallStatus, fetchFirewallSummary } from '@/firewall/api';
 import { periodLabel } from '@/firewall/firewall-text';
 import type { ActivityState } from '@/firewall/live-activity';
@@ -41,11 +42,13 @@ import { TrafficChart } from './traffic-chart';
 const PERIODS: readonly FirewallPeriod[] = ['1h', '24h', '7d', '30d'];
 
 /**
- * The page's content, from data already read: the page reads it, the gallery hands it samples.
+ * The page, from what was read: the page reads it, the gallery hands it samples. The header and the
+ * filters are there from the start; the rest once the state and the summary both are.
  *
  * @param props - What to show.
- * @param props.overview - The firewall's state.
- * @param props.summary - The period narrowed by the filters; while it loads none.
+ * @param props.overview - The firewall's state, once read.
+ * @param props.summary - The period narrowed by the filters, once read.
+ * @param props.wait - What stands in the content's place until then: the wait, or why it failed.
  * @param props.all - The whole period: the facets' counts and "of M".
  * @param props.filters - What narrows the page.
  * @param props.onFilters - Changes it.
@@ -55,8 +58,9 @@ const PERIODS: readonly FirewallPeriod[] = ['1h', '24h', '7d', '30d'];
  * @returns The page.
  */
 export function FirewallView(props: {
-  readonly overview: FirewallOverview;
+  readonly overview: FirewallOverview | undefined;
   readonly summary: FirewallSummary | undefined;
+  readonly wait?: ReactNode;
   readonly all: FirewallSummary | undefined;
   readonly filters: FirewallFilters;
   readonly onFilters: (changes: Partial<FirewallFilters>) => void;
@@ -66,7 +70,6 @@ export function FirewallView(props: {
 }) {
   const { t } = useTranslation();
   const { overview, summary, all, filters, onFilters } = props;
-  const hasBytes = overview.netwatch?.hasBytes ?? false;
 
   return (
     <FirewallFrame
@@ -75,10 +78,12 @@ export function FirewallView(props: {
         <PageHeader
           title={t('firewall.page.title', 'Firewall')}
           meta={
-            // The header lines its meta up on the title's baseline; the pill is a box, centred on the title.
-            <span className="inline-flex -translate-y-1 font-sans">
-              <FirewallStatus overview={overview} isInitiallyOpen={props.isStatusOpen === true} />
-            </span>
+            overview === undefined ? undefined : (
+              // The header lines its meta up on the title's baseline; the pill is a box, centred on the title.
+              <span className="inline-flex -translate-y-1 font-sans">
+                <FirewallStatus overview={overview} isInitiallyOpen={props.isStatusOpen === true} />
+              </span>
+            )
           }
           actions={
             <>
@@ -114,10 +119,11 @@ export function FirewallView(props: {
         <FirewallFilterChips filters={filters} onFilters={onFilters} summary={summary} all={all} />
       )}
 
-      <FirewallNotices overview={overview} />
-
-      {summary === undefined ? null : (
+      {overview === undefined || summary === undefined ? (
+        props.wait
+      ) : (
         <>
+          <FirewallNotices overview={overview} />
           <FirewallTiles
             summary={summary}
             selected={filters.kind}
@@ -135,20 +141,19 @@ export function FirewallView(props: {
           />
           <TrafficChart
             summary={summary}
-            hasBytes={hasBytes}
+            hasBytes={overview.netwatch?.hasBytes ?? false}
             filters={filters}
             onFilters={onFilters}
             all={all}
           />
+          <ActivityCard
+            filters={filters}
+            whoAddresses={summary.whoAddresses}
+            initial={props.activity}
+            now={props.now}
+          />
         </>
       )}
-
-      <ActivityCard
-        filters={filters}
-        whoAddresses={summary?.whoAddresses ?? null}
-        initial={props.activity}
-        now={props.now}
-      />
 
       <AddressDialogHost />
     </FirewallFrame>
@@ -214,18 +219,21 @@ export function FirewallPage() {
      */
     queryFn: ({ signal }) => fetchFirewallSummary(narrowQuery, signal),
     refetchInterval: 60_000,
+    // Unnarrowed it is the whole period's query: the first filter starts from the whole one.
     placeholderData: keepPreviousData,
     enabled: isNarrowed,
   });
-
-  if (status.data === undefined) {
-    return <FirewallFrame gap={5} />;
-  }
+  const shown = isNarrowed ? narrowed : all;
 
   return (
     <FirewallView
       overview={status.data}
-      summary={isNarrowed ? narrowed.data : all.data}
+      summary={shown.data}
+      wait={
+        <Loaded<unknown> query={status.data === undefined ? status : shown} size="page">
+          {() => null}
+        </Loaded>
+      }
       all={all.data}
       filters={filters}
       onFilters={onFilters}

@@ -38,6 +38,7 @@ import {
   TextField,
 } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import {
   CONTAINER_QUERY_KEYS,
   deployCompose,
@@ -543,11 +544,9 @@ export function ComposeEditorDialog(props: ComposeEditorDialogProps) {
         })}
         size="small"
       >
-        <p className="px-5 py-4 text-ui text-foreground-muted">
-          {document.error === null
-            ? t('containers.composeEditorDialog.readingTheFile', 'Reading the file…')
-            : toMessage(document.error)}
-        </p>
+        <div className="px-5 py-4">
+          <Loaded query={document}>{() => null}</Loaded>
+        </div>
       </Modal>
     );
   }

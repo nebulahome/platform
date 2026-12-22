@@ -29,6 +29,7 @@ import {
   toast,
 } from '@nebulahome/ui';
 
+import { Loaded } from '@/components/loaded';
 import {
   FIREWALL_QUERY_KEYS,
   addressesCsvPath,
@@ -189,10 +190,6 @@ export function AddressesPage() {
     );
   };
 
-  const total = data?.total ?? 0;
-  const from = total === 0 ? 0 : page * PAGE_SIZE + 1;
-  const to = Math.min(total, (page + 1) * PAGE_SIZE);
-
   return (
     <FirewallFrame gap={4}>
       <PageHeader
@@ -270,129 +267,145 @@ export function AddressesPage() {
           onClearAll={() => {
             set({ state: undefined, country: undefined, asn: undefined });
           }}
-          summary={t('firewall.addresses.matching', '{{n}} of {{all}}', {
-            n: total,
-            all: data?.all ?? 0,
-          })}
+          summary={
+            data === undefined
+              ? undefined
+              : t('firewall.addresses.matching', '{{n}} of {{all}}', {
+                  n: data.total,
+                  all: data.all,
+                })
+          }
         />
       )}
 
-      <Card edge="lit" className="overflow-x-auto">
-        <div className="min-w-215">
-          <div
-            className={cn(
-              'grid items-center gap-3 px-5 py-3 font-mono text-label text-foreground-subtle uppercase',
-              COLUMNS,
-            )}
-          >
-            <span>{t('firewall.addresses.address', 'Address')}</span>
-            <span>{t('firewall.addresses.state', 'Status')}</span>
-            <span>{t('firewall.addresses.services', 'Services')}</span>
-            <span className="text-right">{t('firewall.addresses.connections', 'Connections')}</span>
-            <span className="text-right">{t('firewall.addresses.data', 'Data')}</span>
-            <span className="text-right">{t('firewall.addresses.lastSeen', 'Last seen')}</span>
-            <span />
-          </div>
-          {data?.items.length === 0 ? (
-            <p className="m-0 border-t border-border px-5 py-8 text-center text-ui-sm text-foreground-subtle">
-              {filters.length > 0 || q !== ''
-                ? t('firewall.addresses.noMatch', 'No address matches.')
-                : t('firewall.addresses.empty', 'No address in this period.')}
-            </p>
-          ) : null}
-          {data?.items.map((row) => (
-            <div
-              key={row.remote}
-              className={cn('grid items-center gap-3 border-t border-border px-5 py-3', COLUMNS)}
-            >
-              <span className="flex min-w-0 flex-col gap-1">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-mono text-ui text-foreground" title={row.remote}>
-                    {shortAddress(row.remote)}
-                  </span>
-                  {row.person === null ? null : (
-                    <span className="rounded-pill bg-primary/12 px-2 text-caption text-primary">
-                      {row.person}
-                    </span>
-                  )}
-                </span>
-                <span className="flex min-w-0 items-center gap-1.5 text-caption text-foreground-subtle">
-                  {row.country === null ? null : <CountryCode code={row.country} />}
-                  <span className="truncate">{row.org ?? ''}</span>
-                </span>
-              </span>
-              <span
+      <Loaded query={query} size="page">
+        {({ items, total, nextCursor }) => (
+          <Card edge="lit" className="overflow-x-auto">
+            <div className="min-w-215">
+              <div
                 className={cn(
-                  'inline-flex w-fit items-center gap-1.5 rounded-pill bg-foreground/4 px-2 py-0.5 text-caption',
-                  stateTextClass(row.state),
+                  'grid items-center gap-3 px-5 py-3 font-mono text-label text-foreground-subtle uppercase',
+                  COLUMNS,
                 )}
               >
-                <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
-                {stateLabel(row.state, t)}
-              </span>
-              <span className="truncate text-ui-sm text-foreground-muted">
-                {row.services.map((service) => serviceName(service)).join(', ')}
-              </span>
-              <span className="text-right font-mono text-ui-sm text-foreground">
-                {row.connections.toLocaleString()}
-              </span>
-              <span className="text-right font-mono text-caption text-foreground-muted">
-                {formatBytes(row.bytes)}
-              </span>
-              <span className="text-right text-caption text-foreground-subtle">
-                {relativeTime(row.lastAt)}
-              </span>
-              <button
-                type="button"
-                aria-label={t('firewall.activity.open', 'Open {{address}}', {
-                  address: row.remote,
-                })}
-                onClick={() => {
-                  open(row.remote);
-                }}
-                className="inline-flex size-7 items-center justify-center rounded-full text-foreground-subtle hover:bg-surface-raised hover:text-foreground"
-              >
-                <AppIcon id="chevron-right" className="size-4" />
-              </button>
+                <span>{t('firewall.addresses.address', 'Address')}</span>
+                <span>{t('firewall.addresses.state', 'Status')}</span>
+                <span>{t('firewall.addresses.services', 'Services')}</span>
+                <span className="text-right">
+                  {t('firewall.addresses.connections', 'Connections')}
+                </span>
+                <span className="text-right">{t('firewall.addresses.data', 'Data')}</span>
+                <span className="text-right">{t('firewall.addresses.lastSeen', 'Last seen')}</span>
+                <span />
+              </div>
+              {items.length === 0 ? (
+                <p className="m-0 border-t border-border px-5 py-8 text-center text-ui-sm text-foreground-subtle">
+                  {filters.length > 0 || q !== ''
+                    ? t('firewall.addresses.noMatch', 'No address matches.')
+                    : t('firewall.addresses.empty', 'No address in this period.')}
+                </p>
+              ) : null}
+              {items.map((row) => (
+                <div
+                  key={row.remote}
+                  className={cn(
+                    'grid items-center gap-3 border-t border-border px-5 py-3',
+                    COLUMNS,
+                  )}
+                >
+                  <span className="flex min-w-0 flex-col gap-1">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <span
+                        className="truncate font-mono text-ui text-foreground"
+                        title={row.remote}
+                      >
+                        {shortAddress(row.remote)}
+                      </span>
+                      {row.person === null ? null : (
+                        <span className="rounded-pill bg-primary/12 px-2 text-caption text-primary">
+                          {row.person}
+                        </span>
+                      )}
+                    </span>
+                    <span className="flex min-w-0 items-center gap-1.5 text-caption text-foreground-subtle">
+                      {row.country === null ? null : <CountryCode code={row.country} />}
+                      <span className="truncate">{row.org ?? ''}</span>
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      'inline-flex w-fit items-center gap-1.5 rounded-pill bg-foreground/4 px-2 py-0.5 text-caption',
+                      stateTextClass(row.state),
+                    )}
+                  >
+                    <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+                    {stateLabel(row.state, t)}
+                  </span>
+                  <span className="truncate text-ui-sm text-foreground-muted">
+                    {row.services.map((service) => serviceName(service)).join(', ')}
+                  </span>
+                  <span className="text-right font-mono text-ui-sm text-foreground">
+                    {row.connections.toLocaleString()}
+                  </span>
+                  <span className="text-right font-mono text-caption text-foreground-muted">
+                    {formatBytes(row.bytes)}
+                  </span>
+                  <span className="text-right text-caption text-foreground-subtle">
+                    {relativeTime(row.lastAt)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={t('firewall.activity.open', 'Open {{address}}', {
+                      address: row.remote,
+                    })}
+                    onClick={() => {
+                      open(row.remote);
+                    }}
+                    className="inline-flex size-7 items-center justify-center rounded-full text-foreground-subtle hover:bg-surface-raised hover:text-foreground"
+                  >
+                    <AppIcon id="chevron-right" className="size-4" />
+                  </button>
+                </div>
+              ))}
+              <div className="flex items-center justify-between border-t border-border px-5 py-3 text-caption text-foreground-subtle">
+                <span>
+                  {t(
+                    'firewall.addresses.footer',
+                    '{{from}}–{{to}} of {{total}} · sorted by last seen',
+                    {
+                      from: total === 0 ? 0 : page * PAGE_SIZE + 1,
+                      to: Math.min(total, (page + 1) * PAGE_SIZE),
+                      total,
+                    },
+                  )}
+                </span>
+                <span className="flex gap-1">
+                  <Button
+                    variant="bare"
+                    size="compact"
+                    disabled={page === 0}
+                    onClick={() => {
+                      set({ page: String(page - 1) });
+                    }}
+                  >
+                    {t('firewall.addresses.previous', 'Previous')}
+                  </Button>
+                  <Button
+                    variant="bare"
+                    size="compact"
+                    disabled={nextCursor === null}
+                    onClick={() => {
+                      set({ page: String(page + 1) });
+                    }}
+                  >
+                    {t('firewall.addresses.next', 'Next')}
+                  </Button>
+                </span>
+              </div>
             </div>
-          ))}
-          <div className="flex items-center justify-between border-t border-border px-5 py-3 text-caption text-foreground-subtle">
-            <span>
-              {t(
-                'firewall.addresses.footer',
-                '{{from}}–{{to}} of {{total}} · sorted by last seen',
-                {
-                  from,
-                  to,
-                  total,
-                },
-              )}
-            </span>
-            <span className="flex gap-1">
-              <Button
-                variant="bare"
-                size="compact"
-                disabled={page === 0}
-                onClick={() => {
-                  set({ page: String(page - 1) });
-                }}
-              >
-                {t('firewall.addresses.previous', 'Previous')}
-              </Button>
-              <Button
-                variant="bare"
-                size="compact"
-                disabled={data?.nextCursor === null || data === undefined}
-                onClick={() => {
-                  set({ page: String(page + 1) });
-                }}
-              >
-                {t('firewall.addresses.next', 'Next')}
-              </Button>
-            </span>
-          </div>
-        </div>
-      </Card>
+          </Card>
+        )}
+      </Loaded>
 
       <AddressDialogHost />
     </FirewallFrame>

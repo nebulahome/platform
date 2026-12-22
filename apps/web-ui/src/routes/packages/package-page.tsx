@@ -52,6 +52,7 @@ import { usePackageUpdate } from '@/extensions/use-package-update';
 import { useInstalledPackages } from '@/extensions/use-packages';
 import { text } from '@/i18n/messages';
 import { toMessage, whyFailed } from '@/lib/error-message';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { useTab } from '@/lib/use-tab';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -140,7 +141,7 @@ function RemoveDialog(props: RemoveDialogProps) {
           <Button
             variant="danger"
             isBusy={remove.isPending}
-            disabled={isBlocked || devices.isLoading || preview.isLoading}
+            disabled={isBlocked || isWaiting(devices, preview)}
             onClick={() => {
               remove.mutate();
             }}
@@ -172,7 +173,12 @@ function RemoveDialog(props: RemoveDialogProps) {
                 'Its data and its containers’ data are kept: installing it again picks up where it left off.',
               )}
         </p>
-        <RemovalBody removal={removal} asked={deviceIds} />
+        <RemovalBody
+          removal={removal}
+          // Which devices are its own is read first: without them nothing is asked.
+          preview={devices.data === undefined ? devices : preview}
+          asked={deviceIds}
+        />
         {remove.error === null ? null : <FormMessage>{toMessage(remove.error)}</FormMessage>}
       </div>
     </Modal>
@@ -515,7 +521,7 @@ export function PackagePage() {
                   found={found}
                   newer={newer}
                   hasNewBuild={hasNewBuild}
-                  isOffered={offered !== undefined}
+                  isOffered={available.data === undefined ? null : offered !== undefined}
                   isUpdating={update.isPending}
                   {...(canInstall
                     ? {

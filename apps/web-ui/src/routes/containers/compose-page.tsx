@@ -30,6 +30,7 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { Fact } from '@/components/fact';
+import { Loaded } from '@/components/loaded';
 import {
   CONTAINER_QUERY_KEYS,
   fetchCompose,
@@ -417,7 +418,7 @@ export function ComposePage() {
         isEmpty={false}
       >
         {group === undefined ? (
-          containers.isPending ? null : (
+          containers.data === undefined ? null : (
             <DetailPlaceholder isProblem>
               {t(
                 'containers.compose.noProjectCalled',
@@ -584,15 +585,19 @@ export function ComposePage() {
               </Panel>
             )}
 
-            {isEditable && document.data !== undefined ? (
+            {isEditable && canInstall ? (
               <Panel title={t('containers.compose.composeFile', 'Compose file')}>
                 <div className="p-3">
-                  <YamlEditor
-                    label={t('containers.compose.composeFile', 'Compose file')}
-                    value={document.data.file}
-                    isReadOnly
-                    minHeight="6rem"
-                  />
+                  <Loaded query={document}>
+                    {({ file }) => (
+                      <YamlEditor
+                        label={t('containers.compose.composeFile', 'Compose file')}
+                        value={file}
+                        isReadOnly
+                        minHeight="6rem"
+                      />
+                    )}
+                  </Loaded>
                 </div>
               </Panel>
             ) : null}

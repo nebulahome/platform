@@ -41,9 +41,6 @@ export type MonthViewProps = {
   readonly occurrences: readonly CalendarOccurrence[];
   readonly daysOff: DaysOff;
 
-  /** Whether the occurrences are still being read: the days stay, the lines are placeholders. */
-  readonly isLoading: boolean;
-
   /** Whether the reader may add an event to some calendar: an empty day then starts one. */
   readonly canAdd: boolean;
   readonly onOpen: (occurrence: CalendarOccurrence, anchor: HTMLElement) => void;
@@ -123,7 +120,7 @@ function isWeekend(day: string, book: CalendarBook): boolean {
  */
 export function MonthView(props: MonthViewProps) {
   const { t } = useTranslation();
-  const { book, day, occurrences, daysOff, isLoading, canAdd } = props;
+  const { book, day, occurrences, daysOff, canAdd } = props;
   const { zone, today, now } = book;
   const range = rangeOf('month', day);
   const month = day.slice(0, 7);
@@ -265,26 +262,19 @@ export function MonthView(props: MonthViewProps) {
                       !isInMonth && 'opacity-45',
                     )}
                   >
-                    {isLoading && occurrences.length === 0 ? (
-                      <>
-                        <span className="h-3 w-3/5 rounded-check bg-surface-raised" />
-                        <span className="h-3 w-2/5 rounded-check bg-surface-raised" />
-                      </>
-                    ) : (
-                      shown.map((occurrence) => (
-                        <EventChip
-                          key={occurrence.key}
-                          occurrence={occurrence}
-                          book={book}
-                          isPast={
-                            occurrence.isAllDay
-                              ? lastDayOf(occurrence, zone) < today
-                              : Date.parse(occurrence.endsAt ?? '') < now
-                          }
-                          onOpen={props.onOpen}
-                        />
-                      ))
-                    )}
+                    {shown.map((occurrence) => (
+                      <EventChip
+                        key={occurrence.key}
+                        occurrence={occurrence}
+                        book={book}
+                        isPast={
+                          occurrence.isAllDay
+                            ? lastDayOf(occurrence, zone) < today
+                            : Date.parse(occurrence.endsAt ?? '') < now
+                        }
+                        onOpen={props.onOpen}
+                      />
+                    ))}
                   </div>
 
                   <div className="grow" />

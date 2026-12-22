@@ -2,6 +2,7 @@
  * Today, at the top of the side panel (CAL-Month): the day, whether it is a working day and
  * whether tomorrow is, what is left of it, the bins to put out tonight, and the next long weekend.
  */
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
@@ -88,8 +89,11 @@ function weekNumber(day: string): number {
 export type TodayCardProps = {
   readonly book: CalendarBook;
 
-  /** Every occurrence from today to {@link LOOK_AHEAD_DAYS} on, switched off or not. */
-  readonly occurrences: readonly CalendarOccurrence[];
+  /** Every occurrence from today to {@link LOOK_AHEAD_DAYS} on, switched off or not, once read. */
+  readonly occurrences: readonly CalendarOccurrence[] | undefined;
+
+  /** What stands under the day until then. */
+  readonly wait: ReactNode;
 
   /** Called with an occurrence pressed. */
   readonly onOpen: (occurrence: CalendarOccurrence, anchor: HTMLElement) => void;
@@ -105,6 +109,55 @@ export type TodayCardProps = {
  * @returns The card.
  */
 export function TodayCard(props: TodayCardProps) {
+  const { t } = useTranslation();
+  const { book, occurrences, wait } = props;
+  const { today, now, zone } = book;
+
+  return (
+    <Card
+      as="section"
+      radius="panel"
+      edge="lit"
+      className="flex flex-col gap-3.5 px-4.5 pt-4.5 pb-4"
+      aria-label={t('calendar.today.label', 'Today')}
+    >
+      <div className="flex items-center justify-between">
+        <span className="font-mono text-label text-primary uppercase">
+          {t('calendar.today.label', 'Today')}
+        </span>
+        <span className="font-mono text-caption text-foreground-subtle">
+          {clockText(new Date(now).toISOString(), zone)}
+        </span>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <span className="text-display leading-none font-medium first-letter:uppercase">
+          {weekdayWords(today)} {Number(today.slice(8, 10))}
+        </span>
+        <span className="text-ui text-foreground-muted first-letter:uppercase">
+          {t('calendar.today.monthWeek', '{{month}} · week {{week}}', {
+            month: dateTimeFormat({ month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+              Date.parse(`${today}T12:00:00Z`),
+            ),
+            week: weekNumber(today),
+          })}
+        </span>
+      </div>
+
+      {occurrences === undefined ? wait : <TodayAhead {...props} occurrences={occurrences} />}
+    </Card>
+  );
+}
+
+/**
+ * Renders what the day holds: whether it is a working one, what is left of it, and what comes next.
+ *
+ * @param props - See {@link TodayCardProps}, with the occurrences read.
+ * @returns The card, under the day.
+ */
+function TodayAhead(
+  props: TodayCardProps & { readonly occurrences: readonly CalendarOccurrence[] },
+) {
   const { t } = useTranslation();
   const { book, occurrences, onOpen, onShowDay } = props;
   const { today, now, zone } = book;
@@ -141,36 +194,7 @@ export function TodayCard(props: TodayCardProps) {
   const isWorkingTomorrow = isWorking(tomorrow);
 
   return (
-    <Card
-      as="section"
-      radius="panel"
-      edge="lit"
-      className="flex flex-col gap-3.5 px-4.5 pt-4.5 pb-4"
-      aria-label={t('calendar.today.label', 'Today')}
-    >
-      <div className="flex items-center justify-between">
-        <span className="font-mono text-label text-primary uppercase">
-          {t('calendar.today.label', 'Today')}
-        </span>
-        <span className="font-mono text-caption text-foreground-subtle">
-          {clockText(new Date(now).toISOString(), zone)}
-        </span>
-      </div>
-
-      <div className="flex flex-col gap-1">
-        <span className="text-display leading-none font-medium first-letter:uppercase">
-          {weekdayWords(today)} {Number(today.slice(8, 10))}
-        </span>
-        <span className="text-ui text-foreground-muted first-letter:uppercase">
-          {t('calendar.today.monthWeek', '{{month}} · week {{week}}', {
-            month: dateTimeFormat({ month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-              Date.parse(`${today}T12:00:00Z`),
-            ),
-            week: weekNumber(today),
-          })}
-        </span>
-      </div>
-
+    <>
       <div className="flex flex-wrap gap-1.5">
         <span
           className={cn(
@@ -310,6 +334,6 @@ export function TodayCard(props: TodayCardProps) {
           <AppIcon id="chevron-right" size={14} className="shrink-0 text-foreground-subtle" />
         </button>
       )}
-    </Card>
+    </>
   );
 }

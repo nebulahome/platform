@@ -135,12 +135,7 @@ export function CalendarSettingsPage() {
 
         {tab === 'share' && canManage ? (
           <TabPanel idPrefix="calendar-settings" id="share">
-            <ShareTab
-              calendars={list}
-              feeds={feeds.data}
-              isLinking={isLinking}
-              onLink={setLinking}
-            />
+            <ShareTab calendars={list} feeds={feeds} isLinking={isLinking} onLink={setLinking} />
           </TabPanel>
         ) : null}
       </div>

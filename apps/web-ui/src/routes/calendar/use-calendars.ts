@@ -21,6 +21,7 @@ import {
 import { useNow } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { BROWSER_ZONE } from '@/lib/time-zones';
 import { fetchAutomationHouse, LIBRARY_QUERY_KEYS } from '@/library/api';
@@ -83,12 +84,13 @@ export function useCalendars() {
  * Gathers what the page draws with.
  *
  * @param iconIds - The icons the occurrences on screen carry, beside the calendars' and models'.
- * @returns The book, and whether the calendars are still being read.
+ * @returns The book, the read of the calendars it cannot do without, and whether it is still being
+ *   put together.
  */
 export function useCalendarBook(iconIds: readonly (string | null)[]): {
   readonly book: CalendarBook;
-  readonly isPending: boolean;
-  readonly error: Error | null;
+  readonly calendars: ReturnType<typeof useCalendars>;
+  readonly isWaiting: boolean;
 } {
   const can = useSession((state) => state.can);
   const calendars = useCalendars();
@@ -139,7 +141,11 @@ export function useCalendarBook(iconIds: readonly (string | null)[]): {
     [list, icons, zone, house.data?.position, weekend, hiddenIds, now],
   );
 
-  return { book, isPending: calendars.isPending, error: calendars.error };
+  return {
+    book,
+    calendars,
+    isWaiting: isWaiting(calendars, house, settings),
+  };
 }
 
 /** How an occurrence is drawn: its calendar, its model, its colour and its icon. */

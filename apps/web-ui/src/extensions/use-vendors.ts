@@ -10,6 +10,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { IntegrationVendorView } from '@nebulahome/contracts';
 
 import { useSession } from '@/auth/session-store';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchVendors, LIBRARY_QUERY_KEYS } from '@/library/api';
 
@@ -45,6 +46,6 @@ export function useInstalledVendors(isWanted: boolean): InstalledVendors {
   return {
     vendors: query.data ?? NO_VENDORS,
     canRead,
-    isPending: canRead && isWanted && query.isPending,
+    isPending: isWaiting(query),
   };
 }

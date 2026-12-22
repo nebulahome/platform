@@ -48,6 +48,19 @@ describe('the health strip of a package', () => {
     ).toMatchObject({ tone: 'warning', value: '1 not running' });
   });
 
+  it('says neither of what has not been read', () => {
+    const mqtt = { kind: 'package' as const, id: 'mqtt', name: 'MQTT' };
+
+    expect(packageNeedsHealth(detail({ dependsOn: [mqtt] }), [])).toEqual({
+      tone: 'neutral',
+      value: 'MQTT',
+      detail: '',
+    });
+    expect(
+      packageUpdatesHealth(detail({ version: '1.0.0' }), undefined, false, null),
+    ).toMatchObject({ tone: 'neutral', value: 'v1.0.0', detail: 'Installed' });
+  });
+
   it('counts who waits for it while it does not run', () => {
     const user = { kind: 'vendor' as const, id: 'zigbee2mqtt', name: 'Zigbee2MQTT' };
 

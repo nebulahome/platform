@@ -7,7 +7,7 @@
  * says its last value, its average and its peak over the window shown.
  */
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { ContainerDetail } from '@nebulahome/contracts';
@@ -15,6 +15,7 @@ import { Card, Section, Segmented } from '@nebulahome/ui';
 
 import { useSession } from '@/auth/session-store';
 import { LiveAreaChart } from '@/components/live-area-chart';
+import { Loaded } from '@/components/loaded';
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
 import { formatBytes, formatPercent } from '@/lib/format-bytes';
 import { signalled } from '@/lib/signalled';
@@ -66,14 +67,28 @@ function spread(points: readonly Point[]): string | null {
   );
 }
 
+/** One measure over the window shown. */
+type Readings = {
+  /** Its points, once read. */
+  readonly points: readonly Point[] | undefined;
+
+  /** What stands in the chart's place until then: the wait, or why it failed. */
+  readonly wait: ReactNode;
+};
+
 /**
- * Reads one of the container's entities over a window, for an hour or a day.
+ * One measure over a window: the samples for 15 minutes, the entity's readings for an hour or a day.
  *
  * @param entityId - The entity, when the container has one.
  * @param range - The window.
- * @returns Its readings as chart points, or null while the window is the samples'.
+ * @param samples - The supervisor's own samples.
+ * @returns See {@link Readings}.
  */
-function useReadings(entityId: string | undefined, range: UsageRange): readonly Point[] | null {
+function useReadings(
+  entityId: string | undefined,
+  range: UsageRange,
+  samples: readonly Point[],
+): Readings {
   const query = useQuery({
     queryKey: [...LIBRARY_QUERY_KEYS.history, entityId ?? '', 'usage', range],
     enabled: entityId !== undefined && range !== '15m',
@@ -100,18 +115,25 @@ function useReadings(entityId: string | undefined, range: UsageRange): readonly 
   });
 
   if (range === '15m') {
-    return null;
+    return { points: samples, wait: null };
   }
 
-  return (query.data ?? []).map((point) => ({ at: point.time.getTime(), value: point.value }));
+  return {
+    points: query.data?.map((point) => ({ at: point.time.getTime(), value: point.value })),
+    // The two charts wait side by side, each in its place: the values over them stay.
+    wait: (
+      <Loaded query={query} size="line" className="flex h-full justify-center">
+        {() => null}
+      </Loaded>
+    ),
+  };
 }
 
 /** What one chart needs. */
-type ChartProps = {
+type ChartProps = Readings & {
   readonly title: string;
   readonly value: string;
   readonly meta: string | null;
-  readonly points: readonly Point[];
   readonly color: string;
   readonly dotClass: string;
 };
@@ -123,7 +145,7 @@ type ChartProps = {
  * @returns The chart.
  */
 function UsageChart(props: ChartProps) {
-  const { title, value, meta, points, color, dotClass } = props;
+  const { title, value, meta, points, wait, color, dotClass } = props;
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
@@ -135,12 +157,16 @@ function UsageChart(props: ChartProps) {
         )}
       </div>
       <div className="h-28">
-        <LiveAreaChart
-          data={points.map((point) => ({ at: point.at, value: point.value }))}
-          series={[{ key: 'value', label: title, color, dotClass }]}
-          domain={[0, 100]}
-          formatValue={(reading) => formatPercent(reading)}
-        />
+        {points === undefined ? (
+          wait
+        ) : (
+          <LiveAreaChart
+            data={points.map((point) => ({ at: point.at, value: point.value }))}
+            series={[{ key: 'value', label: title, color, dotClass }]}
+            domain={[0, 100]}
+            formatValue={(reading) => formatPercent(reading)}
+          />
+        )}
       </div>
     </div>
   );
@@ -172,21 +198,23 @@ export function ContainerUsage(props: ContainerUsageProps) {
     devices.data?.find((device) => device.id === container.deviceId)?.entityIds ?? [];
   const cpuEntity = entityIds.find((id) => id.endsWith('_cpu_usage'));
   const memoryEntity = entityIds.find((id) => id.endsWith('_memory_usage'));
-  const cpuReadings = useReadings(cpuEntity, range);
-  const memoryReadings = useReadings(memoryEntity, range);
   const latest = container.samples.at(-1);
-  const cpu: readonly Point[] =
-    cpuReadings ??
-    container.samples.map((sample) => ({ at: sample.at.getTime(), value: sample.cpuPercent }));
-  const memory: readonly Point[] =
-    memoryReadings ??
+  const cpu = useReadings(
+    cpuEntity,
+    range,
+    container.samples.map((sample) => ({ at: sample.at.getTime(), value: sample.cpuPercent })),
+  );
+  const memory = useReadings(
+    memoryEntity,
+    range,
     container.samples.map((sample) => ({
       at: sample.at.getTime(),
       value:
         sample.memoryLimitBytes === 0
           ? null
           : (sample.memoryUsedBytes / sample.memoryLimitBytes) * 100,
-    }));
+    })),
+  );
   const hasLongerWindows = cpuEntity !== undefined && memoryEntity !== undefined;
 
   return (
@@ -212,8 +240,8 @@ export function ContainerUsage(props: ContainerUsageProps) {
         <UsageChart
           title={t('containers.containerUsage.processor', 'Processor')}
           value={formatPercent(latest?.cpuPercent ?? null)}
-          meta={spread(cpu)}
-          points={cpu}
+          meta={spread(cpu.points ?? [])}
+          {...cpu}
           color="var(--color-cyan)"
           dotClass="bg-cyan"
         />
@@ -222,10 +250,10 @@ export function ContainerUsage(props: ContainerUsageProps) {
           value={latest === undefined ? '—' : formatBytes(latest.memoryUsedBytes)}
           meta={
             latest === undefined || latest.memoryLimitBytes === 0
-              ? spread(memory)
+              ? spread(memory.points ?? [])
               : `of ${formatBytes(latest.memoryLimitBytes)}`
           }
-          points={memory}
+          {...memory}
           color="var(--color-violet)"
           dotClass="bg-violet"
         />

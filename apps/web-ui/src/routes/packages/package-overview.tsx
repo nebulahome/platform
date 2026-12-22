@@ -18,6 +18,7 @@ import {
   HealthCard,
   HealthStrip,
   ListRow,
+  Loading,
   Pill,
   RowList,
   Section,
@@ -34,6 +35,7 @@ import {
 import { useInstalledPackages } from '@/extensions/use-packages';
 import { defineMessage, type Message, text } from '@/i18n/messages';
 import { absoluteTime } from '@/lib/format-time';
+import { isWaiting } from '@/lib/is-waiting';
 import { signalled } from '@/lib/signalled';
 import { fetchDevices, LIBRARY_QUERY_KEYS } from '@/library/api';
 import { ContainerBadges } from '@/routes/containers/container-parts';
@@ -75,8 +77,8 @@ export type PackageOverviewProps = {
   /** Whether the local folder holds another build of this version. */
   readonly hasNewBuild: boolean;
 
-  /** Whether the index or the folder offers this package at all. */
-  readonly isOffered: boolean;
+  /** Whether the index or the folder offers this package at all; null while that is not known. */
+  readonly isOffered: boolean | null;
 
   /** Updates or reinstalls it, for who may install; absent otherwise. */
   readonly onUpdate?: () => void;
@@ -100,7 +102,7 @@ export function PackageOverview(props: PackageOverviewProps) {
 
   const { found, newer, hasNewBuild, isOffered, onUpdate, isUpdating, onOpenLog } = props;
   const can = useSession((state) => state.can);
-  const { packages } = useInstalledPackages();
+  const { packages, isPending } = useInstalledPackages();
   const runtime = packageRuntimeHealth(found);
   const needs = packageNeedsHealth(found, packages);
   const usedBy = packageUsedByHealth(found);
@@ -129,6 +131,11 @@ export function PackageOverview(props: PackageOverviewProps) {
   const background = found.ui?.background ?? null;
   const hasProvides =
     ownDevices.length + ownContainers.length + cards.length > 0 || background !== null;
+
+  // All of it at once, so that what it provides does not arrive late and push the rest down.
+  if (isPending || isWaiting(devices, containers)) {
+    return <Loading size="page" />;
+  }
 
   return (
     <div className="flex flex-col gap-8">

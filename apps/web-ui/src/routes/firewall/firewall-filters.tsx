@@ -109,7 +109,7 @@ function ofAll(
  * @param props.filters - What narrows the page.
  * @param props.onFilters - Changes them.
  * @param props.summary - The narrowed period, for "N of M".
- * @param props.all - The whole period: the facets and their counts.
+ * @param props.all - The whole period: the facets and their counts. Countries and services are facets once it is read.
  * @returns The control.
  */
 export function FirewallFilterSheet(props: {
@@ -194,56 +194,60 @@ export function FirewallFilterSheet(props: {
           ))}
         </div>
       </Facet>
-      <PickFacet
-        title={t('firewall.filter.country', 'Country')}
-        options={countries}
-        chosen={filters.country}
-        onToggle={(value, isChecked) => {
-          onFilters({ country: toggled(filters.country, value, isChecked) });
-        }}
-        isOpen={isCountryOpen}
-        onOpenChange={setCountryOpen}
-        searchPlaceholder={t('firewall.filter.findCountry', 'Find a country')}
-        manyLabel={(count) =>
-          t('firewall.filter.countries', {
-            count,
-            defaultValue_one: '{{count}} country',
-            defaultValue_other: '{{count}} countries',
-          })
-        }
-        totalLabel={(count) =>
-          t('firewall.filter.countriesTotal', {
-            count,
-            defaultValue_one: '{{count}} country · the ticked ones on top',
-            defaultValue_other: '{{count}} countries · the ticked ones on top',
-          })
-        }
-      />
-      <PickFacet
-        title={t('firewall.filter.service', 'Service')}
-        options={services}
-        chosen={filters.service}
-        onToggle={(value, isChecked) => {
-          onFilters({ service: toggled(filters.service, value, isChecked) });
-        }}
-        isOpen={isServiceOpen}
-        onOpenChange={setServiceOpen}
-        searchPlaceholder={t('firewall.filter.findService', 'Find a service')}
-        manyLabel={(count) =>
-          t('firewall.filter.services', {
-            count,
-            defaultValue_one: '{{count}} service',
-            defaultValue_other: '{{count}} services',
-          })
-        }
-        totalLabel={(count) =>
-          t('firewall.filter.servicesTotal', {
-            count,
-            defaultValue_one: '{{count}} service · the ticked ones on top',
-            defaultValue_other: '{{count}} services · the ticked ones on top',
-          })
-        }
-      />
+      {all === undefined ? null : (
+        <PickFacet
+          title={t('firewall.filter.country', 'Country')}
+          options={countries}
+          chosen={filters.country}
+          onToggle={(value, isChecked) => {
+            onFilters({ country: toggled(filters.country, value, isChecked) });
+          }}
+          isOpen={isCountryOpen}
+          onOpenChange={setCountryOpen}
+          searchPlaceholder={t('firewall.filter.findCountry', 'Find a country')}
+          manyLabel={(count) =>
+            t('firewall.filter.countries', {
+              count,
+              defaultValue_one: '{{count}} country',
+              defaultValue_other: '{{count}} countries',
+            })
+          }
+          totalLabel={(count) =>
+            t('firewall.filter.countriesTotal', {
+              count,
+              defaultValue_one: '{{count}} country · the ticked ones on top',
+              defaultValue_other: '{{count}} countries · the ticked ones on top',
+            })
+          }
+        />
+      )}
+      {all === undefined ? null : (
+        <PickFacet
+          title={t('firewall.filter.service', 'Service')}
+          options={services}
+          chosen={filters.service}
+          onToggle={(value, isChecked) => {
+            onFilters({ service: toggled(filters.service, value, isChecked) });
+          }}
+          isOpen={isServiceOpen}
+          onOpenChange={setServiceOpen}
+          searchPlaceholder={t('firewall.filter.findService', 'Find a service')}
+          manyLabel={(count) =>
+            t('firewall.filter.services', {
+              count,
+              defaultValue_one: '{{count}} service',
+              defaultValue_other: '{{count}} services',
+            })
+          }
+          totalLabel={(count) =>
+            t('firewall.filter.servicesTotal', {
+              count,
+              defaultValue_one: '{{count}} service · the ticked ones on top',
+              defaultValue_other: '{{count}} services · the ticked ones on top',
+            })
+          }
+        />
+      )}
       <Facet
         title={t('firewall.filter.who', 'Who')}
         aside={t('firewall.filter.whoNote', 'by the addresses they used')}
