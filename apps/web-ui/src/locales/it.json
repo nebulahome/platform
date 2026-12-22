@@ -10637,6 +10637,9 @@
       "unlink": "Scollega",
       "unlinkNamed": "Scollega: {{transports}}"
     },
+    "loading": {
+      "label": "Caricamento…"
+    },
     "modal": {
       "close": "Chiudi"
     },

@@ -58,6 +58,7 @@ import {
   laneClass,
   Kbd,
   ListRow,
+  Loading,
   MenuButton,
   Modal,
   ModalMark,
@@ -83,6 +84,7 @@ import {
   Slider,
   Snippet,
   SortHeader,
+  Spinner,
   StatusFacet,
   Stepper,
   Switch,
@@ -631,6 +633,49 @@ function Section(props: SectionProps) {
       </div>
       <div className="flex flex-wrap items-start gap-4">{children}</div>
     </section>
+  );
+}
+
+/**
+ * A page being read for a second and a half, as often as asked: nothing at first, then the mark,
+ * then the page.
+ *
+ * @returns The sample.
+ */
+function WaitSample() {
+  const [reads, setReads] = useState(1);
+  const [done, setDone] = useState(0);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDone(reads);
+    }, 1500);
+
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [reads]);
+
+  return (
+    <div className="flex h-96 w-full max-w-2xl flex-col gap-5 rounded-card border border-border bg-canvas p-6">
+      <div className="flex items-center justify-between">
+        <span className="text-headline-sm font-medium">Devices</span>
+        <Button
+          variant="ghost"
+          size="compact"
+          onClick={() => {
+            setReads(reads + 1);
+          }}
+        >
+          Read again
+        </Button>
+      </div>
+      {done === reads ? (
+        <p className="text-ui text-foreground-muted">12 devices.</p>
+      ) : (
+        <Loading key={reads} size="page" />
+      )}
+    </div>
   );
 }
 
@@ -1667,6 +1712,38 @@ function Gallery() {
               </ChoiceCard>
             </ChoiceCards>
             <Snippet code={'devices:\n  - /dev/ttyUSB0:/dev/ttyUSB0'} />
+          </div>
+        </Section>
+
+        <Section
+          title="Waiting"
+          note="Content being read: the mark, after 200 ms, one in a view, with words only when they say something. A command under way: the arrow, in the colour of its text."
+        >
+          <WaitSample />
+          <div className="flex w-72 flex-col gap-3">
+            <div className="rounded-card border border-border bg-surface">
+              <Loading />
+            </div>
+            <div className="rounded-card border border-border bg-surface">
+              <Loading label="Asking Docker Hub…" />
+            </div>
+          </div>
+          <div className="flex w-72 flex-col gap-3">
+            <div className="rounded-card border border-border bg-surface px-4 py-3">
+              <Loading size="line" label="Reading what the image declares…" />
+            </div>
+            <div className="flex h-24 rounded-card border border-border bg-surface">
+              <Loading size="line" className="grow justify-center" />
+            </div>
+            <span className="flex items-center gap-4 text-ui-sm text-foreground-muted">
+              <span className="flex items-center gap-2">
+                <Spinner />
+                Sending
+              </span>
+              <Spinner size={16} className="text-cyan" />
+              <Spinner size={22} className="text-lamp" />
+              <Spinner size={48} strokeWidth={1.6} className="text-primary" label="Sending" />
+            </span>
           </div>
         </Section>
 
