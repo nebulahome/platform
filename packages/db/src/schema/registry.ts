@@ -833,6 +833,11 @@ export const aliases = registrySchema.table(
     parts: jsonb('parts')
       .notNull()
       .default(sql`'{}'::jsonb`),
+
+    /** What the Stored parts hold: `core` writes it with every command, a save only fits it. */
+    storedValues: jsonb('stored_values')
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     code: text('code').notNull().default(''),
     memory: jsonb('memory')
       .notNull()
