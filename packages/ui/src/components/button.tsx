@@ -16,6 +16,8 @@ import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
 
 import { cn } from '../lib/cn.js';
 
+import { Spinner } from './spinner.js';
+
 const button = cva(
   'press inline-flex shrink-0 items-center justify-center gap-2 rounded-pill border ' +
     'border-transparent font-medium whitespace-nowrap ' +
@@ -164,12 +166,7 @@ export function Button(props: ButtonProps) {
       )}
       {...rest}
     >
-      {isBusy ? (
-        <span
-          aria-hidden="true"
-          className="size-4 animate-spin rounded-full border-2 border-current border-t-transparent"
-        />
-      ) : null}
+      {isBusy ? <Spinner size={16} strokeWidth={2.2} /> : null}
       {children}
     </button>
   );
