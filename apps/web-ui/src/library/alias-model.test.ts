@@ -8,14 +8,7 @@ import { aliasType } from '@nebulahome/contracts';
 
 import { NO_AREA } from '@/lib/area-tree';
 import { NO_READING } from '@/library/entity-reading';
-import {
-  GUEST_MODE,
-  HOUSE_TEMPERATURE,
-  listItemOf,
-  SAMPLE_ALIASES,
-  THERMOSTAT,
-  WASHER,
-} from '@/testing/alias-samples';
+import { listItemOf, SAMPLE_ALIASES, THERMOSTAT, WASHER } from '@/testing/alias-samples';
 
 import {
   ALIAS_LIST_CODEC,
@@ -23,12 +16,15 @@ import {
   aliasFacetCount,
   formatPartValue,
   groupAliases,
+  pageOfGroups,
+  pageOfRow,
+  unfoldedCount,
+  type AliasGroup,
   matchesAliasList,
   OPEN_ALIAS_LIST_FILTER,
   partValueOf,
   searchTypes,
   sortAliasLines,
-  sourceChip,
 } from './alias-model';
 
 const items = SAMPLE_ALIASES.map(listItemOf);
@@ -101,21 +97,6 @@ describe('a part in a state', () => {
   });
 });
 
-describe('where a part comes from', () => {
-  it('names each source as its chip shows it', () => {
-    const name = (entityId: string): string => `Name of ${entityId}`;
-
-    expect(sourceChip({ from: 'stored', value: 1 }, name).text).toBe('Stored');
-    expect(sourceChip({ from: 'code', function: 'action' }, name)).toMatchObject({
-      text: 'action()',
-      isMono: true,
-    });
-    expect(sourceChip(HOUSE_TEMPERATURE.parts['value'] ?? { from: 'stored' }, name).text).toBe(
-      'Entities · average of 3',
-    );
-  });
-});
-
 describe('the list', () => {
   it('keeps the aliases doing as ticked, any of them', () => {
     const shown = items.filter((item) =>
@@ -157,23 +138,48 @@ describe('the list', () => {
     expect(searched.map((item) => item.name)).toEqual([WASHER.name]);
   });
 
-  it('groups by type in the types’ order, each in the order given', () => {
-    const groups = groupAliases(items);
+  it('puts what needs a look first, then family by family, or room by room', () => {
+    const lines = items.map((item) => ({ item, value: '' }));
+    const byFamily = groupAliases(lines, 'family');
+    const byRoom = groupAliases(lines, 'room');
 
-    expect(groups.map((group) => group.type.id)).toEqual([
-      'sensor',
-      'binary_sensor',
-      'switch',
-      'light',
-      'thermostat',
+    expect(byFamily.map((group) => group.key)).toEqual(['need', 'readings', 'controls', 'climate']);
+    expect(names(byFamily[0]?.lines ?? []).sort()).toEqual(['Garage power', 'Washing done']);
+    expect(names(byFamily[2]?.lines ?? []).sort()).toEqual(['Downstairs lights', 'Guest mode']);
+    expect(byRoom.map((group) => group.label)).toEqual([
+      'Need a look',
+      'Downstairs',
+      'Living room',
+      'Whole house',
     ]);
-    expect(groups[0]?.items.map((item) => item.name)).toEqual([
-      'House temperature',
-      'Garage power',
-    ]);
-    expect(groups.find((group) => group.type.id === 'switch')?.items).toEqual([
-      listItemOf(GUEST_MODE),
-    ]);
+    expect(groupAliases(lines, 'none')).toHaveLength(1);
+    expect(groupAliases([], 'none')).toEqual([]);
+  });
+
+  it('cuts the groups into pages: one that goes on says so, a folded one takes no room', () => {
+    const groupOf = (key: string, count: number): AliasGroup<number> => ({
+      key,
+      label: key,
+      icon: 'sigma',
+      lines: Array.from({ length: count }, (unused, index) => index),
+    });
+    const groups = [groupOf('a', 3), groupOf('b', 4), groupOf('c', 1)];
+    const open = new Set<string>();
+    const said = (folded: ReadonlySet<string>, page: number) =>
+      pageOfGroups(groups, folded, page, 5).map(
+        (group) => `${group.key}${String(group.shown.length)}${group.isContinued ? '+' : ''}`,
+      );
+
+    expect(said(open, 1)).toEqual(['a3', 'b2']);
+    expect(said(open, 2)).toEqual(['b2+', 'c1']);
+    expect(unfoldedCount(groups, new Set(['b']))).toBe(4);
+    expect(said(new Set(['b']), 1)).toEqual(['a3', 'b0', 'c1']);
+    // Folded after the last row, it is on the last page there is.
+    expect(said(new Set(['c']), 2)).toEqual(['b2+', 'c0']);
+    expect(pageOfGroups([groupOf('a', 5), groupOf('b', 2)], new Set(['b']), 1, 5)).toHaveLength(2);
+
+    expect(pageOfRow(groups, open, 5, (line) => line === 3)).toEqual({ page: 2, group: 'b' });
+    expect(pageOfRow(groups, open, 5, (line) => line === 9)).toBeNull();
   });
 
   it('sorts by name, either way', () => {

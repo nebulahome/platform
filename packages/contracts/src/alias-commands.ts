@@ -11,7 +11,7 @@ import type { CapabilityName } from './capabilities.js';
 /**
  * The fields each command sets, by capability: the parts a command touches are those holding
  * these fields. A command with none (a press, a skip) touches the capability's first part, which
- * stands for the whole of it.
+ * stands for the whole of it. A reading takes `set_value` only on an alias, which can store one.
  */
 export const COMMAND_FIELDS: Readonly<
   Partial<Record<CapabilityName, Readonly<Record<string, readonly string[]>>>>
@@ -81,6 +81,9 @@ export const COMMAND_FIELDS: Readonly<
   select: { select_option: ['option'] },
   number: { set_value: ['value'] },
   sensor_text: { set_value: ['value'] },
+  sensor_numeric: { set_value: ['value'] },
+  sensor_binary: { set_value: ['isOn'] },
+  location: { set_value: ['zone'] },
   time_of_day: { set_value: ['value'] },
   date: { set_value: ['value'] },
   datetime: { set_value: ['value'] },
@@ -99,7 +102,8 @@ export const COMMAND_FIELDS: Readonly<
  * @param parts - The parts it has.
  * @param capability - The capability commanded.
  * @param command - The command's name.
- * @returns The parts, by definition; for a custom command, every part it has.
+ * @returns The parts, by definition; for a custom command, every part it has. None when the
+ * alias lacks what the command sets.
  */
 export function partsTouchedBy(
   defs: readonly AliasPartDef[],
@@ -114,16 +118,17 @@ export function partsTouchedBy(
   }
 
   const fields = COMMAND_FIELDS[capability]?.[command] ?? [];
-  const touched = own.filter((def) => def.fields.some((field) => fields.includes(field)));
 
-  return touched.length > 0 ? touched : own.slice(0, 1);
+  return fields.length === 0
+    ? own.slice(0, 1)
+    : own.filter((def) => def.fields.some((field) => fields.includes(field)));
 }
 
 /**
  * The commands that reach a part: the ones an action of that part can answer to.
  *
  * A custom part takes its package's commands, which reach every part at once: it has none of its
- * own to answer to.
+ * own to answer to. A toggle is not listed: an alias resolves it to the on or off it amounts to.
  *
  * @param defs - The alias's parts.
  * @param parts - The parts it has.
@@ -141,7 +146,9 @@ export function partCommands(
     return [];
   }
 
-  return Object.keys(COMMAND_FIELDS[def.capability] ?? {}).filter((command) =>
-    partsTouchedBy(defs, parts, def.capability, command).some((touched) => touched.key === key),
+  return Object.keys(COMMAND_FIELDS[def.capability] ?? {}).filter(
+    (command) =>
+      command !== 'toggle' &&
+      partsTouchedBy(defs, parts, def.capability, command).some((touched) => touched.key === key),
   );
 }

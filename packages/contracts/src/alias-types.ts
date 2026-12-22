@@ -161,8 +161,15 @@ export type AliasPartDef = {
   readonly group?: string;
 };
 
-/** Where a type is filed in the picker. */
-export const ALIAS_TYPE_GROUPS = ['readings', 'controls', 'climate', 'media'] as const;
+/** The families of types, as the list of aliases and the type picker show them. */
+export const ALIAS_TYPE_GROUPS = [
+  'readings',
+  'controls',
+  'climate',
+  'dates',
+  'media',
+  'robots',
+] as const;
 
 /** Where a type is filed in the picker. */
 export type AliasTypeGroup = (typeof ALIAS_TYPE_GROUPS)[number];
@@ -800,7 +807,7 @@ export const ALIAS_TYPES: readonly AliasTypeDef[] = [
   {
     id: 'time_of_day',
     domain: 'time',
-    group: 'controls',
+    group: 'dates',
     label: 'Time',
     plural: 'Times',
     icon: 'clock',
@@ -824,7 +831,7 @@ export const ALIAS_TYPES: readonly AliasTypeDef[] = [
   {
     id: 'date',
     domain: 'time',
-    group: 'controls',
+    group: 'dates',
     label: 'Date',
     plural: 'Dates',
     icon: 'calendar',
@@ -848,7 +855,7 @@ export const ALIAS_TYPES: readonly AliasTypeDef[] = [
   {
     id: 'datetime',
     domain: 'time',
-    group: 'controls',
+    group: 'dates',
     label: 'Date and time',
     plural: 'Dates and times',
     icon: 'calendar-clock',
@@ -1320,7 +1327,7 @@ export const ALIAS_TYPES: readonly AliasTypeDef[] = [
   {
     id: 'vacuum',
     domain: 'vacuum',
-    group: 'media',
+    group: 'robots',
     label: 'Vacuum',
     plural: 'Vacuums',
     icon: 'circle',
@@ -1399,7 +1406,7 @@ export const ALIAS_TYPES: readonly AliasTypeDef[] = [
   {
     id: 'lawn_mower',
     domain: 'lawn_mower',
-    group: 'media',
+    group: 'robots',
     label: 'Lawn mower',
     plural: 'Lawn mowers',
     icon: 'leaf',
@@ -1433,7 +1440,7 @@ export const ALIAS_TYPES: readonly AliasTypeDef[] = [
   {
     id: 'update',
     domain: 'update',
-    group: 'media',
+    group: 'robots',
     label: 'Update',
     plural: 'Updates',
     icon: 'download',
@@ -1521,7 +1528,7 @@ export const ALIAS_TYPES: readonly AliasTypeDef[] = [
   {
     id: 'custom',
     domain: 'custom',
-    group: 'media',
+    group: 'robots',
     label: 'Custom',
     plural: 'Custom',
     icon: 'puzzle',

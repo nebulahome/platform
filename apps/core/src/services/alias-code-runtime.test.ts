@@ -52,6 +52,7 @@ function aliasOf(code: string, memory: JsonObject = {}): AliasDefinition {
     defs: aliasTypeParts(type),
     customType: null,
     parts: { value: config },
+    values: {},
     code,
     memory,
     display: { deviceClass: null, unit: null, precision: null },

@@ -10,6 +10,7 @@
  * panel and the tree say the same thing.
  */
 import {
+  isParamFormula,
   type CapabilityName,
   type CapabilityState,
   type CommandStep,
@@ -1125,7 +1126,11 @@ export function fitParams(step: CommandStep): CommandStep {
     Object.entries(step.params).filter(([key]) => key === 'command' || keep.includes(key)),
   );
 
-  if (params['command'] === 'set_volume' && typeof params['volume'] !== 'number') {
+  if (
+    params['command'] === 'set_volume' &&
+    typeof params['volume'] !== 'number' &&
+    !isParamFormula(params['volume'])
+  ) {
     params['volume'] = 30;
   }
 
@@ -1304,6 +1309,19 @@ export function cardWords(
 ): CardWords {
   const { entity, state, timeZone } = context;
   const command = word(params['command']);
+  const formulas = Object.values(params).filter(isParamFormula);
+
+  if (formulas.length > 0) {
+    // Worked out as an alias's action runs: the formula is what there is to say.
+    const plain = Object.fromEntries(
+      Object.entries(params).map(([name, value]) => [name, isParamFormula(value) ? 0 : value]),
+    );
+
+    return {
+      noun: cardWords(key, plain, context).noun,
+      value: formulas.map((each) => each.formula).join(' · '),
+    };
+  }
 
   /**
    * Words with a noun before the value.

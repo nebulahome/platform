@@ -6,6 +6,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json --noEmit && vite build && tsx scripts/precompress.ts",
     "dev": "vite --host",
+    "preview:alias": "vite --open /alias-lab.html",
     "preview:entity": "vite --open /entity-lab.html",
     "preview:automation": "vite --open /automation-lab.html",
     "preview:scene": "vite --open /scene-lab.html",

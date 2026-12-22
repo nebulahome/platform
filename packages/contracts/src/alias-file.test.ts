@@ -13,7 +13,7 @@ import {
 
 const THERMOSTAT: AliasFileEntry = aliasFileSchema.parse({
   format: 'nebula-home/aliases',
-  version: 1,
+  version: 2,
   aliases: [
     {
       key: 'living_room_thermostat',
@@ -22,8 +22,8 @@ const THERMOSTAT: AliasFileEntry = aliasFileSchema.parse({
       area: 'living_room',
       device: { device: 'Living room heater' },
       parts: {
-        target_temperature: { from: 'stored', value: 21, min: 5, max: 30, step: 0.5 },
-        mode: { from: 'stored', value: 'heat', offered: ['off', 'heat'] },
+        target_temperature: { from: 'stored', min: 5, max: 30, step: 0.5 },
+        mode: { from: 'stored', offered: ['off', 'heat'] },
         action: { from: 'code', function: 'action' },
         current_temperature: { from: 'entity', entity: 'sensor.living_room_temperature' },
         humidity: {
@@ -31,6 +31,7 @@ const THERMOSTAT: AliasFileEntry = aliasFileSchema.parse({
           formula: 'avg(sensor.lr_humidity, sensor.purifier_humidity)',
         },
       },
+      values: { target_temperature: 21, mode: 'heat' },
       code: ['def action():', '    return "idle"'],
     },
   ],
@@ -53,7 +54,9 @@ describe('aliases file', () => {
 
     const wrongParts = readAliasFile(
       JSON.stringify(
-        aliasesFile([{ ...THERMOSTAT, parts: { mode: { from: 'stored', value: 'heat' } } }]),
+        aliasesFile([
+          { ...THERMOSTAT, parts: { mode: { from: 'stored' } }, values: { mode: 'boost' } },
+        ]),
       ),
     );
 
@@ -61,7 +64,13 @@ describe('aliases file', () => {
     expect(!wrongParts.ok && wrongParts.problems.map((problem) => problem.path)).toEqual([
       'aliases.0.parts.target_temperature',
       'aliases.0.parts.action',
+      'aliases.0.values.mode',
     ]);
+
+    // The version before kept the values inside the parts: it is not read.
+    expect(readAliasFile(JSON.stringify({ ...aliasesFile([THERMOSTAT]), version: 1 })).ok).toBe(
+      false,
+    );
   });
 
   it('lists the entities the parts read, formulas included', () => {
@@ -88,10 +97,12 @@ describe('aliases file', () => {
   it('lists the changes between two setups, one per setting', () => {
     const after: AliasFileEntry = {
       ...THERMOSTAT,
+      // What a part holds is no part of the setup.
+      values: { target_temperature: 12, mode: 'off', preset: 'eco' },
       parts: {
         ...THERMOSTAT.parts,
-        target_temperature: { from: 'stored', value: 21, min: 10, max: 30, step: 0.5 },
-        preset: { from: 'stored', value: 'comfort', offered: ['comfort', 'eco'] },
+        target_temperature: { from: 'stored', min: 10, max: 30, step: 0.5 },
+        preset: { from: 'stored', offered: ['comfort', 'eco'] },
       },
       code: ['def action():', '    return "heating"'],
     };

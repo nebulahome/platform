@@ -8,7 +8,7 @@ import type { ReactNode } from 'react';
 
 import { AppIcon, CatalogueIcon } from '@nebulahome/ui';
 
-import { PART_PREFIX, uiIcon } from '@/library/alias-model';
+import { uiIcon } from '@/library/alias-model';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 
 /**
@@ -115,7 +115,7 @@ export function PyLine(props: { readonly text: string }) {
     } else if (part !== undefined) {
       out.push(
         <span key={key}>
-          <span className="text-foreground-muted">{PART_PREFIX}</span>
+          <span className="text-foreground-muted">{part.slice(0, 5)}</span>
           <span className="text-violet">{part.slice(5)}</span>
         </span>,
       );

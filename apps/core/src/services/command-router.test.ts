@@ -54,6 +54,7 @@ describe('startCommandRouter', () => {
       defs: sensor.parts,
       customType: null,
       parts: { value: { from: 'formula', formula: `${thermometer} / 1` } },
+      values: {},
       code: '',
       memory: {},
       display: { deviceClass: null, unit: null, precision: null },

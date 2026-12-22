@@ -11,10 +11,10 @@ import { AppIcon, IconWell } from '@nebulahome/ui';
 
 import { ColorPicker } from '@/components/color-picker';
 import { LIBRARY_QUERY_KEYS } from '@/library/api';
-import { OffsetStepper } from '@/routes/library/automation-tree/panel/fields/panel-fields';
 import { DurationField } from '@/routes/library/duration-field';
 import { ControlBlock } from '@/routes/library/entity/controls/control-block';
 import { EntityField } from '@/routes/library/entity-field';
+import { OffsetStepper } from '@/routes/library/tree/panel/fields/panel-fields';
 import { anEntity } from '@/testing/fixtures';
 
 describe('ColorPicker as a card', () => {

@@ -66,6 +66,9 @@ export type RoomPickerVariants = {
 export type RoomPickerProps = RoomPickerVariants & {
   readonly label: string;
   readonly isLabelHidden?: boolean;
+
+  /** How tall the closed field is: 44 px, or 38 beside the kit's other fields. */
+  readonly size?: 'large' | 'medium';
   readonly hint?: ReactNode;
   readonly error?: string | undefined;
 
@@ -562,6 +565,7 @@ export function RoomPicker(props: RoomPickerProps) {
   const {
     label,
     isLabelHidden = false,
+    size = 'large',
     hint,
     error,
     value,
@@ -660,6 +664,7 @@ export function RoomPicker(props: RoomPickerProps) {
           <PickerTrigger
             ref={trigger}
             look="field"
+            size={size}
             id={ids.id}
             listId={listId}
             isOpen={isOpen}

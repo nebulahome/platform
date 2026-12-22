@@ -29,6 +29,7 @@ import {
   aliasesRemoved,
   aliasesSynced,
   bearerFor,
+  blocksTested,
   buildTestServer,
   stopHub,
 } from '@/testing/hub-harness.js';
@@ -212,16 +213,44 @@ describe('creating an alias', () => {
     const wrongPart = await call(AUTHOR, 'POST', '/aliases', {
       name: `Wrong ${slug}`,
       behavesAs: 'switch',
-      parts: { on: { from: 'stored', value: false }, wings: { from: 'stored', value: 2 } },
+      parts: { on: { from: 'stored' }, wings: { from: 'stored' } },
     });
     const wrongSource = await call(AUTHOR, 'POST', '/aliases', {
       name: `Wrong ${slug}`,
       behavesAs: 'image',
-      parts: { picture: { from: 'stored', value: null } },
+      parts: { picture: { from: 'stored' } },
     });
 
     expect(wrongPart.status).toBe(400);
     expect(wrongSource.status).toBe(400);
+  });
+
+  it('needs entity:control on what it sends its commands on to', async () => {
+    const lamp = (name: string) => ({
+      name: `${name} ${slug}`,
+      behavesAs: 'number',
+      parts: { value: { from: 'entity', entity: lampEntityId } },
+    });
+    const refused = await call(AUTHOR, 'POST', '/aliases', lamp('Follows'));
+    const made = await call([...AUTHOR, 'entity:control'], 'POST', '/aliases', lamp('Follows'));
+
+    expect(refused.status).toBe(403);
+    expect(made.status).toBe(201);
+    await database.db
+      .delete(schema.registry.entities)
+      .where(eq(schema.registry.entities.entityId, aliasViewSchema.parse(made.body).entityId));
+
+    // A sensor takes no command: reading it is enough.
+    const reads = await call(AUTHOR, 'POST', '/aliases', {
+      name: `Reads ${slug}`,
+      behavesAs: 'sensor',
+      parts: { value: { from: 'entity', entity: sourceEntityId } },
+    });
+
+    expect(reads.status).toBe(201);
+    await database.db
+      .delete(schema.registry.entities)
+      .where(eq(schema.registry.entities.entityId, aliasViewSchema.parse(reads.body).entityId));
   });
 
   it('goes on a device named by its id in the devices list', async () => {
@@ -253,6 +282,54 @@ describe('creating an alias', () => {
 });
 
 describe('changing an alias', () => {
+  it('makes no alias with code while developer mode is off', async () => {
+    const { status } = await call(AUTHOR, 'POST', '/aliases', {
+      name: `Coded ${slug}`,
+      behavesAs: 'sensor',
+      parts: { value: { from: 'code', function: 'value' } },
+      code: ['def value():', '    return 1', ''].join('\n'),
+    });
+
+    expect(status).toBe(403);
+  });
+
+  it('starts its stored parts from the values given, and refuses one that does not fit', async () => {
+    const create = (values: unknown) =>
+      call(AUTHOR, 'POST', '/aliases', {
+        name: `Dial ${slug}`,
+        behavesAs: 'number',
+        parts: { value: { from: 'stored', min: 0, max: 10 } },
+        values,
+      });
+    const refused = await create({ value: 40 });
+    const { status, body } = await create({ value: 4 });
+    const made = aliasViewSchema.parse(body);
+
+    expect(refused.status).toBe(400);
+    expect(status).toBe(201);
+    expect(made.values).toEqual({ value: 4 });
+
+    // Core puts what a command sets in the same row, while somebody has the setup open.
+    await database.db
+      .update(schema.registry.aliases)
+      .set({ storedValues: { value: 9 } })
+      .where(eq(schema.registry.aliases.id, made.id));
+
+    const saved = await call(AUTHOR, 'PATCH', `/aliases/${made.id}`, {
+      parts: { value: { from: 'stored', min: 0, max: 20 } },
+    });
+    const narrowed = await call(AUTHOR, 'PATCH', `/aliases/${made.id}`, {
+      parts: { value: { from: 'stored', min: 0, max: 5 } },
+    });
+
+    expect(aliasViewSchema.parse(saved.body).values).toEqual({ value: 9 });
+    expect(aliasViewSchema.parse(narrowed.body).values).toEqual({ value: 5 });
+
+    await database.db
+      .delete(schema.registry.entities)
+      .where(eq(schema.registry.entities.entityId, made.entityId));
+  });
+
   it('refuses code while developer mode is off', async () => {
     const { status } = await call(AUTHOR, 'PATCH', `/aliases/${thermostat.id}`, {
       parts: { ...thermostat.parts, action: { from: 'code', function: 'action' } },
@@ -326,7 +403,7 @@ describe('the actions of a part', () => {
         commands: [
           {
             capability: 'level',
-            params: { command: 'set_level', level: { formula: 'command.temperature * 2' } },
+            params: { command: 'set_level', level: { formula: 'value * 2' } },
           },
         ],
       },
@@ -372,6 +449,154 @@ describe('the actions of a part', () => {
 
     expect(refused.status).toBe(403);
     expect(saved.status).toBe(200);
+  });
+
+  it('tests a step with the value it would be given, for who may command its entities', async () => {
+    const body = {
+      aliasId: thermostat.id,
+      testId: '0190f5a1-0000-7000-8000-00000000abcd',
+      target: { kind: 'alias_step', step: action('set_target').then[0], given: { value: 21 } },
+    };
+    const refused = await call(AUTHOR, 'POST', '/aliases/test', body);
+
+    blocksTested.length = 0;
+
+    const tested = await call([...AUTHOR, 'entity:control'], 'POST', '/aliases/test', body);
+
+    expect(refused.status).toBe(403);
+    expect(tested.status).toBe(200);
+    expect(blocksTested).toMatchObject([
+      { target: { kind: 'alias_step', given: { value: 21, previous: null } } },
+    ]);
+  });
+
+  it('does for nobody what they may not do themselves: scenes, automations, readings', async () => {
+    const mine = [...AUTHOR, 'entity:control'];
+    const act = (step: Record<string, unknown>) => ({
+      aliasId: thermostat.id,
+      testId: '0190f5a1-0000-7000-8000-00000000abce',
+      target: { kind: 'alias_step', step, given: { value: 1 } },
+    });
+    const scene = { type: 'scene', sceneKey: 'evening' };
+    const save = (step: Record<string, unknown>) => {
+      const { parts } = withAction('set_target');
+
+      return {
+        parts: {
+          ...parts,
+          target_temperature: {
+            ...parts.target_temperature,
+            actions: [{ ...action('set_target'), then: [step] }],
+          },
+        },
+      };
+    };
+    const reads = {
+      aliasId: thermostat.id,
+      testId: '0190f5a1-0000-7000-8000-00000000abcf',
+      target: {
+        kind: 'condition',
+        condition: {
+          type: 'entity',
+          target: { kind: 'entity', entityId: sourceEntityId },
+          match: { kind: 'numeric', operator: 'gt', value: 1 },
+        },
+      },
+    };
+    const statuses = [
+      await call(mine, 'POST', '/aliases/test', act(scene)),
+      await call([...mine, 'scene:apply'], 'POST', '/aliases/test', act(scene)),
+      await call(
+        mine,
+        'POST',
+        '/aliases/test',
+        act({ type: 'automation', automationKey: 'morning' }),
+      ),
+      await call(mine, 'PATCH', `/aliases/${thermostat.id}`, save(scene)),
+      await call(['alias:read', 'alias:write'], 'POST', '/aliases/test', reads),
+      await call(AUTHOR, 'POST', '/aliases/test', reads),
+    ];
+
+    expect(statuses.map((each) => each.status)).toEqual([403, 200, 403, 403, 403, 200]);
+  });
+
+  it('keeps an Authorization header secret, and knows it when its mask comes back', async () => {
+    const mine = [...AUTHOR, 'entity:control'];
+    const send = (value: unknown) => ({
+      parts: {
+        ...thermostat.parts,
+        mode: {
+          ...thermostat.parts['mode'],
+          actions: [
+            {
+              id: 'hook',
+              when: { kind: 'change', change: { kind: 'state' } },
+              then: [
+                {
+                  type: 'http_request',
+                  method: 'POST',
+                  url: 'https://hooks.example.com',
+                  headers: [{ name: 'Authorization', value }],
+                  timeoutMs: 5_000,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+    const parts = async () =>
+      JSON.stringify(
+        await database.db
+          .select({ parts: schema.registry.aliases.parts })
+          .from(schema.registry.aliases)
+          .where(eq(schema.registry.aliases.id, thermostat.id)),
+      );
+    const saved = await call(mine, 'PATCH', `/aliases/${thermostat.id}`, send('Bearer s3cret'));
+    const stored = await parts();
+
+    expect(saved.status).toBe(200);
+    expect(stored).toContain('$sealed');
+    expect(stored).not.toContain('s3cret');
+
+    // Nothing that leaves holds it, nor what it was sealed as.
+    const read = await call(AUTHOR, 'GET', `/aliases/${thermostat.id}`);
+    const file = await call(AUTHOR, 'GET', `/aliases/export?ids=${thermostat.id}`);
+    const history = await call(AUTHOR, 'GET', `/aliases/${thermostat.id}/setup-history`);
+
+    for (const { body } of [saved, read, file, history]) {
+      expect(JSON.stringify(body)).not.toMatch(/s3cret|v1:/u);
+    }
+
+    // Saved again as it was read, and copied, it is still the one stored.
+    const masked = aliasDetailSchema.parse(read.body).alias.parts;
+
+    expect((await call(mine, 'PATCH', `/aliases/${thermostat.id}`, { parts: masked })).status).toBe(
+      200,
+    );
+    expect(await parts()).toBe(stored);
+
+    const copy = await call(mine, 'POST', `/aliases/${thermostat.id}/duplicate`, {
+      name: `Copy ${slug}`,
+    });
+
+    expect(copy.status).toBe(201);
+    await database.db
+      .delete(schema.registry.entities)
+      .where(eq(schema.registry.entities.entityId, aliasViewSchema.parse(copy.body).entityId));
+
+    // Another house does not know it, and says which alias needs it before it writes any.
+    const foreign = aliasFileSchema.parse(
+      JSON.parse(JSON.stringify(file.body).replace(/"ref":"[0-9a-f]+"/u, '"ref":"0000"')),
+    );
+    const refused = await call(mine, 'POST', '/aliases/import', {
+      file: foreign,
+      picks: [thermostat.key],
+    });
+
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain(`Thermostat ${slug}: its Authorization header`);
+    await call(mine, 'PATCH', `/aliases/${thermostat.id}`, withAction('set_target'));
   });
 
   it('shows what its actions act on, and their runs with who sent them', async () => {

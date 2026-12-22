@@ -32,7 +32,7 @@ export type VisitedBlock =
  * @param path - Where the list is.
  * @param visit - What to call.
  */
-function walkConditions(
+export function walkConditions(
   nodes: readonly ConditionNode[],
   path: string,
   visit: (visited: VisitedBlock) => void,

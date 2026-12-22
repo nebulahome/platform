@@ -16,7 +16,7 @@ import { useCallback, useEffect, useState, type RefObject } from 'react';
 /** The gap between the control and the list. */
 const GAP = 4;
 
-/** The tallest the list is allowed to get before it scrolls on its own. */
+/** The tallest the list is allowed to get before it scrolls on its own, unless asked for more. */
 const MAX_LIST_HEIGHT = 240;
 
 /** How little room below the control still counts as room, rather than opening upward. */

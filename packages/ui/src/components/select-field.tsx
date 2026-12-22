@@ -109,6 +109,9 @@ export type SelectFieldProps = Pick<ControlFaceVariants, 'size'> & {
 
   /** Whether the closed field also shows the chosen option's note, at its right. */
   readonly hasNote?: boolean;
+
+  /** How tall the list may get before it scrolls: more for a few options with a note each. */
+  readonly listMaxHeight?: number;
 };
 
 /** How long two keystrokes can be apart and still count as one typeahead search. */
@@ -134,6 +137,7 @@ export function SelectField(props: SelectFieldProps) {
     className,
     tone = 'neutral',
     hasNote = false,
+    listMaxHeight,
     placeholder = '',
   } = props;
 
@@ -184,7 +188,7 @@ export function SelectField(props: SelectFieldProps) {
       const element = button.current;
 
       if (element !== null) {
-        setPlacement(placeUnder(element));
+        setPlacement(placeUnder(element, listMaxHeight));
       }
     };
 
@@ -197,7 +201,7 @@ export function SelectField(props: SelectFieldProps) {
       globalThis.removeEventListener('scroll', follow, true);
       globalThis.removeEventListener('resize', follow);
     };
-  }, [isOpen]);
+  }, [isOpen, listMaxHeight]);
 
   /**
    * Opens the list, starting from whatever is currently chosen.
@@ -213,7 +217,7 @@ export function SelectField(props: SelectFieldProps) {
 
     shouldScrollRef.current = true;
     setHost(hostFor(element));
-    setPlacement(placeUnder(element));
+    setPlacement(placeUnder(element, listMaxHeight));
     setActiveIndex(from);
   };
 

@@ -1381,6 +1381,13 @@ function Gallery() {
         </Section>
 
         <Section
+          title="Block plate"
+          note="A block of an alias's flow: an input, or an action as an automation in small. Plain, on the path of what is chosen, several as one, with what is wrong on it and what puts it right, disabled; the dashed add at the end of a wire."
+        >
+          <AutomationKit.BlockPlateSample />
+        </Section>
+
+        <Section
           title="Panel rows"
           note="One box of settings in an editor's panel. Every icon and every label stands on one line, a bar's too; a bar for several values is full up to the lowest and faint up to the highest; the foot's flat tiles."
         >

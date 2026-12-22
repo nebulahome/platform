@@ -8,6 +8,7 @@
  */
 import {
   ALIAS_HEALTHS,
+  ALIAS_TYPE_GROUPS,
   ALIAS_TYPES,
   aliasType,
   aliasTypeParts,
@@ -15,9 +16,7 @@ import {
   type AliasCustomField,
   type AliasHealth,
   type AliasListItem,
-  type AliasPartConfig,
   type AliasPartDef,
-  type AliasRule,
   type AliasSource,
   type AliasTypeDef,
   type AliasTypeGroup,
@@ -25,7 +24,7 @@ import {
   type AliasDisplay,
   type EntityView,
 } from '@nebulahome/contracts';
-import { UI_ICON_IDS, type StatusDotTone, type UiIconId } from '@nebulahome/ui';
+import { UI_ICON_IDS, type UiIconId } from '@nebulahome/ui';
 
 import { collator, numberFormat } from '@/i18n/formatters';
 import { defineMessage, type Message, text, translate } from '@/i18n/messages';
@@ -37,12 +36,10 @@ import {
   GROUP_LABELS,
   PART_GROUP_LABELS,
   PART_LABELS,
-  RULE_LABELS,
   SOURCE_LABELS,
   TYPE_LABELS,
-  TYPE_PLURALS,
 } from '@/library/alias-words';
-import { NO_READING } from '@/library/entity-reading';
+import { NO_READING, stateWord } from '@/library/entity-reading';
 import { formatReading, type ReadingEntity } from '@/library/reading-format';
 
 /** The interface's own icons, by id. */
@@ -58,9 +55,6 @@ const UI_ICONS: ReadonlySet<string> = new Set(UI_ICON_IDS);
 export function uiIcon(id: string | null | undefined, fallback: UiIconId = 'circle'): UiIconId {
   return id !== null && id !== undefined && UI_ICONS.has(id) ? (id as UiIconId) : fallback;
 }
-
-/** What `part.` is written as before a part's key: code, never translated. */
-export const PART_PREFIX = 'part.';
 
 /**
  * The entity ids a code reads, whatever the house has.
@@ -94,16 +88,6 @@ export function codeEntityReads(code: string, partKeys: readonly string[]): read
  */
 export function typeLabel(type: AliasTypeDef): string {
   return text(TYPE_LABELS[type.id]);
-}
-
-/**
- * A type's name for a group of its aliases.
- *
- * @param type - The type.
- * @returns The plural.
- */
-export function typePlural(type: AliasTypeDef): string {
-  return text(TYPE_PLURALS[type.id]);
 }
 
 /**
@@ -210,18 +194,6 @@ export function partValueOf(def: AliasPartDef, state: unknown): unknown {
   return field === undefined ? undefined : holder[field];
 }
 
-/**
- * A word with its first letter in capitals and underscores as spaces: `fan_only` → `Fan only`.
- *
- * @param word - The word.
- * @returns It, readable.
- */
-export function readable(word: string): string {
-  const spaced = word.replaceAll('_', ' ');
-
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
-}
-
 /** A number of no class and no unit. */
 const NO_CLASS: ReadingEntity = { deviceClass: null, unitOfMeasurement: null };
 
@@ -306,22 +278,12 @@ export function formatPartValue(
       return translate('library.aliases.ready', 'Ready');
     }
     case 'enum': {
-      return typeof value === 'string' ? readable(value) : NO_READING;
+      return typeof value === 'string' ? stateWord(value) : NO_READING;
     }
     case 'text': {
       return typeof value === 'string' ? value : JSON.stringify(value);
     }
   }
-}
-
-/**
- * A rule in words, for its select.
- *
- * @param rule - The rule.
- * @returns Its name.
- */
-export function ruleLabel(rule: AliasRule): string {
-  return text(RULE_LABELS[rule]);
 }
 
 /**
@@ -334,76 +296,12 @@ export function sourceLabel(source: AliasSource): string {
   return text(SOURCE_LABELS[source]);
 }
 
-/** Where a part takes its value from, as the chip under its name shows it. */
-export type SourceChip = {
-  readonly icon: UiIconId;
-
-  /** The glyph's colour. */
-  readonly tone: string;
-
-  readonly text: string;
-
-  /** Whether the text is code: a formula or a function. */
-  readonly isMono: boolean;
-};
-
-/**
- * The chip of a part's source.
- *
- * @param config - The part's configuration.
- * @param nameOf - An entity's name, by id.
- * @returns The chip.
- */
-export function sourceChip(
-  config: AliasPartConfig,
-  nameOf: (entityId: string) => string,
-): SourceChip {
-  switch (config.from) {
-    case 'stored': {
-      return {
-        icon: 'database',
-        tone: 'text-primary',
-        text: sourceLabel('stored'),
-        isMono: false,
-      };
-    }
-    case 'entity': {
-      return { icon: 'link-2', tone: 'text-cyan', text: nameOf(config.entity), isMono: false };
-    }
-    case 'entities': {
-      return {
-        icon: 'layers',
-        tone: 'text-cyan',
-        text: translate('library.aliasPage.entitiesChip', 'Entities · {{rule}} of {{count}}', {
-          rule: ruleLabel(config.rule).toLowerCase(),
-          count: config.entities.length,
-        }),
-        isMono: false,
-      };
-    }
-    case 'formula': {
-      return { icon: 'sigma', tone: 'text-violet', text: config.formula, isMono: true };
-    }
-    case 'code': {
-      return { icon: 'braces', tone: 'text-success', text: `${config.function}()`, isMono: true };
-    }
-  }
-}
-
-/** The tone a health is shown in: colours only ever say how something is doing. */
-export const HEALTH_TONE: Readonly<Record<AliasHealth, StatusDotTone>> = {
-  ok: 'success',
-  failing: 'danger',
-  unavailable: 'warning',
-  off: 'neutral',
-};
-
 /** What each health is called, in the list's value column and its Status facet. */
 export const HEALTH_LABELS: Readonly<Record<AliasHealth, Message>> = {
   ok: defineMessage('library.aliases.ok', 'OK'),
   failing: defineMessage('library.aliases.failing', 'Failing'),
   unavailable: defineMessage('library.aliases.unavailable', 'Unavailable'),
-  off: defineMessage('common.off', 'Off'),
+  off: defineMessage('automationTree.identity.off', 'Disabled'),
 };
 
 /**
@@ -422,7 +320,13 @@ export const ALIAS_DEVICE_KINDS = ['any', 'virtual', 'existing'] as const;
 /** Which devices. */
 export type AliasDeviceKind = (typeof ALIAS_DEVICE_KINDS)[number];
 
-/** What the list has been narrowed to. */
+/** What the rows are gathered under: their family, their room, or nothing. */
+export const ALIAS_GROUPINGS = ['family', 'room', 'none'] as const;
+
+/** What the rows are gathered under. */
+export type AliasGrouping = (typeof ALIAS_GROUPINGS)[number];
+
+/** What the list has been narrowed to, and how its rows are gathered. */
 export type AliasListFilter = {
   /** What was typed: every word must be found in the alias's name, id, area or what it reads. */
   readonly search: string;
@@ -437,6 +341,8 @@ export type AliasListFilter = {
 
   /** Only aliases in any of these areas, by key; `NO_AREA` for none; empty for any. */
   readonly areas: readonly string[];
+
+  readonly grouping: AliasGrouping;
 };
 
 /** Nothing set: every alias shows. */
@@ -446,11 +352,12 @@ export const OPEN_ALIAS_LIST_FILTER: AliasListFilter = {
   type: '',
   device: 'any',
   areas: [],
+  grouping: 'family',
 };
 
 /** How the list's filter lives in the address. */
 export const ALIAS_LIST_CODEC: ListCodec<AliasListFilter> = {
-  keys: ['q', 'status', 'type', 'device', 'area'],
+  keys: ['q', 'status', 'type', 'device', 'area', 'group'],
 
   /**
    * Reads the filter from the query.
@@ -466,6 +373,7 @@ export const ALIAS_LIST_CODEC: ListCodec<AliasListFilter> = {
     type: params.get('type') ?? '',
     device: readChoice(params, 'device', ALIAS_DEVICE_KINDS, 'any'),
     areas: (params.get('area') ?? '').split(',').filter((value) => value !== ''),
+    grouping: readChoice(params, 'group', ALIAS_GROUPINGS, 'family'),
   }),
 
   /**
@@ -481,6 +389,7 @@ export const ALIAS_LIST_CODEC: ListCodec<AliasListFilter> = {
       type: [filter.type, ''],
       device: [filter.device, 'any'],
       area: [filter.areas.join(','), ''],
+      group: [filter.grouping, 'family'],
     }),
 };
 
@@ -533,25 +442,174 @@ export function matchesAliasList(item: AliasListItem, filter: AliasListFilter): 
   );
 }
 
-/** The aliases of one type, as the list groups them. */
-export type AliasGroup<TItem> = {
-  readonly type: AliasTypeDef;
-  readonly items: readonly TItem[];
+/** Some rows of the list under one heading. */
+export type AliasGroup<TLine> = {
+  /** `need`, a family, a room's key; blank for rows under no heading. */
+  readonly key: string;
+  readonly label: string;
+  readonly icon: UiIconId;
+  readonly lines: readonly TLine[];
+};
+
+/** The icon of each family. */
+const FAMILY_ICONS: Readonly<Record<AliasTypeGroup, UiIconId>> = {
+  readings: 'gauge',
+  controls: 'toggle-right',
+  climate: 'thermometer',
+  dates: 'calendar',
+  media: 'tv',
+  robots: 'bot',
+};
+
+/** The key of what needs a look, which comes first whatever the rows are gathered under. */
+export const NEED_A_LOOK = 'need';
+
+/**
+ * The rows under their headings: what needs a look first, then by family in the families' order,
+ * or by room in the rooms' own.
+ *
+ * @param lines - The rows, already sorted.
+ * @param grouping - What they are gathered under.
+ * @returns The groups that have any, each in the order given.
+ */
+export function groupAliases<TLine extends Pick<AliasLine, 'item'>>(
+  lines: readonly TLine[],
+  grouping: AliasGrouping,
+): AliasGroup<TLine>[] {
+  if (grouping === 'none') {
+    return lines.length === 0 ? [] : [{ key: '', label: '', icon: 'sigma', lines }];
+  }
+
+  const need = lines.filter((line) => hasProblem(line.item));
+  const rest = lines.filter((line) => !hasProblem(line.item));
+  const groups: AliasGroup<TLine>[] =
+    grouping === 'family'
+      ? ALIAS_TYPE_GROUPS.map((family) => ({
+          key: family,
+          label: groupLabel(family),
+          icon: FAMILY_ICONS[family],
+          lines: rest.filter((line) => aliasType(line.item.behavesAs).group === family),
+        }))
+      : [...new Map(rest.map((line) => [line.item.area?.key ?? '', line.item.area]))]
+          .toSorted(
+            ([one, area], [other, otherArea]) =>
+              Number(one === '') - Number(other === '') ||
+              collator({ numeric: true }).compare(area?.name ?? '', otherArea?.name ?? ''),
+          )
+          .map(([key, area]) => ({
+            key: `room:${key}`,
+            label: area?.name ?? translate('aliasEditor.list.noRoom', 'No room'),
+            icon: 'map-pin',
+            lines: rest.filter((line) => (line.item.area?.key ?? '') === key),
+          }));
+
+  return [
+    {
+      key: NEED_A_LOOK,
+      label: translate('aliasEditor.list.need', 'Need a look'),
+      icon: 'triangle-alert' as const,
+      lines: need,
+    },
+    ...groups,
+  ].filter((group) => group.lines.length > 0);
+}
+
+/** A group on a page: the rows of it that page holds. */
+export type PagedGroup<TLine> = AliasGroup<TLine> & {
+  readonly shown: readonly TLine[];
+
+  /** Whether it goes on from the page before. */
+  readonly isContinued: boolean;
 };
 
 /**
- * The aliases grouped by type, in the types' order, each group in the order given.
+ * How many rows the pages are cut from: those of a folded group take no room.
  *
- * @param items - The aliases, already sorted (`sortAliasLines`).
- * @returns The groups that have any.
+ * @param groups - The groups.
+ * @param folded - The folded ones, by key.
+ * @returns The count.
  */
-export function groupAliases<TItem extends Pick<AliasListItem, 'behavesAs'>>(
-  items: readonly TItem[],
-): AliasGroup<TItem>[] {
-  return ALIAS_TYPES.map((type) => ({
-    type,
-    items: items.filter((item) => item.behavesAs === type.id),
-  })).filter((group) => group.items.length > 0);
+export function unfoldedCount(
+  groups: readonly AliasGroup<unknown>[],
+  folded: ReadonlySet<string>,
+): number {
+  return groups.reduce(
+    (count, group) => count + (folded.has(group.key) ? 0 : group.lines.length),
+    0,
+  );
+}
+
+/**
+ * One page of the list. The groups are laid one after the other and then cut: one that goes on
+ * repeats its heading, and a folded one keeps its heading on the page it falls on.
+ *
+ * @param groups - The groups.
+ * @param folded - The folded ones, by key.
+ * @param page - The page, from 1.
+ * @param size - How many rows it holds.
+ * @returns The groups on it.
+ */
+export function pageOfGroups<TLine>(
+  groups: readonly AliasGroup<TLine>[],
+  folded: ReadonlySet<string>,
+  page: number,
+  size: number,
+): PagedGroup<TLine>[] {
+  const from = (page - 1) * size;
+  const pages = Math.max(1, Math.ceil(unfoldedCount(groups, folded) / size));
+  const paged: PagedGroup<TLine>[] = [];
+  let at = 0;
+
+  for (const group of groups) {
+    if (folded.has(group.key)) {
+      // The last one may stand after the last row: it is on the last page, not on one of its own.
+      if (Math.min(pages, Math.floor(at / size) + 1) === page) {
+        paged.push({ ...group, shown: [], isContinued: false });
+      }
+
+      continue;
+    }
+
+    const shown = group.lines.slice(Math.max(0, from - at), Math.max(0, from + size - at));
+
+    if (shown.length > 0) {
+      paged.push({ ...group, shown, isContinued: at < from });
+    }
+
+    at += group.lines.length;
+  }
+
+  return paged;
+}
+
+/**
+ * The page an alias's row is on, with its group unfolded.
+ *
+ * @param groups - The groups.
+ * @param folded - The folded ones, by key.
+ * @param size - How many rows a page holds.
+ * @param isIt - Whether a row is the one.
+ * @returns The page and the row's group, or null when the list does not have it.
+ */
+export function pageOfRow<TLine>(
+  groups: readonly AliasGroup<TLine>[],
+  folded: ReadonlySet<string>,
+  size: number,
+  isIt: (line: TLine) => boolean,
+): { readonly page: number; readonly group: string } | null {
+  let before = 0;
+
+  for (const group of groups) {
+    const index = group.lines.findIndex((line) => isIt(line));
+
+    if (index >= 0) {
+      return { page: Math.floor((before + index) / size) + 1, group: group.key };
+    }
+
+    before += folded.has(group.key) ? 0 : group.lines.length;
+  }
+
+  return null;
 }
 
 /** The columns the list sorts by; the first is the order it opens in. */

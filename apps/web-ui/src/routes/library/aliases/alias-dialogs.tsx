@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
 import {
+  aliasesFile,
   aliasPartsReads,
   readAliasFile,
   type AliasCustomField,
@@ -40,7 +41,7 @@ import {
   LIBRARY_QUERY_KEYS,
   updateAlias,
 } from '@/library/api';
-import { AliasMark } from '@/routes/library/aliases/alias-new-dialog';
+import { AliasMark } from '@/routes/library/aliases/alias-mark';
 import { UsedByRows, usedByCount } from '@/routes/library/aliases/used-by-rows';
 import { EntityField } from '@/routes/library/entity-field';
 import { useEntityDirectory } from '@/routes/library/entity-picker/use-entity-directory';
@@ -279,7 +280,13 @@ export function ImportAliasesDialog(props: {
     enabled: isOpen,
   });
   const keys = new Set((existing.data ?? []).map((item) => item.entityId.split('.')[1]));
-  const known = new Set(entities.map((entity) => entity.entityId as string));
+  // What comes in with the file is there for the others in it.
+  const known = new Set([
+    ...entities.map((entity) => entity.entityId as string),
+    ...(picked?.file.aliases ?? [])
+      .filter((entry) => picks.has(entry.key))
+      .map((entry) => `alias.${entry.key}`),
+  ]);
 
   /**
    * A custom type's fields, from the installed packages.
@@ -339,7 +346,7 @@ export function ImportAliasesDialog(props: {
      */
     mutationFn: async () =>
       importAliases({
-        file: picked?.file ?? { format: 'nebula-home/aliases', version: 1, aliases: [] },
+        file: picked?.file ?? aliasesFile([]),
         picks: [...picks],
         replacements: Object.fromEntries(
           Object.entries(replacements).filter(([, value]) => value !== ''),

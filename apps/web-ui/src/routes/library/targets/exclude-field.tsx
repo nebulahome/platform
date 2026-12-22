@@ -20,10 +20,10 @@ import { readingOf } from '@/library/entity-reading';
 import { buildEntityTree, type DeviceGroup } from '@/library/entity-tree';
 import { isActiveState } from '@/library/history-series';
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { ManyOf, type ChoiceOption } from '@/routes/library/automation-tree/panel/fields/one-of';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
 import { EntityTile } from '@/routes/library/entity-tile';
 import { domainNoun } from '@/routes/library/targets/target-words';
+import { ManyOf, type ChoiceOption } from '@/routes/library/tree/panel/fields/one-of';
 
 /** Ordered group of entities under an optional room heading. */
 type RoomBucket = {

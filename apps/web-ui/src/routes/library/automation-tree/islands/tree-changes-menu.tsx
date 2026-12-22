@@ -8,15 +8,15 @@ import { useTranslation } from 'react-i18next';
 import type { MenuItem } from '@nebulahome/ui';
 
 import { useEditorHouse } from '@/routes/library/automation/editor-house';
-import { faceOf } from '@/routes/library/automation-tree/block-face';
 import { useEditor } from '@/routes/library/automation-tree/editor-store';
-import { useTreeActions } from '@/routes/library/automation-tree/tree-context';
 import {
   useUnsavedChanges,
   type DetailsField,
   type DraftChange,
 } from '@/routes/library/automation-tree/unsaved-changes';
 import { ChangesMenu } from '@/routes/library/editor/islands/changes-menu';
+import { faceOf } from '@/routes/library/tree/block-face';
+import { useTreeActions } from '@/routes/library/tree/tree-context';
 
 /**
  * Renders the list.

@@ -14,6 +14,8 @@ import {
   aliasCustomTypeSchema,
   aliasDisplaySchema,
   aliasPartsSchema,
+  aliasStoredValues,
+  readStoredValues,
   aliasType,
   aliasTypeParts,
   jsonObjectSchema,
@@ -59,6 +61,7 @@ async function selectAliases(
       behavesAs: aliases.behavesAs,
       customType: aliases.customType,
       parts: aliases.parts,
+      storedValues: aliases.storedValues,
       code: aliases.code,
       memory: aliases.memory,
       display: aliases.display,
@@ -106,15 +109,17 @@ async function selectAliases(
 
     const fields =
       custom.data === null ? undefined : customFields(custom.data.packageId, custom.data.type);
+    const defs = aliasTypeParts(type, fields);
 
     return [
       {
         id: row.id,
         entityId: parseEntityId(row.entityId),
         type,
-        defs: aliasTypeParts(type, fields),
+        defs,
         customType: custom.data,
         parts: parts.data,
+        values: aliasStoredValues(defs, parts.data, readStoredValues(row.storedValues)),
         code: row.code,
         memory: memory.success ? memory.data : {},
         display: display.success
@@ -200,32 +205,26 @@ export async function eraseAlias(db: Database, entityId: EntityId): Promise<stri
 }
 
 /**
- * Writes a part's stored value back into the alias's setup, after a command changed it, so the
- * setup the page and the file show holds the value the alias has.
+ * Writes what some Stored parts of an alias hold now, after a command or a person changed them.
+ *
+ * Each is written on its own over what the row holds, so a save of the setup going on beside it
+ * loses nothing: the row's lock puts one after the other.
  *
  * @param db - The database.
  * @param aliasId - The aliases row.
- * @param values - The new stored values, by part key.
+ * @param values - The new values, by part key.
  */
-export async function storePartValues(
+export async function storeValues(
   db: Database,
   aliasId: string,
-  values: ReadonlyMap<string, JsonValue>,
+  values: Readonly<Record<string, JsonValue>>,
 ): Promise<void> {
-  if (values.size === 0) {
-    return;
-  }
-
-  let parts = sql`${schema.registry.aliases.parts}`;
-
-  for (const [key, value] of values) {
-    parts = sql`jsonb_set(${parts}, ${`{${key},value}`}::text[], ${JSON.stringify(value)}::jsonb, true)`;
-  }
+  const { aliases } = schema.registry;
 
   await db
-    .update(schema.registry.aliases)
-    .set({ parts })
-    .where(eq(schema.registry.aliases.id, aliasId));
+    .update(aliases)
+    .set({ storedValues: sql`${aliases.storedValues} || ${JSON.stringify(values)}::jsonb` })
+    .where(eq(aliases.id, aliasId));
 }
 
 /**

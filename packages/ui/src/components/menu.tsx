@@ -14,6 +14,7 @@
  * stacking context - would otherwise open under whatever stacks above that surface.
  */
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -43,6 +44,9 @@ export const MENU_SURFACE =
 export type MenuItem = {
   /** What it does, in words. */
   readonly label: string;
+
+  /** What it is listed under: a small line over the first choice of each group. */
+  readonly group?: string;
 
   /** What tells it from the others, when two may share a label; the label when not given. */
   readonly id?: string;
@@ -274,14 +278,40 @@ export function Menu(props: MenuProps) {
                   {heading}
                 </div>
               )}
-              {items.map((item) => (
-                <MenuRow key={item.id ?? item.label} item={item} onChoose={close} />
-              ))}
+              <MenuRows items={items} onChoose={close} />
             </div>,
             host,
           )}
     </div>
   );
+}
+
+/**
+ * The choices, each group under its own small line.
+ *
+ * @param props - The choices.
+ * @param props.items - In order.
+ * @param props.onChoose - Closes the menu, before a choice runs.
+ * @param props.isSlim - Whether they are a context menu's rows.
+ * @returns The rows.
+ */
+function MenuRows(props: {
+  readonly items: readonly MenuItem[];
+  readonly onChoose: () => void;
+  readonly isSlim?: boolean;
+}) {
+  const { items, onChoose, isSlim = false } = props;
+
+  return items.map((item, index) => (
+    <Fragment key={item.id ?? item.label}>
+      {item.group === undefined || item.group === items[index - 1]?.group ? null : (
+        <div className="px-3 pt-1.5 pb-1 text-caption font-medium text-foreground-subtle">
+          {item.group}
+        </div>
+      )}
+      <MenuRow item={item} onChoose={onChoose} isSlim={isSlim} />
+    </Fragment>
+  ));
 }
 
 /** What a row needs. */
@@ -525,9 +555,7 @@ export function ContextMenu(props: ContextMenuProps) {
           {heading}
         </span>
       )}
-      {items.map((item) => (
-        <MenuRow key={item.id ?? item.label} item={item} onChoose={close} isSlim />
-      ))}
+      <MenuRows items={items} onChoose={close} isSlim />
     </div>,
     document.body,
   );

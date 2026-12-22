@@ -7,12 +7,12 @@
 import { z } from 'zod';
 
 import {
-  COMMAND_VALUE_PREFIX,
   aliasExpressionNames,
   capabilityNameSchema,
   commandSchemaFor,
   compareNumbers,
   evaluateAliasExpression,
+  isAliasValueName,
   isParamFormula,
   type AliasBinding,
   type EntityChange,
@@ -88,6 +88,33 @@ export function changeHolds(change: EntityChange, value: PartValue | undefined):
   return change.to === undefined || change.to === null || partToken(value) === change.to;
 }
 
+/** A part's own values, for the formulas of an action it starts. */
+export type GivenValues = {
+  /** What it is set to, or has become. */
+  readonly value: PartValue | undefined;
+
+  /** What it was. */
+  readonly previous: PartValue | undefined;
+};
+
+/**
+ * What one of a part's own names is worth in a formula: `value`, `previous.hue`.
+ *
+ * @param name - The name.
+ * @param given - The part's values.
+ * @returns The scalar, or null when there is none: a colour has halves, a picture nothing to count.
+ */
+function givenBinding(name: string, given: GivenValues): AliasBinding {
+  const [root, field] = name.split('.');
+  const whole: unknown = root === 'previous' ? given.previous : given.value;
+  const value: unknown =
+    field === undefined ? whole : (whole as Readonly<Record<string, unknown>> | null)?.[field];
+
+  return typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string'
+    ? value
+    : null;
+}
+
 /** What a number param of a command allows: its range and whether it is whole. */
 type NumberField = { readonly min: number; readonly max: number; readonly isInt: boolean };
 
@@ -138,12 +165,13 @@ function numberField(capability: string, command: string, key: string): NumberFi
 }
 
 /**
- * A command's params with their formulas worked out: `command.*` from the command that started the
- * action, any other name an entity's reading. A number is fitted to the range its param allows.
+ * A command's params with their formulas worked out: `value` and `previous` from the part that
+ * started the action, any other name an entity's reading. A number is fitted to the range its param
+ * allows.
  *
  * @param capability - The capability the params are for.
  * @param params - The params, some of them `{ formula }`.
- * @param command - The command that started the action, when one did.
+ * @param given - The values of the part that started the action.
  * @param bind - An entity's reading, for any other name.
  * @returns The params, plain.
  * @throws {Error} When a formula cannot be worked out: the step fails, saying why.
@@ -151,7 +179,7 @@ function numberField(capability: string, command: string, key: string): NumberFi
 export function resolveFormulas(
   capability: string,
   params: JsonObject,
-  command: JsonObject | undefined,
+  given: GivenValues,
   bind: (name: string) => AliasBinding,
 ): JsonObject {
   const resolved: Record<string, JsonValue> = {};
@@ -166,18 +194,7 @@ export function resolveFormulas(
     const bindings = new Map<string, AliasBinding>();
 
     for (const read of aliasExpressionNames(value.formula)) {
-      if (read.startsWith(COMMAND_VALUE_PREFIX)) {
-        const given = command?.[read.slice(COMMAND_VALUE_PREFIX.length)];
-
-        bindings.set(
-          read,
-          typeof given === 'number' || typeof given === 'boolean' || typeof given === 'string'
-            ? given
-            : null,
-        );
-      } else {
-        bindings.set(read, bind(read));
-      }
+      bindings.set(read, isAliasValueName(read) ? givenBinding(read, given) : bind(read));
     }
 
     const result = evaluateAliasExpression(value.formula, bindings);

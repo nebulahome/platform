@@ -2,9 +2,9 @@
  * The aliases file: the whole setup of one alias or many, as JSON.
  *
  * One format for Export, Import, Copy and the File tab: `{ format: 'nebula-home/aliases',
- * version: 1, aliases: [...] }`. An entry is an alias's setup without what the house adds to it
+ * version: 2, aliases: [...] }`. An entry is an alias's setup without what the house adds to it
  * (ids, health, its code's memory): what it is called, what it behaves as, where it is, its parts,
- * its code as lines and its cases. A file read back is checked twice: its shape here, and against
+ * what its Stored parts start with, its code as lines and its cases. A file read back is checked twice: its shape here, and against
  * the house (entities that are not in it) by the caller, which knows the house.
  */
 import { z } from 'zod';
@@ -22,9 +22,11 @@ import {
   aliasPartEntities,
   aliasPartIssues,
   aliasPartsSchema,
+  aliasStoredValueIssues,
+  aliasStoredValuesSchema,
   type AliasParts,
 } from './alias-parts.js';
-import { ALIAS_TYPE_IDS, aliasType, type AliasCustomField } from './alias-types.js';
+import { ALIAS_TYPE_IDS, aliasType, aliasTypeParts, type AliasCustomField } from './alias-types.js';
 import { isParamFormula } from './automation-actions.js';
 import { renameReferences } from './automation-walk.js';
 import { ENTITY_ID_PATTERN, entityIdSchema } from './entity-id.js';
@@ -35,7 +37,7 @@ import type { JsonValue } from './json.js';
 export const ALIASES_FORMAT = 'nebula-home/aliases';
 
 /** The version of the format this platform writes and reads. */
-export const ALIASES_FILE_VERSION = 1;
+export const ALIASES_FILE_VERSION = 2;
 
 /**
  * Which device an alias in a file goes on: `"aliases"` (the shared one), a virtual device by
@@ -64,6 +66,9 @@ export const aliasFileEntrySchema = z.object({
   debounceMs: z.int().min(0).max(3_600_000).default(0),
   display: aliasDisplaySchema.default({ deviceClass: null, unit: null, precision: null }),
   parts: aliasPartsSchema,
+
+  /** What its Stored parts hold as it is brought in; the starting values where it says nothing. */
+  values: aliasStoredValuesSchema.default({}),
 
   /** The code, one string per line, so a file stays readable and diffs line by line. */
   code: z.array(z.string().max(1_000)).max(2_000).default([]),
@@ -116,6 +121,7 @@ export function aliasFileEntry(alias: AliasView, areaKey: string | null): AliasF
     debounceMs: alias.debounceMs,
     display: alias.display,
     parts: alias.parts,
+    values: alias.values,
     code: alias.code === '' ? [] : alias.code.replace(/\n$/u, '').split('\n'),
     cases: alias.cases,
   };
@@ -200,9 +206,22 @@ export function readAliasFile(
         ? undefined
         : customFieldsOf?.(entry.customType.packageId, entry.customType.type);
 
-    for (const issue of aliasPartIssues(aliasType(entry.behavesAs), entry.parts, custom)) {
+    const type = aliasType(entry.behavesAs);
+    const at = `aliases.${String(index)}`;
+
+    for (const issue of aliasPartIssues(type, entry.parts, custom)) {
       problems.push({
-        path: `aliases.${String(index)}.parts${issue.part === null ? '' : `.${issue.part}`}`,
+        path: `${at}.parts${issue.part === null ? '' : `.${issue.part}`}`,
+        message: issue.message,
+        alias: entry.key,
+      });
+    }
+
+    const defs = aliasTypeParts(type, custom);
+
+    for (const issue of aliasStoredValueIssues(defs, entry.parts, entry.values)) {
+      problems.push({
+        path: `${at}.values.${issue.part ?? ''}`,
         message: issue.message,
         alias: entry.key,
       });
@@ -261,7 +280,7 @@ export function replaceAliasEntity(
   const parts: AliasParts = {};
 
   for (const [key, part] of Object.entries(entry.parts)) {
-    // Its actions name entities too: the ones they command, and the ones their formulas read.
+    // Its actions name entities too: the ones they command, wait on and read in their formulas.
     const config =
       part.actions === undefined
         ? part
@@ -269,6 +288,7 @@ export function replaceAliasEntity(
             ...part,
             actions: part.actions.map((action) => ({
               ...action,
+              if: renameReferences(action.if, { entities: renames }),
               then: mapFormulas(renameReferences(action.then, { entities: renames }), (formula) =>
                 formula.replace(pattern, to),
               ),
@@ -342,7 +362,8 @@ export type AliasChange = {
  * The differences between two setups of one alias.
  *
  * A part added or removed is one change; a part changed is one change per setting that differs,
- * its source included. The code is one change saying how many lines differ.
+ * its source included. The code is one change saying how many lines differ. What the Stored parts
+ * hold is no part of the setup, so it is never a change of it.
  *
  * @param before - The setup saved, or null for a new alias.
  * @param after - The setup proposed, or null for one removed.

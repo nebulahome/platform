@@ -181,7 +181,7 @@ export function AutomationRow(props: AutomationRowProps) {
         rowRef?.(element);
       }}
       // What the editor closes back onto.
-      data-automation-row={automation.id}
+      data-editor-row={automation.id}
       onContextMenu={(event) => {
         if (
           (event.target as HTMLElement).closest('button:not([data-row-cover]), [role="switch"]') ===

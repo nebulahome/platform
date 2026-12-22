@@ -28,7 +28,7 @@ import {
   deleteCalendar,
   fetchCalendarUsage,
 } from '@/routes/calendar/settings/settings-api';
-import { AliasMark } from '@/routes/library/aliases/alias-new-dialog';
+import { AliasMark } from '@/routes/library/aliases/alias-mark';
 import { UsedByRows } from '@/routes/library/aliases/used-by-rows';
 import { RemovalUnread } from '@/routes/library/device-removal';
 

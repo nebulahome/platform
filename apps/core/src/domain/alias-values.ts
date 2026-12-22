@@ -11,24 +11,20 @@ import {
   aliasValueProblem,
   CAPABILITY_DEFINITIONS,
   ValidationError,
+  type AliasBinding,
   type AliasPartConfig,
   type AliasPartDef,
   type AliasParts,
-  type AliasRule,
+  type AliasValue,
   type CapabilityName,
   type CapabilityState,
+  type EntityId,
   type JsonObject,
 } from '@nebulahome/contracts';
 
-/** A part's value while it is worked out. */
-export type PartValue =
-  | number
-  | boolean
-  | string
-  | null
-  | { readonly hue: number; readonly saturation: number }
-  | readonly unknown[]
-  | JsonObject;
+import type { EntityRegistry } from './entity-registry.js';
+
+export type { AliasValue as PartValue } from '@nebulahome/contracts';
 
 /**
  * A camel-case field in snake case, and back: formulas name fields the way the file does.
@@ -64,92 +60,31 @@ export function stateField(state: CapabilityState | undefined, field: string): u
 }
 
 /**
- * What a part reads from one entity: the same field when the entity has the part's capability, or
- * its one reading (a sensor's value) when the part's kind can take it.
+ * The value a formula name binds to: an entity's reading, or one of its fields.
  *
- * @param def - The part.
- * @param state - The entity's capability states.
- * @returns The value, or undefined when the entity says nothing that fits.
+ * @param registry - The live states.
+ * @param name - An entity id (`sensor.x`), or an entity id and a field (`climate.x.mode`).
+ * @param keepsLast - Whether an entity that does not answer gives the last thing it said.
+ * @returns The scalar, or null when there is none now.
  */
-export function readPart(
-  def: AliasPartDef,
-  state: CapabilityState | undefined,
-): PartValue | undefined {
-  if (state === undefined) {
-    return undefined;
+export function bindReading(
+  registry: Pick<EntityRegistry, 'get'>,
+  name: string,
+  keepsLast = false,
+): AliasBinding {
+  const [domain, object, field] = name.split('.');
+  const source = registry.get(`${domain ?? ''}.${object ?? ''}` as EntityId);
+
+  if (source === undefined || (!source.isAvailable && !keepsLast)) {
+    return null;
   }
 
-  const own = (state as Record<string, unknown>)[def.capability] as
-    Record<string, unknown> | undefined;
+  const value =
+    field === undefined ? aliasScalarFromState(source.state) : stateField(source.state, field);
 
-  if (own !== undefined) {
-    if (def.kind === 'color') {
-      return typeof own['hue'] === 'number' && typeof own['saturation'] === 'number'
-        ? { hue: own['hue'], saturation: own['saturation'] }
-        : undefined;
-    }
-
-    if (def.kind === 'picture' && def.fields.length === 0) {
-      return own as JsonObject;
-    }
-
-    if (def.fields.length === 0) {
-      return null;
-    }
-
-    const value = own[def.fields[0] ?? ''];
-
-    return value === undefined ? undefined : (value as PartValue);
-  }
-
-  // Another kind of entity: its one reading, when it is what the part takes.
-  const scalar = aliasScalarFromState(state);
-
-  switch (def.kind) {
-    case 'number':
-      return typeof scalar === 'number' ? scalar : undefined;
-    case 'boolean':
-      return typeof scalar === 'boolean' ? scalar : undefined;
-    case 'text':
-      return scalar === undefined ? undefined : String(scalar);
-    case 'enum':
-      return typeof scalar === 'string' ? scalar : undefined;
-    default:
-      return undefined;
-  }
-}
-
-/**
- * Several entities' values made one by a rule.
- *
- * @param rule - How.
- * @param values - The values that are there (missing ones already left out).
- * @returns The value, or undefined when there is none to make it from.
- */
-export function combine(rule: AliasRule, values: readonly PartValue[]): PartValue | undefined {
-  if (values.length === 0) {
-    return undefined;
-  }
-
-  const numbers = values.filter((value): value is number => typeof value === 'number');
-  const booleans = values.filter((value): value is boolean => typeof value === 'boolean');
-
-  switch (rule) {
-    case 'any':
-      return booleans.some(Boolean);
-    case 'all':
-      return booleans.length > 0 && booleans.every(Boolean);
-    case 'average':
-      return numbers.length === 0 ? undefined : numbers.reduce((a, b) => a + b, 0) / numbers.length;
-    case 'min':
-      return numbers.length === 0 ? undefined : Math.min(...numbers);
-    case 'max':
-      return numbers.length === 0 ? undefined : Math.max(...numbers);
-    case 'sum':
-      return numbers.length === 0 ? undefined : numbers.reduce((a, b) => a + b, 0);
-    case 'first':
-      return values[0];
-  }
+  return typeof value === 'number' || typeof value === 'boolean' || typeof value === 'string'
+    ? value
+    : null;
 }
 
 /**
@@ -162,7 +97,7 @@ export function combine(rule: AliasRule, values: readonly PartValue[]): PartValu
  * @returns The value as the part holds it.
  * @throws {ValidationError} When it cannot be the part's value, saying why.
  */
-export function fitPart(def: AliasPartDef, config: AliasPartConfig, value: unknown): PartValue {
+export function fitPart(def: AliasPartDef, config: AliasPartConfig, value: unknown): AliasValue {
   if (
     def.kind === 'text' &&
     (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
@@ -180,7 +115,7 @@ export function fitPart(def: AliasPartDef, config: AliasPartConfig, value: unkno
     throw new ValidationError(problem);
   }
 
-  return value as PartValue;
+  return value as AliasValue;
 }
 
 /**
@@ -202,7 +137,7 @@ export function assembleState(
   capabilities: readonly CapabilityName[],
   defs: readonly AliasPartDef[],
   parts: AliasParts,
-  values: ReadonlyMap<string, PartValue>,
+  values: ReadonlyMap<string, AliasValue>,
   active: 'color' | 'color_temp',
 ): CapabilityState {
   const state: CapabilityState = {};
@@ -257,8 +192,12 @@ export function assembleState(
   return state;
 }
 
-// The parts a command touches are worked out in contracts, where the editor and the API read them.
-export { partsTouchedBy } from '@nebulahome/contracts';
+// Worked out in contracts, where the editor and the API do it as well.
+export {
+  combineAliasValues as combine,
+  partsTouchedBy,
+  readAliasPart as readPart,
+} from '@nebulahome/contracts';
 
 /**
  * What a command makes of a stored state, capability by capability.

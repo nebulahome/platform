@@ -665,3 +665,291 @@
     opacity: 0.72;
   }
 }
+
+/*
+ * The flow of an alias (`routes/library/aliases/editor/flow`): its inputs, the alias as one card,
+ * its actions, and the wires between them, on the automations' ground.
+ */
+.alias-canvas {
+  background-color: var(--color-canvas);
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--color-foreground-subtle) 28%, transparent) 1.25px,
+    transparent 1.25px
+  );
+  background-size: 22px 22px;
+}
+
+.alias-flow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52px minmax(0, 1.06fr) 52px minmax(0, 1fr);
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.alias-flow-card {
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+  box-shadow: var(--shadow-float);
+}
+
+.alias-flow-row {
+  position: relative;
+  padding: 5px 6px;
+  transition: background-color 200ms;
+}
+
+.alias-flow-row:not(.alias-card .alias-flow-row) {
+  margin: 0 1px;
+}
+
+.alias-flow .alias-flow-row ~ .alias-flow-row {
+  border-top: 1px solid var(--color-border);
+}
+
+.alias-flow-row[data-lit] {
+  background: color-mix(in srgb, var(--lane) 8%, transparent);
+}
+
+.alias-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 14px;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 18px 18px;
+  color: var(--color-foreground-muted);
+  font-size: 13.5px;
+  transition:
+    background-color 150ms,
+    color 150ms;
+}
+
+.alias-more:hover {
+  background: color-mix(in srgb, var(--color-foreground) 3%, transparent);
+  color: var(--color-foreground);
+}
+
+.alias-more:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -3px;
+}
+
+.alias-more svg {
+  transition: rotate 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.alias-more:hover svg {
+  rotate: 90deg;
+}
+
+.alias-round {
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 999px;
+  background: var(--color-surface-raised);
+  color: var(--color-foreground);
+  transition:
+    scale 120ms cubic-bezier(0.16, 1, 0.3, 1),
+    background-color 120ms;
+}
+
+.alias-round:hover {
+  background: var(--color-surface-high);
+}
+
+.alias-round:active {
+  scale: 0.94;
+}
+
+.alias-round:disabled {
+  opacity: 0.6;
+}
+
+.alias-round:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.alias-round[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--lane) 55%, transparent);
+  background: color-mix(in srgb, var(--lane) 18%, var(--color-surface-raised));
+  color: var(--lane);
+}
+
+.alias-wire {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.alias-wires,
+.alias-dash {
+  display: block;
+  overflow: visible;
+}
+
+.alias-wires path {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  transition:
+    stroke 260ms,
+    stroke-dashoffset 560ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.alias-wires circle {
+  fill: var(--color-foreground-subtle);
+  stroke: var(--color-canvas);
+  stroke-width: 2;
+  transition: fill 260ms;
+}
+
+.alias-wires [data-lit] path {
+  stroke: color-mix(in srgb, var(--lit) 72%, transparent);
+}
+
+.alias-wires :is([data-lit] circle, circle[data-lit]) {
+  fill: var(--lit);
+}
+
+.alias-dash path {
+  fill: none;
+  stroke: var(--color-border-strong);
+  stroke-width: 2;
+  stroke-dasharray: 4 5;
+  transition: stroke 260ms;
+}
+
+.alias-dash circle {
+  fill: var(--color-canvas);
+  stroke: var(--color-border-strong);
+  stroke-width: 1.5;
+}
+
+.alias-dash[data-lit] path {
+  stroke: color-mix(in srgb, var(--lit) 72%, transparent);
+}
+
+.alias-dash[data-lit] circle {
+  stroke: var(--lit);
+}
+
+/* The way to an empty place moves towards it while it is pointed at. */
+.alias-wire:has(+ div .block-add-wire:is(:hover, [aria-expanded='true'])) .alias-dash path {
+  stroke: var(--color-primary);
+  animation: alias-march 480ms linear infinite;
+}
+
+@keyframes alias-march {
+  to {
+    stroke-dashoffset: -9;
+  }
+}
+
+/* A disabled alias is all there, grey, with its wires drawn back. */
+:is(.alias-flow, .alias-cards) > :is(div, .alias-card) {
+  transition:
+    filter 420ms,
+    opacity 420ms,
+    background-color 200ms;
+}
+
+:is(.alias-flow, .alias-cards)[data-off] > div {
+  filter: grayscale(1);
+  opacity: 0.72;
+}
+
+.alias-flow[data-off] .alias-wires path {
+  stroke-dashoffset: 1;
+}
+
+.alias-value {
+  animation: alias-value 300ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes alias-value {
+  from {
+    opacity: 0;
+    translate: 0 7px;
+  }
+}
+
+.alias-ran {
+  animation: alias-ran 460ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes alias-ran {
+  from {
+    scale: 0.2;
+  }
+
+  60% {
+    scale: 1.6;
+  }
+}
+
+.alias-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.alias-card {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: 18px;
+  background: var(--color-surface);
+}
+
+.alias-card .alias-flow-head {
+  border-bottom: 0;
+}
+
+.alias-card .alias-flow-row[data-lit],
+.alias-card[data-lit] {
+  background: color-mix(in srgb, var(--lane) 5%, var(--color-surface));
+}
+
+.alias-more-card .alias-more {
+  border: 1px dashed var(--color-border-strong);
+  border-radius: 14px;
+}
+
+[data-motion='reduced']
+  :is(
+    .alias-value,
+    .alias-ran,
+    .alias-dash path,
+    .alias-wires path,
+    .alias-more svg,
+    .alias-round
+  ) {
+  transition: none;
+  animation: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion='full'])
+    :is(
+      .alias-value,
+      .alias-ran,
+      .alias-dash path,
+      .alias-wires path,
+      .alias-more svg,
+      .alias-round
+    ) {
+    transition: none;
+    animation: none !important;
+  }
+}

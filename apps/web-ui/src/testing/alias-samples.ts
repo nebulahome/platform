@@ -85,7 +85,7 @@ def on():
  * @param fields - What differs.
  * @returns The alias.
  */
-function anAlias(
+export function anAlias(
   fields: Partial<AliasView> & Pick<AliasView, 'id' | 'entityId' | 'name' | 'behavesAs' | 'parts'>,
 ): AliasView {
   return {
@@ -105,6 +105,7 @@ function anAlias(
     debounceMs: 0,
     display: { deviceClass: null, unit: null, precision: null },
     lastError: null,
+    values: {},
     lastEvaluatedAt: hoursAgo(0.01),
     createdAt: new Date('2026-10-12T09:00:00Z'),
     ...fields,
@@ -165,12 +166,13 @@ export const THERMOSTAT = anAlias({
     },
   ],
   parts: {
-    target_temperature: { from: 'stored', value: 21, min: 5, max: 30, step: 0.5 },
-    mode: { from: 'stored', value: 'heat', offered: ['off', 'heat'] },
+    target_temperature: { from: 'stored', min: 5, max: 30, step: 0.5 },
+    mode: { from: 'stored', offered: ['off', 'heat'] },
     action: { from: 'code', function: 'action' },
     current_temperature: { from: 'entity', entity: id('sensor.living_room_temperature') },
     humidity: { from: 'formula', formula: 'avg(sensor.lr_humidity, sensor.purifier_humidity)' },
   },
+  values: { target_temperature: 21, mode: 'heat' },
 });
 
 /** Five lamps behind one light. */
@@ -196,7 +198,8 @@ export const LIGHTS = anAlias({
       actions: [
         {
           id: 'level',
-          when: { kind: 'command', command: 'set_level' },
+          when: { kind: 'command', command: 'set_level', isInstead: true },
+          if: [],
           then: [
             {
               type: 'command',
@@ -205,7 +208,7 @@ export const LIGHTS = anAlias({
               commands: [
                 {
                   capability: 'level',
-                  params: { command: 'set_level', level: { formula: 'command.level' } },
+                  params: { command: 'set_level', level: { formula: 'value' } },
                 },
               ],
             },
@@ -216,7 +219,7 @@ export const LIGHTS = anAlias({
               commands: [
                 {
                   capability: 'level',
-                  params: { command: 'set_level', level: { formula: 'command.level * 0.6' } },
+                  params: { command: 'set_level', level: { formula: 'value * 0.6' } },
                 },
               ],
             },
@@ -225,6 +228,7 @@ export const LIGHTS = anAlias({
         {
           id: 'bright',
           when: { kind: 'change', change: { kind: 'numeric', operator: 'gt', value: 60 } },
+          if: [],
           then: [
             {
               type: 'command',
@@ -352,7 +356,8 @@ export const GUEST_MODE = anAlias({
   area: { key: 'home', name: 'Whole house' },
   isEnabled: false,
   health: 'off',
-  parts: { on: { from: 'stored', value: false, assumed: false } },
+  parts: { on: { from: 'stored', assumed: false } },
+  values: { on: false },
 });
 
 /** A sensor whose plug went silent. */

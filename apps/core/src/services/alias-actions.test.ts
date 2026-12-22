@@ -5,20 +5,71 @@ import {
   aliasType,
   aliasTypeParts,
   type AliasPartDef,
-  type JsonObject,
+  type ConditionNode,
 } from '@nebulahome/contracts';
 import type { Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
 
 import type { AliasDefinition } from '../domain/alias-catalog.js';
 
-import { AliasActions } from './alias-actions.js';
+import { AliasActions, type AliasCommand } from './alias-actions.js';
 import type { ActionsRunOutcome, ActionsRunRequest } from './automation-engine.js';
 
 const LIGHT = aliasType('light');
 const DEFS = aliasTypeParts(LIGHT);
 const def = (key: string): AliasPartDef => DEFS.find((candidate) => candidate.key === key)!;
 const sceneStep = { type: 'scene', sceneKey: 'evening' };
+const onlyIf = {
+  type: 'entity',
+  target: { kind: 'entity', entityId: 'light.stairs' },
+  match: { kind: 'state', states: ['on'] },
+};
+
+/**
+ * A command to a light's switch.
+ *
+ * @param alias - The alias.
+ * @param command - Its name.
+ * @param context - What sent it.
+ * @returns The request the engine makes.
+ */
+function switchTo(
+  alias: AliasDefinition,
+  command = 'turn_on',
+  context: AliasCommand['context'] = { type: 'user' },
+): AliasCommand {
+  return {
+    alias,
+    touched: [def('on')],
+    command: { command },
+    context,
+    valuesOf: () => ({ value: command === 'turn_on', previous: false }),
+  };
+}
+
+/**
+ * A switch part with actions on turning on.
+ *
+ * @param from - Where the part comes from.
+ * @param when - What differs in the When.
+ * @param rest - What differs in the action.
+ * @returns The part, as stored.
+ */
+const withAction = (from: object, when: object = {}, rest: object = {}) => ({
+  on: {
+    ...from,
+    actions: [
+      {
+        id: 'on',
+        when: { kind: 'command', command: 'turn_on', ...when },
+        then: [sceneStep],
+        ...rest,
+      },
+    ],
+  },
+});
+const STORED = { from: 'stored' };
+const GROUP = { from: 'entities', entities: ['light.hall', 'light.porch'], rule: 'any' };
 
 /**
  * A light alias whose parts have the given actions.
@@ -38,11 +89,12 @@ function lightAlias(parts: unknown): AliasDefinition {
 }
 
 /**
- * A runner whose runs are recorded and end when told.
+ * A runner whose runs are recorded and end at once.
  *
+ * @param holds - Whether the conditions of an action hold.
  * @returns The runner, its runs and the rows it wrote.
  */
-function harness() {
+function harness(holds: (nodes: readonly ConditionNode[]) => boolean = () => true) {
   const requests: ActionsRunRequest[] = [];
   const rows: unknown[] = [];
   const db = {
@@ -63,13 +115,14 @@ function harness() {
       const now = new Date();
 
       return Promise.resolve({
-        result: 'success',
+        result: request.conditions.value ? 'success' : 'condition_not_met',
         error: null,
         steps: [],
         startedAt: now,
         finishedAt: now,
       });
     },
+    check: (nodes) => ({ value: nodes.length === 0 || holds(nodes), steps: [] }),
     bind: () => null,
     publish: vi.fn(),
   });
@@ -84,46 +137,69 @@ afterEach(() => {
 describe('the actions of an alias', () => {
   it('starts the action a command names, and none for the alias commanding itself', () => {
     const { actions, requests } = harness();
-    const alias = lightAlias({
-      on: {
-        from: 'entities',
-        entities: ['light.hall'],
-        rule: 'any',
-        actions: [{ id: 'on', when: { kind: 'command', command: 'turn_on' }, then: [sceneStep] }],
-      },
-    });
-    const command: JsonObject = { command: 'turn_on' };
-    const found = actions.forCommand(alias, [def('on')], command, { type: 'user' });
+    const alias = lightAlias(withAction(GROUP));
+    const found = actions.forCommand(switchTo(alias));
 
-    expect([...found.keys()]).toEqual(['on']);
-    expect(actions.forCommand(alias, [def('on')], { command: 'turn_off' }, undefined).size).toBe(0);
+    expect([...found.parts]).toEqual(['on']);
+    expect(found.isInstead).toBe(false);
+    expect(actions.forCommand(switchTo(alias, 'turn_off')).starts).toEqual([]);
     expect(
-      actions.forCommand(alias, [def('on')], command, { type: 'alias', id: alias.id }).size,
-    ).toBe(0);
+      actions.forCommand(switchTo(alias, 'turn_on', { type: 'alias', id: alias.id })).starts,
+    ).toEqual([]);
 
-    actions.startForCommand(alias, found, command, { type: 'user' });
+    actions.start(found);
 
     expect(requests).toHaveLength(1);
     expect(requests[0]?.context).toEqual({ type: 'alias', id: alias.id });
     expect(requests[0]?.startedBy).toEqual({ kind: 'alias', aliasId: alias.id, part: 'on' });
   });
 
+  it('stands in the place of a command only for what follows other entities', () => {
+    const { actions } = harness();
+    const instead = (from: object) =>
+      actions.forCommand(switchTo(lightAlias(withAction(from, { isInstead: true })))).isInstead;
+
+    expect(instead(GROUP)).toBe(true);
+    expect(instead(STORED)).toBe(false);
+  });
+
+  it('answers for nothing when its conditions do not hold, and writes that down', async () => {
+    const { actions, requests, rows } = harness(() => false);
+    const alias = lightAlias(withAction(GROUP, { isInstead: true }, { if: [onlyIf] }));
+    const found = actions.forCommand(switchTo(alias));
+
+    expect(found).toMatchObject({ isInstead: false, refusal: null });
+    expect(found.parts.size).toBe(0);
+
+    actions.start(found);
+    await vi.waitFor(() => {
+      expect(rows).toEqual([expect.objectContaining({ result: 'condition_not_met' })]);
+    });
+    expect(requests[0]?.conditions.value).toBe(false);
+  });
+
   it('stops the run still going when the same action starts again', () => {
     const { actions, requests } = harness();
-    const alias = lightAlias({
-      on: {
-        from: 'stored',
-        actions: [{ id: 'on', when: { kind: 'command', command: 'turn_on' }, then: [sceneStep] }],
-      },
-    });
-    const found = actions.forCommand(alias, [def('on')], { command: 'turn_on' }, undefined);
+    const alias = lightAlias(withAction(STORED));
 
-    actions.startForCommand(alias, found, { command: 'turn_on' }, undefined);
-    actions.startForCommand(alias, found, { command: 'turn_on' }, undefined);
+    actions.start(actions.forCommand(switchTo(alias)));
+    actions.start(actions.forCommand(switchTo(alias)));
 
     expect(requests).toHaveLength(2);
     expect(requests[0]?.signal.aborted).toBe(true);
     expect(requests[1]?.signal.aborted).toBe(false);
+  });
+
+  it('leaves the run still going alone when the next one does not meet its conditions', () => {
+    let isMet = true;
+    const { actions, requests } = harness(() => isMet);
+    const alias = lightAlias(withAction(STORED, {}, { if: [onlyIf] }));
+
+    actions.start(actions.forCommand(switchTo(alias)));
+    isMet = false;
+    actions.start(actions.forCommand(switchTo(alias)));
+
+    expect(requests[0]?.signal.aborted).toBe(false);
   });
 
   it('starts a change after its value held for the time, and drops it when it left', () => {
@@ -159,51 +235,66 @@ describe('the actions of an alias', () => {
     expect(requests).toHaveLength(1);
   });
 
-  it('refuses an action that starts more than thirty times a minute, and records it', async () => {
-    const { actions, requests, rows } = harness();
+  it('looks at the conditions of a change once its time is up', () => {
+    vi.useFakeTimers();
+
+    let isMet = false;
+    const { actions, requests } = harness(() => isMet);
     const alias = lightAlias({
       on: {
         from: 'stored',
-        actions: [{ id: 'on', when: { kind: 'command', command: 'toggle' }, then: [sceneStep] }],
+        actions: [
+          {
+            id: 'on',
+            when: { kind: 'change', change: { kind: 'state', to: 'on' }, forMs: 5_000 },
+            if: [onlyIf],
+            then: [sceneStep],
+          },
+        ],
       },
     });
-    const found = actions.forCommand(alias, [def('on')], { command: 'toggle' }, undefined);
 
-    for (let index = 0; index < 31; index += 1) {
-      actions.startForCommand(alias, found, { command: 'toggle' }, undefined);
+    actions.onValues(alias, () => false, new Map([['on', true]]), undefined);
+    isMet = true;
+    vi.advanceTimersByTime(6_000);
+
+    expect(requests.map((request) => request.conditions.value)).toEqual([true]);
+  });
+
+  it('refuses the thirty-first start in a minute, and records one refusal a minute', async () => {
+    // Two aliases commanding each other are refused as fast as the loop spins.
+    const { actions, requests, rows } = harness();
+    const alias = lightAlias(withAction(STORED));
+
+    for (let index = 0; index < 40; index += 1) {
+      actions.start(actions.forCommand(switchTo(alias)));
     }
 
     await vi.waitFor(() => {
       expect(rows).toHaveLength(31);
     });
     expect(requests).toHaveLength(30);
-    expect(rows).toContainEqual(expect.objectContaining({ result: 'cancelled', actionId: 'on' }));
+    expect(rows.filter((row) => (row as { result: string }).result === 'cancelled')).toEqual([
+      expect.objectContaining({ actionId: 'on' }),
+    ]);
+
+    // An alias made again starts afresh.
+    actions.forget(alias.id);
+    actions.start(actions.forCommand(switchTo(alias)));
+    expect(requests).toHaveLength(31);
   });
 
-  it('records a refusal once a minute, and starts afresh for an alias made again', async () => {
-    // Two aliases commanding each other are refused as fast as the loop spins.
-    const { actions, requests, rows } = harness();
-    const alias = lightAlias({
-      on: {
-        from: 'stored',
-        actions: [{ id: 'on', when: { kind: 'command', command: 'toggle' }, then: [sceneStep] }],
-      },
-    });
-    const found = actions.forCommand(alias, [def('on')], { command: 'toggle' }, undefined);
+  it('says why when the action that stands for the command is refused', () => {
+    const { actions } = harness();
+    const alias = lightAlias(withAction(GROUP, { isInstead: true }));
 
-    for (let index = 0; index < 40; index += 1) {
-      actions.startForCommand(alias, found, { command: 'toggle' }, undefined);
+    for (let index = 0; index < 30; index += 1) {
+      actions.forCommand(switchTo(alias));
     }
 
-    await vi.waitFor(() => {
-      expect(rows).toHaveLength(31);
-    });
-    expect(rows.filter((row) => (row as { result: string }).result === 'cancelled')).toHaveLength(
-      1,
-    );
+    const found = actions.forCommand(switchTo(alias));
 
-    actions.forget(alias.id);
-    actions.startForCommand(alias, found, { command: 'toggle' }, undefined);
-    expect(requests).toHaveLength(31);
+    expect(found.isInstead).toBe(true);
+    expect(found.refusal).toMatch(/thirty times/u);
   });
 });

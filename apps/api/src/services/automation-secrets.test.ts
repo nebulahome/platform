@@ -32,8 +32,13 @@ function request(value: unknown) {
  * @returns What the service reads it through.
  */
 function holding(definition: unknown): Database {
+  const rows = [{ document: definition }];
+
   return {
-    select: () => ({ from: () => Promise.resolve([{ definition }]) }),
+    // An alias's rows are asked for by its id, the automations' all together.
+    select: () => ({
+      from: () => Object.assign(Promise.resolve(rows), { where: () => Promise.resolve(rows) }),
+    }),
   } as unknown as Database;
 }
 
@@ -55,6 +60,26 @@ describe('the secret header of an HTTP request', () => {
     expect(JSON.stringify(masked)).not.toContain('v1:');
     expect(masked.then[0]?.headers[1]?.value).toMatchObject({ $sealed: true });
     expect(back).toEqual(stored);
+  });
+
+  it('leaves masked even where it was stored in plain, and is sealed when the mask comes back', async () => {
+    const stored = { on: { actions: [{ then: [request('Bearer old')] }] } };
+    const masked = maskSecrets(stored);
+
+    expect(JSON.stringify(masked)).not.toContain('Bearer old');
+
+    const back = await sealSecrets(holding(stored), masked, KEY, { alias: 'a' });
+    const kept = back.on.actions[0]?.then[0]?.headers[1]?.value as { $sealed: string };
+
+    expect(openSecret(kept, KEY)).toBe('Bearer old');
+  });
+
+  it('is nobody else’s: a new alias can name none', async () => {
+    const stored = { then: [request(sealSecret('Bearer abc', KEY))] };
+
+    await expect(
+      sealSecrets(holding(stored), maskSecrets(stored), KEY, { alias: null }),
+    ).rejects.toThrow('type its value again');
   });
 
   it('refuses a sealed value sent as it is, or a mask of one the house does not hold', async () => {

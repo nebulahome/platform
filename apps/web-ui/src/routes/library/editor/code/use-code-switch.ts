@@ -79,7 +79,7 @@ export function useCodeSwitch(
   const switchView = useCallback(
     (view: EditorView): boolean => {
       const state = store.getState();
-      const isApplying = state.view === 'code' && view === 'canvas' && state.codeText !== null;
+      const isApplying = state.view === 'code' && view !== 'code' && state.codeText !== null;
 
       if (isApplying) {
         if (!applyCode()) {

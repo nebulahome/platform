@@ -493,17 +493,6 @@ export function unavailableReason(family: BlockFamily, kind: string): string | u
   return reason === undefined ? undefined : text(reason);
 }
 
-/**
- * Whether this build knows a kind of block at all.
- *
- * @param family - The block's family.
- * @param kind - The block's kind.
- * @returns True when it has a label for it.
- */
-export function isKnownKind(family: BlockFamily, kind: string): boolean {
-  return KINDS[family][kind] !== undefined;
-}
-
 /** The trigger picker. */
 export const TRIGGER_CHOICE_GROUPS: readonly EditorChoiceGroup[] = [
   groupOf(defineMessage('automationTree.kinds.groups.triggers', 'Triggers'), 'when', 'trigger', [

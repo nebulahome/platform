@@ -1,22 +1,42 @@
 /**
- * The aliases list: grouped by type, sorted from the headings, the Status facet, the Enabled
- * switch, New alias in the search, the empty house, and New alias opened from its address.
+ * The aliases' list: what needs a look first, then family by family, folded and paged; narrowed,
+ * sorted, switched and right-clicked from its rows. And New alias: from devices, a stored value, a
+ * formula, code.
  */
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { updateAlias } from '@/library/api';
+import { createAlias, updateAlias } from '@/library/api';
+import { LIBRARY_QUERY_KEYS } from '@/library/api';
 import { useLive } from '@/live/live-store';
-import { GUEST_MODE, sampleAliasCache, signIn } from '@/testing/alias-samples';
+import {
+  GUEST_MODE,
+  HOUSE_TEMPERATURE,
+  listItemOf,
+  sampleAliasCache,
+  signIn,
+} from '@/testing/alias-samples';
 
 import { AliasesPage } from './aliases-page';
 
 vi.mock('@/library/api', async (importOriginal) => ({
   ...(await importOriginal<object>()),
+  createAlias: vi.fn(),
   updateAlias: vi.fn(),
 }));
+
+/**
+ * Where the app is.
+ *
+ * @returns The address.
+ */
+function Address() {
+  const { pathname, search } = useLocation();
+
+  return <output aria-label="Address">{`${pathname}${search}`}</output>;
+}
 
 /**
  * Renders the list.
@@ -24,131 +44,243 @@ vi.mock('@/library/api', async (importOriginal) => ({
  * @param cache - What it reads.
  * @param at - Where it opens.
  */
-function renderList(cache: QueryClient, at = '/aliases'): void {
+function renderList(
+  cache: QueryClient,
+  at: string | { readonly pathname: string; readonly state: unknown } = '/aliases',
+): void {
   render(
     <QueryClientProvider client={cache}>
       <MemoryRouter initialEntries={[at]}>
         <Routes>
-          <Route path="/aliases" element={<AliasesPage />} />
           <Route path="/aliases/new" element={<AliasesPage isCreating />} />
+          <Route path="/aliases" element={<AliasesPage />}>
+            <Route path=":aliasId" element={<p>The alias</p>} />
+          </Route>
         </Routes>
+        <Address />
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
+/**
+ * The names listed, in order.
+ *
+ * @returns The names.
+ */
+const listed = (): (string | null)[] =>
+  [...document.querySelectorAll('[data-editor-row] b')].map((name) => name.textContent);
+
+/**
+ * The dialog open.
+ *
+ * @returns What is asked of it.
+ */
+const dialog = () => within(screen.getByRole('dialog'));
+
+/**
+ * What New alias asked for.
+ *
+ * @returns The request.
+ */
+const asked = () => vi.mocked(createAlias).mock.lastCall?.[0];
+
 beforeEach(() => {
   useLive.getState().reset();
   signIn(['alias:read', 'alias:write', 'history:read']);
   vi.mocked(updateAlias).mockReset();
+  vi.mocked(createAlias).mockReset().mockResolvedValue(HOUSE_TEMPERATURE);
 });
 
-describe('AliasesPage', () => {
-  it('groups the aliases by type, with their device and their problem', () => {
+describe('the list of aliases', () => {
+  it('puts what needs a look first, and folds a group away', () => {
     renderList(sampleAliasCache(false));
 
-    const table = screen.getAllByRole('list')[0];
+    expect(listed()).toEqual([
+      'Garage power',
+      'Washing done',
+      'House temperature',
+      'Downstairs lights',
+      'Guest mode',
+      'Living room thermostat',
+    ]);
+    expect(screen.getByText('Line 8 · avg() got None')).toBeTruthy();
 
-    if (table === undefined) {
-      throw new Error('No table');
-    }
-
-    expect(within(table).getByText('Thermostats')).toBeTruthy();
-    expect(within(table).getByText('Living room thermostat')).toBeTruthy();
-    expect(within(table).getByText('Living room heater')).toBeTruthy();
-    expect(within(table).getByText('Line 8 · avg() got None')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Need a look/u }));
+    expect(listed()[0]).toBe('House temperature');
   });
 
-  it('keeps only the healths ticked, counting them on the Filter button', () => {
-    renderList(sampleAliasCache(false), '/aliases?status=failing,unavailable');
+  it('is paged, and says when a group goes on', () => {
+    const cache = sampleAliasCache(false);
 
-    expect(screen.getAllByText('Washing done').length).toBeGreaterThan(0);
-    expect(screen.queryAllByText('Guest mode')).toEqual([]);
-    expect(screen.queryByText('Failing, Unavailable')).toBeNull();
-    expect(screen.getByRole('button', { name: /Filter/u }).textContent).toContain('1');
+    cache.setQueryData(
+      LIBRARY_QUERY_KEYS.aliases,
+      Array.from({ length: 60 }, (unused, index) => ({
+        ...listItemOf(HOUSE_TEMPERATURE),
+        id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+        name: `Sensor ${String(index).padStart(2, '0')}`,
+      })),
+    );
+    renderList(cache);
+
+    const first = listed().length;
+
+    expect(first).toBeLessThan(60);
+    fireEvent.click(screen.getByRole('button', { name: /next/iu }));
+    expect(listed()[0]).toBe(`Sensor ${String(first)}`);
+    expect(screen.getByText('60 · continued')).toBeTruthy();
   });
 
-  it('sorts every column from its heading, keeping the type groups', () => {
-    renderList(sampleAliasCache(false));
+  it('goes back to the page an alias opened from it is on', async () => {
+    const cache = sampleAliasCache(false);
+    const sensors = Array.from({ length: 60 }, (unused, index) => ({
+      ...listItemOf(HOUSE_TEMPERATURE),
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
+      name: `Sensor ${String(index).padStart(2, '0')}`,
+    }));
 
-    const heading = (name: string) =>
-      screen.getByRole('button', { name: `Sort by ${name}` }).closest('[role="columnheader"]');
-
-    expect(heading('name')?.getAttribute('aria-sort')).toBe('ascending');
-    expect(heading('now')?.getAttribute('aria-sort')).toBe('none');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Sort by now' }));
-
-    expect(heading('now')?.getAttribute('aria-sort')).toBe('ascending');
-    expect(heading('name')?.getAttribute('aria-sort')).toBe('none');
-
-    // Within the sensors, the unavailable Garage power now follows House temperature.
-    const table = screen.getAllByRole('list')[0];
-    const sensors = within(table ?? document.body)
-      .getAllByRole('link')
-      .map((link) => link.textContent)
-      .filter((name) => name === 'Garage power' || name === 'House temperature');
-
-    expect(sensors).toEqual(['House temperature', 'Garage power']);
-    expect(heading('device')).toBeTruthy();
-    expect(heading('enabled')).toBeTruthy();
-  });
-
-  it('ticks a health in the Filter sheet, with how many each has', () => {
-    renderList(sampleAliasCache(false));
-
-    fireEvent.click(screen.getByRole('button', { name: /Filter/u }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /Off/u }));
-
-    expect(screen.getAllByText('Guest mode').length).toBeGreaterThan(0);
-    expect(screen.queryAllByText('Washing done')).toEqual([]);
-    expect(screen.getByText('1 selected')).toBeTruthy();
-  });
-
-  it('carries New alias in the search, on every screen', () => {
-    renderList(sampleAliasCache(false));
-
-    fireEvent.click(screen.getByRole('button', { name: 'New alias' }));
-
-    expect(screen.getByRole('radiogroup', { name: 'Type' })).toBeTruthy();
-  });
-
-  it('turns an alias on from its row', async () => {
-    vi.mocked(updateAlias).mockResolvedValue({ ...GUEST_MODE, isEnabled: true });
-    renderList(sampleAliasCache(false));
-
-    fireEvent.click(screen.getByRole('switch', { name: 'Guest mode enabled' }));
+    cache.setQueryData(LIBRARY_QUERY_KEYS.aliases, sensors);
+    renderList(cache, { pathname: '/aliases', state: { returnedFrom: sensors[55]?.id } });
 
     await waitFor(() => {
-      expect(updateAlias).toHaveBeenCalledWith(GUEST_MODE.id, { isEnabled: true });
+      expect(listed()).toContain('Sensor 55');
     });
   });
 
-  it('says there are none, offering New alias and Import', () => {
+  it('keeps only what is asked for, and goes back to all of it', () => {
+    renderList(sampleAliasCache(false), '/aliases?status=failing');
+
+    expect(listed()).toEqual(['Washing done']);
+    fireEvent.click(screen.getByRole('button', { name: /Filter/u }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /Failing/u }));
+    expect(listed()).toHaveLength(6);
+    // By room, or in one run.
+    fireEvent.click(screen.getByRole('radio', { name: 'Room' }));
+    expect(screen.getByRole('button', { name: /^Living room/u })).toBeTruthy();
+  });
+
+  it('enables from the switch, and opens from the menu of the right button', async () => {
+    vi.mocked(updateAlias).mockResolvedValue({ ...GUEST_MODE, isEnabled: true });
+    renderList(sampleAliasCache(false));
+    fireEvent.click(screen.getByRole('switch', { name: 'Guest mode enabled' }));
+    await waitFor(() => {
+      expect(updateAlias).toHaveBeenCalledWith(GUEST_MODE.id, { isEnabled: true });
+    });
+
+    fireEvent.contextMenu(screen.getByRole('button', { name: 'Open Guest mode' }));
+
+    const menu = within(await screen.findByRole('menu'));
+
+    expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Open↵',
+      'Rename',
+      'Enable',
+      'Copy ID',
+      'Duplicate',
+      'Export',
+      'Delete',
+    ]);
+    fireEvent.click(menu.getByRole('menuitem', { name: /^Open/u }));
+    expect(await screen.findByText('The alias')).toBeTruthy();
+  });
+
+  it('says what an alias is when there are none', () => {
     renderList(sampleAliasCache(true));
 
-    expect(screen.getByText('No aliases')).toBeTruthy();
+    expect(screen.getByText('No aliases yet')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /New alias/u }).length).toBeGreaterThan(0);
   });
 
-  it('opens New alias at its address, with the types to pick from', () => {
+  it('lets nobody change anything without the right to', () => {
+    signIn(['alias:read']);
+    renderList(sampleAliasCache(false));
+
+    expect(screen.queryByRole('button', { name: 'New alias' })).toBeNull();
+    expect(
+      screen.getByRole('switch', { name: 'Guest mode enabled' }).hasAttribute('disabled'),
+    ).toBe(true);
+  });
+});
+
+describe('New alias', () => {
+  it('takes what the devices are: type, name and values', async () => {
     renderList(sampleAliasCache(false), '/aliases/new');
 
-    expect(screen.getByRole('radiogroup', { name: 'Type' })).toBeTruthy();
-    expect(screen.getByRole('radio', { name: /Sensor/u }).getAttribute('aria-checked')).toBe(
-      'true',
-    );
+    const create = () => dialog().getByRole('button', { name: 'Create' });
+
+    expect(create().hasAttribute('disabled')).toBe(true);
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Hall light' }));
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Kitchen light' }));
+
+    expect(dialog().getByRole('combobox', { name: /^Becomes/u }).textContent).toContain('Light');
+    expect(dialog().getByRole('textbox', { name: 'Name' }).getAttribute('value')).toBe('2 lights');
+    expect(dialog().getByText('On')).toBeTruthy();
+    fireEvent.change(dialog().getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Downstairs' },
+    });
+    fireEvent.click(create());
+
+    await waitFor(() => {
+      expect(asked()).toMatchObject({
+        name: 'Downstairs',
+        behavesAs: 'light',
+        device: { kind: 'shared' },
+        parts: {
+          on: { from: 'entities', entities: ['light.hall', 'light.kitchen'], rule: 'any' },
+          brightness: { from: 'entities', rule: 'average' },
+        },
+      });
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Address').textContent).toBe(`/aliases/${HOUSE_TEMPERATURE.id}`);
+    });
   });
 
-  it('moves between the types with the arrow keys', () => {
+  it('makes nothing out of devices that cannot be what is picked', () => {
     renderList(sampleAliasCache(false), '/aliases/new');
+    fireEvent.click(dialog().getByRole('checkbox', { name: 'Kitchen temperature' }));
+    expect(dialog().getByText('Now it would be').textContent).toContain('22.1 °C');
+    fireEvent.click(dialog().getByRole('combobox', { name: /^Becomes/u }));
+    fireEvent.click(screen.getByRole('option', { name: 'Switch' }));
 
-    const sensor = screen.getByRole('radio', { name: /Sensor/u });
+    expect(dialog().getByText('These devices cannot be that: choose another')).toBeTruthy();
+    expect(dialog().getByRole('button', { name: 'Create' }).hasAttribute('disabled')).toBe(true);
+  });
 
-    sensor.focus();
-    fireEvent.keyDown(sensor, { key: 'ArrowDown' });
+  it('works a formula out as it is written', async () => {
+    renderList(sampleAliasCache(false), '/aliases/new');
+    fireEvent.click(dialog().getByRole('radio', { name: 'Formula or code' }));
+    fireEvent.change(dialog().getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Warmer' },
+    });
+    fireEvent.change(dialog().getByRole('textbox', { name: /^Formula/u }), {
+      target: { value: 'sensor.kitchen_temperature + 1' },
+    });
 
-    expect(sensor.getAttribute('aria-checked')).toBe('false');
-    expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
+    expect(await dialog().findByText('23.1')).toBeTruthy();
+    fireEvent.click(dialog().getByRole('button', { name: 'Create' }));
+    await waitFor(() => {
+      expect(asked()?.parts).toEqual({
+        value: { from: 'formula', formula: 'sensor.kitchen_temperature + 1' },
+      });
+    });
+  });
+
+  it('opens on the code when that is what is left to write', async () => {
+    renderList(sampleAliasCache(false), '/aliases/new');
+    fireEvent.click(dialog().getByRole('radio', { name: 'Formula or code' }));
+    fireEvent.click(dialog().getByRole('radio', { name: 'Code' }));
+    fireEvent.change(dialog().getByRole('textbox', { name: 'Name' }), {
+      target: { value: 'Mine' },
+    });
+    fireEvent.click(dialog().getByRole('button', { name: 'Create' }));
+
+    await waitFor(() => {
+      expect(asked()?.parts).toEqual({ value: { from: 'code', function: 'value' } });
+    });
+    expect(asked()?.code).toMatch(/^def value\(\):/u);
+    await waitFor(() => {
+      expect(screen.getByLabelText('Address').textContent).toContain('?tab=code');
+    });
   });
 });

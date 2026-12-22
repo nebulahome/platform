@@ -77,8 +77,10 @@ const CalendarSettingsPage = loadable(
 const DashboardsManagePage = loadable(
   async () => (await import('@/routes/dashboard/dashboards-manage-page')).DashboardsManagePage,
 );
-const AliasPage = loadable(
-  async () => (await import('@/routes/library/aliases/alias-page')).AliasPage,
+const AliasEditorPage = loadable(
+  async () => (await import('@/routes/library/aliases/editor/alias-editor-page')).AliasEditorPage,
+  // Over its list, as an automation's.
+  () => <WaitOver />,
 );
 const AliasesPage = loadable(
   async () => (await import('@/routes/library/aliases/aliases-page')).AliasesPage,
@@ -517,9 +519,11 @@ function Pages() {
       <Route path="/scenes/:sceneId" element={<SceneEditorPage />} />
       <Route path="/devices" element={<DevicesPage />} />
       <Route path="/devices/:deviceId" element={<DevicePage />} />
-      <Route path="/aliases" element={<AliasesPage />} />
       <Route path="/aliases/new" element={<AliasesPage isCreating />} />
-      <Route path="/aliases/:aliasId" element={<AliasPage />} />
+      {/* The editor opens over the list, which stays mounted under it. */}
+      <Route path="/aliases" element={<AliasesPage />}>
+        <Route path=":aliasId" element={<AliasEditorPage />} />
+      </Route>
       <Route
         path="/tags"
         element={

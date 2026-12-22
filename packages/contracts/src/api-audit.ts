@@ -14,6 +14,8 @@ export const AUDIT_ACTIONS = [
   'alias.create',
   'alias.delete',
   'alias.import',
+  'alias.set_value',
+  'alias.test',
   'alias.update',
   'area.create',
   'area.delete',

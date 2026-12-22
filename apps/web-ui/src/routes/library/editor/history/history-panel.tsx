@@ -64,7 +64,7 @@ function useShownRuns<TRun extends EditorRun>(source: RunSource<TRun>) {
 
   return {
     chosen,
-    shown: chosen === undefined ? inPeriod : inPeriod.filter(chosen.test),
+    shown: inPeriod.filter(chosen?.test ?? ((run) => source.isOnlyFiltered?.(run) !== true)),
     isMoreInPeriod: hasMore && inPeriod.length === runs.length && runs.length > 0,
   };
 }
@@ -81,11 +81,13 @@ export function HistoryPanelFoot<TRun extends EditorRun>(props: HistoryPanelProp
   const days = useEditorShell((state) => state.historyDays);
   const setHistory = useEditorShell((state) => state.setHistory);
   const { shown, chosen } = useShownRuns(props.source);
-  const count = t('editor.history.count', {
-    count: shown.length,
-    defaultValue_one: '{{count}} run',
-    defaultValue_other: '{{count}} runs',
-  });
+  const count =
+    props.source.countWords?.(shown.length) ??
+    t('editor.history.count', {
+      count: shown.length,
+      defaultValue_one: '{{count}} run',
+      defaultValue_other: '{{count}} runs',
+    });
 
   return (
     <>
@@ -189,7 +191,7 @@ export function HistoryPanelBody<TRun extends EditorRun>(props: HistoryPanelProp
               <ul className="flex flex-col">
                 {group.runs.map((run) => {
                   const isOpen =
-                    openRunId === run.id || (openRunId === NEWEST_RUN && run === source.runs[0]);
+                    openRunId === run.id || (openRunId === NEWEST_RUN && run === shown[0]);
 
                   return (
                     <RunRow

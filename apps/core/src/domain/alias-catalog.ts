@@ -12,6 +12,7 @@ import type {
   AliasFallbackPolicy,
   AliasPartDef,
   AliasParts,
+  AliasStoredValues,
   AliasTypeDef,
   EntityId,
   JsonObject,
@@ -36,6 +37,9 @@ export type AliasDefinition = {
 
   /** The parts it has, by key. */
   readonly parts: AliasParts;
+
+  /** What its Stored parts hold now, by key. */
+  readonly values: AliasStoredValues;
 
   /** Its code: one file, empty when no part comes from code. */
   readonly code: string;

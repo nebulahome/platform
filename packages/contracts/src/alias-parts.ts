@@ -20,14 +20,15 @@
 import { z } from 'zod';
 
 import {
+  ALIAS_VALUE_NAMES,
   aliasActionSchema,
   aliasStepFormulas,
-  COMMAND_VALUE_PREFIX,
   MAX_ALIAS_ACTIONS,
+  type AliasAction,
 } from './alias-actions.js';
 import type { Expectation } from './alias-code/fit.js';
 import { partCommands } from './alias-commands.js';
-import { aliasExpressionNames } from './alias-expression.js';
+import { aliasExpressionProblem } from './alias-expression.js';
 import {
   ALIAS_RULES,
   ALIAS_RULES_BY_KIND,
@@ -46,7 +47,7 @@ import {
   type CapabilityName,
 } from './capabilities.js';
 import { entityIdSchema } from './entity-id.js';
-import { jsonObjectSchema, type JsonObject } from './json.js';
+import { isRecord, jsonObjectSchema, type JsonObject } from './json.js';
 
 /** The key of a part: a capability field in snake case. */
 export const aliasPartKeySchema = z
@@ -68,6 +69,37 @@ export const aliasPartValueSchema = z.union([
 
 /** A part's value. */
 export type AliasPartValue = z.output<typeof aliasPartValueSchema>;
+
+/**
+ * What the Stored parts of an alias hold now, by part key.
+ *
+ * Kept beside the parts and never inside them: the parts are the setup a person edits and saves,
+ * these change by themselves, with every command. Saving a setup cannot put an old value back.
+ */
+export const aliasStoredValuesSchema = z.record(aliasPartKeySchema, aliasPartValueSchema);
+
+/** What the Stored parts of an alias hold now, by part key. */
+export type AliasStoredValues = z.output<typeof aliasStoredValuesSchema>;
+
+/**
+ * Reads the values a row holds, one by one: a wrong one is left out and the others stay.
+ *
+ * @param stored - What the row has.
+ * @returns The values that can be read.
+ */
+export function readStoredValues(stored: unknown): AliasStoredValues {
+  if (!isRecord(stored)) {
+    return {};
+  }
+
+  return Object.fromEntries(
+    Object.entries(stored).flatMap(([part, value]) => {
+      const read = aliasPartValueSchema.safeParse(value);
+
+      return read.success ? [[part, read.data] as const] : [];
+    }),
+  );
+}
 
 /** The settings any part may carry, besides its source. Which apply depends on the part. */
 const settingsShape = {
@@ -111,13 +143,8 @@ const settingsShape = {
 
 /** Where a part takes its value from, and its settings. */
 export const aliasPartConfigSchema = z.discriminatedUnion('from', [
-  z.object({
-    from: z.literal('stored'),
-
-    /** What it holds now; the type's starting value when absent. */
-    value: aliasPartValueSchema.optional(),
-    ...settingsShape,
-  }),
+  /** Kept by the alias itself: what it holds is in its {@link aliasStoredValuesSchema}. */
+  z.object({ from: z.literal('stored'), ...settingsShape }),
   z.object({ from: z.literal('entity'), entity: entityIdSchema, ...settingsShape }),
   z.object({
     from: z.literal('entities'),
@@ -149,10 +176,7 @@ export const aliasPartsSchema = z
 export type AliasParts = z.output<typeof aliasPartsSchema>;
 
 /** The settings of a part, without its source. */
-export type AliasPartSettings = Omit<
-  Extract<AliasPartConfig, { from: 'stored' }>,
-  'from' | 'value'
->;
+export type AliasPartSettings = Omit<Extract<AliasPartConfig, { from: 'stored' }>, 'from'>;
 
 /** The default settings of a part, by `capability:key`, where the capability needs them. */
 const DEFAULT_SETTINGS: Readonly<Record<string, AliasPartSettings>> = {
@@ -185,26 +209,21 @@ const DEFAULT_SETTINGS: Readonly<Record<string, AliasPartSettings>> = {
 };
 
 /**
- * A new part: Stored, holding the type's starting value, with the settings its capability needs.
- *
- * Every part starts Stored, so an alias works from the moment it is created.
+ * A new part: Stored, with the settings its capability needs. It holds the type's starting value
+ * ({@link aliasStoredValues}), so an alias works from the moment it is created.
  *
  * @param def - The part.
- * @returns Its stored configuration.
+ * @returns Its configuration, or null for a picture or a map: only another entity has one, so the
+ * entity must be chosen first.
  */
-export function defaultAliasPart(def: AliasPartDef): AliasPartConfig {
-  const settings = DEFAULT_SETTINGS[`${def.capability}:${def.key}`] ?? {};
-
-  if (def.kind === 'picture' || def.kind === 'rooms') {
-    // Only another entity has a picture or a map: there is nothing to store.
-    return { from: 'stored', value: null, ...settings };
-  }
-
-  return { from: 'stored', value: def.initial as AliasPartValue, ...settings };
+export function defaultAliasPart(def: AliasPartDef): AliasPartConfig | null {
+  return ALIAS_SOURCES_BY_KIND[def.kind].includes('stored')
+    ? { from: 'stored', ...DEFAULT_SETTINGS[`${def.capability}:${def.key}`] }
+    : null;
 }
 
 /**
- * The parts a new alias starts with: every required part, Stored.
+ * The parts a new alias starts with: every required part that can be Stored.
  *
  * @param type - The type.
  * @param customFields - For a custom type, its package entity type's fields.
@@ -217,8 +236,10 @@ export function defaultAliasParts(
   const parts: AliasParts = {};
 
   for (const def of aliasTypeParts(type, customFields)) {
-    if (def.isRequired) {
-      parts[def.key] = defaultAliasPart(def);
+    const config = def.isRequired ? defaultAliasPart(def) : null;
+
+    if (config !== null) {
+      parts[def.key] = config;
     }
   }
 
@@ -302,6 +323,12 @@ export function aliasValueProblem(
         : `${def.label} must be one of ${values.join(', ')}`;
     }
     case 'text':
+      if (ALIAS_MOMENTS.has(def.capability)) {
+        return CAPABILITY_DEFINITIONS[def.capability].state.safeParse({ value }).success
+          ? null
+          : `${def.label} must be ${MOMENT_FORMS[def.capability] ?? 'a moment'}`;
+      }
+
       return typeof value === 'string' && value.length <= 512
         ? null
         : `${def.label} must be a text of at most 512 characters`;
@@ -320,6 +347,93 @@ export function aliasValueProblem(
   }
 }
 
+/**
+ * The value nearest to one a part no longer takes: a number brought inside its range, a name still
+ * offered, the starting value otherwise.
+ *
+ * @param def - The part.
+ * @param config - Its configuration.
+ * @param value - What it held.
+ * @returns The value itself when it fits, else the nearest that does.
+ */
+export function fitStoredValue(
+  def: AliasPartDef,
+  config: AliasPartConfig,
+  value: unknown,
+): AliasPartValue {
+  if (value !== undefined && aliasValueProblem(def, config, value) === null) {
+    return value as AliasPartValue;
+  }
+
+  const start = def.initial as AliasPartValue;
+
+  if (def.kind === 'number') {
+    const wanted = typeof value === 'number' && Number.isFinite(value) ? value : Number(start ?? 0);
+    const low = Math.max(config.min ?? -Infinity, def.bounds?.min ?? -Infinity);
+    const high = Math.min(config.max ?? Infinity, def.bounds?.max ?? Infinity);
+
+    return Math.min(high, Math.max(low, wanted));
+  }
+
+  return aliasValueProblem(def, config, start) === null
+    ? start
+    : (aliasEnumValues(def, config)?.[0] ?? null);
+}
+
+/**
+ * What every Stored part of an alias holds, from what is known of it: each value kept while it
+ * still fits its part, and the starting value for a part that has just become Stored.
+ *
+ * @param defs - The parts of the alias's type.
+ * @param parts - The parts it has.
+ * @param known - The values known so far; those of parts that are not Stored are dropped.
+ * @returns A value for each Stored part that holds one (a press holds nothing).
+ */
+export function aliasStoredValues(
+  defs: readonly AliasPartDef[],
+  parts: AliasParts,
+  known: Readonly<AliasStoredValues> = {},
+): AliasStoredValues {
+  const values: AliasStoredValues = {};
+
+  for (const def of defs) {
+    const config = parts[def.key];
+
+    if (config?.from === 'stored' && def.kind !== 'press') {
+      values[def.key] = fitStoredValue(def, config, known[def.key]);
+    }
+  }
+
+  return values;
+}
+
+/**
+ * What is wrong with the values given for an alias's Stored parts.
+ *
+ * @param defs - The parts of the alias's type.
+ * @param parts - The parts it has.
+ * @param values - The values given.
+ * @returns The problems; empty when there is none.
+ */
+export function aliasStoredValueIssues(
+  defs: readonly AliasPartDef[],
+  parts: AliasParts,
+  values: Readonly<AliasStoredValues>,
+): AliasPartIssue[] {
+  return Object.entries(values).flatMap(([key, value]): AliasPartIssue[] => {
+    const def = defs.find((candidate) => candidate.key === key);
+    const config = parts[key];
+
+    if (def === undefined || config?.from !== 'stored') {
+      return [{ part: key, message: `${def?.label ?? key} is not stored here: it has no value` }];
+    }
+
+    const problem = aliasValueProblem(def, config, value);
+
+    return problem === null ? [] : [{ part: key, message: problem }];
+  });
+}
+
 /** One problem with an alias's parts: where, and what. */
 export type AliasPartIssue = {
   /** The part's key, or null for the alias as a whole. */
@@ -332,7 +446,7 @@ export type AliasPartIssue = {
  *
  * The shape of each part is the schema's; this checks them against the type: no part it does not
  * have, every required part there, a source the part's kind can take, a rule its kind combines
- * by, a stored value that fits, a range that is one, a group complete.
+ * by, a range that is one, a formula that reads as one, a group complete, actions that can start.
  *
  * @param type - The type.
  * @param parts - The parts.
@@ -388,11 +502,11 @@ export function aliasPartIssues(
       issues.push({ part: def.key, message: `${def.label}: the lowest is above the highest` });
     }
 
-    if (config.from === 'stored' && config.value !== undefined) {
-      const problem = aliasValueProblem(def, config, config.value);
+    if (config.from === 'formula') {
+      const problem = aliasExpressionProblem(config.formula);
 
       if (problem !== null) {
-        issues.push({ part: def.key, message: problem });
+        issues.push({ part: def.key, message: `${def.label}: ${problem}` });
       }
     }
 
@@ -403,8 +517,95 @@ export function aliasPartIssues(
 }
 
 /**
- * What is wrong with the actions of a part: a command it does not take, a number compared on a part
- * that is not one, an action with nothing to do, a command value read where there is no command.
+ * Whether a part can change the way an action waits for, as a sentence when it cannot.
+ *
+ * What a change can say depends on what the part holds. A number rises above, falls below or
+ * reaches one; a name is entered, and left; on and off, and a text, are entered. A time, a colour,
+ * a picture only change. Anything else would be saved and never start.
+ *
+ * @param def - The part.
+ * @param config - Its configuration.
+ * @param when - The change, and how long it must hold.
+ * @returns Null when it can, else why not.
+ */
+export function aliasChangeProblem(
+  def: AliasPartDef,
+  config: AliasPartConfig,
+  when: Extract<AliasAction['when'], { kind: 'change' }>,
+): string | null {
+  const { change } = when;
+
+  if (def.kind === 'press') {
+    return `${def.label} holds no value to change`;
+  }
+
+  if (change.kind === 'numeric') {
+    return def.kind === 'number' ? null : `${def.label} is not a number to compare`;
+  }
+
+  const from = change.from ?? null;
+  const to = change.to ?? null;
+
+  if ((when.forMs ?? 0) > 0 && to === null) {
+    return `${def.label}: only a value it becomes can last`;
+  }
+
+  if (from !== null && def.kind !== 'enum') {
+    return `${def.label} is not one of a few names to leave`;
+  }
+
+  if (to === null && from === null) {
+    return null;
+  }
+
+  switch (def.kind) {
+    case 'enum': {
+      const names = aliasEnumValues(def, config);
+      const unknown = [from, to].find(
+        (name) => name !== null && names !== undefined && !names.includes(name),
+      );
+
+      return unknown === undefined ? null : `${def.label} is never ${String(unknown)}`;
+    }
+    case 'boolean':
+      return to === 'on' || to === 'off' ? null : `${def.label} becomes on or off`;
+    case 'text':
+      return ALIAS_MOMENTS.has(def.capability)
+        ? `${def.label} is a time: an action starts when it changes in any way`
+        : null;
+    default:
+      return `${def.label}: an action starts when it changes in any way`;
+  }
+}
+
+/** The capabilities whose text is a moment: comparing it with one written down says nothing. */
+export const ALIAS_MOMENTS: ReadonlySet<CapabilityName> = new Set([
+  'time_of_day',
+  'date',
+  'datetime',
+]);
+
+/** How each moment is written, for somebody who wrote it another way. */
+const MOMENT_FORMS: Readonly<Partial<Record<CapabilityName, string>>> = {
+  time_of_day: 'a time of day, as 07:30',
+  date: 'a day, as 2026-12-24',
+  datetime: 'a day and a time, as 2026-12-24T07:30:00+01:00',
+};
+
+/**
+ * The capabilities that are readings. A stored one is set with `set_value`, which only an alias
+ * takes; one that follows an entity is not, but for a text the entity lets be written.
+ */
+export const ALIAS_READINGS: ReadonlySet<CapabilityName> = new Set([
+  'sensor_numeric',
+  'sensor_binary',
+  'sensor_text',
+  'location',
+]);
+
+/**
+ * What is wrong with the actions of a part: a command it does not take, a change it cannot make, an
+ * action with nothing to do, a formula that does not read as one.
  *
  * @param defs - The alias's parts.
  * @param parts - The parts it has.
@@ -416,43 +617,54 @@ function actionIssues(
   parts: AliasParts,
   def: AliasPartDef,
 ): AliasPartIssue[] {
+  const config = parts[def.key];
   const issues: AliasPartIssue[] = [];
-  const actions = parts[def.key]?.actions ?? [];
   const commands = partCommands(defs, parts, def.key);
   const ids = new Set<string>();
+  /**
+   * Notes a problem of this part.
+   *
+   * @param message - What is wrong.
+   */
+  const say = (message: string): void => {
+    issues.push({ part: def.key, message });
+  };
 
-  for (const action of actions) {
+  for (const action of config?.actions ?? []) {
+    const { when } = action;
+
     if (ids.has(action.id)) {
-      issues.push({ part: def.key, message: `${def.label}: two actions are both ${action.id}` });
+      say(`${def.label}: two actions are both ${action.id}`);
     }
 
     ids.add(action.id);
 
-    if (action.when.kind === 'command' && !commands.includes(action.when.command)) {
-      issues.push({ part: def.key, message: `${def.label} takes no ${action.when.command}` });
-    }
+    if (when.kind === 'change') {
+      const problem = config === undefined ? null : aliasChangeProblem(def, config, when);
 
-    if (
-      action.when.kind === 'change' &&
-      action.when.change.kind === 'numeric' &&
-      def.kind !== 'number'
-    ) {
-      issues.push({ part: def.key, message: `${def.label} is not a number to compare` });
+      if (problem !== null) {
+        say(problem);
+      }
+    } else {
+      if (!commands.includes(when.command)) {
+        say(`${def.label} takes no ${when.command}`);
+      }
+
+      if (when.match !== undefined && def.kind !== 'number') {
+        say(`${def.label} is not a number to compare`);
+      }
     }
 
     if (action.then.length === 0) {
-      issues.push({ part: def.key, message: `${def.label}: an action has nothing to do` });
+      say(`${def.label}: an action has nothing to do`);
     }
 
-    const readsCommand = aliasStepFormulas(action.then).some((formula) =>
-      aliasExpressionNames(formula).some((name) => name.startsWith(COMMAND_VALUE_PREFIX)),
-    );
+    for (const formula of aliasStepFormulas(action.then)) {
+      const problem = aliasExpressionProblem(formula, ALIAS_VALUE_NAMES);
 
-    if (readsCommand && action.when.kind !== 'command') {
-      issues.push({
-        part: def.key,
-        message: `${def.label}: command values are read only by an action on a command`,
-      });
+      if (problem !== null) {
+        say(`${def.label}: ${problem}`);
+      }
     }
   }
 

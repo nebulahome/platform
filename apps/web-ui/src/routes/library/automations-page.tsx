@@ -76,9 +76,9 @@ import {
   type EditorEntry,
   type MorphRect,
 } from '@/routes/library/automation-row';
-import { isMorphBox, useMorphHost } from '@/routes/library/automation-tree/morph';
 import { STARTERS, type StarterKey } from '@/routes/library/automation-tree/starters';
 import { useCatalogueIcons } from '@/routes/library/device-icon';
+import { isMorphBox, useMorphHost } from '@/routes/library/editor/stage-morph';
 import { LibraryImportFlow, type ImportResult } from '@/routes/library/library-import-flow';
 import { LibraryPage } from '@/routes/library/library-page';
 import { TablePanel } from '@/routes/library/table-panel';
@@ -235,12 +235,15 @@ export function AutomationsPage() {
 
     const at = sorted.findIndex((automation) => automation.id === handledReturn);
 
-    if (at >= 0) {
-      paging.setPage(Math.floor(at / paging.size) + 1);
-    }
+    const page = at < 0 ? paging.page : Math.floor(at / paging.size) + 1;
 
-    // Once per return: the state is cleared, so a reload does not flash it again.
-    void navigate(location.pathname + location.search, { replace: true, state: null });
+    // Once per return: the state is cleared, so a reload does not flash it again. Going to another
+    // page clears it as well, and a second move would put the first page back.
+    if (page === paging.page) {
+      void navigate(location.pathname + location.search, { replace: true, state: null });
+    } else {
+      paging.setPage(page);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per return
   }, [handledReturn]);
 

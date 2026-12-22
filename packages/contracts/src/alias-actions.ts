@@ -1,24 +1,54 @@
 /**
- * What a part of an alias does when it is told something, or when its value changes.
+ * What an alias does when one of its parts is set, or changes.
  *
- * Each part may hold actions: a When (a command the part takes, or a change of its value) and the
- * actions an automation runs, the same blocks. When a command reaches a part with an action for
- * it, only that action runs: a Stored part still keeps the value, but nothing is forwarded and a
- * Formula or Code part no longer refuses it. A command with no action does what it always did.
+ * Each part may hold actions. An action is an automation in small: one When (a command the part
+ * takes, or a change of its value), conditions that must hold, and the steps an automation runs.
  *
- * A command param inside them may be a formula (`{ formula: 'command.level * 0.6' }`): `command.*`
- * names the command's own values, any other name an entity's reading.
+ * **A command always goes where the part comes from, and its actions run as well.** An action on a
+ * part that follows entities may say `isInstead`: the command is then kept from them, and the action
+ * alone decides what happens. A Stored part keeps the new value either way; a Formula or Code part,
+ * which nothing can set, takes a command only through an action.
+ *
+ * A command param inside the steps may be a formula (`{ formula: 'value * 0.6' }`): `value` is what
+ * the part is set to or has become, `previous` what it was, any other name an entity's reading.
  */
 import { z } from 'zod';
 
 import { aliasExpressionNames } from './alias-expression.js';
-import { aliasStepSchema, isParamFormula, type AutomationAction } from './automation-actions.js';
+import { aliasConditionSchema, aliasStepSchema, isParamFormula } from './automation-actions.js';
+import type { AutomationAction } from './automation-actions.js';
+import type { ConditionNode } from './automation-conditions.js';
 import { blockMetaShape, COMPARISON_OPERATORS, durationMsSchema } from './automation-meta.js';
 import { entityChangeSchema } from './automation-triggers.js';
-import { referencesOfTarget, walkActions } from './automation-walk.js';
+import {
+  referencesOfBlock,
+  referencesOfTarget,
+  walkActions,
+  walkConditions,
+  type VisitedBlock,
+} from './automation-walk.js';
 
-/** The prefix of a command's own values in a formula: `command.level`. */
-export const COMMAND_VALUE_PREFIX = 'command.';
+/** The names of a part's own values in a formula: what it is now, and what it was before. */
+export const ALIAS_VALUE_NAMES = ['value', 'previous'] as const;
+
+/** The halves of a colour, read as `value.hue` and `value.saturation`. */
+export const ALIAS_COLOUR_FIELDS = ['hue', 'saturation'] as const;
+
+/**
+ * Whether a name in a formula is one of the part's own values rather than an entity.
+ *
+ * @param name - The name, as the formula writes it.
+ * @returns True for `value`, `previous`, and either with a half of a colour.
+ */
+export function isAliasValueName(name: string): boolean {
+  const [root = '', field, ...rest] = name.split('.');
+
+  return (
+    (ALIAS_VALUE_NAMES as readonly string[]).includes(root) &&
+    rest.length === 0 &&
+    (field === undefined || (ALIAS_COLOUR_FIELDS as readonly string[]).includes(field))
+  );
+}
 
 /** What starts an action: a command the part takes, or its value changing. */
 export const aliasActionWhenSchema = z.discriminatedUnion('kind', [
@@ -26,14 +56,11 @@ export const aliasActionWhenSchema = z.discriminatedUnion('kind', [
     kind: z.literal('command'),
     command: z.string().regex(/^[a-z][a-z0-9_]{0,63}$/u, 'Must be a command name'),
 
-    /** Only when a number the command carries compares so: `level` above 60. */
-    match: z
-      .object({
-        field: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]{0,63}$/u, 'Must be a command field'),
-        operator: z.enum(COMPARISON_OPERATORS),
-        value: z.number(),
-      })
-      .optional(),
+    /** For a number: only when what it is set to compares so (above 60). */
+    match: z.object({ operator: z.enum(COMPARISON_OPERATORS), value: z.number() }).optional(),
+
+    /** The command is kept from the entities the part comes from: this runs instead. */
+    isInstead: z.boolean().default(false),
   }),
   z.object({
     kind: z.literal('change'),
@@ -53,6 +80,9 @@ export const aliasActionSchema = z.object({
   id: z.string().regex(/^[\w-]{1,40}$/u, 'Must be an action id'),
   ...blockMetaShape,
   when: aliasActionWhenSchema,
+
+  /** Runs only when all of these hold. */
+  if: z.array(aliasConditionSchema).max(20).default([]),
 
   /** What it does, in order. Empty while it is being written; saving one is refused. */
   then: z.array(aliasStepSchema).max(50),
@@ -94,8 +124,6 @@ export function aliasStepTargets(steps: readonly AutomationAction[]): AliasActio
       for (const entityId of referencesOfTarget(block.target).entityIds) {
         entities.add(entityId);
       }
-    } else if (block.type === 'switch') {
-      entities.add(block.entityId);
     } else if (block.type === 'scene') {
       scenes.add(block.sceneKey);
     } else if (block.type === 'automation') {
@@ -130,48 +158,77 @@ export function aliasStepFormulas(steps: readonly AutomationAction[]): string[] 
   return formulas;
 }
 
-/**
- * The entities the formulas of some steps read: every name that is not one of the command's own.
- *
- * @param steps - The steps.
- * @returns The entity ids (or `entity.field` names), each once.
- */
-export function aliasStepReads(steps: readonly AutomationAction[]): string[] {
-  const names = new Set<string>();
+/** What an action checks and does, without what starts it. */
+type AliasActionBody = {
+  readonly if: readonly ConditionNode[];
+  readonly then: readonly AutomationAction[];
+};
 
-  for (const formula of aliasStepFormulas(steps)) {
+/**
+ * The entities an action reads: those of its conditions, of the conditions, waits and branches
+ * inside its steps, and those its formulas name. What it commands is {@link aliasStepTargets}.
+ *
+ * @param action - The conditions and the steps.
+ * @returns The entity ids, each once.
+ */
+export function aliasActionReads(action: AliasActionBody): string[] {
+  const ids = new Set<string>();
+  /**
+   * Notes what one block reads.
+   *
+   * @param visited - The block.
+   */
+  const visit = (visited: VisitedBlock): void => {
+    if (visited.family === 'action') {
+      const { block } = visited;
+
+      if (block.type === 'switch') {
+        ids.add(block.entityId);
+      } else if (block.type === 'http_request') {
+        Object.values(block.variables ?? {}).forEach((id) => ids.add(id));
+      }
+
+      return;
+    }
+
+    referencesOfBlock(visited.block).entityIds.forEach((id) => ids.add(id));
+  };
+
+  walkConditions(action.if, 'if', visit);
+  walkActions(action.then, 'then', visit);
+
+  for (const formula of aliasStepFormulas(action.then)) {
     for (const name of aliasExpressionNames(formula)) {
-      if (!name.startsWith(COMMAND_VALUE_PREFIX)) {
-        names.add(name);
+      if (!isAliasValueName(name)) {
+        ids.add(name.split('.').slice(0, 2).join('.'));
       }
     }
   }
 
-  return [...names];
+  return [...ids];
 }
 
 /**
  * Whether a command starts an action: same name, and its match, when it has one, holds.
  *
  * @param when - The action's When.
- * @param command - The command, `{ command: 'set_level', level: 72 }`.
+ * @param command - The command's name. A toggle is asked as the on or off it amounts to.
+ * @param value - What the part is set to by it.
  * @returns True when it does.
  */
 export function aliasCommandMatches(
   when: AliasActionWhen,
-  command: Readonly<Record<string, unknown>>,
+  command: string,
+  value: unknown,
 ): boolean {
-  if (when.kind !== 'command' || when.command !== command['command']) {
+  if (when.kind !== 'command' || when.command !== command) {
     return false;
   }
 
-  if (when.match === undefined) {
-    return true;
-  }
-
-  const value = command[when.match.field];
-
-  return typeof value === 'number' && compareNumbers(when.match.operator, value, when.match.value);
+  return (
+    when.match === undefined ||
+    (typeof value === 'number' && compareNumbers(when.match.operator, value, when.match.value))
+  );
 }
 
 /**

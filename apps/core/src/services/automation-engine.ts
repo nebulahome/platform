@@ -65,11 +65,14 @@ import { isSealed, openSecret, type Database } from '@nebulahome/db';
 import type { GeoLookup } from '@nebulahome/geoip';
 import type { PlatformLogger } from '@nebulahome/logging';
 
+import { resolveFormulas } from '../domain/alias-actions.js';
+import { bindReading, type PartValue } from '../domain/alias-values.js';
 import {
   dependsOnClock,
   entitiesOfConditions,
   evaluateConditions,
   type ConditionContext,
+  type ConditionOutcome,
 } from '../domain/automation/conditions.js';
 import {
   ActionFailed,
@@ -193,6 +196,8 @@ type PortsScope = {
 
 /** One run of an alias's action: its steps, on behalf of the alias. */
 export type ActionsRunRequest = {
+  /** What its conditions came to, already checked: when they do not hold the steps do not run. */
+  readonly conditions: ConditionOutcome;
   readonly steps: readonly AutomationAction[];
 
   /** The cause the commands carry: the alias. */
@@ -711,6 +716,25 @@ export class AutomationEngine {
       };
     }
 
+    if (target.kind === 'alias_step') {
+      const { value, previous } = target.given;
+      const given = { value: value as PartValue, previous: previous as PartValue };
+
+      return this.#testAction(request.testId, request.userId, turnedOn(target.step), {
+        /**
+         * Fills in the formulas of a command with the values the test was given.
+         *
+         * @param capability - The capability commanded.
+         * @param params - The command body.
+         * @returns It, plain.
+         */
+        resolveParams: (capability, params) =>
+          resolveFormulas(capability, params, given, (name) =>
+            bindReading(this.#options.registry, name),
+          ),
+      });
+    }
+
     return this.#testAction(request.testId, request.userId, turnedOn(target.action));
   }
 
@@ -760,6 +784,16 @@ export class AutomationEngine {
   // --- testing ---------------------------------------------------------------------------
 
   /**
+   * Checks the conditions of an alias's action now.
+   *
+   * @param nodes - The conditions, all of which must hold.
+   * @returns Whether they do, and every check's step, by its path from `if`.
+   */
+  public checkConditions(nodes: readonly ConditionNode[]): ConditionOutcome {
+    return evaluateConditions(nodes, 'if', this.#conditionContext());
+  }
+
+  /**
    * Runs the steps of an alias's action, as a run no automation owns.
    *
    * Its commands carry the alias as their cause; it ends when its steps do, when the caller's signal
@@ -804,8 +838,16 @@ export class AutomationEngine {
       request.signal.addEventListener('abort', cancel, { once: true });
     }
 
+    for (const step of request.conditions.steps) {
+      trace.add({ ...step, kind: 'condition', at: startedAt, durationMs: 0 });
+    }
+
     try {
-      await new Executor(ports, trace).run(request.steps, 'then', controller.signal);
+      if (request.conditions.value) {
+        await new Executor(ports, trace).run(request.steps, 'then', controller.signal);
+      } else {
+        ending = { result: 'condition_not_met', error: null };
+      }
     } catch (error: unknown) {
       ending = this.#endingOf(error);
     } finally {
@@ -824,12 +866,14 @@ export class AutomationEngine {
    * @param testId - The test's id, for stopping it.
    * @param userId - Who asked: the cause its commands carry.
    * @param action - The action.
+   * @param extra - For an alias's step: what works out its formulas.
    * @returns How it went, step by step.
    */
   async #testAction(
     testId: string,
     userId: string,
     action: AutomationAction,
+    extra: Pick<ActionsRunRequest, 'resolveParams'> = {},
   ): Promise<AutomationTestReply> {
     if (this.#tests.has(testId)) {
       throw new ConflictError('A test with this id is already going');
@@ -859,6 +903,7 @@ export class AutomationEngine {
        * @returns Milliseconds.
        */
       remainingMs: () => AUTOMATION_TEST_MAX_MS - (this.#now().getTime() - startedAt.getTime()),
+      resolveParams: extra.resolveParams,
     });
     let ending: RunEnding = { result: 'success', error: null };
 

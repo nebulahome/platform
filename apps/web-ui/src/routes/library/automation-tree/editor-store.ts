@@ -1,21 +1,20 @@
 /**
- * What the tree editor holds: what every editor does (`editor/document-store.ts`), typed on the
- * automation being written, and the map over its tree.
+ * What the automation editor holds: what every editor does (`editor/document-store.ts`), typed on
+ * the automation being written.
  *
  * The On/Off switch is not an edit: it is saved at once, so it moves the saved version and the
  * draft together (`setEnabled`), and Save does not show for it.
  */
-import { createContext, createElement, useContext, type ReactNode } from 'react';
+import { createContext, useContext } from 'react';
 import { createStore, useStore, type StoreApi } from 'zustand';
 
 import type { AutomationDraft } from '@/library/automation-draft';
-import { findBlock } from '@/routes/library/automation-tree/document-ops';
 import {
   documentSlice,
-  EditorShellContext,
   type DocumentState,
   type PanelWidth,
 } from '@/routes/library/editor/document-store';
+import { findBlock } from '@/routes/library/tree/document-ops';
 
 /** The right panel's width bounds and default, in pixels. */
 export const PANEL_WIDTH: PanelWidth = {
@@ -27,12 +26,6 @@ export const PANEL_WIDTH: PanelWidth = {
 
 /** What the editor holds and does. */
 export type EditorState = DocumentState<AutomationDraft> & {
-  /** Whether the map shows when the tree is bigger than the view. */
-  readonly isMapOn: boolean;
-
-  /** Shows or hides the map. */
-  readonly toggleMap: () => void;
-
   /** Turns the automation on or off, already saved. */
   readonly setEnabled: (isEnabled: boolean) => void;
 };
@@ -66,12 +59,6 @@ export function createEditorStore(
       has: (document, id) => findBlock(document, id) !== null,
       panelWidth: PANEL_WIDTH,
     })(set, get),
-    isMapOn: true,
-
-    /** Shows or hides the map. */
-    toggleMap: () => {
-      set({ isMapOn: !get().isMapOn });
-    },
 
     /**
      * Turns the automation on or off, in every version there is.
@@ -85,26 +72,7 @@ export function createEditorStore(
 }
 
 /** The editor's store, for what is drawn inside it. */
-const EditorStoreContext = createContext<EditorStore | null>(null);
-
-/**
- * Holds an editor's store for what is drawn inside it, the shared pieces included.
- *
- * @param props - The store's first draft and what it wraps.
- * @param props.store - The store.
- * @param props.children - The editor.
- * @returns The provider.
- */
-export function EditorStoreProvider(props: {
-  readonly store: EditorStore;
-  readonly children: ReactNode;
-}) {
-  return createElement(
-    EditorStoreContext,
-    { value: props.store },
-    createElement(EditorShellContext, { value: props.store }, props.children),
-  );
-}
+export const EditorStoreContext = createContext<EditorStore | null>(null);
 
 /**
  * The editor's store itself, to act on it outside a render.

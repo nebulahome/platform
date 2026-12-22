@@ -62,6 +62,15 @@ export {
 export { BlockCell, type BlockCellProps } from './components/block-cell.js';
 export type { BlockNodePoint } from './components/block-shell.js';
 export {
+  BlockPlate,
+  PLATE_HEIGHTS,
+  PlateHead,
+  PlateLines,
+  type BlockIssue,
+  type BlockPlateProps,
+  type PlateLine,
+} from './components/block-plate.js';
+export {
   ColorWheel,
   colorAt,
   wheelColor,

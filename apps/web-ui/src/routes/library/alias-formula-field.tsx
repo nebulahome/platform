@@ -260,7 +260,7 @@ export function AliasFormulaField(props: AliasFormulaFieldProps) {
       .filter((source) => source.variableName.trim() !== '')
       .map((source) => [source.variableName.trim(), source.color]),
   );
-  const segments = paint(value, colors);
+  const segments = paint(value, colors).filter((segment) => segment.text !== '');
   const lines = value.split('\n').length;
   // One line is as tall as the fields beside it (`h-control-field`).
   const padding = minRows === 1 ? 'py-1.75' : 'py-2.5';

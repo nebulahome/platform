@@ -255,14 +255,37 @@ const SENSITIVE_DETAIL_KEYS = new Set([
   'accesstoken',
   'idtoken',
   'token',
-  'code',
-  'state',
   'nonce',
   'codeverifier',
 ]);
 
 /**
- * Takes the sensitive keys out of a value, at any depth.
+ * Keys that hold a secret only as text: the code and the state of a sign-in. An alias's code is a
+ * list of lines and a lock's a setting, which its history needs.
+ */
+const SENSITIVE_TEXT_KEYS = new Set(['code', 'state']);
+
+/** What stands for the value of an Authorization header. */
+const HIDDEN = '[hidden]';
+
+/**
+ * Whether an entry of an object is one to leave out.
+ *
+ * @param key - Its key.
+ * @param value - Its value.
+ * @returns True for a secret.
+ */
+function isSensitive(key: string, value: unknown): boolean {
+  const name = key.toLowerCase();
+
+  return (
+    SENSITIVE_DETAIL_KEYS.has(name) || (SENSITIVE_TEXT_KEYS.has(name) && typeof value === 'string')
+  );
+}
+
+/**
+ * Takes the sensitive keys out of a value, at any depth, and hides what an HTTP request sends as
+ * its Authorization header.
  *
  * @param value - The value.
  * @returns A copy, without them.
@@ -272,13 +295,19 @@ function withoutSensitive(value: unknown): unknown {
     return value.map((item) => withoutSensitive(item));
   }
 
-  return typeof value === 'object' && value !== null && !(value instanceof Date)
-    ? Object.fromEntries(
-        Object.entries(value)
-          .filter(([key]) => !SENSITIVE_DETAIL_KEYS.has(key.toLowerCase()))
-          .map(([key, inner]) => [key, withoutSensitive(inner)]),
-      )
-    : value;
+  if (typeof value !== 'object' || value === null || value instanceof Date) {
+    return value;
+  }
+
+  const { name } = value as { readonly name?: unknown };
+  const isHeader =
+    typeof name === 'string' && name.toLowerCase() === 'authorization' && 'value' in value;
+
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key, inner]) => !isSensitive(key, inner))
+      .map(([key, inner]) => [key, isHeader && key === 'value' ? HIDDEN : withoutSensitive(inner)]),
+  );
 }
 
 /**

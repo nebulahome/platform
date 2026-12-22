@@ -212,6 +212,13 @@ const STATE_WORDS: Readonly<Record<string, Message>> = {
   paused: defineMessage('library.entityReading.paused', 'Paused'),
   stopped: defineMessage('library.entityReading.stopped', 'Stopped'),
   buffering: defineMessage('library.entityReading.buffering', 'Loading'),
+
+  // What a thermostat is set to, in its own page's words.
+  heat: defineMessage('entity.sheet.climate.modeHeat', 'Heat'),
+  cool: defineMessage('entity.sheet.climate.modeCool', 'Cool'),
+  auto: defineMessage('entity.sheet.climate.modeAuto', 'Auto'),
+  dry: defineMessage('entity.sheet.climate.modeDry', 'Dry'),
+  fan_only: defineMessage('automationCards.hvac.fanOnly', 'Fan only'),
 };
 
 /**
@@ -220,7 +227,7 @@ const STATE_WORDS: Readonly<Record<string, Message>> = {
  * @param word - As the state carries it, e.g. `heating`.
  * @returns `Heating`, in the person's language.
  */
-function stateWord(word: string): string {
+export function stateWord(word: string): string {
   const said = STATE_WORDS[word];
 
   return said === undefined ? capitalised(word) : text(said);

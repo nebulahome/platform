@@ -8,7 +8,7 @@
  * After a run, its trace is drawn in the code: the lines that ran marked, the rest dimmed, the
  * failing line red, and each line's values as chips at its end. Typing clears it.
  *
- * Loaded only when the Code tab opens; the default export is what `React.lazy` loads.
+ * Loaded only when the Code tab opens; the default export is what `loadable` reads.
  */
 import {
   autocompletion,

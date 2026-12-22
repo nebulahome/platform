@@ -37,9 +37,9 @@ import {
 } from '@/library/entity-control';
 import { temperatureText } from '@/library/reading-format';
 import { clockOf, momentOf, wallOf } from '@/library/time-values';
-import { OneOf, type ChoiceOption } from '@/routes/library/automation-tree/panel/fields/one-of';
-import { CustomCommandFields } from '@/routes/library/automation-tree/panel/set-entity/custom-command-fields';
 import { VacuumRoomPick } from '@/routes/library/entity/controls/vacuum-control';
+import { OneOf, type ChoiceOption } from '@/routes/library/tree/panel/fields/one-of';
+import { CustomCommandFields } from '@/routes/library/tree/panel/set-entity/custom-command-fields';
 
 import {
   CLEAN_MODES,
