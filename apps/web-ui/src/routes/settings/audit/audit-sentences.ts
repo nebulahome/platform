@@ -360,7 +360,7 @@ export const AUDIT_SENTENCES: Readonly<Record<SaidAction, Message>> = {
   'matter.restart': defineMessage('audit.actions.matterRestart', '{{who}} restarted Matter'),
   'matter.restore': defineMessage(
     'audit.actions.matterRestore',
-    '{{who}} restored the Matter network',
+    '{{who}} added back a Matter device',
   ),
   'modbus.device.remove': defineMessage(
     'audit.actions.modbusDeviceRemove',
@@ -403,7 +403,7 @@ export const AUDIT_SENTENCES: Readonly<Record<SaidAction, Message>> = {
     '{{who}} saved an MQTT mapping',
   ),
   'mqtt.restart': defineMessage('audit.actions.mqttRestart', '{{who}} restarted the MQTT broker'),
-  'mqtt.restore': defineMessage('audit.actions.mqttRestore', '{{who}} restored the MQTT broker'),
+  'mqtt.restore': defineMessage('audit.actions.mqttRestore', '{{who}} added back an MQTT device'),
   'mqtt.settings': defineMessage('audit.actions.mqttSettings', '{{who}} changed the MQTT settings'),
   'package.configure': defineMessage(
     'audit.actions.packageConfigure',
@@ -568,6 +568,27 @@ export const AUDIT_SPECIAL_SENTENCES = {
 
 /** What an action that was refused or failed says, for those that are written down then. */
 export const AUDIT_TRIED_SENTENCES: Readonly<Partial<Record<SaidAction, Message>>> = {
+  'area.map.fetch': defineMessage('audit.tried.areaMapFetch', '{{who}} tried to download the map'),
+  'automation.test': defineMessage(
+    'audit.tried.automationTest',
+    '{{who}} tried a step of an automation, and it failed',
+  ),
+  'matter.restore': defineMessage(
+    'audit.tried.matterRestore',
+    '{{who}} tried to add back a Matter device',
+  ),
+  'modbus.test_write': defineMessage(
+    'audit.tried.modbusTestWrite',
+    '{{who}} tried to write to a Modbus device',
+  ),
+  'mqtt.client.remove': defineMessage(
+    'audit.tried.mqttClientRemove',
+    '{{who}} tried to remove an MQTT user',
+  ),
+  'mqtt.restore': defineMessage(
+    'audit.tried.mqttRestore',
+    '{{who}} tried to add back an MQTT device',
+  ),
   'auth.login': defineMessage('audit.tried.authLogin', '{{who}} tried to sign in'),
   'auth.two_factor': defineMessage(
     'audit.tried.authTwoFactor',

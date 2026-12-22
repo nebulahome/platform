@@ -21,7 +21,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import type { ContainerLogLine, ContainerLogsReply } from '@nebulahome/contracts';
+import type { ContainerLogLine, ContainerLogsReply, LogSource } from '@nebulahome/contracts';
 import {
   AppIcon,
   cn,
@@ -80,7 +80,7 @@ function levelOptions(): readonly { readonly value: LevelFilter; readonly label:
 }
 
 /** A line as the viewer reads it: with who wrote it, for a log that is of many. */
-export type ViewedLogLine = ContainerLogLine & { readonly source?: string };
+export type ViewedLogLine = ContainerLogLine & { readonly source?: LogSource };
 
 /** What a read of the log answers. */
 export type ViewedLogs = Omit<ContainerLogsReply, 'lines'> & {
@@ -195,6 +195,15 @@ export type LogViewerProps = {
     since: string | undefined,
     signal: AbortSignal,
   ) => Promise<ViewedLogs>;
+
+  /**
+   * What a line's source is called, for a log that is of many: asked as each line is drawn, since
+   * the names can come after the lines.
+   *
+   * @param source - The source.
+   * @returns Its name.
+   */
+  readonly nameSource?: (source: LogSource) => string;
 
   /** What the downloaded file is called, without `.log`. */
   readonly fileName: string;
@@ -334,7 +343,7 @@ export function LogViewer(props: LogViewerProps) {
     shown
       .map(
         ({ line }) =>
-          `${line.at === null ? '' : line.at.toISOString()} ${line.source ?? line.stream} ${line.text}`,
+          `${line.at === null ? '' : line.at.toISOString()} ${line.source?.id ?? line.stream} ${line.text}`,
       )
       .join('\n');
 
@@ -519,7 +528,11 @@ export function LogViewer(props: LogViewerProps) {
                     key={kept.key}
                     line={kept.line}
                     read={kept.read}
-                    source={kept.line.source}
+                    source={
+                      kept.line.source === undefined
+                        ? undefined
+                        : (props.nameSource?.(kept.line.source) ?? kept.line.source.id)
+                    }
                     search={search}
                     isWrapped={preferences.isWrapped}
                   />

@@ -68,7 +68,7 @@ function LogLink(props: { readonly device: DeviceView }) {
 
   return canRead ? (
     <Link
-      to={`/settings/system/logs?view=lines&instance=${encodeURIComponent(props.device.id)}`}
+      to={`/settings/system/logs?view=lines&period=14d&instance=${encodeURIComponent(props.device.id)}`}
       className={`${buttonFace({ variant: 'ghost', size: 'compact' })} self-start`}
     >
       {t('logs.see', 'See the log')}

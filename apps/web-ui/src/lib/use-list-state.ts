@@ -41,6 +41,9 @@ export type ListCodec<TFilter> = {
 
   /** Every key the filter owns, so writing one filter clears what an older one left. */
   readonly keys: readonly string[];
+
+  /** Those a list is not left with: what a link came for once, such as the lines of one request. */
+  readonly momentary?: readonly string[];
 };
 
 /** The query each list was last left with, by its path and the keys its filter owns. */
@@ -51,6 +54,24 @@ const leftWith = new Map<string, string>();
  */
 export function forgetListStates(): void {
   leftWith.clear();
+}
+
+/**
+ * What of a query a list is left with.
+ *
+ * @param codec - How the page's filter lives in the query.
+ * @param entries - The query's entries.
+ * @returns The query to come back to.
+ */
+function habitOf(
+  codec: Pick<ListCodec<unknown>, 'keys' | 'momentary'>,
+  entries: readonly (readonly [string, string])[],
+): string {
+  return new URLSearchParams(
+    entries
+      .filter(([key]) => codec.keys.includes(key) && codec.momentary?.includes(key) !== true)
+      .map(([key, value]) => [key, value]),
+  ).toString();
 }
 
 /**
@@ -70,10 +91,7 @@ export function useListState<TFilter>(
   useEffect(() => {
     if (isInAddress) {
       // A link's filter is the one the list is left with.
-      leftWith.set(
-        memoryKey,
-        new URLSearchParams([...params].filter(([key]) => codec.keys.includes(key))).toString(),
-      );
+      leftWith.set(memoryKey, habitOf(codec, [...params]));
     } else if (left !== undefined && left !== '') {
       setParams(
         (current) => {
@@ -97,7 +115,7 @@ export function useListState<TFilter>(
    * @param next - The filter as it should stand.
    */
   const set = (next: TFilter): void => {
-    leftWith.set(memoryKey, new URLSearchParams(codec.write(next)).toString());
+    leftWith.set(memoryKey, habitOf(codec, Object.entries(codec.write(next))));
     setParams(
       (current) => {
         const updated = new URLSearchParams(current);

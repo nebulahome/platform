@@ -8542,7 +8542,8 @@
       "week_other": "{{count}} problemi negli ultimi 7 giorni",
       "fortnight_one": "{{count}} problema negli ultimi 14 giorni",
       "fortnight_many": "{{count}} problemi negli ultimi 14 giorni",
-      "fortnight_other": "{{count}} problemi negli ultimi 14 giorni"
+      "fortnight_other": "{{count}} problemi negli ultimi 14 giorni",
+      "narrowed": "Nessun problema trovato"
     },
     "period": "Quanto indietro",
     "barLabel": "{{time}}: errori {{errors}}, avvisi {{warnings}}",
@@ -8621,7 +8622,9 @@
     "mostOften_one": "Più spesso: {{what}} ({{count}} volta)",
     "mostOften_many": "Più spesso: {{what}} ({{count}} volte)",
     "mostOften_other": "Più spesso: {{what}} ({{count}} volte)",
-    "see": "Vedi il log"
+    "see": "Vedi il log",
+    "chart": "Problemi nel tempo",
+    "onlyNewest": "Qui ci sono solo i {{count}} più recenti."
   },
   "maintenance": {
     "back": "Torna alle impostazioni",
@@ -12605,7 +12608,7 @@
       "matterNetworksSave": "{{who}} ha modificato le reti date ai dispositivi Matter",
       "matterRemove": "{{who}} ha rimosso un dispositivo Matter",
       "matterRestart": "{{who}} ha riavviato Matter",
-      "matterRestore": "{{who}} ha ripristinato la rete Matter",
+      "matterRestore": "{{who}} ha riaggiunto un dispositivo Matter",
       "modbusDeviceRemove": "{{who}} ha rimosso il dispositivo Modbus {{thing}}",
       "modbusDeviceSave": "{{who}} ha salvato il dispositivo Modbus {{thing}}",
       "modbusSettings": "{{who}} ha modificato le impostazioni Modbus",
@@ -12617,7 +12620,7 @@
       "mqttMappingRemove": "{{who}} ha rimosso una mappatura MQTT",
       "mqttMappingSave": "{{who}} ha salvato una mappatura MQTT",
       "mqttRestart": "{{who}} ha riavviato il broker MQTT",
-      "mqttRestore": "{{who}} ha ripristinato il broker MQTT",
+      "mqttRestore": "{{who}} ha riaggiunto un dispositivo MQTT",
       "mqttSettings": "{{who}} ha modificato le impostazioni MQTT",
       "packageConfigure": "{{who}} ha modificato le impostazioni del pacchetto {{thing}}",
       "packageInstall": "{{who}} ha installato il pacchetto {{thing}}",
@@ -12739,7 +12742,13 @@
       "packageUpdate": "{{who}} ha provato ad aggiornare il pacchetto {{thing}}",
       "systemRestart": "{{who}} ha provato a riavviare Nebula",
       "systemShutdown": "{{who}} ha provato a spegnere Nebula",
-      "systemUpdate": "{{who}} ha provato ad avviare degli aggiornamenti"
+      "systemUpdate": "{{who}} ha provato ad avviare degli aggiornamenti",
+      "areaMapFetch": "{{who}} ha provato a scaricare la mappa",
+      "automationTest": "{{who}} ha provato un passaggio di un'automazione, e non è riuscito",
+      "matterRestore": "{{who}} ha provato a riaggiungere un dispositivo Matter",
+      "modbusTestWrite": "{{who}} ha provato a scrivere su un dispositivo Modbus",
+      "mqttClientRemove": "{{who}} ha provato a rimuovere un utente MQTT",
+      "mqttRestore": "{{who}} ha provato a riaggiungere un dispositivo MQTT"
     },
     "unnamed": "qualcosa che non c'è più",
     "view": "Cosa mostrare",
@@ -12755,7 +12764,8 @@
   },
   "crash": {
     "title": "Questa pagina non si può mostrare",
-    "text": "Qualcosa nell'interfaccia non ha funzionato. La casa continua a funzionare. È stato annotato nei log.",
-    "reload": "Ricarica"
+    "text": "Qualcosa nell'interfaccia non ha funzionato. La casa continua a funzionare.",
+    "reload": "Ricarica",
+    "home": "Vai alla pagina iniziale"
   }
 }

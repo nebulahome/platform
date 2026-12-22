@@ -125,6 +125,12 @@ describe('what an entry says', () => {
     expect(said(entryOf({ ...lock, details: { capability: 'lock', command: 'unlock' } }))).toBe(
       'Marta unlocked Front door',
     );
+    expect(said(entryOf({ ...lock, details: { capability: 'lock', command: 'open' } }))).toBe(
+      'Marta unlocked Front door',
+    );
+    expect(said(entryOf({ ...lock, details: { capability: 'lock', command: 'lock' } }))).toBe(
+      'Marta locked Front door',
+    );
 
     const update = entryOf({
       actor: { type: 'system', userId: null, name: 'system', avatarUrl: null },

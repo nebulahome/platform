@@ -2,7 +2,7 @@
  * One thing that went wrong: what it said, whose it is, how many times; and, opened, why, what led
  * to it and what can be done.
  */
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
@@ -25,6 +25,7 @@ import {
 
 import { useSession } from '@/auth/session-store';
 import { Fact } from '@/components/fact';
+import { LEVEL_STYLE } from '@/components/log-row';
 import { RepeatCount } from '@/components/repeat-count';
 import { StepList, type StepTone } from '@/components/step-list';
 import { dateTimeFormat } from '@/i18n/formatters';
@@ -142,7 +143,9 @@ function ProblemDetail(props: ProblemRowProps) {
      * @param context.signal - Cancels the request.
      * @returns It.
      */
-    queryFn: async ({ signal }) => fetchLogProblem(problem.fingerprint, signal),
+    queryFn: async ({ signal }) => fetchLogProblem(problem.fingerprint, problem.lastAt, signal),
+    // It keeps happening, and each time is another line: the last one stays until the next is read.
+    placeholderData: keepPreviousData,
   });
 
   if (detail.isPending) {
@@ -207,6 +210,11 @@ function ProblemDetail(props: ProblemRowProps) {
                     {dateTimeFormat(STEP_TIME).format(step.time)}
                   </span>{' '}
                   <span className="text-foreground-muted">{nameOf(step.source)}</span>{' '}
+                  {step.level === 'error' || step.level === 'warning' ? (
+                    <span className={`font-mono font-medium ${LEVEL_STYLE[step.level].className}`}>
+                      {LEVEL_STYLE[step.level].label}{' '}
+                    </span>
+                  ) : null}
                   <span className="break-words">{step.message}</span>
                   {step.device === null ? null : (
                     <span className="text-foreground-subtle"> · {step.device.name}</span>
@@ -239,6 +247,7 @@ function ProblemDetail(props: ProblemRowProps) {
               levels: [],
               sources: [],
               instance: '',
+              trace: '',
               q: '',
               open: '',
             });

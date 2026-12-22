@@ -219,10 +219,9 @@ export function LogSettingsPage() {
                     label: text(HIDDEN_NAMES[name]),
                   }))}
                   value={hidden}
+                  isDisabled={!canWrite}
                   onChange={(next) => {
-                    if (canWrite) {
-                      edit(KEYS.hidden, next);
-                    }
+                    edit(KEYS.hidden, next);
                   }}
                 />
               }

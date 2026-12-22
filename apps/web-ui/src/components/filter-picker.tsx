@@ -8,6 +8,8 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import {
+  matchesQuery,
+  pickedSummary,
   PickerFooterClear,
   PickerPanel,
   PickerTrigger,
@@ -57,13 +59,12 @@ export function FilterPicker(props: FilterPickerProps) {
   const names = values.map(
     (value) => options.find((option) => option.value === value)?.label ?? value,
   );
-  const said =
-    names.length <= 2 ? names.join(', ') : `${names[0] ?? ''} +${String(names.length - 1)}`;
-  const words = query.trim().toLowerCase();
+  const picked = pickedSummary(names, chosen.mode === 'multiple' ? chosen.none : '');
+  const said = picked.more === 0 ? picked.text : `${picked.text} +${String(picked.more)}`;
   const found = sections
     .map((section) => ({
       ...section,
-      options: section.options.filter((option) => option.label.toLowerCase().includes(words)),
+      options: section.options.filter((option) => matchesQuery([option.label], query)),
     }))
     .filter((section) => section.options.length > 0);
 
@@ -98,11 +99,7 @@ export function FilterPicker(props: FilterPickerProps) {
           setOpen(!isOpen);
         }}
         label={label}
-        value={
-          <span className="pl-1.5">
-            {said === '' && chosen.mode === 'multiple' ? chosen.none : said}
-          </span>
-        }
+        value={<span className="pl-1.5">{said}</span>}
         valueKey={said}
       />
       <PickerPanel

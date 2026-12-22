@@ -56,6 +56,7 @@ function readMoment(params: URLSearchParams, key: string): string {
 /** How the filter lives in the address. */
 export const LOG_CODEC: ListCodec<LogFilter> = {
   keys: ['view', 'period', 'from', 'to', 'level', 'source', ...WORDS],
+  momentary: ['from', 'to', 'instance', 'trace', 'open'],
 
   /**
    * Reads the filter.

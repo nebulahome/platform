@@ -15,6 +15,10 @@ import { fetchLogLines, LOG_QUERY_KEYS, type LogSelection } from '@/logs/api';
 import { useSourceNames } from '@/logs/log-text';
 import { SettingsSection } from '@/routes/settings/settings-ui';
 
+/** How often the newest lines are read again, and how soon lines on their way are looked for. */
+const REFRESH_MS = 15_000;
+const SOON_MS = 2_000;
+
 /** What the list needs. */
 export type LogsLinesProps = {
   readonly selection: LogSelection;
@@ -42,6 +46,39 @@ function readOf(line: LogLineView): ReadLine {
     segments: [{ text: line.message, tone: null, isBold: false }],
     json: Object.keys(json).length === 0 ? null : json,
   };
+}
+
+/**
+ * How soon to look again. The newest lines alone, while no older ones are loaded; and quickly when
+ * a link came for lines that are not here yet: they take a moment to get from the service.
+ *
+ * @param pages - The pages loaded.
+ * @param isOfOneAction - Whether the lines are those of one piece of work.
+ * @returns The wait in milliseconds; false for not at all.
+ */
+function refreshAfter(
+  pages: readonly { readonly items: readonly unknown[] }[] | undefined,
+  isOfOneAction: boolean,
+): number | false {
+  if (pages === undefined || pages.length > 1) {
+    return false;
+  }
+
+  return isOfOneAction && pages[0]?.items.length === 0 ? SOON_MS : REFRESH_MS;
+}
+
+/**
+ * Whether no older lines are loaded.
+ *
+ * @param query - The list's query.
+ * @param query.state - What it holds.
+ * @param query.state.data - The pages loaded.
+ * @returns True when the newest are all there is.
+ */
+function hasOnlyNewest(query: {
+  readonly state: { readonly data: { readonly pages: readonly unknown[] } | undefined };
+}): boolean {
+  return (query.state.data?.pages.length ?? 0) < 2;
 }
 
 /**
@@ -76,14 +113,29 @@ export function LogsLines(props: LogsLinesProps) {
      */
     getNextPageParam: (page) => page.nextCursor,
     placeholderData: keepPreviousData,
+    // Older pages were read one by one: coming back to the tab does not read them all again.
+    refetchOnMount: hasOnlyNewest,
+    refetchOnWindowFocus: hasOnlyNewest,
+    refetchOnReconnect: hasOnlyNewest,
+
+    /**
+     * How soon to look for new lines.
+     *
+     * @param query - The query.
+     * @returns The wait, or false.
+     */
+    refetchInterval: (query) => refreshAfter(query.state.data?.pages, selection.trace !== ''),
   });
 
   if (list.isPending) {
     return <p className="text-ui text-foreground-subtle">{t('common.loading', 'Loading…')}</p>;
   }
 
-  if (list.isError) {
-    return <Note tone="danger">{toMessage(list.error)}</Note>;
+  // A page that failed takes none of the lines already here with it.
+  const failure = list.isError ? <Note tone="danger">{toMessage(list.error)}</Note> : null;
+
+  if (list.data === undefined) {
+    return failure;
   }
 
   const days = byDay(list.data.pages.flatMap((page) => page.items));
@@ -105,6 +157,7 @@ export function LogsLines(props: LogsLinesProps) {
 
   return (
     <>
+      {failure}
       {days.map(({ day, lines }) => (
         <SettingsSection key={day} label={day} isBare>
           <Card className="overflow-hidden py-1.5 font-mono text-caption leading-relaxed">

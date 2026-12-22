@@ -2,11 +2,11 @@
  * Settings › System › Logs: what went wrong, every line, and the lines as they come.
  */
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 
-import type { LogSummary } from '@nebulahome/contracts';
+import { LOG_PROBLEMS_MAXIMUM, type LogSummary } from '@nebulahome/contracts';
 import {
   AppIcon,
   Button,
@@ -157,6 +157,18 @@ export function LogsPage() {
     setFilter({ ...filter, ...change });
   };
 
+  // A stretch the period has moved past shows nothing, and nothing would say why.
+  const first = summary.data?.bars[0];
+  const isPast =
+    first !== undefined && filter.to !== '' && Date.parse(filter.to) <= first.from.getTime();
+
+  useEffect(() => {
+    if (isPast) {
+      setFilter({ ...filter, from: '', to: '' });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the stretch falls behind, once
+  }, [isPast]);
+
   /** Shows everything again, in the view and the period looked at. */
   const reset = (): void => {
     setFilter({ ...WHOLE_LOG, view: filter.view, period: filter.period });
@@ -229,7 +241,15 @@ export function LogsPage() {
               setFilter(
                 view === 'live'
                   ? { ...WHOLE_LOG, view, period: filter.period, sources: filter.sources }
-                  : { ...filter, view, open: '' },
+                  : {
+                      ...filter,
+                      view,
+                      open: '',
+                      levels:
+                        view === 'problems'
+                          ? PROBLEM_LEVELS.filter((level) => filter.levels.includes(level))
+                          : filter.levels,
+                    },
               );
             }}
           />
@@ -292,17 +312,8 @@ export function LogsPage() {
           title={t('logs.views.live', 'Live')}
           fileName="nebula-logs"
           queryKey={[...LOG_QUERY_KEYS.tail, filter.sources]}
-          read={async (tail, since, signal) => {
-            const reply = await fetchLogTail(filter.sources, tail, since, signal);
-
-            return {
-              ...reply,
-              lines: reply.lines.map((line) => ({
-                ...line,
-                source: nameOf(line.source),
-              })),
-            };
-          }}
+          nameSource={nameOf}
+          read={async (tail, since, signal) => fetchLogTail(filter.sources, tail, since, signal)}
         />
       ) : null}
 
@@ -339,6 +350,14 @@ export function LogsPage() {
           ))}
         </RowList>
       )}
+
+      {filter.view === 'problems' && summary.data?.problems.length === LOG_PROBLEMS_MAXIMUM ? (
+        <p className="px-1 text-caption text-foreground-subtle">
+          {t('logs.onlyNewest', 'Only the {{count}} newest are here.', {
+            count: LOG_PROBLEMS_MAXIMUM,
+          })}
+        </p>
+      ) : null}
 
       <Link
         to="/settings/data/retention"

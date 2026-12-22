@@ -58,9 +58,10 @@ function sentenceOf(entry: AuditEntryView): Message | null {
   }
 
   if (action === 'entity.command' && details['capability'] === 'lock') {
-    return details['command'] === 'unlock'
-      ? AUDIT_SPECIAL_SENTENCES.entityUnlock
-      : AUDIT_SPECIAL_SENTENCES.entityLock;
+    // Opening the latch lets in as unlocking does.
+    return details['command'] === 'lock'
+      ? AUDIT_SPECIAL_SENTENCES.entityLock
+      : AUDIT_SPECIAL_SENTENCES.entityUnlock;
   }
 
   if (action === 'user.update' && entry.changes.some((change) => change.field === 'role')) {
@@ -269,7 +270,7 @@ export function auditLine(entry: AuditEntryView): string | null {
 export function thingPath(entry: AuditEntryView): string | null {
   const { type, id, exists } = entry.resource;
 
-  if (id === null) {
+  if (id === null || (entry.result === 'success' && /\.(?:remove|delete)$/u.test(entry.action))) {
     return null;
   }
 

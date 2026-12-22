@@ -93,6 +93,57 @@ describe('the Logs page', () => {
     });
   });
 
+  it('shows what was around a problem, not only the request a link came for', async () => {
+    show(<LogsPage />, `/?trace=01JF&open=${PROBLEMS[1].fingerprint}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Lines around it' }));
+    await waitFor(() => {
+      expect(vi.mocked(fetchLogLines).mock.lastCall?.[0]).toMatchObject({ trace: '' });
+    });
+  });
+
+  it('opens the occurrence its row is about, not a later one', async () => {
+    show(<LogsPage />, `/?open=${PROBLEMS[0].fingerprint}`);
+    await waitFor(() => {
+      expect(vi.mocked(fetchLogProblem).mock.lastCall?.slice(0, 2)).toEqual([
+        PROBLEMS[0].fingerprint,
+        PROBLEMS[0].lastAt,
+      ]);
+    });
+  });
+
+  it('does not say all is well when a filter is what hides the problems', async () => {
+    vi.mocked(fetchLogSummary).mockResolvedValue({ ...SUMMARY, problems: [] });
+    show(<LogsPage />, '/?q=nowhere');
+    expect(await screen.findByText('No problem found')).toBeTruthy();
+    expect(screen.queryByText('Nothing went wrong')).toBeNull();
+
+    cleanup();
+    forgetListStates();
+    show(<LogsPage />, '/?period=1h');
+    expect(await screen.findByText('Nothing went wrong')).toBeTruthy();
+  });
+
+  it('lets go of a stretch the period has moved past', async () => {
+    show(<LogsPage />, '/?from=2020-01-01T00:00:00.000Z&to=2020-01-01T01:00:00.000Z');
+    expect(screen.getByRole('button', { name: 'Show everything' })).toBeTruthy();
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Show everything' })).toBeNull();
+    });
+  });
+
+  it('keeps the lines there are when older ones cannot be read', async () => {
+    vi.mocked(fetchLogLines).mockRejectedValue(new Error('away'));
+    show(<LogsPage />, '/?view=lines');
+    expect(screen.getByText('An automation run ended')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Load older lines' }));
+    await waitFor(() => {
+      expect(vi.mocked(fetchLogLines)).toHaveBeenCalled();
+    });
+    expect(await screen.findByText('Something went wrong. Try again.')).toBeTruthy();
+    expect(screen.getByText('An automation run ended')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Load older lines' })).toBeTruthy();
+  });
+
   it('narrows to a bar pressed and to a level alone, and shows everything again', async () => {
     show(<LogsPage />);
 
@@ -138,6 +189,12 @@ describe('the Logs page', () => {
 });
 
 describe('the log’s settings', () => {
+  it('only shows the names hidden to who may not change them', () => {
+    useSession.setState({ can: (permission) => permission === 'settings:read' });
+    show(<LogSettingsPage />);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Locks' }).disabled).toBe(true);
+  });
+
   it('shows what docker logs would say with each choice, and saves it', async () => {
     show(<LogSettingsPage />);
 

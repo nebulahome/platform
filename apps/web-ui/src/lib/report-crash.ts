@@ -15,6 +15,9 @@ import { isApiError } from '@/lib/api-error';
 /** How long the same thing is not said again, in milliseconds. */
 const QUIET_MS = 60_000;
 
+/** What the browsers say of a part of the interface that an update took away. */
+const CHUNK_GONE = /dynamically imported module|module script failed|Unable to preload/iu;
+
 /** When each thing was last said. */
 const saidAt = new Map<string, number>();
 
@@ -23,11 +26,13 @@ const saidAt = new Map<string, number>();
  *
  * @param error - What was thrown.
  * @returns False for what the API refused, which it wrote down itself; for what was given up on
- * purpose; and for an extension's code, which runs in the page and is not ours.
+ * purpose; for a part of an older build, which the page reloads for (`main.tsx`); and for an
+ * extension's code, which runs in the page and is not ours.
  */
 function isOurs(error: Error): boolean {
   return (
     !isApiError(error) &&
+    !CHUNK_GONE.test(error.message) &&
     error.name !== 'AbortError' &&
     !/(?:chrome|moz|safari-web)-extension:/u.test(error.stack ?? '')
   );

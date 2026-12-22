@@ -4,7 +4,7 @@
  */
 import { Component, type ReactNode } from 'react';
 
-import { AppIcon, Button, IconWell } from '@nebulahome/ui';
+import { AppIcon, Button, buttonFace, IconWell } from '@nebulahome/ui';
 
 import { translate } from '@/i18n/messages';
 import { reportCrash } from '@/lib/report-crash';
@@ -59,17 +59,23 @@ export class CrashBoundary extends Component<CrashBoundaryProps, { readonly hasC
           <p className="text-ui text-foreground-muted">
             {translate(
               'crash.text',
-              'Something in the interface failed. Your house goes on working. It was written down in the log.',
+              'Something in the interface failed. Your house goes on working.',
             )}
           </p>
         </div>
-        <Button
-          onClick={() => {
-            globalThis.location.reload();
-          }}
-        >
-          {translate('crash.reload', 'Reload')}
-        </Button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <Button
+            onClick={() => {
+              globalThis.location.reload();
+            }}
+          >
+            {translate('crash.reload', 'Reload')}
+          </Button>
+          {/* Not the router's link: it is part of what could not be drawn. */}
+          <a href="/" className={buttonFace({ variant: 'ghost' })}>
+            {translate('crash.home', 'Go to the home page')}
+          </a>
+        </div>
       </main>
     );
   }

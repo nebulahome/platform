@@ -37,6 +37,9 @@ export type EventBarsProps = {
   /** The times under them, spread from the first bar to the last. */
   readonly axis: readonly string[];
 
+  /** What the chart is, for a reader who cannot see it; needed with `onPress`. */
+  readonly label?: string;
+
   /** The bar chosen; null for none. */
   readonly chosen?: string | null;
 
@@ -51,7 +54,7 @@ export type EventBarsProps = {
  * @returns The chart.
  */
 export function EventBars(props: EventBarsProps) {
-  const { bars, axis, chosen = null, onPress } = props;
+  const { bars, axis, label, chosen = null, onPress } = props;
   const max = Math.max(
     1,
     ...bars.map((bar) => bar.parts.reduce((total, part) => total + part.count, 0)),
@@ -61,7 +64,9 @@ export function EventBars(props: EventBarsProps) {
     <div className="flex flex-col gap-1.5">
       <div
         className="flex h-14 items-end gap-0.5"
-        {...(onPress === undefined ? { 'aria-hidden': true } : { role: 'group' })}
+        {...(onPress === undefined
+          ? { 'aria-hidden': true }
+          : { role: 'group', 'aria-label': label })}
       >
         {bars.map((bar) => {
           const filled = bar.parts.filter((part) => part.count > 0);

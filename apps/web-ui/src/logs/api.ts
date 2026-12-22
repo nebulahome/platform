@@ -101,14 +101,20 @@ export async function fetchLogSummary(
  * Reads the last time a problem happened, and what led to it.
  *
  * @param fingerprint - The problem.
+ * @param until - The last time it happened, as the list has it: later ones are not what is open.
  * @param signal - Cancels the request.
  * @returns The detail.
  */
 export async function fetchLogProblem(
   fingerprint: string,
+  until: Date,
   signal?: AbortSignal,
 ): Promise<LogProblemDetail> {
-  return apiRequest(`/logs/problems/${fingerprint}`, logProblemDetailSchema, { signal });
+  return apiRequest(
+    `/logs/problems/${fingerprint}${queryOf({ until: until.toISOString() })}`,
+    logProblemDetailSchema,
+    { signal },
+  );
 }
 
 /**

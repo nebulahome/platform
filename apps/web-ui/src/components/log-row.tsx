@@ -19,7 +19,7 @@ const TONE_CLASSES: Readonly<Record<LogTone, string>> = {
 };
 
 /** How each level is shown in its column. */
-const LEVEL_STYLE: Readonly<
+export const LEVEL_STYLE: Readonly<
   Record<LogLevel, { readonly label: string; readonly className: string }>
 > = {
   error: { label: 'ERR', className: 'text-danger' },

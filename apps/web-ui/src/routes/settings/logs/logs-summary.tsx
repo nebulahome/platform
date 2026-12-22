@@ -23,7 +23,7 @@ import {
 import { dateTimeFormat, numberFormat } from '@/i18n/formatters';
 import { defineMessage, text, translate, type Message } from '@/i18n/messages';
 import { clockText } from '@/lib/format-time';
-import { PROBLEM_LEVELS, toggleLevel, type LogFilter } from '@/logs/log-filters';
+import { isNarrowed, PROBLEM_LEVELS, toggleLevel, type LogFilter } from '@/logs/log-filters';
 import { PERIOD_NAMES, useSourceNames } from '@/logs/log-text';
 import { HeroCard } from '@/routes/settings/settings-ui';
 
@@ -39,6 +39,9 @@ const LEVELS: Readonly<
   info: { name: defineMessage('logs.legend.info', 'Info'), dot: 'primary' },
   debug: { name: defineMessage('logs.legend.debug', 'Every step'), dot: 'cyan' },
 };
+
+/** Half a day, in milliseconds. */
+const HALF_DAY_MS = 12 * 60 * 60 * 1000;
 
 /** What the summary needs. */
 export type LogsSummaryProps = {
@@ -57,7 +60,11 @@ export type LogsSummaryProps = {
 function barTime(bar: Pick<LogBar, 'from'>, period: LogPeriod): string {
   return period === '1h' || period === '24h'
     ? clockText(bar.from)
-    : dateTimeFormat({ day: 'numeric', month: 'short' }).format(bar.from);
+    : // Its middle: it starts at the house's midnight, which can be the day before in a browser
+      // somewhere else.
+      dateTimeFormat({ day: 'numeric', month: 'short' }).format(
+        new Date(bar.from.getTime() + HALF_DAY_MS),
+      );
 }
 
 /**
@@ -162,11 +169,15 @@ export function LogsSummary(props: LogsSummaryProps) {
   const nameOf = useSourceNames();
   const { problems, bars, counts } = summary;
   const chosen = bars.find((bar) => bar.from.toISOString() === filter.from);
+  // None found is not none there, while something narrows what is looked at.
+  const isUnknown = problems.length === 0 && isNarrowed(filter);
   const worst = problems.some((problem) => problem.level === 'error')
     ? 'danger'
     : problems.length > 0
       ? 'warning'
-      : 'success';
+      : isUnknown
+        ? 'primary'
+        : 'success';
   const [first, ...others] = problems;
   const often = others.reduce(
     (most, each) => (each.count > (most?.count ?? 0) ? each : most),
@@ -181,17 +192,23 @@ export function LogsSummary(props: LogsSummaryProps) {
         <IconWell size={40} tone={worst}>
           <AppIcon
             id={
-              worst === 'success'
-                ? 'circle-check'
-                : worst === 'danger'
-                  ? 'circle-alert'
-                  : 'triangle-alert'
+              isUnknown
+                ? 'search'
+                : worst === 'success'
+                  ? 'circle-check'
+                  : worst === 'danger'
+                    ? 'circle-alert'
+                    : 'triangle-alert'
             }
             size={20}
           />
         </IconWell>
       }
-      title={titleOf(problems.length, filter.period, stretchOf(filter, chosen))}
+      title={
+        isUnknown
+          ? t('logs.found.narrowed', 'No problem found')
+          : titleOf(problems.length, filter.period, stretchOf(filter, chosen))
+      }
       subtitle={
         often === undefined
           ? undefined
@@ -223,7 +240,7 @@ export function LogsSummary(props: LogsSummaryProps) {
         <EventBars
           bars={bars.map((bar) => ({
             key: bar.from.toISOString(),
-            label: t('logs.barLabel', '{{time}}: {{errors}} errors, {{warnings}} warnings', {
+            label: t('logs.barLabel', '{{time}}: errors {{errors}}, warnings {{warnings}}', {
               time: barTime(bar, filter.period),
               errors: bar.errors,
               warnings: bar.warnings,
@@ -241,6 +258,7 @@ export function LogsSummary(props: LogsSummaryProps) {
             }),
             t('logs.now', 'Now'),
           ]}
+          label={t('logs.chart', 'Problems over time')}
           chosen={chosen?.from.toISOString() ?? null}
           onPress={(key) => {
             const bar = bars.find((each) => each.from.toISOString() === key);
@@ -248,7 +266,8 @@ export function LogsSummary(props: LogsSummaryProps) {
             onChange(
               bar === undefined || bar === chosen
                 ? { from: '', to: '' }
-                : { from: key, to: bar.to.toISOString() },
+                : // The last one is still being written: what comes next is in it too.
+                  { from: key, to: bar === bars.at(-1) ? '' : bar.to.toISOString() },
             );
           }}
         />

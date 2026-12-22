@@ -12,6 +12,9 @@ let open = (path: string): void => {
   globalThis.location.assign(path);
 };
 
+/** Whether the page there holds what would be lost by leaving it. */
+let hold: ((path: string) => boolean) | null = null;
+
 /**
  * Hands over the router's way to open a page.
  *
@@ -27,5 +30,23 @@ export function setPathOpener(opener: (path: string) => void): void {
  * @param path - Its address.
  */
 export function openPath(path: string): void {
-  open(path);
+  if (hold?.(path) !== true) {
+    open(path);
+  }
+}
+
+/**
+ * Has a page asked before it is left.
+ *
+ * @param holder - Told where to; true when it takes over asking.
+ * @returns What stops asking it.
+ */
+export function holdPaths(holder: (path: string) => boolean): () => void {
+  hold = holder;
+
+  return () => {
+    if (hold === holder) {
+      hold = null;
+    }
+  };
 }

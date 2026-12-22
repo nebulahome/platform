@@ -20,8 +20,8 @@ import {
   whoOf,
 } from '@/routes/settings/audit/audit-text';
 
-/** How far back the Logs page looks at most, in milliseconds. */
-const LOG_REACH_MS = 14 * 24 * 60 * 60 * 1000;
+/** How far back the Logs page surely looks, in milliseconds: its 14 days count today. */
+const LOG_REACH_MS = 13 * 24 * 60 * 60 * 1000;
 
 /**
  * Whether the log may still have lines of a moment.

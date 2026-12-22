@@ -217,7 +217,9 @@ export const WHOLE_SELECTION: LogSelection = {
  * @returns The cache.
  */
 export function logSampleCache(summary: Partial<LogSummary> = {}): QueryClient {
-  const cache = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+  const cache = new QueryClient({
+    defaultOptions: { queries: { staleTime: Infinity, retry: false } },
+  });
 
   cache.setQueryData([...LOG_QUERY_KEYS.summary, WHOLE_SELECTION], { ...SUMMARY, ...summary });
   cache.setQueryData([...LOG_QUERY_KEYS.lines, WHOLE_SELECTION], {
