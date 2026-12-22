@@ -90,6 +90,9 @@ import {
   type JsonObject,
   referencesOfBlock,
   type AliasAction,
+  ALIAS_READINGS,
+  aliasPartEntities,
+  partCommands,
 } from '@nebulahome/contracts';
 import { schema, type Database } from '@nebulahome/db';
 import type { PlatformLogger } from '@nebulahome/logging';
@@ -1176,10 +1179,30 @@ async function prepare(
   await requireReadable(db, identity, [...new Set([...reads, ...actionReads])].sort());
   await requirePermitted(db, identity, commanded, 'entity:control');
   requireActs(identity, actions);
-  await assertNoCycle(db, aliasEntityId, reads);
 
   const capabilities = aliasCapabilities(type, Object.keys(parts));
   const entityParams = await capabilityParamsOf(db, reads);
+
+  // A command to the alias goes on to what its parts follow: who makes it has to be able to send it.
+  const followed = defs.flatMap((def) => {
+    const config = parts[def.key];
+
+    if (
+      (config?.from !== 'entity' && config?.from !== 'entities') ||
+      partCommands(defs, parts, def.key).length === 0
+    ) {
+      return [];
+    }
+
+    return aliasPartEntities(config).filter(
+      (entityId) =>
+        !ALIAS_READINGS.has(def.capability) ||
+        entityParams.get(`${entityId}\u0000sensor_text`)?.['canSet'] === true,
+    );
+  });
+
+  await requirePermitted(db, identity, [...new Set(followed)].sort(), 'entity:control');
+  await assertNoCycle(db, aliasEntityId, reads);
 
   return {
     defs,

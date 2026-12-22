@@ -8,6 +8,7 @@ import {
   aliasType,
   aliasTypeParts,
   parseEntityId,
+  type AliasEntityParams,
   type AliasStoredValues,
   type AliasTypeId,
   type CapabilityName,
@@ -104,6 +105,7 @@ describe('the alias engine', () => {
  * @param rawParts - Its parts, as stored.
  * @param known - What its stored parts hold.
  * @param dead - The entities that refuse every command.
+ * @param entityParams - What the entities it follows accept.
  * @returns The engine, and what was sent, kept and run.
  */
 async function house(
@@ -111,6 +113,7 @@ async function house(
   rawParts: unknown,
   known: AliasStoredValues = {},
   dead: readonly string[] = [],
+  entityParams?: AliasEntityParams,
 ) {
   const core = createCoreHarness();
   const catalog = new AliasCatalog();
@@ -188,7 +191,7 @@ async function house(
   core.directory.set(
     entityRecord(porch, {
       source: 'derived',
-      capabilities: aliasCapabilityParams(capabilities, parts, type.parts),
+      capabilities: aliasCapabilityParams(capabilities, parts, type.parts, entityParams),
     }),
   );
   catalog.upsert(alias);
@@ -369,6 +372,19 @@ describe('where a command to an alias goes', () => {
     await expect(
       read.command('sensor_numeric', { command: 'set_value', value: 12 }),
     ).rejects.toThrow('only follows what it reads');
+  });
+
+  it('sends a text on to the one it follows, when that can be written', async () => {
+    const parts = { value: { from: 'entity', entity: 'text.note' } };
+    const readOnly = await house('text', parts);
+    const written = await house('text', parts, {}, [], () => ({ canSet: true }));
+    const command = { command: 'set_value', value: 'Milk' };
+
+    await expect(readOnly.command('sensor_text', command)).rejects.toThrow(
+      'only follows what it reads',
+    );
+    await written.command('sensor_text', command);
+    expect(written.sent).toEqual([['text.note', 'set_value']]);
   });
 
   it('refuses a stored reading a value its part cannot hold', async () => {

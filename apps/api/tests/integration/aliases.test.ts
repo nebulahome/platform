@@ -225,6 +225,34 @@ describe('creating an alias', () => {
     expect(wrongSource.status).toBe(400);
   });
 
+  it('needs entity:control on what it sends its commands on to', async () => {
+    const lamp = (name: string) => ({
+      name: `${name} ${slug}`,
+      behavesAs: 'number',
+      parts: { value: { from: 'entity', entity: lampEntityId } },
+    });
+    const refused = await call(AUTHOR, 'POST', '/aliases', lamp('Follows'));
+    const made = await call([...AUTHOR, 'entity:control'], 'POST', '/aliases', lamp('Follows'));
+
+    expect(refused.status).toBe(403);
+    expect(made.status).toBe(201);
+    await database.db
+      .delete(schema.registry.entities)
+      .where(eq(schema.registry.entities.entityId, aliasViewSchema.parse(made.body).entityId));
+
+    // A sensor takes no command: reading it is enough.
+    const reads = await call(AUTHOR, 'POST', '/aliases', {
+      name: `Reads ${slug}`,
+      behavesAs: 'sensor',
+      parts: { value: { from: 'entity', entity: sourceEntityId } },
+    });
+
+    expect(reads.status).toBe(201);
+    await database.db
+      .delete(schema.registry.entities)
+      .where(eq(schema.registry.entities.entityId, aliasViewSchema.parse(reads.body).entityId));
+  });
+
   it('goes on a device named by its id in the devices list', async () => {
     const [device] = await database.db
       .insert(schema.registry.devices)

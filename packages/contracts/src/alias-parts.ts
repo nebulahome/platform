@@ -323,6 +323,12 @@ export function aliasValueProblem(
         : `${def.label} must be one of ${values.join(', ')}`;
     }
     case 'text':
+      if (ALIAS_MOMENTS.has(def.capability)) {
+        return CAPABILITY_DEFINITIONS[def.capability].state.safeParse({ value }).success
+          ? null
+          : `${def.label} must be ${MOMENT_FORMS[def.capability] ?? 'a moment'}`;
+      }
+
       return typeof value === 'string' && value.length <= 512
         ? null
         : `${def.label} must be a text of at most 512 characters`;
@@ -577,6 +583,24 @@ export const ALIAS_MOMENTS: ReadonlySet<CapabilityName> = new Set([
   'time_of_day',
   'date',
   'datetime',
+]);
+
+/** How each moment is written, for somebody who wrote it another way. */
+const MOMENT_FORMS: Readonly<Partial<Record<CapabilityName, string>>> = {
+  time_of_day: 'a time of day, as 07:30',
+  date: 'a day, as 2026-12-24',
+  datetime: 'a day and a time, as 2026-12-24T07:30:00+01:00',
+};
+
+/**
+ * The capabilities that are readings. A stored one is set with `set_value`, which only an alias
+ * takes; one that follows an entity is not, but for a text the entity lets be written.
+ */
+export const ALIAS_READINGS: ReadonlySet<CapabilityName> = new Set([
+  'sensor_numeric',
+  'sensor_binary',
+  'sensor_text',
+  'location',
 ]);
 
 /**

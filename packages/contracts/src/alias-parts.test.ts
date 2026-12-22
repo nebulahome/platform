@@ -9,6 +9,7 @@ import {
   aliasStoredValues,
   defaultAliasPart,
   defaultAliasParts,
+  aliasValueProblem,
 } from './alias-parts.js';
 import { ALIAS_TYPES, aliasCapabilities, aliasPartDef, aliasType } from './alias-types.js';
 import { CAPABILITY_DEFINITIONS } from './capabilities.js';
@@ -160,5 +161,20 @@ describe('alias parts', () => {
       'off',
       'heat',
     ]);
+  });
+
+  it('takes a moment only as its capability writes it', () => {
+    const problem = (type: 'time_of_day' | 'date' | 'datetime', value: unknown) => {
+      const def = aliasPartDef(aliasType(type), 'value');
+
+      return def === undefined ? 'no value' : aliasValueProblem(def, { from: 'stored' }, value);
+    };
+
+    expect(problem('date', '2026-12-24')).toBeNull();
+    expect(problem('time_of_day', '07:30')).toBeNull();
+    expect(problem('datetime', '2026-12-24T07:30:00+01:00')).toBeNull();
+    expect(problem('date', 'abc')).toContain('a day, as 2026-12-24');
+    expect(problem('time_of_day', '25:00')).toContain('a time of day');
+    expect(problem('datetime', '2026-12-24')).toContain('a day and a time');
   });
 });

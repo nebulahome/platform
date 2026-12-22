@@ -24,6 +24,7 @@
 import { eq } from 'drizzle-orm';
 
 import {
+  ALIAS_READINGS,
   aliasCapabilities,
   aliasExpressionNames,
   aliasValueProblem,
@@ -376,7 +377,9 @@ export class AliasEngine {
 
     // A reading (a sensor, a text, a tracker) has no command of its own; a stored one takes
     // `set_value`, which only an alias accepts - a real sensor never sees it.
-    const isReading = name === 'set_value' && READINGS.has(capability);
+    const isReading = name === 'set_value' && ALIAS_READINGS.has(capability);
+    // One that follows a text its entity lets be written sends it on, and says so in its params.
+    const isSentOn = !isReading || record.capabilities.get('sensor_text')?.['canSet'] === true;
     const touched = partsTouchedBy(alias.defs, alias.parts, capability, name);
 
     if (touched.length === 0) {
@@ -433,7 +436,7 @@ export class AliasEngine {
         if (def.kind !== 'press' && value !== undefined) {
           stored[def.key] = value as JsonValue;
         }
-      } else if ((config?.from === 'entity' || config?.from === 'entities') && !isReading) {
+      } else if ((config?.from === 'entity' || config?.from === 'entities') && isSentOn) {
         isTaken = true;
         (config.from === 'entity' ? [config.entity] : config.entities).forEach((target) =>
           targets.add(target),
@@ -1132,14 +1135,6 @@ export class AliasEngine {
     return this.#options.customFields ?? NO_CUSTOM_FIELDS;
   }
 }
-
-/** The capabilities that are readings: a stored one is set with `set_value`. */
-const READINGS: ReadonlySet<CapabilityName> = new Set([
-  'sensor_numeric',
-  'sensor_binary',
-  'sensor_text',
-  'location',
-]);
 
 /**
  * A toggle as the on or off it amounts to, so everything it reaches - several entities, stored

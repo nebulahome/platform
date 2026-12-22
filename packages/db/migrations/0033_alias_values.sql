@@ -7,9 +7,10 @@
 --   * a command always reaches the devices, unless an action keeps it (`isInstead`). Until now an
 --     action on a command always did, where its part follows devices, so those are marked;
 --   * a formula reads `value` in place of `command.<field>`. Only formulas are touched, and only
---     where the field is the part's own: the other end of a range, or a lock's code, stays as it is
---     written, which the editor and the engine then say they do not know;
---   * a match compares the part's own number: one on the other end of a range is disabled.
+--     where the field is the part's own: the other end of a range, a lock's code, how long to record,
+--     the rooms to clean, stay as they are written, which the editor and the engine then say they do
+--     not know;
+--   * a match compares the part's own number: one on anything else is disabled.
 -- An action on `toggle` is left too, and shown as one the part does not take: a toggle is now told
 -- as the on or the off it comes to.
 --
@@ -40,7 +41,8 @@ DECLARE
   own text := CASE part_key
     WHEN 'target_temperature_low' THEN 'low'
     WHEN 'target_temperature_high' THEN 'high'
-    ELSE '(?!(?:low|high|code|hue|saturation)\M)[A-Za-z]+' END;
+    WHEN 'motion' THEN '(?!(?:position|code)\M)[A-Za-z]+'
+    ELSE '(?!(?:low|high|code|hue|saturation|durationSeconds|rooms)\M)[A-Za-z]+' END;
 BEGIN
   IF jsonb_typeof(node) = 'array' THEN
     SELECT coalesce(jsonb_agg(registry.alias_formulas(element, part_key) ORDER BY position), '[]'::jsonb)
@@ -105,8 +107,11 @@ LANGUAGE sql IMMUTABLE AS $$
                   THEN jsonb_build_object('match', (action -> 'when' -> 'match') - 'field')
                   ELSE '{}'::jsonb END)
            ELSE '{}'::jsonb END
-      || CASE WHEN (part_key, action -> 'when' -> 'match' ->> 'field') IN
-                (('target_temperature_low', 'high'), ('target_temperature_high', 'low'))
+      || CASE WHEN action -> 'when' -> 'match' ->> 'field' IN
+                ('hue', 'saturation', 'durationSeconds')
+                OR (part_key, action -> 'when' -> 'match' ->> 'field') IN
+                (('target_temperature_low', 'high'), ('target_temperature_high', 'low'),
+                 ('motion', 'position'))
            THEN '{"isEnabled": false}'::jsonb
            ELSE '{}'::jsonb END
 $$;

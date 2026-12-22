@@ -111,6 +111,24 @@ const BEFORE: Readonly<Record<string, Parts>> = {
     },
     target_temperature_high: { from: 'stored', value: 24 },
   },
+  camera: {
+    stream_available: {
+      from: 'entity',
+      actions: [
+        on('record', [sets({ durationSeconds: 'command.durationSeconds' })], {
+          field: 'durationSeconds',
+          operator: 'gt',
+          value: 5,
+        }),
+      ],
+    },
+  },
+  blind: {
+    motion: {
+      from: 'entity',
+      actions: [on('set_position', [sets({ position: 'command.position' })])],
+    },
+  },
   lock: { lock_state: { from: 'entity', actions: [on('lock', [sets({ code: 'command.code' })])] } },
 };
 
@@ -214,12 +232,17 @@ describe('0033_alias_values.sql', () => {
     ]);
   });
 
-  it('never takes the other end of a range, nor a code, for the value', () => {
+  it('never takes what is not the part’s own for its value', () => {
     const [range] = actionsOf('range', 'target_temperature_low');
 
     expect(range?.then).toEqual([sets({ low: 'value', high: 'command.high' })]);
     expect(range?.when['match']).toEqual({ operator: 'gt', value: 20 });
     expect(range?.isEnabled).toBe(false);
     expect(actionsOf('lock', 'lock_state')[0]?.then).toEqual([sets({ code: 'command.code' })]);
+    expect(actionsOf('blind', 'motion')[0]?.then).toEqual([sets({ position: 'command.position' })]);
+    expect(actionsOf('camera', 'stream_available')[0]).toMatchObject({
+      isEnabled: false,
+      then: [sets({ durationSeconds: 'command.durationSeconds' })],
+    });
   });
 });
